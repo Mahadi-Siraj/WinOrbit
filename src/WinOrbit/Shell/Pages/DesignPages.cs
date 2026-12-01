@@ -254,18 +254,21 @@ public sealed class HomePage : PageBase
         if (Updates.Available is { } v)
         {
             var n = v.ToString(3);
+            var have = Updates.Norm(Updates.Current).ToString(3);
             _updates.Children.Add(Kit.Notice(Glyph.Download, $"WinOrbit {n} is out",
-                Paths.Portable ? $"You have {Updates.Norm(Updates.Current).ToString(3)}. Download the new portable zip, close WinOrbit and unzip it over this copy; your settings are kept."
-                               : $"You have {Updates.Norm(Updates.Current).ToString(3)}. Download the installer and run it; your settings are kept.",
+                Updates.FromStore ? $"You have {have}. The Microsoft Store downloads and installs it; your settings are kept."
+                : Paths.Portable ? $"You have {have}. Download the new portable zip, close WinOrbit and unzip it over this copy; your settings are kept."
+                : $"You have {have}. Download the installer and run it; your settings are kept.",
                 "T.Accent", Kit.Buttons(
                     Kit.Btn("Skip this version", () => { Updates.Skip(); ShowUpdates(); }),
                     Kit.Btn("What's new", () => Island.IslandWindow.OpenUri(Updates.ReleasesUrl)),
-                    Kit.Btn("Download", () => Island.IslandWindow.OpenUri(Updates.DownloadUrl(v, Paths.Portable)), Glyph.Download, true))));
+                    Updates.FromStore ? Kit.Btn("Update", Updates.UpdateFromStore, Glyph.Download, true)
+                                      : Kit.Btn("Download", () => Island.IslandWindow.OpenUri(Updates.DownloadUrl(v, Paths.Portable)), Glyph.Download, true))));
         }
-        else if (!p.UpdateAsked && Updates.SelfUpdating)
+        else if (!p.UpdateAsked)
         {
             _updates.Children.Add(Kit.Notice(Glyph.Download, "Get told when there's an update?",
-                "Every 48 hours WinOrbit would ask GitHub for the latest version number, and show a card with a direct download link when there's a new one. Nothing else is sent and nothing installs by itself. Change it any time in Settings › Privacy & network.",
+                Updates.AutomaticText + " Change it any time in Settings › Privacy & network.",
                 "T.Accent", Kit.Buttons(
                     Kit.Btn("No thanks", () => { Updates.SetAutomatic(false); ShowUpdates(); }),
                     Kit.Btn("Yes, tell me", () => { Updates.SetAutomatic(true); ShowUpdates(); }, Glyph.Check, true))));

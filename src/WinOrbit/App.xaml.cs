@@ -169,7 +169,7 @@ public partial class App : Application
         // Measured from process creation, so it includes .NET runtime start-up, not just our own code.
         using (var self = Process.GetCurrentProcess()) StartupTime = DateTime.Now - self.StartTime;
         Log.Info($"Started in {StartupTime.TotalMilliseconds:0} ms");
-        Updates.Apply();   // the opt-in update check: nothing at all unless it's on (never in the Store build)
+        Updates.Apply();   // the opt-in update check: nothing at all unless it's on (the Store build asks the Store)
         _ = WindowsIntegration.Startup.RefreshAsync();   // the Store build reads its startup task's state from Windows
         // Trim the start-up working set once everything has settled.
         _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, async () => { await Task.Delay(4000); TrimMemory(); });

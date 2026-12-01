@@ -218,16 +218,12 @@ public sealed class SettingsPage : PageBase
             }, false, Glyph.Globe),
             weatherBody,
         };
-        if (Updates.SelfUpdating)
-        {
-            privacy.Add(Kit.ToggleRow("Tell me about updates", "Asks GitHub for the latest version number when WinOrbit starts (if 48 hours have passed) and every 48 hours. When there's a new version, a card on the island and a note on Home link straight to the download. Nothing else is sent, and nothing is downloaded or installed by itself. Turns on the switch above."
-                    + (P.UpdateLastCheck is { } last ? $" Last checked {last:d MMM, HH:mm}." : ""),
-                P.UpdateCheck, v => { Updates.SetAutomatic(v); Rebuild(); }, true, Glyph.Download));
-            privacy.Add(Kit.Row("Check for updates now", "Asks once, right now (needs the switch above).",
-                Kit.Btn("Check now", CheckForUpdate, Glyph.Refresh)));
-        }
-        else privacy.Add(Kit.Row("Updates", "The Microsoft Store keeps WinOrbit up to date. WinOrbit itself never checks.", Kit.Chip("Microsoft Store", "T.Good", Glyph.Download)));
-        Children.Add(Kit.Section("Privacy & network", "WinOrbit has no telemetry, analytics, crash uploads or accounts, and " + (Updates.SelfUpdating ? "checks for updates only if you turn that on." : "the Microsoft Store handles updates.") + " This switch is the only way it can ever reach the internet.",
+        privacy.Add(Kit.ToggleRow("Tell me about updates", Updates.AutomaticText + " Turns on the switch above."
+                + (P.UpdateLastCheck is { } last ? $" Last checked {last:d MMM, HH:mm}." : ""),
+            P.UpdateCheck, v => { Updates.SetAutomatic(v); Rebuild(); }, true, Glyph.Download));
+        privacy.Add(Kit.Row("Check for updates now", Updates.FromStore ? "Asks the Microsoft Store once, right now (needs the switch above)." : "Asks once, right now (needs the switch above).",
+            Kit.Btn("Check now", CheckForUpdate, Glyph.Refresh)));
+        Children.Add(Kit.Section("Privacy & network", "WinOrbit has no telemetry, analytics, crash uploads or accounts, and checks for updates only if you turn that on. This switch is the only way it can ever reach the internet.",
             privacy.ToArray()));
 
         // ---- data ----
@@ -260,11 +256,16 @@ public sealed class SettingsPage : PageBase
         }
         Version? latest;
         try { latest = await Updates.LatestAsync(Hub.Net); }
-        catch (Exception ex) { Dialogs.Message("Check for updates", "Couldn't reach GitHub.", ex.Message); return; }
+        catch (Exception ex) { Dialogs.Message("Check for updates", Updates.FromStore ? "Couldn't reach the Microsoft Store." : "Couldn't reach GitHub.", Updates.Describe(ex)); return; }
         var message = Updates.Message(latest, Updates.Current);
         if (latest is not null && Updates.IsNewer(latest, Updates.Current))
         {
-            if (Dialogs.Confirm("Update available", message, "Download", "Not now", Paths.Portable
+            if (Updates.FromStore)
+            {
+                if (Dialogs.Confirm("Update available", message, "Update", "Not now", "The Microsoft Store downloads and installs it; WinOrbit may close for a moment. Your settings are kept."))
+                    Updates.UpdateFromStore();
+            }
+            else if (Dialogs.Confirm("Update available", message, "Download", "Not now", Paths.Portable
                     ? "Your browser downloads the new portable zip. Close WinOrbit, then unzip it over this copy; your settings are kept."
                     : "Your browser downloads the new installer. Run it; your settings are kept."))
                 Island.IslandWindow.OpenUri(Updates.DownloadUrl(latest, Paths.Portable));

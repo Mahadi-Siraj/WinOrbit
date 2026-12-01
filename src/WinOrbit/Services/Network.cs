@@ -11,6 +11,7 @@ namespace WinOrbit.Services;
 /// no identifiers and no custom headers, and records every request in a ledger the user can read.
 /// There is no telemetry, analytics or crash upload anywhere in the app. Update checks read the latest version
 /// number only: "Check now" when clicked, and the automatic check (off by default) every 48 hours — see Services/Updates.cs.
+/// The Microsoft Store version's checks are made by Windows' Store service; they still pass through here (ThroughWindowsAsync).
 /// </summary>
 public sealed class NetworkGate
 {
@@ -45,6 +46,31 @@ public sealed class NetworkGate
         catch (Exception ex)
         {
             Record(uri.Host, purpose, "FAILED: " + ex.GetType().Name);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Something Windows fetches for WinOrbit (the Microsoft Store version's update check, through Windows' Store
+    /// service). WinOrbit opens no connection itself, but the same rules apply: refused while the switch is off, and
+    /// recorded in the ledger under <paramref name="service"/>.
+    /// </summary>
+    public async Task<T> ThroughWindowsAsync<T>(string service, string purpose, Func<Task<T>> call)
+    {
+        if (!Allowed)
+        {
+            Record(service, purpose, "BLOCKED (network is off)");
+            throw new InvalidOperationException("Network access is turned off in Settings › Privacy.");
+        }
+        try
+        {
+            var result = await call();
+            Record(service, purpose, "OK");
+            return result;
+        }
+        catch (Exception ex)
+        {
+            Record(service, purpose, "FAILED: " + ex.GetType().Name);
             throw;
         }
     }

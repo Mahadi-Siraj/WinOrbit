@@ -10,7 +10,8 @@ The GitHub installer and portable zip are separate and stay **unsigned** for now
 |---|---|---|
 | Settings and data | `%APPDATA%\WinOrbit` (portable: `Data` beside the exe) | `%LOCALAPPDATA%\Packages\<package family>\LocalState`. On first start it **copies** the installer version's settings, themes, profiles, sets, notes and Windows-settings backup there, so nothing has to be set up again. The installer version's files are left alone. |
 | Start with Windows | `HKCU\…\Run` entry | The package's startup task. It is off until the person turns it on. It also shows in **Settings › Apps › Startup**, and a switch-off there wins. |
-| Updates | Opt-in check against GitHub | The Store updates the app. WinOrbit's own check and its switches are hidden. |
+| Updates | Opt-in check against GitHub; the card links to the download | The same opt-in switch asks the **Microsoft Store** instead (through Windows' Store service), 5 minutes after every start and then every 48 hours. The card's **Update** button lets the Store download and install it. The Store may also update the app by itself, as it does other apps. |
+| Live glass | Starts when turned on | Windows asks the person twice the first time ("Let WinOrbit take screenshots or record the screen?", then the screenshot border). If either answer is no, live glass stays off and Settings says how to allow it. It never runs with a coloured frame round the screen. |
 | Windows Tweaks, dark-mode tile, night light | Change Windows' settings | The same, as long as the Store approves the `unvirtualizedResources` capability. A build made with `-Virtualized` opens Windows Settings for these instead (see below). |
 | Uninstall | Asks whether to revert Windows settings and whether to delete your data | No questions. Windows deletes WinOrbit's data folder, and Windows settings WinOrbit changed stay as they are. Use **Windows Tweaks › Revert all** first; the Tweaks page says so. |
 | Command line (`--page`, `--profile`, `--demo`, `--screenshot`, `--quit`, `--agent`) | The exe's path | `WinOrbit.exe` works from anywhere, through an app alias in `%LOCALAPPDATA%\Microsoft\WindowsApps`. **Copy setup** for AI coding tools uses that alias, because the program folder changes with every Store update. |
@@ -111,7 +112,7 @@ Start a submission from the app's overview page.
 * **runFullTrust:** "WinOrbit is a classic desktop app (WPF on .NET 10) packaged as MSIX. It draws a Dynamic Island and desktop widgets as always-on-top windows, has a tray icon and global keyboard shortcuts, and reads media sessions, audio levels and system counters. These need the full-trust desktop app model."
 * **unvirtualizedResources:** "WinOrbit's Windows Tweaks page and quick tiles change the user's own Windows appearance settings, only when the user asks: dark or light mode, accent colour, transparency, taskbar alignment and buttons, and night light. These are the per-user values under HKEY_CURRENT_USER that the Windows Settings app writes. With registry virtualization the writes would stay private to the app, and Windows would not change. WinOrbit never changes machine-wide settings. It backs up each original value and offers Revert all. Only registry write virtualization is disabled; WinOrbit's own files stay in the package's LocalState folder."
 
-**Notes for certification:** "No account or sign-in. WinOrbit starts with its settings window and a Dynamic Island at the top of the screen; closing the window keeps it in the tray. All internet features (weather, lyrics) are off by default and need Settings › Privacy & network. Windows Tweaks (sidebar, with Settings › Settings mode › Advanced) changes per-user appearance settings and can revert them."
+**Notes for certification:** "No account or sign-in. WinOrbit starts with its settings window and a Dynamic Island at the top of the screen; closing the window keeps it in the tray. All internet features (weather, lyrics, the update check through the Microsoft Store) are off by default and need Settings › Privacy & network. Windows Tweaks (sidebar, with Settings › Settings mode › Advanced) changes per-user appearance settings and can revert them. Live glass (Appearance, off by default) captures the screen behind WinOrbit's own glass to blur it; it asks for Windows' screen-capture permission first and keeps nothing."
 
 ### 6. Submit
 
@@ -170,18 +171,20 @@ Change `VERSION` as usual, run `.\tools\build-msix.ps1`, and upload the new `.ms
 
 ## What was checked for the package
 
-How each part of WinOrbit behaves once it runs from a package. Checked against the code and Microsoft's documentation, and covered by unit tests (`StorePackageTests`). **Not yet tried on a real install of the package:** start-up at sign-in, the import, the tweaks and the capture permission still need that test.
+How each part of WinOrbit behaves once it runs from a package. Covered by unit tests (`StorePackageTests`), and tried on 1 December 2026 on Windows 11 (build 26300) with a Developer Mode install of the x64 package (placeholder identity, so not signed by the Store). MakeAppx accepted the manifest and packed it (82 MB).
 
 | Area | Result |
 |---|---|
-| Settings and data | Moved to the package's LocalState folder on purpose. Under `%APPDATA%` Windows would keep new files in a hidden per-package copy: Explorer (**Open data folder**) wouldn't show them, and a gradient wallpaper saved there couldn't be read by Windows. The first start copies the installer version's files. |
-| Start at sign-in | Startup task instead of the Run key. Windows starts the task with no arguments, so WinOrbit asks Windows how it was started (`AppInstance.GetActivatedEventArgs`) to start quietly in the tray, as `--startup` does. |
-| Update check | Hidden and never runs. |
-| Windows Tweaks, dark mode, night light, accent | Need `unvirtualizedResources` (see above), with a fallback to Windows Settings. |
-| Uninstaller entry | Windows' own uninstall. There is no `--revert-tweaks` prompt, so the Tweaks page reminds people to **Revert all** first. |
-| Command-line switches, AI-tool hooks | Through the `WinOrbit.exe` app alias. |
-| Single instance, tray icon, global hotkeys, the local pipe | Not affected by packaging: the app runs as a full-trust desktop app. |
-| Rainmeter | Read-only access to Rainmeter's files and documented commands; unaffected. |
-| Wi-Fi and Bluetooth tiles, Bluetooth cards | Declared as the `radios` and `bluetooth` device capabilities. |
-| Live glass (Windows 11) | Declared as `graphicsCaptureProgrammatic` and `graphicsCaptureWithoutBorder`. Windows lists both under Privacy & security, where people can switch them off. |
+| Starting | Ran with its package identity; started in about 1.7 s on the first start. |
+| Settings and data | **Tried.** The first start copied 8 files from `%APPDATA%\WinOrbit` (logs and `startup.jitprofile` left out) into LocalState, and `%APPDATA%\WinOrbit` was unchanged afterwards. Kept in LocalState on purpose: new files under `%APPDATA%` would go to a hidden per-package copy (seen in the test), which Explorer wouldn't show. |
+| Start with Windows | **Tried.** The switch turned the startup task on (Windows' state 2, "enabled") with no prompt. The installer version's Run entry was left alone. Not tried: an actual sign-in. Windows starts the task with no arguments, so WinOrbit asks Windows how it was started (`AppInstance.GetActivatedEventArgs`) to start quietly in the tray, as `--startup` does. |
+| Updates | **Tried:** Settings shows the Store wording, and the automatic check ran exactly 5 minutes after start. The Store answered `0x803FB112` because it doesn't list a test install, so the check only wrote a line in the log, as intended. Finding and installing a real update can only be tried once WinOrbit is on the Store. |
+| Windows Tweaks, dark mode, night light, accent | **Tried:** a test value written from inside the package reached the real `HKEY_CURRENT_USER` (then deleted). Needs `unvirtualizedResources` (see above), with a fallback to Windows Settings. |
+| Live glass (Windows 11) | **Tried.** Without Windows' permission it ran with a thin coloured frame round the screen (pink on this build). Now WinOrbit asks first: Windows showed "Let WinOrbit take screenshots or record the screen?" and the border question; after **Yes** to both, live glass ran with no frame. |
+| Programs WinOrbit opens | **Tried:** Explorer opened from **Open data folder** ran outside the package, like any program. Rainmeter, the browser and files open the same way, so their own settings aren't kept in WinOrbit's package. |
+| Command-line switches, AI-tool hooks | **Tried:** `WinOrbit.exe --page settings` through the app alias opened Settings in the running copy; `--agent` with a JSON line on standard input returned 0. |
+| Uninstall | **Tried:** removing the package deleted its data folder, alias and startup task; nothing else was touched. There is no `--revert-tweaks` prompt, so the Tweaks page reminds people to **Revert all** first. |
+| Single instance, tray icon, global hotkeys, the local pipe | The app runs as a full-trust desktop app; the island pipe opened as usual. |
+| Rainmeter | Read-only access to Rainmeter's files and documented commands; not tried (Rainmeter wasn't running). |
+| Wi-Fi and Bluetooth tiles, Bluetooth cards | Declared as the `radios` and `bluetooth` device capabilities. `radios` read as allowed inside the package. |
 | Windows App Certification Kit | Not installed on the development PC. Partner Center runs the same checks when you submit. |

@@ -1,6 +1,7 @@
 using System.IO;
 using System.Xml.Linq;
 using Windows.ApplicationModel;
+using Windows.Security.Authorization.AppCapabilityAccess;
 using WinOrbit.Core;
 using WinOrbit.Services;
 using WinOrbit.WindowsIntegration;
@@ -83,14 +84,59 @@ public class StorePackageTests
     }
 
     [Fact]
-    public void The_Store_build_never_checks_for_updates_itself()
+    public void Update_checks_stay_opt_in_in_every_version()
     {
-        Assert.True(Updates.CheckAllowed(selfUpdating: true, updateCheck: true, networkAllowed: true));
-        Assert.False(Updates.CheckAllowed(selfUpdating: false, updateCheck: true, networkAllowed: true));
-        Assert.False(Updates.CheckAllowed(true, updateCheck: false, networkAllowed: true));
-        Assert.False(Updates.CheckAllowed(true, true, networkAllowed: false));
-        Assert.True(Updates.SelfUpdating);   // tests don't run from a package
+        Assert.True(Updates.CheckAllowed(updateCheck: true, networkAllowed: true));
+        Assert.False(Updates.CheckAllowed(updateCheck: false, networkAllowed: true));
+        Assert.False(Updates.CheckAllowed(updateCheck: true, networkAllowed: false));
+        Assert.False(Updates.FromStore);   // tests don't run from a package
     }
+
+    private static readonly DateTime Now = new(2026, 12, 1, 12, 0, 0);
+
+    [Fact]
+    public void The_Store_version_looks_5_minutes_after_every_start_then_every_48_hours()
+    {
+        // First look of a run: 5 minutes after start, however recently the last run looked.
+        Assert.Equal(TimeSpan.FromMinutes(5), Updates.Wait(Now.AddHours(-1), Now, store: true, lookedThisRun: false));
+        Assert.Equal(TimeSpan.FromMinutes(5), Updates.Wait(null, Now, store: true, lookedThisRun: false));
+        Assert.True(Updates.DueNow(Now.AddHours(-1), Now, store: true, lookedThisRun: false));
+        // After that: every 48 hours.
+        Assert.False(Updates.DueNow(Now.AddHours(-1), Now, store: true, lookedThisRun: true));
+        Assert.Equal(TimeSpan.FromHours(47) + TimeSpan.FromSeconds(5), Updates.Wait(Now.AddHours(-1), Now, store: true, lookedThisRun: true));
+        Assert.True(Updates.DueNow(Now.AddHours(-48), Now, store: true, lookedThisRun: true));
+        // The GitHub versions keep their rule: at start-up only when 48 hours have passed.
+        Assert.False(Updates.DueNow(Now.AddHours(-1), Now, store: false, lookedThisRun: false));
+        Assert.Equal(TimeSpan.FromSeconds(40), Updates.Wait(Now.AddHours(-50), Now, store: false, lookedThisRun: false));
+    }
+
+    [Fact]
+    public void The_Store_answer_reads_as_the_newest_version_or_this_one()
+    {
+        var current = new Version(2, 0, 0, 0);
+        Assert.Equal(new Version(2, 0, 0), Updates.Newest(Array.Empty<PackageVersion>(), current));   // nothing newer: "you have the latest"
+        Assert.Equal(new Version(2, 1, 0), Updates.Newest(new[] { new PackageVersion(2, 1, 0, 0) }, current));
+        Assert.Equal(new Version(2, 1, 3), Updates.Newest(new[] { new PackageVersion(2, 0, 5, 0), new PackageVersion(2, 1, 3, 0) }, current));
+        Assert.True(Updates.ShouldTell(Updates.Newest(new[] { new PackageVersion(2, 1, 0, 0) }, current), current, ""));
+        Assert.False(Updates.ShouldTell(Updates.Newest(Array.Empty<PackageVersion>(), current), current, ""));
+    }
+
+    [Fact]
+    public void Store_errors_without_a_message_keep_their_code()
+    {
+        Assert.Equal("COMException 0x803FB112", Updates.Describe(new System.Runtime.InteropServices.COMException("", unchecked((int)0x803FB112))));
+        Assert.Equal("Exception 0x803FB112", Updates.Describe(new Exception("Exception from HRESULT: 0x803FB112") { HResult = unchecked((int)0x803FB112) }));
+        Assert.Equal("Network access is turned off in Settings › Privacy.", Updates.Describe(new InvalidOperationException("Network access is turned off in Settings › Privacy.")));
+    }
+
+    [Theory]
+    [InlineData(null, true)]                                         // nothing to install, or the Store couldn't be asked: open its Downloads page
+    [InlineData(Windows.Services.Store.StorePackageUpdateState.Completed, false)]
+    [InlineData(Windows.Services.Store.StorePackageUpdateState.Canceled, false)]    // the person said no
+    [InlineData(Windows.Services.Store.StorePackageUpdateState.OtherError, true)]
+    [InlineData(Windows.Services.Store.StorePackageUpdateState.ErrorWiFiRequired, true)]
+    public void Update_falls_back_to_the_Stores_Downloads_page(Windows.Services.Store.StorePackageUpdateState? state, bool opens) =>
+        Assert.Equal(opens, Updates.OpenStoreAfter(state));
 
     [Theory]
     [InlineData(StartupTaskState.Enabled, true)]
@@ -119,6 +165,26 @@ public class StorePackageTests
         Assert.Equal(@"D:\Apps\WinOrbit\WinOrbit.exe", AgentSetup.HookExe(@"D:\Apps\WinOrbit\WinOrbit.exe", false, Local));
         Assert.Equal("WinOrbit.exe", AgentSetup.HookExe(null, false, Local));
     }
+
+    // ----- live glass in the Store version: Windows' capture permission -----
+
+    [Theory]
+    // not packaged: Windows doesn't ask
+    [InlineData(false, AppCapabilityAccessStatus.DeniedBySystem, AppCapabilityAccessStatus.DeniedByUser, false, LiveGlass.CaptureStep.Go)]
+    [InlineData(true, AppCapabilityAccessStatus.Allowed, AppCapabilityAccessStatus.Allowed, false, LiveGlass.CaptureStep.Go)]
+    [InlineData(true, AppCapabilityAccessStatus.Allowed, AppCapabilityAccessStatus.Allowed, true, LiveGlass.CaptureStep.Go)]
+    // Windows still has to ask: once
+    [InlineData(true, AppCapabilityAccessStatus.UserPromptRequired, AppCapabilityAccessStatus.UserPromptRequired, false, LiveGlass.CaptureStep.Ask)]
+    [InlineData(true, AppCapabilityAccessStatus.Allowed, AppCapabilityAccessStatus.UserPromptRequired, false, LiveGlass.CaptureStep.Ask)]
+    [InlineData(true, AppCapabilityAccessStatus.UserPromptRequired, AppCapabilityAccessStatus.Allowed, false, LiveGlass.CaptureStep.Ask)]
+    [InlineData(true, AppCapabilityAccessStatus.UserPromptRequired, AppCapabilityAccessStatus.UserPromptRequired, true, LiveGlass.CaptureStep.Refused)]
+    // a no from the person, the system or a manifest without the capability: no frame round the screen, no live glass
+    [InlineData(true, AppCapabilityAccessStatus.Allowed, AppCapabilityAccessStatus.DeniedByUser, false, LiveGlass.CaptureStep.Refused)]
+    [InlineData(true, AppCapabilityAccessStatus.DeniedBySystem, AppCapabilityAccessStatus.Allowed, false, LiveGlass.CaptureStep.Refused)]
+    [InlineData(true, AppCapabilityAccessStatus.UserPromptRequired, AppCapabilityAccessStatus.NotDeclaredByApp, false, LiveGlass.CaptureStep.Refused)]
+    public void The_Store_version_asks_Windows_once_before_capturing_and_never_runs_with_a_frame(
+        bool packaged, AppCapabilityAccessStatus programmatic, AppCapabilityAccessStatus borderless, bool asked, LiveGlass.CaptureStep expected) =>
+        Assert.Equal(expected, LiveGlass.CaptureDecision(packaged, programmatic, borderless, asked));
 
     // ----- the manifest template (packaging/msix/AppxManifest.xml) agrees with the code -----
 
@@ -163,5 +229,37 @@ public class StorePackageTests
         Assert.Equal("Windows.FullTrustApplication", (string?)app.Attribute("EntryPoint"));
         var family = doc.Descendants(Foundation + "TargetDeviceFamily").Single();
         Assert.Equal("10.0.19041.0", (string?)family.Attribute("MinVersion"));   // the same as the installer's MinVersion
+    }
+
+    [Fact]
+    public void The_build_script_fills_in_every_value_in_double_braces()
+    {
+        // tools/build-msix.ps1 replaces exactly these and refuses to pack if any {{ is left (a comment counts too).
+        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "AppxManifest.xml"));
+        var known = new[] { "{{IdentityName}}", "{{Publisher}}", "{{PublisherDisplayName}}", "{{Version}}", "{{Architecture}}" };
+        foreach (var token in known) text = text.Replace(token, "x");
+        Assert.DoesNotContain("{{", text);
+    }
+
+    [Fact]
+    public void Every_logo_the_manifest_names_has_a_100_percent_picture()
+    {
+        var assets = Path.Combine(RepoRoot(), "packaging", "msix", "Assets");
+        var names = Template().Descendants().SelectMany(e => e.Attributes().Select(a => a.Value).Append(e.HasElements ? "" : e.Value))
+            .Where(v => v.EndsWith(".png", StringComparison.OrdinalIgnoreCase)).Distinct().ToList();
+        Assert.Equal(5, names.Count);   // StoreLogo, Square150x150Logo, Square44x44Logo, Wide310x150Logo, SmallTile
+        foreach (var name in names)
+        {
+            Assert.StartsWith(@"Assets\", name);
+            var scaled = Path.GetFileNameWithoutExtension(name) + ".scale-100.png";
+            Assert.True(File.Exists(Path.Combine(assets, scaled)), $"{scaled} is missing from packaging/msix/Assets");
+        }
+    }
+
+    private static string RepoRoot()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+            if (File.Exists(Path.Combine(dir.FullName, "WinOrbit.sln"))) return dir.FullName;
+        throw new DirectoryNotFoundException("WinOrbit.sln not found above " + AppContext.BaseDirectory);
     }
 }

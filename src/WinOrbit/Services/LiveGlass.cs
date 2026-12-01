@@ -7,6 +7,7 @@ using System.Windows.Threading;
 using Windows.Graphics.Capture;
 using Windows.Graphics.DirectX;
 using Windows.Graphics.DirectX.Direct3D11;
+using Windows.Security.Authorization.AppCapabilityAccess;
 using WinOrbit.Core;
 using WinOrbit.Interop;
 using WinOrbit.Wallpaper;
@@ -135,12 +136,70 @@ public sealed class LiveGlass
     public void Apply()
     {
         var want = Hub.Settings.General.LiveGlass && Supported;
+        if (!want) _asked = false;   // turning it off and on lets the Store version ask Windows again
         if (want == _on) { if (_on) Reconcile(); return; }
         if (want) Start(); else Stop(null);
     }
 
+    // ----- the Microsoft Store version: Windows' permission to capture -----
+    private const string Programmatic = "graphicsCaptureProgrammatic", Borderless = "graphicsCaptureWithoutBorder";
+    internal const string NoCapturePermission = "Windows hasn't allowed WinOrbit to capture the screen without a border. Allow it in Windows Settings › Privacy & security (Screenshot borders, and Screenshots and apps), then turn live glass off and on.";
+    private bool _asking, _asked;
+
+    public enum CaptureStep { Go, Ask, Refused }
+
+    /// <summary>
+    /// Whether this copy may start capturing. Only a packaged copy (the Microsoft Store version) needs Windows' permission
+    /// to capture without the picker and without a coloured frame round the screen; it asks once, when live glass is
+    /// turned on, and stays off if the answer is no (a frame round the screen would be worse than the wallpaper).
+    /// </summary>
+    internal static CaptureStep CaptureDecision(bool packaged, AppCapabilityAccessStatus programmatic, AppCapabilityAccessStatus borderless, bool askedAlready)
+    {
+        if (!packaged || (programmatic == AppCapabilityAccessStatus.Allowed && borderless == AppCapabilityAccessStatus.Allowed)) return CaptureStep.Go;
+        var undecided = programmatic is AppCapabilityAccessStatus.Allowed or AppCapabilityAccessStatus.UserPromptRequired
+                     && borderless is AppCapabilityAccessStatus.Allowed or AppCapabilityAccessStatus.UserPromptRequired;
+        return undecided && !askedAlready ? CaptureStep.Ask : CaptureStep.Refused;
+    }
+
+    private static AppCapabilityAccessStatus Access(string capability)
+    {
+        try { return AppCapability.Create(capability).CheckAccess(); }
+        catch (Exception ex) { Log.Warn($"Live glass: {capability}: {ex.Message}"); return AppCapabilityAccessStatus.DeniedBySystem; }
+    }
+
+    /// <summary>Windows shows its own prompts (once each); live glass then starts if both are allowed.</summary>
+    private async void AskForCapture()
+    {
+        _asking = true;
+        try
+        {
+            foreach (var capability in new[] { Programmatic, Borderless })
+            {
+                var cap = AppCapability.Create(capability);
+                if (cap.CheckAccess() == AppCapabilityAccessStatus.UserPromptRequired)
+                    Log.Info($"Live glass: asked Windows for {capability}: {await cap.RequestAccessAsync()}");
+            }
+        }
+        catch (Exception ex) { Log.Warn("Live glass: asking Windows for capture permission failed: " + ex.Message); }
+        finally { _asking = false; _asked = true; }
+        Apply();
+    }
+
     private void Start()
     {
+        if (AppPackage.Packaged)
+        {
+            switch (CaptureDecision(true, Access(Programmatic), Access(Borderless), _asked))
+            {
+                case CaptureStep.Ask:
+                    if (!_asking) AskForCapture();
+                    return;
+                case CaptureStep.Refused:
+                    if (Problem != NoCapturePermission) Log.Info("Live glass: no capture permission from Windows");
+                    Problem = NoCapturePermission;
+                    return;
+            }
+        }
         try { _gpu ??= Gpu.Create(); }
         catch (Exception ex) { Problem = "The graphics card could not be used for it."; Log.Warn("Live glass: " + ex.Message); return; }
         _on = true;

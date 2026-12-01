@@ -124,8 +124,8 @@ foreach ($a in $Arch) {
 
   # ------------------------------------------------------------ pack (MakeAppx also checks the manifest against the schemas)
   $msix = Join-Path $out "WinOrbit_$($msixVersion)_$a.msix"
-  & $makeappx pack /d $layout /p $msix /o
-  if ($LASTEXITCODE -ne 0) { throw "makeappx pack failed" }
+  $packLog = & $makeappx pack /d $layout /p $msix /o 2>&1   # it lists every file; shown only if it fails
+  if ($LASTEXITCODE -ne 0) { $packLog; throw "makeappx pack failed" }
   $packages += $msix
 }
 if ($LayoutOnly) { return }

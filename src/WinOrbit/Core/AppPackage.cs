@@ -12,7 +12,7 @@ namespace WinOrbit.Core;
 /// <item>Settings and data live in the package's own folder, which Windows deletes on uninstall (<see cref="Paths.Root"/>).
 /// The first start copies the installer version's files over (<see cref="ImportInstallerData"/>).</item>
 /// <item>"Start with Windows" uses the package's startup task instead of the Run key (<c>WindowsIntegration.Startup</c>).</item>
-/// <item>The Store updates the app, so it never checks for updates itself (<c>Services.Updates.SelfUpdating</c>).</item>
+/// <item>Its opt-in update check asks the Microsoft Store instead of GitHub, and the Store installs updates (<c>Services.Updates.FromStore</c>).</item>
 /// <item>Windows may keep its registry writes private to the package (<see cref="CanChangeWindowsSettings"/>).</item>
 /// </list>
 /// </summary>

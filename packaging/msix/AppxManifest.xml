@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  MSIX manifest for the Microsoft Store build. tools/build-msix.ps1 fills in the {{...}} values (identity from
+  MSIX manifest for the Microsoft Store build. tools/build-msix.ps1 fills in the values in double braces (identity from
   StoreIdentity.json, version from VERSION) and writes the result into the package. Docs: docs/STORE.md.
 
   The blocks between "unvirtualized" markers let WinOrbit change Windows' own settings (dark mode, accent colour, taskbar
