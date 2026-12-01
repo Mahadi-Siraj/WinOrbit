@@ -102,9 +102,6 @@ public static class LauncherIndex
         ("settings", "Settings", "shortcuts privacy network startup"), ("about", "About & Diagnostics", "memory cpu log ledger")
     };
 
-    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool LockWorkStation();
-    [System.Runtime.InteropServices.DllImport("powrprof.dll")] private static extern bool SetSuspendState(bool hibernate, bool force, bool disableWake);
-
     private static IEnumerable<LauncherItem> Fixed()
     {
         foreach (var (title, uri, kw) in WindowsSettings)
@@ -133,8 +130,8 @@ public static class LauncherIndex
         yield return Act("dnd", "Do not disturb", "Opens the notification centre", "dnd do not disturb notifications focus quiet", "", () => Island.IslandWindow.OpenUri("ms-actioncenter:"));
         foreach (var p in Hub.Profiles.All)
             yield return Act("profile:" + p.Id, $"Profile: {p.Name}", p.Description, "profile mode " + p.Name, p.Glyph, () => Hub.Profiles.Apply(p));
-        yield return Act("lock", "Lock the PC", "Press Enter again to lock", "lock screen away", Design.Glyph.Lock, () => LockWorkStation(), true);
-        yield return Act("sleep", "Sleep", "Press Enter again to put the PC to sleep", "sleep suspend standby", Design.Glyph.Moon, () => SetSuspendState(false, false, false), true);
+        yield return Act("lock", "Lock the PC", "Press Enter again to lock", "lock screen away", Design.Glyph.Lock, () => Interop.Native.LockWorkStation(), true);
+        yield return Act("sleep", "Sleep", "Press Enter again to put the PC to sleep", "sleep suspend standby", Design.Glyph.Moon, () => Interop.Native.SetSuspendState(false, false, false), true);
     }
 
     private static IEnumerable<LauncherItem> RecentFiles()

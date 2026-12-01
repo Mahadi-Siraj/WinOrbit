@@ -578,6 +578,44 @@ public class LiveActivityTests
     }
 
     [Fact]
+    public void Native_structs_keep_the_sizes_Windows_expects()
+    {
+        // Text fields are fixed UTF-16 buffers now; a wrong length would shift every field after it.
+        Assert.Equal(104, System.Runtime.InteropServices.Marshal.SizeOf<WinOrbit.Interop.Native.MONITORINFOEX>());
+        Assert.Equal(840, System.Runtime.InteropServices.Marshal.SizeOf<WinOrbit.Interop.Native.DISPLAY_DEVICE>());
+        Assert.Equal(264, System.Runtime.InteropServices.Marshal.SizeOf<WinOrbit.Interop.Native.PHYSICAL_MONITOR>());
+        Assert.Equal(696, System.Runtime.InteropServices.Marshal.SizeOf<WinOrbit.Interop.Native.SHFILEINFO>());
+        Assert.Equal(976, System.Runtime.InteropServices.Marshal.SizeOf<WinOrbit.Interop.Native.NOTIFYICONDATA>());
+
+        // The string properties round-trip and cut text that doesn't fit, always leaving the closing zero.
+        var tray = new WinOrbit.Interop.Native.NOTIFYICONDATA { szTip = "WinOrbit", szInfoTitle = new string('x', 200) };
+        Assert.Equal("WinOrbit", tray.szTip);
+        Assert.Equal(63, tray.szInfoTitle.Length);
+        Assert.Equal("", tray.szInfo);
+    }
+
+    [Fact]
+    public void Native_reads_real_window_and_process_text()
+    {
+        var shell = WinOrbit.Interop.Native.GetShellWindow();
+        if (shell == IntPtr.Zero) return;   // no desktop (a service session)
+        Assert.Equal("Progman", WinOrbit.Interop.Native.ClassNameOf(shell));
+        Assert.NotNull(WinOrbit.Interop.Native.WindowText(shell));
+        Assert.Equal(Environment.ProcessPath, WinOrbit.Interop.Native.ProcessImagePath((uint)Environment.ProcessId), ignoreCase: true);
+        Assert.False(string.IsNullOrEmpty(WinOrbit.Interop.Native.KnownFolder(new Guid("FDD39AD0-238F-46AF-ADB4-6C85480369C7"))));   // Documents
+        var monitors = 0;
+        WinOrbit.Interop.Native.EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (h, _, _, _) =>
+        {
+            var info = new WinOrbit.Interop.Native.MONITORINFOEX { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<WinOrbit.Interop.Native.MONITORINFOEX>() };
+            Assert.True(WinOrbit.Interop.Native.GetMonitorInfo(h, ref info));
+            Assert.StartsWith(@"\\.\DISPLAY", info.szDevice);
+            monitors++;
+            return true;
+        }, IntPtr.Zero);
+        Assert.True(monitors > 0);
+    }
+
+    [Fact]
     public void Microphone_sources_merge_into_one_name_per_app()
     {
         var merged = PrivacyIndicator.Merge(new[] { "Brave Browser", "Zoom" }, new[] { "brave browser", "Discord", " " });

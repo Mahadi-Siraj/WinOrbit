@@ -28,7 +28,7 @@ src/WinOrbit
 ├─ App.xaml(.cs)          Application shell: single instance, start-up order, tray, hotkeys, CLI (--page, --quit, --revert-tweaks)
 ├─ Hub.cs                 Service locator for long-lived services
 ├─ Core/                  Models (settings, themes, profiles, widgets) + Store (atomic JSON, debounced saves, local log)
-├─ Interop/Native.cs      Every P/Invoke and COM interface in one auditable file
+├─ Interop/Native.cs      Every native function ([LibraryImport]) and COM interface, grouped by DLL
 ├─ Design/                Design system: ThemeEngine (+10 presets, undo/redo), GlassSurface, Controls.xaml styles,
 │                         Motion (reduced-motion aware), Visuals (sparkline, ring, equaliser, month view), Dialogs
 ├─ Wallpaper/             WallpaperEngine, Palette extraction & colour maths, LiveWallpaper (Wallpaper Engine / Lively)

@@ -7,6 +7,8 @@ using Windows.Networking.Connectivity;
 using WinOrbit.Core;
 using WinOrbit.WindowsIntegration;
 
+using static WinOrbit.Interop.Native;
+
 namespace WinOrbit.Services;
 
 /// <summary>
@@ -57,7 +59,6 @@ public sealed class DeviceEvents : IDisposable
     private readonly Dictionary<string, DateTime> _recent = new();
     private bool _btReady, _bleReady, _usbReady;
 
-    [DllImport("user32.dll")] private static extern short GetKeyState(int key);
     private const int VkCapital = 0x14, VkNumLock = 0x90, VkScroll = 0x91;
 
     public DeviceEvents(Dispatcher ui, Func<IslandSettings> settings) { _ui = ui; _settings = settings; }
@@ -153,13 +154,9 @@ public sealed class DeviceEvents : IDisposable
     // ------------------------------------------------------------------ Wi-Fi service notifications (instant)
     [StructLayout(LayoutKind.Sequential)]
     private struct WlanNotification { public uint Source, Code; public Guid Interface; public uint Size; public IntPtr Data; }
-    private delegate void WlanCallback(IntPtr data, IntPtr context);
-    [DllImport("wlanapi.dll")] private static extern uint WlanOpenHandle(uint version, IntPtr reserved, out uint negotiated, out IntPtr handle);
-    [DllImport("wlanapi.dll")] private static extern uint WlanCloseHandle(IntPtr handle, IntPtr reserved);
-    [DllImport("wlanapi.dll")] private static extern uint WlanRegisterNotification(IntPtr handle, uint source, bool ignoreDuplicate, WlanCallback? callback, IntPtr context, IntPtr reserved, out uint previous);
     private const uint WlanSourceAcm = 0x8, AcmConnectionComplete = 10, AcmDisconnected = 21;
     private IntPtr _wlan;
-    private WlanCallback? _wlanCallback;   // kept alive while registered
+    private WinOrbit.Interop.Native.WlanCallback? _wlanCallback;   // kept alive while registered
 
     private void SetWlan(bool on)
     {

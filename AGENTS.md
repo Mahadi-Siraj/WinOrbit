@@ -18,7 +18,7 @@ WPF on .NET 10 (LTS), Windows only, no NuGet packages in the app (keep it that w
 * **Never** add DLL injection, hooks inside other processes, system-file patches, admin requirements or anything that weakens Windows security.
 * **No network access by default.** Every request goes through the network gate in `Services/Network.cs`, behind its own off-by-default switch, and is listed in [docs/PRIVACY.md](docs/PRIVACY.md).
 * Prefer Windows change notifications over polling. Stop any work nobody is looking at.
-* P/Invoke goes in `Interop/Native.cs`.
+* P/Invoke goes in `Interop/Native.cs`, as `[LibraryImport]` (rules in the developer guide).
 * Put decision logic in small `internal static` functions and add unit tests for them (the test project sees internals).
 * Settings: add properties with safe defaults to `Core/Models.cs`; old settings files must keep loading.
 * Island changes must work on all four screen edges, every shape, and with Reduced Motion on.

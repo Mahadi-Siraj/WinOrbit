@@ -261,9 +261,7 @@ internal static class AgentSetup
     {
         var exe = HookExe(Environment.ProcessPath, Core.AppPackage.Packaged, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         if (!exe.Contains(' ')) return exe;
-        var sb = new StringBuilder(520);
-        var n = Interop.Native.GetShortPathName(exe, sb, (uint)sb.Capacity);
-        return n > 0 && n < sb.Capacity && !sb.ToString().Contains(' ') ? sb.ToString() : exe;
+        return Interop.Native.ShortPath(exe) is { } s && !s.Contains(' ') ? s : exe;
     }
 
     /// <summary>

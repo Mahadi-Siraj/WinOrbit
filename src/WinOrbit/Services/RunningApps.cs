@@ -1,6 +1,7 @@
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 using WinOrbit.Interop;
+
+using static WinOrbit.Interop.Native;
 
 namespace WinOrbit.Services;
 
@@ -16,8 +17,6 @@ public static class RunningApps
     private const uint GwOwner = 4;
     private const int DwmwaCloaked = 14;
 
-    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out int value, int size);
-    [DllImport("user32.dll")] private static extern int GetWindowTextLength(IntPtr h);
 
     public static List<App> List()
     {

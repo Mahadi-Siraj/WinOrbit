@@ -152,8 +152,7 @@ public sealed class IslandPipe : IDisposable
     /// </summary>
     private static bool FromAnotherComputer(NamedPipeServerStream pipe)
     {
-        var name = new StringBuilder(256);
-        return Native.GetNamedPipeClientComputerName(pipe.SafePipeHandle, name, (uint)name.Capacity * 2);
+        return Native.PipeClientIsRemote(pipe.SafePipeHandle);
     }
 
     /// <summary>The sending program's name ("python", "pwsh"), from the process on the other end of the pipe.</summary>

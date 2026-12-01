@@ -1,16 +1,24 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using System.Text;
+using Microsoft.Win32.SafeHandles;
 
 namespace WinOrbit.Interop;
 
 /// <summary>
-/// Every native entry point WinOrbit uses, in one auditable place.
-/// All of these act on WinOrbit's own windows or read public system state;
-/// nothing here injects into, patches or hooks another process.
+/// Every native function WinOrbit calls, in one auditable place, grouped by the Windows DLL it lives in. All of them
+/// act on WinOrbit's own windows or read public system state; nothing here injects into, patches or hooks another
+/// process. The calls use [LibraryImport], so their marshalling code is generated at compile time (no runtime
+/// marshalling stubs) and every string is passed as UTF-16 to the Windows "W" function, named explicitly.
+/// Functions that take a callback have a small wrapper that passes the delegate as a function pointer; whoever
+/// registers a callback must keep the delegate alive for as long as Windows may call it.
 /// </summary>
-public static class Native
+public static partial class Native
 {
-    // ---------- structs ----------
+    private const string User32 = "user32.dll", Kernel32 = "kernel32.dll", Gdi32 = "gdi32.dll", Shell32 = "shell32.dll",
+        Dwmapi = "dwmapi.dll", Advapi32 = "advapi32.dll", Combase = "combase.dll", Powrprof = "powrprof.dll";
+
+    // ======================================================================================== structs
+
     [StructLayout(LayoutKind.Sequential)]
     public struct RECT
     {
@@ -22,14 +30,39 @@ public static class Native
     [StructLayout(LayoutKind.Sequential)]
     public struct POINT { public int X, Y; }
 
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    // Fixed-size UTF-16 text inside a struct (WCHAR name[32] and so on), held as 16-bit units so the structs stay
+    // blittable and are passed to Windows as they are; the string properties read and write them.
+    [InlineArray(32)] public struct Chars32 { private ushort _c; }
+    [InlineArray(64)] public struct Chars64 { private ushort _c; }
+    [InlineArray(80)] public struct Chars80 { private ushort _c; }
+    [InlineArray(128)] public struct Chars128 { private ushort _c; }
+    [InlineArray(256)] public struct Chars256 { private ushort _c; }
+    [InlineArray(260)] public struct Chars260 { private ushort _c; }
+
+    private static string Text(ReadOnlySpan<ushort> units)
+    {
+        var s = MemoryMarshal.Cast<ushort, char>(units);
+        var end = s.IndexOf('\0');
+        return new string(end < 0 ? s : s[..end]);
+    }
+
+    private static void SetText(Span<ushort> units, string? value)
+    {
+        var target = MemoryMarshal.Cast<ushort, char>(units);
+        target.Clear();
+        value ??= "";
+        value.AsSpan(0, Math.Min(value.Length, target.Length - 1)).CopyTo(target);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     public struct MONITORINFOEX
     {
         public int cbSize;
         public RECT rcMonitor;
         public RECT rcWork;
         public uint dwFlags;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string szDevice;
+        private Chars32 _device;
+        public string szDevice { get => Text(_device); set => SetText(_device, value); }
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -52,21 +85,24 @@ public static class Native
         public int BatteryLifeTime, BatteryFullLifeTime;
     }
 
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    [StructLayout(LayoutKind.Sequential)]
     public struct NOTIFYICONDATA
     {
         public int cbSize;
         public IntPtr hWnd;
         public uint uID, uFlags, uCallbackMessage;
         public IntPtr hIcon;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string szTip;
+        private Chars128 _tip;
         public uint dwState, dwStateMask;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)] public string szInfo;
+        private Chars256 _info;
         public uint uVersion;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)] public string szInfoTitle;
+        private Chars64 _infoTitle;
         public uint dwInfoFlags;
         public Guid guidItem;
         public IntPtr hBalloonIcon;
+        public string szTip { get => Text(_tip); set => SetText(_tip, value); }
+        public string szInfo { get => Text(_info); set => SetText(_info, value); }
+        public string szInfoTitle { get => Text(_infoTitle); set => SetText(_infoTitle, value); }
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -82,21 +118,24 @@ public static class Native
         public IntPtr lParam;
     }
 
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    [StructLayout(LayoutKind.Sequential)]
     public struct SHFILEINFO
     {
         public IntPtr hIcon;
         public int iIcon;
         public uint dwAttributes;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string szDisplayName;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)] public string szTypeName;
+        private Chars260 _displayName;
+        private Chars80 _typeName;
+        public string szDisplayName { get => Text(_displayName); set => SetText(_displayName, value); }
+        public string szTypeName { get => Text(_typeName); set => SetText(_typeName, value); }
     }
 
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    [StructLayout(LayoutKind.Sequential)]
     public struct PHYSICAL_MONITOR
     {
         public IntPtr hPhysicalMonitor;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string szPhysicalMonitorDescription;
+        private Chars128 _description;
+        public string szPhysicalMonitorDescription { get => Text(_description); set => SetText(_description, value); }
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 16)]
@@ -112,7 +151,67 @@ public static class Native
     [StructLayout(LayoutKind.Sequential)]
     public struct NvmlMemory { public ulong Total, Free, Used; }
 
-    // ---------- constants ----------
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MSLLHOOKSTRUCT { public POINT Pt; public int MouseData; public int Flags; public int Time; public IntPtr ExtraInfo; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct D3D11_TEXTURE2D_DESC { public uint Width, Height, MipLevels, ArraySize, Format, SampleCount, SampleQuality, Usage, BindFlags, CPUAccessFlags, MiscFlags; }
+    [StructLayout(LayoutKind.Sequential)]
+    public struct D3D11_MAPPED_SUBRESOURCE { public IntPtr pData; public uint RowPitch, DepthPitch; }
+    [StructLayout(LayoutKind.Sequential)]
+    public struct D3D11_BOX { public uint Left, Top, Front, Right, Bottom, Back; }
+
+    // Display adapters and the monitors plugged into them (read-only), so the render check can tell
+    // "no monitor connected" (a switched-off DisplayPort screen) from a GPU that failed to present.
+    [StructLayout(LayoutKind.Sequential)]
+    public struct DISPLAY_DEVICE
+    {
+        public int cb;
+        private Chars32 _name;
+        private Chars128 _string;
+        public int StateFlags;
+        private Chars128 _id;
+        private Chars128 _key;
+        public string DeviceName { get => Text(_name); set => SetText(_name, value); }
+        public string DeviceString { get => Text(_string); set => SetText(_string, value); }
+        public string DeviceID { get => Text(_id); set => SetText(_id, value); }
+        public string DeviceKey { get => Text(_key); set => SetText(_key, value); }
+    }
+
+    // Display paths (read-only). Some drivers list no monitors under the adapter in EnumDisplayDevices even while
+    // one is plugged in and showing the desktop; the display configuration still has an active path to it.
+    [StructLayout(LayoutKind.Sequential)]
+    public struct DISPLAYCONFIG_PATH_INFO
+    {
+        public uint SourceAdapterLow; public int SourceAdapterHigh; public uint SourceId, SourceModeIndex, SourceStatus;
+        public uint TargetAdapterLow; public int TargetAdapterHigh; public uint TargetId, TargetModeIndex;
+        public int OutputTechnology, Rotation, Scaling;
+        public uint RefreshNumerator, RefreshDenominator;
+        public int ScanLineOrdering, TargetAvailable;
+        public uint TargetStatus, Flags;
+    }
+    [StructLayout(LayoutKind.Sequential, Size = 64)]
+    public struct DISPLAYCONFIG_MODE_INFO { public int InfoType; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct BITMAPINFOHEADER
+    {
+        public int biSize, biWidth, biHeight;
+        public short biPlanes, biBitCount;
+        public int biCompression, biSizeImage, biXPelsPerMeter, biYPelsPerMeter, biClrUsed, biClrImportant;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct BITMAP { public int bmType, bmWidth, bmHeight, bmWidthBytes; public ushort bmPlanes, bmBitsPixel; public IntPtr bmBits; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct SIZE { public int cx, cy; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct WINDOWPOS { public IntPtr hwnd, hwndInsertAfter; public int x, y, cx, cy; public uint flags; }
+
+    // ======================================================================================== constants
+
     public const int GWL_STYLE = -16, GWL_EXSTYLE = -20;
     public const int WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000, WS_EX_TRANSPARENT = 0x20, WS_EX_LAYERED = 0x80000;
     public const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40, SWP_NOOWNERZORDER = 0x200, SWP_NOSENDCHANGING = 0x400;
@@ -149,48 +248,12 @@ public static class Native
 
     public const byte VK_MEDIA_NEXT_TRACK = 0xB0, VK_MEDIA_PREV_TRACK = 0xB1, VK_MEDIA_PLAY_PAUSE = 0xB3;
 
-    // ---------- user32 ----------
-    [DllImport("user32.dll", SetLastError = true)] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
-    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] public static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int index);
-    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] public static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int index, IntPtr value);
-    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
-    [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int processId);
-    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hWnd, StringBuilder name, int max);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int max);
-    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
-    /// <summary>The keyboard layout (input language in the low word) a thread is using. Reads no keystrokes.</summary>
-    [DllImport("user32.dll")] public static extern IntPtr GetKeyboardLayout(uint threadId);
-    [DllImport("user32.dll")] public static extern int GetKeyboardLayoutList(int count, IntPtr[]? list);
-    [DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr hWnd, uint flags);
-    [DllImport("user32.dll")] public static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFOEX info);
-    public delegate bool MonitorEnumProc(IntPtr hMonitor, IntPtr hdc, IntPtr rect, IntPtr data);
-    [DllImport("user32.dll")] public static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr clip, MonitorEnumProc proc, IntPtr data);
-    [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT pt);
-
-    // ---- low-level mouse hook (WH_MOUSE_LL). It runs in WinOrbit's own process — nothing is injected anywhere —
-    // and the island installs it only while the pointer is over it, to catch the scroll wheel (see IslandWindow.Call.cs).
+    // Low-level mouse hook (WH_MOUSE_LL). It runs in WinOrbit's own process (nothing is injected anywhere), and the
+    // island installs it only while the pointer is over it, to catch the scroll wheel (see IslandWindow.Call.cs).
     public const int WH_MOUSE_LL = 14, WM_MOUSEWHEEL = 0x020A;
-    [StructLayout(LayoutKind.Sequential)]
-    public struct MSLLHOOKSTRUCT { public POINT Pt; public int MouseData; public int Flags; public int Time; public IntPtr ExtraInfo; }
-    public delegate IntPtr LowLevelMouseProc(int code, IntPtr wParam, IntPtr lParam);
-    [DllImport("user32.dll", SetLastError = true)] public static extern IntPtr SetWindowsHookEx(int idHook, LowLevelMouseProc fn, IntPtr module, uint threadId);
-    [DllImport("user32.dll")] public static extern bool UnhookWindowsHookEx(IntPtr hook);
-    [DllImport("user32.dll")] public static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr wParam, IntPtr lParam);
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr GetModuleHandle(string? name);
 
-    /// <summary>Which process is on the other end of a named pipe (the island's local card pipe names its sender).</summary>
-    [DllImport("kernel32.dll", SetLastError = true)] public static extern bool GetNamedPipeClientProcessId(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, out uint processId);
-    // ---- Live window glass: Windows.Graphics.Capture frames, shrunk on the graphics card (Services/LiveGlass.cs) ----
-
-    /// <summary>Keep a window out of screen captures (Windows 10 2004+), so live glass never captures itself.</summary>
-    [DllImport("user32.dll", SetLastError = true)] public static extern bool SetWindowDisplayAffinity(IntPtr hwnd, uint affinity);
     public const uint WDA_NONE = 0, WDA_EXCLUDEFROMCAPTURE = 0x11;
 
-    [DllImport("d3d11.dll")] public static extern int D3D11CreateDevice(IntPtr adapter, int driverType, IntPtr software, uint flags, IntPtr featureLevels, uint levels, uint sdkVersion, out IntPtr device, out int featureLevel, out IntPtr context);
-    [DllImport("d3d11.dll")] public static extern int CreateDirect3D11DeviceFromDXGIDevice(IntPtr dxgiDevice, out IntPtr graphicsDevice);
     public const int D3D_DRIVER_TYPE_HARDWARE = 1;
     public const uint D3D11_CREATE_DEVICE_BGRA_SUPPORT = 0x20, D3D11_SDK_VERSION = 7;
     public const uint DXGI_FORMAT_B8G8R8A8_UNORM = 87;
@@ -201,7 +264,6 @@ public static class Native
     public static readonly Guid IID_IDXGIDevice = new("54ec77fa-1377-44e6-8c32-88fd5f44c84c");
     /// <summary>ID3D10Multithread: screen capture uses the device from its own threads too, so the device must lock itself.</summary>
     public static readonly Guid IID_ID3D10Multithread = new("9b7e4e00-342c-4106-a19f-4f2704f689f0");
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)] public delegate int D3DSetMultithreadProtected(IntPtr multithread, int protect);   // ID3D10Multithread 5
     public static readonly Guid IID_ID3D11Texture2D = new("6f15aaf2-d208-4e89-9ab4-489535d34f9c");
     public static readonly Guid IID_IDirect3DDxgiInterfaceAccess = new("a9b3d012-3df2-4ee3-b8d1-8695f457d3c1");
     public static readonly Guid IID_IGraphicsCaptureItemInterop = new("3628e81b-3cac-4c60-b7f4-23ce0e0c3356");
@@ -209,84 +271,143 @@ public static class Native
     /// <summary>IGraphicsCaptureSession3 (Windows 11): IsBorderRequired, so a capture needs no yellow frame round the screen.</summary>
     public static readonly Guid IID_IGraphicsCaptureSession3 = new("f2cdd966-22ae-5ea1-9596-3a289344c3be");
 
-    [StructLayout(LayoutKind.Sequential)]
-    public struct D3D11_TEXTURE2D_DESC { public uint Width, Height, MipLevels, ArraySize, Format, SampleCount, SampleQuality, Usage, BindFlags, CPUAccessFlags, MiscFlags; }
-    [StructLayout(LayoutKind.Sequential)]
-    public struct D3D11_MAPPED_SUBRESOURCE { public IntPtr pData; public uint RowPitch, DepthPitch; }
+    public const uint GW_HWNDPREV = 3;
+    public const uint GA_ROOTOWNER = 3;
+    public const int DISPLAY_DEVICE_ACTIVE = 0x1, DISPLAY_DEVICE_ATTACHED_TO_DESKTOP = 0x1;
+    public const uint QDC_ONLY_ACTIVE_PATHS = 0x2, DISPLAYCONFIG_PATH_ACTIVE = 0x1;
+    private const int ERROR_INSUFFICIENT_BUFFER = 122;
+    public const uint PW_RENDERFULLCONTENT = 2;
+    public const uint SRCCOPY = 0x00CC0020, CAPTUREBLT = 0x40000000;
+    public const int SM_XVIRTUALSCREEN = 76, SM_YVIRTUALSCREEN = 77, SM_CXVIRTUALSCREEN = 78, SM_CYVIRTUALSCREEN = 79;
+    private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
 
-    // COM methods called by their place in the interface's table (slot numbers from the Windows SDK headers).
+    // ======================================================================================== callbacks
+
+    public delegate bool MonitorEnumProc(IntPtr hMonitor, IntPtr hdc, IntPtr rect, IntPtr data);
+    public delegate bool EnumProc(IntPtr hwnd, IntPtr lParam);
+    public delegate IntPtr LowLevelMouseProc(int code, IntPtr wParam, IntPtr lParam);
+    public delegate void WinEventProc(IntPtr hook, uint evt, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
+    public delegate void WlanCallback(IntPtr data, IntPtr context);
+
+    // COM methods called by their place in the interface's table (slot numbers from the Windows SDK headers), for the
+    // Direct3D and screen-capture objects that have no .NET wrapper (Services/LiveGlass.cs).
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] public delegate int D3DSetMultithreadProtected(IntPtr multithread, int protect);                                                  // ID3D10Multithread 5
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] public delegate int D3DCreateTexture2D(IntPtr device, ref D3D11_TEXTURE2D_DESC desc, IntPtr initialData, out IntPtr texture);      // ID3D11Device 5
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] public delegate int D3DCreateShaderResourceView(IntPtr device, IntPtr resource, IntPtr desc, out IntPtr view);                 // ID3D11Device 7
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] public delegate int D3DMap(IntPtr context, IntPtr resource, uint subresource, uint mapType, uint flags, out D3D11_MAPPED_SUBRESOURCE mapped); // ID3D11DeviceContext 14
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] public delegate void D3DUnmap(IntPtr context, IntPtr resource, uint subresource);                                               // ID3D11DeviceContext 15
-    [StructLayout(LayoutKind.Sequential)]
-    public struct D3D11_BOX { public uint Left, Top, Front, Right, Bottom, Back; }
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] public delegate void D3DCopySubresourceRegion(IntPtr context, IntPtr dst, uint dstSub, uint x, uint y, uint z, IntPtr src, uint srcSub, ref D3D11_BOX box); // 46
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] public delegate void D3DGenerateMips(IntPtr context, IntPtr view);                                                             // ID3D11DeviceContext 54
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] public delegate int DxgiGetInterface(IntPtr access, ref Guid iid, out IntPtr result);                                         // IDirect3DDxgiInterfaceAccess 3
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] public delegate int CaptureItemForMonitor(IntPtr interop, IntPtr monitor, ref Guid iid, out IntPtr item);                      // IGraphicsCaptureItemInterop 4
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] public delegate int WinRtPutBool(IntPtr self, byte value);                                                                     // IGraphicsCaptureSession3 put_IsBorderRequired 7
 
-    [DllImport("combase.dll", CharSet = CharSet.Unicode)] public static extern int WindowsCreateString(string source, int length, out IntPtr hstring);
-    [DllImport("combase.dll")] public static extern int WindowsDeleteString(IntPtr hstring);
-    [DllImport("combase.dll")] public static extern int RoGetActivationFactory(IntPtr classId, ref Guid iid, out IntPtr factory);
-
     /// <summary>The method in slot <paramref name="slot"/> of a COM object's interface table.</summary>
     public static T ComSlot<T>(IntPtr com, int slot) where T : Delegate =>
         Marshal.GetDelegateForFunctionPointer<T>(Marshal.ReadIntPtr(Marshal.ReadIntPtr(com), slot * IntPtr.Size));
 
-    /// <summary>Succeeds only for a client on another computer (a local client fails with ERROR_PIPE_LOCAL), so the pipe can refuse it.</summary>
-    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] public static extern bool GetNamedPipeClientComputerName(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, System.Text.StringBuilder name, uint size);
-    /// <summary>The 8.3 form of a path (no spaces), for commands that other programs run through a shell.</summary>
-    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] public static extern uint GetShortPathName(string longPath, System.Text.StringBuilder shortPath, uint size);
-    /// <summary>
-    /// The package family name of this process (the Microsoft Store build). Returns APPMODEL_ERROR_NO_PACKAGE (15700) for a copy
-    /// that wasn't installed from an MSIX package, and ERROR_INSUFFICIENT_BUFFER (122) with the needed length when <paramref name="name"/> is null.
-    /// </summary>
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern int GetCurrentPackageFamilyName(ref uint length, [Out] char[]? name);
-    [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint modifiers, uint vk);
-    [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
-    public delegate void WinEventProc(IntPtr hook, uint evt, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
-    [DllImport("user32.dll")] public static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr mod, WinEventProc proc, uint pid, uint thread, uint flags);
-    [DllImport("user32.dll")] public static extern bool UnhookWinEvent(IntPtr hook);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wParam, string? lParam, uint flags, uint timeout, out IntPtr result);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    public static extern bool SystemParametersInfo(uint action, uint param, string? pv, uint winIni);
-    [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)]
-    public static extern bool SystemParametersInfoBool(uint action, uint param, ref int pv, uint winIni);
-    [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)]
-    public static extern bool SystemParametersInfoSet(uint action, uint param, IntPtr pv, uint winIni);
-    [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr icon);
-    [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
-    [DllImport("user32.dll")] public static extern IntPtr GetShellWindow();
-    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern uint RegisterWindowMessage(string name);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string? cls, string? title);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string? cls, string? title);
-    [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr hWnd, uint cmd);
-    public const uint GW_HWNDPREV = 3;
+    // ======================================================================================== user32: windows
 
-    // GDI, used only to snapshot the desktop wallpaper layer when a live-wallpaper app draws it.
-    public delegate bool EnumProc(IntPtr hwnd, IntPtr lParam);
-    [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc proc, IntPtr lParam);
-    [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr parent, EnumProc proc, IntPtr lParam);
-    [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
+    [LibraryImport(User32, SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [LibraryImport(User32, EntryPoint = "GetWindowLongPtrW")] public static partial IntPtr GetWindowLongPtr(IntPtr hWnd, int index);
+    [LibraryImport(User32, EntryPoint = "SetWindowLongPtrW")] public static partial IntPtr SetWindowLongPtr(IntPtr hWnd, int index, IntPtr value);
+    [LibraryImport(User32)] public static partial IntPtr GetForegroundWindow();
+    [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool SetForegroundWindow(IntPtr hWnd);
+    [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool AllowSetForegroundWindow(int processId);
+    [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool GetWindowRect(IntPtr hWnd, out RECT rect);
+    [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool IsWindowVisible(IntPtr hWnd);
+    [LibraryImport(User32)] public static partial uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+    [LibraryImport(User32)] public static partial IntPtr GetShellWindow();
+    [LibraryImport(User32)] public static partial IntPtr GetWindow(IntPtr hWnd, uint cmd);
+    [LibraryImport(User32)] public static partial IntPtr GetAncestor(IntPtr hWnd, uint flags);
+    [LibraryImport(User32, EntryPoint = "FindWindowW", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial IntPtr FindWindow(string? cls, string? title);
+    [LibraryImport(User32, EntryPoint = "FindWindowExW", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial IntPtr FindWindowEx(IntPtr parent, IntPtr after, string? cls, string? title);
+    [LibraryImport(User32, EntryPoint = "GetWindowTextLengthW")] public static partial int GetWindowTextLength(IntPtr hWnd);
+    [LibraryImport(User32, EntryPoint = "GetWindowTextW", StringMarshalling = StringMarshalling.Utf16)] private static partial int GetWindowText(IntPtr hWnd, Span<char> text, int max);
+    [LibraryImport(User32, EntryPoint = "GetClassNameW", StringMarshalling = StringMarshalling.Utf16)] private static partial int GetClassName(IntPtr hWnd, Span<char> name, int max);
+    /// <summary>Keep a window out of screen captures (Windows 10 2004+), so live glass never captures itself.</summary>
+    [LibraryImport(User32, SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetWindowDisplayAffinity(IntPtr hwnd, uint affinity);
+    [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
+    [LibraryImport(User32, EntryPoint = "LoadImageW", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial IntPtr LoadImage(IntPtr inst, string name, uint type, int cx, int cy, uint load);
+    [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool DestroyIcon(IntPtr icon);
 
-    // Display adapters and the monitors plugged into them (read-only), so the render check can tell
-    // "no monitor connected" (a switched-off DisplayPort screen) from a GPU that failed to present.
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    public struct DISPLAY_DEVICE
+    [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool EnumWindows(IntPtr proc, IntPtr lParam);
+    [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool EnumChildWindows(IntPtr parent, IntPtr proc, IntPtr lParam);
+
+    /// <summary>Calls <paramref name="proc"/> for every top-level window until it returns false.</summary>
+    public static bool EnumWindows(EnumProc proc, IntPtr lParam)
     {
-        public int cb;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string DeviceName;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceString;
-        public int StateFlags;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceID;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceKey;
+        var ok = EnumWindows(Marshal.GetFunctionPointerForDelegate(proc), lParam);
+        GC.KeepAlive(proc);
+        return ok;
     }
-    public const int DISPLAY_DEVICE_ACTIVE = 0x1, DISPLAY_DEVICE_ATTACHED_TO_DESKTOP = 0x1;
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool EnumDisplayDevices(string? device, int index, ref DISPLAY_DEVICE info, int flags);
+
+    /// <summary>Calls <paramref name="proc"/> for every child window of <paramref name="parent"/> until it returns false.</summary>
+    public static bool EnumChildWindows(IntPtr parent, EnumProc proc, IntPtr lParam)
+    {
+        var ok = EnumChildWindows(parent, Marshal.GetFunctionPointerForDelegate(proc), lParam);
+        GC.KeepAlive(proc);
+        return ok;
+    }
+
+    /// <summary>A window's title text ("" when it has none).</summary>
+    public static string WindowText(IntPtr hwnd)
+    {
+        var length = GetWindowTextLength(hwnd);
+        if (length <= 0) return "";
+        Span<char> buffer = length < 512 ? stackalloc char[length + 1] : new char[length + 1];
+        var n = GetWindowText(hwnd, buffer, buffer.Length);
+        return n > 0 ? new string(buffer[..Math.Min(n, buffer.Length)]) : "";
+    }
+
+    /// <summary>A window's class name (Windows caps them at 256 characters).</summary>
+    public static string ClassNameOf(IntPtr hwnd)
+    {
+        Span<char> buffer = stackalloc char[257];
+        var n = GetClassName(hwnd, buffer, buffer.Length);
+        return n > 0 ? new string(buffer[..n]) : "";
+    }
+
+    public static void AddExStyle(IntPtr hwnd, int flags)
+    {
+        var ex = GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64();
+        SetWindowLongPtr(hwnd, GWL_EXSTYLE, new IntPtr(ex | (uint)flags));
+    }
+
+    public static void RemoveExStyle(IntPtr hwnd, int flags)
+    {
+        var ex = GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64();
+        SetWindowLongPtr(hwnd, GWL_EXSTYLE, new IntPtr(ex & ~(uint)flags));
+    }
+
+    // ======================================================================================== user32: monitors and display
+
+    [LibraryImport(User32)] public static partial IntPtr MonitorFromWindow(IntPtr hWnd, uint flags);
+    [LibraryImport(User32)] public static partial IntPtr MonitorFromPoint(POINT pt, uint flags);
+    [LibraryImport(User32, EntryPoint = "GetMonitorInfoW")] [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFOEX info);
+    [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool EnumDisplayMonitors(IntPtr hdc, IntPtr clip, IntPtr proc, IntPtr data);
+
+    /// <summary>Calls <paramref name="proc"/> for every monitor until it returns false.</summary>
+    public static bool EnumDisplayMonitors(IntPtr hdc, IntPtr clip, MonitorEnumProc proc, IntPtr data)
+    {
+        var ok = EnumDisplayMonitors(hdc, clip, Marshal.GetFunctionPointerForDelegate(proc), data);
+        GC.KeepAlive(proc);
+        return ok;
+    }
+
+    [LibraryImport(User32, EntryPoint = "EnumDisplayDevicesW", StringMarshalling = StringMarshalling.Utf16)] [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool EnumDisplayDevices(string? device, int index, ref DISPLAY_DEVICE info, int flags);
+    [LibraryImport(User32)] public static partial int GetDisplayConfigBufferSizes(uint flags, out uint paths, out uint modes);
+    [LibraryImport(User32)]
+    public static partial int QueryDisplayConfig(uint flags, ref uint paths, [Out] DISPLAYCONFIG_PATH_INFO[] pathArray, ref uint modes, [Out] DISPLAYCONFIG_MODE_INFO[] modeArray, IntPtr topology);
+    [LibraryImport(User32)] public static partial int GetSystemMetrics(int index);
 
     /// <summary>State flags of every monitor on an adapter that is part of the desktop.</summary>
     public static List<int> DesktopMonitorFlags()
@@ -306,26 +427,6 @@ public static class Native
         }
         return flags;
     }
-
-    // Display paths (read-only). Some drivers list no monitors under the adapter in EnumDisplayDevices even while
-    // one is plugged in and showing the desktop; the display configuration still has an active path to it.
-    [StructLayout(LayoutKind.Sequential)]
-    public struct DISPLAYCONFIG_PATH_INFO
-    {
-        public uint SourceAdapterLow; public int SourceAdapterHigh; public uint SourceId, SourceModeIndex, SourceStatus;
-        public uint TargetAdapterLow; public int TargetAdapterHigh; public uint TargetId, TargetModeIndex;
-        public int OutputTechnology, Rotation, Scaling;
-        public uint RefreshNumerator, RefreshDenominator;
-        public int ScanLineOrdering, TargetAvailable;
-        public uint TargetStatus, Flags;
-    }
-    [StructLayout(LayoutKind.Sequential, Size = 64)]
-    public struct DISPLAYCONFIG_MODE_INFO { public int InfoType; }
-    public const uint QDC_ONLY_ACTIVE_PATHS = 0x2, DISPLAYCONFIG_PATH_ACTIVE = 0x1;
-    private const int ERROR_INSUFFICIENT_BUFFER = 122;
-    [DllImport("user32.dll")] public static extern int GetDisplayConfigBufferSizes(uint flags, out uint paths, out uint modes);
-    [DllImport("user32.dll")]
-    public static extern int QueryDisplayConfig(uint flags, ref uint paths, [Out] DISPLAYCONFIG_PATH_INFO[] pathArray, ref uint modes, [Out] DISPLAYCONFIG_MODE_INFO[] modeArray, IntPtr topology);
 
     /// <summary>Active display paths that lead to a monitor that is there, or -1 when Windows can't say.</summary>
     public static int ShownDisplayTargets()
@@ -353,44 +454,93 @@ public static class Native
         return n;
     }
 
-    [DllImport("user32.dll")] public static extern IntPtr GetDC(IntPtr hwnd);
-    [DllImport("user32.dll")] public static extern int ReleaseDC(IntPtr hwnd, IntPtr hdc);
-    [DllImport("gdi32.dll")] public static extern IntPtr CreateCompatibleDC(IntPtr hdc);
-    [DllImport("gdi32.dll")] public static extern bool DeleteDC(IntPtr hdc);
-    [DllImport("gdi32.dll")] public static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
-    [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr obj);
-    [DllImport("gdi32.dll")] public static extern IntPtr CreateDIBSection(IntPtr hdc, ref BITMAPINFOHEADER bmi, uint usage, out IntPtr bits, IntPtr section, uint offset);
-    public const uint PW_RENDERFULLCONTENT = 2;
-    [DllImport("gdi32.dll")] public static extern bool BitBlt(IntPtr dst, int x, int y, int w, int h, IntPtr src, int sx, int sy, uint rop);
-    public const uint SRCCOPY = 0x00CC0020, CAPTUREBLT = 0x40000000;
-    [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
-    public const int SM_XVIRTUALSCREEN = 76, SM_YVIRTUALSCREEN = 77, SM_CXVIRTUALSCREEN = 78, SM_CYVIRTUALSCREEN = 79;
+    // ======================================================================================== user32: input, hooks, messages
 
-    [StructLayout(LayoutKind.Sequential)]
-    public struct BITMAPINFOHEADER
-    {
-        public int biSize, biWidth, biHeight;
-        public short biPlanes, biBitCount;
-        public int biCompression, biSizeImage, biXPelsPerMeter, biYPelsPerMeter, biClrUsed, biClrImportant;
-    }
+    [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool GetCursorPos(out POINT pt);
+    [LibraryImport(User32)] public static partial short GetKeyState(int key);
+    /// <summary>The keyboard layout (input language in the low word) a thread is using. Reads no keystrokes.</summary>
+    [LibraryImport(User32)] public static partial IntPtr GetKeyboardLayout(uint threadId);
+    [LibraryImport(User32)] public static partial int GetKeyboardLayoutList(int count, [In, Out] IntPtr[]? list);
+    [LibraryImport(User32)] public static partial void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+    [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool RegisterHotKey(IntPtr hWnd, int id, uint modifiers, uint vk);
+    [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool UnregisterHotKey(IntPtr hWnd, int id);
 
-    [StructLayout(LayoutKind.Sequential)]
-    public struct WINDOWPOS { public IntPtr hwnd, hwndInsertAfter; public int x, y, cx, cy; public uint flags; }
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    public static extern IntPtr LoadImage(IntPtr inst, string name, uint type, int cx, int cy, uint load);
+    [LibraryImport(User32, EntryPoint = "SetWindowsHookExW", SetLastError = true)]
+    private static partial IntPtr SetWindowsHookEx(int idHook, IntPtr fn, IntPtr module, uint threadId);
+    /// <summary>Install a hook in WinOrbit's own process. Keep <paramref name="fn"/> alive until it is unhooked.</summary>
+    public static IntPtr SetWindowsHookEx(int idHook, LowLevelMouseProc fn, IntPtr module, uint threadId) =>
+        SetWindowsHookEx(idHook, Marshal.GetFunctionPointerForDelegate(fn), module, threadId);
+    [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool UnhookWindowsHookEx(IntPtr hook);
+    [LibraryImport(User32)] public static partial IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr wParam, IntPtr lParam);
 
-    // ---------- dwmapi ----------
-    [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
-    [DllImport("dwmapi.dll")] public static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref MARGINS margins);
+    [LibraryImport(User32, EntryPoint = "SetWinEventHook")]
+    private static partial IntPtr SetWinEventHook(uint min, uint max, IntPtr mod, IntPtr proc, uint pid, uint thread, uint flags);
+    /// <summary>Listen for window events (out of context: nothing runs inside other processes). Keep <paramref name="proc"/> alive until unhooked.</summary>
+    public static IntPtr SetWinEventHook(uint min, uint max, IntPtr mod, WinEventProc proc, uint pid, uint thread, uint flags) =>
+        SetWinEventHook(min, max, mod, Marshal.GetFunctionPointerForDelegate(proc), pid, thread, flags);
+    [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool UnhookWinEvent(IntPtr hook);
 
-    // ---------- shell32 ----------
-    [DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int state);
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern bool Shell_NotifyIcon(uint message, ref NOTIFYICONDATA data);
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern int SHQueryRecycleBin(string? root, ref SHQUERYRBINFO info);
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern int SHEmptyRecycleBin(IntPtr hwnd, string? root, uint flags);
-    [DllImport("shell32.dll")] public static extern UIntPtr SHAppBarMessage(uint msg, ref APPBARDATA data);
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    public static extern int SHGetKnownFolderPath([MarshalAs(UnmanagedType.LPStruct)] Guid id, uint flags, IntPtr token, out IntPtr path);
+    [LibraryImport(User32, EntryPoint = "SendMessageTimeoutW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    public static partial IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wParam, string? lParam, uint flags, uint timeout, out IntPtr result);
+    [LibraryImport(User32, EntryPoint = "RegisterWindowMessageW", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial uint RegisterWindowMessage(string name);
+
+    [LibraryImport(User32, EntryPoint = "SystemParametersInfoW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SystemParametersInfo(uint action, uint param, string? pv, uint winIni);
+    [LibraryImport(User32, EntryPoint = "SystemParametersInfoW", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SystemParametersInfoBool(uint action, uint param, ref int pv, uint winIni);
+    [LibraryImport(User32, EntryPoint = "SystemParametersInfoW", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SystemParametersInfoSet(uint action, uint param, IntPtr pv, uint winIni);
+
+    /// <summary>Tell running apps a user setting changed (documented broadcast, same as Settings does).</summary>
+    public static void BroadcastSettingChange(string area)
+        => SendMessageTimeout(HWND_BROADCAST, WM_SETTINGCHANGE, IntPtr.Zero, area, 0x0002 /*SMTO_ABORTIFHUNG*/, 800, out _);
+
+    // ======================================================================================== user32: clipboard, power, session
+
+    [LibraryImport(User32, SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool AddClipboardFormatListener(IntPtr hwnd);
+    [LibraryImport(User32, SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool RemoveClipboardFormatListener(IntPtr hwnd);
+    [LibraryImport(User32, EntryPoint = "RegisterClipboardFormatW", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial uint RegisterClipboardFormat(string name);
+    [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool IsClipboardFormatAvailable(uint format);
+    [LibraryImport(User32)] public static partial IntPtr RegisterPowerSettingNotification(IntPtr recipient, ref Guid setting, int flags);
+    [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool UnregisterPowerSettingNotification(IntPtr handle);
+    [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool LockWorkStation();
+
+    // ======================================================================================== gdi32 (snapshots of WinOrbit's own windows and the wallpaper layer)
+
+    [LibraryImport(User32)] public static partial IntPtr GetDC(IntPtr hwnd);
+    [LibraryImport(User32)] public static partial int ReleaseDC(IntPtr hwnd, IntPtr hdc);
+    [LibraryImport(Gdi32)] public static partial IntPtr CreateCompatibleDC(IntPtr hdc);
+    [LibraryImport(Gdi32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool DeleteDC(IntPtr hdc);
+    [LibraryImport(Gdi32)] public static partial IntPtr SelectObject(IntPtr hdc, IntPtr obj);
+    [LibraryImport(Gdi32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool DeleteObject(IntPtr obj);
+    [LibraryImport(Gdi32, EntryPoint = "GetObjectW")] public static partial int GetObject(IntPtr h, int size, ref BITMAP bmp);
+    [LibraryImport(Gdi32)] public static partial IntPtr CreateDIBSection(IntPtr hdc, ref BITMAPINFOHEADER bmi, uint usage, out IntPtr bits, IntPtr section, uint offset);
+    [LibraryImport(Gdi32)] [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool BitBlt(IntPtr dst, int x, int y, int w, int h, IntPtr src, int sx, int sy, uint rop);
+
+    // ======================================================================================== dwmapi
+
+    [LibraryImport(Dwmapi)] public static partial int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+    [LibraryImport(Dwmapi)] public static partial int DwmGetWindowAttribute(IntPtr hwnd, int attr, out int value, int size);
+    [LibraryImport(Dwmapi)] public static partial int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref MARGINS margins);
+
+    // ======================================================================================== shell32
+
+    [LibraryImport(Shell32)] public static partial int SHQueryUserNotificationState(out int state);
+    [LibraryImport(Shell32, EntryPoint = "Shell_NotifyIconW")] [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool Shell_NotifyIcon(uint message, ref NOTIFYICONDATA data);
+    [LibraryImport(Shell32, EntryPoint = "SHQueryRecycleBinW", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int SHQueryRecycleBin(string? root, ref SHQUERYRBINFO info);
+    [LibraryImport(Shell32, EntryPoint = "SHEmptyRecycleBinW", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int SHEmptyRecycleBin(IntPtr hwnd, string? root, uint flags);
+    [LibraryImport(Shell32)] public static partial UIntPtr SHAppBarMessage(uint msg, ref APPBARDATA data);
+    [LibraryImport(Shell32)] public static partial int SHGetKnownFolderPath(in Guid id, uint flags, IntPtr token, out IntPtr path);
+    [LibraryImport(Shell32, EntryPoint = "SHGetFileInfoW", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial IntPtr SHGetFileInfo(string path, uint attrs, ref SHFILEINFO info, uint size, uint flags);
+    [LibraryImport(Shell32, StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int SHCreateItemFromParsingName(string path, IntPtr bindCtx, in Guid riid, out IntPtr item);
 
     /// <summary>A known folder's path (it follows the user if they moved it, e.g. to OneDrive), or null.</summary>
     public static string? KnownFolder(Guid id)
@@ -399,73 +549,157 @@ public static class Native
         try { return Marshal.PtrToStringUni(p); }
         finally { Marshal.FreeCoTaskMem(p); }
     }
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    public static extern IntPtr SHGetFileInfo(string path, uint attrs, ref SHFILEINFO info, uint size, uint flags);
 
-    // ---------- kernel32 ----------
-    [DllImport("kernel32.dll")] public static extern bool GetSystemTimes(out FILETIME idle, out FILETIME kernel, out FILETIME user);
-    [DllImport("kernel32.dll")] public static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX status);
-    [DllImport("kernel32.dll")] public static extern bool GetSystemPowerStatus(out SYSTEM_POWER_STATUS status);
-    [DllImport("kernel32.dll")] public static extern ulong GetTickCount64();
-    [DllImport("kernel32.dll")] public static extern bool SetProcessWorkingSetSize(IntPtr process, IntPtr min, IntPtr max);
+    /// <summary>The shell item for a path or shell: name, as the interface that draws its icon or thumbnail; null when there is none.</summary>
+    internal static IShellItemImageFactory? ShellImageFactory(string parsingName)
+    {
+        if (SHCreateItemFromParsingName(parsingName, IntPtr.Zero, typeof(IShellItemImageFactory).GUID, out var p) != 0 || p == IntPtr.Zero) return null;
+        try { return (IShellItemImageFactory)Marshal.GetObjectForIUnknown(p); }
+        finally { Marshal.Release(p); }
+    }
 
-    // ---------- advapi32 ----------
+    // ======================================================================================== kernel32
+
+    [LibraryImport(Kernel32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool GetSystemTimes(out FILETIME idle, out FILETIME kernel, out FILETIME user);
+    [LibraryImport(Kernel32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX status);
+    [LibraryImport(Kernel32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool GetSystemPowerStatus(out SYSTEM_POWER_STATUS status);
+    [LibraryImport(Kernel32)] public static partial ulong GetTickCount64();
+    [LibraryImport(Kernel32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool SetProcessWorkingSetSize(IntPtr process, IntPtr min, IntPtr max);
+    [LibraryImport(Kernel32)] public static partial uint SetThreadExecutionState(uint flags);
+    [LibraryImport(Kernel32)] public static partial IntPtr LocalFree(IntPtr mem);
+    [LibraryImport(Kernel32, EntryPoint = "GetModuleHandleW", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial IntPtr GetModuleHandle(string? name);
+    /// <summary>
+    /// The package family name of this process (the Microsoft Store build). Returns APPMODEL_ERROR_NO_PACKAGE (15700) for a copy
+    /// that wasn't installed from an MSIX package, and ERROR_INSUFFICIENT_BUFFER (122) with the needed length when <paramref name="name"/> is null.
+    /// </summary>
+    [LibraryImport(Kernel32, StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int GetCurrentPackageFamilyName(ref uint length, [Out] char[]? name);
+    [LibraryImport(Kernel32, EntryPoint = "GetShortPathNameW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    private static partial uint GetShortPathName(string longPath, Span<char> shortPath, uint size);
+
+    /// <summary>The 8.3 form of a path (no spaces), for commands that other programs run through a shell; null if Windows has none.</summary>
+    public static string? ShortPath(string path)
+    {
+        Span<char> buffer = stackalloc char[520];
+        var n = GetShortPathName(path, buffer, (uint)buffer.Length);
+        return n > 0 && n < buffer.Length ? new string(buffer[..(int)n]) : null;
+    }
+
+    /// <summary>Which process is on the other end of a named pipe (the island's local card pipe names its sender).</summary>
+    [LibraryImport(Kernel32, SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetNamedPipeClientProcessId(SafePipeHandle pipe, out uint processId);
+    [LibraryImport(Kernel32, EntryPoint = "GetNamedPipeClientComputerNameW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)] [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetNamedPipeClientComputerName(SafePipeHandle pipe, Span<char> name, uint sizeInBytes);
+
+    /// <summary>True only for a client on another computer (a local client fails with ERROR_PIPE_LOCAL), so the pipe can refuse it.</summary>
+    public static bool PipeClientIsRemote(SafePipeHandle pipe)
+    {
+        Span<char> name = stackalloc char[256];
+        return GetNamedPipeClientComputerName(pipe, name, (uint)name.Length * 2);
+    }
+
+    [LibraryImport(Kernel32, SetLastError = true)] private static partial IntPtr OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint pid);
+    [LibraryImport(Kernel32)] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool CloseHandle(IntPtr handle);
+    [LibraryImport(Kernel32, EntryPoint = "QueryFullProcessImageNameW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)] [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool QueryFullProcessImageName(IntPtr process, uint flags, Span<char> name, ref uint size);
+
+    /// <summary>
+    /// The full path of a running program, or null. Asks only for "limited information", which works for most apps,
+    /// including many that run elevated.
+    /// </summary>
+    public static string? ProcessImagePath(uint pid)
+    {
+        var h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (h == IntPtr.Zero) return null;
+        try
+        {
+            Span<char> buffer = stackalloc char[1024];
+            var size = (uint)buffer.Length;
+            return QueryFullProcessImageName(h, 0, buffer, ref size) ? new string(buffer[..(int)size]) : null;
+        }
+        finally { CloseHandle(h); }
+    }
+
+    // ======================================================================================== advapi32
+
     /// <summary>Ask Windows to signal an event when a registry key (or its subkeys) changes, instead of polling it.</summary>
-    [DllImport("advapi32.dll")]
-    public static extern int RegNotifyChangeKeyValue(Microsoft.Win32.SafeHandles.SafeRegistryHandle key, bool watchSubtree, int filter, Microsoft.Win32.SafeHandles.SafeWaitHandle evt, bool async);
+    [LibraryImport(Advapi32)]
+    public static partial int RegNotifyChangeKeyValue(SafeRegistryHandle key, [MarshalAs(UnmanagedType.Bool)] bool watchSubtree, uint filter, SafeWaitHandle evt, [MarshalAs(UnmanagedType.Bool)] bool asynchronous);
 
-    // ---------- shcore ----------
-    [DllImport("shcore.dll")] public static extern int GetDpiForMonitor(IntPtr hMonitor, int type, out uint dpiX, out uint dpiY);
+    // ======================================================================================== powrprof (power plans and sleep)
 
-    // ---------- pdh (performance counters, read-only) ----------
-    [DllImport("pdh.dll", CharSet = CharSet.Unicode)] public static extern uint PdhOpenQuery(string? source, IntPtr user, out IntPtr query);
-    [DllImport("pdh.dll", CharSet = CharSet.Unicode)] public static extern uint PdhAddEnglishCounter(IntPtr query, string path, IntPtr user, out IntPtr counter);
-    [DllImport("pdh.dll")] public static extern uint PdhCollectQueryData(IntPtr query);
-    [DllImport("pdh.dll")] public static extern uint PdhGetFormattedCounterValue(IntPtr counter, uint format, out uint type, out PDH_FMT_COUNTERVALUE value);
-    [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
-    public static extern uint PdhGetFormattedCounterArray(IntPtr counter, uint format, ref uint bufferSize, out uint itemCount, IntPtr buffer);
-    [DllImport("pdh.dll")] public static extern uint PdhCloseQuery(IntPtr query);
+    [LibraryImport(Powrprof)] public static partial uint PowerGetEffectiveOverlayScheme(out Guid scheme);
+    [LibraryImport(Powrprof)] public static partial uint PowerSetActiveOverlayScheme(Guid scheme);
+    [LibraryImport(Powrprof)] public static partial uint PowerGetActiveScheme(IntPtr root, out IntPtr scheme);
+    [LibraryImport(Powrprof)] [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool SetSuspendState([MarshalAs(UnmanagedType.U1)] bool hibernate, [MarshalAs(UnmanagedType.U1)] bool force, [MarshalAs(UnmanagedType.U1)] bool disableWake);
 
-    // ---------- nvml (ships with the NVIDIA driver; optional) ----------
-    [DllImport("nvml.dll", CallingConvention = CallingConvention.Cdecl)] public static extern int nvmlInit_v2();
-    [DllImport("nvml.dll", CallingConvention = CallingConvention.Cdecl)] public static extern int nvmlShutdown();
-    [DllImport("nvml.dll", CallingConvention = CallingConvention.Cdecl)] public static extern int nvmlDeviceGetHandleByIndex_v2(uint index, out IntPtr device);
-    [DllImport("nvml.dll", CallingConvention = CallingConvention.Cdecl)] public static extern int nvmlDeviceGetTemperature(IntPtr device, int sensor, out uint temp);
-    [DllImport("nvml.dll", CallingConvention = CallingConvention.Cdecl)] public static extern int nvmlDeviceGetUtilizationRates(IntPtr device, out NvmlUtilization util);
-    [DllImport("nvml.dll", CallingConvention = CallingConvention.Cdecl)] public static extern int nvmlDeviceGetMemoryInfo(IntPtr device, out NvmlMemory mem);
+    // ======================================================================================== wlanapi (Wi-Fi connect/disconnect events)
 
-    // ---------- dxva2 (DDC/CI monitor brightness, documented Monitor Configuration API) ----------
-    [DllImport("dxva2.dll")] public static extern bool GetNumberOfPhysicalMonitorsFromHMONITOR(IntPtr hMonitor, out uint count);
-    [DllImport("dxva2.dll", CharSet = CharSet.Unicode)]
-    public static extern bool GetPhysicalMonitorsFromHMONITOR(IntPtr hMonitor, uint count, [Out] PHYSICAL_MONITOR[] monitors);
-    [DllImport("dxva2.dll")] public static extern bool GetMonitorBrightness(IntPtr monitor, out uint min, out uint current, out uint max);
-    [DllImport("dxva2.dll")] public static extern bool SetMonitorBrightness(IntPtr monitor, uint value);
-    [DllImport("dxva2.dll")] public static extern bool DestroyPhysicalMonitors(uint count, [In] PHYSICAL_MONITOR[] monitors);
+    [LibraryImport("wlanapi.dll")] public static partial uint WlanOpenHandle(uint version, IntPtr reserved, out uint negotiated, out IntPtr handle);
+    [LibraryImport("wlanapi.dll")] public static partial uint WlanCloseHandle(IntPtr handle, IntPtr reserved);
+    [LibraryImport("wlanapi.dll")]
+    private static partial uint WlanRegisterNotification(IntPtr handle, uint source, [MarshalAs(UnmanagedType.Bool)] bool ignoreDuplicate, IntPtr callback, IntPtr context, IntPtr reserved, out uint previous);
+    /// <summary>Register (or, with a null callback, stop) Wi-Fi notifications. Keep <paramref name="callback"/> alive while registered.</summary>
+    public static uint WlanRegisterNotification(IntPtr handle, uint source, bool ignoreDuplicate, WlanCallback? callback, IntPtr context, IntPtr reserved, out uint previous) =>
+        WlanRegisterNotification(handle, source, ignoreDuplicate, callback is null ? IntPtr.Zero : Marshal.GetFunctionPointerForDelegate(callback), context, reserved, out previous);
 
-    // ---------- helpers ----------
-    public static string ClassNameOf(IntPtr hwnd)
-    {
-        var sb = new StringBuilder(128);
-        GetClassName(hwnd, sb, sb.Capacity);
-        return sb.ToString();
-    }
+    // ======================================================================================== Direct3D and WinRT (live glass, Services/LiveGlass.cs)
 
-    public static void AddExStyle(IntPtr hwnd, int flags)
-    {
-        var ex = GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64();
-        SetWindowLongPtr(hwnd, GWL_EXSTYLE, new IntPtr(ex | (uint)flags));
-    }
+    [LibraryImport("d3d11.dll")]
+    public static partial int D3D11CreateDevice(IntPtr adapter, int driverType, IntPtr software, uint flags, IntPtr featureLevels, uint levels, uint sdkVersion, out IntPtr device, out int featureLevel, out IntPtr context);
+    [LibraryImport("d3d11.dll")] public static partial int CreateDirect3D11DeviceFromDXGIDevice(IntPtr dxgiDevice, out IntPtr graphicsDevice);
+    [LibraryImport(Combase, StringMarshalling = StringMarshalling.Utf16)] public static partial int WindowsCreateString(string source, int length, out IntPtr hstring);
+    [LibraryImport(Combase)] public static partial int WindowsDeleteString(IntPtr hstring);
+    [LibraryImport(Combase)] public static partial int RoGetActivationFactory(IntPtr classId, ref Guid iid, out IntPtr factory);
 
-    public static void RemoveExStyle(IntPtr hwnd, int flags)
-    {
-        var ex = GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64();
-        SetWindowLongPtr(hwnd, GWL_EXSTYLE, new IntPtr(ex & ~(uint)flags));
-    }
+    // ======================================================================================== shcore
 
-    /// <summary>Tell running apps a user setting changed (documented broadcast, same as Settings does).</summary>
-    public static void BroadcastSettingChange(string area)
-        => SendMessageTimeout(HWND_BROADCAST, WM_SETTINGCHANGE, IntPtr.Zero, area, 0x0002 /*SMTO_ABORTIFHUNG*/, 800, out _);
+    [LibraryImport("shcore.dll")] public static partial int GetDpiForMonitor(IntPtr hMonitor, int type, out uint dpiX, out uint dpiY);
+
+    // ======================================================================================== pdh (performance counters, read-only)
+
+    [LibraryImport("pdh.dll", EntryPoint = "PdhOpenQueryW", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial uint PdhOpenQuery(string? source, IntPtr user, out IntPtr query);
+    [LibraryImport("pdh.dll", EntryPoint = "PdhAddEnglishCounterW", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial uint PdhAddEnglishCounter(IntPtr query, string path, IntPtr user, out IntPtr counter);
+    [LibraryImport("pdh.dll")] public static partial uint PdhCollectQueryData(IntPtr query);
+    [LibraryImport("pdh.dll")] public static partial uint PdhGetFormattedCounterValue(IntPtr counter, uint format, out uint type, out PDH_FMT_COUNTERVALUE value);
+    [LibraryImport("pdh.dll", EntryPoint = "PdhGetFormattedCounterArrayW")]
+    public static partial uint PdhGetFormattedCounterArray(IntPtr counter, uint format, ref uint bufferSize, out uint itemCount, IntPtr buffer);
+    [LibraryImport("pdh.dll")] public static partial uint PdhCloseQuery(IntPtr query);
+
+    // ======================================================================================== nvml (ships with the NVIDIA driver; optional)
+
+    [LibraryImport("nvml.dll")] [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] public static partial int nvmlInit_v2();
+    [LibraryImport("nvml.dll")] [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] public static partial int nvmlShutdown();
+    [LibraryImport("nvml.dll")] [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] public static partial int nvmlDeviceGetHandleByIndex_v2(uint index, out IntPtr device);
+    [LibraryImport("nvml.dll")] [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] public static partial int nvmlDeviceGetTemperature(IntPtr device, int sensor, out uint temp);
+    [LibraryImport("nvml.dll")] [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] public static partial int nvmlDeviceGetUtilizationRates(IntPtr device, out NvmlUtilization util);
+    [LibraryImport("nvml.dll")] [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] public static partial int nvmlDeviceGetMemoryInfo(IntPtr device, out NvmlMemory mem);
+
+    // ======================================================================================== dxva2 (DDC/CI monitor brightness, documented Monitor Configuration API)
+
+    [LibraryImport("dxva2.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool GetNumberOfPhysicalMonitorsFromHMONITOR(IntPtr hMonitor, out uint count);
+    [LibraryImport("dxva2.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetPhysicalMonitorsFromHMONITOR(IntPtr hMonitor, uint count, [Out] PHYSICAL_MONITOR[] monitors);
+    [LibraryImport("dxva2.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool GetMonitorBrightness(IntPtr monitor, out uint min, out uint current, out uint max);
+    [LibraryImport("dxva2.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool SetMonitorBrightness(IntPtr monitor, uint value);
+    [LibraryImport("dxva2.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool DestroyPhysicalMonitors(uint count, [In] PHYSICAL_MONITOR[] monitors);
+
+    // ======================================================================================== ole32
+
+    [LibraryImport("ole32.dll")] internal static partial int PropVariantClear(ref PropVariant pv);
 }
+
+// ======================================================================================== COM interfaces
+// Classic [ComImport] interfaces: the built-in COM interop that WPF itself relies on. Only the methods WinOrbit calls
+// are meaningful; earlier methods are declared to keep each interface's method table in order.
+
+/// <summary>Draws a shell item's icon or thumbnail (what Explorer and Start show).</summary>
+[ComImport, Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IShellItemImageFactory { [PreserveSig] int GetImage(Native.SIZE size, int flags, out IntPtr hbitmap); }
 
 // ---------- COM: Core Audio endpoint volume ----------
 [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
@@ -616,7 +850,7 @@ internal struct PropVariant
 
 internal static class PropVariantNative
 {
-    [DllImport("ole32.dll")] public static extern int PropVariantClear(ref PropVariant pv);
+    public static int PropVariantClear(ref PropVariant pv) => Native.PropVariantClear(ref pv);
 }
 
 /// <summary>

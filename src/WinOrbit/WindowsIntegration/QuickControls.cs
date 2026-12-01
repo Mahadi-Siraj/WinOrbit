@@ -4,6 +4,8 @@ using WinOrbit.Core;
 using Microsoft.Win32;
 using Windows.Devices.Radios;
 
+using static WinOrbit.Interop.Native;
+
 namespace WinOrbit.WindowsIntegration;
 
 /// <summary>
@@ -126,7 +128,6 @@ public static class QuickControls
     }
 
     // ----------------------------------------------------------------- Keep awake (documented power request)
-    [DllImport("kernel32.dll")] private static extern uint SetThreadExecutionState(uint flags);
     private const uint EsContinuous = 0x80000000, EsSystemRequired = 0x1, EsDisplayRequired = 0x2;
 
     /// <summary>While on, Windows won't sleep or turn the screen off. Lasts until switched off or WinOrbit quits. Call on the UI thread.</summary>
@@ -140,10 +141,6 @@ public static class QuickControls
     }
 
     // ----------------------------------------------------------------- Power mode (Windows' power-mode slider)
-    [DllImport("powrprof.dll")] private static extern uint PowerGetEffectiveOverlayScheme(out Guid scheme);
-    [DllImport("powrprof.dll")] private static extern uint PowerSetActiveOverlayScheme(Guid scheme);
-    [DllImport("powrprof.dll")] private static extern uint PowerGetActiveScheme(IntPtr root, out IntPtr scheme);
-    [DllImport("kernel32.dll")] private static extern IntPtr LocalFree(IntPtr mem);
 
     public static readonly (string Name, Guid Id)[] PowerModes =
     {

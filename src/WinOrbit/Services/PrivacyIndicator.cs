@@ -69,7 +69,7 @@ public sealed class PrivacyIndicator : IDisposable
             using var micEvt = new AutoResetEvent(false);
             using var camEvt = new AutoResetEvent(false);
             using var locEvt = new AutoResetEvent(false);
-            const int filter = 0x1 | 0x4;   // REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET
+            const uint filter = 0x1 | 0x4;   // REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET
             _events = new SessionEvents(_audio);
             Evaluate();
             while (!_stop)

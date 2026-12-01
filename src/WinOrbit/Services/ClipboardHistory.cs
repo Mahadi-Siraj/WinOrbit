@@ -8,6 +8,8 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using WinOrbit.Core;
 
+using static WinOrbit.Interop.Native;
+
 namespace WinOrbit.Services;
 
 public enum ClipKind { Text, Link, Image, Files }
@@ -60,10 +62,6 @@ public sealed class ClipboardHistory
         foreach (var pin in store.Data.ClipPins) _items.Add(new ClipItem { Kind = IsLink(pin) ? ClipKind.Link : ClipKind.Text, Text = pin, Pinned = true });
     }
 
-    [DllImport("user32.dll", SetLastError = true)] private static extern bool AddClipboardFormatListener(IntPtr hwnd);
-    [DllImport("user32.dll", SetLastError = true)] private static extern bool RemoveClipboardFormatListener(IntPtr hwnd);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern uint RegisterClipboardFormat(string name);
-    [DllImport("user32.dll")] private static extern bool IsClipboardFormatAvailable(uint format);
 
     /// <summary>Start or stop listening to match the setting.</summary>
     public void Apply()

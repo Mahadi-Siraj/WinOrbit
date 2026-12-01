@@ -1,10 +1,10 @@
 using System.Diagnostics;
 using System.IO;
-using System.Runtime.InteropServices;
-using System.Text;
 using System.Windows.Threading;
 using WinOrbit.Core;
 using WinOrbit.Interop;
+
+using static WinOrbit.Interop.Native;
 
 namespace WinOrbit.Services;
 
@@ -74,11 +74,6 @@ public sealed class WindowPlayers : IDisposable
         ScanAll();
     }
 
-    [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc proc, IntPtr l);
-    private delegate bool EnumProc(IntPtr h, IntPtr l);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
-    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr h);
-    [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr h, uint flags);
 
     private void ScanAll()
     {
@@ -122,9 +117,7 @@ public sealed class WindowPlayers : IDisposable
         var known = PlayerFor(hwnd, out var pid);
         if (known is null) return null;
         if (known.App == ClassicName) return ReadClassic(hwnd, pid);
-        var sb = new StringBuilder(512);
-        GetWindowText(hwnd, sb, sb.Capacity);
-        var parsed = ParseTitle(sb.ToString(), known.Suffix, known.App);
+        var parsed = ParseTitle(Native.WindowText(hwnd), known.Suffix, known.App);
         if (parsed is null) return null;
         return new WindowPlayer(hwnd, pid, known.App, parsed.Value.Title, parsed.Value.Artist, Current?.Hwnd == hwnd && Current.Playing);
     }
@@ -234,7 +227,6 @@ public sealed class WindowPlayers : IDisposable
         return found;
     }
 
-    [DllImport("user32.dll")] private static extern int GetWindowTextLength(IntPtr h);
 
     public bool Seek(TimeSpan position)
     {

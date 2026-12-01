@@ -312,12 +312,8 @@ public sealed class RainmeterService
         {
             Interop.Native.GetWindowThreadProcessId(h, out var pid);
             if (!pids.Contains(pid)) return true;
-            var cls = new StringBuilder(64);
-            Interop.Native.GetClassName(h, cls, cls.Capacity);
-            if (cls.ToString() != "RainmeterMeterWindow") return true;
-            var title = new StringBuilder(1024);
-            Interop.Native.GetWindowText(h, title, title.Capacity);
-            var t = title.ToString();
+            if (Interop.Native.ClassNameOf(h) != "RainmeterMeterWindow") return true;
+            var t = Interop.Native.WindowText(h);
             if (!t.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || t.IndexOf('\\', prefix.Length) >= 0) return true;
             if (Interop.Native.GetWindowRect(h, out var r)) { found = r; return false; }
             return true;
