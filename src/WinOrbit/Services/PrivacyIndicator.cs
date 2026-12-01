@@ -3,20 +3,30 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Threading;
 using WinOrbit.Core;
+using WinOrbit.Interop;
 using Microsoft.Win32;
-using Microsoft.Win32.SafeHandles;
 
 namespace WinOrbit.Services;
 
 /// <summary>
-/// Which apps are using the microphone or camera right now — the same information Windows' own privacy icon in
-/// the taskbar uses (Settings › Privacy › Microphone/Camera "currently in use"). Windows records it under the
-/// user's CapabilityAccessManager consent store; an app is in use while LastUsedTimeStop is 0. WinOrbit asks
-/// Windows to signal changes to that key (no polling), reads it locally, and never stores or sends it.
+/// Which apps are using the microphone, camera or location right now. Two sources, both read locally and never
+/// stored or sent:
+/// <list type="bullet">
+/// <item>Microphone: the recording sessions on every active input device, from the documented Core Audio API (the
+/// same sessions the Windows sound mixer knows about). An app is using the microphone while one of its sessions is
+/// active. This works on every Windows version and needs no admin rights.</item>
+/// <item>All three: the user's CapabilityAccessManager consent store in the registry, where Windows used to record
+/// "currently in use" (LastUsedTimeStop = 0). Newer Windows 11 builds keep this in an admin-only database instead
+/// and stop updating the registry, so on those the camera and location can't be seen; the microphone still is,
+/// through Core Audio.</item>
+/// </list>
+/// Windows signals every change (registry change notifications, audio session events); nothing is polled.
 /// </summary>
 public sealed class PrivacyIndicator : IDisposable
 {
     private const string Root = @"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore";
+    private const int ECapture = 1, DeviceStateActive = 1, ClsctxAll = 23;
+    internal const int SessionActive = 1;
 
     public IReadOnlyList<string> Microphone { get; private set; } = Array.Empty<string>();
     public IReadOnlyList<string> Camera { get; private set; } = Array.Empty<string>();
@@ -30,18 +40,24 @@ public sealed class PrivacyIndicator : IDisposable
     private Thread? _thread;
     private volatile bool _stop;
     private readonly AutoResetEvent _wake = new(false);
+    private readonly AutoResetEvent _audio = new(false);
+    private volatile bool _devicesChanged = true;
+
+    // Core Audio state, touched only on the watcher thread (an MTA thread, as session notifications require).
+    private IMMDeviceEnumerator? _enumerator;
+    private DeviceClient? _deviceClient;
+    private readonly List<(IAudioSessionManager2 Manager, SessionCreated Sink)> _managers = new();
+    private readonly Dictionary<string, (IAudioSessionControl2 Control, IntPtr Sink)> _watched = new();
+    private SessionEvents? _events;
 
     public PrivacyIndicator(Dispatcher ui) => _ui = ui;
 
     public void Start()
     {
-        Evaluate();
         _thread = new Thread(Watch) { IsBackground = true, Name = "WinOrbit privacy indicator", Priority = ThreadPriority.BelowNormal };
+        _thread.SetApartmentState(ApartmentState.MTA);
         _thread.Start();
     }
-
-    [DllImport("advapi32.dll")]
-    private static extern int RegNotifyChangeKeyValue(SafeRegistryHandle key, bool watchSubtree, int filter, SafeWaitHandle evt, bool async);
 
     private void Watch()
     {
@@ -54,23 +70,26 @@ public sealed class PrivacyIndicator : IDisposable
             using var camEvt = new AutoResetEvent(false);
             using var locEvt = new AutoResetEvent(false);
             const int filter = 0x1 | 0x4;   // REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET
+            _events = new SessionEvents(_audio);
+            Evaluate();
             while (!_stop)
             {
-                if (mic is not null) RegNotifyChangeKeyValue(mic.Handle, true, filter, micEvt.SafeWaitHandle, true);
-                if (cam is not null) RegNotifyChangeKeyValue(cam.Handle, true, filter, camEvt.SafeWaitHandle, true);
-                if (loc is not null) RegNotifyChangeKeyValue(loc.Handle, true, filter, locEvt.SafeWaitHandle, true);
-                WaitHandle.WaitAny(new WaitHandle[] { micEvt, camEvt, locEvt, _wake });
+                if (mic is not null) Native.RegNotifyChangeKeyValue(mic.Handle, true, filter, micEvt.SafeWaitHandle, true);
+                if (cam is not null) Native.RegNotifyChangeKeyValue(cam.Handle, true, filter, camEvt.SafeWaitHandle, true);
+                if (loc is not null) Native.RegNotifyChangeKeyValue(loc.Handle, true, filter, locEvt.SafeWaitHandle, true);
+                WaitHandle.WaitAny(new WaitHandle[] { micEvt, camEvt, locEvt, _audio, _wake });
                 if (_stop) break;
-                Thread.Sleep(150);   // a start/stop writes several values; read once they settle
+                Thread.Sleep(150);   // a start/stop raises several events; read once they settle
                 Evaluate();
             }
         }
         catch (Exception ex) { Log.Warn("Privacy indicator stopped: " + ex.Message); }
+        finally { DetachAudio(); }
     }
 
     private void Evaluate()
     {
-        var mic = InUse("microphone");
+        var mic = Merge(InUse("microphone"), RecordingApps());
         var cam = InUse("webcam");
         var loc = InUse("location");
         if (mic.SequenceEqual(Microphone) && cam.SequenceEqual(Camera) && loc.SequenceEqual(Location)) return;
@@ -80,6 +99,145 @@ public sealed class PrivacyIndicator : IDisposable
             Changed?.Invoke();
         });
     }
+
+    // ------------------------------------------------------------------ microphone through Core Audio
+
+    /// <summary>One recording session, as plain data so the decision can be tested.</summary>
+    internal readonly record struct CaptureSession(uint Pid, int State, bool System);
+
+    /// <summary>The processes recording right now: active sessions of real apps, never WinOrbit itself.</summary>
+    internal static List<uint> Recording(IEnumerable<CaptureSession> sessions, uint self) =>
+        sessions.Where(s => s.State == SessionActive && !s.System && s.Pid != 0 && s.Pid != self)
+            .Select(s => s.Pid).Distinct().ToList();
+
+    /// <summary>Both sources, one name per app, sorted.</summary>
+    internal static List<string> Merge(IEnumerable<string> a, IEnumerable<string> b) =>
+        a.Concat(b).Where(n => !string.IsNullOrWhiteSpace(n)).Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+
+    private List<string> RecordingApps()
+    {
+        try
+        {
+            if (_devicesChanged) { _devicesChanged = false; AttachAudio(); }
+            var sessions = new List<CaptureSession>();
+            var seen = new HashSet<string>();
+            foreach (var (manager, _) in _managers)
+            {
+                if (manager.GetSessionEnumerator(out var list) != 0 || list is null) continue;
+                list.GetCount(out var count);
+                for (var i = 0; i < count; i++)
+                {
+                    if (list.GetSession(i, out var session) != 0 || session is not IAudioSessionControl2 control) continue;
+                    control.GetState(out var state);
+                    control.GetProcessId(out var pid);
+                    sessions.Add(new CaptureSession(pid, state, control.IsSystemSoundsSession() == 0));
+                    if (Instance(control) is { } id) { seen.Add(id); Follow(id, control); }
+                }
+            }
+            // Stop following sessions that ended.
+            foreach (var id in _watched.Keys.Where(k => !seen.Contains(k)).ToList()) Unfollow(id);
+            return Recording(sessions, (uint)Environment.ProcessId)
+                .Select(pid => AppVolume.ProcessOf(pid) is var p && p.Description is { Length: > 0 } d ? d : p.Name)
+                .ToList();
+        }
+        catch (Exception ex) { Log.Warn("Recording apps: " + ex.Message); return new List<string>(); }
+    }
+
+    private static string? Instance(IAudioSessionControl2 control)
+    {
+        if (control.GetSessionInstanceIdentifier(out var ptr) != 0 || ptr == IntPtr.Zero) return null;
+        try { return Marshal.PtrToStringUni(ptr); }
+        finally { Marshal.FreeCoTaskMem(ptr); }
+    }
+
+    /// <summary>Ask Windows to tell us when this session starts or stops recording.</summary>
+    private void Follow(string id, IAudioSessionControl2 control)
+    {
+        if (_events is null || _watched.ContainsKey(id)) return;
+        var sink = Marshal.GetComInterfaceForObject(_events, typeof(IAudioSessionEvents));
+        if (control.RegisterAudioSessionNotification(sink) == 0) _watched[id] = (control, sink);
+        else Marshal.Release(sink);
+    }
+
+    private void Unfollow(string id)
+    {
+        if (!_watched.Remove(id, out var w)) return;
+        try { w.Control.UnregisterAudioSessionNotification(w.Sink); } catch { }
+        Marshal.Release(w.Sink);
+    }
+
+    /// <summary>Watch every active input device for new sessions (and the device list for microphones coming and going).</summary>
+    private void AttachAudio()
+    {
+        DetachManagers();
+        if (_enumerator is null)
+        {
+            _enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
+            _deviceClient = new DeviceClient(this);
+            _enumerator.RegisterEndpointNotificationCallback(_deviceClient);
+        }
+        if (_enumerator.EnumAudioEndpoints(ECapture, DeviceStateActive, out var ptr) != 0 || ptr == IntPtr.Zero) return;
+        var devices = (IMMDeviceCollection)Marshal.GetObjectForIUnknown(ptr);
+        Marshal.Release(ptr);
+        devices.GetCount(out var count);
+        var iid = typeof(IAudioSessionManager2).GUID;
+        for (var i = 0; i < count; i++)
+        {
+            if (devices.Item(i, out var device) != 0 || device.Activate(ref iid, ClsctxAll, IntPtr.Zero, out var obj) != 0) continue;
+            var manager = (IAudioSessionManager2)obj;
+            manager.GetSessionEnumerator(out _);   // Windows sends session notifications only after this was called once
+            var sink = new SessionCreated(_audio);
+            if (manager.RegisterSessionNotification(sink) == 0) _managers.Add((manager, sink));
+        }
+    }
+
+    private void DetachManagers()
+    {
+        foreach (var id in _watched.Keys.ToList()) Unfollow(id);
+        foreach (var (manager, sink) in _managers) { try { manager.UnregisterSessionNotification(sink); } catch { } }
+        _managers.Clear();
+    }
+
+    private void DetachAudio()
+    {
+        try
+        {
+            DetachManagers();
+            if (_enumerator is not null && _deviceClient is not null) _enumerator.UnregisterEndpointNotificationCallback(_deviceClient);
+        }
+        catch { }
+    }
+
+    public void Dispose() { _stop = true; _wake.Set(); }
+
+    private sealed class SessionCreated(AutoResetEvent signal) : IAudioSessionNotification
+    {
+        public int OnSessionCreated(IntPtr newSession) { signal.Set(); return 0; }
+    }
+
+    private sealed class SessionEvents(AutoResetEvent signal) : IAudioSessionEvents
+    {
+        public int OnDisplayNameChanged(IntPtr name, IntPtr ctx) => 0;
+        public int OnIconPathChanged(IntPtr path, IntPtr ctx) => 0;
+        public int OnSimpleVolumeChanged(float volume, int mute, IntPtr ctx) => 0;
+        public int OnChannelVolumeChanged(uint count, IntPtr volumes, uint changed, IntPtr ctx) => 0;
+        public int OnGroupingParamChanged(IntPtr param, IntPtr ctx) => 0;
+        public int OnStateChanged(int state) { signal.Set(); return 0; }
+        public int OnSessionDisconnected(int reason) { signal.Set(); return 0; }
+    }
+
+    private sealed class DeviceClient(PrivacyIndicator owner) : IMMNotificationClient
+    {
+        private int Changed() { owner._devicesChanged = true; owner._audio.Set(); return 0; }
+        public int OnDeviceStateChanged(string id, int state) => Changed();
+        public int OnDeviceAdded(string id) => Changed();
+        public int OnDeviceRemoved(string id) => Changed();
+        public int OnDefaultDeviceChanged(int flow, int role, string? id) => 0;
+        public int OnPropertyValueChanged(string id, PropertyKey key) => 0;
+    }
+
+    // ------------------------------------------------------------------ the registry consent store
 
     internal static List<string> InUse(string capability)
     {
@@ -117,11 +275,9 @@ public sealed class PrivacyIndicator : IDisposable
         var path = name.Replace('#', '\\');
         try
         {
-            if (File.Exists(path) && FileVersionInfo.GetVersionInfo(path).FileDescription is { Length: > 0 } d) return d;
+            if (File.Exists(path) && FileVersionInfo.GetVersionInfo(path).FileDescription is { Length: > 0 } d) return d.Trim();
         }
         catch { }
         return Path.GetFileNameWithoutExtension(path);
     }
-
-    public void Dispose() { _stop = true; _wake.Set(); }
 }

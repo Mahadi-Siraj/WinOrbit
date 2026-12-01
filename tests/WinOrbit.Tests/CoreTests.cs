@@ -559,6 +559,30 @@ public class LiveActivityTests
         Assert.NotNull(PrivacyIndicator.InUse("webcam"));
         Assert.Empty(PrivacyIndicator.InUse("no-such-capability"));
     }
+
+    [Fact]
+    public void Recording_apps_are_active_capture_sessions_of_other_apps()
+    {
+        const uint self = 500;
+        var sessions = new[]
+        {
+            new PrivacyIndicator.CaptureSession(100, PrivacyIndicator.SessionActive, false),   // a browser in a call
+            new PrivacyIndicator.CaptureSession(100, PrivacyIndicator.SessionActive, false),   // a second tab of the same browser
+            new PrivacyIndicator.CaptureSession(200, 0, false),                                // opened the mic but not recording
+            new PrivacyIndicator.CaptureSession(300, 2, false),                                // finished
+            new PrivacyIndicator.CaptureSession(0, PrivacyIndicator.SessionActive, true),      // system sounds
+            new PrivacyIndicator.CaptureSession(self, PrivacyIndicator.SessionActive, false),  // WinOrbit itself
+        };
+        Assert.Equal(new uint[] { 100 }, PrivacyIndicator.Recording(sessions, self));
+        Assert.Empty(PrivacyIndicator.Recording(Array.Empty<PrivacyIndicator.CaptureSession>(), self));
+    }
+
+    [Fact]
+    public void Microphone_sources_merge_into_one_name_per_app()
+    {
+        var merged = PrivacyIndicator.Merge(new[] { "Brave Browser", "Zoom" }, new[] { "brave browser", "Discord", " " });
+        Assert.Equal(new[] { "Brave Browser", "Discord", "Zoom" }, merged);
+    }
 }
 
 public class WindowPlayerTests

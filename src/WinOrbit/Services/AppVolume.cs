@@ -119,13 +119,14 @@ public static class AppVolume
         finally { Marshal.FreeCoTaskMem(p); }
     }
 
-    private static readonly Dictionary<uint, (string Name, string? Exe, string? Description, DateTime At)> ProcessCache = new();
+    // Read from the UI thread (mixer) and the privacy indicator's watcher thread, so it is concurrent.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<uint, (string Name, string? Exe, string? Description, DateTime At)> ProcessCache = new();
 
     /// <summary>
     /// Process name, exe path and friendly name ("Spotify", "Google Chrome") for a session's process — cached for
     /// 30 s, since the list refreshes while the mixer is open and process ids are reused once a process ends.
     /// </summary>
-    private static (string Name, string? Exe, string? Description) ProcessOf(uint pid)
+    internal static (string Name, string? Exe, string? Description) ProcessOf(uint pid)
     {
         if (pid == 0) return ("", null, null);
         if (ProcessCache.TryGetValue(pid, out var c) && DateTime.UtcNow - c.At < TimeSpan.FromSeconds(30)) return (c.Name, c.Exe, c.Description);

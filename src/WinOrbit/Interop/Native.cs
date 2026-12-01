@@ -409,6 +409,11 @@ public static class Native
     [DllImport("kernel32.dll")] public static extern ulong GetTickCount64();
     [DllImport("kernel32.dll")] public static extern bool SetProcessWorkingSetSize(IntPtr process, IntPtr min, IntPtr max);
 
+    // ---------- advapi32 ----------
+    /// <summary>Ask Windows to signal an event when a registry key (or its subkeys) changes, instead of polling it.</summary>
+    [DllImport("advapi32.dll")]
+    public static extern int RegNotifyChangeKeyValue(Microsoft.Win32.SafeHandles.SafeRegistryHandle key, bool watchSubtree, int filter, Microsoft.Win32.SafeHandles.SafeWaitHandle evt, bool async);
+
     // ---------- shcore ----------
     [DllImport("shcore.dll")] public static extern int GetDpiForMonitor(IntPtr hMonitor, int type, out uint dpiX, out uint dpiY);
 
@@ -504,6 +509,31 @@ internal interface IAudioSessionManager2
     [PreserveSig] int GetAudioSessionControl(IntPtr guid, int flags, out IntPtr control);
     [PreserveSig] int GetSimpleAudioVolume(IntPtr guid, int flags, out IntPtr volume);
     [PreserveSig] int GetSessionEnumerator(out IAudioSessionEnumerator sessions);
+    /// <summary>Only delivers events on an MTA thread, and only after GetSessionEnumerator has been called once.</summary>
+    [PreserveSig] int RegisterSessionNotification(IAudioSessionNotification client);
+    [PreserveSig] int UnregisterSessionNotification(IAudioSessionNotification client);
+    [PreserveSig] int RegisterDuckNotification(IntPtr sessionId, IntPtr client);
+    [PreserveSig] int UnregisterDuckNotification(IntPtr client);
+}
+
+/// <summary>A new audio session appeared on a device (an app opened the microphone, say).</summary>
+[ComImport, Guid("641DD20B-4D41-49CC-ABA3-174B9477BB08"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IAudioSessionNotification
+{
+    [PreserveSig] int OnSessionCreated(IntPtr newSession);
+}
+
+/// <summary>One audio session's events; WinOrbit only uses OnStateChanged (active, inactive, expired).</summary>
+[ComImport, Guid("24918ACC-64B3-37C1-8CA9-74A66E9957A8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IAudioSessionEvents
+{
+    [PreserveSig] int OnDisplayNameChanged(IntPtr name, IntPtr ctx);
+    [PreserveSig] int OnIconPathChanged(IntPtr path, IntPtr ctx);
+    [PreserveSig] int OnSimpleVolumeChanged(float volume, int mute, IntPtr ctx);
+    [PreserveSig] int OnChannelVolumeChanged(uint count, IntPtr volumes, uint changed, IntPtr ctx);
+    [PreserveSig] int OnGroupingParamChanged(IntPtr param, IntPtr ctx);
+    [PreserveSig] int OnStateChanged(int state);
+    [PreserveSig] int OnSessionDisconnected(int reason);
 }
 
 [ComImport, Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
