@@ -6,7 +6,7 @@ This document describes what the application stores, what it can transmit, and h
 
 ## 1. What WinOrbit stores
 
-Everything lives in one folder: `%APPDATA%\WinOrbit` (or `Data\` beside the exe in portable mode).
+Everything lives in one folder: `%APPDATA%\WinOrbit` (or `Data\` beside the exe in portable mode). The Microsoft Store version uses its package's own folder, `%LOCALAPPDATA%\Packages\<package name>\LocalState`, which Windows deletes when the app is uninstalled. On its first start it copies the files of the installer version, if there is one, into that folder (everything below except the logs and `startup.jitprofile`); the installer version's folder is only read, never changed.
 
 | File | Contents | Why |
 |---|---|---|
@@ -20,7 +20,7 @@ Everything lives in one folder: `%APPDATA%\WinOrbit` (or `Data\` beside the exe 
 | `logs\winorbit.log` | Local diagnostic messages (start-up, errors, which Windows setting changed). Rotates at 512 KB, max 2 files | Troubleshooting. Never uploaded |
 | `startup.jitprofile` | Installed version only. Written by .NET itself (multicore JIT): which methods of WinOrbit, .NET and the Windows Runtime were compiled while WinOrbit started. Method names only; nothing about you, your files or what is on screen. Rewritten at each start, not included in backups, safe to delete | Start faster: next time .NET compiles those methods on a spare core in advance |
 
-WinOrbit also writes, **only when you ask it to**, per-user Windows values: the `WinOrbit` entry under `HKCU\…\Run` (start with Windows), and the appearance values listed on the Windows Tweaks page. All are under `HKEY_CURRENT_USER`; nothing machine-wide is changed.
+WinOrbit also writes, **only when you ask it to**, per-user Windows values: the `WinOrbit` entry under `HKCU\…\Run` (start with Windows), and the appearance values listed on the Windows Tweaks page. All are under `HKEY_CURRENT_USER`; nothing machine-wide is changed. The Microsoft Store version doesn't write the Run entry: **Start with Windows** switches its package's startup task through Windows' `StartupTask` API instead.
 
 Not stored anywhere: unpinned clipboard history (memory only, see §2), browsing data, window titles, keystrokes, screenshots, lyrics, the small blurred screen pictures used by the opt-in Live glass (memory only, see §4b). The live-wallpaper snapshot (see §4) is kept in memory only.
 
@@ -87,7 +87,7 @@ Your IP address is inevitably visible to those services when you enable a featur
 
 Links such as "Open rainmeter.net", and the launcher's "Search the web for …", open in **your own browser**; WinOrbit itself makes no request. The same goes for **Report a bug or share an idea** (About & Diagnostics, and the tray menu): **Email** opens your own email app with a draft (to the address shown, with the setup summary from "Copy for a bug report" in the body) that you read and send yourself; **Instagram** and **GitHub** open those sites in your browser or app. WinOrbit sends nothing.
 
-**Updates.** The automatic check (above) is off until you turn it on. **Settings › Privacy & network › Check now** makes the same single request when you click it, and only while the network switch is on. Nothing is sent but the request itself (GitHub sees your IP address), every check shows in the request ledger, and nothing is downloaded or installed; if a newer version exists, WinOrbit shows a card and a note on Home, and **Download** opens the installer's (or portable zip's) GitHub address in your browser.
+**Updates.** The Microsoft Store version has no update check at all (the Store updates it), so the GitHub request in the table above never happens there. In the GitHub versions, the automatic check (above) is off until you turn it on. **Settings › Privacy & network › Check now** makes the same single request when you click it, and only while the network switch is on. Nothing is sent but the request itself (GitHub sees your IP address), every check shows in the request ledger, and nothing is downloaded or installed; if a newer version exists, WinOrbit shows a card and a note on Home, and **Download** opens the installer's (or portable zip's) GitHub address in your browser.
 
 ## 4. Live wallpaper snapshots
 
@@ -102,6 +102,11 @@ When Wallpaper Engine or Lively Wallpaper draws your desktop, the real wallpaper
 * WinOrbit's island, widgets and launcher are marked to be left out of every screen capture (`SetWindowDisplayAffinity` with `WDA_EXCLUDEFROMCAPTURE`) so the glass doesn't capture itself. That also leaves them out of **your** screenshots, recordings and screen sharing while the setting is on. Turning it off removes the mark. The settings window is never marked.
 * **Screenshot with WinOrbit** (tray menu, only when you choose it) takes one ordinary screenshot of all screens and draws WinOrbit's own windows onto it. The picture is saved to your Screenshots folder (or the folder given after `--screenshot`) and copied to the clipboard; nothing is sent anywhere.
 * Windows shows no capture frame for it on Windows 11; on Windows 10 (which would draw a yellow frame round the screen) the setting is unavailable.
+* The Microsoft Store version declares this use in its package (`graphicsCaptureProgrammatic`, `graphicsCaptureWithoutBorder`), so Windows lists WinOrbit under **Settings › Privacy & security**, where you can turn it off.
+
+## 4c. The Microsoft Store package
+
+The Store version declares what it may use, and the Store shows that list on its page. Besides the screen capture above: `runFullTrust` (a normal desktop app), `radios` and `bluetooth` (the Wi-Fi and Bluetooth tiles and the Bluetooth device cards, as in the table in §2), and `unvirtualizedResources`, which lets the Windows Tweaks switches change Windows' own per-user settings rather than a private copy only WinOrbit would see. None of them adds a network request or any data collection. The Microsoft Store itself (downloads, updates, ratings) is Microsoft's service, covered in §6.
 
 ## 5. Verification performed
 
@@ -109,7 +114,7 @@ When Wallpaper Engine or Lively Wallpaper draws your desktop, the real wallpaper
 2. **Static check (automated test).** `PrivacyTests.Only_the_network_gate_creates_http_clients` scans every source file and fails the build if anything other than `Network.cs` constructs an `HttpClient`, `WebClient`, `Socket`, `TcpClient` or `WebRequest`.
 3. **Behavioural tests.** `Network_gate_refuses_when_switched_off` and `Network_gate_refuses_plain_http` prove the gate blocks requests with the default settings and rejects non-HTTPS URLs. `Lyrics_need_both_switches_and_never_touch_the_network_when_off` proves a lyrics lookup makes no request unless both the network switch and the lyrics switch are on.
 4. **Runtime check.** With default settings, during the idle benchmark, `Get-NetTCPConnection` and `Get-NetUDPEndpoint` for the WinOrbit process returned **0 TCP connections and 0 UDP endpoints**. (The process does load the framework assemblies `System.Net.Requests` and `System.Net.WebClient`: WPF's resource loader uses them internally to resolve `pack://application` URIs for embedded images such as the app icon. They open no sockets — confirmed by the zero counts above.)
-5. **Build tooling.** `tools/build-release.ps1` sets `DOTNET_CLI_TELEMETRY_OPTOUT=1` so even the .NET SDK used to build WinOrbit does not send usage data.
+5. **Build tooling.** `tools/build-release.ps1` and `tools/build-msix.ps1` set `DOTNET_CLI_TELEMETRY_OPTOUT=1` so even the .NET SDK used to build WinOrbit does not send usage data.
 
 ## 6. What is *not* WinOrbit
 

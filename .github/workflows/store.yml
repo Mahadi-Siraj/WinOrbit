@@ -1,0 +1,41 @@
+# Builds the Microsoft Store package (.msixupload) on GitHub's Windows runners, which have the Windows SDK, and keeps it
+# as a download on the run's page (Actions › Store package › the run › Artifacts). Only by hand from the Actions tab:
+# nothing is published. Upload the file in Partner Center yourself (docs/STORE.md).
+name: Store package
+
+on:
+  workflow_dispatch:
+    inputs:
+      virtualized:
+        description: 'Leave out unvirtualizedResources (if the Store refused it)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  msix:
+    runs-on: windows-latest
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Test and build the Store package
+        shell: pwsh
+        run: |
+          if ('${{ inputs.virtualized }}' -eq 'true') { ./tools/build-msix.ps1 -Virtualized } else { ./tools/build-msix.ps1 }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: winorbit-msixupload
+          path: |
+            artifacts/msix/*.msixupload
+            artifacts/msix/*.msix
+          if-no-files-found: error

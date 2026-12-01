@@ -173,14 +173,14 @@ New installs start with **simple settings**: each page shows the settings most p
 
 ## Windows Tweaks
 
-* Every setting here is per-user and reversible. The first change of each setting records its original value in `%APPDATA%\WinOrbit\backups\windows-settings-backup.json`.
-* **Revert all** restores everything (including accent colour and wallpaper). The uninstaller offers the same.
+* Every setting here is per-user and reversible. The first change of each setting records its original value in `backups\windows-settings-backup.json` in WinOrbit's data folder (see [Configuration files](#configuration-files)).
+* **Revert all** restores everything (including accent colour and wallpaper). The installer's uninstaller offers the same; the Microsoft Store version's uninstall doesn't, so use **Revert all** before uninstalling it.
 
 ---
 
 ## Configuration files
 
-All in `%APPDATA%\WinOrbit` (portable: `Data\` next to the exe). They are plain JSON and safe to back up. Use **Settings › Your data** to export/restore a `.zip` backup — handy for moving WinOrbit to another PC. A backup holds your settings, notes, tasks, events, themes, profiles and desktop sets (`sets\`); it leaves out the logs and the `backups` folder (this PC's original Windows values for **Revert all**), so restoring an old backup never changes what Revert all puts back. If a file is damaged, WinOrbit keeps a `.corrupt` copy and starts with defaults rather than failing. The installed version also keeps `startup.jitprofile`, which only lists what .NET compiled while WinOrbit started, so it can compile that on a spare core next time and start faster; it is rewritten at each start, left out of backups and safe to delete.
+All in `%APPDATA%\WinOrbit` (portable: `Data\` next to the exe; Microsoft Store version: see [below](#microsoft-store-version)). **Settings › Your data** shows the folder. They are plain JSON and safe to back up. Use **Settings › Your data** to export/restore a `.zip` backup — handy for moving WinOrbit to another PC. A backup holds your settings, notes, tasks, events, themes, profiles and desktop sets (`sets\`); it leaves out the logs and the `backups` folder (this PC's original Windows values for **Revert all**), so restoring an old backup never changes what Revert all puts back. If a file is damaged, WinOrbit keeps a `.corrupt` copy and starts with defaults rather than failing. The installed version also keeps `startup.jitprofile`, which only lists what .NET compiled while WinOrbit started, so it can compile that on a spare core next time and start faster; it is rewritten at each start, left out of backups and safe to delete.
 
 ## Troubleshooting
 
@@ -210,6 +210,8 @@ You don't need a GitHub account. **About & Diagnostics › Report a bug or share
 
 ## Updating
 
+The Microsoft Store version is updated by the Store; this section is about the GitHub versions.
+
 WinOrbit only checks for updates if you say so. Home asks once (**Get told when there's an update?**), the first start offers **Tell me about updates**, and the same switch is in **Settings › Privacy & network**. With it on:
 
 * When WinOrbit starts, and every 48 hours after, it asks GitHub for the latest version number: one small request for the public `VERSION` file, shown in the request ledger. It waits for the 48 hours to pass, so starting WinOrbit often doesn't make it ask more often, and it doesn't ask while a fullscreen app or game is in front.
@@ -229,6 +231,20 @@ Turning it on also turns on **Allow optional internet features**, which the chec
 3. Rainmeter, its skins and its settings are never touched.
 
 Portable version: quit from the tray and delete the folder.
+
+## Microsoft Store version
+
+*Not on the Store yet: the package is ready ([STORE.md](STORE.md)) and this section describes how it works.* The Microsoft Store version is the same app, installed and updated by the Store (which also signs it, so Windows shows no SmartScreen warning). A few things work differently:
+
+* **Your data** lives in `%LOCALAPPDATA%\Packages\<WinOrbit's package name>\LocalState` (**Settings › Your data** shows the exact folder). The first time it starts, it copies the settings, themes, profiles, desktop sets, notes and Windows-settings backup of the installer version if you had it, so your setup carries over. The installer version keeps its own copy; after that the two don't share changes.
+* **Start with Windows** adds WinOrbit to Windows' Startup apps. You can also switch it there (**Settings › Apps › Startup**); if you switch it off there, only you can switch it back on there.
+* **Updates** come from the Store. WinOrbit's own update check isn't shown.
+* **Windows Tweaks**, the island's **Dark mode** and **Night light** tiles and **Use WinOrbit accent for Windows** work as usual. If a Store build is ever published without the permission they need, these switches are greyed out (or open the matching Windows Settings page) and the Tweaks page says so.
+* **Uninstalling** (**Settings › Apps › Installed apps › WinOrbit › Uninstall**) asks no questions: Windows deletes WinOrbit's data folder, and Windows settings WinOrbit changed stay as they are. Before uninstalling, use **Windows Tweaks › Revert all** if you want Windows back the way it was, and **Settings › Your data › Export backup** if you might come back.
+* **Command line:** type `WinOrbit.exe` with any switch (`--page`, `--profile`, `--demo`, `--screenshot`, `--quit`) from anywhere; Windows finds the Store version for you. **Copy setup** for coding agents uses that too, so the hooks keep working after Store updates.
+* **Live glass** asks Windows for screen capture without the yellow frame. Windows lists WinOrbit under **Settings › Privacy & security** for that, where you can switch it off.
+
+If you have both versions installed, only one runs at a time: quit one before starting the other.
 
 ## Known limitations
 

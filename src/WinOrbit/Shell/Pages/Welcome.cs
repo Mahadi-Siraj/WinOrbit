@@ -227,8 +227,9 @@ public sealed class WelcomeFlow : Border
             v => { s.Island.ClipboardHistory = v; Hub.Store.Save(); Hub.Clipboard.Apply(); }, false, Glyph.Copy));
         root.Children.Add(Kit.ToggleRow("Synced lyrics", "Uses the internet (LRCLIB) to fetch lyrics for the song that's playing. Turns on the network switch.", s.Privacy.LyricsEnabled && s.Privacy.NetworkAllowed,
             v => { s.Privacy.LyricsEnabled = v; if (v) s.Privacy.NetworkAllowed = true; Hub.Store.Save(); }, true, Glyph.Music));
-        root.Children.Add(Kit.ToggleRow("Tell me about updates", "Every 48 hours WinOrbit asks GitHub for the latest version number, and a card links you straight to the download when there's a new one. Nothing is installed by itself. Turns on the network switch.", s.Privacy.UpdateCheck && s.Privacy.NetworkAllowed,
-            v => Updates.SetAutomatic(v), true, Glyph.Download));
+        if (Updates.SelfUpdating)   // the Store updates the Store build
+            root.Children.Add(Kit.ToggleRow("Tell me about updates", "Every 48 hours WinOrbit asks GitHub for the latest version number, and a card links you straight to the download when there's a new one. Nothing is installed by itself. Turns on the network switch.", s.Privacy.UpdateCheck && s.Privacy.NetworkAllowed,
+                v => Updates.SetAutomatic(v), true, Glyph.Download));
         root.Children.Add(Ui.Text($"Press {s.General.HotkeyLauncher} anywhere to search apps and settings.", "Text.Caption", 12).With(t => t.Margin = new Thickness(2, 10, 0, 0)));
         return root;
     }

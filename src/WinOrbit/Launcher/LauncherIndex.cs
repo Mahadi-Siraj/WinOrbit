@@ -117,9 +117,9 @@ public static class LauncherIndex
         LauncherItem Act(string key, string title, string sub, string kw, string glyph, Action run, bool confirm = false)
             => new() { Kind = ItemKind.Action, Key = "act:" + key, Title = title, Subtitle = sub, Keywords = kw, Glyph = glyph, Run = run, Confirm = confirm };
         var dark = QuickControls.WindowsDark;
-        yield return Act("dark", dark ? "Switch to light mode" : "Switch to dark mode", "Windows and WinOrbit", "dark mode light mode theme", Design.Glyph.Color, () => QuickControls.SetWindowsDark(!dark));
+        yield return Act("dark", dark ? "Switch to light mode" : "Switch to dark mode", "Windows and WinOrbit", "dark mode light mode theme", Design.Glyph.Color, () => { if (!QuickControls.SetWindowsDark(!dark)) Island.IslandWindow.OpenUri("ms-settings:colors"); });
         var night = QuickControls.NightLightOn;
-        if (night is not null) yield return Act("night", night.Value ? "Turn night light off" : "Turn night light on", "Display", "night light blue warm", Design.Glyph.Moon, () => QuickControls.SetNightLight(!night.Value));
+        if (night is not null) yield return Act("night", night.Value ? "Turn night light off" : "Turn night light on", "Display", "night light blue warm", Design.Glyph.Moon, () => { if (!QuickControls.SetNightLight(!night.Value)) Island.IslandWindow.OpenUri("ms-settings:nightlight"); });
         yield return Act("awake", QuickControls.KeepAwake ? "Stop keeping the PC awake" : "Keep the PC awake", "Until switched off or WinOrbit quits", "awake caffeine sleep screen on", Design.Glyph.Clock, () => QuickControls.SetKeepAwake(!QuickControls.KeepAwake));
         var t = Hub.Timers;
         if (t.Running) yield return Act("timer-stop", $"Stop the {t.ModeLabel.ToLowerInvariant()} ({t.Display} left)", "Timer", "stop timer focus pause", Design.Glyph.Stopwatch, () => t.Stop());

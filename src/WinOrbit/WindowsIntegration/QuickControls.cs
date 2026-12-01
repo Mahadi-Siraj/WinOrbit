@@ -58,11 +58,16 @@ public static class QuickControls
     // ----------------------------------------------------------------- Dark mode (supported registry values)
     public static bool WindowsDark => Tweaks.GetInt(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 0) == 0;
 
-    /// <summary>Switch apps and Windows between dark and light, through the backed-up tweaks so Revert restores it.</summary>
-    public static void SetWindowsDark(bool dark)
+    /// <summary>
+    /// Switch apps and Windows between dark and light, through the backed-up tweaks so Revert restores it. False when this
+    /// copy can't change Windows' settings (some Store packages); the caller then opens Settings › Colours.
+    /// </summary>
+    public static bool SetWindowsDark(bool dark)
     {
+        if (!AppPackage.CanChangeWindowsSettings) return false;
         foreach (var id in new[] { "apps-theme", "system-theme" })
             if (Tweaks.All.FirstOrDefault(t => t.Id == id) is { } t) Tweaks.Apply(t, dark ? 0 : 1);
+        return true;
     }
 
     // ----------------------------------------------------------------- Night light (undocumented, experimental)
@@ -100,8 +105,10 @@ public static class QuickControls
 
     public static bool? NightLightOn => NightLightState(NightBlob());
 
+    /// <summary>False when it couldn't (unknown format, or a Store package that can't change Windows' settings); the caller opens Settings.</summary>
     public static bool SetNightLight(bool on)
     {
+        if (!AppPackage.CanChangeWindowsSettings) return false;
         var d = NightBlob();
         if (d is null) return false;
         var next = NightLightToggled(d, on);

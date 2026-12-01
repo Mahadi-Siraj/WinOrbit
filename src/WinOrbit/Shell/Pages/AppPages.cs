@@ -163,7 +163,8 @@ public sealed class SettingsPage : PageBase
             Kit.Row("Show", null, Kit.Segmented(new[] { "Simple", "Advanced" }, G.Advanced ? 1 : 0, i => Kit.SetAdvanced(i == 1, Owner), "Settings mode"), false)));
 
         Children.Add(Kit.Section("General", null,
-            Kit.ToggleRow("Start with Windows", "Adds WinOrbit to your sign-in apps (per-user, no admin). Starts quietly in the tray.", Startup.Enabled, v => { try { Startup.Set(v); G.RunAtStartup = v; Hub.Store.Save(); } catch (Exception ex) { Dialogs.Message("Couldn't change start-up", ex.Message); } }, false),
+            Kit.ToggleRow("Start with Windows", AppPackage.Packaged ? "Adds WinOrbit to Windows' Startup apps (Settings › Apps › Startup). Starts quietly in the tray." : "Adds WinOrbit to your sign-in apps (per-user, no admin). Starts quietly in the tray.",
+                Startup.Enabled, SetStartup, false),
             Kit.ToggleRow("Keep running when the window is closed", "The island and widgets stay on your desktop; reopen from the tray icon.", G.CloseToTray, v => { G.CloseToTray = v; Hub.Store.Save(); }),
             Kit.ToggleRow("24-hour clock", null, G.Use24Hour, v => { G.Use24Hour = v; Hub.Store.Save(); Hub.Island.Apply(); Hub.Widgets.Apply(); foreach (var w in Hub.Widgets.Windows) w.Rebuild(); }),
             Kit.Adv(Kit.ToggleRow("Pause during fullscreen apps", "Stops widget updates and system sampling while a game or fullscreen video is in front.", G.PauseInFullscreen, v => { G.PauseInFullscreen = v; Hub.Store.Save(); })),
@@ -208,25 +209,46 @@ public sealed class SettingsPage : PageBase
         weatherBody.Children.Add(Kit.Row("Temperature unit", null, Kit.Segmented(new[] { "°C", "°F" }, P.WeatherFahrenheit ? 1 : 0, i => { P.WeatherFahrenheit = i == 1; Hub.Store.Save(); Hub.Weather.Invalidate(); Hub.Widgets.Apply(); })));
         weatherBody.Children.Add(Kit.ToggleRow("Synced lyrics", "Shows the line being sung in the island. Uses LRCLIB (free, open, no account). Sends only the song's title, artist, album and length when a new song starts; results stay in memory.",
             P.LyricsEnabled, v => { P.LyricsEnabled = v; Hub.Store.Save(); }, true, Glyph.Music));
-        Children.Add(Kit.Section("Privacy & network", "WinOrbit has no telemetry, analytics, crash uploads or accounts, and checks for updates only if you turn that on. This switch is the only way it can ever reach the internet.",
+        var privacy = new List<UIElement>
+        {
             Kit.ToggleRow("Allow optional internet features", "Off by default. While off, WinOrbit cannot open any network connection.", P.NetworkAllowed, v =>
             {
                 P.NetworkAllowed = v; Hub.Store.Save(); Hub.Weather.Invalidate(); Hub.Widgets.Apply(); Updates.Apply();
                 weatherBody.IsEnabled = v; weatherBody.Opacity = v ? 1 : 0.5;
             }, false, Glyph.Globe),
             weatherBody,
-            Kit.ToggleRow("Tell me about updates", "Asks GitHub for the latest version number when WinOrbit starts (if 48 hours have passed) and every 48 hours. When there's a new version, a card on the island and a note on Home link straight to the download. Nothing else is sent, and nothing is downloaded or installed by itself. Turns on the switch above."
+        };
+        if (Updates.SelfUpdating)
+        {
+            privacy.Add(Kit.ToggleRow("Tell me about updates", "Asks GitHub for the latest version number when WinOrbit starts (if 48 hours have passed) and every 48 hours. When there's a new version, a card on the island and a note on Home link straight to the download. Nothing else is sent, and nothing is downloaded or installed by itself. Turns on the switch above."
                     + (P.UpdateLastCheck is { } last ? $" Last checked {last:d MMM, HH:mm}." : ""),
-                P.UpdateCheck, v => { Updates.SetAutomatic(v); Rebuild(); }, true, Glyph.Download),
-            Kit.Row("Check for updates now", "Asks once, right now (needs the switch above).",
-                Kit.Btn("Check now", CheckForUpdate, Glyph.Refresh))));
+                P.UpdateCheck, v => { Updates.SetAutomatic(v); Rebuild(); }, true, Glyph.Download));
+            privacy.Add(Kit.Row("Check for updates now", "Asks once, right now (needs the switch above).",
+                Kit.Btn("Check now", CheckForUpdate, Glyph.Refresh)));
+        }
+        else privacy.Add(Kit.Row("Updates", "The Microsoft Store keeps WinOrbit up to date. WinOrbit itself never checks.", Kit.Chip("Microsoft Store", "T.Good", Glyph.Download)));
+        Children.Add(Kit.Section("Privacy & network", "WinOrbit has no telemetry, analytics, crash uploads or accounts, and " + (Updates.SelfUpdating ? "checks for updates only if you turn that on." : "the Microsoft Store handles updates.") + " This switch is the only way it can ever reach the internet.",
+            privacy.ToArray()));
 
         // ---- data ----
-        Children.Add(Kit.Section("Your data", $"Everything is stored in {Paths.Root}" + (Paths.Portable ? " (portable mode)." : "."),
+        Children.Add(Kit.Section("Your data", $"Everything is stored in {Paths.Root}" + (Paths.Portable ? " (portable mode)." : AppPackage.Packaged ? ". Windows deletes this folder when you uninstall the Microsoft Store version, so export a backup first if you might come back." : "."),
             Kit.Row("Back up everything", "One .zip with your settings, themes, profiles, desktop sets, notes and tasks.", Kit.Btn("Export backup…", ExportBackup, Glyph.Export), false),
             Kit.Adv(Kit.Row("Open data folder", "Settings, themes, profiles, desktop sets, notes, logs and backups as plain JSON files.", Kit.Btn("Open", () => Process.Start("explorer.exe", $"\"{Paths.Root}\""), Glyph.Folder))),
             Kit.Row("Restore a backup", "Replaces current settings with a backup (your current files are saved first).", Kit.Btn("Restore…", RestoreBackup, Glyph.Import)),
             Kit.Row("Reset WinOrbit", "Back to first-run defaults. Notes, tasks and Windows settings are kept.", Kit.Btn("Reset…", Reset, Glyph.Refresh))));
+    }
+
+    /// <summary>The Store build asks Windows through its startup task, which can say no (switched off in Startup apps, or a policy).</summary>
+    private async void SetStartup(bool on)
+    {
+        try
+        {
+            var problem = await Startup.SetAsync(on);
+            G.RunAtStartup = Startup.Enabled;
+            Hub.Store.Save();
+            if (problem is not null) { Dialogs.Message("Start with Windows", problem); Rebuild(); }
+        }
+        catch (Exception ex) { Dialogs.Message("Couldn't change start-up", ex.Message); Rebuild(); }
     }
 
     private static async void CheckForUpdate()
@@ -477,7 +499,7 @@ public sealed class AboutPage : PageBase
         }.Where(x => x.On).Select(x => x.Name);
         var lines = new[]
         {
-            $"WinOrbit {typeof(App).Assembly.GetName().Version?.ToString(3)}{(Paths.Portable ? " (portable)" : "")}",
+            $"WinOrbit {typeof(App).Assembly.GetName().Version?.ToString(3)} ({AppPackage.Kind})",
             $"Windows {Environment.OSVersion.Version} · .NET {Environment.Version} · {Environment.ProcessorCount} logical CPUs",
             $"Displays: {string.Join("; ", m.Select(x => $"{x.Bounds.Width}x{x.Bounds.Height} @{x.Scale * 100:0}%{(x.Device == Monitors.Primary.Device ? " (primary)" : "")}"))}",
             $"Rendering: {(RenderGuard.FellBack ? "software (driver fallback)" : Hub.Settings.General.ForceSoftwareRendering ? "software (forced)" : "hardware")} · GPU source: {Hub.Monitor.GpuSource}",

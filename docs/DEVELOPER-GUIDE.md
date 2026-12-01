@@ -10,9 +10,10 @@ Requirements: Windows 10 2004+ or 11, the .NET 10 SDK. Optional: Inno Setup 6 fo
 
 ```powershell
 dotnet build WinOrbit.sln                         # debug build
-dotnet test tests\WinOrbit.Tests                  # 486 unit tests, under a second
+dotnet test tests\WinOrbit.Tests                  # 542 unit tests, a few seconds
 src\WinOrbit\bin\Debug\net10.0-windows10.0.19041.0\WinOrbit.exe --startup   # start without opening the main window
 .\tools\build-release.ps1                         # tests + installer + portable zip into .\artifacts
+.\tools\build-msix.ps1                            # tests + Microsoft Store package into .\artifacts\msix (docs/STORE.md)
 ```
 
 Only one copy runs at a time. Stop the running one before rebuilding (`Get-Process WinOrbit | Stop-Process`), or the build cannot overwrite the exe.
@@ -28,6 +29,7 @@ Useful command-line switches: `--startup` (tray only), `--page <name>` (open a s
 | Log | `%APPDATA%\WinOrbit\logs\winorbit.log` |
 | Tweak backups | `%APPDATA%\WinOrbit\backups\` |
 | Portable build | everything goes in a `Data` folder next to the exe while `portable.flag` exists |
+| Microsoft Store build | everything goes in `%LOCALAPPDATA%\Packages\<package family>\LocalState` (Windows deletes it on uninstall); the first start copies `%APPDATA%\WinOrbit` there (`AppPackage.ImportInstallerData`) |
 
 `Core/Store.cs` saves atomically (write to a temp file, then replace) and debounces saves. When you test something that changes settings, **back up both JSON files first and restore them after**.
 
@@ -36,7 +38,7 @@ Useful command-line switches: `--startup` (tray only), `--page <name>` (open a s
 | Folder | What is in it |
 |---|---|
 | `App.xaml.cs`, `Hub.cs` | Start-up order, single instance, tray, hotkeys. `Hub` holds every long-lived service (`Hub.Settings`, `Hub.Store`, `Hub.Media`, `Hub.Devices`, `Hub.Foreground`, `Hub.Weather`, `Hub.Island`…) |
-| `Core/` | Settings and data models, the JSON store, app info |
+| `Core/` | Settings and data models, the JSON store, app info, and `AppPackage`: everything that changes when the app runs from its Microsoft Store (MSIX) package — data folder, start-up through the package's `StartupTask` (`WindowsIntegration.Startup`), no update check (`Updates.SelfUpdating`), and whether Windows lets it write `HKCU` (`CanChangeWindowsSettings`, read from the installed manifest; `Tweaks.EnsureWritable` refuses otherwise). Package identity is detected with `GetCurrentPackageFamilyName`, so the GitHub builds never take these paths. The manifest template, identity values and logos are in `packaging/msix`, and `StorePackageTests` checks the template against the code |
 | `Interop/Native.cs` | **Every** P/Invoke and COM interface, in one file you can audit |
 | `Design/` | Theme engine, glass surface, `Controls.xaml` styles, `Motion` (timed easing), `Springs` (spring physics), `RenderGuard` (GPU fallback; it waits while the screen is off, no monitor is connected or the PC is locked, because every window looks blank then — `PowerEvents.ScreenShowing` counts a monitor from the display configuration's active paths as well as EnumDisplayDevices, since some drivers list none there; it raises `Switched` so GPU-only effects turn off), `LiquidGlassEffect` (curved glass edges: a ps_2_0 pixel shader on the glass backdrop layer only, never on text. Source `Design/Shaders/LiquidGlass.fx`; after editing it run `.\tools\compile-shader.ps1 src\WinOrbit\Design\Shaders\LiquidGlass.fx`, which uses Windows' own `D3DCompiler_47.dll`, and commit the `.fx` and `.ps` together. ps_2_0 allows 64 arithmetic instructions, so move anything per-surface to the CPU, as `Toward` does). Opt-in live window glass lives in `Services/LiveGlass.cs`: `GlassSurface.Slice` asks `Hub.LiveGlass.ImageFor` first and falls back to the wallpaper, then reports the part it shows (`LiveGlass.Sampled`). Every glass window has its own copy of the picture, and a new picture is written only into the part its glass reads, and not at all when that part didn't change, because each write redraws the whole layered window; a glass that starts reading further gets its copy brought up to date first. The blur and saturation (`WallpaperEngine.BoxBlur`, `Adjust`) use vector instructions where the CPU has them, with byte-for-byte the same result as the plain code (`LiveGlassCostTests`). A one-frame `Windows.Graphics.Capture` pool per screen (frames left waiting until due, so Windows stops capturing in between), `GenerateMips` on a D3D11 texture and a read-back of mip level 3 (level 2, up to 20 a second, for nearly clear looks such as Liquid Clear; `LiveGlass.LevelFor`). The liquid lens on those looks is `LiquidLensEffect` (ps_3_0, `Design/Shaders/LiquidLens.fx`, compiled the same way). Windows using it are excluded from capture; `Shell.MainWindow` never is (don't use `Application.MainWindow`, which is the first window opened, usually the island). The D3D device must be multithread-protected because capture uses it from its own threads, and COM calls go by slot number (`Native.ComSlot`), `Visuals` (month view, sparkline, equaliser), dialogs, line icons |
 | `Island/` | The Dynamic Island (see §4) and Control Centre tiles |
@@ -118,7 +120,7 @@ The class is split into partial files:
 
 ## 5. Testing
 
-* **Unit tests** (`tests/WinOrbit.Tests`, xUnit, 511 tests). Logic that decides something is kept in small `internal static` functions so it can be tested without a window: `ShapeCorners`, `WindowSpot`, `EdgeNear`, `ShouldHide`, `ParseEvent`, `ReminderDue`, `SkyColors`, the weather parser, colour maths, the calculator and others. Add a test with every new rule like these.
+* **Unit tests** (`tests/WinOrbit.Tests`, xUnit, 542 tests). Logic that decides something is kept in small `internal static` functions so it can be tested without a window: `ShapeCorners`, `WindowSpot`, `EdgeNear`, `ShouldHide`, `ParseEvent`, `ReminderDue`, `SkyColors`, the weather parser, colour maths, the calculator and others. Add a test with every new rule like these.
 * **Old settings keep loading.** `Files_written_by_1_3_2_still_load` reads settings, data and a theme that the real 1.3.2 build wrote (`tests/WinOrbit.Tests/Fixtures`). If it fails, a change to `Core/Models.cs` would reset people's setup after an update: add the new property with a default instead of renaming or retyping the old one.
 * **`Live*Tests`** touch the real machine (quick controls, Rainmeter, lyrics) and skip themselves when the hardware or app is not there.
 * **On-screen checks** are PowerShell scripts that drive the running app through UI Automation and screenshot the island window: `tools/qa-pages.ps1` (every settings page), `tools/test-fullscreen.ps1` (hide and return timing), `tools/bench.ps1` (idle CPU and memory), `tools/capture.ps1`, `tools/input.ps1`.
@@ -132,6 +134,8 @@ The class is split into partial files:
 4. Push to `main`. `.github/workflows/release.yml` sees `VERSION` change, runs the tests, builds the installer and portable zip on GitHub's Windows runners, writes `SHA256SUMS.txt` and publishes the release. Pushing a `v*` tag does the same.
 
 The builds are **not code-signed**. Do not describe them as signed.
+
+**Microsoft Store.** `.\tools\build-msix.ps1` builds the self-contained MSIX and the `.msixupload` for Partner Center. The Store signs the package after certification; nothing in the repository signs it (`-Sign` only makes a throwaway test copy). Submitting is a manual step in Partner Center: [STORE.md](STORE.md).
 
 ## 7. Ground rules
 

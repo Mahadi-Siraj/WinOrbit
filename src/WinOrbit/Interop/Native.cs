@@ -239,6 +239,11 @@ public static class Native
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] public static extern bool GetNamedPipeClientComputerName(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, System.Text.StringBuilder name, uint size);
     /// <summary>The 8.3 form of a path (no spaces), for commands that other programs run through a shell.</summary>
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] public static extern uint GetShortPathName(string longPath, System.Text.StringBuilder shortPath, uint size);
+    /// <summary>
+    /// The package family name of this process (the Microsoft Store build). Returns APPMODEL_ERROR_NO_PACKAGE (15700) for a copy
+    /// that wasn't installed from an MSIX package, and ERROR_INSUFFICIENT_BUFFER (122) with the needed length when <paramref name="name"/> is null.
+    /// </summary>
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern int GetCurrentPackageFamilyName(ref uint length, [Out] char[]? name);
     [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint modifiers, uint vk);
     [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
     public delegate void WinEventProc(IntPtr hook, uint evt, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);

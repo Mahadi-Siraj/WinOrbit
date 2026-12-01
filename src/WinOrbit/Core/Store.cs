@@ -9,11 +9,25 @@ namespace WinOrbit.Core;
 public static class Paths
 {
     public static string ExeDir { get; } = AppContext.BaseDirectory;
-    public static bool Portable { get; } = File.Exists(Path.Combine(AppContext.BaseDirectory, "portable.flag"));
+    /// <summary>A portable copy (portable.flag beside the exe). Never the Store build, whose folder Windows keeps read-only.</summary>
+    public static bool Portable { get; } = !AppPackage.Packaged && File.Exists(Path.Combine(AppContext.BaseDirectory, "portable.flag"));
 
-    public static string Root { get; private set; } = Portable
-        ? Path.Combine(AppContext.BaseDirectory, "Data")
-        : MigrateLegacy(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WinOrbit"));
+    /// <summary>Where the installer keeps settings and data: %APPDATA%\WinOrbit.</summary>
+    public static string InstallerRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WinOrbit");
+
+    public static string Root { get; private set; } = AppPackage.Packaged || Portable
+        ? RootFor(AppPackage.FamilyName, Portable, AppContext.BaseDirectory, "", Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData))
+        : MigrateLegacy(InstallerRoot);
+
+    /// <summary>
+    /// The Store build keeps everything in its package's own folder. Windows would otherwise put the files it creates under
+    /// %APPDATA% in a hidden per-package copy, which Explorer doesn't show (Open data folder) and which mixes badly with an
+    /// installer version's files. A portable copy uses Data beside the exe; the installer %APPDATA%\WinOrbit.
+    /// </summary>
+    internal static string RootFor(string? packageFamily, bool portable, string exeDir, string appData, string localAppData) =>
+        packageFamily is not null ? AppPackage.LocalState(localAppData, packageFamily)
+        : portable ? Path.Combine(exeDir, "Data")
+        : Path.Combine(appData, "WinOrbit");
 
     /// <summary>The app was called Glasswave before 1.1; carry its settings, notes and backups over once.</summary>
     private static string MigrateLegacy(string root)

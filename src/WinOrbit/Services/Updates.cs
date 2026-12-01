@@ -72,14 +72,21 @@ public static class Updates
     internal static bool ShouldTell(Version? latest, Version current, string skipped) =>
         latest is not null && IsNewer(latest, current) && (Parse(skipped) is not { } s || Norm(latest) > Norm(s));
 
+    /// <summary>Whether this copy checks for updates itself. The Microsoft Store build never does: the Store updates it.</summary>
+    public static bool SelfUpdating => !AppPackage.Packaged;
+
+    /// <summary>The automatic check runs only outside the Store build, when it's switched on and the network switch is on.</summary>
+    internal static bool CheckAllowed(bool selfUpdating, bool updateCheck, bool networkAllowed) => selfUpdating && updateCheck && networkAllowed;
+
     private static DispatcherTimer? _timer;
     private static PrivacySettings P => Hub.Settings.Privacy;
+    private static bool Allowed => CheckAllowed(SelfUpdating, P.UpdateCheck, P.NetworkAllowed);
 
     /// <summary>Start, restart or stop the automatic check to match the settings. Costs nothing while it's off.</summary>
     public static void Apply()
     {
         _timer?.Stop();
-        if (!P.UpdateCheck || !P.NetworkAllowed) return;
+        if (!Allowed) return;
         _timer ??= new DispatcherTimer(DispatcherPriority.Background);
         _timer.Tick -= OnTick;
         _timer.Tick += OnTick;
@@ -91,7 +98,7 @@ public static class Updates
     private static async void OnTick(object? sender, EventArgs e)
     {
         _timer?.Stop();
-        if (!P.UpdateCheck || !P.NetworkAllowed) return;
+        if (!Allowed) return;
         if (!Due(P.UpdateLastCheck, DateTime.Now)) { Apply(); return; }
         if (Hub.Foreground.IsFullscreen) { _timer!.Interval = TimeSpan.FromMinutes(10); _timer.Start(); return; }   // not during a game
         P.UpdateLastCheck = DateTime.Now;

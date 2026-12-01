@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  MSIX manifest for the Microsoft Store build. tools/build-msix.ps1 fills in the {{...}} values (identity from
+  StoreIdentity.json, version from VERSION) and writes the result into the package. Docs: docs/STORE.md.
+
+  The blocks between "unvirtualized" markers let WinOrbit change Windows' own settings (dark mode, accent colour, taskbar
+  options, night light). Without them Windows keeps a packaged app's registry writes private to the app. They need the
+  restricted capability unvirtualizedResources, which the Store must approve; build with -Virtualized to leave them out,
+  and the app then sends those switches to Windows Settings instead (Core/AppPackage.cs reads this file at run time).
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
+  xmlns:uap11="http://schemas.microsoft.com/appx/manifest/uap/windows10/11"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap3 desktop desktop6 uap11 rescap">
+
+  <Identity Name="{{IdentityName}}" Publisher="{{Publisher}}" Version="{{Version}}" ProcessorArchitecture="{{Architecture}}" />
+
+  <Properties>
+    <DisplayName>WinOrbit</DisplayName>
+    <PublisherDisplayName>{{PublisherDisplayName}}</PublisherDisplayName>
+    <Description>A Dynamic Island, desktop widgets and liquid glass for Windows. Free, open source, no telemetry.</Description>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <!-- unvirtualized -->
+    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
+    <!-- /unvirtualized -->
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Applications>
+    <Application Id="WinOrbit" Executable="WinOrbit.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="WinOrbit" Description="Dynamic Island, widgets and liquid glass for Windows"
+        BackgroundColor="#08090C" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" Square71x71Logo="Assets\SmallTile.png" ShortName="WinOrbit" />
+      </uap:VisualElements>
+      <Extensions>
+        <!-- "Start with Windows". Off until the person turns it on (Settings in WinOrbit, or Windows' Startup apps).
+             The id is WindowsIntegration.Startup.TaskId. -->
+        <desktop:Extension Category="windows.startupTask" Executable="WinOrbit.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="WinOrbitStartup" Enabled="false" DisplayName="WinOrbit" />
+        </desktop:Extension>
+        <!-- "WinOrbit.exe" on the PATH (%LOCALAPPDATA%\Microsoft\WindowsApps), so command-line switches, AI-tool hooks and
+             Task Scheduler keep working after Store updates, which move the program folder. See Services.AgentSetup.HookExe. -->
+        <uap3:Extension Category="windows.appExecutionAlias" Executable="WinOrbit.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap3:AppExecutionAlias>
+            <desktop:ExecutionAlias Alias="WinOrbit.exe" />
+          </uap3:AppExecutionAlias>
+        </uap3:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <!-- A classic desktop app (WPF), not a sandboxed one. -->
+    <rescap:Capability Name="runFullTrust" />
+    <!-- unvirtualized -->
+    <rescap:Capability Name="unvirtualizedResources" />
+    <!-- /unvirtualized -->
+    <!-- Live glass (opt-in, Windows 11): captures the screen behind the glass without Windows' yellow capture frame.
+         Windows lists both under Settings > Privacy & security, where people can switch them off. -->
+    <uap11:Capability Name="graphicsCaptureProgrammatic" />
+    <uap11:Capability Name="graphicsCaptureWithoutBorder" />
+    <!-- The Wi-Fi and Bluetooth quick tiles (Windows.Devices.Radios) and the Bluetooth device cards. -->
+    <DeviceCapability Name="radios" />
+    <DeviceCapability Name="bluetooth" />
+  </Capabilities>
+</Package>

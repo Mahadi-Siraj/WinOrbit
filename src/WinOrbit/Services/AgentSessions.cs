@@ -248,10 +248,18 @@ internal static class AgentSetup
     /// </summary>
     internal static string Command(string exe, string tool) => $"{exe.Replace('\\', '/')} --agent {tool}";
 
+    /// <summary>
+    /// The exe hooks should run. The Store build's own folder has the version in its name and changes with every update,
+    /// so hooks use its app execution alias instead (%LOCALAPPDATA%\Microsoft\WindowsApps\WinOrbit.exe, declared in
+    /// packaging/msix/AppxManifest.xml), which Windows keeps pointing at the installed version.
+    /// </summary>
+    internal static string HookExe(string? processPath, bool packaged, string localAppData) =>
+        packaged ? Path.Combine(localAppData, "Microsoft", "WindowsApps", "WinOrbit.exe") : processPath ?? "WinOrbit.exe";
+
     /// <summary>This WinOrbit.exe, in a form <see cref="Command"/> can use unquoted.</summary>
     internal static string ExePath()
     {
-        var exe = Environment.ProcessPath ?? "WinOrbit.exe";
+        var exe = HookExe(Environment.ProcessPath, Core.AppPackage.Packaged, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         if (!exe.Contains(' ')) return exe;
         var sb = new StringBuilder(520);
         var n = Interop.Native.GetShortPathName(exe, sb, (uint)sb.Capacity);

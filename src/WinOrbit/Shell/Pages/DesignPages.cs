@@ -262,7 +262,7 @@ public sealed class HomePage : PageBase
                     Kit.Btn("What's new", () => Island.IslandWindow.OpenUri(Updates.ReleasesUrl)),
                     Kit.Btn("Download", () => Island.IslandWindow.OpenUri(Updates.DownloadUrl(v, Paths.Portable)), Glyph.Download, true))));
         }
-        else if (!p.UpdateAsked)
+        else if (!p.UpdateAsked && Updates.SelfUpdating)
         {
             _updates.Children.Add(Kit.Notice(Glyph.Download, "Get told when there's an update?",
                 "Every 48 hours WinOrbit would ask GitHub for the latest version number, and show a card with a direct download link when there's a new one. Nothing else is sent and nothing installs by itself. Change it any time in Settings › Privacy & network.",

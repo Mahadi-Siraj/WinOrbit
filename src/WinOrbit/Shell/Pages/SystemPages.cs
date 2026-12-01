@@ -353,11 +353,16 @@ public sealed class TweaksPage : PageBase
     {
         Children.Add(Kit.Notice(Glyph.Shield, "What is and isn't possible",
             "Windows has no supported way to reskin every part of the system. WinOrbit changes only documented, per-user appearance settings: no administrator rights, no patched system files, no code injected into Explorer.", "T.Accent"));
+        var writable = AppPackage.CanChangeWindowsSettings;
+        if (!writable)
+            Children.Add(Kit.Notice(Glyph.Info, "Change these in Windows Settings", AppPackage.WindowsSettingsNote + " Animation effects and taskbar auto-hide still work here.", "T.Warn"));
+        else if (AppPackage.Packaged)
+            Children.Add(Kit.Notice(Glyph.Info, "Before you uninstall", "Uninstalling the Microsoft Store version doesn't put these settings back by itself. Use “Revert all” below first if you want Windows the way it was.", "T.Accent"));
 
         // ---- one-click coordination ----
         var accent = Hub.Theme.Accent;
         var sw = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(7), Background = new SolidColorBrush(accent), Margin = new Thickness(0, 0, 10, 0) };
-        Children.Add(Kit.Section("Match Windows to WinOrbit", null,
+        if (writable) Children.Add(Kit.Section("Match Windows to WinOrbit", null,
             Kit.Row("Apply the WinOrbit look", $"Sets Windows to {(Hub.Theme.IsDark ? "dark" : "light")} mode, turns on transparency, and uses your WinOrbit accent for Windows. You'll be asked to confirm.",
                 Kit.Btn("Apply", ApplyLook, Glyph.Personalize, true), false),
             Kit.Row("Use WinOrbit accent for Windows", "Title bars, Start, taskbar highlights and Settings use this colour.",
@@ -378,6 +383,7 @@ public sealed class TweaksPage : PageBase
                 UIElement control = t.Options.Length == 2 && t.Options[0] == "Off"
                     ? Kit.Switch(current == 1, v => Change(t, v ? 1 : 0), t.Name)
                     : Kit.Segmented(t.Options, Math.Clamp(current, 0, t.Options.Length - 1), i => Change(t, i), t.Name);
+                if (!writable && Tweaks.WritesRegistry(t)) { control.IsEnabled = false; control.Opacity = 0.5; }
                 rows.Add(Kit.Row(t.Name, t.Description + (t.SideEffects.Length > 0 ? "  Effect: " + t.SideEffects : ""), control, rows.Count > 0));
             }
             Children.Add(Kit.Section(tier == TweakTier.Supported ? "Supported settings" : "Taskbar tweaks",

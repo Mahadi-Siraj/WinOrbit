@@ -97,11 +97,12 @@ public partial class App : Application
         TaskScheduler.UnobservedTaskException += (_, ex) => { Log.Error("Background task", ex.Exception); ex.SetObserved(); };
 
         // ---- services, in dependency order ----
+        if (AppPackage.Packaged) { Paths.Ensure(); AppPackage.ImportInstallerData(); }   // the Store build's first start keeps the installer version's setup
         var store = new Store();
         store.Load();
         Hub.Store = store;
-        Log.Info($"WinOrbit {typeof(App).Assembly.GetName().Version} starting (portable={Paths.Portable})");
-        if (!Paths.Portable) WindowsIntegration.Startup.MigrateLegacy();
+        Log.Info($"WinOrbit {typeof(App).Assembly.GetName().Version} starting ({AppPackage.Kind})");
+        if (!Paths.Portable && !AppPackage.Packaged) WindowsIntegration.Startup.MigrateLegacy();
 
         Hub.Shell = new ShellHost();
         Hub.Wallpaper = new WallpaperEngine(Dispatcher);
@@ -150,7 +151,7 @@ public partial class App : Application
         // First launch: seed a tasteful starter layout so the product is visibly alive.
         if (store.IsFirstRun) SeedFirstRun();
 
-        _ = StartAsync(e.Args.Contains("--startup"), requestedPage);
+        _ = StartAsync(AppPackage.StartsQuietly(e.Args, AppPackage.StartedAtSignIn()), requestedPage);
     }
 
     private async Task StartAsync(bool fromStartup, string? page)
@@ -168,7 +169,8 @@ public partial class App : Application
         // Measured from process creation, so it includes .NET runtime start-up, not just our own code.
         using (var self = Process.GetCurrentProcess()) StartupTime = DateTime.Now - self.StartTime;
         Log.Info($"Started in {StartupTime.TotalMilliseconds:0} ms");
-        Updates.Apply();   // the opt-in update check: nothing at all unless it's on
+        Updates.Apply();   // the opt-in update check: nothing at all unless it's on (never in the Store build)
+        _ = WindowsIntegration.Startup.RefreshAsync();   // the Store build reads its startup task's state from Windows
         // Trim the start-up working set once everything has settled.
         _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, async () => { await Task.Delay(4000); TrimMemory(); });
     }

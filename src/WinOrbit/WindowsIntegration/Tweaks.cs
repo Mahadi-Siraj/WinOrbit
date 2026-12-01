@@ -145,9 +145,22 @@ public static class Tweaks
 
     public static void SetInt(string key, string name, int value)
     {
+        EnsureWritable();
         using var k = Registry.CurrentUser.CreateSubKey(key);
         k.SetValue(name, value, RegistryValueKind.DWord);
     }
+
+    /// <summary>
+    /// Refuse to write a Windows setting where Windows would keep the write private to the Store package: Windows wouldn't
+    /// change, and WinOrbit would read its own copy back from then on (<see cref="AppPackage.CanChangeWindowsSettings"/>).
+    /// </summary>
+    public static void EnsureWritable()
+    {
+        if (!AppPackage.CanChangeWindowsSettings) throw new InvalidOperationException(AppPackage.WindowsSettingsNote);
+    }
+
+    /// <summary>Whether this tweak writes the registry (blocked where <see cref="EnsureWritable"/> refuses) rather than calling an API.</summary>
+    public static bool WritesRegistry(Tweak t) => t.Touches.Length > 0;
 
     // ----- backup / revert -----
     public sealed class Backup
@@ -208,6 +221,7 @@ public static class Tweaks
     /// </summary>
     public static void SetSystemAccent(Color c, bool remember = true)
     {
+        EnsureWritable();
         if (remember)
         {
             var b = LoadBackup();
@@ -277,18 +291,66 @@ public static class Tweaks
     }
 }
 
-/// <summary>Run-at-sign-in through the per-user Run key (no scheduled tasks, no services, no admin).</summary>
+/// <summary>
+/// Run at sign-in. The installer and portable copies use the per-user Run key (no scheduled tasks, no services, no admin).
+/// The Store build uses the startup task declared in its package manifest instead: a Run-key entry would point into a folder
+/// that changes with every update and that only the package may start, and Windows keeps a packaged app's registry writes
+/// to itself unless told otherwise. People can also switch the task in Windows' own Startup apps list, so its state is
+/// always read back from Windows.
+/// </summary>
 public static class Startup
 {
     private const string Key = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string Name = "WinOrbit";
+    /// <summary>The startup task's id in packaging/msix/AppxManifest.xml.</summary>
+    public const string TaskId = "WinOrbitStartup";
 
-    public static bool Enabled
+    private static bool? _task;
+
+    /// <summary>On or off. For the Store build, the state last read from Windows (<see cref="RefreshAsync"/> runs at start).</summary>
+    public static bool Enabled => AppPackage.Packaged ? _task ?? false : RunKeyEnabled;
+
+    private static bool RunKeyEnabled
     {
         get { try { using var k = Registry.CurrentUser.OpenSubKey(Key); return k?.GetValue(Name) is string; } catch { return false; } }
     }
 
-    public static void Set(bool on)
+    /// <summary>Read the Store build's startup task from Windows. Does nothing for the other builds.</summary>
+    public static async Task RefreshAsync()
+    {
+        if (!AppPackage.Packaged) return;
+        try { _task = IsOn((await Windows.ApplicationModel.StartupTask.GetAsync(TaskId)).State); }
+        catch (Exception ex) { Log.Warn("Startup task: " + ex.Message); }
+    }
+
+    /// <summary>Turn start-at-sign-in on or off. Returns null when it's done, or a sentence saying why Windows didn't do it.</summary>
+    public static async Task<string?> SetAsync(bool on)
+    {
+        if (!AppPackage.Packaged) { SetRunKey(on); return null; }
+        var task = await Windows.ApplicationModel.StartupTask.GetAsync(TaskId);
+        var state = task.State;
+        if (on && state == Windows.ApplicationModel.StartupTaskState.Disabled) state = await task.RequestEnableAsync();
+        else if (!on && state == Windows.ApplicationModel.StartupTaskState.Enabled) { task.Disable(); state = task.State; }
+        _task = IsOn(state);
+        Log.Info($"Startup task → {state}");
+        return Problem(state, on);
+    }
+
+    internal static bool IsOn(Windows.ApplicationModel.StartupTaskState state) =>
+        state is Windows.ApplicationModel.StartupTaskState.Enabled or Windows.ApplicationModel.StartupTaskState.EnabledByPolicy;
+
+    /// <summary>What to tell someone whose switch Windows didn't follow; null when the task ended up as they asked.</summary>
+    internal static string? Problem(Windows.ApplicationModel.StartupTaskState state, bool wanted) => (wanted, state) switch
+    {
+        _ when IsOn(state) == wanted => null,
+        (true, Windows.ApplicationModel.StartupTaskState.DisabledByUser) =>
+            "WinOrbit was switched off in Windows' Startup apps, and only you can switch it back on there: Settings › Apps › Startup.",
+        (true, Windows.ApplicationModel.StartupTaskState.DisabledByPolicy) => "A policy on this PC (set by your organisation or an administrator) stops apps from starting at sign-in.",
+        (false, Windows.ApplicationModel.StartupTaskState.EnabledByPolicy) => "A policy on this PC (set by your organisation or an administrator) starts WinOrbit at sign-in.",
+        _ => "Windows didn't change it. Try Settings › Apps › Startup.",
+    };
+
+    private static void SetRunKey(bool on)
     {
         using var k = Registry.CurrentUser.CreateSubKey(Key);
         if (on) k.SetValue(Name, $"\"{Environment.ProcessPath}\" --startup");
@@ -304,7 +366,7 @@ public static class Startup
             const string legacy = "Glass" + "wave";
             if (k?.GetValue(legacy) is null) return;
             k.DeleteValue(legacy);
-            if (!Environment.ProcessPath!.Contains("\\bin\\", StringComparison.OrdinalIgnoreCase)) Set(true);
+            if (!Environment.ProcessPath!.Contains("\\bin\\", StringComparison.OrdinalIgnoreCase)) SetRunKey(true);
         }
         catch { }
     }

@@ -1,6 +1,8 @@
 # Renders the WinOrbit icon (multi-size .ico + PNGs) and the README banner with WPF vector drawing.
 # Run: pwsh -STA -File tools/make-brand.ps1 -IcoOut src/WinOrbit/Assets/winorbit.ico -AssetsDir docs/assets
-param([string]$IcoOut, [string]$AssetsDir)
+# Microsoft Store logos only (the same mark as docs/assets/winorbit-512.png, drawn at each size):
+#      pwsh -STA -File tools/make-brand.ps1 -MsixDir packaging/msix/Assets
+param([string]$IcoOut, [string]$AssetsDir, [string]$MsixDir)
 Add-Type -AssemblyName PresentationCore, PresentationFramework, WindowsBase
 $ErrorActionPreference = 'Stop'
 function C([string]$hex) { [System.Windows.Media.ColorConverter]::ConvertFromString($hex) }
@@ -97,6 +99,42 @@ function Png-Bytes($bitmap) {
   $enc = New-Object System.Windows.Media.Imaging.PngBitmapEncoder
   $enc.Frames.Add([System.Windows.Media.Imaging.BitmapFrame]::Create($bitmap))
   $ms = New-Object System.IO.MemoryStream; $enc.Save($ms); $ms.ToArray()
+}
+
+# ---- Microsoft Store (MSIX) logos ----
+# File names carry resource qualifiers (scale-, targetsize-, altform-unplated); tools/build-msix.ps1 indexes them into
+# resources.pri, so Windows picks the sharpest one for each place and display scale. The small sizes are the same
+# drawings as the .ico, so the Start menu, taskbar and tray all show one icon.
+if ($MsixDir) {
+  # The icon centred on a transparent canvas, its side a fraction of the canvas height; Windows 10 draws the tile colour behind.
+  function Render-Placed([int]$w, [int]$h, [double]$frac) {
+    $s = [int][Math]::Round([Math]::Min($w, $h) * $frac)
+    $dv = New-Object System.Windows.Media.DrawingVisual
+    $dc = $dv.RenderOpen()
+    $dc.DrawImage((Render-Icon $s), [System.Windows.Rect]::new([Math]::Round(($w - $s) / 2), [Math]::Round(($h - $s) / 2), $s, $s))
+    $dc.Close()
+    $bmp = New-Object System.Windows.Media.Imaging.RenderTargetBitmap $w, $h, 96, 96, ([System.Windows.Media.PixelFormats]::Pbgra32)
+    $bmp.Render($dv); $bmp
+  }
+  function Save-Png($bitmap, [string]$name) { [System.IO.File]::WriteAllBytes((Join-Path $MsixDir $name), (Png-Bytes $bitmap)) }
+  New-Item -ItemType Directory -Force $MsixDir | Out-Null
+  Get-ChildItem $MsixDir -Filter *.png | Remove-Item
+  foreach ($scale in 100, 125, 150, 200, 400) { Save-Png (Render-Icon ([Math]::Round(50 * $scale / 100))) "StoreLogo.scale-$scale.png" }
+  foreach ($scale in 100, 200, 400) {
+    $f = $scale / 100
+    Save-Png (Render-Icon (44 * $f)) "Square44x44Logo.scale-$scale.png"
+    Save-Png (Render-Placed (71 * $f) (71 * $f) 0.72) "SmallTile.scale-$scale.png"
+    Save-Png (Render-Placed (150 * $f) (150 * $f) 0.62) "Square150x150Logo.scale-$scale.png"
+    Save-Png (Render-Placed (310 * $f) (150 * $f) 0.62) "Wide310x150Logo.scale-$scale.png"
+  }
+  # Taskbar, Start's app list and Alt+Tab ask for exact pixel sizes; "unplated" ones are drawn without a tile colour behind.
+  foreach ($t in 16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256) {
+    $icon = Render-Icon $t
+    Save-Png $icon "Square44x44Logo.targetsize-$t.png"
+    Save-Png $icon "Square44x44Logo.targetsize-$($t)_altform-unplated.png"
+  }
+  "msix logos: $((Get-ChildItem $MsixDir -Filter *.png).Count) files in $MsixDir"
+  return
 }
 
 New-Item -ItemType Directory -Force $AssetsDir | Out-Null
