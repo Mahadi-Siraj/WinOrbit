@@ -1,6 +1,6 @@
 # Notes for AI coding agents
 
-Read [docs/DEVELOPER-GUIDE.md](docs/DEVELOPER-GUIDE.md) first: it maps the code, explains how the Dynamic Island works, and gives step-by-step recipes for adding a live activity, an island tab or a setting. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains why it is built this way.
+Read [docs/DEVELOPER-GUIDE.md](docs/DEVELOPER-GUIDE.md) first: it maps the code, explains how the Dynamic Island works, and gives step-by-step recipes for adding a live activity, an island tab or a setting. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains why it is built this way. [docs/PLAYBOOK.md](docs/PLAYBOOK.md) is how work gets done here: priorities, the definition of done, release gates, model choice and the project skills (`/winorbit-feature`, `/winorbit-verify`, `/winorbit-measure`, `/winorbit-ui-check`, `/winorbit-release-check`). The evidence behind it is in [docs/research/](docs/research/README.md).
 
 ## Commands
 
@@ -27,7 +27,7 @@ WPF on .NET 10 (LTS), Windows only, no NuGet packages in the app (keep it that w
 
 ## Testing on a real machine
 
-* User settings and data live in `%APPDATA%\WinOrbit\settings.json` and `data.json`. Back both up before a test that changes them and restore them afterwards.
+* User settings and data live in `%APPDATA%\WinOrbit\settings.json` and `data.json`. Back both up before a test that changes them and restore them afterwards. Use `tools\user-data.ps1 -Backup/-Restore -To <folder>`; it covers the `themes` folder too. Capture only WinOrbit's own windows, with `tools\winshot.ps1`.
 * Do not toggle the user's real Wi-Fi, Bluetooth, airplane mode, dark mode or night light without asking. Use the island's `Demo()` previews (Settings › Dynamic Island › Preview) instead.
 * `WinOrbit.exe --startup` starts it without opening the main window.
 

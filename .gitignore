@@ -16,6 +16,10 @@ portable.flag
 
 # Personal notes for the owner, not part of the public repo
 docs/STATUS-REPORT.md
+docs/QS that needs ANS.docx
 
 # Personal reference material (other people's videos), never published
 Notes and Inspiration/
+
+# Claude Code worktrees (parallel sessions)
+.claude/worktrees/
