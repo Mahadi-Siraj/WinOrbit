@@ -62,6 +62,8 @@ public sealed class WallpaperEngine
     public event Action? PaletteChanged;
     /// <summary>New blurred backdrops are ready.</summary>
     public event Action? BackdropsChanged;
+    /// <summary>New backdrops were made from the wallpaper (not just a nudge to look again): a burst of large pictures is now garbage.</summary>
+    public event Action? Rebuilt;
 
     private readonly Dispatcher _ui;
     private readonly Dictionary<string, WallpaperFrame> _frames = new(StringComparer.OrdinalIgnoreCase);   // by image path
@@ -337,6 +339,7 @@ public sealed class WallpaperEngine
         _blurred = result.blurred;
         _sharp = result.sharp;
         BackdropsChanged?.Invoke();
+        Rebuilt?.Invoke();
     }
 
     private static BitmapSource ToBitmap(byte[] px, int w, int h)

@@ -96,6 +96,26 @@ public sealed class ThemeEngine
         catch { return true; }
     }
 
+    /// <summary>The smallest contrast a look's own text colour needs on its tint before WinOrbit uses it.</summary>
+    internal const double PaletteTextContrast = 6;
+
+    /// <summary>
+    /// The text colour for a look: its palette's own colour when it has one that reads well on its tint, otherwise
+    /// WinOrbit's near-white or near-black.
+    /// </summary>
+    internal static Color TextColour(string hex, bool dark, Color tint, out bool own)
+    {
+        var standard = dark ? Color.FromRgb(0xF5, 0xF7, 0xFB) : Color.FromRgb(0x10, 0x16, 0x22);
+        own = false;
+        if (string.IsNullOrWhiteSpace(hex)) return standard;
+        var c = ColorMath.Parse(hex, Colors.Transparent);
+        if (c.A != 255 || ColorMath.Contrast(c, tint) < PaletteTextContrast) return standard;
+        // Light text in dark mode and dark text in light mode only: anything else would fight the rest of the look.
+        if (dark != (ColorMath.Luminance(c) > ColorMath.Luminance(tint))) return standard;
+        own = true;
+        return c;
+    }
+
     public static bool ScheduledDark(Theme t, DateTime now, out DateTime nextSwitch)
     {
         static TimeSpan P(string s, TimeSpan fb) => TimeSpan.TryParseExact(s, @"h\:mm", CultureInfo.InvariantCulture, out var r) || TimeSpan.TryParse(s, CultureInfo.InvariantCulture, out r) ? r : fb;
@@ -139,12 +159,12 @@ public sealed class ThemeEngine
         Accent = ColorMath.ForMode(accentBase, dark);
         var onAccent = ColorMath.Contrast(Accent, Colors.White) >= 3.2 ? Colors.White : Color.FromRgb(0x0B, 0x10, 0x18);
 
-        var text = dark ? Color.FromRgb(0xF5, 0xF7, 0xFB) : Color.FromRgb(0x10, 0x16, 0x22);
         var ink = dark ? Colors.White : Colors.Black;
 
         // Readability guard: if the wallpaper is too bright (dark mode) or too dark (light mode) for the
         // chosen translucency, quietly thicken the tint until text contrast is safe.
         var tint = ColorMath.Parse(g.Tint, dark ? Color.FromRgb(0x12, 0x15, 0x1C) : Color.FromRgb(0xF6, 0xF8, 0xFC));
+        var text = TextColour(dark ? t.TextDark : t.TextLight, dark, tint, out var paletteText);
         var liquid = EffectiveLiquid(g.Liquid, _store.Settings.General.LiquidGlass);
         var tintOpacity = ReadableTintOpacity(_wallpaper.Palette.AverageLuminance, ColorMath.Luminance(tint), g.TintOpacity, dark, liquid);
 
@@ -166,8 +186,11 @@ public sealed class ThemeEngine
         B("T.StrokeStrong", dark ? Colors.White.Alpha(0.18) : Colors.Black.Alpha(0.16));
         B("T.Divider", dark ? Colors.White.Alpha(0.07) : Colors.Black.Alpha(0.07));
         B("T.Track", dark ? Colors.White.Alpha(0.14) : Colors.Black.Alpha(0.12));
-        B("T.WindowTint", tint.Alpha(dark ? 0.50 : 0.56));
-        B("T.Popup", dark ? Color.FromArgb(0xF4, 0x1D, 0x21, 0x2B) : Color.FromArgb(0xF7, 0xFA, 0xFB, 0xFE));
+        // A palette look's window shows its own background, not mostly the wallpaper.
+        B("T.WindowTint", tint.Alpha(paletteText ? 0.88 : dark ? 0.50 : 0.56));
+        // Menus and pop-ups are solid; a palette look keeps its own background there too.
+        B("T.Popup", paletteText ? ColorMath.Lerp(tint, ink, dark ? 0.06 : 0.03).Alpha(dark ? 0.96 : 0.97)
+            : dark ? Color.FromArgb(0xF4, 0x1D, 0x21, 0x2B) : Color.FromArgb(0xF7, 0xFA, 0xFB, 0xFE));
         B("T.Danger", dark ? Color.FromRgb(0xFF, 0x7B, 0x72) : Color.FromRgb(0xC4, 0x2B, 0x1C));
         B("T.Good", dark ? Color.FromRgb(0x6F, 0xDB, 0x9A) : Color.FromRgb(0x10, 0x7C, 0x41));
         B("T.Warn", dark ? Color.FromRgb(0xFF, 0xC8, 0x6B) : Color.FromRgb(0x9A, 0x5B, 0x00));
@@ -202,6 +225,32 @@ public sealed class ThemeEngine
         glow.GradientStops.Add(new GradientStop(Accent.Alpha(0), 1));
         glow.Freeze();
         r["G.Glow"] = glow;
+
+        // Glass for the controls themselves (cards, buttons, switches, check boxes, menus), so they read as pieces of
+        // the same material instead of flat fills. They follow the look's highlight and border strength, but never fade
+        // out completely: a control still needs its edge.
+        var rimK = Math.Clamp(bi, 0.5, 1.4);
+        r["T.Rim"] = Vertical(
+            (Colors.White.Alpha((dark ? 0.2 : 0.95) * rimK), 0),
+            ((dark ? Colors.White.Alpha(0.07) : Colors.Black.Alpha(0.05)), 0.5),
+            ((dark ? Colors.White.Alpha(0.045) : Colors.Black.Alpha(0.11)), 1));
+        var sheenK = Math.Clamp(hi, 0.4, 1.4);
+        r["T.Sheen"] = Vertical(
+            (Colors.White.Alpha((dark ? 0.1 : 0.55) * sheenK), 0),
+            (Colors.White.Alpha((dark ? 0.025 : 0.14) * sheenK), 0.45),
+            (Colors.White.Alpha(0), 0.62));
+        r["T.Inset"] = Vertical(
+            (Colors.Black.Alpha(dark ? 0.32 : 0.13), 0),
+            (Colors.Black.Alpha(0), 0.42),
+            (Colors.White.Alpha(dark ? 0.06 : 0.45), 1));
+        r["T.CardGlass"] = Vertical(
+            (dark ? Colors.White.Alpha(0.078) : Colors.White.Alpha(0.74), 0),
+            (dark ? Colors.White.Alpha(0.05) : Colors.White.Alpha(0.6), 0.55),
+            (dark ? Colors.White.Alpha(0.042) : Colors.White.Alpha(0.55), 1));
+        // The frosted layer of menus, tooltips and dialogs: over the blurred backdrop it keeps text easy to read, yet
+        // the colours behind still show through.
+        B("T.PopupFrost", dark ? Color.FromArgb(0xC4, 0x1A, 0x1E, 0x27) : Color.FromArgb(0xC8, 0xF8, 0xF9, 0xFC));
+        r["T.Gloss"] = Vertical((Colors.White.Alpha(0.32), 0), (Colors.White.Alpha(0.08), 0.48), (Colors.White.Alpha(0), 0.56), (Colors.Black.Alpha(0.08), 1));
 
         r["G.ShadowOpacity"] = Math.Clamp(g.ShadowIntensity, 0, 1) * (dark ? 0.75 : 0.42);
         r["G.Refraction"] = Math.Clamp(g.Refraction, 0, 0.25);
@@ -314,6 +363,15 @@ public sealed class ThemeEngine
         if (s < 0.12) return ColorMath.Lerp(Color.FromRgb(tint.R, tint.G, tint.B), c, GradientMix(dark));
         return dark ? ColorMath.FromHsl(h, Math.Clamp(s * 0.8, 0.35, 0.68), 0.2)
                     : ColorMath.FromHsl(h, Math.Clamp(s * 0.7, 0.3, 0.6), 0.87);
+    }
+
+    /// <summary>A frozen top-to-bottom gradient.</summary>
+    private static LinearGradientBrush Vertical(params (Color Color, double Offset)[] stops)
+    {
+        var b = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
+        foreach (var (c, o) in stops) b.GradientStops.Add(new GradientStop(c, o));
+        b.Freeze();
+        return b;
     }
 
     public static Brush BuildGradient(GradientDef def, IList<GradientStopDef> stops, double opacity)
@@ -466,8 +524,23 @@ public sealed class ThemeEngine
 /// <summary>Code-driven animation so motion honours the theme's intensity and Reduced Motion.</summary>
 public static class Motion
 {
-    /// <summary>0 disables animation entirely; 1 is the designed speed.</summary>
+    /// <summary>The theme's "Animation intensity": 0 disables animation entirely; 1 is the designed motion; more is livelier.</summary>
     public static double Intensity { get; set; } = 1;
+
+    /// <summary>
+    /// How long motion takes compared with its design, for the current intensity: every duration and spring period is
+    /// multiplied by this. Livelier is quicker, calmer is slower (see <see cref="TimeScaleFor"/>).
+    /// </summary>
+    public static double TimeScale => TimeScaleFor(Intensity);
+
+    /// <summary>
+    /// The time stretch for an intensity. The slider promises "how lively transitions feel", so 150 % must be quicker
+    /// and 50 % slower; it used to be the other way round (durations were multiplied by the intensity), which made a
+    /// "livelier" theme crawl and the calm built-in themes rush. A square root keeps the change gentle, and the limits
+    /// stop any theme from making motion snap or drag (0.75× to 1.35×).
+    /// </summary>
+    internal static double TimeScaleFor(double intensity) =>
+        intensity <= 0.01 ? 1 : Math.Clamp(1 / Math.Sqrt(intensity), 0.75, 1.35);
 
     public static readonly IEasingFunction EaseOut = Freeze(new CubicEase { EasingMode = EasingMode.EaseOut });
     public static readonly IEasingFunction EaseInOut = Freeze(new CubicEase { EasingMode = EasingMode.EaseInOut });
@@ -494,7 +567,7 @@ public static class Motion
             done?.Invoke();
             return;
         }
-        var anim = new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms * Math.Clamp(Intensity, 0.4, 1.6))) { EasingFunction = ease ?? EaseOut };
+        var anim = new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms * TimeScale)) { EasingFunction = ease ?? EaseOut };
         if (done is not null) anim.Completed += (_, _) => done();
         target.BeginAnimation(property, anim, HandoffBehavior.SnapshotAndReplace);
     }
@@ -634,5 +707,46 @@ public static class Presets
             t.Light = new GlassParams { Tint = "#FBF6EC", TintOpacity = 0.76, Blur = 44, BackdropSaturation = 0.85, BorderIntensity = 0.7, HighlightIntensity = 0.5, Glow = 0.05, ShadowIntensity = 0.22, Refraction = 0.02 };
             t.Gradient.Opacity = 0.22; t.Gradient.Saturation = 0.7; t.CornerRadius = 20; t.Animation = 0.7;
         }),
+
+        // Well-known colour palettes, each with its own background, text and accent (and its light flavour where it
+        // has one). Nearly solid, with only a hint of their own colours washed in, so each palette's background reads as
+        // itself on any wallpaper instead of all of them turning into the wallpaper's colour.
+        Palette("catppuccin", "Catppuccin", "Soothing pastels: Mocha at night, Latte by day, with a mauve accent.",
+            dark: ("#1E1E2E", "#CDD6F4", "#CBA6F7"), light: ("#EFF1F5", "#4C4F69", "#8839EF"),
+            stops: ("#CBA6F7", "#89B4FA", "#1E1E2E"), radius: 18),
+        Palette("nord", "Nord", "Arctic frost: Polar Night and Snow Storm with calm frost-blue accents.",
+            dark: ("#2E3440", "#ECEFF4", "#88C0D0"), light: ("#ECEFF4", "#2E3440", "#5E81AC"),
+            stops: ("#88C0D0", "#5E81AC", "#2E3440"), radius: 14),
+        Palette("dracula", "Dracula", "The classic dark palette: deep purple-grey, soft white text and a violet glow.",
+            dark: ("#282A36", "#F8F8F2", "#BD93F9"), light: ("#FFFBEB", "#1F1F1F", "#644AC9"),
+            stops: ("#FF79C6", "#BD93F9", "#282A36"), radius: 16, mode: ThemeMode.Dark),
+        Palette("tokyo-night", "Tokyo Night", "Neon city after dark: navy glass, lavender text and an electric blue accent.",
+            dark: ("#1A1B26", "#C0CAF5", "#7AA2F7"), light: ("#D5D6DB", "#343B58", "#34548A"),
+            stops: ("#7AA2F7", "#BB9AF7", "#1A1B26"), radius: 16),
+        Palette("gruvbox", "Gruvbox", "Retro groove: warm earthy browns, cream text and a golden accent.",
+            dark: ("#282828", "#EBDBB2", "#FABD2F"), light: ("#FBF1C7", "#3C3836", "#B57614"),
+            stops: ("#FABD2F", "#D65D0E", "#282828"), radius: 12),
+        Palette("rose-pine", "Rosé Pine", "All natural pine, faux fur and a bit of soho vibes: muted plum with a rose accent.",
+            dark: ("#191724", "#E0DEF4", "#EBBCBA"), light: ("#FAF4ED", "#575279", "#D7827E"),
+            stops: ("#EBBCBA", "#C4A7E7", "#191724"), radius: 20),
+        Palette("solarized", "Solarized", "Precision colours: the deep teal and warm paper bases with a clear blue accent.",
+            dark: ("#002B36", "#EEE8D5", "#268BD2"), light: ("#FDF6E3", "#073642", "#1F6FB5"),
+            stops: ("#268BD2", "#2AA198", "#002B36"), radius: 14),
     };
+
+    /// <summary>The well-known palettes, shown as their own group in the theme gallery.</summary>
+    public static readonly HashSet<string> Palettes = new(StringComparer.Ordinal) { "catppuccin", "nord", "dracula", "tokyo-night", "gruvbox", "rose-pine", "solarized" };
+
+    private static Theme Palette(string id, string name, string desc, (string Base, string Text, string Accent) dark, (string Base, string Text, string Accent) light,
+        (string, string, string) stops, double radius, ThemeMode mode = ThemeMode.Auto) => T(id, name, desc, mode, t =>
+    {
+        t.AccentFromWallpaper = false;
+        t.AccentDark = dark.Accent; t.AccentLight = light.Accent;
+        t.TextDark = dark.Text; t.TextLight = light.Text;
+        t.Dark = new GlassParams { Tint = dark.Base, TintOpacity = 0.93, Blur = 34, BackdropSaturation = 1.0, BorderIntensity = 0.38, HighlightIntensity = 0.2, Glow = 0.12, ShadowIntensity = 0.42, Refraction = 0.02 };
+        t.Light = new GlassParams { Tint = light.Base, TintOpacity = 0.93, Blur = 34, BackdropSaturation = 1.0, BorderIntensity = 0.7, HighlightIntensity = 0.45, Glow = 0.06, ShadowIntensity = 0.24, Refraction = 0.02 };
+        t.Gradient.FromWallpaper = false; t.Gradient.Angle = 135; t.Gradient.Opacity = 0.16;
+        t.Gradient.Stops = new() { new(stops.Item1, 0), new(stops.Item2, 0.5), new(stops.Item3, 1) };
+        t.CornerRadius = radius; t.Animation = 0.85;
+    });
 }

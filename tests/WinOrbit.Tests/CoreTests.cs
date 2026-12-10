@@ -284,6 +284,15 @@ public class RainmeterTests
     }
 }
 
+/// <summary>
+/// Tests that point the app's data folder (<c>Paths.OverrideRoot</c>, one static setting) at a temp folder. xUnit runs
+/// test classes in parallel, so these share one collection and take turns; otherwise one test could load or save the
+/// other's temp folder.
+/// </summary>
+[CollectionDefinition(Name)]
+public sealed class DataFolderTests { public const string Name = "Data folder"; }
+
+[Collection(DataFolderTests.Name)]
 public class SettingsTests
 {
     [Fact]
@@ -351,6 +360,8 @@ public class SettingsTests
             Assert.True(s.Widgets[1].Pinned);
             Assert.Equal(0.8, s.Widgets[1].Opacity);
             Assert.True(s.General.ReducedMotion);
+            Assert.False(s.General.LowMemoryMode);   // new setting: an old file keeps drawing on the graphics card
+            Assert.Equal("Calm", s.Island.Feel);     // new setting: an old file gets the calm motion
             Assert.False(s.General.Use24Hour);
             Assert.Equal("Ctrl+Alt+I", s.General.HotkeyIsland);
             Assert.True(s.Privacy.NetworkAllowed);

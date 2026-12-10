@@ -23,7 +23,21 @@ namespace WinOrbit.Island;
 /// </summary>
 public partial class IslandWindow : Window
 {
-    private const double ExpandedWidth = 460, ExpandedHeight = 290, ControlsHeight = 366;
+    /// <summary>The open island's size, from Settings › Dynamic Island › Size (kept within what every tab can lay out).</summary>
+    private double ExpandedWidth => PanelSize(S.PanelWidth, S.PanelHeight).Width;
+    private double ExpandedHeight => PanelSize(S.PanelWidth, S.PanelHeight).Height;
+    private double ControlsHeight => ExpandedHeight + 76;
+
+    internal const double MinPanelWidth = 400, MaxPanelWidth = 720, MinPanelHeight = 250, MaxPanelHeight = 520;
+
+    /// <summary>The chosen size kept in range (NaN or nonsense from an edited settings file falls back to standard).</summary>
+    internal static (double Width, double Height) PanelSize(double width, double height) =>
+        (double.IsFinite(width) ? Math.Clamp(Math.Round(width), MinPanelWidth, MaxPanelWidth) : 460,
+         double.IsFinite(height) ? Math.Clamp(Math.Round(height), MinPanelHeight, MaxPanelHeight) : 290);
+
+    /// <summary>The island window: big enough for the open panel (and Control Centre) plus room for its shadow and springs.</summary>
+    internal static (double Width, double Height) WindowSize(double panelWidth, double panelHeight) =>
+        (Math.Max(560, panelWidth + 100), Math.Max(420, panelHeight + 76 + 54));
     /// <summary>Capsule thickness (Island › Shape).</summary>
     private static double CollapsedHeight => S.Thickness switch { "Slim" => 32, "Tall" => 46, _ => 38 };
     private static double CollapsedRadius => CollapsedHeight / 2;
@@ -110,7 +124,14 @@ public partial class IslandWindow : Window
         Pill.CornerRadius = c; PillRim.CornerRadius = c; PillGlow.CornerRadius = c;
         ArtWashA.CornerRadius = c; ArtWashB.CornerRadius = c;
     }
-    private const double MorphResponse = 0.46, MorphDamping = 0.82;
+    /// <summary>The motion chosen in settings (Calm or Lively); read fresh so a change applies to the next movement.</summary>
+    private static IslandFeel Feel => IslandFeel.For(S.Feel);
+
+    /// <summary>
+    /// A short blur on content that is coming or going is worth it on the graphics card; drawn on the CPU (Low memory
+    /// mode, Remote Desktop, old cards) a blur over the whole panel costs more than it gives, so content only fades.
+    /// </summary>
+    private bool BlurAffordable => RenderCapability.Tier >> 16 >= 2 && !LiquidGlassEffect.SoftwareRendered(this);
 
     /// <summary>
     /// The capsule's own motion, shared by every change of size so the island always moves the same way: grows
@@ -151,6 +172,8 @@ public partial class IslandWindow : Window
         Device = device;
         _downloads = downloads;
         InitializeComponent();
+        // The window grows with Settings › Island layout › Open size: place it again once Windows has the new size.
+        SizeChanged += (_, _) => Place();
         Pill.Height = CollapsedHeight;
         Compact.Height = CollapsedHeight;
         Radius = CollapsedRadius;
@@ -193,13 +216,25 @@ public partial class IslandWindow : Window
         };
         Pill.MouseEnter += (_, _) => Motion.To(PillSheen, OpacityProperty, 1, 220);
         Pill.MouseLeave += (_, _) => Motion.To(PillSheen, OpacityProperty, 0, 320);
-        // Liquid response to touch: the capsule lifts a little under the pointer, squashes when pressed and
-        // springs back on release. Only the compact pill reacts; the open panel stays still to be worked in.
+        // Liquid response to touch: the capsule lifts a little under the pointer, sinks a few pixels when pressed
+        // (while the light under the finger tightens and brightens) and springs back past its size on release.
+        // Only the compact pill reacts; the open panel stays still to be worked in.
         Pill.MouseEnter += (_, _) => { if (!_expanded) SetPillScale(1.035, 0.32, 0.62); };
         Pill.MouseLeave += (_, _) => { if (!_expanded) SetPillScale(1, 0.4, 0.6); };
-        Pill.PreviewMouseLeftButtonDown += (_, _) => { if (!_expanded) SetPillScale(0.95, 0.18, 1); };
-        Pill.PreviewMouseLeftButtonUp += (_, _) => { if (!_expanded) SetPillScale(Pill.IsMouseOver ? 1.035 : 1, 0.36, 0.45); };
-        Pill.LostMouseCapture += (_, _) => { if (!_expanded && !Pill.IsMouseOver) SetPillScale(1); };
+        Pill.PreviewMouseLeftButtonDown += (_, _) =>
+        {
+            if (_expanded) return;
+            SetPillScale(Physics.PressScale(SideEdge ? Pill.ActualHeight : Pill.ActualWidth, 5), 0.16, 1);
+            PillSheenBrush.RadiusX = 0.22; PillSheenBrush.RadiusY = 0.9;
+            Pill.Press(_glassPressed = true);
+        };
+        Pill.PreviewMouseLeftButtonUp += (_, _) =>
+        {
+            if (_glassPressed) Pill.Press(_glassPressed = false);
+            PillSheenBrush.RadiusX = _expanded ? 0.42 : 0.3; PillSheenBrush.RadiusY = _expanded ? 0.5 : 1.2;
+            if (!_expanded) SetPillScale(Pill.IsMouseOver ? 1.035 : 1, 0.36, Feel.TapDamping);
+        };
+        Pill.LostMouseCapture += (_, _) => { if (_glassPressed) Pill.Press(_glassPressed = false); if (!_expanded && !Pill.IsMouseOver) SetPillScale(1); };
         Pill.PreviewMouseDown += (_, _) => Poke();
         Pill.PreviewMouseWheel += (_, _) => Poke();
         PreviewKeyDown += (_, _) => Poke();
@@ -300,8 +335,18 @@ public partial class IslandWindow : Window
     {
         var scale = Math.Clamp(S.Scale, 0.8, 1.4);
         RootScale.ScaleX = RootScale.ScaleY = scale;
-        Width = 560 * scale;
-        Height = 420 * scale;
+        var (ww, wh) = WindowSize(ExpandedWidth, ExpandedHeight);
+        Width = ww * scale;
+        Height = wh * scale;
+        Expanded.Width = ExpandedWidth - 28;
+        FitTabsToSize();
+        if (_expanded)
+        {
+            // Resizing from Settings while the island is open: it grows or shrinks to the new size in place.
+            Expanded.Height = HeightFor(_tab) - 24;
+            Springs.To(Pill, WidthProperty, ExpandedWidth, 0.4, 0.86);
+            Springs.To(Pill, HeightProperty, HeightFor(_tab), 0.4, 0.86);
+        }
         ApplyShape();
         ApplyMaterial();
         BuildTabs();
@@ -440,7 +485,8 @@ public partial class IslandWindow : Window
         var half = Math.Max(0, (length - (side ? 160 : 120) * scale) / 2);
         var along = (int)Math.Clamp(offset.Along * scale, -half, half);
         // A notch sits flush against its edge; the other shapes float at the chosen distance.
-        var away = flush ? 0 : (int)Math.Clamp(offset.Away * scale, 0, (side ? bounds.Width : bounds.Height) / 3.0);
+        // Slightly negative only while the island is pulled into its edge and springing back (see SettleAway).
+        var away = flush ? 0 : (int)Math.Clamp(offset.Away * scale, -16 * scale, (side ? bounds.Width : bounds.Height) / 3.0);
         var cx = bounds.Left + (bounds.Width - width) / 2 + along;
         var cy = bounds.Top + (bounds.Height - height) / 2 + along;
         return edge switch
@@ -521,15 +567,21 @@ public partial class IslandWindow : Window
         var media = Hub.Media;
         var timers = Hub.Timers;
         var showMedia = S.ShowMedia && media.HasTrack;
-        var showCall = CallActive;
-        var showTimer = S.ShowTimer && timers.IsActive && !showCall;
-        var showDownload = S.WatchDownloads && _downloads.Active is not null && !showTimer && !showCall;
+        var showRec = RecActive;
+        var showCall = CallActive && !showRec;
+        var showTimer = S.ShowTimer && timers.IsActive && !showCall && !showRec;
+        var showDownload = S.WatchDownloads && _downloads.Active is not null && !showTimer && !showCall && !showRec;
+        var apps = ActivityCount;
+        var showApp = apps > 0 && !showDownload && !showTimer && !showCall && !showRec;
 
-        // One live activity at a time keeps the pill calm: microphone > timer > download > media.
+        // One live activity in the capsule keeps it calm: recording > microphone > timer > download > app activity > media.
+        // The next one in line gets the side bubble (Split.cs).
+        UpdateRec(showRec);
         UpdateCall(showCall);
         CTimer.Visibility = showTimer ? Visibility.Visible : Visibility.Collapsed;
         CDownload.Visibility = showDownload ? Visibility.Visible : Visibility.Collapsed;
-        CMedia.Visibility = showMedia && !showTimer && !showDownload && !showCall ? Visibility.Visible : Visibility.Collapsed;
+        UpdateAppActivity(showApp);
+        CMedia.Visibility = showMedia && !showTimer && !showDownload && !showApp && !showCall && !showRec ? Visibility.Visible : Visibility.Collapsed;
         if (showTimer) CTimerText.Text = $"{timers.Display}";
         if (showDownload) CDownloadText.Text = _downloads.Active!.Value.Name;
         if (CMedia.Visibility == Visibility.Visible)
@@ -540,7 +592,7 @@ public partial class IslandWindow : Window
         }
         UpdateEqualizerDrive();
 
-        var activity = showCall || showTimer || showDownload || CMedia.Visibility == Visibility.Visible;
+        var activity = showRec || showCall || showTimer || showDownload || showApp || CMedia.Visibility == Visibility.Visible;
         var parts = GlanceParts(Glance, S.ShowTime, S.ShowDate, S.ShowSystem, activity);
         CTime.Visibility = parts.Time ? Visibility.Visible : Visibility.Collapsed;
         CDate.Visibility = parts.Date ? Visibility.Visible : Visibility.Collapsed;
@@ -553,6 +605,8 @@ public partial class IslandWindow : Window
         UpdateMonitorSubscription();
         FitCompact();
         UpdateArtWash();
+        var (_, second) = Activities(showRec, CallActive, S.ShowTimer && timers.IsActive, S.WatchDownloads && _downloads.Active is not null, apps, showMedia);
+        SetSecond(second);
     }
 
     private bool _refitQueued;
@@ -561,7 +615,7 @@ public partial class IslandWindow : Window
     {
         if (_expanded) return;
         // Children that just became visible may not have been measured yet; measure fresh, then re-check once layout settles.
-        foreach (var fe in new FrameworkElement[] { CTitle, CMedia, CCallText, CCall, CTimer, CDownload, CSys, CTime, CDate, CNormal, CPeek, Compact }) fe.InvalidateMeasure();
+        foreach (var fe in new FrameworkElement[] { CTitle, CMedia, CCallText, CCall, CRec, CRecText, CTimer, CDownload, CApp, CAppTitle, CAppValue, CSys, CTime, CDate, CNormal, CPeek, Compact }) fe.InvalidateMeasure();
         if (!_refitQueued)
         {
             _refitQueued = true;
@@ -577,7 +631,7 @@ public partial class IslandWindow : Window
         var target = EvenWidth(Compact.DesiredSize.Width + 4, 96, 500);
         // Morph the width on a lively spring; retargeting mid-flight keeps the motion continuous.
         var heading = Springs.TargetOf(Pill, WidthProperty) ?? Pill.Width;
-        if (Math.Abs(target - heading) > 1.5) Springs.To(Pill, WidthProperty, target, Shape.Response, Shape.Fit);
+        if (Math.Abs(target - heading) > 1.5) Springs.To(Pill, WidthProperty, target, Feel.FitResponse, Feel.FitDamping);
     }
 
     /// <summary>Briefly show a message in the collapsed pill (track change, timer finished, download done).</summary>
@@ -648,37 +702,81 @@ public partial class IslandWindow : Window
         // It swells away from its edge (down from the top, sideways from a side) and narrows along it.
         var (outwards, along) = SideEdge ? (ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty) : (ScaleTransform.ScaleYProperty, ScaleTransform.ScaleXProperty);
         // One soft swell that settles in about a third of a second, rather than a wobble that rings on.
-        Springs.Kick(PillScale, outwards, 0.8 * strength, _restScale, 0.34, 0.58);
-        Springs.Kick(PillScale, along, -0.22 * strength, _restScale, 0.34, 0.65);
+        // Calm: a smaller breath with more damping, so it never visibly springs back past its size.
+        var feel = Feel;
+        strength *= feel.Droplet;
+        Springs.Kick(PillScale, outwards, 0.8 * strength, _restScale, 0.34, feel.IsCalm ? 0.8 : 0.58);
+        Springs.Kick(PillScale, along, -0.22 * strength, _restScale, 0.34, feel.IsCalm ? 0.85 : 0.65);
         Pill.Flare();   // the rim glints as the glass wobbles (curved glass edges; nothing under Reduced Motion)
     }
 
-    /// <summary>Content materialises: grows from slightly small with a soft bounce while fading in.</summary>
+    /// <summary>
+    /// Content materialises. Lively: grows from slightly small with a soft bounce while fading in. Calm: barely
+    /// grows, and comes into focus from a light blur instead, the way Apple's island brings in new content.
+    /// </summary>
     /// <param name="cache">Render the content once as a bitmap while it scales (big panels), then go back to crisp live rendering.</param>
-    private static void Pop(FrameworkElement el, double from = 0.88, double originY = 0.5, bool cache = false, double response = 0.34, double damping = 0.74, double originX = 0.5)
+    /// <param name="delayMs">Wait before fading in (Calm opens the glass a beat before the content arrives).</param>
+    private void Pop(FrameworkElement el, double from = 0.88, double originY = 0.5, bool cache = false, double response = 0.34, double damping = 0.74, double originX = 0.5, int delayMs = 0)
     {
-        if (Motion.Intensity <= 0.01) { el.Opacity = 1; return; }
+        if (Motion.Intensity <= 0.01) { el.BeginAnimation(OpacityProperty, null); el.Opacity = 1; return; }
+        var feel = Feel;
+        from = feel.PopFrom(from);
+        if (feel.IsCalm) damping = Math.Max(damping, 0.9);
+        var blur = feel.FocusBlur > 0 && BlurAffordable;
+        if (blur) cache = false;   // a cached bitmap under a moving blur would be redrawn every frame anyway
         var st = new ScaleTransform(from, from);
         el.RenderTransformOrigin = new Point(originX, originY);
         el.RenderTransform = st;
-        el.Opacity = 0;
         if (cache) el.CacheMode = new BitmapCache { RenderAtScale = VisualTreeHelper.GetDpi(el).DpiScaleX, SnapsToDevicePixels = true };
         Springs.To(st, ScaleTransform.ScaleXProperty, 1, response, damping, () => { if (cache) el.CacheMode = null; });
         Springs.To(st, ScaleTransform.ScaleYProperty, 1, response, damping);
-        Motion.To(el, OpacityProperty, 1, 170);
+        FadeIn(el, feel.ContentFadeMs, delayMs);
+        if (blur) BlurPass(el, feel.FocusBlur, 0, feel.ContentFadeMs + 70, delayMs);
+    }
+
+    /// <summary>New content in place of old (a new song): Lively glides it up; Calm barely moves it and brings it into focus.</summary>
+    private void Arrive(FrameworkElement el, double offsetY, int ms)
+    {
+        if (!Feel.IsCalm) { Motion.Enter(el, offsetY, ms); return; }
+        Motion.Enter(el, offsetY * 0.3, ms);
+        if (BlurAffordable) BlurPass(el, 5, 0, ms);
+    }
+
+    /// <summary>Fades an element in from nothing, optionally after a pause (time stretches with the theme's animation speed).</summary>
+    private static void FadeIn(UIElement el, int ms, int delayMs = 0)
+    {
+        Springs.Stop(el, OpacityProperty);
+        el.BeginAnimation(OpacityProperty, null);
+        // The resting value is 1, so anything that later clears the animation finds the element visible, not gone.
+        el.Opacity = 1;
+        if (Motion.Intensity <= 0.01) return;
+        var k = Motion.TimeScale;
+        var wait = TimeSpan.FromMilliseconds(Math.Max(0, delayMs) * k);
+        var end = wait + TimeSpan.FromMilliseconds(ms * k);
+        // Held at 0 for the pause, then eased in: one animation, so nothing can show the element early.
+        var a = new System.Windows.Media.Animation.DoubleAnimationUsingKeyFrames { Duration = end };
+        a.KeyFrames.Add(new System.Windows.Media.Animation.DiscreteDoubleKeyFrame(0, System.Windows.Media.Animation.KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        a.KeyFrames.Add(new System.Windows.Media.Animation.LinearDoubleKeyFrame(0, System.Windows.Media.Animation.KeyTime.FromTimeSpan(wait)));
+        a.KeyFrames.Add(new System.Windows.Media.Animation.EasingDoubleKeyFrame(1, System.Windows.Media.Animation.KeyTime.FromTimeSpan(end), Motion.EaseOut));
+        el.BeginAnimation(OpacityProperty, a, System.Windows.Media.Animation.HandoffBehavior.SnapshotAndReplace);
     }
 
     /// <summary>
-    /// Blurs <paramref name="el"/> from one radius to another over <paramref name="ms"/>, then takes the blur off again
-    /// (it costs a pass on the graphics card only while it moves). Nothing under Reduced Motion.
+    /// Blurs <paramref name="el"/> from one radius to another over <paramref name="ms"/> (after <paramref name="delayMs"/>,
+    /// holding the first radius meanwhile), then takes the blur off again: it costs a pass on the graphics card only
+    /// while it moves. Nothing under Reduced Motion.
     /// </summary>
-    private static void BlurPass(UIElement el, double from, double to, double ms)
+    private static void BlurPass(UIElement el, double from, double to, double ms, int delayMs = 0)
     {
         if (Motion.Intensity <= 0.01) return;
         var fx = new System.Windows.Media.Effects.BlurEffect { Radius = from, RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance };
         el.Effect = fx;
-        var a = new System.Windows.Media.Animation.DoubleAnimation(from, to, TimeSpan.FromMilliseconds(ms / Math.Max(0.5, Motion.Intensity)))
-        { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut } };
+        var k = Motion.TimeScale;   // the same pace as fades and springs, so they stay in step
+        var a = new System.Windows.Media.Animation.DoubleAnimation(from, to, TimeSpan.FromMilliseconds(ms * k))
+        {
+            BeginTime = TimeSpan.FromMilliseconds(Math.Max(0, delayMs) * k),
+            EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
+        };
         a.Completed += (_, _) => { if (ReferenceEquals(el.Effect, fx)) el.Effect = null; };
         fx.BeginAnimation(System.Windows.Media.Effects.BlurEffect.RadiusProperty, a);
     }
@@ -689,12 +787,12 @@ public partial class IslandWindow : Window
     /// </summary>
     private static double EvenWidth(double width, double min, double max) => Math.Round(Math.Clamp(width, min, max) / 2) * 2;
 
-    private void OnMediaChanged() { RefreshCompact(); if (_expanded && _tab == "media") UpdateMedia(); }
+    private void OnMediaChanged() { RefreshCompact(); if (_expanded && _tab == "media") UpdateMedia(); if (_expanded && _tab == "controls") UpdateNowPlaying(); }
     private void OnTrackChanged()
     {
         // New song: title and artwork glide in rather than snapping.
-        if (_expanded && _tab == "media") { Motion.Enter(MTitle, 8, 300); Motion.Enter(MArtist, 10, 360); Motion.Enter(MArt, 6, 320); }
-        else if (CMedia.Visibility == Visibility.Visible) Motion.Enter(CMedia, 6, 280);
+        if (_expanded && _tab == "media") { Arrive(MTitle, 8, 300); Arrive(MArtist, 10, 360); Arrive(MArt, 6, 320); }
+        else if (CMedia.Visibility == Visibility.Visible) Arrive(CMedia, 6, 280);
         if (S.PeekOnMediaChange && S.ShowMedia && !string.IsNullOrWhiteSpace(Hub.Media.Title))
             ShowMediaCard();
     }
@@ -749,22 +847,26 @@ public partial class IslandWindow : Window
         Expanded.Height = HeightFor(_tab) - 24;
         ShowTab(_tab);
         Expanded.UpdateLayout();
-        Motion.To(Compact, OpacityProperty, 0, 110);
-        // The capsule swells into the panel on one shared spring, so width, height and corners move as one body
-        // and overshoot together a few pixels before settling, like a bubble popping open.
-        // Damping 0.82: a ~1.5 % overshoot that reads as weight, without the visible reverse at the end that a
-        // bouncier spring gives a panel this large. The content scales on the same response and damping, so glass
-        // and content arrive together instead of wobbling out of step.
-        SetPillScale(1, 0.4, 0.7);
-        Springs.To(Pill, WidthProperty, ExpandedWidth, MorphResponse, MorphDamping);
-        Springs.To(Pill, HeightProperty, HeightFor(_tab), MorphResponse, MorphDamping);
-        Springs.To(this, RadiusProperty, 30, MorphResponse, MorphDamping);
-        Pop(Expanded, 0.94, EdgeOrigin.Y, cache: true, response: MorphResponse, damping: MorphDamping, originX: EdgeOrigin.X);   // the content grows out of the capsule as it opens
+        var feel = Feel;
+        var blur = BlurAffordable;
+        // The capsule's content leaves first: Calm blurs it away where it stands (as Apple's island does), Lively fades it.
+        Motion.To(Compact, OpacityProperty, 0, feel.IsCalm ? 90 : 110);
+        if (feel.IsCalm && blur) BlurPass(Compact, 0, 6, 90);
+        // The capsule swells into the panel on one shared spring, so width, height and corners move as one body.
+        // Lively (damping 0.82): a ~1.5 % overshoot that reads as weight, like a bubble popping open. Calm (0.9):
+        // a fraction of a pixel, so it opens without any bounce. The content moves on the same response and damping,
+        // so glass and content arrive together instead of wobbling out of step.
+        SetPillScale(1, 0.4, feel.IsCalm ? 0.9 : 0.7);
+        Springs.To(Pill, WidthProperty, ExpandedWidth, feel.MorphResponse, feel.MorphDamping);
+        Springs.To(Pill, HeightProperty, HeightFor(_tab), feel.MorphResponse, feel.MorphDamping);
+        Springs.To(this, RadiusProperty, 30, feel.MorphResponse, feel.MorphDamping);
+        // The content grows out of the capsule as it opens (Calm: it comes into focus a beat after the glass moves).
+        Pop(Expanded, 0.94, EdgeOrigin.Y, cache: true, response: feel.MorphResponse, damping: feel.MorphDamping, originX: EdgeOrigin.X, delayMs: feel.ContentDelayMs);
         if (Pill.IsLiquid)
         {
             // Liquid glass: light runs round the rim as the drop swells, and the content comes into focus through it.
             Pill.Sweep();
-            BlurPass(Expanded, 9, 0, 280);
+            if (!feel.IsCalm && blur) BlurPass(Expanded, 9, 0, 280);   // Calm's Pop already focuses it
         }
         if (keyboard) SetInteractive(true);
         ArmCollapse();   // the short count applies only once the pointer has been inside and left
@@ -784,19 +886,24 @@ public partial class IslandWindow : Window
         Compact.IsHitTestVisible = true;
         // Drawing back in: nearly critically damped, so the capsule lands on its size without a visible dip (a dip
         // squeezed the clock for a few frames at the very end) and without crawling over the last pixels.
-        var response = immediate ? 0 : Shape.CloseResponse;
-        Motion.To(Expanded, OpacityProperty, 0, immediate ? 0 : 120, null, () => { if (!_expanded) Expanded.Visibility = Visibility.Hidden; });   // Hidden keeps it laid out for the next open
-        if (Pill.IsLiquid && !immediate)
+        var feel = Feel;
+        var response = immediate ? 0 : feel.CloseResponse;
+        Motion.To(Expanded, OpacityProperty, 0, immediate ? 0 : feel.IsCalm ? 110 : 120, null, () => { if (!_expanded) Expanded.Visibility = Visibility.Hidden; });   // Hidden keeps it laid out for the next open
+        if (!immediate && BlurAffordable && (Pill.IsLiquid || feel.IsCalm))
+            BlurPass(Expanded, 0, feel.IsCalm ? 8 : 6, feel.IsCalm ? 110 : 120);   // the content melts into the glass as it draws back
+        if (Pill.IsLiquid && !immediate) Pill.Sweep(0.6);
+        Springs.To(Pill, HeightProperty, CollapsedHeight, response, feel.CloseDamping);
+        Springs.To(this, RadiusProperty, CollapsedRadius, response, feel.CloseDamping);
+        if (immediate || !feel.IsCalm) Motion.To(Compact, OpacityProperty, 1, immediate ? 0 : 260);
+        else
         {
-            Pill.Sweep(0.6);
-            BlurPass(Expanded, 0, 6, 120);   // the content melts into the glass as it draws back
+            // Calm: the capsule's content comes back into focus once the glass has mostly drawn in, not over the panel.
+            FadeIn(Compact, feel.ContentFadeMs, feel.CompactDelayMs);
+            if (BlurAffordable) BlurPass(Compact, 6, 0, feel.ContentFadeMs + 40, feel.CompactDelayMs);
         }
-        Springs.To(Pill, HeightProperty, CollapsedHeight, response, Shape.Close);
-        Springs.To(this, RadiusProperty, CollapsedRadius, response, Shape.Close);
-        Motion.To(Compact, OpacityProperty, 1, immediate ? 0 : 260);
         RefreshCompact();
         Compact.Measure(new Size(double.PositiveInfinity, CollapsedHeight));
-        Springs.To(Pill, WidthProperty, EvenWidth(Compact.DesiredSize.Width + 4, 96, 500), response, Shape.Close);
+        Springs.To(Pill, WidthProperty, EvenWidth(Compact.DesiredSize.Width + 4, 96, 500), response, feel.CloseDamping);
         if (!immediate && !Pill.IsMouseOver) SetPillScale(1);
     }
 
@@ -816,7 +923,8 @@ public partial class IslandWindow : Window
     private void Poke() { if (_expanded) ArmCollapse(); }
 
     // A pointer resting on the open island (reading the weather, say) keeps it open; leaving starts the short count.
-    private bool BusyInside => _pinned || _seekDragging || Pill.IsMouseOver || NotesBox.IsKeyboardFocusWithin || CalAdd.IsKeyboardFocusWithin;
+    private bool BusyInside => _pinned || _seekDragging || Pill.IsMouseOver || NotesBox.IsKeyboardFocusWithin || CalAdd.IsKeyboardFocusWithin
+        || (_tab == "ai" && (Hub.AiChat.Busy || TabAi.IsKeyboardFocusWithin));   // typing to the AI, or its answer is still coming
 
     /// <summary>Keyboard interaction is opt-in: only then does the island accept focus.</summary>
     private void SetInteractive(bool on)
@@ -860,6 +968,7 @@ public partial class IslandWindow : Window
     private void OnPillDown(object sender, MouseButtonEventArgs e)
     {
         if (_expanded) return;
+        StopSettling();   // caught while springing back from a pull: carry on from where it is
         _pressed = true;
         _dragging = false;
         Native.GetCursorPos(out var p);
@@ -877,7 +986,7 @@ public partial class IslandWindow : Window
         if (e is not MouseButtonEventArgs && e.LeftButton != MouseButtonState.Pressed)
         {
             _pressed = false;
-            if (_dragging) { _dragging = false; Hub.Store.Save(); }
+            if (_dragging) { _dragging = false; SettleAway(); Hub.Store.Save(); }
             Pill.ReleaseMouseCapture();
             return;
         }
@@ -921,10 +1030,52 @@ public partial class IslandWindow : Window
             _ => (dx, dy),
         };
         var x = S.KeepCentred ? 0 : Math.Round(_pressOffsetX + dAlong / scale);
-        // Magnetic centre: within 18 px of the middle it clicks to exactly centred.
+        // Magnetic centre: within 18 px of the middle it clicks to exactly centred, with a small tap of the glass
+        // as it catches so you feel it lock.
         if (S.SnapToCentre && Math.Abs(x) <= 18) x = 0;
-        SetOffset(x, Math.Clamp(Math.Round(_pressOffsetY + dAway / scale), 0, 120));
+        var (wasX, _) = Offset();
+        if (x == 0 && wasX != 0 && !S.KeepCentred) Droplet(0.3);
+        // Away from the edge it moves freely from 0 to 120 px and stretches past either end with rubber-band
+        // resistance (into the edge, or too far out); it springs back when let go.
+        var away = S.Shape == "Notch" ? Math.Clamp(_pressOffsetY + dAway / scale, 0, 120) : Physics.Resist(_pressOffsetY + dAway / scale, 0, MaxAway, PullBand);
+        SetOffset(x, away);
         Place();
+    }
+
+    private const double MaxAway = 120, PullBand = 14;
+
+    private static readonly DependencyProperty SettleAwayProperty = DependencyProperty.Register("SettleAway", typeof(double), typeof(IslandWindow),
+        new PropertyMetadata(0.0, (d, e) => ((IslandWindow)d).OnSettleAway((double)e.NewValue)));
+    private bool _settling, _glassPressed;
+
+    /// <summary>
+    /// Let go after pulling past either end: the stored distance becomes the nearest allowed one at once (that is
+    /// what gets saved), and the window springs there from where it was released, overshooting a touch.
+    /// </summary>
+    private void SettleAway()
+    {
+        var (x, y) = Offset();
+        var home = Math.Clamp(Math.Round(y), 0, MaxAway);
+        SetOffset(x, home);
+        if (Math.Abs(y - home) < 0.5) { Place(); return; }
+        _settling = true;
+        SetValue(SettleAwayProperty, y);
+        OnSettleAway(y);
+        Springs.To(this, SettleAwayProperty, home, 0.38, Feel.TapDamping + 0.1, () => { if (_settling) { _settling = false; SetOffset(Offset().X, home); Place(); } });
+    }
+
+    private void OnSettleAway(double away)
+    {
+        if (!_settling) return;
+        SetOffset(Offset().X, away);
+        Place();
+    }
+
+    private void StopSettling()
+    {
+        if (!_settling) return;
+        _settling = false;
+        Springs.Stop(this, SettleAwayProperty);
     }
 
     /// <summary>The screen edge the pointer is pressed right up against (within <paramref name="reach"/> px), or null.</summary>
@@ -965,6 +1116,7 @@ public partial class IslandWindow : Window
         if (_dragging)
         {
             _dragging = false;
+            SettleAway();
             Hub.Store.Save();
             if (Edge != _edgeAtPress) Hub.Island.Apply();   // islands on other displays follow to the new edge
             else if (Offset().X == 0 && _pressOffsetX != 0) Peek(Glyph.Check, "Centred", 1.0);
@@ -1058,11 +1210,53 @@ public partial class IslandWindow : Window
     }
 
     // ------------------------------------------------------------------ tabs
+    /// <summary>
+    /// Tabs with a fixed centrepiece grow it with the open size: the Media artwork (and title) and the Focus ring.
+    /// The rest are grids that stretch on their own.
+    /// </summary>
+    private void FitTabsToSize()
+    {
+        var (art, title) = MediaArt(ExpandedHeight);
+        MArt.Width = MArt.Height = art;
+        MArt.CornerRadius = new CornerRadius(Math.Round(art * 0.17));
+        MArtRow.Height = new GridLength(art + 4);
+        MArtColumn.Width = new GridLength(art + 4);
+        MArtGlyph.FontSize = Math.Round(art * 0.31);
+        MTitle.FontSize = title;
+        MTitle.MaxHeight = Math.Ceiling(title * 1.35 * 2);
+        var ring = FocusRing(ExpandedHeight, ExpandedWidth);
+        FRingBox.Width = FRingBox.Height = ring;
+        FRingColumn.Width = new GridLength(ring + 10);
+        FTime.FontSize = Math.Round(ring * 0.21);
+    }
+
+    /// <summary>Media artwork side and title size for an open height: 96 at the standard size, up to 180 when there's room.</summary>
+    internal static (double Art, double Title) MediaArt(double panelHeight)
+    {
+        var content = panelHeight - 24 - 38 - 10;            // the panel's padding, the tab bar, a little air
+        var art = Math.Clamp(Math.Round(content - 128), 96, 180);   // 128: the seek row and the transport row below it
+        return (art, art >= 140 ? 20 : art >= 116 ? 18.5 : 17);
+    }
+
+    /// <summary>The focus ring's size: 140 at the standard size, growing with the panel (never wider than a third of it).</summary>
+    internal static double FocusRing(double panelHeight, double panelWidth) =>
+        Math.Clamp(Math.Round(panelHeight - 24 - 38 - 88), 140, Math.Max(140, Math.Round(panelWidth / 3)));
+
+    /// <summary>Every tab there is, in its usual order (Settings › Island layout lists them).</summary>
+    internal static IReadOnlyList<(string Id, string Glyph, string Name)> TabList => AllTabs;
+
+    /// <summary>Settings › Island layout: open (or keep open) so a size change shows right away.</summary>
+    public void PreviewSize()
+    {
+        if (!_expanded) Expand(false);
+        else { _collapseTimer.Stop(); _collapseTimer.Start(); }
+    }
+
     private static readonly (string Id, string Glyph, string Name)[] AllTabs =
     {
         ("media", Glyph.Music, "Media"), ("system", Glyph.Chip, "System"), ("controls", Glyph.Settings, "Control Centre"),
         ("focus", Glyph.Stopwatch, "Focus timer"), ("calendar", Glyph.Calendar, "Calendar"), ("weather", Glyph.Cloud, "Weather"), ("notes", Glyph.Note, "Notes"),
-        ("clipboard", Glyph.Copy, "Clipboard"), ("shelf", GlyphShelf, "File shelf"), ("agents", GlyphAgents, "Coding agents")
+        ("clipboard", Glyph.Copy, "Clipboard"), ("shelf", GlyphShelf, "File shelf"), ("agents", GlyphAgents, "Coding agents"), ("usage", GlyphUsage, "AI usage"), ("notifications", GlyphBell, "Notifications"), ("ai", GlyphAi, "AI chat")
     };
 
     private List<string> ActiveTabs()
@@ -1087,9 +1281,16 @@ public partial class IslandWindow : Window
             Hub.Store.Save();
         }
         // The Agents tab exists only while coding agents are on (its own switch, off by default).
-        var list = AllTabs.Select(t => t.Id).Where(id => id == "agents" ? S.CodingAgents : S.Modules.Contains(id)).ToList();
+        var list = AllTabs.Select(t => t.Id).Where(id => id switch { "agents" => S.CodingAgents, "usage" => S.AiUsage, "notifications" => S.Notifications, "ai" => Hub.Settings.Ai.Enabled, _ => S.Modules.Contains(id) }).ToList();
         if (list.Count == 0) list.Add("media");
-        return list;
+        return Ordered(list, S.TabOrder);
+    }
+
+    /// <summary>Tabs in the order you set (Settings › Dynamic Island › Tabs); any not in that list keep their usual place after.</summary>
+    internal static List<string> Ordered(List<string> tabs, IReadOnlyList<string> order)
+    {
+        int Rank(string id) { var i = -1; for (var k = 0; k < order.Count; k++) if (order[k] == id) { i = k; break; } return i < 0 ? int.MaxValue : i; }
+        return tabs.Select((id, i) => (id, i)).OrderBy(t => Rank(t.id)).ThenBy(t => t.i).Select(t => t.id).ToList();
     }
 
     private void BuildTabs()
@@ -1099,8 +1300,8 @@ public partial class IslandWindow : Window
         if (!active.Contains(_tab)) _tab = active[0];
         // Each button narrows as modules are added so the bar always clears the pin, settings and collapse buttons
         // (about 326 px are free beside them; each button is its ~16 px glyph, its padding and a 2 px margin each side).
-        var pad = Math.Clamp((326.0 / active.Count - 20) / 2, 5, 11);
-        foreach (var t in AllTabs.Where(t => active.Contains(t.Id)))
+        var pad = Math.Clamp(((ExpandedWidth - 134) / active.Count - 20) / 2, 5, 11);
+        foreach (var t in active.Select(id => AllTabs.First(a => a.Id == id)))
         {
             var rb = new RadioButton { GroupName = "IslandTabs" + GetHashCode(), ToolTip = t.Name, Tag = t.Id, Padding = new Thickness(pad, 6, pad, 6), IsChecked = t.Id == _tab };
             rb.SetResourceReference(StyleProperty, "Segment");
@@ -1134,20 +1335,26 @@ public partial class IslandWindow : Window
         TabClipboard.Visibility = id == "clipboard" ? Visibility.Visible : Visibility.Collapsed;
         TabShelf.Visibility = id == "shelf" ? Visibility.Visible : Visibility.Collapsed;
         TabAgents.Visibility = id == "agents" ? Visibility.Visible : Visibility.Collapsed;
-        var view = id switch { "media" => (FrameworkElement)TabMedia, "system" => TabSystem, "controls" => TabControls, "focus" => TabFocus, "calendar" => TabCalendar, "weather" => TabWeather, "clipboard" => TabClipboard, "shelf" => TabShelf, "agents" => TabAgents, _ => TabNotes };
+        TabUsage.Visibility = id == "usage" ? Visibility.Visible : Visibility.Collapsed;
+        TabNotifications.Visibility = id == "notifications" ? Visibility.Visible : Visibility.Collapsed;
+        TabAi.Visibility = id == "ai" ? Visibility.Visible : Visibility.Collapsed;
+        var view = id switch { "media" => (FrameworkElement)TabMedia, "system" => TabSystem, "controls" => TabControls, "focus" => TabFocus, "calendar" => TabCalendar, "weather" => TabWeather, "clipboard" => TabClipboard, "shelf" => TabShelf, "agents" => TabAgents, "usage" => TabUsage, "notifications" => TabNotifications, "ai" => TabAi, _ => TabNotes };
         Motion.Enter(view, 8, 220);
         _mediaTick.Stop();
         UpdateMonitorSubscription();
         switch (id)
         {
             case "media": UpdateMedia(); LoadVolume(); break;
-            case "controls": LoadVolume(); LoadBrightness(); RefreshQuick(); break;
+            case "controls": LoadVolume(); LoadBrightness(); RefreshQuick(); UpdateNowPlaying(); break;
             case "focus": UpdateFocus(); break;
             case "calendar": _calDay = DateTime.Today; CalView.Select(_calDay); UpdateCalendar(); break;
             case "weather": ShowWeather(); break;
             case "clipboard": RenderClipboard(); break;
             case "shelf": RenderShelf(); break;
             case "agents": RenderAgents(); break;
+            case "usage": RenderUsage(); break;
+            case "notifications": Hub.Island.Notes.Refresh(); RenderNotifications(); break;
+            case "ai": RenderChat(); break;
             case "notes":
                 _loadingUi = true;
                 NotesBox.Text = Hub.Store.Data.Notes.TryGetValue(UserData.IslandNoteKey, out var n) ? n : "";
@@ -1163,6 +1370,7 @@ public partial class IslandWindow : Window
         var need = (_expanded && _tab == "system") || (CSys.Visibility == Visibility.Visible && !_expanded && IsVisible);
         if (need && _monitorSub is null) _monitorSub = Hub.Monitor.Subscribe(OnSample);
         else if (!need && _monitorSub is not null) { _monitorSub.Dispose(); _monitorSub = null; }
+        UpdateUsageLife();
     }
 
 }

@@ -18,10 +18,64 @@ public sealed class NetworkGate
     public sealed record Entry(DateTime When, string Host, string Purpose, string Result);
 
     private readonly Func<PrivacySettings> _privacy;
-    private HttpClient? _client;
+    private readonly Func<bool> _ai;
+    private HttpClient? _client, _aiClient;
     private readonly List<Entry> _ledger = new();
 
-    public NetworkGate(Func<PrivacySettings> privacy) => _privacy = privacy;
+    public NetworkGate(Func<PrivacySettings> privacy, Func<bool>? aiChat = null) => (_privacy, _ai) = (privacy, aiChat ?? (() => false));
+
+    /// <summary>The only headers an AI request may carry (its key and the API version); anything else is refused.</summary>
+    internal static readonly string[] AiHeaders = { "Authorization", "x-api-key", "anthropic-version", "anthropic-beta" };
+
+    /// <summary>
+    /// Whether the AI chat may send to <paramref name="uri"/>: only while the AI switch is on; a model on this PC
+    /// (127.0.0.1, ::1, localhost) needs nothing more, anything else also needs the network switch and HTTPS. Null
+    /// means allowed, otherwise the reason it isn't.
+    /// </summary>
+    internal static string? AiRefusal(Uri uri, bool aiOn, bool networkOn)
+    {
+        if (!aiOn) return "AI chat is turned off in Settings.";
+        if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) return "Only http and https addresses work.";
+        if (IsLoopback(uri)) return null;
+        if (!networkOn) return "Network access is off (Settings › Privacy & network). Only a model on this PC works without it.";
+        if (uri.Scheme != Uri.UriSchemeHttps) return "Online services must use https.";
+        return null;
+    }
+
+    internal static bool IsLoopback(Uri uri) => uri.IsLoopback || uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Sends one AI chat request (a model list or a conversation) after the checks in <see cref="AiRefusal"/>. Returns as
+    /// soon as the reply's headers arrive, so the answer can be read as it streams. The ledger records the host and
+    /// purpose, never what was asked or answered. No cookies, no redirects.
+    /// </summary>
+    public async Task<HttpResponseMessage> SendAiAsync(HttpRequestMessage request, string purpose, CancellationToken ct)
+    {
+        var uri = request.RequestUri ?? throw new InvalidOperationException("No address.");
+        if (AiRefusal(uri, _ai(), Allowed) is { } why)
+        {
+            Record(uri.Host, purpose, "BLOCKED (" + why.TrimEnd('.') + ")");
+            throw new InvalidOperationException(why);
+        }
+        foreach (var h in request.Headers)
+            if (!AiHeaders.Contains(h.Key, StringComparer.OrdinalIgnoreCase)) throw new InvalidOperationException("Header not allowed: " + h.Key);
+        _aiClient ??= new HttpClient(new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(10) }) { Timeout = Timeout.InfiniteTimeSpan };
+        // Waiting for the first byte: a local model may need a while to load; an online one shouldn't.
+        using var first = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        first.CancelAfter(TimeSpan.FromSeconds(IsLoopback(uri) ? 180 : 60));
+        var host = IsLoopback(uri) ? uri.Host + " (this PC)" : uri.Host;
+        try
+        {
+            var response = await _aiClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, first.Token);
+            Record(host, purpose, response.IsSuccessStatusCode ? "OK" : "FAILED: HTTP " + (int)response.StatusCode);
+            return response;
+        }
+        catch (Exception ex)
+        {
+            Record(host, purpose, ct.IsCancellationRequested ? "STOPPED" : "FAILED: " + ex.GetType().Name);
+            throw;
+        }
+    }
 
     public bool Allowed => _privacy().NetworkAllowed;
     public IReadOnlyList<Entry> Ledger { get { lock (_ledger) return _ledger.ToArray(); } }
@@ -97,6 +151,7 @@ public sealed class LyricsService
     private readonly NetworkGate _net;
     private readonly Func<PrivacySettings> _privacy;
     private readonly Dictionary<string, List<LyricLine>?> _cache = new();
+    private readonly Dictionary<string, string> _plain = new();
 
     public LyricsService(NetworkGate net, Func<PrivacySettings> privacy) { _net = net; _privacy = privacy; }
 
@@ -113,9 +168,11 @@ public sealed class LyricsService
         if (!Enabled || string.IsNullOrWhiteSpace(title)) return null;
         var queries = Queries(title, artist);
         if (queries.Count == 0) return null;
-        var key = $"{title}|{artist}|{(int)duration.TotalSeconds}".ToLowerInvariant();
+        var key = Key(title, artist, duration);
         if (_cache.TryGetValue(key, out var cached)) return cached;
         List<LyricLine>? result = null;
+        string? plain = null;
+        var plainFound = new List<(double Duration, string Text)>();
         try
         {
             var (t0, a0) = queries[0];
@@ -127,6 +184,7 @@ public sealed class LyricsService
             {
                 using var doc = JsonDocument.Parse(await _net.GetStringAsync("https://lrclib.net/api/get?" + q, "Lyrics: look up track"));
                 result = FromRecord(doc.RootElement);
+                plain = PlainOf(doc.RootElement);
             }
             catch (HttpRequestException) { }      // 404: no exact match — try a search below
             foreach (var (t, a) in queries.Take(2))
@@ -139,16 +197,31 @@ public sealed class LyricsService
                 {
                     var d = r.TryGetProperty("duration", out var dv) && dv.ValueKind == JsonValueKind.Number ? dv.GetDouble() : 0;
                     if (FromRecord(r) is { } lines) found.Add((d, lines));
+                    else if (PlainOf(r) is { } words) plainFound.Add((d, words));
                 }
                 var pick = Pick(found.Select(f => f.Duration).ToList(), duration.TotalSeconds);
                 if (pick >= 0) result = found[pick].Lines;
             }
         }
         catch (Exception ex) { Log.Warn("Lyrics lookup failed: " + ex.GetType().Name); }
+        if (result is null && plain is null && Pick(plainFound.Select(f => f.Duration).ToList(), duration.TotalSeconds) is >= 0 and var pi) plain = plainFound[pi].Text;
         _cache[key] = result;
-        if (_cache.Count > 200) _cache.Remove(_cache.Keys.First());
+        if (result is null && plain is not null) _plain[key] = plain;
+        if (_cache.Count > 200) { var old = _cache.Keys.First(); _cache.Remove(old); _plain.Remove(old); }
         return result;
     }
+
+    /// <summary>
+    /// The words without timings, for songs whose lyrics aren't time-synced (only after <see cref="GetAsync"/> found
+    /// no synced ones; it never makes a request of its own).
+    /// </summary>
+    public string? PlainFor(string title, string artist, TimeSpan duration) =>
+        _plain.TryGetValue(Key(title, artist, duration), out var text) ? text : null;
+
+    private static string Key(string title, string artist, TimeSpan duration) => $"{title}|{artist}|{(int)duration.TotalSeconds}".ToLowerInvariant();
+
+    private static string? PlainOf(JsonElement r) =>
+        r.TryGetProperty("plainLyrics", out var p) && p.ValueKind == JsonValueKind.String && p.GetString() is { Length: > 0 } s ? s.Trim() : null;
 
     private static readonly System.Text.RegularExpressions.Regex Noise = new(
         @"\s*[\(\[【]([^\)\]】]*\b(official|video|audio|lyrics?|visuali[sz]er|hd|hq|4k|8k|1080p|720p|mv|m/v|remaster(ed)?|explicit|clean|colou?r coded|full song|music video|performance video)\b[^\)\]】]*)[\)\]】]",

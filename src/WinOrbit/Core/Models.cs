@@ -67,6 +67,12 @@ public sealed class Theme
     public bool AccentFromWallpaper { get; set; } = true;
     public string AccentDark { get; set; } = "#7FB5FF";
     public string AccentLight { get; set; } = "#2463EB";
+    /// <summary>
+    /// Text colour in dark and light mode, for looks that follow a well-known palette (Nord's snow, Catppuccin's text).
+    /// Empty means WinOrbit's own near-white and near-black. A colour too faint on the look's tint is ignored.
+    /// </summary>
+    public string TextDark { get; set; } = "";
+    public string TextLight { get; set; } = "";
     public GlassParams Dark { get; set; } = new();
     public GlassParams Light { get; set; } = new() { Tint = "#F6F8FC", TintOpacity = 0.58, BorderIntensity = 0.75, HighlightIntensity = 0.7, ShadowIntensity = 0.28, Glow = 0.12, BackdropSaturation = 1.15 };
     public GradientDef Gradient { get; set; } = new();
@@ -120,6 +126,8 @@ public sealed class IslandSettings
     public bool RimGlow { get; set; }
     /// <summary>"Capsule", "Rounded", "Square", "Notch" (flush with the top edge) or "Drop" (rounder at the bottom).</summary>
     public string Shape { get; set; } = "Capsule";
+    /// <summary>How the island moves: "Calm" (no bounce; content blurs out and comes into focus) or "Lively" (springy, the 2.0 feel).</summary>
+    public string Feel { get; set; } = "Calm";
     /// <summary>Which screen edge the island sits on: "Top", "Bottom" (just above the taskbar), "Left" or "Right".
     /// OffsetX is then the distance along that edge from its centre, OffsetY the distance from the edge.</summary>
     public string Edge { get; set; } = "Top";
@@ -141,14 +149,36 @@ public sealed class IslandSettings
     public bool SwipeToSkip { get; set; } = true;
     /// <summary>While the capsule shows music, a call or a timer, short alerts split off into a bubble beside it.</summary>
     public bool SplitAlerts { get; set; } = true;
+    /// <summary>Two live activities at once: the second (music under a timer, say) waits in a round bubble beside the capsule.</summary>
+    public bool TwoActivities { get; set; } = true;
     /// <summary>Scripts and apps you run can show a short card through the local pipe \\.\pipe\WinOrbit.Island. Off by default.</summary>
     public bool AppCards { get; set; }
+    /// <summary>Scripts and apps you run can keep a live activity (progress, a value, a countdown) in the capsule through the same pipe. Off by default.</summary>
+    public bool AppActivities { get; set; }
     /// <summary>The Agents tab: status of AI coding tools on this PC (Claude Code, Codex…) reported by their hooks. Off by default.</summary>
     public bool CodingAgents { get; set; }
+    /// <summary>The Usage tab: how much Claude Code has used, read from its own files on this PC. Off by default.</summary>
+    public bool AiUsage { get; set; }
+    /// <summary>Windows notifications pop up on the island and list in a Notifications tab. Off by default.</summary>
+    public bool Notifications { get; set; }
+    /// <summary>Show a notification's message on the island; off shows only the app and "New notification".</summary>
+    public bool NotificationText { get; set; } = true;
+    /// <summary>Apps whose notifications don't pop up on the island (display names or app ids).</summary>
+    public List<string> NotificationMuted { get; set; } = new();
+    /// <summary>How wide the island opens, in DIPs before Scale (400 to 720; 460 is the standard size).</summary>
+    public double PanelWidth { get; set; } = 460;
+    /// <summary>How tall the island opens (250 to 520; 290 is standard). Control Centre is 76 taller for its tiles.</summary>
+    public double PanelHeight { get; set; } = 290;
+    /// <summary>The order of the island's tabs (ids); tabs not listed follow in their usual order.</summary>
+    public List<string> TabOrder { get; set; } = new();
     /// <summary>Show the current lyric line in the capsule while music plays (needs Lyrics in Privacy).</summary>
     public bool LyricsInCapsule { get; set; } = true;
     /// <summary>Keep a history of copied text, links and images in memory. Off by default.</summary>
     public bool ClipboardHistory { get; set; }
+    /// <summary>File shelf: an item leaves the shelf once you drag it out somewhere. Off: items stay until you remove them.</summary>
+    public bool ShelfUseOnce { get; set; }
+    /// <summary>File shelf: "WinOrbit shelf" in File Explorer's Send to menu (a shortcut in your SendTo folder). Off by default.</summary>
+    public bool ShelfSendTo { get; set; }
     /// <summary>Delay before hover-expanding, so passing the cursor over the top of the screen doesn't open it.</summary>
     public int HoverDelayMs { get; set; } = 260;
     /// <summary>One-time migrations of the module list for tabs added in later versions.</summary>
@@ -303,6 +333,37 @@ public sealed class AutomationSettings
     public List<AppRule> AppRules { get; set; } = new();
 }
 
+/// <summary>Screenshots and screen recordings (Capture/ScreenCapture.cs). Everything stays on this PC.</summary>
+public sealed class CaptureSettings
+{
+    /// <summary>What the capture shortcut starts in: "photo" or "video" (the last one used).</summary>
+    public string Mode { get; set; } = "photo";
+    /// <summary>Record what the speakers play along with the picture (never the microphone).</summary>
+    public bool SystemSound { get; set; } = true;
+    /// <summary>Show the mouse pointer in recordings.</summary>
+    public bool ShowPointer { get; set; } = true;
+    /// <summary>Count 3, 2, 1 before a recording starts.</summary>
+    public bool Countdown { get; set; } = true;
+    /// <summary>Frames per second: 30 or 60.</summary>
+    public int Fps { get; set; } = 60;
+    /// <summary>Keep screenshots in the Screenshots folder as well as copying them.</summary>
+    public bool SavePhotos { get; set; } = true;
+}
+
+/// <summary>The game bar: CPU, GPU and RAM load in a corner of the screen (Game/GameBar.cs).</summary>
+public sealed class GameBarSettings
+{
+    /// <summary>Show it by itself while a game fills the screen. Off by default; the shortcut works either way.</summary>
+    public bool AutoInGames { get; set; }
+    /// <summary>"top-left", "top-right", "bottom-left" or "bottom-right".</summary>
+    public string Corner { get; set; } = "top-left";
+    public bool ShowGpu { get; set; } = true;
+    public bool ShowRam { get; set; } = true;
+    public bool ShowClock { get; set; } = true;
+    /// <summary>Let screenshots, recordings and streams see the bar. Off: Windows leaves it out of every capture.</summary>
+    public bool InCaptures { get; set; }
+}
+
 public sealed class GeneralSettings
 {
     public bool RunAtStartup { get; set; }
@@ -315,6 +376,12 @@ public sealed class GeneralSettings
     public string HotkeyMain { get; set; } = "Ctrl+Alt+G";
     /// <summary>Opens the launcher. Alt+Space is what PowerToys Run and Flow Launcher use; a free fallback is chosen if taken.</summary>
     public string HotkeyLauncher { get; set; } = "Alt+Space";
+    /// <summary>Copy text from screen: freezes the screens and copies the text dragged over (Windows' own OCR, on this PC).</summary>
+    public string HotkeyText { get; set; } = "Ctrl+Alt+T";
+    /// <summary>Screenshot or record the screen (Capture/ScreenCapture.cs). Pressed while recording, it stops the recording.</summary>
+    public string HotkeyCapture { get; set; } = "Ctrl+Alt+S";
+    /// <summary>Shows or hides the game bar (CPU, GPU and RAM in a corner), in a game or on the desktop.</summary>
+    public string HotkeyGameBar { get; set; } = "Ctrl+Alt+P";
     /// <summary>Web search in the launcher opens this engine in the user's own browser: duckduckgo, google or bing.</summary>
     public string SearchEngine { get; set; } = "duckduckgo";
     /// <summary>The welcome card (choose a starting style) was completed or dismissed.</summary>
@@ -323,6 +390,11 @@ public sealed class GeneralSettings
     public string WindowMaterial { get; set; } = "acrylic";
     /// <summary>Render the settings window on the CPU. Only needed when a graphics driver misbehaves; WinOrbit also detects that itself.</summary>
     public bool ForceSoftwareRendering { get; set; }
+    /// <summary>
+    /// Low memory mode: every WinOrbit window is drawn on the CPU, so WPF never sets up the graphics card for it (about
+    /// 80 MB less on the test PC). The glass shaders (curved edges, liquid lens) are left out. Read at start-up. Off by default.
+    /// </summary>
+    public bool LowMemoryMode { get; set; }
     /// <summary>Glass bends the wallpaper round its edges (a pixel shader on the GPU; off by itself under software rendering).</summary>
     public bool CurvedGlass { get; set; } = true;
     /// <summary>Glass shows the windows behind it (screen capture, Windows 11). Off by default.</summary>
@@ -362,6 +434,22 @@ public sealed class PrivacySettings
     public string UpdateSkipped { get; set; } = "";
 }
 
+/// <summary>
+/// The island's AI chat (off by default). Talks to a model you choose: one running on this PC (Ollama, LM Studio), or a
+/// service with your own key (Claude, OpenAI, any OpenAI-compatible one). The key lives in Windows Credential Manager,
+/// never here. A model on this PC needs only this switch; anything else also needs the network switch, and HTTPS.
+/// </summary>
+public sealed class AiChatSettings
+{
+    public bool Enabled { get; set; }
+    /// <summary>"local", "anthropic", "openai" or "custom".</summary>
+    public string Provider { get; set; } = "local";
+    /// <summary>The server's address for "local" and "custom"; blank uses the provider's usual one.</summary>
+    public string BaseUrl { get; set; } = "";
+    /// <summary>The model's name; blank uses the provider's default (if it has one).</summary>
+    public string Model { get; set; } = "";
+}
+
 public sealed class RainmeterPrefs
 {
     public string CustomExePath { get; set; } = "";
@@ -387,7 +475,10 @@ public sealed class AppSettings
     public List<WidgetInstance> Widgets { get; set; } = new();
     public LayoutSettings Layout { get; set; } = new();
     public GeneralSettings General { get; set; } = new();
+    public CaptureSettings Capture { get; set; } = new();
     public PrivacySettings Privacy { get; set; } = new();
+    public AiChatSettings Ai { get; set; } = new();
+    public GameBarSettings GameBar { get; set; } = new();
     public AutomationSettings Automation { get; set; } = new();
     public RainmeterPrefs Rainmeter { get; set; } = new();
     /// <summary>Snapshot taken before the last profile was applied, for "Restore previous".</summary>
@@ -438,6 +529,8 @@ public sealed class UserData
     public Dictionary<string, int> LaunchCounts { get; set; } = new();
     /// <summary>Events added in the island's calendar.</summary>
     public List<CalendarEvent> Events { get; set; } = new();
+    /// <summary>What's parked on the island's file shelf: paths to your files (never copies) and dropped text. Stays on this PC.</summary>
+    public List<Services.ShelfItem> Shelf { get; set; } = new();
 
     [JsonIgnore] public const string IslandNoteKey = "island";
 }

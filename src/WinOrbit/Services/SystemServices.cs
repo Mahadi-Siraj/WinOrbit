@@ -82,6 +82,8 @@ public sealed class SystemMonitor : IDisposable
     public bool GpuAvailable { get; private set; }
     public bool GpuTempAvailable { get; private set; }
     public string GpuSource { get; private set; } = "none";
+    /// <summary>Whether the GPU has been looked for yet (it is, the first time anything samples).</summary>
+    public bool GpuSourceKnown => _nvmlTried;
 
     /// <summary>Set while a fullscreen app runs (if the user allows) so sampling stops completely.</summary>
     public bool Paused { get => _paused; set { _paused = value; Reconfigure(); } }
@@ -99,18 +101,21 @@ public sealed class SystemMonitor : IDisposable
     public int SubscriberCount { get { lock (_gate) return _subscribers.Count; } }
 
     /// <summary>Subscribe to samples. Dispose the token when the view is hidden: with no subscribers the sampler is off.</summary>
-    public IDisposable Subscribe(Action<SystemSample> handler)
+    /// <param name="evenWhenPaused">Keep sampling during a fullscreen app too: the game bar, which is there for exactly that.</param>
+    public IDisposable Subscribe(Action<SystemSample> handler, bool evenWhenPaused = false)
     {
-        lock (_gate) _subscribers.Add(handler);
+        lock (_gate) { _subscribers.Add(handler); if (evenWhenPaused) _unpausable++; }
         Reconfigure();
-        return new Token(() => { lock (_gate) _subscribers.Remove(handler); Reconfigure(); });
+        return new Token(() => { lock (_gate) { _subscribers.Remove(handler); if (evenWhenPaused) _unpausable--; } Reconfigure(); });
     }
+
+    private int _unpausable;
 
     private void Reconfigure()
     {
         lock (_gate)
         {
-            var shouldRun = _subscribers.Count > 0 && !_paused;
+            var shouldRun = _subscribers.Count > 0 && (!_paused || _unpausable > 0);
             if (shouldRun && _timer is null) _timer = new Timer(_ => Sample(), null, 0, 1500);
             else if (!shouldRun && _timer is not null) { _timer.Dispose(); _timer = null; }
         }

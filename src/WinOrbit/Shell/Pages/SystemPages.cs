@@ -174,8 +174,8 @@ public sealed class RainmeterPage : PageBase
         var prefs = Hub.Settings.Rainmeter;
         var fav = prefs.Favourites.Contains(s.Config);
         var card = new Border { Tag = "skin-card", Width = 300, Margin = new Thickness(6), CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(s.Active ? 1.5 : 1), Padding = new Thickness(0) };
-        card.SetResourceReference(Border.BackgroundProperty, "T.Card");
-        card.SetResourceReference(Border.BorderBrushProperty, s.Active ? "T.Accent" : "T.Stroke");
+        card.SetResourceReference(Border.BackgroundProperty, "T.CardGlass");
+        card.SetResourceReference(Border.BorderBrushProperty, s.Active ? "T.Accent" : "T.Rim");
         var sp = new StackPanel();
 
         // preview

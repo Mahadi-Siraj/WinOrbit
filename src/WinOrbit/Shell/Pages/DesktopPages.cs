@@ -168,7 +168,201 @@ public sealed class IslandPage : PageBase
     public override string Title => "Dynamic Island";
     public override string Subtitle => "A living capsule at the top of your screen. Click it to expand; scroll on it for volume; drag it to move. Press " + Hub.Settings.General.HotkeyIsland + " to open it with the keyboard.";
     private static IslandSettings S => Hub.Settings.Island;
+    /// <summary>What a tab is for, shown under its name in Island layout.</summary>
+    private static string TabBlurb(string id) => id switch
+    {
+        "media" => "Artwork, progress, transport, volume and lyrics.",
+        "system" => "CPU, memory, GPU (with temperature on NVIDIA), network, disk.",
+        "controls" => "Control Centre: volume, brightness (DDC/CI), Wi-Fi, Bluetooth and quick toggles.",
+        "focus" => "Pomodoro, countdown and stopwatch.",
+        "calendar" => "The month, your events (kept on this PC) and reminders.",
+        "weather" => "Now, the next hours and days. Needs weather turned on in Settings › Privacy.",
+        "notes" => "A scratchpad saved on this PC.",
+        "clipboard" => "Recent copies: text, links, images, files. Needs Clipboard history.",
+        "shelf" => "Drag files onto the island to park them; drag them out into any app later.",
+        "agents" => "AI coding sessions and when one needs you (Coding agents, below).",
+        "usage" => "Claude Code usage: the 5-hour window, 7 days, today (AI usage, below).",
+        "notifications" => "Your Windows notifications (Notifications, below).",
+        _ => "",
+    };
+
+    private static bool TabOn(string id) => id switch
+    {
+        "agents" => S.CodingAgents, "usage" => S.AiUsage, "notifications" => S.Notifications, _ => S.Modules.Contains(id),
+    };
+
+    private static void SetTab(string id, bool on)
+    {
+        switch (id)
+        {
+            case "agents": S.CodingAgents = on; break;
+            case "usage": S.AiUsage = on; break;
+            case "notifications": S.Notifications = on; break;
+            default:
+                if (on && !S.Modules.Contains(id)) S.Modules.Add(id);
+                if (!on) S.Modules.Remove(id);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Island layout: how big the island opens (presets or exact sliders, previewed live on the island) and which
+    /// tabs it has, in which order. Every tab can be switched off; the island always keeps at least one.
+    /// </summary>
+    private UIElement IslandLayout()
+    {
+        var presets = new (string Name, double W, double H)[] { ("Compact", 420, 260), ("Standard", 460, 290), ("Large", 540, 340), ("Spacious", 620, 400) };
+        var current = Array.FindIndex(presets, p => Math.Abs(p.W - S.PanelWidth) < 1 && Math.Abs(p.H - S.PanelHeight) < 1);
+        var sizeNote = new TextBlock { FontSize = 12, Margin = new Thickness(0, 2, 0, 0) };
+        sizeNote.SetResourceReference(TextBlock.ForegroundProperty, "T.Text2");
+        void Note() => sizeNote.Text = $"Opens at {S.PanelWidth:0} × {S.PanelHeight:0} (Control Centre {S.PanelHeight + 76:0} tall), times the island's Scale.";
+        Note();
+        void Resize(double w, double h)
+        {
+            (S.PanelWidth, S.PanelHeight) = Island.IslandWindow.PanelSize(w, h);
+            Note();
+            Save();
+            Hub.Island.PreviewSize();
+        }
+        var size = new StackPanel();
+        size.Children.Add(Kit.Row("Open size", "How big the island is when it opens. It opens while you change this so you can see it.",
+            Kit.Segmented(presets.Select(p => p.Name).ToList(), current, i => { Resize(presets[i].W, presets[i].H); Rebuild(); }, "Island size")));
+        size.Children.Add(Kit.SliderRow("Width", null, Island.IslandWindow.MinPanelWidth, Island.IslandWindow.MaxPanelWidth, S.PanelWidth, v => Resize(v, S.PanelHeight), v => $"{v:0}", step: 10));
+        size.Children.Add(Kit.SliderRow("Height", null, Island.IslandWindow.MinPanelHeight, Island.IslandWindow.MaxPanelHeight, S.PanelHeight, v => Resize(S.PanelWidth, v), v => $"{v:0}", step: 10));
+        size.Children.Add(sizeNote);
+
+        var tabs = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
+        var order = Island.IslandWindow.Ordered(Island.IslandWindow.TabList.Select(t => t.Id).ToList(), S.TabOrder);
+        for (var i = 0; i < order.Count; i++)
+        {
+            var id = order[i];
+            var (_, glyph, name) = Island.IslandWindow.TabList.First(t => t.Id == id);
+            var index = i;
+            var on = TabOn(id);
+            var row = Kit.Row(name, TabBlurb(id), new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Children =
+                {
+                    Ui.IconButton("\uE76B", $"Move {name} left", () => Move(order, index, -1), 30).With(b => b.IsEnabled = index > 0),
+                    Ui.IconButton("\uE76C", $"Move {name} right", () => Move(order, index, 1), 30).With(b => { b.IsEnabled = index < order.Count - 1; b.Margin = new Thickness(0, 0, 10, 0); }),
+                    Kit.Switch(on, v =>
+                    {
+                        // Keep at least one tab: the island always has something to open on.
+                        if (!v && order.Count(TabOn) <= 1) { Hub.Island.Peek(glyph, "The island needs at least one tab"); Rebuild(); return; }
+                        SetTab(id, v);
+                        Save();
+                    }, name),
+                },
+            }, i > 0, glyph);
+            if (!on) row.Opacity = 0.62;
+            tabs.Children.Add(row);
+        }
+        return Kit.Section("Island layout", "Keep only what you use, in the order you like, at the size you like. Tabs read left to right in this order (top to bottom on a side edge); ←/→ or the number keys switch between them.",
+            size, tabs,
+            Kit.Row("Reset", "Standard size, every tab back in its usual order.", Kit.Btn("Reset layout", () => { S.TabOrder.Clear(); Resize(460, 290); Rebuild(); }), false));
+    }
+
+    private void Move(List<string> order, int index, int by)
+    {
+        var to = index + by;
+        if (to < 0 || to >= order.Count) return;
+        var list = order.ToList();
+        (list[index], list[to]) = (list[to], list[index]);
+        S.TabOrder = list;
+        Save();
+        Rebuild();
+    }
+
     private static void Save() { Hub.Store.Save(); Hub.Island.Apply(); }
+
+    /// <summary>
+    /// AI chat: off by default; a model on this PC (no key, nothing leaves the PC) or a service with your own key, kept in
+    /// Windows Credential Manager. The status line always says what's still missing.
+    /// </summary>
+    private static UIElement AiChatSection()
+    {
+        var a = Hub.Settings.Ai;
+        var status = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 2, 0, 0), MaxWidth = 420 };
+        status.SetResourceReference(TextBlock.ForegroundProperty, "T.Text2");
+        void Status() => status.Text = AiChat.NotReady() ?? "Ready. Open the island and pick the AI tab.";
+        var details = new StackPanel();
+
+        void Build()
+        {
+            details.Children.Clear();
+            var p = AiChat.Current;
+            if (p.Id is "local" or "custom")
+            {
+                var url = new TextBox { Text = AiChat.BaseUrl, Width = 260 };
+                System.Windows.Automation.AutomationProperties.SetName(url, "Address");
+                url.LostFocus += (_, _) => { var v = url.Text.Trim().TrimEnd('/'); a.BaseUrl = v == p.DefaultBase ? "" : v; Hub.Store.Save(); Status(); };
+                details.Children.Add(Kit.Row("Address", p.Id == "local"
+                    ? "Ollama: http://127.0.0.1:11434/v1 (the default) · LM Studio: http://127.0.0.1:1234/v1. Start the app and download a model there first."
+                    : "The service's OpenAI-compatible address, usually ending in /v1. It must start with https unless it runs on this PC.", url));
+            }
+            if (p.NeedsKey || p.Id == "custom")
+            {
+                var has = AiChat.HasKey(p.Id);
+                var box = new PasswordBox { Width = 190 };
+                System.Windows.Automation.AutomationProperties.SetName(box, "Key");
+                var buttons = new List<UIElement> { box, Kit.Btn(has ? "Replace" : "Save key", () =>
+                {
+                    if (box.Password.Trim().Length == 0) return;
+                    try { AiChat.SaveKey(p.Id, box.Password); } catch (Exception ex) { status.Text = ex.Message; return; }
+                    box.Clear();
+                    Build();
+                    Status();
+                }, accent: !has) };
+                if (has) buttons.Add(Kit.Btn("Remove", () => { AiChat.ForgetKey(p.Id); Build(); Status(); }));
+                details.Children.Add(Kit.Row("Your key", (has ? "A key is saved. " : "") + p.KeyHint
+                    + " It's kept in Windows Credential Manager (encrypted for your Windows account), never in WinOrbit's settings, and sent only to this service.", Kit.Buttons(buttons.ToArray())));
+            }
+            var model = new TextBox { Text = AiChat.Model, Width = 200 };
+            System.Windows.Automation.AutomationProperties.SetName(model, "Model");
+            void SetModel(string v) { v = v.Trim(); model.Text = v.Length > 0 ? v : p.DefaultModel; a.Model = v == p.DefaultModel ? "" : v; Hub.Store.Save(); Status(); }
+            model.LostFocus += (_, _) => SetModel(model.Text);
+            Button? pick = null;
+            pick = Kit.Btn("Choose…", async () =>
+            {
+                SetModel(model.Text);
+                var names = p.Anthropic ? new List<string> { "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5" } : new List<string>();
+                if (!p.Anthropic)
+                {
+                    status.Text = "Asking the service for its models…";
+                    try { names = await AiChat.ModelsAsync(CancellationToken.None); Status(); }
+                    catch (Exception ex) { status.Text = ex is InvalidOperationException or AiException ? ex.Message : "Couldn't get the list: " + ex.Message; return; }
+                    if (names.Count == 0) { status.Text = "The service lists no models. For Ollama, download one first (ollama pull llama3.2)."; return; }
+                }
+                var menu = new ContextMenu { PlacementTarget = pick, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+                foreach (var n in names) menu.Items.Add(new MenuItem { Header = n, IsChecked = n == AiChat.Model }.With(m => m.Click += (_, _) => SetModel(n)));
+                menu.IsOpen = true;
+            });
+            details.Children.Add(Kit.Row("Model", p.Anthropic
+                ? "Claude Opus 5.5 is the default. Sonnet 5.5 and Haiku 5.5 answer faster and cost less."
+                : p.Id == "local" ? "Choose… lists the models you've downloaded." : "Type its name, or Choose… to ask the service for its list.", Kit.Buttons(model, pick)));
+        }
+        Build();
+        Status();
+
+        var index = Math.Max(0, Array.FindIndex(AiChat.Providers, x => x.Id == a.Provider));
+        return Kit.Section("AI chat", "Chat with an AI from the island: a model running on this PC (free; nothing leaves your computer) or a service like Claude or OpenAI with your own key (you pay that service). Off by default. Answers are plain text; nothing in them is opened or run, and the chat is forgotten when WinOrbit closes.",
+            Kit.ToggleRow("AI chat", "Adds an AI tab to the island. Messages are sent only when you press Enter, and only to the service below. A model on this PC needs only this switch; an online service also needs network access (Settings › Privacy & network) and its address must use https. Each request shows in the network ledger (the service's name, never what you wrote).",
+                a.Enabled, v => { a.Enabled = v; Save(); Status(); }, true, ""),
+            Kit.Row("Model service", null, Kit.Combo(AiChat.Providers.Select(x => x.Name), index, i =>
+            {
+                a.Provider = AiChat.Providers[i].Id;
+                a.BaseUrl = "";
+                a.Model = "";
+                Hub.Store.Save();
+                Hub.AiChat.Clear();
+                Build();
+                Status();
+            }, 280)),
+            details,
+            Kit.Row("Status", null, status),
+            Kit.Row("Open", "Opens the AI tab on the island.", Kit.Btn("Open AI chat", () => Hub.Island.Demo("open:ai")), false));
+    }
     private const string GlyphAgentsRow = "";
 
     /// <summary>A button that copies some text and says so for a moment.</summary>
@@ -248,6 +442,8 @@ public sealed class IslandPage : PageBase
         var monitorOptions = new List<string> { "Primary display", "Every display" };
         monitorOptions.AddRange(monitors.Select(m => m.Label));
         var selected = S.Monitor == "primary" ? 0 : S.Monitor == "all" ? 1 : 2 + Math.Max(0, monitors.FindIndex(m => m.Device == S.Monitor));
+        Children.Add(IslandLayout());
+
         Children.Add(Kit.Section("Placement", null,
             Kit.ToggleRow("Show the Dynamic Island", null, S.Enabled, v => { S.Enabled = v; Save(); }, false),
             Kit.Row("Display", monitors.Count > 1 ? "With several displays each island can be dragged to its own position." : "Only one display is connected.",
@@ -272,6 +468,8 @@ public sealed class IslandPage : PageBase
             Kit.Adv(Kit.ToggleRow("Rim glow", "A soft halo in the rim's colours around the island.", S.RimGlow, v => { S.RimGlow = v; Save(); }, true)),
             Kit.WideRow("Shape", "Capsule is fully round; Rounded and Square are soft and crisp rectangles; Notch sits flush against its screen edge like a camera notch; Drop is tighter at the edge and round away from it.",
                 Kit.Segmented(WinOrbit.Island.IslandWindow.Shapes, Math.Max(0, Array.IndexOf(WinOrbit.Island.IslandWindow.Shapes, S.Shape)), i => { S.Shape = WinOrbit.Island.IslandWindow.Shapes[i]; Save(); })),
+            Kit.Row("Motion", "Calm opens and closes without a bounce: old content blurs away and the new comes into focus, easy to watch all day. Lively is springier, with a little overshoot and content that pops in. Reduce motion in Settings switches both off.",
+                Kit.Segmented(WinOrbit.Island.IslandFeel.Names, WinOrbit.Island.IslandFeel.For(S.Feel).IsCalm ? 0 : 1, i => { S.Feel = WinOrbit.Island.IslandFeel.Names[i]; Save(); Hub.Island.Demo("wifi"); }), false),
             Kit.Adv(Kit.Row("Thickness", "How tall the collapsed island is.",
                 Kit.Segmented(WinOrbit.Island.IslandWindow.Thicknesses, Math.Max(0, Array.IndexOf(WinOrbit.Island.IslandWindow.Thicknesses, S.Thickness)), i => { S.Thickness = WinOrbit.Island.IslandWindow.Thicknesses[i]; Save(); }))),
             Kit.Adv(Kit.Row("Colours", "The island uses the active theme's glass, accent and wallpaper gradient.", Kit.Btn("Edit glass", () => Owner?.Navigate("studio"), Glyph.Drop)))));
@@ -307,8 +505,11 @@ public sealed class IslandPage : PageBase
             Kit.ToggleRow("Privacy dots", "Orange while any app uses your microphone, green for the camera, blue for your location — hover to see which app. Read locally from Windows' own privacy records.", S.PrivacyDot, v => { S.PrivacyDot = v; Save(); }, true, Glyph.Shield),
             Kit.Adv(Kit.ToggleRow("Microphone pill", "During a call (or whenever an app uses your microphone) the capsule shows the app, bars that follow your voice and a mute button. Mute is Windows' own microphone mute, so it works in every app. The level is read from Windows' meter; WinOrbit never records or opens the microphone itself.", S.CallPill, v => { S.CallPill = v; Save(); }, true, GlyphMicRow)),
             Kit.Adv(Kit.ToggleRow("Side bubble for short alerts", "While the capsule shows music, a call, a timer or a download, short alerts (Caps Lock, keyboard language, \"copied\", microphone muted…) split off into a small bubble beside it instead of replacing it, then flow back in.", S.SplitAlerts, v => { S.SplitAlerts = v; Save(); }, true, Glyph.Info)),
+            Kit.ToggleRow("Two live activities", "When two things run at once (a timer and music, a download and a call), the capsule shows the more important one and the other waits in a round bubble beside it: the album art, or a ring that empties as the timer runs. Click the bubble to open its tab. Off: the capsule shows one at a time.", S.TwoActivities, v => { S.TwoActivities = v; Save(); }, true, ""),
             Kit.Adv(Kit.ToggleRow("Cards from your scripts and apps", @"Lets programs you run on this PC show a short card on the island — ""Build finished"", ""Backup done"" — by writing one line of JSON to the local pipe \\.\pipe\WinOrbit.Island. Only programs running as you can connect; it is never reachable from the network. Each card names the program that sent it, shows plain text only (no links or buttons), and each program gets a few cards at a time. The user guide has a one-line example. Off by default.",
                 S.AppCards, v => { S.AppCards = v; Save(); }, true, Glyph.Info)),
+            Kit.Adv(Kit.ToggleRow("Live activities from your scripts and apps", @"Lets programs you run on this PC keep a live activity in the capsule, like the island's own timer: a backup's progress ring, a build's step, a game server's player count or a countdown. They write lines of JSON to the same local pipe (\\.\pipe\WinOrbit.Island); only programs running as you can connect, and never over the network. Looks, icons and colours come from a fixed set, everything shows the program's name, and nothing can open, run or link to anything. At most two per program and four in all; one that stops updating for ten minutes ends by itself. Nothing is saved. The user guide has examples. Off by default.",
+                S.AppActivities, v => { S.AppActivities = v; Save(); }, true, "")),
             Kit.Adv(Kit.ToggleRow("Swipe to skip tracks", "Swipe sideways on the island with two fingers on a touchpad, or tilt the mouse wheel, to go to the next or previous track.", S.SwipeToSkip, v => { S.SwipeToSkip = v; Save(); }, true, Glyph.Music)),
             Kit.Adv(Kit.ToggleRow("Lyrics in the capsule", Hub.Settings.Privacy.LyricsEnabled ? "Shows the line being sung instead of the song title." : "Turn on Synced lyrics in Settings › Privacy & network first.", S.LyricsInCapsule, v => { S.LyricsInCapsule = v; Save(); }, true, Glyph.Note)),
             Kit.ToggleRow("Clipboard history", "Keeps the last 40 copied items in memory for the Clipboard tab. Pinned text is saved; everything else is forgotten when WinOrbit quits. Private copies (password managers) are skipped.", S.ClipboardHistory, v => { S.ClipboardHistory = v; Save(); Hub.Clipboard.Apply(); }, true, Glyph.Copy),
@@ -320,9 +521,9 @@ public sealed class IslandPage : PageBase
                 Kit.Btn("Wi-Fi off", () => Hub.Island.Demo("wifi-radio")), Kit.Btn("Bluetooth on", () => Hub.Island.Demo("bt-radio")),
                 Kit.Btn("Dark mode", () => Hub.Island.Demo("dark")), Kit.Btn("Night light", () => Hub.Island.Demo("night")),
                 Kit.Btn("Airplane mode", () => Hub.Island.Demo("airplane")), Kit.Btn("Energy saver", () => Hub.Island.Demo("saver")),
-                Kit.Btn("New song", () => Hub.Island.Demo("song")), Kit.Btn("Event reminder", () => Hub.Island.Demo("event")),
-                Kit.Btn("Screenshot", () => Hub.Island.Demo("screenshot")), Kit.Btn("Download", () => Hub.Island.Demo("download")),
-                Kit.Btn("Rain soon", () => Hub.Island.Demo("rain")), Kit.Btn("Keyboard language", () => Hub.Island.Demo("language"))))));
+                Kit.Btn("New song", () => Hub.Island.Demo("song")), Kit.Btn("Music view", () => Hub.Island.Demo("music")), Kit.Btn("Event reminder", () => Hub.Island.Demo("event")),
+                Kit.Btn("Screenshot", () => Hub.Island.Demo("screenshot")), Kit.Btn("Recording", () => Hub.Island.Demo("record")), Kit.Btn("Download", () => Hub.Island.Demo("download")), Kit.Btn("App activity", () => Hub.Island.Demo("activity")),
+                Kit.Btn("Rain soon", () => Hub.Island.Demo("rain")), Kit.Btn("Two activities", () => Hub.Island.Demo("two")), Kit.Btn("Keyboard language", () => Hub.Island.Demo("language"))))));
 
         var exe = AgentSetup.ExePath();
         Children.Add(Kit.Adv(Kit.Section("Coding agents", "See what AI coding tools on this PC are doing — Claude Code, Codex or your own scripts — in an Agents tab on the island, with a card when one needs your OK and a short note when it's done. Off by default. WinOrbit doesn't change those tools' settings: copy the setup for each tool you use.",
@@ -336,24 +537,51 @@ public sealed class IslandPage : PageBase
                 CopyButton("Copy example", () => AgentSetup.Own(exe))),
             Kit.Row("Preview", "The card a session shows when it needs you.", Kit.Btn("Needs you", () => Hub.Island.Demo("agent"))))));
 
-        var modules = new StackPanel();
-        foreach (var (id, glyph, name, desc) in new[]
-                 {
-                     ("media", Glyph.Music, "Media", "Artwork, progress, transport and volume."), ("system", Glyph.Chip, "System monitor", "CPU, memory, GPU (with temperature on NVIDIA), network, disk."),
-                     ("controls", Glyph.Settings, "Quick controls", "Volume, monitor brightness (DDC/CI), Wi-Fi, Bluetooth and settings shortcuts."), ("focus", Glyph.Stopwatch, "Focus timer", "Pomodoro, countdown and stopwatch."),
-                     ("calendar", Glyph.Calendar, "Calendar", "The month, your events (kept on this PC) and reminders."), ("weather", Glyph.Cloud, "Weather", "Now, the next hours and days, with the sky's colours in the glass. Needs weather turned on in Settings › Privacy."), ("notes", Glyph.Note, "Quick note", "A scratchpad saved on this PC."),
-                     ("clipboard", Glyph.Copy, "Clipboard", "Recent copies — text, links, images, files. Needs Clipboard history above."),
-                     ("shelf", "", "File shelf", "Drag files onto the island to park them; drag them out into any app later.")
-                 })
+        Children.Add(Kit.Section("AI usage", "How much Claude Code has used: the current 5-hour window and when it resets, the last seven days, and today by model and project. Read from the files Claude Code already keeps on this PC, so nothing goes online and no account is needed. Off by default.",
+            Kit.ToggleRow("Usage tab", @"Adds a Usage tab to the island. It reads only times, model names, token counts and project folder names from %USERPROFILE%\.claude\projects (never the conversations), keeps them in memory, and follows new writes only while the tab is open.",
+                S.AiUsage, v => { S.AiUsage = v; Save(); }, false, "\uEC4A"),
+            Kit.Row("Preview", "Opens the Usage tab on the island.", Kit.Btn("Open Usage", () => Hub.Island.Demo("usage")))));
+
+        Children.Add(AiChatSection());
+
+        var access = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 0, 0, 4) };
+        access.SetResourceReference(TextBlock.ForegroundProperty, "T.Text2");
+        void ShowAccess()
         {
-            modules.Children.Add(Kit.ToggleRow(name, desc, S.Modules.Contains(id), v =>
-            {
-                if (v && !S.Modules.Contains(id)) S.Modules.Add(id);
-                if (!v) S.Modules.Remove(id);
-                Save();
-            }, modules.Children.Count > 0, glyph));
+            var a = Services.WinNotifications.Access;
+            access.Text = a == Windows.UI.Notifications.Management.UserNotificationListenerAccessStatus.Allowed ? "Windows lets WinOrbit read notifications."
+                : "Windows doesn't let apps read notifications right now. Turn on \"Notification access\" (Settings › Privacy & security › Notifications) for WinOrbit to show them.";
         }
-        Children.Add(Kit.Section("Expanded panels", "Tabs available when the island opens. Use ←/→ or the number keys to switch with the keyboard.", modules));
+        ShowAccess();
+        var muted = new StackPanel();
+        void ShowMuted()
+        {
+            muted.Children.Clear();
+            foreach (var app in S.NotificationMuted.ToList())
+                muted.Children.Add(Kit.Row(app, "Doesn't pop up on the island (still listed in the tab).", Kit.Btn("Pop up again", () => { S.NotificationMuted.Remove(app); Hub.Store.Save(); ShowMuted(); })));
+        }
+        ShowMuted();
+        Children.Add(Kit.Section("Notifications", "Your Windows notifications on the island: a card with the app's logo when one arrives (click it to open the app), and a Notifications tab with everything in Windows' notification centre to open, dismiss or clear. Read on this PC through Windows' own notification access; nothing is saved or sent. Off by default.",
+            Kit.ToggleRow("Notifications on the island", "Pops up new notifications and adds the Notifications tab. Nothing pops up while Windows is in Do not disturb, a fullscreen game or a presentation. Right-click a notification in the tab to stop one app popping up.",
+                S.Notifications, async v =>
+                {
+                    S.Notifications = v; Save();
+                    if (v && !await Services.WinNotifications.AskAsync()) Hub.Island.Peek("", "Allow notification access in Windows Settings");
+                    ShowAccess();
+                }, true, ""),
+            Kit.ToggleRow("Show message text", "Off: the island shows only the app's name and \"New notification\", so a message isn't on screen while you share it.",
+                S.NotificationText, v => { S.NotificationText = v; Save(); }),
+            access,
+            muted,
+            Kit.Row("Windows' own pop-ups", "Windows still shows its own banner in the corner. To see notifications only on the island, turn off \"Show notification banners\" for an app in Windows' notification settings (they stay in the notification centre, and on the island).",
+                Kit.Btn("Notification settings", () => Island.IslandWindow.OpenUri("ms-settings:notifications"))),
+            Kit.Row("Preview", "A sample notification card.", Kit.Btn("Notification", () => Hub.Island.Demo("notification")), false)));
+
+
+        Children.Add(Kit.Section("File shelf", "Drop files, folders, text or links on the island to park them, then drag them out into any app. The shelf keeps paths, never copies, and remembers them after a restart. Pasted pictures and zips you make are kept in WinOrbit's own folder and deleted once they leave the shelf.",
+            Kit.ToggleRow("Use once", "An item leaves the shelf as soon as you drag it out somewhere. Off: items stay until you remove them.", S.ShelfUseOnce, v => { S.ShelfUseOnce = v; Save(); }, false, ""),
+            Kit.ToggleRow("Send to › WinOrbit shelf", "Adds \"WinOrbit shelf\" to File Explorer's Send to menu (right-click › Show more options › Send to), so you can shelve files without dragging. It's one shortcut in your own SendTo folder; turning this off removes it.",
+                S.ShelfSendTo, v => { S.ShelfSendTo = v; Save(); if (!ShelfSendTo.Apply(v) && v) Dialogs.Message("Couldn't add it", "Windows didn't let WinOrbit create the shortcut. The log has the details."); }, true, Glyph.Share)));
 
         var imported = Hub.Store.Data.Events.Count(e => e.Source is not null);
         Children.Add(Kit.Adv(Kit.Section("Calendar events", "Bring in events from Outlook, Google Calendar or Apple Calendar: export the calendar as an .ics file, then import it here. It is a one-time copy onto this PC — nothing syncs and nothing goes online.",
@@ -491,9 +719,30 @@ public sealed class WidgetsPage : PageBase
             Kit.Row("Tidy up", "Line every visible widget up in neat columns, along the left or the right of the screen.",
                 Kit.Buttons(Kit.Btn("Arrange left", () => Hub.Widgets.Arrange(false)), Kit.Btn("Arrange right", () => Hub.Widgets.Arrange(true), null, true)))));
 
+        Children.Add(GameBarSection());
+
         Children.Add(Kit.Notice(Glyph.Profiles, "Save layouts as profiles", "Profiles store your complete widget layout together with the theme and island. Restore any of them after a restart or switch between them in one click.", "T.Accent",
             Kit.Btn("Profiles", () => Owner?.Navigate("profiles"))));
         RenderPlaced();
+    }
+
+    private static Border GameBarSection()
+    {
+        var o = Hub.Settings.GameBar;
+        var g = Hub.Settings.General;
+        void Save() { Hub.Store.Save(); Hub.GameBar.Apply(); }
+        var corners = new[] { "Top left", "Top right", "Bottom left", "Bottom right" };
+        var shortcut = string.IsNullOrWhiteSpace(g.HotkeyGameBar) ? "Set a shortcut in Settings › Keyboard shortcuts." : $"Press {g.HotkeyGameBar} to show or hide it any time, in a game or on the desktop.";
+        return Kit.Section("Game bar", "CPU, GPU and RAM load in a corner of the screen while you play, with the graphics card's temperature when its driver reports it. Clicks go straight through to the game, and it measures only while it's showing.",
+            Kit.ToggleRow("Show in full-screen games", "Appears when a game fills the screen and goes when it closes. Browsers, video players and slide shows don't count. Hide it in a game with the shortcut; the next game shows it again.",
+                o.AutoInGames, v => { o.AutoInGames = v; Save(); }, false, ""),
+            Kit.Row("Show it now", shortcut, Kit.Btn("Show or hide", () => Hub.GameBar.Toggle())),
+            Kit.Row("Corner", null, Kit.Segmented(corners, Math.Max(0, Array.IndexOf(Game.GameBar.Corners, o.Corner)), i => { o.Corner = Game.GameBar.Corners[i]; Save(); }, "Game bar corner")),
+            Kit.ToggleRow("GPU", Hub.Monitor.GpuAvailable || !Hub.Monitor.GpuSourceKnown ? "Load from your graphics driver; NVIDIA cards also report their temperature." : "This PC's graphics driver doesn't report its load.", o.ShowGpu, v => { o.ShowGpu = v; Save(); }),
+            Kit.ToggleRow("RAM", null, o.ShowRam, v => { o.ShowRam = v; Save(); }),
+            Kit.ToggleRow("Clock", null, o.ShowClock, v => { o.ShowClock = v; Save(); }),
+            Kit.Adv(Kit.ToggleRow("Show in screenshots, recordings and streams", "Off: Windows leaves the bar out of every capture, so clips stay clean.", o.InCaptures, v => { o.InCaptures = v; Save(); })),
+            Kit.Row("Frame rate", "Not shown. Counting a game's frames takes a driver or code running inside the game, and WinOrbit never does either. NVIDIA's overlay or Windows' Game Bar (Win+G) can show it.", new FrameworkElement(), false));
     }
 
     private void RenderPlaced()

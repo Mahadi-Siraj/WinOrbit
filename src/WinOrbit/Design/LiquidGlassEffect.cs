@@ -56,7 +56,8 @@ public sealed class LiquidGlassEffect : ShaderEffect
     internal static bool Usable(Visual visual) =>
         RenderCapability.IsPixelShaderVersionSupported(2, 0) && RenderCapability.Tier >> 16 >= 2 && !SoftwareRendered(visual);
 
-    private static bool SoftwareRendered(Visual visual) =>
+    internal static bool SoftwareRendered(Visual visual) =>
+        RenderOptions.ProcessRenderMode == System.Windows.Interop.RenderMode.SoftwareOnly ||   // low memory mode
         PresentationSource.FromVisual(visual) is System.Windows.Interop.HwndSource { CompositionTarget: { } target } && target.RenderMode == System.Windows.Interop.RenderMode.SoftwareOnly;
 
     /// <summary>

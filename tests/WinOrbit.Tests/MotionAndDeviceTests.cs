@@ -100,6 +100,69 @@ public class MotionAndDeviceTests
     }
 
     [Fact]
+    public void Calm_motion_opens_and_closes_without_a_visible_bounce_and_still_settles_promptly()
+    {
+        var calm = WinOrbit.Island.IslandFeel.Calm;
+        // Capsule (38 px) to the open panel (290 px): under half a pixel past it, and there within half a pixel by 0.8 s.
+        var open = Run(38, 290, calm.MorphResponse, calm.MorphDamping, 2);
+        Assert.True(open.Peak < 290.5, $"panel overshot to {open.Peak}");
+        Assert.InRange(Run(38, 290, calm.MorphResponse, calm.MorphDamping, 0.8).X, 289.5, 290.5);
+        // A card: 220 → 300 px, no visible overshoot, settled by 0.7 s.
+        Assert.True(Run(220, 300, calm.OpenResponse, calm.OpenDamping, 2).Peak < 300.3);
+        Assert.InRange(Run(220, 300, calm.OpenResponse, calm.OpenDamping, 0.7).X, 299.5, 300.5);
+        // Drawing back in never dips below the capsule and lands by 0.6 s.
+        var close = Run(290, 38, calm.CloseResponse, calm.CloseDamping, 2);
+        Assert.True(close.Min >= 37.8, $"dipped to {close.Min}");
+        Assert.InRange(Run(290, 38, calm.CloseResponse, calm.CloseDamping, 0.6).X, 37.5, 38.5);
+        // Fitting the capsule to new content (a wider title): no overshoot you could see.
+        Assert.True(Run(140, 260, calm.FitResponse, calm.FitDamping, 2).Peak < 260.2);
+    }
+
+    [Fact]
+    public void Lively_keeps_its_springy_open_and_calm_is_gentler_everywhere()
+    {
+        var lively = WinOrbit.Island.IslandFeel.Lively;
+        var calm = WinOrbit.Island.IslandFeel.Calm;
+        Assert.True(Run(38, 290, lively.MorphResponse, lively.MorphDamping, 2).Peak > 291.5);   // the 2.0 bubble-pop
+        Assert.True(calm.MorphDamping > lively.MorphDamping && calm.OpenDamping > lively.OpenDamping && calm.FitDamping > lively.FitDamping);
+        Assert.True(calm.Droplet < lively.Droplet);
+        // Content: Lively pops from the caller's scale; Calm barely grows and comes into focus instead.
+        Assert.Equal(0.88, lively.PopFrom(0.88), 6);
+        Assert.InRange(calm.PopFrom(0.88), 0.96, 0.99);
+        Assert.True(calm.FocusBlur > 0 && calm.ContentDelayMs > 0 && calm.CompactDelayMs > calm.ContentDelayMs);
+        Assert.Equal(0, lively.FocusBlur);
+    }
+
+    [Fact]
+    public void A_livelier_theme_moves_quicker_and_a_calmer_one_slower_within_limits()
+    {
+        // "Animation intensity: how lively transitions feel". It used to stretch time the wrong way round
+        // (150 % took 1.5× as long), so a theme set to lively crawled.
+        Assert.Equal(1, Motion.TimeScaleFor(1), 6);
+        Assert.True(Motion.TimeScaleFor(1.5) < 1);
+        Assert.True(Motion.TimeScaleFor(0.5) > 1);
+        var last = double.MaxValue;
+        for (var i = 0.05; i <= 1.6; i += 0.05)
+        {
+            var k = Motion.TimeScaleFor(i);
+            Assert.InRange(k, 0.75, 1.35);
+            Assert.True(k <= last, $"pace went the wrong way at {i}");
+            last = k;
+        }
+        Assert.Equal(1, Motion.TimeScaleFor(0), 6);   // 0 is "animation off": nothing runs, and the scale stays neutral
+    }
+
+    [Theory]
+    [InlineData("Calm", "Calm")]
+    [InlineData("Lively", "Lively")]
+    [InlineData("lively", "Lively")]
+    [InlineData("", "Calm")]
+    [InlineData(null, "Calm")]
+    [InlineData("Bouncy", "Calm")]
+    public void Motion_setting_picks_a_feel_and_anything_unknown_is_calm(string? setting, string expected) =>
+        Assert.Equal(expected, WinOrbit.Island.IslandFeel.For(setting).Name);
+
+    [Fact]
     public void Island_shapes_set_the_right_corners()
     {
         Assert.Equal(new System.Windows.CornerRadius(19), WinOrbit.Island.IslandWindow.ShapeCorners("Capsule", 19));
@@ -450,8 +513,18 @@ public class MotionAndDeviceTests
         Assert.Equal(WinOrbit.Design.RenderGuard.Step.KeepHardware, WinOrbit.Design.RenderGuard.Next(true, null, false, 0));
         Assert.Equal(WinOrbit.Design.RenderGuard.Step.KeepHardware, WinOrbit.Design.RenderGuard.Next(true, false, false, 2));
         Assert.Equal(WinOrbit.Design.RenderGuard.Step.Look, WinOrbit.Design.RenderGuard.Next(true, false, true, 0));
-        Assert.Equal(WinOrbit.Design.RenderGuard.Step.Look, WinOrbit.Design.RenderGuard.Next(true, false, true, 1));
-        Assert.Equal(WinOrbit.Design.RenderGuard.Step.Software, WinOrbit.Design.RenderGuard.Next(true, false, true, 2));
+        Assert.Equal(WinOrbit.Design.RenderGuard.Step.Software, WinOrbit.Design.RenderGuard.Next(true, false, true, 1));
+    }
+
+    [Fact]
+    public void Render_check_tells_an_undrawn_window_by_its_two_markers_reading_back_alike()
+    {
+        // Drawn: the two markers (#0B0D13 and #1B0D03) differ, even with a small colour shift on both.
+        Assert.False(WinOrbit.Design.RenderGuard.MarkersMatch(0x0B, 0x0D, 0x13, 0x1B, 0x0D, 0x03));
+        Assert.False(WinOrbit.Design.RenderGuard.MarkersMatch(0x10, 0x12, 0x17, 0x1E, 0x12, 0x09));
+        // Not drawn: both show the same blurred backdrop or flat fill behind the window.
+        Assert.True(WinOrbit.Design.RenderGuard.MarkersMatch(0x48, 0x48, 0x48, 0x48, 0x48, 0x48));
+        Assert.True(WinOrbit.Design.RenderGuard.MarkersMatch(0x48, 0x47, 0x49, 0x49, 0x48, 0x48));
     }
 
     [Fact]

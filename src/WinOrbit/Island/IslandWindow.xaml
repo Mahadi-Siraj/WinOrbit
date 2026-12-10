@@ -38,6 +38,12 @@
                 </TransformGroup>
             </d:GlassSurface.RenderTransform>
             <StackPanel x:Name="SatContent" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0">
+                <!-- a second live activity (music, a timer, a download) while the capsule shows the first -->
+                <Grid x:Name="SatActivity" Width="26" Height="26" Visibility="Collapsed" VerticalAlignment="Center">
+                    <Border x:Name="SatArt" CornerRadius="13"/>
+                    <d:Ring x:Name="SatRing" Thickness="2.6"/>
+                    <TextBlock x:Name="SatActGlyph" Style="{StaticResource Icon}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Grid>
                 <Border x:Name="SatKey" Visibility="Collapsed" MinWidth="22" Height="19" CornerRadius="5" BorderThickness="1.3" Padding="3,0,3,0"
                         BorderBrush="{DynamicResource T.Text2}" VerticalAlignment="Center">
                     <Grid>
@@ -110,6 +116,15 @@
                             <Ellipse x:Name="CPrivCam" Width="7" Height="7" Fill="#30D158" Margin="0,0,3,0" Visibility="Collapsed"/>
                             <Ellipse x:Name="CPrivLoc" Width="7" Height="7" Fill="#0A84FF" Visibility="Collapsed"/>
                         </StackPanel>
+                        <!-- Screen recording (IslandWindow.Record.cs): a stop button, a blinking red dot and the time recorded -->
+                        <StackPanel x:Name="CRec" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
+                            <Border x:Name="CRecStop" Width="24" Height="24" CornerRadius="12" Margin="-4,0,9,0" Cursor="Hand" Background="#38FF3B30"
+                                    ToolTip="Stop recording" AutomationProperties.Name="Stop recording">
+                                <Border Width="9" Height="9" CornerRadius="2.5" Background="#FF453A"/>
+                            </Border>
+                            <Ellipse x:Name="CRecDot" Width="7" Height="7" Fill="#FF453A" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="CRecText" Text="0:00" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="#FF453A" Typography.NumeralAlignment="Tabular"/>
+                        </StackPanel>
                         <!-- Microphone pill: an app is using the mic. A mute button, the app, and bars that follow your voice. -->
                         <StackPanel x:Name="CCall" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
                             <Border x:Name="CCallMute" Width="24" Height="24" CornerRadius="12" Margin="-4,0,8,0" Cursor="Hand" Background="#33FF9F0A"
@@ -133,6 +148,18 @@
                         <StackPanel x:Name="CDownload" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
                             <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="13" Foreground="{DynamicResource T.Accent}" Margin="0,0,7,0"/>
                             <TextBlock x:Name="CDownloadText" FontSize="12.5" VerticalAlignment="Center" MaxWidth="150" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <!-- A live activity from a script or app (IslandWindow.Activities.cs): its icon in a ring or a tinted disc,
+                             its title, and a percentage, a short value or a countdown -->
+                        <StackPanel x:Name="CApp" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
+                            <Border x:Name="CAppDisc" Width="22" Height="22" CornerRadius="11" Margin="-2,0,8,0">
+                                <Grid>
+                                    <d:Ring x:Name="CAppRing" Thickness="2.2"/>
+                                    <TextBlock x:Name="CAppGlyph" Style="{StaticResource Icon}" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Grid>
+                            </Border>
+                            <TextBlock x:Name="CAppTitle" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" MaxWidth="150" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="CAppValue" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="9,0,0,0" Typography.NumeralAlignment="Tabular"/>
                         </StackPanel>
                         <Ellipse x:Name="CSep" Width="3" Height="3" Fill="{DynamicResource T.Text3}" Margin="11,0,11,0" VerticalAlignment="Center" Visibility="Collapsed"/>
                         <TextBlock x:Name="CSys" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource T.Text2}" Margin="0,0,10,0" Visibility="Collapsed"/>
@@ -167,6 +194,7 @@
                         </Border>
                         <TextBlock x:Name="CardGlyph" Style="{StaticResource Icon}" FontSize="19" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         <TextBlock x:Name="CardCap" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                        <Image x:Name="CardLogo" Width="28" Height="28" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" Visibility="Collapsed"/>
                     </Grid>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,14,0">
                         <TextBlock x:Name="CardTitle" FontSize="14.5" FontWeight="SemiBold" MaxWidth="300" TextTrimming="CharacterEllipsis">
@@ -181,10 +209,11 @@
                     <!-- On/off states get a little switch that flips while you watch -->
                     <Grid x:Name="CardSwitch" Grid.Column="2" Width="40" Height="24" Margin="0,0,6,0" VerticalAlignment="Center" Visibility="Collapsed">
                         <Border x:Name="CardSwitchTrack" CornerRadius="12"/>
-                        <Ellipse x:Name="CardKnob" Width="20" Height="20" Fill="White" HorizontalAlignment="Left" Margin="2,0,0,0">
-                            <Ellipse.RenderTransform><TranslateTransform x:Name="CardKnobShift"/></Ellipse.RenderTransform>
-                            <Ellipse.Effect><DropShadowEffect BlurRadius="4" ShadowDepth="1" Opacity="0.35" RenderingBias="Performance"/></Ellipse.Effect>
-                        </Ellipse>
+                        <!-- A rounded bar rather than a circle, so it can stretch as it slides across (FlipSwitch) -->
+                        <Border x:Name="CardKnob" Width="20" Height="20" CornerRadius="10" Background="White" HorizontalAlignment="Left" Margin="2,0,0,0">
+                            <Border.RenderTransform><TranslateTransform x:Name="CardKnobShift"/></Border.RenderTransform>
+                            <Border.Effect><DropShadowEffect BlurRadius="4" ShadowDepth="1" Opacity="0.35" RenderingBias="Performance"/></Border.Effect>
+                        </Border>
                     </Grid>
                 </Grid>
 
@@ -219,24 +248,26 @@
                             </Grid>
                             <Grid x:Name="MediaBody">
                                 <Grid.RowDefinitions>
-                                    <RowDefinition Height="100"/>
+                                    <RowDefinition x:Name="MArtRow" Height="100"/>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="100"/>
+                                        <ColumnDefinition x:Name="MArtColumn" Width="100"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
                                     <Border x:Name="MArt" Width="96" Height="96" CornerRadius="16" Background="{DynamicResource T.AccentSoft}" HorizontalAlignment="Left">
                                         <TextBlock x:Name="MArtGlyph" Text="&#xE8D6;" Style="{StaticResource Icon}" FontSize="30" Foreground="{DynamicResource T.Accent}"/>
                                     </Border>
-                                    <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                                        <TextBlock x:Name="MSource" Style="{StaticResource Text.Label}" Margin="0,0,0,4"/>
+                                    <StackPanel Grid.Column="1" Margin="14,0,34,0" VerticalAlignment="Center">
+                                        <TextBlock x:Name="MSource" Style="{StaticResource Text.Label}" Margin="0,0,0,4" Cursor="Hand" ToolTip="Choose which app to control" MouseLeftButtonUp="OnMediaSource"/>
                                         <TextBlock x:Name="MTitle" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxHeight="46" TextWrapping="Wrap"/>
                                         <TextBlock x:Name="MArtist" Style="{StaticResource Text.Caption}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
-                                        <TextBlock x:Name="MLyric" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource T.Accent}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,6,0,0" Visibility="Collapsed"/>
+                                        <TextBlock x:Name="MLyric" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource T.Accent}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,6,0,0" Visibility="Collapsed" Cursor="Hand" MouseLeftButtonUp="OnMusicView"/>
                                     </StackPanel>
+                                    <Button Grid.Column="1" Style="{StaticResource Button.Icon}" Content="&#xE740;" Width="30" Height="30" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                            ToolTip="Full view with lyrics" AutomationProperties.Name="Full music view with lyrics" Click="OnMusicView"/>
                                 </Grid>
                                 <Grid Grid.Row="1" Margin="0,12,0,0">
                                     <Grid.ColumnDefinitions>
@@ -275,7 +306,8 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
-                            <Grid Margin="0,2,0,0">
+                            <!-- master volume: shown above the per-app list while "Volume by app" is open -->
+                            <Grid x:Name="QVolumeRow" Margin="0,2,0,0" Visibility="Collapsed">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="38"/>
                                     <ColumnDefinition Width="*"/>
@@ -287,7 +319,7 @@
                                 <TextBlock x:Name="QVolumeText" Grid.Column="2" Style="{StaticResource Text.Caption}" TextAlignment="Right" VerticalAlignment="Center"/>
                                 <Button x:Name="QMixerButton" Grid.Column="3" Style="{StaticResource Button.Icon}" Content="&#xE9E9;" ToolTip="Volume by app" AutomationProperties.Name="Volume by app" Click="OnMixerButton"/>
                             </Grid>
-                            <Grid x:Name="QBrightnessRow" Grid.Row="1" Margin="0,6,0,0">
+                            <Grid x:Name="QBrightnessRow" Grid.Row="1" Margin="0,6,0,0" Visibility="Collapsed">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="38"/>
                                     <ColumnDefinition Width="*"/>
@@ -298,7 +330,8 @@
                                 <Slider x:Name="QBrightness" Grid.Column="1" Minimum="0" Maximum="100" Margin="6,0" AutomationProperties.Name="Brightness" ValueChanged="OnBrightnessSlider"/>
                                 <TextBlock x:Name="QBrightnessText" Grid.Column="2" Style="{StaticResource Text.Caption}" TextAlignment="Right" VerticalAlignment="Center"/>
                             </Grid>
-                            <UniformGrid x:Name="QShortcuts" Grid.Row="2" Columns="4" Margin="-3,8,-3,0" VerticalAlignment="Top"/>
+                            <!-- the deck (built in code): connectivity, now playing, volume and brightness pills, then the tiles -->
+                            <Grid x:Name="QShortcuts" Grid.Row="2" Margin="0,2,0,0"/>
                             <!-- Volume by app: replaces the tiles while open -->
                             <ScrollViewer x:Name="QMixerScroll" Grid.Row="2" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
                                 <StackPanel x:Name="QMixer"/>
@@ -308,10 +341,10 @@
                         <!-- Focus -->
                         <Grid x:Name="TabFocus" Visibility="Collapsed">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition x:Name="FRingColumn" Width="150"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <Grid Width="140" Height="140" HorizontalAlignment="Left">
+                            <Grid x:Name="FRingBox" Width="140" Height="140" HorizontalAlignment="Left">
                                 <d:Ring x:Name="FRing" Thickness="7"/>
                                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                     <TextBlock x:Name="FTime" Text="25:00" FontSize="30" FontWeight="SemiBold" HorizontalAlignment="Center"/>
@@ -373,6 +406,9 @@
 
                         <!-- Coding agents (built in code; only when coding agents are on) -->
                         <Grid x:Name="TabAgents" Visibility="Collapsed"/>
+                        <Grid x:Name="TabUsage" Visibility="Collapsed"/>
+                        <Grid x:Name="TabNotifications" Visibility="Collapsed"/>
+                        <Grid x:Name="TabAi" Visibility="Collapsed"/>
 
                         <!-- Notes -->
                         <Grid x:Name="TabNotes" Visibility="Collapsed">
@@ -408,14 +444,14 @@
                             </Grid.RowDefinitions>
                             <Grid Margin="2,0,0,8">
                                 <TextBlock x:Name="ShelfHeader" Style="{StaticResource Text.Caption}" VerticalAlignment="Center"/>
-                                <Button Content="Clear" HorizontalAlignment="Right" Padding="12,4" FontSize="12" Click="OnShelfClear"/>
+                                <StackPanel x:Name="ShelfTools" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                             </Grid>
                             <Border Grid.Row="1" x:Name="ShelfZone" CornerRadius="14" BorderThickness="1.5" BorderBrush="{DynamicResource T.Stroke}" Background="{DynamicResource T.Input}">
                                 <Grid>
                                     <StackPanel x:Name="ShelfEmpty" VerticalAlignment="Center" HorizontalAlignment="Center">
                                         <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="26" Foreground="{DynamicResource T.Text3}"/>
-                                        <TextBlock Text="Drop files here to keep them handy" Style="{StaticResource Text.Sub}" FontSize="13" HorizontalAlignment="Center" Margin="0,8,0,2"/>
-                                        <TextBlock Text="Then drag them out into any app or folder. Files stay where they are." Style="{StaticResource Text.Caption}" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="Drop files, folders, text or links here" Style="{StaticResource Text.Sub}" FontSize="13" HorizontalAlignment="Center" Margin="0,8,0,2"/>
+                                        <TextBlock Text="Drag them out into any app later. Files stay where they are; the shelf remembers them." Style="{StaticResource Text.Caption}" HorizontalAlignment="Center"/>
                                     </StackPanel>
                                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="6">
                                         <WrapPanel x:Name="ShelfList"/>

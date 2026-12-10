@@ -39,6 +39,10 @@
     <Resource Include="Design\Shaders\LiquidLens.ps" />
     <None Include="Design\Shaders\LiquidLens.fx" />
     <InternalsVisibleTo Include="WinOrbit.Tests" />
+    <!-- Wallpaper and glass pictures are large arrays, which .NET keeps on a heap it never compacts by default: the gaps
+         they leave stay committed. Conserve-memory compacts that heap once it gets fragmented (measured: about 28 MB
+         less private memory, no measurable CPU). -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
     <!-- Keep WPF names unambiguous: Windows Forms is used in one file only, fully qualified. -->
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />

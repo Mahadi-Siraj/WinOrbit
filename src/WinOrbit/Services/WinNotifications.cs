@@ -1,0 +1,297 @@
+using System.IO;
+using System.Text;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Windows.UI.Notifications;
+using Windows.UI.Notifications.Management;
+using WinOrbit.Core;
+using WinOrbit.Interop;
+
+namespace WinOrbit.Services;
+
+/// <summary>One Windows notification as the island shows it. Held in memory only.</summary>
+public sealed record WinNote(uint Id, string AppId, string App, string Title, string Body, DateTimeOffset At)
+{
+    public ImageSource? Logo { get; init; }
+}
+
+/// <summary>
+/// Windows notifications on the island (opt-in). Reads the notifications Windows already shows, through Windows' own
+/// notification listener (<c>UserNotificationListener</c>, allowed in Settings › Privacy › Notifications), on this PC.
+/// <para>
+/// When Windows pushes "the list changed" (<c>NotificationChanged</c>, which Windows offers only to apps installed
+/// from a package, such as the Store build) that event says when to look. Otherwise WinOrbit asks Windows for the list
+/// every 2 seconds (about 5 ms of work each time; every 10 seconds during Do not disturb, games and presentations,
+/// when nothing pops up anyway). Windows' notification database gives no file change notices, so there is no cheaper
+/// signal. Each look compares ids.
+/// </para>
+/// Nothing is written, logged or sent: notification text lives in memory while Windows still lists the notification.
+/// </summary>
+public sealed class WinNotifications : IDisposable
+{
+    private readonly Dispatcher _ui;
+    private readonly HashSet<uint> _known = new();
+    private readonly Dictionary<string, ImageSource?> _logos = new(StringComparer.OrdinalIgnoreCase);
+    private DispatcherTimer? _tick;
+    private bool _on, _first = true, _busy, _again, _pushed;
+
+    /// <summary>A notification that just arrived and passes the filters (raised on the UI thread).</summary>
+    public event Action<WinNote>? Arrived;
+    /// <summary>The list changed: one arrived, was dismissed here or in Windows, or the list was cleared (UI thread).</summary>
+    public event Action? Changed;
+
+    /// <summary>What Windows lists now, newest first.</summary>
+    public IReadOnlyList<WinNote> Current { get; private set; } = Array.Empty<WinNote>();
+
+    public WinNotifications(Dispatcher ui) => _ui = ui;
+
+    /// <summary>Whether Windows lets WinOrbit read notifications (Settings › Privacy &amp; security › Notifications).</summary>
+    public static UserNotificationListenerAccessStatus Access
+    {
+        get
+        {
+            try { return UserNotificationListener.Current.GetAccessStatus(); }
+            catch { return UserNotificationListenerAccessStatus.Denied; }
+        }
+    }
+
+    /// <summary>Asks Windows for access when it hasn't been decided yet (must run on the UI thread).</summary>
+    public static async Task<bool> AskAsync()
+    {
+        try
+        {
+            var now = Access;
+            if (now == UserNotificationListenerAccessStatus.Allowed) return true;
+            if (now == UserNotificationListenerAccessStatus.Denied) return false;
+            return await UserNotificationListener.Current.RequestAccessAsync() == UserNotificationListenerAccessStatus.Allowed;
+        }
+        catch (Exception ex) { Log.Warn("Notifications: can't ask for access: " + ex.Message); return false; }
+    }
+
+    public void SetEnabled(bool on)
+    {
+        if (on == _on) return;
+        _on = on;
+        if (!on)
+        {
+            if (_pushed) { try { UserNotificationListener.Current.NotificationChanged -= OnPushed; } catch { } _pushed = false; }
+            _tick?.Stop();
+            _known.Clear(); _logos.Clear();
+            _first = true;
+            Current = Array.Empty<WinNote>();
+            Changed?.Invoke();
+            return;
+        }
+        try { UserNotificationListener.Current.NotificationChanged += OnPushed; _pushed = true; }
+        catch { _pushed = false; }   // 0x80070490 outside a package: ask every few seconds instead
+        _tick ??= new DispatcherTimer(DispatcherPriority.Background, _ui);
+        _tick.Tick -= OnTick;
+        _tick.Tick += OnTick;
+        _tick.Interval = PollEvery(_pushed, false);
+        _tick.Start();
+        _ = SyncAsync();
+    }
+
+    private void OnPushed(UserNotificationListener sender, UserNotificationChangedEventArgs e) => _ui.BeginInvoke(() => { if (_on) _ = SyncAsync(); });
+
+    private void OnTick(object? sender, EventArgs e)
+    {
+        if (!_on || _tick is null) return;
+        var quiet = Quiet();
+        _tick.Interval = PollEvery(_pushed, quiet);
+        _ = SyncAsync();
+    }
+
+    /// <summary>How often to ask Windows: rarely when it pushes changes, every 2 s otherwise, every 10 s while quiet.</summary>
+    internal static TimeSpan PollEvery(bool pushed, bool quiet) => TimeSpan.FromSeconds(pushed ? 60 : quiet ? 10 : 2);
+
+    /// <summary>Look now (after a dismissal, say).</summary>
+    public void Refresh() { if (_on) _ = SyncAsync(); }
+
+    private async Task SyncAsync()
+    {
+        if (_busy) { _again = true; return; }
+        _busy = true;
+        try
+        {
+            do
+            {
+                _again = false;
+                if (Access != UserNotificationListenerAccessStatus.Allowed) { Current = Array.Empty<WinNote>(); return; }
+                var list = await Task.Run(async () =>
+                {
+                    var raw = await UserNotificationListener.Current.GetNotificationsAsync(NotificationKinds.Toast);
+                    return raw.Select(Read).Where(n => n is not null).Select(n => n!).OrderByDescending(n => n.At).ToList();
+                });
+                if (!_on) return;
+                var fresh = Fresh(list.Select(n => (n.Id, n.At)), _known, DateTimeOffset.Now, _first);
+                var changed = _first || list.Count != Current.Count || list.Zip(Current).Any(p => p.First.Id != p.Second.Id);
+                _known.Clear();
+                foreach (var n in list) _known.Add(n.Id);
+                _first = false;
+                // Logos are fetched once per app and reused.
+                var withLogos = new List<WinNote>(list.Count);
+                foreach (var n in list) withLogos.Add(n with { Logo = await LogoAsync(n) });
+                Current = withLogos;
+                if (changed) Changed?.Invoke();
+                foreach (var id in fresh)
+                {
+                    var n = withLogos.First(x => x.Id == id);
+                    if (ShouldShow(n.App, n.AppId, Hub.Settings.Island.NotificationMuted, Quiet())) Arrived?.Invoke(n);
+                }
+            } while (_again && _on);
+        }
+        catch (Exception ex) { Log.Warn("Notifications: " + ex.GetType().Name + " " + ex.Message); }
+        finally { _busy = false; }
+    }
+
+    private static WinNote? Read(UserNotification n)
+    {
+        try
+        {
+            var binding = n.Notification?.Visual?.GetBinding(KnownNotificationBindings.ToastGeneric);
+            var texts = binding?.GetTextElements().Select(t => t.Text).ToList() ?? new List<string>();
+            var (title, body) = Texts(texts);
+            string app = "", id = "";
+            try { app = n.AppInfo?.DisplayInfo?.DisplayName ?? ""; id = n.AppInfo?.AppUserModelId ?? ""; } catch { }
+            if (title.Length == 0 && body.Length == 0) return null;
+            return new WinNote(n.Id, id, app.Length > 0 ? app : "An app", title, body, n.CreationTime);
+        }
+        catch { return null; }
+    }
+
+    private async Task<ImageSource?> LogoAsync(WinNote n)
+    {
+        var key = n.AppId.Length > 0 ? n.AppId : n.App;
+        if (_logos.TryGetValue(key, out var cached)) return cached;
+        ImageSource? logo = null;
+        try
+        {
+            var info = UserNotificationListener.Current.GetNotification(n.Id)?.AppInfo?.DisplayInfo;
+            if (info is not null)
+            {
+                using var raw = await info.GetLogo(new Windows.Foundation.Size(64, 64)).OpenReadAsync();
+                using var stream = raw.AsStreamForRead();
+                var copy = new MemoryStream();
+                await stream.CopyToAsync(copy);
+                copy.Position = 0;
+                var bmp = new BitmapImage();
+                bmp.BeginInit();
+                bmp.CacheOption = BitmapCacheOption.OnLoad;
+                bmp.DecodePixelWidth = 64;
+                bmp.StreamSource = copy;
+                bmp.EndInit();
+                bmp.Freeze();
+                logo = bmp;
+            }
+        }
+        catch { }
+        _logos[key] = logo;
+        return logo;
+    }
+
+    /// <summary>Removes it from Windows' notification centre too.</summary>
+    public void Dismiss(uint id)
+    {
+        try { UserNotificationListener.Current.RemoveNotification(id); }
+        catch (Exception ex) { Log.Warn("Notifications: can't dismiss: " + ex.Message); }
+        Refresh();
+    }
+
+    /// <summary>Clears every notification in Windows' notification centre.</summary>
+    public void ClearAll()
+    {
+        try { UserNotificationListener.Current.ClearNotifications(); }
+        catch (Exception ex) { Log.Warn("Notifications: can't clear: " + ex.Message); }
+        Refresh();
+    }
+
+    /// <summary>Opens the app a notification came from (through its app id, the way Start opens it).</summary>
+    public static void Open(WinNote n)
+    {
+        if (!OpensByAppId(n.AppId)) return;
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", "\"shell:AppsFolder\\" + n.AppId + "\"") { UseShellExecute = false }); }
+        catch (Exception ex) { Log.Warn("Notifications: can't open the app: " + ex.Message); }
+    }
+
+    /// <summary>Windows' own "don't disturb" states: Do not disturb, a fullscreen game, a presentation, busy.</summary>
+    private static bool Quiet()
+    {
+        try { return Native.SHQueryUserNotificationState(out var state) == 0 && IsQuiet(state); }
+        catch { return false; }
+    }
+
+    // ----- decisions (tested) -----
+
+    /// <summary>
+    /// QUERY_USER_NOTIFICATION_STATE values that mean "not now": 1 not present (locked, screen saver), 2 busy
+    /// (fullscreen app), 3 a fullscreen Direct3D game, 4 presentation mode, 6 quiet time / Do not disturb.
+    /// 5 accepts notifications and 7 is a Windows Store app running fullscreen-ish but still accepting them.
+    /// </summary>
+    internal static bool IsQuiet(int state) => state is 1 or 2 or 3 or 4 or 6;
+
+    /// <summary>
+    /// The ids that are new since the last look. The very first look only learns what is there (nothing old pops
+    /// up when you turn it on or start WinOrbit), and anything older than a minute is not news.
+    /// </summary>
+    internal static List<uint> Fresh(IEnumerable<(uint Id, DateTimeOffset At)> now, IReadOnlySet<uint> known, DateTimeOffset clock, bool first)
+    {
+        if (first) return new List<uint>();
+        return now.Where(n => !known.Contains(n.Id) && clock - n.At < TimeSpan.FromMinutes(1)).OrderBy(n => n.At).Select(n => n.Id).ToList();
+    }
+
+    /// <summary>
+    /// A toast's text lines as a title and a body: the first line is the title (often the sender), the rest is the
+    /// message, joined into one line. Control characters go, runs of spaces become one, and both are kept short.
+    /// </summary>
+    internal static (string Title, string Body) Texts(IReadOnlyList<string> lines)
+    {
+        var clean = lines.Select(Clean).Where(s => s.Length > 0).ToList();
+        if (clean.Count == 0) return ("", "");
+        var title = Cap(clean[0], 120);
+        var body = Cap(string.Join(" · ", clean.Skip(1)), 400);
+        return (title, body);
+    }
+
+    internal static string Clean(string? s)
+    {
+        if (string.IsNullOrEmpty(s)) return "";
+        var sb = new StringBuilder(s.Length);
+        var space = false;
+        foreach (var ch in s)
+        {
+            if (char.IsWhiteSpace(ch) || char.IsControl(ch)) { space = sb.Length > 0; continue; }
+            if (space) { sb.Append(' '); space = false; }
+            sb.Append(ch);
+        }
+        return sb.ToString();
+    }
+
+    private static string Cap(string s, int max) => s.Length <= max ? s : s[..(max - 1)].TrimEnd() + "…";
+
+    /// <summary>Whether this notification pops up on the island: not muted, not WinOrbit's own, not while Windows says quiet.</summary>
+    internal static bool ShouldShow(string app, string appId, IEnumerable<string> muted, bool quiet)
+    {
+        if (quiet) return false;
+        if (app.Contains("WinOrbit", StringComparison.OrdinalIgnoreCase) || appId.Contains("WinOrbit", StringComparison.OrdinalIgnoreCase)) return false;
+        return !muted.Any(m => m.Equals(app, StringComparison.OrdinalIgnoreCase) || (appId.Length > 0 && m.Equals(appId, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    /// <summary>Only a plain app id goes to <c>shell:AppsFolder</c> (no paths, switches or quotes).</summary>
+    internal static bool OpensByAppId(string appId) =>
+        appId.Length is > 0 and < 260 && appId.All(c => char.IsLetterOrDigit(c) || c is '.' or '_' or '-' or '!' or '{' or '}' or '\\' or ' ')
+        && !appId.Contains("..", StringComparison.Ordinal) && !appId.StartsWith('\\');
+
+    /// <summary>"now", "4 min", "2 h", "Mon".</summary>
+    internal static string When(DateTimeOffset at, DateTimeOffset now)
+    {
+        var t = now - at;
+        if (t < TimeSpan.FromMinutes(1)) return "now";
+        if (t < TimeSpan.FromHours(1)) return $"{(int)t.TotalMinutes} min";
+        if (t < TimeSpan.FromHours(24)) return $"{(int)t.TotalHours} h";
+        return at.LocalDateTime.ToString("ddd");
+    }
+
+    public void Dispose() => SetEnabled(false);
+}

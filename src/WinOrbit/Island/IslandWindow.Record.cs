@@ -1,0 +1,123 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Threading;
+using WinOrbit.Capture;
+using WinOrbit.Design;
+
+namespace WinOrbit.Island;
+
+/// <summary>
+/// Screen capture on the island. While a recording runs, the capsule shows a stop button, a red dot that blinks once
+/// a second and the time recorded (it outranks every other live activity, which moves to the side bubble). A
+/// finished screenshot or recording arrives as a card with its picture: click to open, drag it into a chat.
+/// </summary>
+public partial class IslandWindow
+{
+    private static readonly Color RecRed = Color.FromRgb(0xFF, 0x45, 0x3A);
+    private DispatcherTimer? _recTimer;
+    private bool _recShown, _recBlink;
+    private DateTime _recDemoStart, _recDemoUntil = DateTime.MinValue;
+
+    private bool RecDemo => DateTime.UtcNow < _recDemoUntil;
+    private bool RecActive => RecDemo || ScreenCapture.Recording;
+    private TimeSpan RecElapsed => RecDemo ? DateTime.UtcNow - _recDemoStart : ScreenCapture.Elapsed;
+
+    private void InitRecord()
+    {
+        _recTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(0.5) };
+        _recTimer.Tick += (_, _) => TickRec();
+        ScreenCapture.RecordingChanged += OnRecordingChanged;
+        Closed += (_, _) => { ScreenCapture.RecordingChanged -= OnRecordingChanged; _recTimer.Stop(); };
+        // Acts on the press, like the microphone button, so it never drags or opens the island.
+        CRecStop.MouseLeftButtonDown += (_, e) =>
+        {
+            e.Handled = true;
+            Pop(CRecStop, 0.6);
+            if (RecDemo) { _recDemoUntil = DateTime.MinValue; RefreshCompact(); }
+            else ScreenCapture.StopRecording();
+        };
+        CRecStop.MouseLeftButtonUp += (_, e) => e.Handled = true;
+        IsVisibleChanged += (_, _) => UpdateRecDrive();
+    }
+
+    private void OnRecordingChanged()
+    {
+        if (ScreenCapture.Recording && _expanded) Collapse(true);
+        RefreshCompact();
+    }
+
+    /// <summary>Called from RefreshCompact.</summary>
+    private void UpdateRec(bool show)
+    {
+        CRec.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (show && !_recShown && CNormal.Visibility == Visibility.Visible && !_expanded) { Pop(CRec); Droplet(1); }
+        _recShown = show;
+        if (show) CRecText.Text = ScreenCapture.Clock(RecElapsed);
+        UpdateRecDrive();
+    }
+
+    /// <summary>The clock ticks only while the pill is on screen.</summary>
+    private void UpdateRecDrive()
+    {
+        if (_recTimer is null) return;
+        var run = _recShown && IsVisible && !_expanded && !_card;
+        if (run && !_recTimer.IsEnabled) _recTimer.Start();
+        else if (!run) { _recTimer.Stop(); CRecDot.Opacity = 1; }
+    }
+
+    private void TickRec()
+    {
+        if (!RecActive) { RefreshCompact(); return; }
+        var text = ScreenCapture.Clock(RecElapsed);
+        if (CRecText.Text != text)
+        {
+            var wider = text.Length != CRecText.Text.Length;
+            CRecText.Text = text;
+            if (wider) FitCompact();
+        }
+        // A camera's REC light: on for a second, off for half a second. Reduce motion keeps it lit.
+        _recBlink = !_recBlink;
+        var target = _recBlink || Motion.Intensity <= 0.01 ? 1.0 : 0.25;
+        if (Motion.Intensity > 0.01) Motion.To(CRecDot, OpacityProperty, target, 220);
+        else CRecDot.Opacity = target;
+    }
+
+    /// <summary>A screenshot or recording WinOrbit just made. Without a file (not kept), the card only says it was copied.</summary>
+    internal void ShowCaptured(string? path, ImageSource? thumb, bool video, string detail)
+    {
+        var title = video ? "Screen recording saved" : path is null ? "Screenshot copied" : "Screenshot copied and saved";
+        var glyph = video ? RecordGlyph : Glyph.Photo;
+        if (path is null || !File.Exists(path))
+        {
+            ShowCard(glyph, title, detail, Shot, 4, art: thumb);
+            return;
+        }
+        ShowCard(glyph, title, detail + " · click to open · drag to share", Shot, 7, art: thumb,
+            onClick: () => OpenFile(path), file: path, actions: FileActions(path));
+    }
+
+    /// <summary>The capsule's centre in screen pixels, where a fresh screenshot flies to.</summary>
+    internal Point? CapsuleCentre()
+    {
+        if (!IsVisible || Pill.ActualWidth < 1) return null;
+        try { return Pill.PointToScreen(new Point(Pill.ActualWidth / 2, Pill.ActualHeight / 2)); }
+        catch { return null; }
+    }
+
+    internal const string RecordGlyph = "";   // a video camera
+
+    /// <summary>Preview: a pretend recording for eight seconds; its stop button works and records nothing.</summary>
+    private void DemoRecord()
+    {
+        _recDemoStart = DateTime.UtcNow.AddSeconds(-37);
+        _recDemoUntil = DateTime.UtcNow.AddSeconds(8);
+        _recShown = false;   // appear with the usual pop
+        RefreshCompact();
+        _ = Dispatcher.InvokeAsync(async () =>
+        {
+            await Task.Delay(8100);
+            if (!RecDemo) RefreshCompact();
+        });
+    }
+}

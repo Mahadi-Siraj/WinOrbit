@@ -65,8 +65,8 @@
 
     <!-- ===== Card ===== -->
     <Style x:Key="Card" TargetType="Border">
-        <Setter Property="Background" Value="{DynamicResource T.Card}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource T.Stroke}"/>
+        <Setter Property="Background" Value="{DynamicResource T.CardGlass}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource T.Rim}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="CornerRadius" Value="{DynamicResource R.Card}"/>
         <Setter Property="Padding" Value="20"/>
@@ -113,7 +113,7 @@
     <Style TargetType="Button">
         <Setter Property="Foreground" Value="{DynamicResource T.Text}"/>
         <Setter Property="Background" Value="{DynamicResource T.Card}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource T.Stroke}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource T.Rim}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Padding" Value="14,7"/>
         <Setter Property="FontSize" Value="13"/>
@@ -124,10 +124,13 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource R.Control}" SnapsToDevicePixels="True">
+                    <!-- A pane of glass: tinted fill, a sheen across the top and a lit rim -->
+                    <Grid>
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource R.Control}" SnapsToDevicePixels="True"/>
+                        <Border x:Name="sheen" CornerRadius="{DynamicResource R.Control}" Background="{DynamicResource T.Sheen}" Margin="1" IsHitTestVisible="False"/>
                         <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"/>
-                    </Border>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="bd" Property="Background" Value="{DynamicResource T.CardHover}"/>
@@ -135,7 +138,15 @@
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="bd" Property="Background" Value="{DynamicResource T.CardPressed}"/>
+                            <Setter TargetName="sheen" Property="Opacity" Value="0.4"/>
                         </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="Background" Value="Transparent"/>
+                                <Condition Property="IsMouseOver" Value="False"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="sheen" Property="Visibility" Value="Collapsed"/>
+                        </MultiTrigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.42"/>
                         </Trigger>
@@ -151,9 +162,21 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="bd" Background="{DynamicResource T.Accent}" CornerRadius="{DynamicResource R.Control}" SnapsToDevicePixels="True">
+                    <!-- Coloured glass: the accent with a gloss across the top and a bright upper rim -->
+                    <Grid>
+                        <Border x:Name="bd" Background="{DynamicResource T.Accent}" CornerRadius="{DynamicResource R.Control}" SnapsToDevicePixels="True"/>
+                        <Border CornerRadius="{DynamicResource R.Control}" Background="{DynamicResource T.Gloss}" IsHitTestVisible="False"/>
+                        <Border CornerRadius="{DynamicResource R.Control}" BorderThickness="1" IsHitTestVisible="False">
+                            <Border.BorderBrush>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#66FFFFFF" Offset="0"/>
+                                    <GradientStop Color="#10FFFFFF" Offset="0.5"/>
+                                    <GradientStop Color="#18000000" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.BorderBrush>
+                        </Border>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"/>
-                    </Border>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="bd" Property="Background" Value="{DynamicResource T.AccentHover}"/>
@@ -213,9 +236,11 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="bd" Background="{DynamicResource T.Accent}" CornerRadius="100">
+                    <Grid>
+                        <Border x:Name="bd" Background="{DynamicResource T.Accent}" CornerRadius="100"/>
+                        <Border CornerRadius="100" Background="{DynamicResource T.Gloss}" BorderThickness="1" BorderBrush="#40FFFFFF" IsHitTestVisible="False"/>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="bd" Property="Background" Value="{DynamicResource T.AccentHover}"/>
@@ -262,39 +287,37 @@
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="Template">
             <Setter.Value>
+                <!-- The knob's motion lives in Touch.cs: it widens when pressed, can be dragged and flicked, and springs over -->
                 <ControlTemplate TargetType="ToggleButton">
-                    <Grid Background="Transparent">
-                        <Border x:Name="track" CornerRadius="12" Background="{DynamicResource T.Track}" BorderBrush="{DynamicResource T.Stroke}" BorderThickness="1"/>
-                        <Border x:Name="on" CornerRadius="12" Background="{DynamicResource T.Accent}" Opacity="0"/>
-                        <Ellipse x:Name="knob" Width="16" Height="16" Fill="White" HorizontalAlignment="Left" Margin="4,0,0,0" VerticalAlignment="Center">
-                            <Ellipse.RenderTransform>
-                                <TranslateTransform x:Name="knobX" X="0"/>
-                            </Ellipse.RenderTransform>
-                        </Ellipse>
+                    <Grid Background="Transparent" d:Touch.Switch="True">
+                        <!-- A glass groove (shaded inside, lit along the bottom), filled with glossy accent glass when on -->
+                        <Border x:Name="track" CornerRadius="12" Background="{DynamicResource T.Track}"/>
+                        <Border CornerRadius="12" Background="{DynamicResource T.Inset}" BorderBrush="{DynamicResource T.Stroke}" BorderThickness="1"/>
+                        <Border x:Name="on" CornerRadius="12" Background="{DynamicResource T.Accent}" Opacity="0">
+                            <Border CornerRadius="12" Background="{DynamicResource T.Gloss}" BorderThickness="1" BorderBrush="#30FFFFFF"/>
+                        </Border>
+                        <!-- The knob is a pearl bead: soft contact shadow, a pearly body, a lit rim and a specular cap -->
+                        <Grid x:Name="knob" Width="16" Height="16" HorizontalAlignment="Left" Margin="4,0,0,0" VerticalAlignment="Center">
+                            <Border CornerRadius="8" Background="#30000000" Margin="0,1.5,0,-1.5"/>
+                            <Border CornerRadius="8" BorderThickness="0.75">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                        <GradientStop Color="#FFFFFFFF" Offset="0"/>
+                                        <GradientStop Color="#FFF6F8FB" Offset="0.55"/>
+                                        <GradientStop Color="#FFE2E7EF" Offset="1"/>
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                                <Border.BorderBrush>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                        <GradientStop Color="#FFFFFFFF" Offset="0"/>
+                                        <GradientStop Color="#2A000000" Offset="1"/>
+                                    </LinearGradientBrush>
+                                </Border.BorderBrush>
+                            </Border>
+                            <Border CornerRadius="3" Height="4.5" Margin="3.5,2.5,3.5,0" VerticalAlignment="Top" Background="#C8FFFFFF"/>
+                        </Grid>
                     </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsChecked" Value="True">
-                            <Trigger.EnterActions>
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="knobX" Storyboard.TargetProperty="X" To="18" Duration="0:0:0.16">
-                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
-                                        <DoubleAnimation Storyboard.TargetName="on" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.16"/>
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </Trigger.EnterActions>
-                            <Trigger.ExitActions>
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="knobX" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.16">
-                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
-                                        <DoubleAnimation Storyboard.TargetName="on" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.16"/>
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </Trigger.ExitActions>
-                        </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.4"/>
                         </Trigger>
@@ -314,16 +337,19 @@
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
                     <StackPanel Orientation="Horizontal" Background="Transparent">
-                        <Border x:Name="box" Width="20" Height="20" CornerRadius="6" Background="{DynamicResource T.Input}" BorderBrush="{DynamicResource T.StrokeStrong}" BorderThickness="1" VerticalAlignment="Center">
+                        <Grid x:Name="boxGlass" Width="20" Height="20" VerticalAlignment="Center" d:Touch.Check="True">
+                            <Border x:Name="box" CornerRadius="6" Background="{DynamicResource T.Input}" BorderBrush="{DynamicResource T.StrokeStrong}" BorderThickness="1"/>
+                            <Border x:Name="gloss" CornerRadius="6" Background="{DynamicResource T.Sheen}" Margin="1" IsHitTestVisible="False"/>
                             <TextBlock x:Name="tick" Text="&#xE73E;" FontFamily="{StaticResource F.Icons}" FontSize="12" Foreground="{DynamicResource T.OnAccent}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
-                        </Border>
+                        </Grid>
                         <ContentPresenter Margin="10,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="box" Property="Background" Value="{DynamicResource T.Accent}"/>
                             <Setter TargetName="box" Property="BorderBrush" Value="{DynamicResource T.Accent}"/>
+                            <Setter TargetName="gloss" Property="Background" Value="{DynamicResource T.Gloss}"/>
                             <Setter TargetName="tick" Property="Visibility" Value="Visible"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -342,15 +368,19 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="bd" Background="Transparent" CornerRadius="{DynamicResource R.Small}" Margin="2">
+                    <Grid Margin="2">
+                        <Border x:Name="bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="{DynamicResource R.Small}"/>
+                        <Border x:Name="sheen" CornerRadius="{DynamicResource R.Small}" Background="{DynamicResource T.Sheen}" Margin="1" Visibility="Collapsed" IsHitTestVisible="False"/>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
-                    </Border>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="bd" Property="Background" Value="{DynamicResource T.Card}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="bd" Property="Background" Value="{DynamicResource T.AccentSoft}"/>
+                            <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource T.Rim}"/>
+                            <Setter TargetName="sheen" Property="Visibility" Value="Visible"/>
                             <Setter Property="Foreground" Value="{DynamicResource T.Text}"/>
                             <Setter Property="FontWeight" Value="SemiBold"/>
                         </Trigger>
@@ -430,53 +460,11 @@
                         <Ellipse x:Name="core" Width="7" Height="7" Fill="{DynamicResource T.Accent}" Opacity="0.9"/>
                         <Ellipse Width="11" Height="5" VerticalAlignment="Top" Margin="0,3,0,0" Fill="#B0FFFFFF" IsHitTestVisible="False"/>
                     </Grid>
+                    <!-- Hover, grab, stretch and the wobble back to round are springs in Touch.cs -->
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Trigger.EnterActions>
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="grow" Storyboard.TargetProperty="ScaleX" To="1.14" Duration="0:0:0.16"/>
-                                        <DoubleAnimation Storyboard.TargetName="grow" Storyboard.TargetProperty="ScaleY" To="1.14" Duration="0:0:0.16"/>
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </Trigger.EnterActions>
-                            <Trigger.ExitActions>
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="grow" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.22"/>
-                                        <DoubleAnimation Storyboard.TargetName="grow" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.22"/>
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </Trigger.ExitActions>
-                        </Trigger>
-                        <!-- Dragging: the bead stretches like a droplet and wobbles back to round on release -->
                         <Trigger Property="IsDragging" Value="True">
                             <Setter TargetName="core" Property="Width" Value="9"/>
                             <Setter TargetName="core" Property="Height" Value="9"/>
-                            <Trigger.EnterActions>
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="grow" Storyboard.TargetProperty="ScaleX" To="1.36" Duration="0:0:0.16">
-                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
-                                        <DoubleAnimation Storyboard.TargetName="grow" Storyboard.TargetProperty="ScaleY" To="0.86" Duration="0:0:0.16">
-                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </Trigger.EnterActions>
-                            <Trigger.ExitActions>
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="grow" Storyboard.TargetProperty="ScaleX" To="1.12" Duration="0:0:0.55">
-                                            <DoubleAnimation.EasingFunction><ElasticEase Oscillations="2" Springiness="5" EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
-                                        <DoubleAnimation Storyboard.TargetName="grow" Storyboard.TargetProperty="ScaleY" To="1.12" Duration="0:0:0.55">
-                                            <DoubleAnimation.EasingFunction><ElasticEase Oscillations="2" Springiness="5" EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </Trigger.ExitActions>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -492,7 +480,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Slider">
-                    <Grid Background="Transparent">
+                    <Grid Background="Transparent" d:Touch.Slider="True">
                         <Track x:Name="PART_Track">
                             <Track.DecreaseRepeatButton>
                                 <RepeatButton Style="{StaticResource SliderRepeat}" Background="{DynamicResource T.Accent}" Command="Slider.DecreaseLarge"/>
@@ -525,7 +513,9 @@
                 <ControlTemplate TargetType="ProgressBar">
                     <Grid>
                         <Border x:Name="PART_Track" CornerRadius="2" Background="{TemplateBinding Background}"/>
-                        <Border x:Name="PART_Indicator" CornerRadius="2" Background="{TemplateBinding Foreground}" HorizontalAlignment="Left"/>
+                        <Border x:Name="PART_Indicator" CornerRadius="2" Background="{TemplateBinding Foreground}" HorizontalAlignment="Left">
+                            <Border CornerRadius="2" Background="{DynamicResource T.Gloss}"/>
+                        </Border>
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -547,6 +537,38 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
+                    <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource R.Control}" SnapsToDevicePixels="True">
+                        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource T.StrokeStrong}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource T.Accent}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Secrets (the AI chat key): looks like a text box, shows dots -->
+    <Style TargetType="PasswordBox">
+        <Setter Property="Foreground" Value="{DynamicResource T.Text}"/>
+        <Setter Property="Background" Value="{DynamicResource T.Input}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource T.Stroke}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource T.Text}"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource T.Accent}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="10,7"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="PasswordBox">
                     <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource R.Control}" SnapsToDevicePixels="True">
                         <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
@@ -771,12 +793,14 @@
                         <ContentPresenter IsHitTestVisible="False" Margin="12,0,30,0" VerticalAlignment="Center" HorizontalAlignment="Left"
                                           Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"/>
                         <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade" VerticalOffset="4">
-                            <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="320" Margin="10"
-                                    Background="{DynamicResource T.Popup}" BorderBrush="{DynamicResource T.StrokeStrong}" BorderThickness="1" CornerRadius="10" Padding="5"
-                                    TextElement.Foreground="{DynamicResource T.Text}">
-                                <Border.Effect><DropShadowEffect BlurRadius="18" ShadowDepth="4" Direction="270" Opacity="0.3"/></Border.Effect>
-                                <ScrollViewer><ItemsPresenter/></ScrollViewer>
-                            </Border>
+                            <!-- Frosted glass over whatever is behind it (GlassSurface samples it), with the theme's lens -->
+                            <d:GlassSurface MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="320" Margin="10"
+                                            CornerRadius="10" SampleWallpaper="True" ShadowSize="18" TextElement.Foreground="{DynamicResource T.Text}">
+                                <Grid>
+                                    <Border CornerRadius="10" Background="{DynamicResource T.PopupFrost}" IsHitTestVisible="False"/>
+                                    <ScrollViewer Margin="5"><ItemsPresenter/></ScrollViewer>
+                                </Grid>
+                            </d:GlassSurface>
                         </Popup>
                     </Grid>
                 </ControlTemplate>
@@ -795,13 +819,16 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToolTip">
-                    <Border Background="{DynamicResource T.Popup}" BorderBrush="{DynamicResource T.StrokeStrong}" BorderThickness="1" CornerRadius="8" Padding="10,6">
-                        <ContentPresenter>
-                            <ContentPresenter.Resources>
-                                <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
-                            </ContentPresenter.Resources>
-                        </ContentPresenter>
-                    </Border>
+                    <d:GlassSurface CornerRadius="8" SampleWallpaper="True" CastShadow="False">
+                        <Grid>
+                            <Border CornerRadius="8" Background="{DynamicResource T.PopupFrost}" IsHitTestVisible="False"/>
+                            <ContentPresenter Margin="10,6">
+                                <ContentPresenter.Resources>
+                                    <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
+                                </ContentPresenter.Resources>
+                            </ContentPresenter>
+                        </Grid>
+                    </d:GlassSurface>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -815,10 +842,12 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContextMenu">
-                    <Border Margin="12" Background="{DynamicResource T.Popup}" BorderBrush="{DynamicResource T.StrokeStrong}" BorderThickness="1" CornerRadius="12" Padding="5" MinWidth="190">
-                        <Border.Effect><DropShadowEffect BlurRadius="20" ShadowDepth="5" Direction="270" Opacity="0.32"/></Border.Effect>
-                        <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
-                    </Border>
+                    <d:GlassSurface Margin="12" CornerRadius="12" MinWidth="190" SampleWallpaper="True" ShadowSize="20">
+                        <Grid>
+                            <Border CornerRadius="12" Background="{DynamicResource T.PopupFrost}" IsHitTestVisible="False"/>
+                            <StackPanel Margin="5" IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                        </Grid>
+                    </d:GlassSurface>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -854,10 +883,12 @@
                             </Grid>
                         </Border>
                         <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsSubmenuOpen}" Placement="Right" AllowsTransparency="True" Focusable="False" HorizontalOffset="-6">
-                            <Border Margin="12" Background="{DynamicResource T.Popup}" BorderBrush="{DynamicResource T.StrokeStrong}" BorderThickness="1" CornerRadius="12" Padding="5" MinWidth="170">
-                                <Border.Effect><DropShadowEffect BlurRadius="20" ShadowDepth="5" Direction="270" Opacity="0.32"/></Border.Effect>
-                                <StackPanel IsItemsHost="True"/>
-                            </Border>
+                            <d:GlassSurface Margin="12" CornerRadius="12" MinWidth="170" SampleWallpaper="True" ShadowSize="20">
+                                <Grid>
+                                    <Border CornerRadius="12" Background="{DynamicResource T.PopupFrost}" IsHitTestVisible="False"/>
+                                    <StackPanel Margin="5" IsItemsHost="True"/>
+                                </Grid>
+                            </d:GlassSurface>
                         </Popup>
                     </Grid>
                     <ControlTemplate.Triggers>

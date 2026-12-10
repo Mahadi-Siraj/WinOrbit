@@ -18,7 +18,9 @@ public sealed record PipeCard(string Title, string Text, string Icon, double Sec
 /// does not exist. Only programs running as the same Windows user can connect (<see cref="PipeOptions.CurrentUserOnly"/>);
 /// it is never reachable from the network. A message is one line of JSON — title, optional text, icon and seconds —
 /// shown as plain text with the sending program's name; it carries no links, commands or buttons. Each program gets a
-/// few cards in a short time, then is told it is busy.
+/// few cards in a short time, then is told it is busy. The same pipe carries coding-agent updates and live activities
+/// (<see cref="ActivityUpdate"/>): a program's own progress, value or countdown kept in the capsule, from a closed set of
+/// looks, icons and colours.
 /// </summary>
 public sealed class IslandPipe : IDisposable
 {
@@ -31,12 +33,18 @@ public sealed class IslandPipe : IDisposable
     private readonly RateGate _gate = new();
     // Coding agents report every tool step, so each session gets a bigger allowance than a card sender.
     private readonly RateGate _agentGate = new(burst: 12, every: 0.25, totalBurst: 40, totalEvery: 0.1);
+    // Live activities update often (a progress bar), so each one gets its own allowance: 8 at once, then 4 a second.
+    private readonly RateGate _activityGate = new(burst: 8, every: 0.25, totalBurst: 24, totalEvery: 0.1);
     private CancellationTokenSource? _cts;
 
     /// <summary>Whether cards from scripts and apps are accepted.</summary>
     public bool Cards { get; set; }
     /// <summary>Whether coding-agent status updates are accepted.</summary>
     public bool Agents { get; set; }
+    /// <summary>Whether live activities from scripts and apps are accepted.</summary>
+    public bool Activities { get; set; }
+    /// <summary>Applies a live-activity update on the UI thread and returns the answer for the sender ("ok", "busy: …").</summary>
+    public Func<string, ActivityUpdate, string>? ActivityHandler { get; set; }
 
     /// <summary>A card arrived and passed every check. Raised on the UI thread.</summary>
     public event Action<PipeCard>? Received;
@@ -68,7 +76,7 @@ public sealed class IslandPipe : IDisposable
             try
             {
                 // Small buffers rather than none: with none, writing the reply waits until the client reads it.
-                pipe = new NamedPipeServerStream(PipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly, MaxBytes + 1, 256);
+                pipe = new NamedPipeServerStream(PipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly | PipeOptions.FirstPipeInstance, MaxBytes + 1, 256);
                 await pipe.WaitForConnectionAsync(ct).ConfigureAwait(false);
                 failures = 0;
                 await Handle(pipe, ct).ConfigureAwait(false);
@@ -76,7 +84,8 @@ public sealed class IslandPipe : IDisposable
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
             catch (Exception ex)
             {
-                // Typically: another program already holds the name. Back off and try again rather than spin.
+                // Typically: another program already holds the name (FirstPipeInstance makes that fail here instead of
+                // letting clients talk to it unknowingly). Back off and try again rather than spin.
                 if (++failures <= 3) Log.Warn("Island pipe: " + ex.Message);
                 try { await Task.Delay(TimeSpan.FromSeconds(Math.Min(60, 2 * failures)), ct).ConfigureAwait(false); } catch (OperationCanceledException) { break; }
             }
@@ -103,6 +112,13 @@ public sealed class IslandPipe : IDisposable
                 else { _ = _ui.BeginInvoke(() => AgentReceived?.Invoke(ev)); reply = "ok"; }
             }
             else if (isAgent) reply = "error: " + agentError;
+            else if (ActivityUpdate.Parse(line, DateTime.UtcNow, out var isActivity, out var activityError) is { } update)
+            {
+                if (!Activities || ActivityHandler is not { } apply) reply = "error: live activities from scripts and apps are turned off in WinOrbit";
+                else if (!_activityGate.Allow(sender + "/" + update.Id, DateTime.UtcNow)) reply = "busy: too many updates, at most four a second";
+                else reply = await _ui.InvokeAsync(() => apply(sender, update)).Task.ConfigureAwait(false);
+            }
+            else if (isActivity) reply = "error: " + activityError;
             else if (!Cards) reply = "error: cards from scripts and apps are turned off in WinOrbit";
             else if (Parse(line, sender, out var error) is not { } card) reply = "error: " + error;
             else if (!_gate.Allow(sender, DateTime.UtcNow)) reply = "busy: too many cards, try again in a few seconds";

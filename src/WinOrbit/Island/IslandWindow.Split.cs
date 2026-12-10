@@ -4,6 +4,7 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using WinOrbit.Design;
+using WinOrbit.Services;
 
 namespace WinOrbit.Island;
 
@@ -44,15 +45,24 @@ public partial class IslandWindow
         {
             _satTimer.Stop();
             if (Satellite.IsMouseOver) { _satTimer.Interval = TimeSpan.FromSeconds(1); _satTimer.Start(); }   // being read
+            else if (_second is not null) { _alertInBubble = false; ShowSecond(); }   // the alert hands the bubble back
             else EndSatellite();
         };
         // Clicking the bubble opens the island, like clicking the capsule.
         Satellite.MouseLeftButtonDown += (_, e) => e.Handled = true;
-        Satellite.MouseLeftButtonUp += (_, e) => { e.Handled = true; EndSatellite(true); Expand(false); };
+        Satellite.MouseLeftButtonUp += (_, e) =>
+        {
+            e.Handled = true;
+            // The second activity's bubble opens the island on its own tab (the music, the timer).
+            var tab = !_alertInBubble ? SecondTab(_second, ActiveTabs()) : null;
+            EndSatellite(true);
+            Expand(false);
+            if (tab is not null) ShowTab(tab);
+        };
         Satellite.SizeChanged += (_, _) => LayoutSplit();
         Pill.SizeChanged += (_, _) => LayoutSplit();
         PillShift.Changed += (_, _) => LayoutSplit();
-        PillScale.Changed += (_, _) => { if (SatelliteShowing && Bridge.Visibility == Visibility.Visible) DrawNeck(); };
+        PillScale.Changed += (_, _) => { if (SatelliteShowing) LayoutSplit(); };
     }
 
     /// <summary>Match the capsule's edge, margin, shape and material.</summary>
@@ -74,6 +84,8 @@ public partial class IslandWindow
     /// </summary>
     private void ShowSatellite(string? glyph, string? cap, bool ledOn, string text, Color? color, double seconds)
     {
+        _alertInBubble = true;
+        SatActivity.Visibility = Visibility.Collapsed;
         AlignSatellite();
         SetAutoHidden(false);
         SatKey.Visibility = cap is null ? Visibility.Collapsed : Visibility.Visible;
@@ -135,6 +147,7 @@ public partial class IslandWindow
     /// <summary>The bubble flows back into the capsule, which wobbles as it takes the drop back.</summary>
     private void EndSatellite(bool immediate = false)
     {
+        _alertInBubble = false;
         if (!SatelliteShowing) return;
         _satTimer?.Stop();
         var inside = -AlongSize(Satellite.Width);
@@ -171,7 +184,10 @@ public partial class IslandWindow
         if (!SatelliteShowing) return;
         var along = AlongSize(Satellite.Width);
         var gap = SplitGap;
-        var (pillShift, satCentre, grown) = SplitPlacement(gap, along, SideEdge ? Pill.ActualHeight : Pill.ActualWidth);
+        var pillAlong = SideEdge ? Pill.ActualHeight : Pill.ActualWidth;
+        var (pillShift, satCentre, grown) = SplitPlacement(gap, along, pillAlong);
+        // The capsule bulges and squashes about its middle (taps, new activities); keep the gap from its visible end
+        satCentre += Overhang(SideEdge ? PillScale.ScaleY : PillScale.ScaleX, pillAlong);
         if (SideEdge) { PillSplit.X = 0; PillSplit.Y = pillShift; SatShift.X = PillShift.X; SatShift.Y = satCentre + PillShift.Y; }
         else { PillSplit.X = pillShift; PillSplit.Y = 0; SatShift.X = satCentre + PillShift.X; SatShift.Y = PillShift.Y; }
         var scale = 0.55 + 0.45 * grown;
@@ -193,6 +209,10 @@ public partial class IslandWindow
         var grown = along <= 0 ? 1 : Math.Clamp((gap + along) / along, 0, 1);
         return (shift, centre, grown);
     }
+
+    /// <summary>How far a capsule scaled about its middle reaches past (or falls short of) its laid-out end.</summary>
+    internal static double Overhang(double scale, double pillAlong) =>
+        double.IsFinite(scale) && double.IsFinite(pillAlong) ? (scale - 1) * pillAlong / 2 : 0;
 
     /// <summary>The bubble's width: a circle (icon only) when the words don't fit in <paramref name="room"/>.</summary>
     internal static double SatelliteWidth(double content, double height, double room)
@@ -277,5 +297,150 @@ public partial class IslandWindow
             await Task.Delay(900);
             if (PillBusy || SatelliteShowing) ShowSatellite(null, "A", true, "Caps Lock on", null, 2.6);
         });
+    }
+
+    // ------------------------------------------------------------------ two live activities
+    private string? _second;
+    private bool _alertInBubble;
+
+    /// <summary>
+    /// Which ongoing activities the capsule and the bubble show, most important first: a screen recording, a call, a
+    /// timer, a download, activities from scripts and apps (<paramref name="apps"/> of them), then music. The capsule takes
+    /// the first; the bubble the second (when two-activity mode is on).
+    /// </summary>
+    internal static (string? First, string? Second) Activities(bool rec, bool call, bool timer, bool download, int apps, bool media)
+    {
+        var list = new List<string>(7);
+        if (rec) list.Add("rec");
+        if (call) list.Add("call");
+        if (timer) list.Add("timer");
+        if (download) list.Add("download");
+        if (apps > 0) list.Add("app");
+        if (apps > 1) list.Add("app2");
+        if (media) list.Add("media");
+        return (list.Count > 0 ? list[0] : null, list.Count > 1 ? list[1] : null);
+    }
+
+    /// <summary>The island tab a second activity's bubble opens: its own, if you keep that tab.</summary>
+    internal static string? SecondTab(string? second, IReadOnlyCollection<string> tabs)
+    {
+        var tab = second switch { "media" => "media", "timer" => "focus", _ => null };
+        return tab is not null && tabs.Contains(tab) ? tab : null;
+    }
+
+    /// <summary>Called by RefreshCompact with the second activity (or none): show, update or put away its bubble.</summary>
+    private void SetSecond(string? second)
+    {
+        _second = S.TwoActivities && !_expanded && !_card && IsVisible ? second : null;
+        if (_second is null)
+        {
+            if (SatelliteShowing && !_alertInBubble) EndSatellite();
+            return;
+        }
+        if (_alertInBubble) return;   // an alert has the bubble; it hands it back when it ends
+        ShowSecond();
+    }
+
+    private string _secondShown = "";
+
+    private void ShowSecond()
+    {
+        if (_second is not { } id) return;
+        var timers = Hub.Timers;
+        var media = Hub.Media;
+        SatKey.Visibility = Visibility.Collapsed;
+        SatGlyph.Visibility = Visibility.Collapsed;
+        SatText.Visibility = Visibility.Collapsed;
+        SatActivity.Visibility = Visibility.Visible;
+        SatRing.Visibility = id is "timer" or "download" ? Visibility.Visible : Visibility.Collapsed;
+        SatRing.Ink = null;
+        string tip;
+        switch (id)
+        {
+            case "media":
+                if (media.Art is { } art) { SatArt.Background = new ImageBrush(art) { Stretch = Stretch.UniformToFill }; SatActGlyph.Visibility = Visibility.Collapsed; }
+                else { SatArt.SetResourceReference(Border.BackgroundProperty, "T.AccentSoft"); SatActGlyph.Text = Glyph.Music; SatActGlyph.Visibility = Visibility.Visible; }
+                SatArt.Margin = new Thickness(0);
+                tip = media.IsPlaying ? $"Playing · {media.DisplayTitle}" : $"Paused · {media.DisplayTitle}";
+                break;
+            case "timer":
+                SatArt.Background = null;
+                SatRing.Value = timers.Mode == TimerMode.Stopwatch ? 1 : 1 - timers.Progress;
+                SatActGlyph.Text = Glyph.Stopwatch;
+                SatActGlyph.Visibility = Visibility.Visible;
+                tip = $"{timers.ModeLabel} · {timers.Display}{(timers.Running ? "" : " (paused)")}";
+                break;
+            case "download":
+                SatArt.Background = null;
+                SatRing.Value = 0.66;
+                SatActGlyph.Text = Glyph.Download;
+                SatActGlyph.Visibility = Visibility.Visible;
+                tip = $"Downloading · {_downloads.Active?.Name}";
+                break;
+            case "app" or "app2":
+                tip = ShowSecondActivity(id);
+                break;
+            default:
+                SatArt.Background = null;
+                SatActGlyph.Text = "\uE720";
+                SatActGlyph.Visibility = Visibility.Visible;
+                tip = "Microphone in use";
+                break;
+        }
+        if (id is not ("app" or "app2")) SatActGlyph.SetResourceReference(TextBlock.ForegroundProperty, id == "call" ? "T.Text" : "T.Accent");
+        Satellite.ToolTip = tip;
+        System.Windows.Automation.AutomationProperties.SetName(Satellite, tip);
+
+        var h = CollapsedHeight;
+        AlignSatellite();
+        var changed = _secondShown != id;
+        _secondShown = id;
+        if (!SatelliteShowing || _satLeaving)
+        {
+            var fresh = !SatelliteShowing;
+            _satLeaving = false;
+            if (fresh)
+            {
+                Satellite.Width = h;
+                SplitGap = -AlongSize(h);
+                Satellite.Visibility = Visibility.Visible;
+                Springs.Stop(this, SplitGapProperty);
+            }
+            Springs.To(this, SplitGapProperty, GapAtRest, 0.46, 0.72);
+            Droplet(0.5);
+        }
+        else
+        {
+            if (Math.Abs(Satellite.Width - h) > 0.5) Springs.To(Satellite, WidthProperty, h, 0.4, 0.82);
+            if (changed) Pop(SatContent, 0.8);
+        }
+        _satTimer?.Stop();   // stays while the activity lasts
+        LayoutSplit();
+    }
+
+    private static DispatcherTimer? _twoDemo;
+
+    /// <summary>
+    /// Preview (Island settings › Preview › Two activities): runs a 3-minute countdown for eight seconds, so with music
+    /// playing you see the pair (the countdown in the capsule, the music in the bubble). An active timer is left alone;
+    /// afterwards the timer goes back to how it was.
+    /// </summary>
+    private void DemoTwo()
+    {
+        var t = Hub.Timers;
+        if (!Hub.Media.HasTrack) Peek(Glyph.Music, "Play some music, then try again", 2.4);
+        if (t.IsActive || _twoDemo is not null) return;
+        var (mode, total) = (t.Mode, t.Total);
+        t.SetCountdown(TimeSpan.FromMinutes(3));
+        t.Start();
+        _twoDemo = new DispatcherTimer(TimeSpan.FromSeconds(8), DispatcherPriority.Normal, (_, _) =>
+        {
+            _twoDemo!.Stop();
+            _twoDemo = null;
+            t.Stop(false);
+            t.Reset();
+            if (mode == TimerMode.Countdown) t.SetCountdown(total); else t.SetMode(mode);
+        }, Dispatcher);
+        _twoDemo.Start();
     }
 }

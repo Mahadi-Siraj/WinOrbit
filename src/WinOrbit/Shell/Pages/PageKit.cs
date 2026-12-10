@@ -359,10 +359,10 @@ public sealed class ColorField : Button
         var (h0, s0, l0) = ColorMath.ToHsl(_color);
         double h = h0, s = s0, l = l0;
         var popup = new Popup { PlacementTarget = this, Placement = PlacementMode.Bottom, StaysOpen = false, AllowsTransparency = true, PopupAnimation = PopupAnimation.Fade, VerticalOffset = 4 };
-        var card = new Border { Width = 292, Padding = new Thickness(16), CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1), Margin = new Thickness(12) };
-        card.SetResourceReference(Border.BackgroundProperty, "T.Popup");
-        card.SetResourceReference(Border.BorderBrushProperty, "T.StrokeStrong");
-        card.Effect = new DropShadowEffect { BlurRadius = 24, ShadowDepth = 6, Direction = 270, Opacity = 0.32 };
+        // Frosted glass like the menus (see the ContextMenu style): blurred backdrop, theme lens, a frost layer for the text.
+        var card = new GlassSurface { Width = 292, CornerRadius = new CornerRadius(14), Margin = new Thickness(12), SampleWallpaper = true, ShadowSize = 24 };
+        var frost = new Border { CornerRadius = new CornerRadius(14), IsHitTestVisible = false };
+        frost.SetResourceReference(Border.BackgroundProperty, "T.PopupFrost");
         System.Windows.Documents.TextElement.SetForeground(card, (Brush)FindResource("T.Text"));
         var stack = new StackPanel();
         var preview = new Border { Height = 46, CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 0, 0, 12) };
@@ -432,7 +432,7 @@ public sealed class ColorField : Button
             swatches.Children.Add(b);
         }
         stack.Children.Add(swatches);
-        card.Child = stack;
+        card.Content = new Grid { Children = { frost, new Border { Padding = new Thickness(16), Child = stack } } };
         popup.Child = card;
         Refresh();
         opening = false;

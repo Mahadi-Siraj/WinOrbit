@@ -31,6 +31,16 @@ public static class Hub
     public static LyricsService Lyrics { get; set; } = null!;
     public static PrivacyIndicator Privacy { get; set; } = null!;
     public static ClipboardHistory Clipboard { get; set; } = null!;
+    public static FileShelf Shelf { get; set; } = null!;
+    /// <summary>Claude Code usage, read from its own files; made the first time the Usage tab opens.</summary>
+    public static AiUsage? AiUsage { get; set; }
+    /// <summary>The island's AI chat conversation (made on first use; memory only).</summary>
+    public static AiChat AiChat => _aiChat ??= new();
+    private static AiChat? _aiChat;
+    /// <summary>CPU, GPU and RAM in a corner of the screen; its window is made the first time it shows.</summary>
+    public static Game.GameBar GameBar => _gameBar ??= new();
+    public static Game.GameBar? GameBarIfMade => _gameBar;
+    private static Game.GameBar? _gameBar;
     public static PowerEvents Power { get; set; } = null!;
     public static DeviceEvents Devices { get; set; } = null!;
     /// <summary>Opt-in: glass shows the windows behind it instead of the wallpaper.</summary>

@@ -121,6 +121,21 @@ public static class LauncherIndex
         var t = Hub.Timers;
         if (t.Running) yield return Act("timer-stop", $"Stop the {t.ModeLabel.ToLowerInvariant()} ({t.Display} left)", "Timer", "stop timer focus pause", Design.Glyph.Stopwatch, () => t.Stop());
         else yield return Act("focus", $"Start a {t.FocusMinutes}-minute focus", "Focus timer", "focus pomodoro timer start work", Design.Glyph.Stopwatch, () => { t.SetMode(Services.TimerMode.Focus); t.Start(); });
+        yield return Act("text", "Copy text from screen", string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyText) ? "Drag over any text on screen" : "Drag over any text on screen · " + Hub.Settings.General.HotkeyText,
+            "copy text screen ocr extract read recognise recognize grab", "", () => Capture.TextGrab.StartSoon());
+        var capture = string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyCapture) ? "" : " · " + Hub.Settings.General.HotkeyCapture;
+        if (Capture.ScreenCapture.Recording)
+            yield return Act("record-stop", $"Stop recording ({Capture.ScreenCapture.Clock(Capture.ScreenCapture.Elapsed)})", "Screen recording", "stop recording record screen video capture",
+                Design.Glyph.Cancel, () => Capture.ScreenCapture.StopRecording());
+        else
+        {
+            yield return Act("screenshot", "Take a screenshot", "An area, a window or the whole screen" + capture, "screenshot screen shot snip snipping capture picture print screen prtscn",
+                Design.Glyph.Photo, () => Capture.ScreenCapture.StartSoon("photo"));
+            yield return Act("record", "Record the screen", "An area or the whole screen, as an MP4 video" + capture, "record screen recording video capture film clip mp4",
+                Island.IslandWindow.RecordGlyph, () => Capture.ScreenCapture.StartSoon("video"));
+        }
+        yield return Act("now-playing", "Now playing", Hub.Media.HasTrack ? $"{Hub.Media.DisplayTitle} · full view with lyrics" : "Full music view with lyrics", "now playing music song lyrics player full view spotify karaoke",
+            Design.Glyph.Music, () => Island.MusicView.Preview());
         yield return Act("widgets", Hub.Settings.Layout.WidgetsVisible ? "Hide widgets" : "Show widgets", "WinOrbit", "widgets desktop toggle", Design.Glyph.Tiles, () => Hub.Widgets.ToggleAll());
         yield return Act("centre", "Centre the island", "Dynamic Island", "center centre island notch middle", Design.Glyph.More, () => Hub.Island.Centre());
         yield return Act("preview-charging", "Preview: charging animation", "Dynamic Island", "preview demo charging battery", Design.Glyph.Battery, () => Hub.Island.Demo("charging"));

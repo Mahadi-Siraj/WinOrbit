@@ -15,7 +15,7 @@ namespace WinOrbit.Island;
 /// and a ripple spreads from the exact point you clicked (bright when switching on, dark when switching off).
 /// The chevron (or right-click) opens the related settings page.
 /// </summary>
-public sealed class QuickTile : Grid
+public sealed class QuickTile : Grid, IQuickToggle
 {
     private static readonly CornerRadius Radius = new(18);
     private readonly Border _fill, _sheen, _bead;
@@ -75,7 +75,7 @@ public sealed class QuickTile : Grid
 
     public QuickTile()
     {
-        Height = 68;
+        MinHeight = 60;
         Margin = new Thickness(3);
         Focusable = true;
         Cursor = Cursors.Hand;
@@ -204,6 +204,7 @@ public sealed class QuickTile : Grid
         if (!_available) { Secondary?.Invoke(); return; }
         var wasOn = _on;
         Toggled?.Invoke();
+        if (_on != wasOn) Hop(_on);
         // Bright ripple when something switches on, a soft dark one when it switches off.
         Ripple(at, _on && !wasOn ? Color.FromArgb(0x90, 0xFF, 0xFF, 0xFF) : !_on && wasOn ? Color.FromArgb(0x50, 0, 0, 0) : Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF));
     }
@@ -232,16 +233,39 @@ public sealed class QuickTile : Grid
         dot.BeginAnimation(OpacityProperty, fade);
     }
 
+    /// <summary>
+    /// Pressed: the tile sinks a few pixels (the same depth whatever its size) on a stiff spring, and the pointer
+    /// light brightens where the finger is, like glass taking the pressure.
+    /// </summary>
     private void Press()
     {
-        Motion.To(_scale, ScaleTransform.ScaleXProperty, 0.93, 110);
-        Motion.To(_scale, ScaleTransform.ScaleYProperty, 0.93, 110);
+        var to = Physics.PressScale(Math.Max(ActualWidth, ActualHeight), 3.5);
+        Springs.To(_scale, ScaleTransform.ScaleXProperty, to, 0.16, 1);
+        Springs.To(_scale, ScaleTransform.ScaleYProperty, to, 0.16, 1);
+        Springs.To(_light, OpacityProperty, 1, 0.12, 1);
+        _lightBrush.RadiusX = 0.55; _lightBrush.RadiusY = 0.8;
     }
 
+    /// <summary>Let go: it springs back past its size and settles, a bigger bounce in the Lively island feel.</summary>
     private void Release()
     {
-        Motion.To(_scale, ScaleTransform.ScaleXProperty, 1, 420, Motion.Spring);
-        Motion.To(_scale, ScaleTransform.ScaleYProperty, 1, 420, Motion.Spring);
+        var damping = IslandFeel.For(Hub.Settings.Island.Feel).TapDamping;
+        Springs.To(_scale, ScaleTransform.ScaleXProperty, 1, 0.36, damping);
+        Springs.To(_scale, ScaleTransform.ScaleYProperty, 1, 0.36, damping);
+        _lightBrush.RadiusX = 0.75; _lightBrush.RadiusY = 1.1;
+        if (!IsMouseOver) Motion.To(_light, OpacityProperty, 0, 260);
+    }
+
+    /// <summary>Switched: the icon bead hops (a little higher when switching on), so the change is felt, not only seen.</summary>
+    private void Hop(bool on)
+    {
+        if (_bead.RenderTransform is not ScaleTransform s)
+        {
+            _bead.RenderTransformOrigin = new Point(0.5, 0.5);
+            _bead.RenderTransform = s = new ScaleTransform(1, 1);
+        }
+        Springs.Kick(s, ScaleTransform.ScaleXProperty, on ? 1.6 : 0.9, 1, 0.32, 0.5);
+        Springs.Kick(s, ScaleTransform.ScaleYProperty, on ? 1.6 : 0.9, 1, 0.32, 0.5);
     }
 
     private static T Frozen<T>(T f) where T : Freezable { f.Freeze(); return f; }

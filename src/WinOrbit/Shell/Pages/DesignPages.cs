@@ -334,7 +334,8 @@ public sealed class AppearancePage : PageBase
 
     protected override void Build()
     {
-        Children.Add(Kit.Section("Themes", "Built-in themes are tuned for both dark and light. Editing one makes your own copy, so the originals are always available.", ThemeGallery()));
+        Children.Add(Kit.Section("Themes", "Built-in themes are tuned for both dark and light. Editing one makes your own copy, so the originals are always available.", ThemeGallery(palettes: false)));
+        Children.Add(Kit.Section("Colour palettes", "The palettes people know from their code editor and terminal, with their own background, text and accent. Most switch to their light flavour with Windows.", ThemeGallery(palettes: true)));
 
         var t = Hub.Theme.Current;
         var modes = new[] { ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Light, ThemeMode.Scheduled };
@@ -387,7 +388,7 @@ public sealed class AppearancePage : PageBase
             {
                 Hub.Settings.General.ReducedMotion = v; Hub.Store.Save(); Hub.Theme.Apply();
             }, false),
-            Kit.Adv(Kit.SliderRow("Animation intensity", "How lively transitions feel. 0 turns animations off.", 0, 1.5, t.Animation, v => Hub.Theme.Edit(x => x.Animation = v), v => v < 0.05 ? "Off" : $"{v * 100:0}%"))));
+            Kit.Adv(Kit.SliderRow("Animation intensity", "How lively transitions feel: higher is quicker with a bit more bounce, lower is slower and softer. 0 turns animations off.", 0, 1.5, t.Animation, v => Hub.Theme.Edit(x => x.Animation = v), v => v < 0.05 ? "Off" : $"{v * 100:0}%"))));
 
         var materials = new[] { "acrylic", "mica", "glass" };
         var lens = HasLiquidLook(t);
@@ -450,15 +451,15 @@ public sealed class AppearancePage : PageBase
         return tb;
     }
 
-    private WrapPanel ThemeGallery()
+    private WrapPanel ThemeGallery(bool palettes)
     {
         var wrap = Kit.Gallery();
-        foreach (var theme in Hub.Theme.Offered)
+        foreach (var theme in Hub.Theme.Offered.Where(t => (t.BuiltIn && Presets.Palettes.Contains(t.Id)) == palettes))
         {
             var active = theme.Id == Hub.Theme.Current.Id;
             var card = new Border { Width = 214, Margin = new Thickness(6), CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(active ? 2 : 1), Cursor = Cursors.Hand, Padding = new Thickness(0) };
-            card.SetResourceReference(Border.BorderBrushProperty, active ? "T.Accent" : "T.Stroke");
-            card.SetResourceReference(Border.BackgroundProperty, "T.Card");
+            card.SetResourceReference(Border.BorderBrushProperty, active ? "T.Accent" : "T.Rim");
+            card.SetResourceReference(Border.BackgroundProperty, "T.CardGlass");
             var sp = new StackPanel();
             sp.Children.Add(Swatch(theme));
             var text = new StackPanel { Margin = new Thickness(14, 10, 14, 12) };
@@ -472,7 +473,7 @@ public sealed class AppearancePage : PageBase
             card.Child = sp;
             card.MouseLeftButtonUp += (_, _) => { Hub.Theme.Use(theme.Id); Rebuild(); };
             card.MouseEnter += (_, _) => card.SetResourceReference(Border.BackgroundProperty, "T.CardHover");
-            card.MouseLeave += (_, _) => card.SetResourceReference(Border.BackgroundProperty, "T.Card");
+            card.MouseLeave += (_, _) => card.SetResourceReference(Border.BackgroundProperty, "T.CardGlass");
             System.Windows.Automation.AutomationProperties.SetName(card, "Theme " + theme.Name);
             wrap.Children.Add(card);
         }
@@ -517,7 +518,8 @@ public sealed class AppearancePage : PageBase
         body.Children.Add(new Border { Background = new SolidColorBrush(ColorMath.Parse(p.Tint).Alpha(look.Tint)) });
         var accent = t.AccentFromWallpaper ? ColorMath.ForMode(Hub.Wallpaper.Palette.Accent, dark) : ColorMath.Parse(dark ? t.AccentDark : t.AccentLight);
         var inner = new StackPanel { Margin = new Thickness(10, 9, 10, 0) };
-        inner.Children.Add(new Border { Height = 5, Width = 54, CornerRadius = new CornerRadius(3), Background = new SolidColorBrush((dark ? Colors.White : Colors.Black).Alpha(0.7)), HorizontalAlignment = HorizontalAlignment.Left });
+        var line = ThemeEngine.TextColour(dark ? t.TextDark : t.TextLight, dark, ColorMath.Parse(p.Tint), out var own);
+        inner.Children.Add(new Border { Height = 5, Width = 54, CornerRadius = new CornerRadius(3), Background = new SolidColorBrush(own ? line : (dark ? Colors.White : Colors.Black).Alpha(0.7)), HorizontalAlignment = HorizontalAlignment.Left });
         inner.Children.Add(new Border { Height = 5, Width = 76, CornerRadius = new CornerRadius(3), Background = new SolidColorBrush(accent), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) });
         body.Children.Add(inner);
         chip.Child = body;

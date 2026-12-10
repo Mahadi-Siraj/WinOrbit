@@ -1,0 +1,68 @@
+namespace WinOrbit.Design;
+
+/// <summary>
+/// The maths behind how things feel under the pointer: rubber-band edges, squash and stretch, press depth and
+/// where a flicked switch lands. Pure functions, so every one is unit-tested; <see cref="Touch"/> and the island
+/// apply them to real controls, and <see cref="Springs"/> does the moving.
+/// </summary>
+internal static class Physics
+{
+    /// <summary>
+    /// Rubber-band resistance: how far something follows when pulled <paramref name="overshoot"/> past its end.
+    /// It follows almost one-to-one at first, then harder and harder, and can never pass <paramref name="limit"/>
+    /// (the same curve scroll views use when you pull past their edge). The sign follows the pull.
+    /// </summary>
+    internal static double RubberBand(double overshoot, double limit, double stiffness = 0.55)
+    {
+        if (limit <= 0 || overshoot == 0 || double.IsNaN(overshoot)) return 0;
+        var a = Math.Abs(overshoot);
+        return Math.Sign(overshoot) * (1 - 1 / (a * stiffness / limit + 1)) * limit;
+    }
+
+    /// <summary>
+    /// A value that moves freely between <paramref name="min"/> and <paramref name="max"/> and stretches past
+    /// either end with rubber-band resistance (at most <paramref name="limit"/> beyond it).
+    /// </summary>
+    internal static double Resist(double value, double min, double max, double limit)
+    {
+        if (value < min) return min + RubberBand(value - min, limit);
+        if (value > max) return max + RubberBand(value - max, limit);
+        return value;
+    }
+
+    /// <summary>
+    /// Squash and stretch from speed (pixels per second): a fast-moving droplet gets longer along its path and
+    /// a little thinner across it, keeping roughly the same area. Capped at <paramref name="max"/> stretch.
+    /// </summary>
+    internal static (double Along, double Across) Stretch(double speed, double max = 0.28)
+    {
+        if (double.IsNaN(speed)) return (1, 1);
+        var s = Math.Min(max, Math.Abs(speed) / 4000.0);
+        return (1 + s, 1 / (1 + s * 0.6));
+    }
+
+    /// <summary>
+    /// How far a control shrinks when pressed: its edges sink by about <paramref name="depth"/> pixels whatever
+    /// its size, so a big tile barely moves and a small button visibly dips (kept between 0.86 and 0.975).
+    /// </summary>
+    internal static double PressScale(double size, double depth = 4)
+        => Math.Clamp(1 - 2 * depth / Math.Max(size, 1), 0.86, 0.975);
+
+    /// <summary>
+    /// Where a dragged switch knob lands when let go: a clear flick decides by its direction, otherwise it goes
+    /// to whichever side its centre is nearer. <paramref name="fraction"/> is 0 (off) to 1 (on); velocity is px/s.
+    /// </summary>
+    internal static bool SwitchLands(double fraction, double velocity)
+        => Math.Abs(velocity) >= 260 ? velocity > 0 : fraction >= 0.5;
+
+    /// <summary>
+    /// Pointer speed from two samples, smoothed so one jittery mouse report can't fling something across the
+    /// screen: the newest sample counts for <paramref name="weight"/>, the running speed for the rest.
+    /// </summary>
+    internal static double Velocity(double previous, double distance, double seconds, double weight = 0.6)
+    {
+        if (seconds <= 0.0005) return previous;
+        var now = distance / Math.Min(seconds, 0.1);
+        return previous * (1 - weight) + now * weight;
+    }
+}

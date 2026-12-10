@@ -242,6 +242,7 @@ public class DesktopSetTests
     }
 }
 
+[Collection(DataFolderTests.Name)]
 public class SimpleSettingsAndLiquidToggleTests
 {
     [Fact]

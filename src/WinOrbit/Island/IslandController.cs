@@ -106,6 +106,11 @@ public sealed class IslandController
     public IslandPipe Pipe { get; }
     /// <summary>Coding-agent sessions reported through the pipe (in memory only).</summary>
     public AgentBoard Agents { get; } = new();
+    /// <summary>Live activities scripts and apps run through the pipe (in memory only).</summary>
+    public ActivityBoard Activities { get; } = new();
+    private DispatcherTimer? _activityPrune;
+    /// <summary>Windows notifications (opt-in), read through Windows' notification listener.</summary>
+    public WinNotifications Notes { get; }
     public IReadOnlyList<IslandWindow> Windows => _windows;
 
     public IslandController(Dispatcher ui)
@@ -115,11 +120,24 @@ public sealed class IslandController
         Rain = new RainAlerts(ui);
         Language = new KeyboardLanguage(ui);
         Pipe = new IslandPipe(ui);
+        Notes = new WinNotifications(ui);
+        Notes.Arrived += n => { foreach (var w in _windows) w.NotificationArrived(n); };
+        Notes.Changed += () => { foreach (var w in _windows) w.OnNotificationsChanged(); };
         Pipe.Received += ShowAppCard;
         Pipe.AgentReceived += e => { if (Hub.Settings.Island.CodingAgents) Agents.Apply(e); };
         Agents.NeedsYou += s => { foreach (var w in _windows) w.AgentNeedsYou(s); };
         Agents.Finished += s => { foreach (var w in _windows) w.AgentFinished(s); };
         Agents.Changed += () => { foreach (var w in _windows) w.OnAgentsChanged(); };
+        Pipe.ActivityHandler = (sender, u) => Hub.Settings.Island.AppActivities ? Activities.Apply(sender, u, DateTime.UtcNow) : "error: live activities from scripts and apps are turned off in WinOrbit";
+        Activities.Changed += () =>
+        {
+            // One check a minute for activities nobody updates any more, only while there are some.
+            _activityPrune ??= new DispatcherTimer(TimeSpan.FromMinutes(1), DispatcherPriority.Background, (_, _) => Activities.Prune(DateTime.UtcNow), ui);
+            if (Activities.Items.Count > 0) _activityPrune.Start(); else _activityPrune.Stop();
+            foreach (var w in _windows) w.OnActivitiesChanged();
+        };
+        Activities.Finished += a => { foreach (var w in _windows) w.ActivityFinished(a); };
+        Activities.NeedsYou += a => { foreach (var w in _windows) w.ActivityNeedsYou(a); };
         Hub.Shell.DisplayChanged += () => ui.BeginInvoke(DispatcherPriority.Background, Apply);
     }
 
@@ -130,10 +148,13 @@ public sealed class IslandController
         Screenshots.SetEnabled(s.Enabled && s.ScreenshotCards);
         Rain.SetEnabled(s.Enabled && s.RainAlerts);
         Language.SetEnabled(s.Enabled && s.LanguageAlerts);
+        Notes.SetEnabled(s.Enabled && s.Notifications);
         Pipe.Cards = s.AppCards;
         Pipe.Agents = s.CodingAgents;
-        Pipe.SetEnabled(s.Enabled && (s.AppCards || s.CodingAgents));
+        Pipe.Activities = s.AppActivities;
+        Pipe.SetEnabled(s.Enabled && (s.AppCards || s.CodingAgents || s.AppActivities));
         if (!s.CodingAgents || !s.Enabled) Agents.Clear();   // turning it off forgets every session at once
+        if (!s.AppActivities || !s.Enabled) { if (Activities.Items.Any(a => a.Sender != PreviewSender)) Activities.Clear(); }
         Hub.Devices?.Apply();
         var targets = !s.Enabled ? new List<string>()
             : s.Monitor == "all" ? Monitors.All().Select(m => m.Device).ToList()
@@ -163,8 +184,54 @@ public sealed class IslandController
     public void Peek(string glyph, string text) { foreach (var w in _windows) w.Peek(glyph, text); }
     /// <summary>One of WinOrbit's own cards (an update is out, say); clicking it runs <paramref name="onClick"/>.</summary>
     public void Card(string glyph, string title, string subtitle, Color color, double seconds, Action onClick) { foreach (var w in _windows) w.ShowCard(glyph, title, subtitle, color, seconds, onClick: onClick); }
+    /// <summary>A screenshot or recording WinOrbit made: its card on every island. False when no island is showing.</summary>
+    public bool Captured(string? path, ImageSource? thumb, bool video, string detail)
+    {
+        foreach (var w in _windows) w.ShowCaptured(path, thumb, video, detail);
+        return _windows.Count > 0;
+    }
+    /// <summary>Where the island on <paramref name="device"/> is (screen pixels), or null when that display has none showing.</summary>
+    public Point? CapsuleOn(string device) => _windows.FirstOrDefault(w => w.Device == device)?.CapsuleCentre();
+    /// <summary>Some island is on screen, so it can show a recording's stop button.</summary>
+    public bool Showing => _windows.Any(w => w.IsVisible);
     public void Centre() { foreach (var w in _windows) w.Centre(); }
-    public void Demo(string what) { foreach (var w in _windows) w.Demo(what); }
+    public void Demo(string what)
+    {
+        if (what == "activity") { DemoActivity(); return; }
+        foreach (var w in _windows) w.Demo(what);
+    }
+
+    /// <summary>The sender name of the Preview's pretend activity (shown even while the switch is off).</summary>
+    internal const string PreviewSender = "Preview";
+    private DispatcherTimer? _activityDemo;
+
+    /// <summary>
+    /// Preview: a pretend "Backup" fills its ring over seven seconds, then finishes with a card, exactly as a script
+    /// sending updates would. Real activities are left alone.
+    /// </summary>
+    private void DemoActivity()
+    {
+        if (_activityDemo is not null) return;
+        var start = DateTime.UtcNow;
+        ActivityUpdate Step(double p) => new("backup", ActivityState.Running, "Backup", "Photos to the NAS", "cloud", "teal", ActivityLook.Progress, p, "", default);
+        Activities.Apply(PreviewSender, Step(0), start);
+        _activityDemo = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Normal, (_, _) =>
+        {
+            var now = DateTime.UtcNow;
+            var t = (now - start).TotalSeconds / 7;
+            if (t < 1) { Activities.Apply(PreviewSender, Step(t), now); return; }
+            _activityDemo!.Stop();
+            _activityDemo = null;
+            Activities.Apply(PreviewSender, new ActivityUpdate("backup", ActivityState.Done, "Backup finished", "740 photos", null, null, null, 0, "", default), now);
+        }, Dispatcher.CurrentDispatcher);
+        _activityDemo.Start();
+    }
+    public void PreviewSize() { if (_windows.Count > 0) _windows[0].PreviewSize(); }
+
+    /// <summary>Whether another island (on another display) still shows the Usage tab, so its file watch must stay.</summary>
+    public bool AnyShowingUsage(IslandWindow except) => _windows.Any(w => w != except && w.ShowingUsage);
+    /// <summary>Files arrived on the shelf from outside the island (Explorer's Send to): confirm it on the capsule.</summary>
+    public void Shelved(int added) { foreach (var w in _windows) w.ShowShelved(added); }
     /// <summary>Events changed outside the island (an import): redraw the month marks and the open day.</summary>
     public void RefreshCalendar() { foreach (var w in _windows) w.RefreshCalendar(); }
     public void CloseAll() { Pipe.SetEnabled(false); foreach (var w in _windows.ToList()) w.Close(); _windows.Clear(); }

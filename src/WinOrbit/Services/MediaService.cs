@@ -12,7 +12,7 @@ namespace WinOrbit.Services;
 /// Now-playing information and transport control through the Windows media session API
 /// (the same source the Windows volume flyout uses). Purely event driven and entirely local.
 /// </summary>
-public sealed class MediaService
+public sealed class MediaService : IPlayer
 {
     public bool HasSession { get; private set; }
     public string Title { get; private set; } = "";
@@ -23,6 +23,16 @@ public sealed class MediaService
     public ImageSource? Art { get; private set; }
     public TimeSpan Duration { get; private set; }
     public bool Available { get; private set; }
+    /// <summary>Shuffle is on in the player; null when the player doesn't say.</summary>
+    public bool? Shuffle { get; private set; }
+    /// <summary>The player's repeat mode; null when the player doesn't say.</summary>
+    public MediaRepeat? Repeat { get; private set; }
+    /// <summary>The player lets other apps turn shuffle on and off.</summary>
+    public bool CanShuffle { get; private set; }
+    /// <summary>The player lets other apps change its repeat mode.</summary>
+    public bool CanRepeat { get; private set; }
+    /// <summary>The app you chose to follow (its app id), or null to follow whichever is playing.</summary>
+    public string? Pinned { get; private set; }
     /// <summary>Something is playing or paused with known details — what the UI should treat as "a track".</summary>
     public bool HasTrack => HasSession && (!string.IsNullOrWhiteSpace(Title) || IsPlaying);
     /// <summary>The title, or a sensible stand-in for players that publish none.</summary>
@@ -121,18 +131,62 @@ public sealed class MediaService
         catch { return false; }
     }
 
-    /// <summary>Follow the playing session: the current one if it plays, else any that plays, else stay or fall back to current.</summary>
+    /// <summary>Follow the app you chose; otherwise the playing session (Windows' current one if it plays), else stay, else current.</summary>
     private void Choose(bool forceRefresh)
     {
         GlobalSystemMediaTransportControlsSession? current = null;
         try { current = _manager?.GetCurrentSession(); } catch { }
-        var best = current is not null && SessionPlaying(current) ? current
-            : _all.FirstOrDefault(SessionPlaying)
-            ?? (_session is not null && _all.Any(s => s.SourceAppUserModelId == _session.SourceAppUserModelId) ? _all.First(s => s.SourceAppUserModelId == _session.SourceAppUserModelId) : null)
-            ?? current ?? _all.FirstOrDefault();
+        if (Pinned is not null && !_all.Any(s => s.SourceAppUserModelId == Pinned)) Pinned = null;   // that app closed
+        var list = _all.Select(s => (s.SourceAppUserModelId ?? "", SessionPlaying(s))).ToList();
+        var i = PickSession(list, current?.SourceAppUserModelId, _session?.SourceAppUserModelId, Pinned);
+        var best = i >= 0 ? _all[i] : current;
         var changed = !ReferenceEquals(best, _session) && best?.SourceAppUserModelId != _session?.SourceAppUserModelId;
         _session = best;
         _ = RefreshAsync(changed || forceRefresh);
+    }
+
+    /// <summary>
+    /// Which session to show: the one you pinned while it's open; else Windows' current session if it plays (a paused
+    /// browser tab can hold "current" while Media Player plays), else any that plays, else the one already shown,
+    /// else Windows' current one, else the first. -1 when there are none.
+    /// </summary>
+    internal static int PickSession(IReadOnlyList<(string Id, bool Playing)> sessions, string? currentId, string? shownId, string? pinnedId)
+    {
+        int Find(string? id) { if (id is null) return -1; for (var i = 0; i < sessions.Count; i++) if (sessions[i].Id == id) return i; return -1; }
+        if (Find(pinnedId) is >= 0 and var pinned) return pinned;
+        var cur = Find(currentId);
+        if (cur >= 0 && sessions[cur].Playing) return cur;
+        for (var i = 0; i < sessions.Count; i++) if (sessions[i].Playing) return i;
+        if (Find(shownId) is >= 0 and var shown) return shown;
+        if (cur >= 0) return cur;
+        return sessions.Count > 0 ? 0 : -1;
+    }
+
+    /// <summary>Follow this app (an id from <see cref="PlayersAsync"/>), or every app again with null.</summary>
+    public void Follow(string? appId)
+    {
+        Pinned = appId;
+        Choose(true);
+    }
+
+    /// <summary>Every app with a media session: name, what it's playing, whether it plays, and which one is shown.</summary>
+    public async Task<List<MediaPlayerInfo>> PlayersAsync()
+    {
+        var list = new List<MediaPlayerInfo>();
+        foreach (var s in _all.ToList())
+        {
+            var id = s.SourceAppUserModelId ?? "";
+            if (list.Any(p => p.Id == id)) continue;   // several tabs of one browser: one entry
+            string title = "", artist = "";
+            try
+            {
+                var props = await s.TryGetMediaPropertiesAsync();
+                title = props?.Title ?? ""; artist = props?.Artist ?? "";
+            }
+            catch { }
+            list.Add(new MediaPlayerInfo(id, FriendlySource(id), title, artist, SessionPlaying(s), _session is not null && id == _session.SourceAppUserModelId && !_usingWindow));
+        }
+        return list;
     }
 
     private bool IsCurrent(GlobalSystemMediaTransportControlsSession s) => _session is not null && s.SourceAppUserModelId == _session.SourceAppUserModelId;
@@ -153,6 +207,7 @@ public sealed class MediaService
                 _usingWindow = true;
                 var sameTrack = Title == wp.Title && Artist == wp.Artist && wasWindow;
                 Title = wp.Title; Artist = wp.Artist; Album = wp.Album; Source = wp.App; IsPlaying = wp.Playing;
+                Shuffle = null; Repeat = null; CanShuffle = CanRepeat = false;
                 // These players don't share artwork; take the embedded cover from the file being played (what Explorer shows).
                 if (!sameTrack || Art is null)
                 {
@@ -175,6 +230,7 @@ public sealed class MediaService
             {
                 _detailsVersion = NextDetailsVersion(_detailsVersion, true);
                 HasSession = false; IsPlaying = false; Title = Artist = Album = Source = ""; Art = null; _trackKey = "";
+                Shuffle = null; Repeat = null; CanShuffle = CanRepeat = false;
                 Changed?.Invoke();
                 return;
             }
@@ -182,6 +238,10 @@ public sealed class MediaService
             var info = session.GetPlaybackInfo();
             IsPlaying = info?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
             _rate = info?.PlaybackRate ?? 1;
+            Shuffle = info?.IsShuffleActive;
+            Repeat = info?.AutoRepeatMode is { } mode ? (MediaRepeat)(int)mode : null;
+            CanShuffle = info?.Controls?.IsShuffleEnabled == true;
+            CanRepeat = info?.Controls?.IsRepeatEnabled == true;
             var tl = session.GetTimelineProperties();
             if (tl is not null)
             {
@@ -342,10 +402,82 @@ public sealed class MediaService
         catch { Key(Native.VK_MEDIA_PREV_TRACK); }
     }
 
+    /// <summary>Turn the player's shuffle on or off. False when the player refused or doesn't allow it.</summary>
+    public async Task<bool> ToggleShuffleAsync()
+    {
+        var s = _session;
+        if (s is null || _usingWindow || !CanShuffle) return false;
+        try
+        {
+            var want = !(Shuffle ?? false);
+            if (!await s.TryChangeShuffleActiveAsync(want)) return false;
+            Shuffle = want;
+            Changed?.Invoke();
+            return true;
+        }
+        catch (Exception ex) { Log.Warn("Shuffle: " + ex.Message); return false; }
+    }
+
+    /// <summary>Repeat off → the whole list → this song → off.</summary>
+    public async Task<bool> CycleRepeatAsync()
+    {
+        var s = _session;
+        if (s is null || _usingWindow || !CanRepeat) return false;
+        try
+        {
+            var next = NextRepeat(Repeat);
+            if (!await s.TryChangeAutoRepeatModeAsync((Windows.Media.MediaPlaybackAutoRepeatMode)(int)next)) return false;
+            Repeat = next;
+            Changed?.Invoke();
+            return true;
+        }
+        catch (Exception ex) { Log.Warn("Repeat: " + ex.Message); return false; }
+    }
+
+    internal static MediaRepeat NextRepeat(MediaRepeat? now) => now switch
+    {
+        MediaRepeat.List => MediaRepeat.Track,
+        MediaRepeat.Track => MediaRepeat.Off,
+        _ => MediaRepeat.List,
+    };
+
     // Fallback when no media session exists: the standard hardware media keys.
     private static void Key(byte vk)
     {
         Native.keybd_event(vk, 0, 1, UIntPtr.Zero);
         Native.keybd_event(vk, 0, 3, UIntPtr.Zero);
     }
+}
+
+/// <summary>Same numbering as Windows' <c>MediaPlaybackAutoRepeatMode</c>.</summary>
+public enum MediaRepeat { Off = 0, Track = 1, List = 2 }
+
+/// <summary>An app that plays media: <paramref name="Id"/> is its app id, <paramref name="Name"/> a friendly name.</summary>
+public sealed record MediaPlayerInfo(string Id, string Name, string Title, string Artist, bool Playing, bool Shown);
+
+/// <summary>What the full music view needs from a player: the real one (<see cref="MediaService"/>) or a preview.</summary>
+public interface IPlayer
+{
+    bool HasTrack { get; }
+    string Title { get; }
+    string Artist { get; }
+    string Album { get; }
+    string Source { get; }
+    string DisplayTitle { get; }
+    bool IsPlaying { get; }
+    System.Windows.Media.ImageSource? Art { get; }
+    TimeSpan Duration { get; }
+    TimeSpan Position { get; }
+    bool CanSeek { get; }
+    bool CanShuffle { get; }
+    bool CanRepeat { get; }
+    bool? Shuffle { get; }
+    MediaRepeat? Repeat { get; }
+    event Action? Changed;
+    void PlayPause();
+    void Next();
+    void Previous();
+    Task<bool> SeekAsync(TimeSpan position);
+    Task<bool> ToggleShuffleAsync();
+    Task<bool> CycleRepeatAsync();
 }

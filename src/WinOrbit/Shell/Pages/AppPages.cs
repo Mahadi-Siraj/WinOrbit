@@ -83,8 +83,8 @@ public sealed class ProfilesPage : PageBase
     {
         var active = p.Id == Hub.Settings.ActiveProfileId;
         var card = new Border { Width = 252, Margin = new Thickness(6), CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(active ? 1.5 : 1), Padding = new Thickness(18, 16, 18, 12) };
-        card.SetResourceReference(Border.BackgroundProperty, "T.Card");
-        card.SetResourceReference(Border.BorderBrushProperty, active ? "T.Accent" : "T.Stroke");
+        card.SetResourceReference(Border.BackgroundProperty, "T.CardGlass");
+        card.SetResourceReference(Border.BorderBrushProperty, active ? "T.Accent" : "T.Rim");
         var sp = new StackPanel();
         var head = Ui.Grid("auto,*,auto");
         var badge = new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(12), Child = Ui.Icon(p.Glyph, 17, "T.Accent") };
@@ -168,6 +168,13 @@ public sealed class SettingsPage : PageBase
             Kit.ToggleRow("Keep running when the window is closed", "The island and widgets stay on your desktop; reopen from the tray icon.", G.CloseToTray, v => { G.CloseToTray = v; Hub.Store.Save(); }),
             Kit.ToggleRow("24-hour clock", null, G.Use24Hour, v => { G.Use24Hour = v; Hub.Store.Save(); Hub.Island.Apply(); Hub.Widgets.Apply(); foreach (var w in Hub.Widgets.Windows) w.Rebuild(); }),
             Kit.Adv(Kit.ToggleRow("Pause during fullscreen apps", "Stops widget updates and system sampling while a game or fullscreen video is in front.", G.PauseInFullscreen, v => { G.PauseInFullscreen = v; Hub.Store.Save(); })),
+            Kit.ToggleRow("Low memory mode", "Draws WinOrbit on the CPU instead of the graphics card: about 80 MB less memory on the test PC. The glass keeps its blur and colour but loses its curved edges and liquid lens, and animations use a little more CPU. Needs a restart.",
+                G.LowMemoryMode, v =>
+                {
+                    G.LowMemoryMode = v; Hub.Store.Save();
+                    if (Dialogs.Confirm("Restart WinOrbit?", v ? "Low memory mode starts with WinOrbit. Restart now to use it?" : "WinOrbit goes back to drawing on the graphics card after a restart. Restart now?", "Restart now", "Later"))
+                        ((App)Application.Current).Restart("settings");
+                }),
             Kit.Adv(Kit.ToggleRow("Software rendering for this window", "Only if this window ever appears blank. WinOrbit detects that automatically and switches for the session; this makes it permanent. Takes effect when the window is reopened.",
                 G.ForceSoftwareRendering, v => { G.ForceSoftwareRendering = v; Hub.Store.Save(); })),
             Kit.Adv(Kit.Row("Rainmeter page", "Automatic shows it only when Rainmeter is installed or running (with advanced settings on). Always show lists it in simple settings too.",
@@ -182,10 +189,29 @@ public sealed class SettingsPage : PageBase
         Children.Add(Kit.Section("Keyboard shortcuts", failures.Count > 0 ? $"Already used by another app: {string.Join(", ", failures)}. Choose a different combination." : "Global shortcuts. Use Ctrl, Alt, Shift or Win plus a key, for example Ctrl+Alt+Space.",
             HotkeyRow("Open the Dynamic Island", G.HotkeyIsland, v => G.HotkeyIsland = v, false),
             HotkeyRow("Search apps, settings and actions", G.HotkeyLauncher, v => G.HotkeyLauncher = v),
+            HotkeyRow("Copy text from screen", G.HotkeyText, v => G.HotkeyText = v),
+            HotkeyRow("Screenshot or record the screen", G.HotkeyCapture, v => G.HotkeyCapture = v),
+            HotkeyRow("Show or hide the game bar", G.HotkeyGameBar, v => G.HotkeyGameBar = v),
             Kit.Adv(Kit.Row("Web search in the launcher", "When nothing matches, the launcher offers a web search that opens in your own browser. WinOrbit itself sends nothing.",
                 Kit.Combo(new[] { "DuckDuckGo", "Google", "Bing" }, Math.Max(0, Array.IndexOf(new[] { "duckduckgo", "google", "bing" }, G.SearchEngine)), i => { G.SearchEngine = new[] { "duckduckgo", "google", "bing" }[i]; Hub.Store.Save(); }, 150))),
             Kit.Adv(HotkeyRow("Show or hide widgets", G.HotkeyWidgets, v => G.HotkeyWidgets = v)),
             Kit.Adv(HotkeyRow("Open WinOrbit", G.HotkeyMain, v => G.HotkeyMain = v))));
+
+        var C = Hub.Settings.Capture;
+        Children.Add(Kit.Section("Screenshots & screen recording",
+            (string.IsNullOrWhiteSpace(G.HotkeyCapture) ? "Search \"screenshot\" or \"record\" in the launcher" : $"Press {G.HotkeyCapture} (or search \"screenshot\" or \"record\" in the launcher)")
+            + " for the capture bar: Photo or Video, then an area, a window or the whole screen. Everything stays on this PC.",
+            Kit.ToggleRow("Keep screenshots", "Saves each screenshot in Pictures › Screenshots as well as copying it. Off: it's only copied.", C.SavePhotos, v => { C.SavePhotos = v; Hub.Store.Save(); }, false, Glyph.Photo),
+            Kit.ToggleRow("Record sound", "Records what your speakers play along with the video (never the microphone).", C.SystemSound, v => { C.SystemSound = v; Hub.Store.Save(); }, true, Glyph.Volume),
+            Kit.ToggleRow("Show the pointer in recordings", null, C.ShowPointer, v => { C.ShowPointer = v; Hub.Store.Save(); }),
+            Kit.ToggleRow("Count down before recording", "3, 2, 1 in the middle of the area, so you're ready when it starts.", C.Countdown, v => { C.Countdown = v; Hub.Store.Save(); }),
+            Kit.Adv(Kit.Row("Frame rate", "60 is smoothest; 30 makes files about half the size.",
+                Kit.Segmented(new[] { "60 fps", "30 fps" }, C.Fps == 30 ? 1 : 0, i => { C.Fps = i == 1 ? 30 : 60; Hub.Store.Save(); }, "Frame rate"))),
+            Kit.Row("Recordings", "Saved as MP4 in Videos › Screen Recordings.", Kit.Btn("Open folder", () =>
+            {
+                try { System.Diagnostics.Process.Start("explorer.exe", $"\"{Capture.ScreenCapture.VideosFolder()}\""); }
+                catch (Exception ex) { Log.Warn("Open recordings folder: " + ex.Message); }
+            }, Glyph.Folder))));
 
         // ---- privacy ----
         var weatherBody = new StackPanel { IsEnabled = P.NetworkAllowed, Opacity = P.NetworkAllowed ? 1 : 0.5 };
@@ -377,6 +403,8 @@ public sealed class AboutPage : PageBase
     public override string Subtitle => "What WinOrbit is doing, what it stores and what it costs — measured live.";
     private TextBlock? _ram, _cpu, _threads, _rm, _uptime;
     private System.Windows.Threading.DispatcherTimer? _timer;
+    /// <summary>Low memory mode is in effect now (the setting itself applies from the next start).</summary>
+    private static bool LowMemoryRunning => RenderOptions.ProcessRenderMode == System.Windows.Interop.RenderMode.SoftwareOnly;
     private TimeSpan _lastCpu;
     private DateTime _lastAt;
 
@@ -417,9 +445,10 @@ public sealed class AboutPage : PageBase
             Kit.Row("Rainmeter (separate process)", "Rainmeter's own usage; it is not part of WinOrbit.", _rm),
             Kit.Row("Start-up", "Time from launch until the island and widgets were on screen.", Ui.Text($"{App.StartupTime.TotalMilliseconds:0} ms", "Text.Body", 14, FontWeights.SemiBold)),
             Kit.Row("Running for", null, _uptime),
-            Kit.Row("Rendering", RenderGuard.FellBack ? "The graphics driver did not present this window, so WinOrbit switched it to software rendering for this session. Restarting the PC or updating the GPU driver usually restores hardware rendering."
+            Kit.Row("Rendering", LowMemoryRunning ? "Low memory mode: every WinOrbit window is drawn on the CPU (Settings › General)."
+                    : RenderGuard.FellBack ? "The graphics driver did not present this window, so WinOrbit switched it to software rendering for this session. Restarting the PC or updating the GPU driver usually restores hardware rendering."
                     : Hub.Settings.General.ForceSoftwareRendering ? "Software rendering is forced in Settings." : "GPU-accelerated (DirectX).",
-                Kit.Chip(RenderGuard.FellBack || Hub.Settings.General.ForceSoftwareRendering ? "Software" : "Hardware", RenderGuard.FellBack ? "T.Warn" : "T.Good")),
+                Kit.Chip(LowMemoryRunning ? "Low memory" : RenderGuard.FellBack || Hub.Settings.General.ForceSoftwareRendering ? "Software" : "Hardware", RenderGuard.FellBack && !LowMemoryRunning ? "T.Warn" : "T.Good")),
             Kit.Row("Sensors", $"GPU: {(Hub.Monitor.GpuAvailable ? Hub.Monitor.GpuSource : "not available until a monitor is shown")}{(Hub.Monitor.GpuTempAvailable ? " (with temperature)" : "")}. CPU temperature is not shown: Windows has no reliable, admin-free source for it.", Kit.Btn("Trim memory", App.TrimMemory))));
 
         var stores = new[]
@@ -503,7 +532,7 @@ public sealed class AboutPage : PageBase
             $"WinOrbit {typeof(App).Assembly.GetName().Version?.ToString(3)} ({AppPackage.Kind})",
             $"Windows {Environment.OSVersion.Version} · .NET {Environment.Version} · {Environment.ProcessorCount} logical CPUs",
             $"Displays: {string.Join("; ", m.Select(x => $"{x.Bounds.Width}x{x.Bounds.Height} @{x.Scale * 100:0}%{(x.Device == Monitors.Primary.Device ? " (primary)" : "")}"))}",
-            $"Rendering: {(RenderGuard.FellBack ? "software (driver fallback)" : Hub.Settings.General.ForceSoftwareRendering ? "software (forced)" : "hardware")} · GPU source: {Hub.Monitor.GpuSource}",
+            $"Rendering: {(LowMemoryRunning ? "software (low memory mode)" : RenderGuard.FellBack ? "software (driver fallback)" : Hub.Settings.General.ForceSoftwareRendering ? "software (forced)" : "hardware")} · GPU source: {Hub.Monitor.GpuSource}",
             $"Island: {(i.Enabled ? "on" : "off")} · edge {i.Edge} · {i.Shape} {i.Thickness} · size {i.Scale * 100:0}% · {i.Material} · monitor {i.Monitor} · auto-hide {(i.AutoHide ? "on" : "off")} · hide in fullscreen {(i.HideInFullscreen ? "on" : "off")} · reduced motion {(Motion.Intensity <= 0.01 ? "on" : "off")}",
             $"Live activities on: {string.Join(", ", on)}",
             $"Tabs: {string.Join(", ", i.Modules)}",

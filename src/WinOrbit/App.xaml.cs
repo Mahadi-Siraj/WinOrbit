@@ -23,6 +23,7 @@ public partial class App : Application
     internal const string MutexName = "WinOrbit.SingleInstance.v1";
     private const string ShowEventName = "WinOrbit.ShowMain.v1";
     private Mutex? _mutex;
+    private TimeSpan _restartWait;
     private EventWaitHandle? _showEvent;
     private MainWindow? _main;
     private ContextMenu? _trayMenu;
@@ -31,8 +32,7 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
-        base.OnStartup(e);
-        // English everywhere, on every thread, whatever language Windows uses (the week still starts on the region's first day).
+        base.OnStartup(e);        // English everywhere, on every thread, whatever language Windows uses (the week still starts on the region's first day).
         var english = Fmt.English(CultureInfo.CurrentCulture);
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = english;
 
@@ -55,11 +55,22 @@ public partial class App : Application
         }
 
         // ---- one instance only: a second launch just opens the existing window ----
+        // "Restart now": the new copy waits for the old one to close before taking the single-instance mutex.
+        if (ArgAfter(e.Args, "--after") is { } before && int.TryParse(before, out var oldPid))
+        {
+            var waited = Stopwatch.StartNew();
+            try { using var old = Process.GetProcessById(oldPid); old.WaitForExit(10000); } catch { }
+            _restartWait = waited.Elapsed;   // not part of start-up time
+        }
         _mutex = new Mutex(true, MutexName, out var first);
         var requestedPage = e.Args.Contains("--quit", StringComparer.OrdinalIgnoreCase) ? "quit"
             : ArgAfter(e.Args, "--demo") is { } demo ? "demo:" + demo   // "--demo call" plays an island preview (for testing)
             : ArgAfter(e.Args, "--profile") is { } profile ? "profile:" + profile   // "--profile night" switches profile (Stream Deck, Task Scheduler)
+            : e.Args.Contains("--copy-text", StringComparer.OrdinalIgnoreCase) ? "copy-text"   // Copy text from screen (mouse buttons, Stream Deck)
+            : e.Args.Contains("--capture", StringComparer.OrdinalIgnoreCase) ? "capture:" + (ArgAfter(e.Args, "--capture") ?? "")   // the capture bar, optionally "photo" or "video"
             : e.Args.Contains("--screenshot", StringComparer.OrdinalIgnoreCase) ? "screenshot:" + (ArgAfter(e.Args, "--screenshot") ?? "")   // optional folder
+            : FileShelf.CommandLine(e.Args) is { } shelve ? "shelf:" + string.Join("\n", shelve)   // Explorer's Send to › WinOrbit shelf
+            : e.Args.Contains("--memory-report", StringComparer.OrdinalIgnoreCase) ? "memory"   // writes a memory breakdown to the local log
             : PageArg(e.Args);
         if (first && requestedPage == "quit") { Shutdown(); return; }
         if (!first)
@@ -81,8 +92,12 @@ public partial class App : Application
                 try { if (File.Exists(ActivationFile)) { page = File.ReadAllText(ActivationFile).Trim(); File.Delete(ActivationFile); } } catch { }
                 if (page == "quit") { Dispatcher.BeginInvoke(Quit); continue; }
                 if (page?.StartsWith("profile:") == true) { var name = page[8..]; Dispatcher.BeginInvoke(() => { if (ProfileService.Find(Hub.Profiles.All, name) is { } p) Hub.Profiles.Apply(p); else Log.Warn($"No profile called '{name}'"); }); continue; }
+                if (page == "copy-text") { Dispatcher.BeginInvoke(() => Capture.TextGrab.Start()); continue; }
+                if (page?.StartsWith("capture:") == true) { var mode = CaptureMode(page[8..]); Dispatcher.BeginInvoke(() => Capture.ScreenCapture.Start(mode)); continue; }
                 if (page?.StartsWith("screenshot:") == true) { var dir = page[11..]; Dispatcher.BeginInvoke(() => TakeSnapshot(dir)); continue; }
-                if (page?.StartsWith("demo:") == true) { var what = page[5..]; Dispatcher.BeginInvoke(() => Hub.Island.Demo(what)); continue; }
+                if (page?.StartsWith("demo:") == true) { var what = page[5..]; Dispatcher.BeginInvoke(() => { if (what == "gamebar") Hub.GameBar.Toggle(); else Hub.Island.Demo(what); }); continue; }
+                if (page?.StartsWith("shelf:") == true) { var list = page[6..]; Dispatcher.BeginInvoke(() => Shelve(list)); continue; }
+                if (page == "memory") { Dispatcher.BeginInvoke(() => Log.Info(MemoryReport())); continue; }
                 Dispatcher.BeginInvoke(() => ShowMain(string.IsNullOrEmpty(page) ? null : page));
             }
         }) { IsBackground = true, Name = "WinOrbit activation" };
@@ -101,6 +116,8 @@ public partial class App : Application
         var store = new Store();
         store.Load();
         Hub.Store = store;
+        // Before any window exists: once WPF has set up the graphics card, drawing on the CPU saves nothing.
+        if (store.Settings.General.LowMemoryMode) { System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly; Log.Info("Low memory mode: drawing on the CPU"); }
         Log.Info($"WinOrbit {typeof(App).Assembly.GetName().Version} starting ({AppPackage.Kind})");
         if (!Paths.Portable && !AppPackage.Packaged) WindowsIntegration.Startup.MigrateLegacy();
 
@@ -111,13 +128,14 @@ public partial class App : Application
         Hub.Media = new MediaService(Dispatcher);
         Hub.Timers = new TimerService(store);
         Hub.Foreground = new ForegroundWatcher();
-        Hub.Net = new NetworkGate(() => Hub.Settings.Privacy);
+        Hub.Net = new NetworkGate(() => Hub.Settings.Privacy, () => Hub.Settings.Ai.Enabled);
         Hub.Weather = new WeatherService(Hub.Net, () => Hub.Settings.Privacy);
         Hub.Rainmeter = new RainmeterService(() => Hub.Settings.Rainmeter);
         Hub.Audio = new AudioWatcher(Dispatcher);
         Hub.Lyrics = new LyricsService(Hub.Net, () => Hub.Settings.Privacy);
         Hub.Privacy = new PrivacyIndicator(Dispatcher);
         Hub.Clipboard = new ClipboardHistory(store, () => Hub.Settings.Island);
+        Hub.Shelf = new FileShelf(store);
         Hub.Power = new PowerEvents();
         Hub.Devices = new DeviceEvents(Dispatcher, () => Hub.Settings.Island);
         Hub.LiveGlass = new LiveGlass(Dispatcher);
@@ -147,6 +165,7 @@ public partial class App : Application
         Hub.Power.Start();
         Hub.Power.TimeChanged += Hub.Widgets.RefreshTime;   // a new time zone shows at once, not after a restart
         Hub.Devices.Apply();
+        Hub.GameBar.Start();
 
         // First launch: seed a tasteful starter layout so the product is visibly alive.
         if (store.IsFirstRun) SeedFirstRun();
@@ -165,14 +184,29 @@ public partial class App : Application
         Hub.Shell.AddTray("WinOrbit");
         Hub.Shell.TrayLeftClick += () => ShowMain(null);
         Hub.Shell.TrayRightClick += ShowTrayMenu;
-        if (!fromStartup) ShowMain(page ?? (Hub.Store.IsFirstRun ? "home" : null));
+        if (page?.StartsWith("shelf:") == true) Shelve(page[6..]);
+        else if (page == "copy-text") Capture.TextGrab.StartSoon(600);
+        else if (page?.StartsWith("capture:") == true) Capture.ScreenCapture.StartSoon(CaptureMode(page[8..]), 600);
+        else if (!fromStartup) ShowMain(page ?? (Hub.Store.IsFirstRun ? "home" : null));
+        if (Hub.Settings.Island.ShelfSendTo) ShelfSendTo.Apply(true);   // keeps the Send to shortcut pointing at this exe
         // Measured from process creation, so it includes .NET runtime start-up, not just our own code.
-        using (var self = Process.GetCurrentProcess()) StartupTime = DateTime.Now - self.StartTime;
+        using (var self = Process.GetCurrentProcess()) StartupTime = DateTime.Now - self.StartTime - _restartWait;
         Log.Info($"Started in {StartupTime.TotalMilliseconds:0} ms");
         Updates.Apply();   // the opt-in update check: nothing at all unless it's on (the Store build asks the Store)
         _ = WindowsIntegration.Startup.RefreshAsync();   // the Store build reads its startup task's state from Windows
         // Trim the start-up working set once everything has settled.
         _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, async () => { await Task.Delay(4000); TrimMemory(); });
+        // A new wallpaper or look leaves screen-sized pictures behind: give that memory back once things settle.
+        var trimLater = new DispatcherTimer(DispatcherPriority.ApplicationIdle) { Interval = TimeSpan.FromSeconds(5) };
+        trimLater.Tick += (_, _) => { trimLater.Stop(); TrimMemory(); };
+        Hub.Wallpaper.Rebuilt += () => { trimLater.Stop(); trimLater.Start(); };
+    }
+
+    /// <summary>Files sent from Explorer's Send to menu (or "WinOrbit.exe --shelf …") go on the shelf, and the island says so.</summary>
+    private static void Shelve(string list)
+    {
+        var paths = list.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        Hub.Island.Shelved(Hub.Shelf.AddPaths(paths));
     }
 
     private static string ActivationFile => Path.Combine(Path.GetTempPath(), "WinOrbit.activate");
@@ -185,9 +219,29 @@ public partial class App : Application
         return i >= 0 && i + 1 < args.Length ? args[i + 1].ToLowerInvariant() : null;
     }
 
+    /// <summary>"--capture photo" / "video" / "text" opens the bar in that mode; anything else keeps the last one used.</summary>
+    internal static string? CaptureMode(string arg) => arg is "photo" or "video" or "text" ? arg : null;
+
+    /// <summary>One log line for "WinOrbit.exe --memory-report": the .NET heap against the whole process, to see where memory goes.</summary>
+    private static string MemoryReport()
+    {
+        var gc = GC.GetGCMemoryInfo(GCKind.Any);
+        using var self = Process.GetCurrentProcess();
+        static string Mb(long bytes) => $"{bytes / 1048576.0:0.0} MB";
+        var gens = string.Join(", ", gc.GenerationInfo.ToArray().Select((g, i) => $"{(i < 3 ? "gen" + i : i == 3 ? "LOH" : "POH")} {Mb(g.SizeAfterBytes)}"));
+        return $"Memory: private {Mb(self.PrivateMemorySize64)}, working set {Mb(self.WorkingSet64)}; .NET heap {Mb(gc.HeapSizeBytes)} " +
+               $"(committed {Mb(gc.TotalCommittedBytes)}, fragmented {Mb(gc.FragmentedBytes)}; {gens}); allocated so far {Mb(GC.GetTotalAllocatedBytes())}; " +
+               $"windows {Current.Windows.Count}, threads {self.Threads.Count}, handles {self.HandleCount}";
+    }
+
+    /// <summary>
+    /// Give memory back after a burst of work (start-up, a new wallpaper): one full collection that also compacts the
+    /// large-object heap, where the screen-sized pictures live, then trims the working set. A few milliseconds, rarely.
+    /// </summary>
     public static void TrimMemory()
     {
-        GC.Collect(2, GCCollectionMode.Optimized, false, true);
+        System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+        GC.Collect(2, GCCollectionMode.Forced, true, true);
         try { Interop.Native.SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, -1, -1); } catch { }
     }
 
@@ -237,6 +291,9 @@ public partial class App : Application
             else HotkeyFailures.Add(g.HotkeyLauncher);
         }
         Reg(g.HotkeyWidgets, () => Hub.Widgets.ToggleAll());
+        Reg(g.HotkeyText, Capture.TextGrab.Start);
+        Reg(g.HotkeyCapture, () => Capture.ScreenCapture.Start());
+        Reg(g.HotkeyGameBar, () => Hub.GameBar.Toggle());
         Reg(g.HotkeyMain, () => { if (_main is { IsVisible: true, IsActive: true }) _main.Hide(); else ShowMain(null); });
         if (HotkeyFailures.Count > 0) Log.Warn("Hotkeys already in use by another app: " + string.Join(", ", HotkeyFailures));
     }
@@ -301,6 +358,9 @@ public partial class App : Application
         foreach (var t in Hub.Theme.Offered) themes.Items.Add(Item(t.Name, () => Hub.Theme.Use(t.Id), t.Id == Hub.Settings.ActiveThemeId));
         m.Items.Add(themes);
         m.Items.Add(new Separator());
+        m.Items.Add(Item(string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyText) ? "Copy text from screen" : $"Copy text from screen   {Hub.Settings.General.HotkeyText}", () => Capture.TextGrab.StartSoon(350)));
+        if (Capture.ScreenCapture.Recording) m.Items.Add(Item($"Stop recording ({Capture.ScreenCapture.Clock(Capture.ScreenCapture.Elapsed)})", Capture.ScreenCapture.StopRecording));
+        else m.Items.Add(Item(string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyCapture) ? "Screenshot or record…" : $"Screenshot or record…   {Hub.Settings.General.HotkeyCapture}", () => Capture.ScreenCapture.StartSoon(null, 350)));
         m.Items.Add(Item("Screenshot with WinOrbit", TakeSnapshot));
         m.Items.Add(Item("Report a bug or idea…", () => ShowMain("about")));
         m.Items.Add(Item("Quit WinOrbit", Quit));
@@ -310,13 +370,30 @@ public partial class App : Application
         if (PresentationSource.FromVisual(m) is System.Windows.Interop.HwndSource src) Interop.Native.SetForegroundWindow(src.Handle);
     }
 
-    public void Quit()
+    /// <summary>Starts a fresh copy (which waits for this one to close), opened on <paramref name="page"/>, then quits.</summary>
+    public void Restart(string? page = null)
     {
+        try
+        {
+            var args = $"--after {Environment.ProcessId}" + (page is null ? " --startup" : $" --page {page}");
+            Process.Start(new ProcessStartInfo(Environment.ProcessPath!, args) { UseShellExecute = false });
+        }
+        catch (Exception ex) { Log.Error("Restart", ex); return; }
+        Log.Info("Restarting");
+        Quit();
+    }
+
+    public async void Quit()
+    {
+        // A recording is finished first, so quitting never leaves a broken video behind.
+        if (Capture.ScreenCapture.Recording)
+            try { await Task.WhenAny(Capture.ScreenCapture.StopAsync(), Task.Delay(TimeSpan.FromSeconds(25))); } catch { }
         try
         {
             Hub.Store.Flush();
             Hub.Island?.CloseAll();
             Hub.Widgets?.CloseAll();
+            Hub.GameBarIfMade?.Stop();
             Hub.Monitor?.Dispose();
             Hub.Foreground?.Dispose();
             Hub.Island?.Downloads.Dispose();

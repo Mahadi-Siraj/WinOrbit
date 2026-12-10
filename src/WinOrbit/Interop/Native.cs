@@ -213,6 +213,7 @@ public static partial class Native
     // ======================================================================================== constants
 
     public const int GWL_STYLE = -16, GWL_EXSTYLE = -20;
+    public const int WS_SYSMENU = 0x00080000;
     public const int WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000, WS_EX_TRANSPARENT = 0x20, WS_EX_LAYERED = 0x80000;
     public const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40, SWP_NOOWNERZORDER = 0x200, SWP_NOSENDCHANGING = 0x400;
     public static readonly IntPtr HWND_TOPMOST = new(-1), HWND_NOTOPMOST = new(-2), HWND_BOTTOM = new(1), HWND_TOP = IntPtr.Zero, HWND_BROADCAST = new(0xffff);
@@ -270,6 +271,11 @@ public static partial class Native
     public static readonly Guid IID_IGraphicsCaptureItem = new("79c3f95b-31f7-4ec2-a464-632ef5d30760");
     /// <summary>IGraphicsCaptureSession3 (Windows 11): IsBorderRequired, so a capture needs no yellow frame round the screen.</summary>
     public static readonly Guid IID_IGraphicsCaptureSession3 = new("f2cdd966-22ae-5ea1-9596-3a289344c3be");
+    public static readonly Guid IID_IDXGISurface = new("cafcb56c-6ac3-4889-bf47-9e23bbd260ec");
+    public static readonly Guid IID_IAudioClient = new("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2");
+    public static readonly Guid IID_IAudioCaptureClient = new("C8ADBD64-E71E-48a0-A4DE-185C395CD317");
+    /// <summary>IAudioClient::Initialize: shared mode, and loopback (record what an output device plays).</summary>
+    public const int AUDCLNT_SHAREMODE_SHARED = 0, AUDCLNT_STREAMFLAGS_LOOPBACK = 0x00020000, AUDCLNT_BUFFERFLAGS_SILENT = 0x2, CLSCTX_ALL = 23;
 
     public const uint GW_HWNDPREV = 3;
     public const uint GA_ROOTOWNER = 3;
@@ -383,6 +389,13 @@ public static partial class Native
     {
         var ex = GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64();
         SetWindowLongPtr(hwnd, GWL_EXSTYLE, new IntPtr(ex & ~(uint)flags));
+    }
+
+    /// <summary>Clears window style bits (GWL_STYLE); does nothing when they're already clear.</summary>
+    public static void RemoveStyle(IntPtr hwnd, int flags)
+    {
+        var style = GetWindowLongPtr(hwnd, GWL_STYLE).ToInt64();
+        if ((style & (uint)flags) != 0) SetWindowLongPtr(hwnd, GWL_STYLE, new IntPtr(style & ~(uint)flags));
     }
 
     // ======================================================================================== user32: monitors and display
@@ -524,6 +537,9 @@ public static partial class Native
 
     [LibraryImport(Dwmapi)] public static partial int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
     [LibraryImport(Dwmapi)] public static partial int DwmGetWindowAttribute(IntPtr hwnd, int attr, out int value, int size);
+    /// <summary>A window's rectangle as drawn (DWMWA_EXTENDED_FRAME_BOUNDS), without the invisible resize borders GetWindowRect counts.</summary>
+    [LibraryImport(Dwmapi, EntryPoint = "DwmGetWindowAttribute")] public static partial int DwmGetWindowRect(IntPtr hwnd, int attr, out RECT value, int size);
+    public const int DWMWA_EXTENDED_FRAME_BOUNDS = 9, DWMWA_CLOAKED = 14;
     [LibraryImport(Dwmapi)] public static partial int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref MARGINS margins);
 
     // ======================================================================================== shell32
@@ -627,6 +643,75 @@ public static partial class Native
     [LibraryImport(Advapi32)]
     public static partial int RegNotifyChangeKeyValue(SafeRegistryHandle key, [MarshalAs(UnmanagedType.Bool)] bool watchSubtree, uint filter, SafeWaitHandle evt, [MarshalAs(UnmanagedType.Bool)] bool asynchronous);
 
+    // Windows Credential Manager: where the AI chat's key is kept (per user, encrypted by Windows, never in settings.json).
+    // Strings are passed as pointers so the struct stays blittable.
+    [StructLayout(LayoutKind.Sequential)]
+    public struct CREDENTIAL
+    {
+        public uint Flags, Type;
+        public IntPtr TargetName, Comment;
+        public uint LastWrittenLow, LastWrittenHigh;
+        public uint CredentialBlobSize;
+        public IntPtr CredentialBlob;
+        public uint Persist, AttributeCount;
+        public IntPtr Attributes, TargetAlias, UserName;
+    }
+
+    private const uint CRED_TYPE_GENERIC = 1, CRED_PERSIST_LOCAL_MACHINE = 2;
+
+    [LibraryImport(Advapi32, EntryPoint = "CredWriteW", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CredWrite(ref CREDENTIAL credential, uint flags);
+    [LibraryImport(Advapi32, EntryPoint = "CredReadW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)] [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CredRead(string target, uint type, uint flags, out IntPtr credential);
+    [LibraryImport(Advapi32, EntryPoint = "CredDeleteW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)] [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CredDelete(string target, uint type, uint flags);
+    [LibraryImport(Advapi32)] private static partial void CredFree(IntPtr buffer);
+
+    /// <summary>Saves a secret for this Windows user on this PC (Control Panel › Credential Manager › Windows Credentials shows and removes it).</summary>
+    public static bool SaveSecret(string target, string userName, string secret)
+    {
+        var blob = Marshal.StringToHGlobalUni(secret);
+        var name = Marshal.StringToHGlobalUni(target);
+        var user = Marshal.StringToHGlobalUni(userName);
+        try
+        {
+            var c = new CREDENTIAL
+            {
+                Type = CRED_TYPE_GENERIC, TargetName = name, UserName = user, Persist = CRED_PERSIST_LOCAL_MACHINE,
+                CredentialBlob = blob, CredentialBlobSize = (uint)(secret.Length * 2),
+            };
+            return CredWrite(ref c, 0);
+        }
+        finally
+        {
+            for (var i = 0; i < secret.Length * 2; i++) Marshal.WriteByte(blob, i, 0);   // don't leave the key in freed memory
+            Marshal.FreeHGlobal(blob);
+            Marshal.FreeHGlobal(name);
+            Marshal.FreeHGlobal(user);
+        }
+    }
+
+    /// <summary>The secret saved under <paramref name="target"/>, or null.</summary>
+    public static string? ReadSecret(string target)
+    {
+        if (!CredRead(target, CRED_TYPE_GENERIC, 0, out var p) || p == IntPtr.Zero) return null;
+        try
+        {
+            var c = Marshal.PtrToStructure<CREDENTIAL>(p);
+            return c.CredentialBlob == IntPtr.Zero || c.CredentialBlobSize == 0 ? null : Marshal.PtrToStringUni(c.CredentialBlob, (int)c.CredentialBlobSize / 2);
+        }
+        finally { CredFree(p); }
+    }
+
+    public static bool HasSecret(string target)
+    {
+        if (!CredRead(target, CRED_TYPE_GENERIC, 0, out var p) || p == IntPtr.Zero) return false;
+        CredFree(p);
+        return true;
+    }
+
+    public static void DeleteSecret(string target) => CredDelete(target, CRED_TYPE_GENERIC, 0);
+
     // ======================================================================================== powrprof (power plans and sleep)
 
     [LibraryImport(Powrprof)] public static partial uint PowerGetEffectiveOverlayScheme(out Guid scheme);
@@ -650,6 +735,8 @@ public static partial class Native
     [LibraryImport("d3d11.dll")]
     public static partial int D3D11CreateDevice(IntPtr adapter, int driverType, IntPtr software, uint flags, IntPtr featureLevels, uint levels, uint sdkVersion, out IntPtr device, out int featureLevel, out IntPtr context);
     [LibraryImport("d3d11.dll")] public static partial int CreateDirect3D11DeviceFromDXGIDevice(IntPtr dxgiDevice, out IntPtr graphicsDevice);
+    /// <summary>Wraps a texture (as IDXGISurface) as a WinRT IDirect3DSurface, which a MediaStreamSample can carry to the encoder.</summary>
+    [LibraryImport("d3d11.dll")] public static partial int CreateDirect3D11SurfaceFromDXGISurface(IntPtr dxgiSurface, out IntPtr graphicsSurface);
     [LibraryImport(Combase, StringMarshalling = StringMarshalling.Utf16)] public static partial int WindowsCreateString(string source, int length, out IntPtr hstring);
     [LibraryImport(Combase)] public static partial int WindowsDeleteString(IntPtr hstring);
     [LibraryImport(Combase)] public static partial int RoGetActivationFactory(IntPtr classId, ref Guid iid, out IntPtr factory);
@@ -814,6 +901,34 @@ internal interface ISimpleAudioVolume
 internal interface IAudioMeterInformation
 {
     [PreserveSig] int GetPeakValue(out float peak);
+}
+
+/// <summary>An audio stream on a device. WinOrbit opens one only to record what the speakers play (loopback) during a screen recording.</summary>
+[ComImport, Guid("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IAudioClient
+{
+    [PreserveSig] int Initialize(int shareMode, int streamFlags, long bufferDuration, long periodicity, IntPtr format, IntPtr sessionGuid);
+    [PreserveSig] int GetBufferSize(out uint frames);
+    [PreserveSig] int GetStreamLatency(out long latency);
+    [PreserveSig] int GetCurrentPadding(out uint frames);
+    [PreserveSig] int IsFormatSupported(int shareMode, IntPtr format, out IntPtr closest);
+    /// <summary>The device's own format (a WAVEFORMATEX the caller frees with CoTaskMemFree).</summary>
+    [PreserveSig] int GetMixFormat(out IntPtr format);
+    [PreserveSig] int GetDevicePeriod(out long defaultPeriod, out long minimumPeriod);
+    [PreserveSig] int Start();
+    [PreserveSig] int Stop();
+    [PreserveSig] int Reset();
+    [PreserveSig] int SetEventHandle(IntPtr handle);
+    [PreserveSig] int GetService(ref Guid iid, [MarshalAs(UnmanagedType.IUnknown)] out object service);
+}
+
+[ComImport, Guid("C8ADBD64-E71E-48a0-A4DE-185C395CD317"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IAudioCaptureClient
+{
+    /// <summary><paramref name="qpcPosition"/> is when the first frame was recorded, in 100 ns units of the performance counter.</summary>
+    [PreserveSig] int GetBuffer(out IntPtr data, out uint frames, out uint flags, out ulong devicePosition, out ulong qpcPosition);
+    [PreserveSig] int ReleaseBuffer(uint frames);
+    [PreserveSig] int GetNextPacketSize(out uint frames);
 }
 
 [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

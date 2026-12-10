@@ -30,15 +30,16 @@ public static class Dialogs
             if (owner is not null) { Owner = owner; WindowStartupLocation = WindowStartupLocation.CenterOwner; }
             else { WindowStartupLocation = WindowStartupLocation.CenterScreen; Topmost = true; }
 
-            var card = new Border { Margin = new Thickness(30), Padding = new Thickness(26, 24, 26, 22), CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(1) };
-            card.SetResourceReference(Border.BackgroundProperty, "T.Popup");
-            card.SetResourceReference(Border.BorderBrushProperty, "T.StrokeStrong");
-            card.Effect = new DropShadowEffect { BlurRadius = 34, ShadowDepth = 10, Direction = 270, Opacity = 0.38 };
-            var stack = new StackPanel();
+            // Frosted glass with the theme's lens over what is behind (the wallpaper: like the settings window, a
+            // dialog must still show up in screenshots, so it never uses live glass).
+            var card = new GlassSurface { Margin = new Thickness(30), CornerRadius = new CornerRadius(18), SampleWallpaper = true, AllowLive = false, ShadowSize = 34 };
+            var frost = new Border { CornerRadius = new CornerRadius(18), IsHitTestVisible = false };
+            frost.SetResourceReference(Border.BackgroundProperty, "T.PopupFrost");
+            var stack = new StackPanel { Margin = new Thickness(26, 24, 26, 22) };
             stack.Children.Add(Ui.Text(title, "Text.Sub", 18).With(t => t.Margin = new Thickness(0, 0, 0, 10)));
             stack.Children.Add(Body);
             stack.Children.Add(Buttons);
-            card.Child = stack;
+            card.Content = new Grid { Children = { frost, stack } };
             Content = card;
             card.MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) { try { DragMove(); } catch { } } };
             PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { DialogResult = false; } };

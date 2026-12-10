@@ -135,5 +135,5 @@ Still open:
 
 Deliberately not planned:
 * **Desktop pets** — in the Dyno thread, most replies said it's the first thing they'd turn off. (The 2.0 Eyes glance is opt-in for that reason; Clock stays the default.)
-* **A built-in AI chatbot** — needs API keys or large local models. That's against "light", and it's a different product.
+* **An AI chatbot that's on by default or comes with its own account** — still not planned. What was built instead (asked for in the comments): an **opt-in AI tab** that uses a model on your own PC or a service with your own key, costs nothing while it's off, and stores the key in Windows Credential Manager.
 * **A built-in Rainmeter engine** — Rainmeter's skin format is large and its plugins are native code; WinOrbit manages a real Rainmeter install instead (read-only file access, documented bangs only).

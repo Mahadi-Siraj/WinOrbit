@@ -1,0 +1,312 @@
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json;
+using WinOrbit.Core;
+using WinOrbit.Interop;
+
+namespace WinOrbit.Services;
+
+/// <summary>A model service the AI chat can talk to.</summary>
+public sealed record AiProvider(string Id, string Name, string DefaultBase, string DefaultModel, bool NeedsKey, bool Anthropic, string KeyHint);
+
+/// <summary>One message in the chat. The assistant's text grows while it streams.</summary>
+public sealed class AiTurn
+{
+    public required bool FromUser { get; init; }
+    public string Text { get; set; } = "";
+    /// <summary>Why the answer stopped short, in plain words (or empty).</summary>
+    public string Note { get; set; } = "";
+    public bool Failed { get; set; }
+}
+
+/// <summary>
+/// The island's AI chat (opt-in): the conversation, kept in memory only, and the two wire formats that cover almost
+/// every model, the OpenAI-style <c>/chat/completions</c> (Ollama, LM Studio, llama.cpp, OpenAI and many others) and
+/// Anthropic's <c>/v1/messages</c>, both streamed. Every request goes through <see cref="NetworkGate.SendAiAsync"/>.
+/// The answer is shown as plain text: nothing in it is opened, run or followed.
+/// </summary>
+public sealed class AiChat
+{
+    public static readonly AiProvider[] Providers =
+    {
+        new("local", "A model on this PC (Ollama, LM Studio…)", "http://127.0.0.1:11434/v1", "", false, false, ""),
+        new("anthropic", "Claude (Anthropic)", "https://api.anthropic.com/v1", "claude-opus-5-5", true, true, "Starts with sk-ant-. Create one at console.anthropic.com › API keys."),
+        new("openai", "OpenAI", "https://api.openai.com/v1", "", true, false, "Starts with sk-. Create one at platform.openai.com › API keys."),
+        new("custom", "Another service (OpenAI-compatible)", "", "", false, false, "Only if the service asks for one."),
+    };
+
+    internal const string AnthropicVersion = "2026-10-21";
+    internal const int MaxTurns = 40;
+    internal const string System = "You are a helpful assistant inside WinOrbit, a small panel at the top of the user's Windows screen. "
+        + "Answer briefly and clearly. Write plain text without Markdown (no asterisks, hashes or tables), because the panel shows text as it is.";
+
+    private readonly List<AiTurn> _turns = new();
+    private CancellationTokenSource? _cts;
+
+    public IReadOnlyList<AiTurn> Turns => _turns;
+    public bool Busy => _cts is not null;
+    /// <summary>Something in the conversation changed (a new turn, more text, done). Raised on the caller's thread.</summary>
+    public event Action? Changed;
+
+    private static AiChatSettings S => Hub.Settings.Ai;
+
+    public static AiProvider Provider(string id) => Providers.FirstOrDefault(p => p.Id == id) ?? Providers[0];
+    public static AiProvider Current => Provider(S.Provider);
+    public static string BaseUrl => (S.BaseUrl.Trim() is { Length: > 0 } b && Current.Id is "local" or "custom" ? b : Current.DefaultBase).TrimEnd('/');
+    public static string Model => S.Model.Trim() is { Length: > 0 } m ? m : Current.DefaultModel;
+
+    /// <summary>The Credential Manager entry that holds a provider's key.</summary>
+    public static string KeyTarget(string providerId) => "WinOrbit/AI/" + providerId;
+    public static bool HasKey(string providerId) => Native.HasSecret(KeyTarget(providerId));
+    public static void SaveKey(string providerId, string key) { if (!Native.SaveSecret(KeyTarget(providerId), "WinOrbit AI chat", key.Trim())) throw new InvalidOperationException("Windows didn't save the key."); }
+    public static void ForgetKey(string providerId) => Native.DeleteSecret(KeyTarget(providerId));
+
+    /// <summary>What's missing before the chat can work, in plain words, or null when it's ready.</summary>
+    public static string? NotReady()
+    {
+        if (!S.Enabled) return "AI chat is off. Turn it on in Settings › Dynamic Island › AI chat.";
+        var p = Current;
+        if (BaseUrl.Length == 0) return "Enter the service's address in Settings › Dynamic Island › AI chat.";
+        if (!Uri.TryCreate(BaseUrl, UriKind.Absolute, out var uri)) return "The address in Settings isn't a web address.";
+        if (NetworkGate.AiRefusal(uri, true, Hub.Settings.Privacy.NetworkAllowed) is { } why) return why;
+        if (p.NeedsKey && !HasKey(p.Id)) return $"Add your {p.Name} key in Settings › Dynamic Island › AI chat.";
+        if (Model.Length == 0) return "Choose a model in Settings › Dynamic Island › AI chat.";
+        return null;
+    }
+
+    public void Clear()
+    {
+        Stop();
+        _turns.Clear();
+        Changed?.Invoke();
+    }
+
+    public void Stop() => _cts?.Cancel();
+
+    /// <summary>Asks the model. The answer streams into a new assistant turn; errors end up in that turn's note.</summary>
+    public async Task SendAsync(string text)
+    {
+        text = text.Trim();
+        if (text.Length == 0 || Busy) return;
+        _turns.Add(new AiTurn { FromUser = true, Text = text });
+        var answer = new AiTurn { FromUser = false };
+        _turns.Add(answer);
+        while (_turns.Count > MaxTurns) _turns.RemoveAt(0);
+        _cts = new CancellationTokenSource();
+        Changed?.Invoke();
+        try
+        {
+            if (NotReady() is { } why) throw new AiException(why);
+            await StreamAsync(answer, _cts.Token);
+            if (answer.Text.Length == 0 && answer.Note.Length == 0) answer.Note = "The model sent an empty answer.";
+        }
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested) { answer.Note = "Stopped."; }
+        catch (AiException ex) { answer.Failed = true; answer.Note = ex.Message; }
+        catch (Exception ex) { answer.Failed = true; answer.Note = Explain(ex); }
+        finally
+        {
+            _cts.Dispose();
+            _cts = null;
+            Changed?.Invoke();
+        }
+    }
+
+    private async Task StreamAsync(AiTurn answer, CancellationToken ct)
+    {
+        var p = Current;
+        var history = _turns.Where(t => t != answer && !t.Failed && t.Text.Length > 0).Select(t => (t.FromUser, t.Text)).ToList();
+        // A conversation must start with the user (the oldest turns may have been dropped).
+        while (history.Count > 0 && !history[0].FromUser) history.RemoveAt(0);
+        var url = BaseUrl + (p.Anthropic ? "/messages" : "/chat/completions");
+        using var req = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+            Content = new StringContent(p.Anthropic ? AnthropicBody(Model, history) : OpenAiBody(Model, history), Encoding.UTF8, "application/json"),
+        };
+        AddKey(req, p);
+        using var resp = await Hub.Net.SendAiAsync(req, "AI chat", ct);
+        if (!resp.IsSuccessStatusCode)
+        {
+            var body = await ReadSome(resp, ct);
+            throw new AiException(Friendly((int)resp.StatusCode, body, p.Name));
+        }
+        await using var stream = await resp.Content.ReadAsStreamAsync(ct);
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        var last = DateTime.UtcNow;
+        while (await reader.ReadLineAsync(ct) is { } line)
+        {
+            if (!line.StartsWith("data:", StringComparison.Ordinal)) continue;
+            var d = ReadEvent(p.Anthropic, line[5..].Trim());
+            if (d.Error is { } error) throw new AiException(error);
+            if (d.Text.Length > 0)
+            {
+                answer.Text += d.Text;
+                // At most 20 redraws a second, however fast the model writes.
+                if ((DateTime.UtcNow - last).TotalMilliseconds >= 50) { last = DateTime.UtcNow; Changed?.Invoke(); }
+            }
+            if (d.Stop is { } stop) answer.Note = StopNote(stop);
+            if (d.Done) break;
+        }
+    }
+
+    private static void AddKey(HttpRequestMessage req, AiProvider p)
+    {
+        var key = Native.ReadSecret(KeyTarget(p.Id));
+        if (p.Anthropic)
+        {
+            req.Headers.TryAddWithoutValidation("x-api-key", key ?? "");
+            req.Headers.TryAddWithoutValidation("anthropic-version", AnthropicVersion);
+            if (UsesFallbacks(Model)) req.Headers.TryAddWithoutValidation("anthropic-beta", "server-side-fallback-2026-07-01");
+        }
+        else if (!string.IsNullOrEmpty(key)) req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key);
+    }
+
+    /// <summary>The models the service offers, for the settings list. Empty when it can't be asked.</summary>
+    public static async Task<List<string>> ModelsAsync(CancellationToken ct)
+    {
+        var p = Current;
+        using var req = new HttpRequestMessage(HttpMethod.Get, BaseUrl + "/models");
+        AddKey(req, p);
+        using var resp = await Hub.Net.SendAiAsync(req, "AI chat: list models", ct);
+        var body = await ReadSome(resp, ct, 512 * 1024);
+        if (!resp.IsSuccessStatusCode) throw new AiException(Friendly((int)resp.StatusCode, body, p.Name));
+        return ParseModels(body);
+    }
+
+    private static async Task<string> ReadSome(HttpResponseMessage resp, CancellationToken ct, int max = 16 * 1024)
+    {
+        await using var s = await resp.Content.ReadAsStreamAsync(ct);
+        var buffer = new byte[max];
+        var n = 0;
+        int read;
+        while (n < max && (read = await s.ReadAsync(buffer.AsMemory(n, max - n), ct)) > 0) n += read;
+        return Encoding.UTF8.GetString(buffer, 0, n);
+    }
+
+    // ------------------------------------------------------------------ the wire formats (tested in AiChatTests)
+
+    /// <summary>Claude models that take server-side fallbacks: a declined answer is retried on a suitable model in the same call.</summary>
+    internal static bool UsesFallbacks(string model) => model is "claude-opus-5-5" or "claude-sonnet-5-5" or "claude-fable-5-2" or "claude-fable-5-1" or "claude-opus-5";
+
+    internal static string OpenAiBody(string model, IReadOnlyList<(bool FromUser, string Text)> history)
+    {
+        var messages = new List<object> { new Dictionary<string, string> { ["role"] = "system", ["content"] = System } };
+        messages.AddRange(history.Select(t => new Dictionary<string, string> { ["role"] = t.FromUser ? "user" : "assistant", ["content"] = t.Text }));
+        return JsonSerializer.Serialize(new Dictionary<string, object> { ["model"] = model, ["stream"] = true, ["messages"] = messages });
+    }
+
+    internal static string AnthropicBody(string model, IReadOnlyList<(bool FromUser, string Text)> history)
+    {
+        var body = new Dictionary<string, object>
+        {
+            ["model"] = model, ["max_tokens"] = 16000, ["stream"] = true, ["system"] = System,
+            ["messages"] = history.Select(t => new Dictionary<string, string> { ["role"] = t.FromUser ? "user" : "assistant", ["content"] = t.Text }).ToList(),
+        };
+        if (UsesFallbacks(model)) body["fallbacks"] = "default";
+        return JsonSerializer.Serialize(body);
+    }
+
+    internal readonly record struct AiDelta(string Text, bool Done, string? Stop, string? Error);
+
+    /// <summary>One server-sent event's data: a piece of the answer, the end, why it stopped, or an error.</summary>
+    internal static AiDelta ReadEvent(bool anthropic, string data)
+    {
+        if (data == "[DONE]") return new("", true, null, null);
+        JsonDocument doc;
+        try { doc = JsonDocument.Parse(data); } catch (JsonException) { return new("", false, null, null); }
+        using (doc)
+        {
+            var r = doc.RootElement;
+            if (r.ValueKind != JsonValueKind.Object) return new("", false, null, null);
+            if (r.TryGetProperty("error", out var err)) return new("", true, null, ErrorText(err));
+            if (anthropic)
+            {
+                var type = Str(r, "type");
+                switch (type)
+                {
+                    case "content_block_delta" when r.TryGetProperty("delta", out var d) && Str(d, "type") == "text_delta":
+                        return new(Str(d, "text"), false, null, null);
+                    case "message_delta" when r.TryGetProperty("delta", out var md) && Str(md, "stop_reason") is { Length: > 0 } stop:
+                        return new("", false, stop, null);
+                    case "message_stop":
+                        return new("", true, null, null);
+                    default:
+                        return new("", false, null, null);   // message_start, ping, thinking and the rest
+                }
+            }
+            if (r.TryGetProperty("choices", out var choices) && choices.ValueKind == JsonValueKind.Array && choices.GetArrayLength() > 0)
+            {
+                var c = choices[0];
+                var text = c.TryGetProperty("delta", out var delta) ? Str(delta, "content") : "";
+                var finish = Str(c, "finish_reason");
+                return new(text, false, finish.Length > 0 ? finish : null, null);
+            }
+            return new("", false, null, null);
+        }
+    }
+
+    private static string Str(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+
+    private static string ErrorText(JsonElement err) => err.ValueKind == JsonValueKind.String ? err.GetString() ?? "The service reported an error."
+        : Str(err, "message") is { Length: > 0 } m ? m : "The service reported an error.";
+
+    /// <summary>A short note when the answer ended for a reason other than finishing.</summary>
+    internal static string StopNote(string stop) => stop switch
+    {
+        "max_tokens" or "length" => "The answer was cut off at its length limit.",
+        "refusal" or "content_filter" => "The model declined to answer this.",
+        _ => "",
+    };
+
+    internal static List<string> ParseModels(string json)
+    {
+        var list = new List<string>();
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array)
+                foreach (var m in data.EnumerateArray())
+                    if (Str(m, "id") is { Length: > 0 } id) list.Add(id);
+            if (doc.RootElement.TryGetProperty("models", out var models) && models.ValueKind == JsonValueKind.Array)   // Ollama's own /api/tags shape
+                foreach (var m in models.EnumerateArray())
+                    if (Str(m, "name") is { Length: > 0 } name) list.Add(name);
+        }
+        catch (JsonException) { }
+        return list.Distinct().Take(200).ToList();
+    }
+
+    /// <summary>An HTTP error in plain words, using the service's own message when it gives one.</summary>
+    internal static string Friendly(int status, string body, string service)
+    {
+        var said = "";
+        try { using var doc = JsonDocument.Parse(body); if (doc.RootElement.TryGetProperty("error", out var e)) said = ErrorText(e); } catch (JsonException) { }
+        said = IslandPipe.Clean(said, 200);
+        var plain = status switch
+        {
+            401 or 403 => $"{service} didn't accept the key. Check it in Settings › Dynamic Island › AI chat.",
+            404 => "The service doesn't know that model or address. Check the model name and address in Settings.",
+            408 or 504 => "The service took too long to answer. Try again.",
+            413 => "The conversation is too long for this model. Start a new chat.",
+            429 => $"{service} says you've reached your limit for now (too many requests, or no credit left).",
+            529 or 503 => $"{service} is busy right now. Try again in a moment.",
+            >= 500 => $"{service} had a problem ({status}). Try again in a moment.",
+            _ => $"{service} refused the request ({status}).",
+        };
+        return said.Length > 0 && status is not (401 or 403) ? $"{plain} It said: {said}" : plain;
+    }
+
+    private static string Explain(Exception ex)
+    {
+        var local = Uri.TryCreate(BaseUrl, UriKind.Absolute, out var u) && NetworkGate.IsLoopback(u);
+        if (ex is InvalidOperationException) return ex.Message;
+        if (ex is HttpRequestException { InnerException: SocketException } || ex is HttpRequestException { StatusCode: null } && local)
+            return local ? $"Nothing answers at {u!.Authority}. Is Ollama (or LM Studio) running?" : "Couldn't reach the service. Check your internet connection.";
+        if (ex is TaskCanceledException or OperationCanceledException) return local ? "The model on this PC didn't answer in time (it may still be loading). Try again." : "The service didn't answer in time. Try again.";
+        if (ex is HttpRequestException h) return "Couldn't reach the service: " + IslandPipe.Clean(h.Message, 160);
+        return "Something went wrong: " + IslandPipe.Clean(ex.Message, 160);
+    }
+}
+
+public sealed class AiException(string message) : Exception(message);

@@ -1,0 +1,366 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using WinOrbit.Core;
+using WinOrbit.Design;
+using WinOrbit.Services;
+using WinOrbit.Widgets;
+
+namespace WinOrbit.Island;
+
+/// <summary>
+/// The file shelf tab. Dragging files, folders, text or a link over the island opens it on the shelf; drop to park
+/// them, then drag one (or all) out into any app later. The list lives in <see cref="FileShelf"/> (Hub.Shelf), shared
+/// by every display's island and kept across restarts.
+/// </summary>
+public partial class IslandWindow
+{
+    private const string GlyphPaste = "", GlyphZip = "", GlyphDragAll = "", GlyphConvert = "";
+    private static readonly Dictionary<string, ImageSource?> ShelfIcons = new(StringComparer.OrdinalIgnoreCase);
+
+    // ------------------------------------------------------------------ dropping in
+
+    private static bool HasShelfData(DragEventArgs e) =>
+        e.Data.GetDataPresent(DataFormats.FileDrop) || e.Data.GetDataPresent(DataFormats.UnicodeText);
+
+    private void OnDragEnter(object sender, DragEventArgs e)
+    {
+        if (_dragOut || !HasShelfData(e) || !S.Modules.Contains("shelf")) { e.Effects = DragDropEffects.None; e.Handled = true; return; }
+        if (!_expanded) Expand(false);
+        if (_tab != "shelf") ShowTab("shelf");
+        _pinned = true;   // stay open while the user aims for the shelf
+        ShelfZone.SetResourceReference(Border.BorderBrushProperty, "T.Accent");
+        e.Effects = DropEffect(e);
+        e.Handled = true;
+    }
+
+    private void OnDragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = _dragOut || !HasShelfData(e) ? DragDropEffects.None : DropEffect(e);
+        e.Handled = true;
+    }
+
+    private void OnDragLeave(object sender, DragEventArgs e)
+    {
+        // Leaving the glass without dropping: let the island close again on its usual timer.
+        if (Pill.IsMouseOver) return;
+        ShelfZone.SetResourceReference(Border.BorderBrushProperty, "T.Stroke");
+        _pinned = false;
+        ArmCollapse(true);
+    }
+
+    /// <summary>Files are linked (they stay put); text is copied onto the shelf.</summary>
+    private static DragDropEffects DropEffect(DragEventArgs e) =>
+        e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Link | DragDropEffects.Copy : DragDropEffects.Copy;
+
+    private void OnDrop(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        if (_dragOut) return;
+        ShelfZone.SetResourceReference(Border.BorderBrushProperty, "T.Stroke");
+        _pinned = false;
+        var added = 0;
+        if (e.Data.GetData(DataFormats.FileDrop) is string[] files) added = Hub.Shelf.AddPaths(files);
+        else if (e.Data.GetData(DataFormats.UnicodeText) is string text && Hub.Shelf.AddText(text)) added = 1;
+        AnnounceShelf(added);
+        ArmCollapse();
+    }
+
+    /// <summary>A short note on the capsule so a drop that lands while the island closes is still confirmed.</summary>
+    private void AnnounceShelf(int added)
+    {
+        if (added <= 0) return;
+        var n = Hub.Shelf.Count;
+        Peek(GlyphShelf, added == n ? (n == 1 ? "On the shelf" : $"{n} on the shelf") : $"{added} added · {n} on the shelf", 2);
+    }
+
+    internal void ShowShelved(int added)
+    {
+        if (added > 0) AnnounceShelf(added);
+        else Peek(GlyphShelf, "Already on the shelf", 1.8);
+    }
+
+    /// <summary>"Put on the shelf" on a screenshot or download card.</summary>
+    private void ShelveFromCard(string path)
+    {
+        EndCard();
+        ShowShelved(Hub.Shelf.AddPaths(new[] { path }));
+    }
+
+    /// <summary>Paste: files, a picture or text from the clipboard onto the shelf.</summary>
+    private void PasteToShelf()
+    {
+        var added = 0;
+        try
+        {
+            if (Clipboard.ContainsFileDropList()) added = Hub.Shelf.AddPaths(Clipboard.GetFileDropList().Cast<string>());
+            else if (Clipboard.ContainsImage() && Clipboard.GetImage() is { } img) added = Hub.Shelf.AddImage(img) ? 1 : 0;
+            else if (Clipboard.ContainsText()) added = Hub.Shelf.AddText(Clipboard.GetText()) ? 1 : 0;
+        }
+        catch (Exception ex) { Log.Warn("Shelf paste: " + ex.Message); }
+        if (added == 0) Peek(Glyph.Info, "Nothing on the clipboard to shelve", 1.8);
+        else AnnounceShelf(added);
+    }
+
+    // ------------------------------------------------------------------ the tab
+
+    private void OnShelfChanged() { if (_expanded && _tab == "shelf") RenderShelf(); }
+
+    private void RenderShelf()
+    {
+        Hub.Shelf.Prune();
+        var items = Hub.Shelf.Items;
+        ShelfList.Children.Clear();
+        ShelfEmpty.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var files = items.Count(i => i.Kind != ShelfKind.Text);
+        ShelfHeader.Text = FileShelf.Summary(files, items.Count - files) + (items.Count == 0 ? "" : " · drag out to use");
+
+        ShelfTools.Children.Clear();
+        ShelfTools.Children.Add(ShelfTool(GlyphPaste, "Paste from the clipboard", PasteToShelf));
+        if (files > 1) ShelfTools.Children.Add(DragAllHandle(files));
+        if (files > 0) ShelfTools.Children.Add(ShelfTool(GlyphZip, "Zip all files into one archive (added to the shelf)", ZipShelf));
+        if (items.Count > 0) ShelfTools.Children.Add(ShelfTool(Glyph.Delete, "Clear the shelf (your files stay where they are)", Hub.Shelf.Clear));
+
+        foreach (var item in items.ToList()) ShelfList.Children.Add(ShelfChip(item));
+        // Forget icons of things no longer on the shelf (a converted copy made again under the same name must not show the old one).
+        foreach (var gone in ShelfIcons.Keys.Where(k => !items.Any(i => string.Equals(i.Path, k, StringComparison.OrdinalIgnoreCase))).ToList()) ShelfIcons.Remove(gone);
+    }
+
+    private static Button ShelfTool(string glyph, string tip, Action click) =>
+        Ui.IconButton(glyph, tip, click, 28).With(b => { b.FontSize = 13; b.Margin = new Thickness(2, 0, 0, 0); });
+
+    private void ZipShelf()
+    {
+        Peek(GlyphZip, "Zipping…", 1.5);
+        var zip = Hub.Shelf.ZipAll();
+        Peek(zip is null ? Glyph.Warning : GlyphZip, zip is null ? "Couldn't make the zip" : "Zip added to the shelf", 2);
+    }
+
+    /// <summary>A handle that drags every file on the shelf out at once.</summary>
+    private FrameworkElement DragAllHandle(int files)
+    {
+        var handle = new ShelfPart(AutomationControlType.Button) { Width = 28, Height = 28, CornerRadius = new CornerRadius(8), Margin = new Thickness(2, 0, 0, 0), Cursor = Cursors.SizeAll, Background = Brushes.Transparent, ToolTip = $"Drag all {files} files out at once" };
+        handle.Child = Ui.Icon(GlyphDragAll, 13, "T.Text2").With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.VerticalAlignment = VerticalAlignment.Center; });
+        System.Windows.Automation.AutomationProperties.SetName(handle, "Drag all files");
+        handle.MouseEnter += (_, _) => handle.SetResourceReference(Border.BackgroundProperty, "T.Card");
+        handle.MouseLeave += (_, _) => handle.Background = Brushes.Transparent;
+        DragSource(handle, () => new DataObject(DataFormats.FileDrop, Hub.Shelf.FilePaths.Where(p => File.Exists(p) || Directory.Exists(p)).ToArray()),
+            () => { if (S.ShelfUseOnce) foreach (var i in Hub.Shelf.Items.Where(i => i.Kind != ShelfKind.Text).ToList()) Hub.Shelf.Remove(i); });
+        return handle;
+    }
+
+    private FrameworkElement ShelfChip(ShelfItem item)
+    {
+        var text = item.Kind == ShelfKind.Text;
+        var link = text && FileShelf.IsLink(item.Text);
+        var chip = new ShelfPart(AutomationControlType.ListItem) { Width = 96, Height = 88, Margin = new Thickness(4), CornerRadius = new CornerRadius(12), Cursor = Cursors.Hand, Padding = new Thickness(6) };
+        chip.SetResourceReference(Border.BackgroundProperty, "T.Card");
+        chip.ToolTip = text ? (item.Text.Length > 400 ? item.Text[..400] + "…" : item.Text) : item.Path;
+        var name = text ? OneLine(item.Text) : Path.GetFileName(item.Path.TrimEnd('\\', '/'));
+        System.Windows.Automation.AutomationProperties.SetName(chip, name);
+
+        var g = new Grid();
+        var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        sp.Children.Add(text
+            ? Ui.Icon(link ? Glyph.Link : Glyph.Note, 22, "T.Accent").With(t => t.HorizontalAlignment = HorizontalAlignment.Center)
+            : ChipImage(item));
+        sp.Children.Add(Ui.Text(name, "Text.Caption", 11).With(t =>
+        {
+            t.TextAlignment = TextAlignment.Center; t.TextWrapping = TextWrapping.Wrap; t.MaxHeight = 30;
+            t.TextTrimming = TextTrimming.CharacterEllipsis; t.Margin = new Thickness(0, 6, 0, 0);
+        }));
+        g.Children.Add(sp);
+
+        // Small buttons in the corner, shown while the pointer is on the chip.
+        var corner = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -4, -4, 0), Visibility = Visibility.Hidden };
+        if (!text && FileShelf.IsImage(item.Path))
+        {
+            corner.Children.Add(Ui.IconButton(Glyph.Copy, "Copy the picture (paste it straight into a chat)", () => CopyShelfImage(item.Path), 20).With(b => b.FontSize = 9));
+            Button? convert = null;
+            convert = Ui.IconButton(GlyphConvert, "Picture tools: copy its text, or save it as JPG, PNG or a smaller copy", () => ShowConvertMenu(convert!, item), 20).With(b => b.FontSize = 9);
+            corner.Children.Add(convert);
+        }
+        if (!text) corner.Children.Add(Ui.IconButton(Glyph.Folder, "Show in folder", () => ShowInFolder(item.Path), 20).With(b => b.FontSize = 9));
+        corner.Children.Add(Ui.IconButton(Glyph.Cancel, text ? "Remove from shelf" : "Remove from shelf (the file stays)", () => Hub.Shelf.Remove(item), 20).With(b => b.FontSize = 8));
+        g.Children.Add(corner);
+        chip.MouseEnter += (_, _) => corner.Visibility = Visibility.Visible;
+        chip.MouseLeave += (_, _) => corner.Visibility = Visibility.Hidden;
+        chip.Child = g;
+
+        chip.MouseLeftButtonDown += (_, e) =>
+        {
+            if (e.ClickCount != 2 || FindParent<Button>((DependencyObject)e.OriginalSource) is not null) return;
+            e.Handled = true;
+            if (link) { OpenLink(item.Text); return; }
+            if (text) { CopyShelfText(item.Text); return; }
+            // Programs and scripts are never started from the island: they're shown in their folder instead.
+            if (Directory.Exists(item.Path) || SafeToOpen(item.Path)) OpenFile(item.Path); else ShowInFolder(item.Path);
+        };
+        DragSource(chip, () => text
+            ? new DataObject(DataFormats.UnicodeText, item.Text)
+            : new DataObject(DataFormats.FileDrop, new[] { item.Path }),
+            () => { if (S.ShelfUseOnce) Hub.Shelf.Remove(item); });
+        return chip;
+    }
+
+    private FrameworkElement ChipImage(ShelfItem item)
+    {
+        if (!ShelfIcons.TryGetValue(item.Path, out var src))
+        {
+            src = FileShelf.IsImage(item.Path) ? ShelfThumb(item.Path) : null;
+            src ??= LauncherWidget.ShellIcon(item.Path);
+            ShelfIcons[item.Path] = src;
+        }
+        if (src is null)
+            return Ui.Icon(item.Kind == ShelfKind.Folder ? Glyph.Folder : Glyph.Page, 22, "T.Accent").With(t => t.HorizontalAlignment = HorizontalAlignment.Center);
+        var photo = FileShelf.IsImage(item.Path);
+        var img = new Image { Source = src, Height = photo ? 40 : 32, MaxWidth = 80, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center };
+        RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+        return photo
+            ? new Border { CornerRadius = new CornerRadius(6), ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Center, Child = img }
+            : img;
+    }
+
+    /// <summary>A small thumbnail, decoded once and without keeping the file open.</summary>
+    private static ImageSource? ShelfThumb(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var img = new BitmapImage();
+            img.BeginInit();
+            img.CacheOption = BitmapCacheOption.OnLoad;
+            img.DecodePixelHeight = 96;
+            img.StreamSource = stream;
+            img.EndInit();
+            img.Freeze();
+            return img;
+        }
+        catch { return null; }
+    }
+
+    /// <summary>A picture's tools (copy its text, convert it); the island stays open while the menu is.</summary>
+    private void ShowConvertMenu(FrameworkElement target, ShelfItem item)
+    {
+        var menu = new ContextMenu { PlacementTarget = target, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var read = new MenuItem { Header = "Copy text in picture" };
+        read.Click += (_, _) => CopyPictureText(item);
+        menu.Items.Add(read);
+        menu.Items.Add(new Separator());
+        foreach (var (label, to) in FileShelf.ConvertChoices(item.Path))
+        {
+            var mi = new MenuItem { Header = label };
+            mi.Click += (_, _) => ConvertShelf(item, to);
+            menu.Items.Add(mi);
+        }
+        _pinned = true;
+        menu.Closed += (_, _) => { _pinned = false; ArmCollapse(); };
+        menu.IsOpen = true;
+    }
+
+    private async void ConvertShelf(ShelfItem item, ShelfConvert to)
+    {
+        Peek(GlyphConvert, "Converting…", 6);
+        var path = await Hub.Shelf.ConvertAsync(item.Path, to);
+        Peek(path is null ? Glyph.Warning : GlyphConvert, path is null ? "Couldn't convert that picture" : $"{Path.GetFileName(path)} is on the shelf", 2.2);
+    }
+
+    /// <summary>Reads the picture's text on this PC (Windows' own text recognition) and puts it on the clipboard.</summary>
+    private async void CopyPictureText(ShelfItem item)
+    {
+        Peek(Glyph.Note, "Reading the text…", 8);
+        var (outcome, text) = await PictureText.ReadAsync(item.Path);
+        switch (outcome)
+        {
+            case PictureText.Outcome.Read:
+                try { Clipboard.SetText(text); Peek(Glyph.Copy, PictureText.CopiedNote(text), 2.2); }
+                catch (Exception ex) { Log.Warn("Picture text copy: " + ex.Message); Peek(Glyph.Warning, "Couldn't reach the clipboard", 2); }
+                break;
+            case PictureText.Outcome.NoText: Peek(Glyph.Note, "No text found in that picture", 2); break;
+            case PictureText.Outcome.NoLanguage: Peek(Glyph.Warning, "Windows has no text-recognition language", 3); break;
+            default: Peek(Glyph.Warning, "Couldn't read that picture", 2); break;
+        }
+    }
+
+    private void CopyShelfText(string text)
+    {
+        try { Clipboard.SetText(text); Peek(Glyph.Copy, "Copied — press Ctrl+V to paste", 1.6); }
+        catch (Exception ex) { Log.Warn("Shelf copy: " + ex.Message); }
+    }
+
+    /// <summary>The picture itself and the file both go on the clipboard, so chat apps paste the image and folders the file.</summary>
+    private void CopyShelfImage(string path)
+    {
+        try
+        {
+            var img = new BitmapImage();
+            img.BeginInit();
+            img.CacheOption = BitmapCacheOption.OnLoad;
+            img.UriSource = new Uri(path);
+            img.EndInit();
+            img.Freeze();
+            var data = new DataObject();
+            data.SetImage(img);
+            data.SetFileDropList(new System.Collections.Specialized.StringCollection { path });
+            Clipboard.SetDataObject(data, true);
+            Peek(Glyph.Copy, "Picture copied — press Ctrl+V to paste", 1.8);
+        }
+        catch (Exception ex) { Log.Warn("Shelf copy picture: " + ex.Message); Peek(Glyph.Warning, "Couldn't copy that picture", 1.8); }
+    }
+
+    /// <summary>Only web addresses (http/https) are ever opened, in the default browser, and only on a double-click.</summary>
+    private static void OpenLink(string url)
+    {
+        if (!FileShelf.IsLink(url)) return;
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (Exception ex) { Log.Warn("Shelf link: " + ex.Message); }
+    }
+
+    /// <summary>Starts a drag out of the island once the pointer has moved a few pixels with the button down.</summary>
+    private void DragSource(FrameworkElement source, Func<DataObject> data, Action? used = null)
+    {
+        Point? down = null;
+        source.PreviewMouseLeftButtonDown += (_, e) =>
+        {
+            down = FindParent<Button>((DependencyObject)e.OriginalSource) is null ? e.GetPosition(source) : null;        };
+        source.MouseMove += (_, e) =>
+        {
+            if (down is null || e.LeftButton != MouseButtonState.Pressed) { down = null; return; }
+            var p = e.GetPosition(source);
+            if (Math.Abs(p.X - down.Value.X) + Math.Abs(p.Y - down.Value.Y) < 6) return;
+            down = null;
+            _pinned = true;
+            _dragOut = true;   // the island ignores its own drag passing back over it
+            // Copy or link only: allowing Move would let Explorer move the user's original file away (same-drive default).
+            try { if (DragDrop.DoDragDrop(source, data(), DragDropEffects.Copy | DragDropEffects.Link) != DragDropEffects.None) used?.Invoke(); }
+            catch (Exception ex) { Log.Warn("Shelf drag: " + ex.Message); }
+            finally { _dragOut = false; _pinned = false; ArmCollapse(); }
+        };
+    }
+
+    /// <summary>
+    /// A shelf chip or the drag-all handle. A plain Border is invisible to screen readers and UI Automation, so these
+    /// announce themselves (their AutomationProperties.Name, help text from the tooltip) as a list item or a button.
+    /// </summary>
+    private sealed class ShelfPart(AutomationControlType type) : Border
+    {
+        protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this, type);
+
+        private sealed class Peer(ShelfPart owner, AutomationControlType type) : FrameworkElementAutomationPeer(owner)
+        {
+            protected override AutomationControlType GetAutomationControlTypeCore() => type;
+            protected override string GetClassNameCore() => "ShelfItem";
+            protected override string GetHelpTextCore() => base.GetHelpTextCore() is { Length: > 0 } help ? help : Owner is FrameworkElement { ToolTip: string tip } ? tip : "";
+        }
+    }
+
+    private static string OneLine(string text)
+    {
+        var line = text.Split('\n', 2)[0].Trim();
+        return line.Length > 60 ? line[..60] + "…" : line;
+    }
+}

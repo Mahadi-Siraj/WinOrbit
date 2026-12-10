@@ -13,6 +13,20 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 
 ▶ **[Watch the demo on YouTube](https://youtube.com/shorts/vw55eK8Is8I)**: no download needed.
 
+### New in 2.1
+- ✂️ **Copy text from screen** (Ctrl+Alt+T): the screens freeze, the text on them lights up, drag over what you want and it's copied. Windows' own text recognition, on this PC
+- 📸 **Screenshots and screen recording** (Ctrl+Alt+S): an area, a window or the whole screen. Photos are copied and fly into the island; videos are MP4 with your speakers' sound (never the microphone), with a stop button on the island
+- 🎵 **Full music view**: big cover, lyrics you can click to jump to, shuffle and repeat, and a choice of player when several apps play sound
+- 🧩 **Live activities from your scripts and apps** (off by default): one line of JSON through WinOrbit's local pipe puts a progress ring, countdown or value on the island, with a card when it needs you and when it's done
+- 💬 **AI chat on the island** (off by default): a model on your PC (Ollama, LM Studio) with nothing going online, or Claude or OpenAI with your own key, kept in Windows Credential Manager
+- 📊 **AI usage**: how much of Claude Code's 5-hour window you've used and when it resets, read from its own files, offline
+- 🔔 **Windows notifications on the island** (off by default), with a Notifications tab to open, dismiss or clear them
+- 🎨 **Colour palettes**: Catppuccin, Nord, Dracula, Tokyo Night, Gruvbox, Rosé Pine and Solarized, each with its own background, text and accent, and their light flavours by day
+- 🎮 **Game bar** (Ctrl+Alt+P): CPU, GPU (with temperature on NVIDIA) and RAM in a corner while you play. Clicks go through, it's left out of recordings, and it can show itself in full-screen games. No FPS counter: that needs code inside the game, which WinOrbit never runs
+- 🎛️ **Control Centre tab** laid out like a phone's, volume by app, a file shelf you drag files on and off, two live activities at once, and your choice of tabs and open size
+- 🫧 **Feel**: switches and sliders you can flick, glass on every control, a calmer open and close, and the island clicks into the centre when you drag it
+- 🐛 The window's minimise, maximise and close buttons no longer show twice
+
 ### New in 2.0
 - 💧 **Liquid glass that moves.** Two new themes, **Liquid Clear** and **Liquid Frosted**, give the glass a thick, rounded rim that bends the wallpaper beyond its edge, with a hint of prism and a lit rim. The glass flexes when the island grows or shrinks and wobbles back, light sweeps round the rim when it opens or closes, and the panel comes into focus through it. Any theme can have it with the new **Liquid lens** slider in the Liquid Glass Editor. It runs on the graphics card (pixel shader 3.0); without one, or with Curved glass edges off, you get the classic curved edge. Reduce motion keeps the lens and drops the movement
 - 🔍 **Sharper Live glass with the clear looks**: a quarter-size picture of the windows behind, up to 20 times a second, instead of an eighth at 10

@@ -39,8 +39,9 @@ public partial class IslandWindow
     /// <param name="onClick">Clicking the card does this (and closes it) instead of opening the island.</param>
     /// <param name="file">Dragging the card drags this file into another app.</param>
     /// <param name="actions">Small icon buttons on the right of the card.</param>
+    /// <param name="logo">An app's logo, shown whole in the middle of a neutral glass tile (notifications).</param>
     public void ShowCard(string glyph, string title, string subtitle, Color color, double seconds = 3, bool? toggle = null, string? cap = null, Color? switchColor = null, ImageSource? art = null,
-        Action? onClick = null, string? file = null, IReadOnlyList<(string Glyph, string Name, Action Do)>? actions = null)
+        Action? onClick = null, string? file = null, IReadOnlyList<(string Glyph, string Name, Action Do)>? actions = null, ImageSource? logo = null)
     {
         if (_expanded || !IsVisible) return;
         EndSatellite(true);   // a card takes over the whole island
@@ -65,6 +66,16 @@ public partial class IslandWindow
         var tile = new CornerRadius(Inset(outer.TopLeft), Inset(outer.TopRight), Inset(outer.BottomRight), Inset(outer.BottomLeft));
         CardTileFill.CornerRadius = tile; CardTileEdge.CornerRadius = tile;
         if (art is not null) SetCardArt(art);
+        CardLogo.Visibility = logo is null ? Visibility.Collapsed : Visibility.Visible;
+        CardLogo.Source = logo;
+        if (logo is not null)
+        {
+            var glass = new LinearGradientBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF), 90);
+            glass.Freeze();
+            CardTileFill.Background = glass;
+            CardGlyph.Visibility = Visibility.Collapsed;
+            CardCap.Visibility = Visibility.Collapsed;
+        }
         CardTitle.Text = title;
         CardSub.Text = subtitle;
         CardSub.Visibility = string.IsNullOrWhiteSpace(subtitle) ? Visibility.Collapsed : Visibility.Visible;
@@ -79,23 +90,32 @@ public partial class IslandWindow
         Card.Width = width - 20;
 
         SetAutoHidden(false);
+        var feel = Feel;
+        var blur = feel.IsCalm && BlurAffordable;
         Motion.To(Compact, OpacityProperty, 0, 90);
-        // The capsule grows into the card as one body: width, height and corners on the same spring, with just a
-        // hint of overshoot (damping 0.8, ~1.5 %) and no slow creep back afterwards.
-        Springs.To(Pill, WidthProperty, width, Shape.Response, Shape.Open);
-        Springs.To(Pill, HeightProperty, CardHeight, Shape.Response, Shape.Open);
-        Springs.To(this, RadiusProperty, CardHeight / 2, Shape.Response, Shape.Open);
+        if (blur) BlurPass(Compact, 0, 6, 90);
+        // The capsule grows into the card as one body: width, height and corners on the same spring. Lively: just a
+        // hint of overshoot (damping 0.8, ~1.5 %) and no slow creep back afterwards. Calm: no visible overshoot.
+        Springs.To(Pill, WidthProperty, width, feel.OpenResponse, feel.OpenDamping);
+        Springs.To(Pill, HeightProperty, CardHeight, feel.OpenResponse, feel.OpenDamping);
+        Springs.To(this, RadiusProperty, CardHeight / 2, feel.OpenResponse, feel.OpenDamping);
 
         if (Motion.Intensity > 0.01)
         {
-            if (fresh) { Card.Opacity = 0; Motion.To(Card, OpacityProperty, 1, 180); }
-            // The tile lands first with a small bounce; the title and subtitle glide in a beat behind it.
-            CardTileScale.ScaleX = CardTileScale.ScaleY = fresh ? 0.6 : 0.88;
-            Springs.To(CardTileScale, ScaleTransform.ScaleXProperty, 1, 0.36, 0.7);
-            Springs.To(CardTileScale, ScaleTransform.ScaleYProperty, 1, 0.36, 0.7);
-            CardTitleShift.X = 12; CardSubShift.X = 20;
-            Springs.To(CardTitleShift, TranslateTransform.XProperty, 0, 0.42, 0.85);
-            Springs.To(CardSubShift, TranslateTransform.XProperty, 0, 0.52, 0.85);
+            if (fresh)
+            {
+                // Calm: the card comes into focus a beat after the glass starts to grow.
+                if (feel.IsCalm) { FadeIn(Card, 200, 50); if (blur) BlurPass(Card, 6, 0, 260, 50); }
+                else { Card.Opacity = 0; Motion.To(Card, OpacityProperty, 1, 180); }
+            }
+            // The tile lands first (Lively: with a small bounce); the title and subtitle glide in a beat behind it.
+            CardTileScale.ScaleX = CardTileScale.ScaleY = feel.PopFrom(fresh ? 0.6 : 0.88);
+            var tileDamping = feel.IsCalm ? 0.92 : 0.7;
+            Springs.To(CardTileScale, ScaleTransform.ScaleXProperty, 1, 0.36, tileDamping);
+            Springs.To(CardTileScale, ScaleTransform.ScaleYProperty, 1, 0.36, tileDamping);
+            CardTitleShift.X = feel.IsCalm ? 4 : 12; CardSubShift.X = feel.IsCalm ? 6 : 20;
+            Springs.To(CardTitleShift, TranslateTransform.XProperty, 0, 0.42, feel.IsCalm ? 0.95 : 0.85);
+            Springs.To(CardSubShift, TranslateTransform.XProperty, 0, 0.52, feel.IsCalm ? 0.95 : 0.85);
         }
         else Card.Opacity = 1;
 
@@ -164,19 +184,34 @@ public partial class IslandWindow
         CardCap.Visibility = Visibility.Collapsed;
     }
 
-    /// <summary>The switch starts in the old position and flips once the card has opened, so you see it change.</summary>
+    /// <summary>
+    /// The switch starts in the old position and flips once the card has opened, so you see it change. It moves
+    /// like a real one: the knob first stretches towards where it is going, slides across while still long, then
+    /// rounds off as it lands with a small bounce against the end of the track.
+    /// </summary>
     private void FlipSwitch(bool on, Color color)
     {
-        const double travel = 16;   // 40 track − 20 knob − 2 × 2 inset
+        const double knob = 20, stretched = 27, travel = 16;   // 40 track − 20 knob − 2 × 2 inset
         var track = new SolidColorBrush(on ? SwitchOff : color);
         CardSwitchTrack.Background = track;
+        Springs.Stop(CardKnob, WidthProperty);
+        Springs.Stop(CardKnobShift, TranslateTransform.XProperty);
+        CardKnob.Width = knob;
         CardKnobShift.X = on ? 0 : travel;
         _switchDelay?.Stop();
         _switchDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Motion.Intensity > 0.01 ? 220 : 0) };
         _switchDelay.Tick += (_, _) =>
         {
             _switchDelay!.Stop();
-            Springs.To(CardKnobShift, TranslateTransform.XProperty, on ? travel : 0, 0.3, 0.62);
+            var bounce = Feel.TapDamping + 0.04;
+            // 1: stretch towards the far side (switching off, the knob's left edge moves left as it grows).
+            Springs.To(CardKnob, WidthProperty, stretched, 0.14, 1);
+            Springs.To(CardKnobShift, TranslateTransform.XProperty, on ? 0 : travel - (stretched - knob), 0.14, 1, () =>
+            {
+                // 2: slide across and round off on arrival.
+                Springs.To(CardKnobShift, TranslateTransform.XProperty, on ? travel : 0, 0.3, bounce);
+                Springs.To(CardKnob, WidthProperty, knob, 0.34, bounce);
+            });
             track.BeginAnimation(SolidColorBrush.ColorProperty,
                 new System.Windows.Media.Animation.ColorAnimation(on ? color : SwitchOff, TimeSpan.FromMilliseconds(Motion.Intensity > 0.01 ? 200 : 0)));
         };
@@ -191,12 +226,16 @@ public partial class IslandWindow
         SetCardActions(null, null, null);
         _cardTimer?.Stop();
         _switchDelay?.Stop();
+        var feel = Feel;
+        var blur = feel.IsCalm && BlurAffordable;
         Motion.To(Card, OpacityProperty, 0, 120, null, () => { if (!_card) Card.Visibility = Visibility.Collapsed; });
+        if (blur) BlurPass(Card, 0, 6, 120);   // Calm: the card melts away where it is
         if (_expanded) return;   // opening the panel takes over the size
-        Motion.To(Compact, OpacityProperty, 1, 240);
+        if (feel.IsCalm) { FadeIn(Compact, 220, 90); if (blur) BlurPass(Compact, 6, 0, 260, 90); }
+        else Motion.To(Compact, OpacityProperty, 1, 240);
         // Back to the capsule without dipping below its size (a dip reads as a wobble, and squeezes the text).
-        Springs.To(Pill, HeightProperty, CollapsedHeight, Shape.CloseResponse, Shape.Close);
-        Springs.To(this, RadiusProperty, CollapsedRadius, Shape.CloseResponse, Shape.Close);
+        Springs.To(Pill, HeightProperty, CollapsedHeight, feel.CloseResponse, feel.CloseDamping);
+        Springs.To(this, RadiusProperty, CollapsedRadius, feel.CloseResponse, feel.CloseDamping);
         Pop(CNormal, 0.94);
         RefreshCompact();   // springs the width back to the capsule's content
     }

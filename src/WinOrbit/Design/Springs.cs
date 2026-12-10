@@ -72,7 +72,7 @@ public static class Springs
         if (Motion.Intensity <= 0.01) return;
         var s = Begin(new RefKey(target, property));
         s.To = rest;
-        s.V += velocity * Math.Clamp(Motion.Intensity, 0.4, 1.6);
+        s.V += velocity * Math.Clamp(Motion.Intensity, 0.4, 1.6);   // a livelier theme wobbles further (the pace is set in Tune)
         Tune(s, response, damping);
         Hook();
     }
@@ -100,8 +100,8 @@ public static class Springs
 
     private static void Tune(State s, double response, double damping)
     {
-        // Theme "animation" intensity stretches time like Motion.To does.
-        var period = response * Math.Clamp(Motion.Intensity, 0.4, 1.6);
+        // The theme's animation intensity sets the pace, exactly as it does for Motion.To (livelier is quicker).
+        var period = response * Motion.TimeScale;
         s.Omega = 2 * Math.PI / Math.Max(0.05, period);
         s.Zeta = Math.Clamp(damping, 0.05, 1.0);
         var span = Math.Max(Math.Abs(s.To), Math.Abs(s.X - s.To));
