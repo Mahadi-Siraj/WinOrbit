@@ -29,20 +29,43 @@ src/WinOrbit
 ├─ Hub.cs                 Service locator for long-lived services
 ├─ Core/                  Models (settings, themes, profiles, widgets) + Store (atomic JSON, debounced saves, local log)
 ├─ Interop/Native.cs      Every native function ([LibraryImport]) and COM interface, grouped by DLL
-├─ Design/                Design system: ThemeEngine (+10 presets, undo/redo), GlassSurface, Controls.xaml styles,
-│                         Motion (reduced-motion aware), Visuals (sparkline, ring, equaliser, month view), Dialogs
+├─ Design/                Design system: ThemeEngine (13 themes, colour palettes, undo/redo), GlassSurface,
+│                         Controls.xaml styles, Motion and Springs (reduced-motion aware), Physics and Touch,
+│                         liquid-glass and liquid-lens shaders, RenderGuard (GPU fallback), Visuals, Dialogs
 ├─ Wallpaper/             WallpaperEngine, Palette extraction & colour maths, LiveWallpaper (Wallpaper Engine / Lively)
-├─ Island/                Dynamic Island window (split into partials: live activities, calendar, weather),
-│                         controller (multi-monitor), Control Centre tiles, download watcher
-├─ Launcher/              Alt+Space launcher: app index, icons, calculator, unit conversion
-├─ Widgets/               Widget host window (drag/snap/resize/z-order), manager, 13 widget kinds
+├─ Island/                Dynamic Island window (split into partials: live activities, cards, tabs, calendar, weather,
+│                         shelf, side bubble, agents, AI chat, AI usage, notifications, recording pill),
+│                         controller (one island per monitor), Control Centre deck, full music view
+├─ Capture/               Copy text from screen (frozen screens + Windows OCR), screenshots and screen recording
+│                         (Windows.Graphics.Capture → Windows' own H.264/AAC encoder, speaker loopback only)
+├─ Game/                  Game bar: a click-through stats pill, left out of captures, no FPS
+├─ Launcher/              Alt+Space launcher: app index, icons, calculator, unit conversion, typed commands
+├─ Widgets/               Widget host window (drag/snap/resize/z-order), manager, 13 widget kinds, clock skins,
+│                         WidgetLook (the shared widget design), Orbit letters
 ├─ Rainmeter/             Detection, read-only INI/skin scanning, documented bangs, .rmskin inspection
 ├─ WindowsIntegration/    Per-user appearance tweaks with backup/revert, accent colour, start-up entry, third-party info
 ├─ Services/              System monitor (PDH + NVML), media sessions, audio, brightness (DDC/CI), timers,
-│                         foreground/fullscreen watcher, profiles & automation, network gate & weather,
-│                         the opt-in local pipe (app cards, coding-agent sessions)
-└─ Shell/                 Main window and the 11 pages
+│                         foreground/fullscreen watcher, profiles & automation, the network gate (weather, lyrics,
+│                         update check, AI chat), live glass and GPU capture, the file shelf, Windows notifications,
+│                         AI usage, and the opt-in local pipe (cards, live activities, coding-agent sessions)
+└─ Shell/                 Main window and its settings pages
 ```
+
+### Features added in 2.1, and the shape each one takes
+
+| Feature | Where | How it stays light and safe |
+|---|---|---|
+| Copy text from screen | `Capture/TextGrab`, `ScreenText` | Runs only on the shortcut. One full-screen OCR pass, then a sharper one over the chosen lines; Windows' own offline OCR. |
+| Screenshots and recording | `Capture/ScreenCapture`, `Recorder`, `Services/GpuCapture` | Photos are cut from one frozen picture; video capture runs only while recording. Video goes to Windows' hardware encoder through `MediaTranscoder`; sound is speaker loopback, never the microphone. |
+| Full music view | `Island/MusicView.cs` | Its own window. The background drift stops when hidden and under Reduced Motion; lyrics move on a one-shot timer, not polling. |
+| Live activities from apps | `Services/AppActivities.cs`, `Services/IslandPipe.cs` | Same opt-in, current-user-only pipe as cards; closed sets of looks, icons and colours; in memory only. Format: [PIPE-PROTOCOL.md](PIPE-PROTOCOL.md). |
+| AI chat | `Services/AiChat.cs`, `Island/IslandWindow.Chat.cs` | Off by default and costs nothing while off. Every request goes through `NetworkGate.SendAiAsync`; keys live in Windows Credential Manager. |
+| AI usage | `Services/AiUsage.cs` | Reads Claude Code's own session files incrementally; the file watcher runs only while the Usage tab is on screen. |
+| Notifications | `Services/WinNotifications.cs` | Windows' `UserNotificationListener`. Packaged builds get change events; unpackaged builds ask every 2 s (10 s while quiet), because Windows offers them nothing to watch. |
+| Colour palettes | `Design/ThemeEngine.cs` (`Presets.Palettes`) | Plain theme data: background, text and accent per palette, with light flavours. |
+| Game bar | `Game/GameBar.cs` | Samples the system monitor only while visible. No FPS, because that needs code inside the game. |
+
+The reasons behind these choices are logged in [DECISIONS.md](DECISIONS.md).
 
 ## Efficiency rules the code follows
 
@@ -55,5 +78,7 @@ src/WinOrbit
 ## Safety boundaries
 
 * No DLL injection, no hooks inside other processes, no patched system files, no admin rights.
+* No NuGet packages in the app: everything is .NET, WPF and Windows itself. Native calls all live in `Interop/Native.cs` as `[LibraryImport]`, so they can be audited in one place.
+* Every network request goes through one gate (`Services/Network.cs`), is off by default and shows in the request ledger. Inputs from other programs arrive only through the opt-in pipe ([PIPE-PROTOCOL.md](PIPE-PROTOCOL.md)).
 * Windows tweaks only write `HKEY_CURRENT_USER` values the Settings app itself writes, or call documented APIs (`SystemParametersInfo`, `SHAppBarMessage`, `IDesktopWallpaper`). Originals are backed up before the first change.
 * Rainmeter: read-only access to its files; control only via documented bangs passed to `Rainmeter.exe`; packages installed by Rainmeter's own `SkinInstaller.exe` after WinOrbit shows the contents and warns about plugin DLLs.

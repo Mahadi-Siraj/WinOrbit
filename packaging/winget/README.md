@@ -6,7 +6,7 @@ These files describe published WinOrbit releases for the Windows Package Manager
 winget install Mahadi-Siraj.WinOrbit
 ```
 
-**Status: 2.0.0 submitted, waiting for review** in [microsoft/winget-pkgs#493810](https://github.com/microsoft/winget-pkgs/pull/493810) (opened 1 Dec 2026). `winget install` works only once Microsoft merges it. The `1.3.1` folder was never submitted; it is kept for reference.
+**Status: 2.0.0 submitted, waiting for review** in [microsoft/winget-pkgs#493810](https://github.com/microsoft/winget-pkgs/pull/493810) (opened 1 Dec 2026; still open on 11 Dec 2026). `winget install` works only once Microsoft merges it. If 2.1 is released before that, the simplest path is to update the open pull request to 2.1. The `1.3.1` folder was never submitted; it is kept for reference.
 
 ## Check them locally
 

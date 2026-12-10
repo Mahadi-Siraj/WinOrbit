@@ -1,0 +1,104 @@
+# Design system
+
+The sizes, colours, type and motion WinOrbit's UI is built from, read from the code on 11 December 2026. Use these for anything new, so it looks like it belongs. The design bar is high on purpose: a widget or panel that looks generic gives people a reason to pick another app.
+
+Where the values live: `Design/ThemeEngine.cs` (colour resources), `Design/Controls.xaml` (control styles), `Widgets/WidgetLook.cs` and `Widgets/WidgetCore.cs` (the widget look and grid), `Island/IslandFeel.cs` and `Design/Springs.cs` (motion), `Design/Physics.cs` and `Design/Touch.cs` (touch).
+
+## Rules first
+
+* **Never hard-code a colour.** Use the theme's resources (`T.*`, `G.*`) with `SetResourceReference` or `{DynamicResource}`, so every theme, palette, dark and light mode, and the readability guard all apply.
+* **Check dark and light.** Every new surface gets looked at in both, over a bright and a dark wallpaper (`/winorbit-ui-check`).
+* **Glass is a material, not a colour.** Controls use the glass brushes (`T.Rim`, `T.Sheen`, `T.CardGlass`…), not flat `T.Card` plus `T.Stroke`.
+* **Motion goes through the island's feel and `Springs`.** No new hand-tuned spring numbers, and Reduced Motion must snap everything.
+* **Island changes work on all four edges and every shape.**
+
+## Colour resources
+
+Set by `ThemeEngine` on every theme change. Values are `dark / light`; *alpha* means the same colour made see-through.
+
+| Key | What it is for | Value |
+|---|---|---|
+| `T.Text` | Main text | The theme's (or palette's) text colour |
+| `T.Text2` | Secondary text | `T.Text` at alpha 0.70 / 0.68 |
+| `T.Text3` | Hints, captions | `T.Text` at alpha 0.46 / 0.48 |
+| `T.Accent` | The accent | The theme's accent |
+| `T.AccentSoft` | Accent wash behind selected things | accent at alpha 0.20 / 0.16 |
+| `T.AccentHover` | Accent under the pointer | accent mixed 14 % / 10 % toward white / black |
+| `T.OnAccent` | Text on accent | white when its contrast with the accent is at least 3.2, otherwise near-black `#0B1018` |
+| `T.Card`, `T.CardHover`, `T.CardPressed` | Flat card fills | white at 0.055 / 0.095 / 0.04 (dark), white at 0.62 / 0.82 / 0.5 (light) |
+| `T.Input` | Text boxes | black at 0.24 / white at 0.72 |
+| `T.Stroke`, `T.StrokeStrong`, `T.Divider` | Lines | white 0.09 / 0.18 / 0.07 (dark), black 0.08 / 0.16 / 0.07 (light) |
+| `T.Track` | Slider and meter tracks | white 0.14 / black 0.12 |
+| `T.Danger`, `T.Good`, `T.Warn` | Status | `#FF7B72` / `#C42B1C`, `#6FDB9A` / `#107C41`, `#FFC86B` / `#9A5B00` |
+| `T.WindowTint`, `T.Popup` | Window backdrop tint, solid menus and pop-ups | From the glass tint (palettes keep their own background) |
+| `T.Rim`, `T.Sheen`, `T.Inset`, `T.CardGlass`, `T.Gloss`, `T.Wash`, `T.WashStrong` | Glass on controls: lit rim, top sheen, groove, card fill, gloss over accent, washes | Vertical gradients built per theme |
+| `G.Tint`, `G.TintSmoked`, `G.TintSolid`, `G.Stroke` | Glass surfaces (island, widgets) | The glass tint at the readable opacity, at least 0.86 for Smoked, opaque for Solid |
+
+**Readability guard.** If the wallpaper is too bright for dark glass (or too dark for light glass), `ThemeEngine` quietly thickens the tint until text contrast is safe. Don't fight it with your own opacity.
+
+**Surfaces.** The island and widgets can be Glass, Gradient, Smoked, Solid or Black (Appearance › Glass › Surface). New UI must read well on all five.
+
+## Widget grid and look
+
+| Token | Value |
+|---|---|
+| Grid unit | 160 px |
+| Gap | 16 px |
+| Sizes | Small 160 × 160 · Medium 336 × 160 · Wide 512 × 160 · Large 336 × 336 (`WidgetSizes`) |
+| Inner margin | 16 px for every widget (`WidgetView.Inset`) |
+| Island corner radius | 22 by default (`IslandSettings.CornerRadius`) |
+
+Build widget content from `WidgetLook`, never from bare `TextBlock`s:
+
+| Helper | Gives |
+|---|---|
+| `Head(label, right?)` | The header: a 6 px accent dot, 8 px gap, the label in spaced capitals, an optional right-hand value; 10 px below it |
+| `Caps(text, size = 10.5)` | A label in spaced capitals, in the lettering's caps weight |
+| `Data(text, size = 11.5)` | Data in the monospaced font (`Cascadia Mono, Consolas, Courier New` in the HUD lettering) |
+| `Big(size)` | Big light numerals, line height 1.02 × size |
+| `SegmentBar` / `Lit(percent, cells)` | Segmented HUD meters: no cell at 0 %, at least one above 0 %, all at 100 % |
+
+**Lettering follows the clock** (Widgets › Match the clock's lettering), so one desktop reads as one design:
+
+| Lettering | Used with clock styles | Fonts |
+|---|---|---|
+| HUD (default) | everything else | theme font, monospaced data, light figures |
+| Terminal | Mono, Dot matrix | monospaced everywhere, no letter-spacing in caps |
+| Condensed | Poster, Label, Heavy, Script, Week | Bahnschrift (SemiCondensed text, Condensed figures) |
+| Airy | Orbit, Hairline, Spaced, Story | Segoe UI Variable (Text, Display for figures) |
+
+**Bare widgets** (no glass card) take their text colour from the wallpaper under them and get a soft shadow (`W.BareShadow`). Test them on light and dark wallpapers.
+
+## Motion
+
+The island's motion comes from its **feel** (Settings › Dynamic Island › Motion). Read it through `Feel` and use its numbers for every change of size.
+
+| | Calm (default) | Lively |
+|---|---|---|
+| Open the panel (response / damping) | 0.5 / 0.9 | 0.46 / 0.82 |
+| Grow into a card | 0.44 / 0.9 | 0.4 / 0.8 |
+| Fit the capsule to its content | 0.42 / 0.95 | 0.4 / 0.88 |
+| Draw back in | 0.42 / 0.92 | 0.36 / 0.9 |
+| Content | blurs away, then focuses in from an 8 px blur after 60 ms, fades over 230 ms | pops in, fades over 170 ms |
+| Droplet swell on arrival | 0.4 of full | full |
+| Spring-back after a tap | damping 0.66 | damping 0.46 |
+
+* `Springs.To(target, property, value, response, damping)` keeps the current speed, so motion can be redirected mid-way. `Springs.Kick` gives a wobble. The spring engine runs only while something moves.
+* `Motion.TimeScale` (0.75× to 1.35×, from the theme's Animation intensity) stretches every duration and spring period. Never multiply a duration by `Motion.Intensity` itself.
+* **Reduced Motion** (`Motion.Intensity` = 0) snaps everything to its end: no springs, no lens flex, no light sweeps, no drifting backgrounds.
+* The blur only runs on a GPU (`BlurAffordable`); in software rendering it becomes a fade.
+* Never animate the layout size of anything big. A switch knob's width is fine; a panel's is not.
+
+## Touch
+
+`Design/Physics.cs` holds the tested maths (`RubberBand`, `Resist`, `Stretch`, `PressScale`, `SwitchLands`, `Velocity`). Turn it on for standard controls from their templates with `d:Touch.Switch="True"` and `d:Touch.Slider="True"`. Give each control its own transform in code: a transform written in a template is shared and frozen.
+
+## Glass and the liquid lens
+
+* `GlassSurface` samples the blurred wallpaper (or live glass) for its own rectangle. Popups use `SampleWallpaper` and stay off live glass (`GlassSurface.InPopup`). Dialogs set `AllowLive = false` so they stay in screenshots.
+* Curved edges are the `LiquidGlassEffect` pixel shader (ps_2_0, at most 64 arithmetic instructions). The liquid lens is `LiquidLensEffect` (ps_3_0). Both apply to the backdrop layer only, never to text, and both turn off under software rendering.
+* After editing a `.fx` shader, run `.\tools\compile-shader.ps1 <file>` and commit the `.fx` and `.ps` together.
+
+## Icons
+
+Line icons come from `Design/LineIcons.cs` and the Segoe Fluent Icons font (falling back to Segoe MDL2 Assets on Windows 10). Activities from other programs may only use the named set in [PIPE-PROTOCOL.md](PIPE-PROTOCOL.md).

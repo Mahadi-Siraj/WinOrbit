@@ -1,6 +1,6 @@
 # WinOrbit playbook
 
-How WinOrbit is built with Claude Code. It is short on purpose: every session should follow it, and the reasoning behind it is in [research/](research/README.md). Rules about the code itself are in [AGENTS.md](../AGENTS.md). If something here conflicts with AGENTS.md, AGENTS.md wins.
+How WinOrbit is built with Claude Code. It is short on purpose: every session should follow it, and the reasoning behind it is in [research/](research/README.md). Rules about the code itself are in [AGENTS.md](../AGENTS.md). If something here conflicts with AGENTS.md, AGENTS.md wins. Decisions already made, with their reasons, are in [DECISIONS.md](DECISIONS.md): check there before reopening one, and add a line when a new one is made.
 
 ## Priority order
 
@@ -18,15 +18,15 @@ When goals conflict, the higher item wins. This is from [research 08 §90](resea
 This is the owner's call. Change it here when it changes.
 
 1. **Save and stabilise.**
-   * Commit the December work in feature-sized commits.
+   * ~~Commit the December work~~ (done 11 Dec 2026: three commits on `liquid-glass`, pushed as a branch).
    * Run `/code-review` in a fresh session.
-   * Fix the stale README facts: the test count, the RAM figure, the update-check wording.
-   * Ship **2.1 as a beta**.
+   * ~~Fix the stale README facts~~ (done 11 Dec 2026: test count, private-memory figures, update-check wording, 2.1 features).
+   * Run `/winorbit-verify` and `/winorbit-release-check`, then ship **2.1 as a beta**.
 2. **Trust.**
    * Get the Microsoft Store listing live (free, and Microsoft signs it).
    * Keep the SignPath application going.
    * Make releases tag-only, with an approval step.
-   * Turn on GitHub secret scanning.
+   * ~~Turn on GitHub secret scanning~~ (on, checked 11 Dec 2026).
 3. **Reach.**
    * Test on a laptop, on multiple monitors with mixed DPI, and in a Windows 10 VM.
    * Recruit beta testers and fix what breaks.

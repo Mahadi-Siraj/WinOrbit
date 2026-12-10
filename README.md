@@ -134,8 +134,8 @@
 
 People stack half a dozen tools to make Windows feel modern — a Dynamic Island app, Rainmeter, a volume-flyout replacement, a clipboard manager, a launcher, a night-light toggle. WinOrbit replaces them with **one** native app:
 
-* **Featherweight.** About 80 MB of RAM in use and under 0.1 % CPU at idle, measured over five minutes ([test report](docs/TEST-REPORT.md)). Native WPF on .NET 10 — no Electron, no WebView, **no third-party packages**. Almost everything is event-driven: Windows tells WinOrbit when something changes. The small exceptions: the lock-key alert checks three key lights about eight times a second, and — only if you have more than one keyboard — the keyboard-language card checks which keyboard is in use four times a second, and the optional Eyes glance reads where the pointer is while it's on screen.
-* **Private by design.** No telemetry, analytics, accounts or automatic update checks. **Zero network connections by default**; the two optional online features (weather, synced lyrics) have their own switches, "Check for updates" only runs when you click it, and every request is shown in a ledger.
+* **Featherweight.** Under 0.1 % CPU at idle, measured over five minutes. Private memory (everything WinOrbit has reserved, the stricter measure) was about 61 MB with the extras off and about 240 MB on a full setup with live glass, nine island tabs and seven widgets, measured 3 December 2026 ([test report](docs/TEST-REPORT.md)). Native WPF on .NET 10 — no Electron, no WebView, **no third-party packages**. Almost everything is event-driven: Windows tells WinOrbit when something changes. The small exceptions: the lock-key alert checks three key lights about eight times a second, and — only if you have more than one keyboard — the keyboard-language card checks which keyboard is in use four times a second, and the optional Eyes glance reads where the pointer is while it's on screen.
+* **Private by design.** No telemetry, analytics or accounts. **Zero network connections by default**: weather, synced lyrics, the update check and AI chat with an online service are each off until you turn them on, and every request is shown in a ledger. AI chat with a model on your own PC, the AI usage meter, copy-text and notifications never go online.
 * **Free forever.** Open source under GPL-3.0 — every copy and fork has to stay free and open.
 * **No admin rights, no hacks.** Per-user install. No DLL injection, no system-file patching, nothing that weakens Windows security.
 
@@ -157,7 +157,12 @@ A liquid-glass capsule at the top of your screen that comes alive:
 * **Side bubble** — while the capsule shows music, a call, a timer or a download, short alerts (Caps Lock, keyboard language, "copied") split off into a small bubble beside it instead of replacing it.
 * **Microphone pill** — during a call, the app's name, a live level and Windows' own mute button.
 * **Coding agents** (opt-in) — an Agents tab showing what Claude Code, Codex or your own tools are doing; the island keeps an orange rim while a session waits for your OK and turns green for a moment when one finishes. Uses the tools' own hooks, which you paste in yourself.
-* **Cards from your scripts** (opt-in) — a local pipe, open only to your own Windows account, that lets your scripts show "Build finished" or "Backup done".
+* **Live activities from your scripts and apps** (opt-in) — a local pipe, open only to your own Windows account. One line of text shows "Build finished"; one line of JSON puts a progress ring, countdown or value on the island, with a card when it needs you and when it's done ([pipe format](docs/PIPE-PROTOCOL.md)).
+* **Full music view** — a big cover, lyrics you click to jump to, shuffle and repeat, and a choice of player when several apps play sound.
+* **Notifications** (opt-in) — your Windows notifications arrive on the island, and a Notifications tab opens, dismisses or clears them. Read on this PC through Windows' own notification listener.
+* **AI chat** (opt-in) — ask a model on your own PC (Ollama, LM Studio; nothing goes online) or Claude or OpenAI with your own key, kept in Windows Credential Manager.
+* **AI usage** (opt-in) — how much of Claude Code's 5-hour window you've used and when it resets, read offline from Claude Code's own files.
+* **Your tabs, your size** — choose and reorder the island's tabs, set how big it opens, and show two live activities at once (the second in the side bubble).
 * **Weather** (optional, off until you turn it on) — now, the next twelve hours and three days, while the glass takes on the sky's colours: blue on a clear day, slate in rain, indigo at night.
 * Quick notes, system monitor. Drag it anywhere — it clicks into the exact centre.
 * **Any screen edge** — top, bottom (just above the taskbar) or either side; it opens away from its edge, and a notch or drop shape turns to face it. Drag it right up to another edge to move it there.
@@ -166,11 +171,17 @@ A liquid-glass capsule at the top of your screen that comes alive:
 ### 🔎 Launcher — <kbd>Alt</kbd>+<kbd>Space</kbd>
 Apps (desktop and Store, with icons), Windows and WinOrbit settings, actions (dark mode, lock, focus, profiles…), recent files, a calculator (`12*7`, `200*15%`), unit conversion (`10 km to mi`), timers (`timer 5 min`, `focus 50`, `stopwatch`) that count down in the island, reminders (`remind me in 20 min to stretch`, `remind me at 6pm to call mom`), world time (`time in Tokyo`, offline) and your clipboard history (`clip invoice`). Learns your favourites — on your PC only.
 
+### 📸 Screen tools
+* **Copy text from screen** — <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>: the screens freeze, the text on them lights up, drag over what you want and it's copied. Read by Windows' own text recognition, on this PC.
+* **Screenshots and screen recording** — <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd>: an area, a window or the whole screen. Photos are copied and fly into the island; videos are MP4 with your speakers' sound (never the microphone), with a stop button on the island.
+* **Game bar** — <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd>: CPU, GPU (with temperature on NVIDIA) and RAM in a corner while you play. Clicks go through it, it's left out of recordings, and it can show itself in full-screen games. No FPS counter: that needs code inside the game, which WinOrbit never runs.
+
 ### 🧊 Liquid-glass desktop
 * **Liquid glass that moves** — the **Liquid Clear** and **Liquid Frosted** themes have a thick, rounded rim that bends the wallpaper beyond the glass's edge with a hint of prism, flexes when the island grows or shrinks, and sweeps light round the rim as it opens. Runs on the graphics card.
 * **Wallpaper-aware glass** that frosts your real wallpaper — including **Wallpaper Engine / Lively** live wallpapers. Optional **Live glass** (Windows 11) shows the windows behind it instead, and **curved edges** bend the light at the rim. Not a glass person? The island and widgets can be **Gradient**, Smoked, Solid or plain **Black** instead.
 * **13 widgets** with one design — four sizes that line up, the same margins and headers everywhere, big light numbers, monospaced data and segmented HUD meters, on a glass card or **bare** on the wallpaper (their text colour follows the wallpaper under them). **Seventeen clock styles**, among them desktop skins drawn in WinOrbit's own geometric **Orbit letters**, a poster numeral, a boxed label and an LED-style dot matrix, with a live gallery to pick from and text-only **matching pieces** (now playing, system, weather, recycle bin, launcher) that take the clock's lettering, plus calendar, world clock, system monitor, now playing, focus, notes, tasks, launcher, recycle bin, weather and more.
 * **13 themes** (Neon, Sakura and Ember among them), a live **Liquid Glass Editor**, dark / light / auto / scheduled modes, wallpaper-generated gradients.
+* **Colour palettes** — Catppuccin, Nord, Dracula, Tokyo Night, Gruvbox, Rosé Pine and Solarized, each with its own background, text and accent, and their light flavours by day.
 * **Desktop sets** — Orbit, Poster, Terminal, Heavy night and Hairline: a clock skin, its matching pieces, a theme and the island's glance in one click. Save your own desktop as a set and share it as a small `.winorbitset` file.
 * **Profiles** (Study, Gaming, Productivity, Minimal, Night and **Lo-fi**) with optional automation, and `--profile <name>` for shortcuts and Stream Deck.
 * **Screenshot with WinOrbit** (tray menu) — a screenshot that includes the island and widgets, even with Live glass on.
@@ -197,6 +208,9 @@ Upgrading from an earlier build called *Glasswave* keeps all your settings.
 | <kbd>Alt</kbd>+<kbd>Space</kbd> | Launcher (falls back to <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> if another app owns it) |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> | Open the island with the keyboard (falls back to <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>I</kbd>) |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>W</kbd> / <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd> | Show/hide widgets · open WinOrbit |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> | Copy text from screen |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd> | Screenshot or recording (press again to stop) |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd> | Game bar on or off |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> (in WinOrbit) | Search settings |
 
 All changeable in Settings.
@@ -215,23 +229,34 @@ All changeable in Settings.
 | Night light uses an undocumented Windows setting (format-checked, falls back to Settings) | ⚠️ |
 | Switching the output device uses an undocumented Windows interface (`IPolicyConfig`, the one Sound settings uses; falls back to Settings) | ⚠️ |
 | Do not disturb, airplane mode and Energy Saver can't be switched by apps (Windows offers no API) — their tiles open the right panel | ⚠️ |
-| Reading other apps' notifications needs a packaged (MSIX) build — planned | ⚠️ |
+| New in 2.1 (not released yet): copy text, screenshots and recording, music view, live activities from scripts, AI chat, AI usage, notifications, palettes, game bar — checked on screen on the test PC while being built; the full release check is still to run | 🧪 |
+| Notifications outside the Microsoft Store version are checked every 2 seconds (10 during Do not disturb or a game), because Windows only sends change events to packaged apps | ⚠️ |
+| No FPS in the game bar: that needs code inside the game or admin rights, which WinOrbit refuses | ➖ |
 | See-through taskbar: impossible on Windows 11 without injecting into Explorer, which WinOrbit refuses to do | ➖ |
 
 Details and measurements: [test report](docs/TEST-REPORT.md) · what's next: [roadmap](docs/ROADMAP.md).
 
 ## Build from source
 
-Requirements: Windows 10 2004+ / 11 and the .NET 10 SDK. Optional: Inno Setup 6 for the installer (`winget install JRSoftware.InnoSetup --scope user`).
+Requirements: Windows 10 2004+ / 11 and the .NET 10 SDK (`global.json` pins 10.0.404 and accepts newer 10.0 feature bands, so a machine with a .NET 11 SDK still builds with 10). Optional: Inno Setup 6 for the installer (`winget install JRSoftware.InnoSetup --scope user`).
 
 ```powershell
 dotnet build WinOrbit.sln                 # debug build
-dotnet test tests\WinOrbit.Tests          # 267 unit tests
+dotnet test tests\WinOrbit.Tests          # 833 unit tests
 .\tools\build-release.ps1                 # tests + installer + portable zip into .\artifacts
 ```
 
 Releases are automatic: change the number in `VERSION` on `main` (or push a `v*` tag) and GitHub Actions tests, builds and publishes the installer, portable zip and checksums (`.github/workflows/release.yml`).
-Docs: [developer guide](docs/DEVELOPER-GUIDE.md) · [notes for AI coding agents](AGENTS.md) · [architecture](docs/ARCHITECTURE.md) · [user guide](docs/USER-GUIDE.md) · [privacy audit](docs/PRIVACY.md).
+
+**Docs**
+
+| For | Read |
+|---|---|
+| People using WinOrbit | [user guide](docs/USER-GUIDE.md) · [FAQ](docs/FAQ.md) · [privacy audit](docs/PRIVACY.md) |
+| Script and app authors | [pipe protocol](docs/PIPE-PROTOCOL.md): cards and live activities from your own code |
+| Contributors | [contributing](CONTRIBUTING.md) · [developer guide](docs/DEVELOPER-GUIDE.md) · [architecture](docs/ARCHITECTURE.md) · [design system](docs/DESIGN-SYSTEM.md) · [test report](docs/TEST-REPORT.md) |
+| How the project is run | [playbook](docs/PLAYBOOK.md) · [decision log](docs/DECISIONS.md) · [roadmap](docs/ROADMAP.md) · [research](docs/research/README.md) · [notes for AI coding agents](AGENTS.md) |
+| Releases and stores | [code signing policy](CODE_SIGNING_POLICY.md) · [Microsoft Store](docs/STORE.md) · [winget](packaging/winget/README.md) · [security](SECURITY.md) |
 
 Contributions are welcome — open an issue or a pull request.
 

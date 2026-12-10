@@ -1,6 +1,6 @@
 ## WinOrbit — the Dynamic Island and desktop suite Windows deserves
 
-Free, open source (GPL-3.0), about 45–80 MB of RAM and ~0.1 % CPU at idle, zero telemetry.
+Free, open source (GPL-3.0), ~0.1 % CPU at idle, zero telemetry. Memory depends on what you turn on: about 61 MB private with the extras off, about 240 MB with live glass and seven widgets ([measurements](https://github.com/Mahadi-Siraj/WinOrbit/blob/main/docs/TEST-REPORT.md)).
 
 ### Download
 | File | For |

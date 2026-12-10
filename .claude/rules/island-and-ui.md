@@ -9,6 +9,8 @@ paths:
 
 # Island and UI work
 
+The colours, sizes, lettering and motion numbers to use are in `docs/DESIGN-SYSTEM.md`. Read it before adding UI.
+
 * **Every island change must work in all variants:**
   * all four screen edges (top, bottom, left, right);
   * every island shape;

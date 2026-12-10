@@ -1,6 +1,6 @@
 # Notes for AI coding agents
 
-Read [docs/DEVELOPER-GUIDE.md](docs/DEVELOPER-GUIDE.md) first: it maps the code, explains how the Dynamic Island works, and gives step-by-step recipes for adding a live activity, an island tab or a setting. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains why it is built this way. [docs/PLAYBOOK.md](docs/PLAYBOOK.md) is how work gets done here: priorities, the definition of done, release gates, model choice and the project skills (`/winorbit-feature`, `/winorbit-verify`, `/winorbit-measure`, `/winorbit-ui-check`, `/winorbit-release-check`). The evidence behind it is in [docs/research/](docs/research/README.md).
+Read [docs/DEVELOPER-GUIDE.md](docs/DEVELOPER-GUIDE.md) first: it maps the code, explains how the Dynamic Island works, and gives step-by-step recipes for adding a live activity, an island tab or a setting. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains why it is built this way. [docs/PLAYBOOK.md](docs/PLAYBOOK.md) is how work gets done here: priorities, the definition of done, release gates, model choice and the project skills (`/winorbit-feature`, `/winorbit-verify`, `/winorbit-measure`, `/winorbit-ui-check`, `/winorbit-release-check`). The evidence behind it is in [docs/research/](docs/research/README.md). Also: [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md) (colours, sizes, motion: use these for any UI), [docs/PIPE-PROTOCOL.md](docs/PIPE-PROTOCOL.md) (the local pipe's exact format) and [docs/DECISIONS.md](docs/DECISIONS.md) (decisions already made; check before reopening one).
 
 ## Commands
 
