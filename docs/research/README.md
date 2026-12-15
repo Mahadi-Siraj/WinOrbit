@@ -17,6 +17,32 @@ These files answer the **WinOrbit Master Research Question List** (100 topics, a
 | [07-ux-governance-growth.md](07-ux-governance-growth.md) | Parts XIV–XVII: accessibility, onboarding, profiles, licensing, community, sustainability, brand, videos, README, growth, roadmap, sessions, usage, habits | 73–86 |
 | [08-challenges-and-standards.md](08-challenges-and-standards.md) | Parts XVIII–XXI: challenging earlier answers, codebase audit, governing questions, ambition, the ultimate standard | 87–100 |
 
+## Feature, UI/UX & Design Research Inventory (15 December 2026)
+
+A second, feature-focused question list (76 topics, about 1,500 questions; source: `docs/Features qs.docx`, kept private). Its topic numbers are separate from the list above. The answers are **research, not decisions**: nothing here is built yet. Candidates that pass go into [FEATURES.md › Research candidates](../FEATURES.md#research-candidates-15-dec-2026), and decisions into [DECISIONS.md](../DECISIONS.md).
+
+| File | Covers | Topics |
+|---|---|---|
+| [09-product-and-competitors.md](09-product-and-competitors.md) | Part I: identity, gaps, audiences, the three new competitors (tested 15 Dec), the competitor feature verdicts | 1–5 |
+| [10-island-motion-and-glass.md](10-island-motion-and-glass.md) | Parts II–III and VI: the island's states, shapes, context, motion, morphing, micro-interactions, activity motion; liquid glass, materials, glow, wallpaper-aware design | 6–13, 26–29 |
+| [11-music-mode.md](11-music-mode.md) | Part V: Music Mode, layout, constellation/flowing/liquid lyrics, sync, visualisers, backgrounds, presets, artwork, cinematic use | 14–25 |
+| [12-design-activities-controls-widgets.md](12-design-activities-controls-widgets.md) | Parts VII–XI: design system, typography, icons, themes, Settings, onboarding, live activities, notifications, Control Centre, flyouts, widgets, clocks, desktop sets, wallpapers, the music player, radio | 30–49 |
+| [13-modes-ai-devices-edge-cases.md](13-modes-ai-devices-edge-cases.md) | Parts XII–XVI: launcher, clipboard and shelf, Focus/Gaming/Study/Night modes, smart context, coding agents, AI, plugins, weather, prayer times, devices, fullscreen, input, accessibility, performance | 50–67 |
+| [14-feature-decisions-and-inventory.md](14-feature-decisions-and-inventory.md) | Parts XVII–XX: keep/refine/merge verdicts for every existing feature, candidate inventories, the reel and music references, the scoring framework, challenging the owner's decisions, the final experience | 68–76 |
+
+**The 10 findings that matter most from this round:**
+
+1. **The next headline is still Taskbar-free mode** (dock + island status), and the inventory doesn't mention it at all. It's the gap no island competitor fills. ([09](09-product-and-competitors.md), [14 §76](14-feature-decisions-and-inventory.md#76-the-final-winorbit-experience))
+2. **Music Mode = a room you enter from the island**: the art morphs out, calm line lyrics by default, Constellation (glass droplets + liquid bridges) as the showcase, liquid colour as a *background*, not a fight with the words. Ship two presets first. ([11](11-music-mode.md))
+3. **Curate, don't add:** 17 clocks → 8–10 visible, 13 themes → 6–8 in families, 6 profiles → 4. Demote the Rainmeter manager, tweaks and Eyes. Remove nothing. ([14 §68](14-feature-decisions-and-inventory.md#68-existing-features-keep-redesign-merge-or-remove))
+4. **Onboarding and Settings Home are the first things to redesign:** they shape first impressions more than the island does. ([12 §34–35](12-design-activities-controls-widgets.md#34-settings))
+5. **Island (exuupery) is now the strongest competitor on features:** ferrofluid pill, command bar, click-through mode, focus-safe paste, agent approvals. Its approvals-from-the-pill idea is risky; WinOrbit should stay status-only by default. ([09](09-product-and-competitors.md), [13 §58](13-modes-ai-devices-edge-cases.md#58-coding-agents))
+6. **rajsriv measured at 104 MB private and 1.5 % idle CPU** (WinOrbit: 61 MB, 0.08 %), and it writes a Run key and goes online without asking. Lightness and consent remain real advantages. ([09](09-product-and-competitors.md))
+7. **Weather needs an attribution line:** Open-Meteo's data is CC BY 4.0. ([13 §61](13-modes-ai-devices-edge-cases.md#61-weather))
+8. **Prayer times fit as an offline module** (an MIT-licensed calculation ported into the app, no network). ([13 §62](13-modes-ai-devices-edge-cases.md#62-prayer-times-and-world-clock))
+9. **Device battery must be honest:** Bluetooth LE has a documented battery service; classic Bluetooth has no public API. ([13 §63](13-modes-ai-devices-edge-cases.md#63-devices))
+10. **A scoring card (16 dimensions, 0–3) decides what gets built**, with automatic rejection for injection, admin or default network access. ([14 §74](14-feature-decisions-and-inventory.md#74-feature-comparison-framework))
+
 ## Evidence labels
 
 | Label | Meaning |

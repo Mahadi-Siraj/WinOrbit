@@ -1,6 +1,6 @@
 # WinOrbit roadmap — what people want, and what's next
 
-17 November 2026, updated 11 December 2026. What happens next, in order, is decided in [PLAYBOOK.md › What comes next](PLAYBOOK.md#what-comes-next); this page is the history and the backlog behind it. Based on: Reddit threads about Windows Dynamic Island apps (NabyScape, Notchify, Dyno, Dynamic Edge, BuildNotch and the Windhawk island mod), Windows Central, MakeUseOf and Windows Forum coverage of those apps, and 2026 "best Windows customisation tools" round-ups.
+17 November 2026, updated 11 December 2026. What happens next, in order, is decided in [PLAYBOOK.md › What comes next](PLAYBOOK.md#what-comes-next); this page is the history and the backlog behind it. The tick-box list of everything built and planned is [FEATURES.md](FEATURES.md). Based on: Reddit threads about Windows Dynamic Island apps (NabyScape, Notchify, Dyno, Dynamic Edge, BuildNotch and the Windhawk island mod), Windows Central, MakeUseOf and Windows Forum coverage of those apps, and 2026 "best Windows customisation tools" round-ups.
 
 ## The goal
 
@@ -103,7 +103,7 @@ Not planned:
 * **Song recognition.** There's no free official service.
 * **Discord call controls.** Discord's RPC needs an approved client.
 * **Web drawer.** Needs WebView2, a NuGet package.
-* **Taskbar replacement.** Tray icons need undocumented Explorer internals.
+* ~~**Taskbar replacement.**~~ Changed 11 Dec 2026: **Taskbar-free mode** (auto-hide plus WinOrbit's own dock) is now the next headline ([FEATURES.md](FEATURES.md)). Other apps' tray icons still can't be shown: that needs undocumented Explorer internals.
 * **Verification-code buttons.** Notifications arrive since 2.1, but a button that copies a code out of one is not planned yet: it would mean reading message text for numbers, which needs its own privacy review.
 
 Still open:

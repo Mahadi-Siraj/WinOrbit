@@ -255,7 +255,7 @@ Releases are automatic: change the number in `VERSION` on `main` (or push a `v*`
 | People using WinOrbit | [user guide](docs/USER-GUIDE.md) · [FAQ](docs/FAQ.md) · [privacy audit](docs/PRIVACY.md) |
 | Script and app authors | [pipe protocol](docs/PIPE-PROTOCOL.md): cards and live activities from your own code |
 | Contributors | [contributing](CONTRIBUTING.md) · [developer guide](docs/DEVELOPER-GUIDE.md) · [architecture](docs/ARCHITECTURE.md) · [design system](docs/DESIGN-SYSTEM.md) · [test report](docs/TEST-REPORT.md) |
-| How the project is run | [playbook](docs/PLAYBOOK.md) · [decision log](docs/DECISIONS.md) · [roadmap](docs/ROADMAP.md) · [research](docs/research/README.md) · [notes for AI coding agents](AGENTS.md) |
+| How the project is run | [feature checklist](docs/FEATURES.md) · [playbook](docs/PLAYBOOK.md) · [decision log](docs/DECISIONS.md) · [roadmap](docs/ROADMAP.md) · [research](docs/research/README.md) · [notes for AI coding agents](AGENTS.md) |
 | Releases and stores | [code signing policy](CODE_SIGNING_POLICY.md) · [Microsoft Store](docs/STORE.md) · [winget](packaging/winget/README.md) · [security](SECURITY.md) |
 
 Contributions are welcome — open an issue or a pull request.

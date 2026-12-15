@@ -35,7 +35,7 @@ This is the owner's call. Change it here when it changes.
    * An accessibility pass.
    * Safe mode.
    * Replace silent `catch {}` blocks with logging.
-5. **Then new features**, each through the admission test below. Music Mode presets come first.
+5. **Then new features**, each through the admission test below. **Taskbar-free mode** (the owner's next headline, 11 Dec 2026) comes first, then Music Mode presets. The full tick-box list is [FEATURES.md](FEATURES.md).
 
 ## Feature admission test
 

@@ -1,0 +1,400 @@
+# Feature checklist
+
+One list of what WinOrbit has and what it will get. GitHub shows the boxes as checkboxes.
+
+**How to use it**
+
+* `- [x]` means built and working. `- [ ]` means planned.
+* When a planned feature ships, tick it (`[ ]` → `[x]`) and add the version, e.g. *(2.2)*.
+* A feature that's dropped moves to **Not doing**, with the reason; or delete it if it was never more than a passing idea.
+* New ideas go under **Ideas to consider** until they pass the [feature admission test](PLAYBOOK.md#feature-admission-test).
+* The order of work is decided in [PLAYBOOK.md › What comes next](PLAYBOOK.md#what-comes-next). The reasons behind big calls are in [DECISIONS.md](DECISIONS.md), and the history is in [ROADMAP.md](ROADMAP.md).
+
+Last updated 15 December 2026 (research candidates added). 2.0 is released; everything marked *(2.1)* is built on the `liquid-glass` branch but not released yet.
+
+## Next up
+
+### 🧱 Taskbar-free mode (the next headline)
+
+Get rid of Windows' taskbar and its wasted space, and let WinOrbit do its jobs, within the rules: no code injected into Explorer, nothing that breaks if Windows updates. The owner's direction, 11 December 2026.
+
+- [x] Hide Windows' taskbar until the pointer touches the edge (Tweaks › *Automatically hide the taskbar*, Windows' documented AppBar call, undone by **Revert all**)
+- [ ] One switch, **Taskbar-free mode**: auto-hides the taskbar, turns on the dock, and puts it all back when switched off
+- [ ] **Dock**: a glass bar on any screen edge with pinned apps and running apps, a dot under open ones, and the island's look and motion
+- [ ] Click a running app to bring it to the front or minimise it; right-click to close it or open a new window
+- [ ] Window previews on hover (Windows' own live thumbnails, `DwmRegisterThumbnail`)
+- [ ] Start: the launcher (Alt+Space) plus a dock button that opens it
+- [ ] Clock, Wi-Fi, battery and volume on the island's **Status** glance instead of the tray
+- [ ] Works on every monitor, all four edges, every shape and with Reduced Motion
+- [ ] User guide, privacy audit and screenshots updated
+
+Can't be done within the rules (say so in the guide): other apps' tray icons and the progress bars or badges apps put on their taskbar buttons (Windows hands those only to Explorer, with no way for another app to read them), and removing the thin strip auto-hide leaves at the screen edge.
+
+### Release 2.1
+
+- [ ] `/code-review` in a fresh session
+- [ ] `/winorbit-verify` and `/winorbit-release-check`
+- [ ] Ship 2.1 as a beta
+
+## Built
+
+### Dynamic Island
+- [x] Now playing with album art, an equaliser that follows the audio, seek bar and ±10 s
+- [x] Classic players: VLC, foobar2000, Winamp, PotPlayer, MPC, mpv
+- [x] Synced lyrics (opt-in)
+- [x] Full music view: big cover, lyrics you click to jump to, shuffle, repeat, choice of player *(2.1)*
+- [x] Album colours on the glass, and an Album rim
+- [x] Liquid spring motion; Calm (default) and Lively feels *(Calm in 2.1)*
+- [x] Shapes: Capsule, Rounded, Square, Notch, Drop; sizes Slim, Regular, Tall
+- [x] Any screen edge; drag to move it; clicks into the centre
+- [x] Glance: clock, system, status, eyes or quiet
+- [x] Side bubble and two live activities at once
+- [x] Choose and reorder tabs; set the open size *(2.1)*
+- [x] Hides for fullscreen games, videos and slides; per-app show and hide lists
+- [x] Privacy dots for the microphone, camera and location, with the app's name
+- [x] Microphone pill during calls
+- [x] Swipe to skip
+- [x] Calendar with events, reminders and `.ics` import
+- [x] Weather and "rain soon" (opt-in)
+- [x] Focus timer, quick notes, system monitor
+- [x] Clipboard history (opt-in, memory only)
+- [x] File shelf: drop, drag out, zip, picture tools, copy text from pictures
+- [x] Coding agents tab for Claude Code, Codex and your own tools (opt-in)
+- [x] AI chat with a local model or your own key (opt-in) *(2.1)*
+- [x] AI usage for Claude Code (opt-in) *(2.1)*
+- [x] Windows notifications and a Notifications tab (opt-in) *(2.1)*
+
+### Live activities and cards
+- [x] Volume and brightness meter, charging, low battery, Energy Saver
+- [x] Wi-Fi, Ethernet, Bluetooth (with battery), USB, radios, airplane mode
+- [x] Caps, Num and Scroll Lock; keyboard language
+- [x] Dark/light mode and night light changes
+- [x] Screenshot and download cards
+- [x] Timers and reminders from the launcher
+- [x] Cards from your scripts (opt-in pipe)
+- [x] Live activities from your scripts and apps: progress, countdown, value *(2.1)* — [format](PIPE-PROTOCOL.md)
+
+### Control Centre
+- [x] Twelve tiles that switch the real setting (or open the right panel where Windows allows no switch)
+- [x] Volume and brightness sliders
+- [x] Volume by app and an output device switch
+- [x] Phone-style layout *(2.1)*
+
+### Screen tools
+- [x] Copy text from screen (Ctrl+Alt+T) *(2.1)*
+- [x] Screenshots: area, window or whole screen (Ctrl+Alt+S) *(2.1)*
+- [x] Screen recording to MP4 with speaker sound *(2.1)*
+- [x] Screenshot with WinOrbit (includes the island and widgets)
+- [x] Game bar: CPU, GPU and RAM (Ctrl+Alt+P) *(2.1)*
+
+### Launcher (Alt+Space)
+- [x] Apps, settings, actions, recent files
+- [x] Calculator, unit conversion, world time
+- [x] Timers, reminders, clipboard search
+- [x] Learns your favourites, on this PC
+
+### Widgets and desktop
+- [x] 13 widgets on one grid (four sizes), glass or bare
+- [x] Seventeen clock styles with a live gallery; Orbit letters
+- [x] Matching pieces (now playing, system, weather, recycle bin, launcher, battery, drive space, quote, music line)
+- [x] Desktop sets: five built in, save and share `.winorbitset`
+- [x] Profiles with automation (Study, Gaming, Productivity, Minimal, Night, Lo-fi)
+
+### Glass and themes
+- [x] Wallpaper-aware glass, Wallpaper Engine and Lively included
+- [x] Live glass (Windows 11, opt-in)
+- [x] Curved edges and the liquid lens
+- [x] 13 themes and the Liquid Glass Editor
+- [x] Surfaces: Glass, Gradient, Smoked, Solid, Black
+- [x] Colour palettes: Catppuccin, Nord, Dracula, Tokyo Night, Gruvbox, Rosé Pine, Solarized *(2.1)*
+- [x] Touch physics on switches and sliders *(2.1)*
+
+### Windows and other apps
+- [x] Windows tweaks with backup and **Revert all**
+- [x] Rainmeter manager
+- [x] Opt-in update check
+- [x] Feedback without GitHub (email draft, Instagram, issue forms)
+
+### Trust and distribution
+- [x] Installer (per user, no admin) and portable zip, with SHA-256 checksums
+- [x] Builds only on GitHub Actions
+- [x] Zero network by default; request ledger; privacy audit
+- [x] GitHub secret scanning
+- [x] Microsoft Store package prepared
+- [ ] Microsoft Store listing live (needs a Partner Center account)
+- [ ] winget package merged (submitted 1 Dec 2026)
+- [ ] Code signing for the GitHub builds (SignPath application)
+- [ ] Releases only from a tag, with an approval click
+
+## Planned
+
+### Quality and reach
+- [ ] Test on a laptop (battery, laptop brightness)
+- [ ] Test on several monitors with mixed scaling
+- [ ] Test in a Windows 10 virtual machine
+- [ ] Beta testers
+- [ ] Performance budgets and a check that catches regressions
+- [ ] Accessibility pass (keyboard, screen reader, contrast)
+- [ ] Safe mode (start with extras off after a crash)
+- [ ] Replace silent `catch {}` blocks with logging
+- [ ] ARM64 build
+
+### Features
+- [ ] Music Mode presets
+- [ ] Media: playback speed
+- [ ] Media: hide media from chosen apps
+- [ ] Media: optional wavy progress bar
+- [ ] Microphone mute shortcut, with the call's length in the pill
+- [ ] Option to keep the island behind maximised windows
+- [ ] Island follows the pointer between monitors
+- [ ] Translations (top 5–10 languages)
+
+## Waiting on the owner
+- [ ] Replace Windows' own volume and brightness pop-up (recommendation: leave it; see [DECISIONS.md](DECISIONS.md))
+
+## Ideas to consider
+- [ ] OBS recording pill (OBS's own local WebSocket, opt-in)
+- [ ] Translate selected text (needs an online service; through the network gate)
+- [ ] A button that copies a verification code from a notification (needs its own privacy review)
+- [ ] QR codes in copy-text (needs a decoder written from scratch: no packages)
+
+## Research candidates (15 Dec 2026)
+
+Everything worth implementing later that came out of the Feature, UI/UX & Design Research Inventory, the three new competitors and the inspiration research. **Nothing here is approved or built.** Each item still has to pass the [feature admission test](PLAYBOOK.md#feature-admission-test) and the [scoring card](research/14-feature-decisions-and-inventory.md#74-feature-comparison-framework); the owner asked for everything with even a tiny benefit to be listed, so some are small. The link after each group is where the reasoning is.
+
+### Island look and motion — [10](research/10-island-motion-and-glass.md)
+- [ ] Collapsed default: the time plus two optional glance slots (left/right)
+- [ ] Hover peek: a small preview after 250 ms, full open only on click (option: hover-to-open with a delay)
+- [ ] Shared-element morph: album art flies from the pill into the expanded view and Music Mode
+- [ ] Content condenses onto the glass (blur → sharp) when it changes
+- [ ] Closing at about 70 % of the opening time
+- [ ] Rolling/morphing digits for clocks, timers and percentages
+- [ ] Adaptive glass opacity that keeps text at 4.5:1 contrast on any wallpaper
+- [ ] Light-facing rim highlight on the lens; subtle colour dispersion at the rim (option)
+- [ ] No-wallpaper fallback (flat black/white desktops still look like glass)
+- [ ] Matte material (frosted, no refraction)
+- [ ] Activity categories with their own motion and colour (media, system, alert, progress, agent)
+- [ ] Agent "working": a dot circling the rim; agent "waiting": an attention pulse
+- [ ] Drag-near swell when a file approaches the shelf
+- [ ] Rain shimmer on the glass while it's raining (opt-in, very subtle)
+- [ ] Seasonal accents (snow on the island in winter), opt-in
+- [ ] A "day ring" on the rim showing how much of the day has passed (idea)
+- [ ] Island as a movable magnifying lens (idea)
+- [ ] Reserve a strip so maximised windows don't go under the island (option)
+
+### Music Mode — [11](research/11-music-mode.md)
+- [ ] Music Mode as a full-screen or windowed scene, opened by double-clicking the art or a hotkey
+- [ ] Presets, first two: **Album Glow** (default) and **Minimal Mono** (big clock, low power)
+- [ ] Prototype: **Constellation** lyrics (glass droplet nodes, liquid bridges, seeded shape per song)
+- [ ] Prototype: **Ink** liquid colour background reacting to bass and to phrases arriving
+- [ ] Prototype: **Orbit** lyrics (phrases circling the art)
+- [ ] Aurora background (may merge with Ink)
+- [ ] Layouts: Lyrics, Artwork, Visual, Clock & music; landscape, portrait and ultrawide variants
+- [ ] Controls that appear on mouse move and hide after 3 s; full keyboard control
+- [ ] Clean view and a "Clean screenshot" button (Music Mode window only)
+- [ ] Paused state that still looks good; instrumental layout for songs without lyrics
+- [ ] Intensity slider (Off / Subtle / Full) and Liquid intensity slider
+- [ ] Rise / Drift / Wave word entrances; heavier weight on louder sections (variable font)
+- [ ] Echo for repeated words ("oh, oh, oh")
+- [ ] Whole-line reveal for fast songs, automatically
+- [ ] Lyrics offset per track (±5 s), remembered
+- [ ] Import `.lrc` files; word timing from enhanced LRC; "estimated" label otherwise
+- [ ] "Wrong lyrics?" button: next match, offset, or hide for this song
+- [ ] Translation line from the user's own file
+- [ ] Background and duet vocals when the lyric file marks them
+- [ ] Tap-to-sync lyric editor (later)
+- [ ] Soften explicit words (option, no guarantee)
+- [ ] Backgrounds: album art (default), wallpaper snapshot, image, MP4, colour, gradient; blur/brightness/saturation/speed sliders
+- [ ] Generated cover for songs without art (gradient + title)
+- [ ] Vinyl art style that rotates slowly (option)
+- [ ] Ring visualiser around the art; music line as the Minimal visualiser
+- [ ] "Glass ripple" visualiser (the lens ripples with the music)
+- [ ] Film grain and letterboxing in cinematic presets
+- [ ] OLED care: drift static elements, dim after 10 min
+- [ ] Start after N idle minutes while music plays (off by default)
+- [ ] Choose the Music Mode monitor; TVs work as displays
+- [ ] Shareable preset files; duplicate-and-edit custom presets; animated previews
+- [ ] Lyrics strip widget and album art widget
+
+### Design system, Settings and onboarding — [12 §30–35](research/12-design-activities-controls-widgets.md#30-a-premium-design-system)
+- [ ] Spacing scale (4, 8, 12, 16, 24, 32, 48) and radius family (6/8/12/16/20) in DESIGN-SYSTEM.md
+- [ ] Nested-radius rule (inner = outer − padding); remove nested cards
+- [ ] Five type sizes only; tabular digits everywhere numbers update
+- [ ] Icons: outline at rest, filled when active; WinOrbit-only icons drawn on Fluent's grid
+- [ ] Small animated icon set (play/pause, mute, check, Wi-Fi connecting)
+- [ ] Icon audit with `/winorbit-ui-check`
+- [ ] Curate themes into 6–8 families (Minimal, Midnight, Mono, Soft, Neon, Productive)
+- [ ] Live contrast warning in the Liquid Glass Editor
+- [ ] Settings sidebar by intention: Home, Island, Look, Music, Desktop, Controls & shortcuts, Activities, Privacy, Advanced, About
+- [ ] Settings Home: live preview, current profile, three sets, two relevant suggestions
+- [ ] Simple settings as a genuinely shorter page set
+- [ ] Ctrl+Z for appearance changes; hold-to-compare before/after
+- [ ] Settings search highlights the setting; Ctrl+F focuses search
+- [ ] "Needs Windows 11" style explanations on unavailable settings
+- [ ] Desktop page as a canvas: drag widgets on a scaled screen preview
+- [ ] Onboarding: island "hello" first, three visual questions, try-it steps, skip everywhere, replay from About
+- [ ] One-time contextual tips (first music, first file drag, first fullscreen game)
+
+### Live activities and notifications — [12 §36–39](research/12-design-activities-controls-widgets.md#36-existing-live-activities)
+- [ ] Num/Scroll Lock cards off by default; theme-change cards off by default
+- [ ] Low battery escalation at 20 / 10 / 5 %
+- [ ] Ethernet speed; Wi-Fi quality text only when poor
+- [ ] Keyboard language as a two-letter code, full name on hover
+- [ ] Per-activity duration (Short / Normal / Long)
+- [ ] Mic mute activity; VPN connected card; "No internet" card; low disk space card
+- [ ] Xbox controller battery; Bluetooth LE battery for mice, keyboards, headphones
+- [ ] "Restart needed" card for Windows Update (research)
+- [ ] Steam download progress from local files (research)
+- [ ] Ready-made pipe snippets for Claude Code hooks, Codex, Aider, opencode, `dotnet test`, npm
+- [ ] Activity queue: one primary, two side bubbles, "+N" for the rest; scroll to cycle
+- [ ] Brief cards overlay music for 3 s, then music returns
+- [ ] User-ordered priority categories; profiles can override
+- [ ] Merge duplicates into one card with a counter
+- [ ] Notification history (local, opt-in, 1 h / 24 h / 7 days)
+- [ ] Hide notification text while sharing the screen
+- [ ] Per-app mute; "Quiet for 1 hour"
+- [ ] Check notifications on the Store (MSIX) build with package identity
+
+### Control Centre and quick controls — [12 §40–42](research/12-design-activities-controls-widgets.md#40-control-centre)
+- [ ] Two tile sizes; "↗" on tiles that only open Settings
+- [ ] Now-playing row at the top
+- [ ] Edit mode to rearrange, add and remove tiles
+- [ ] Hotkey for the Control Centre (rebindable)
+- [ ] Microphone input selector
+- [ ] Projection mode button (Win+P panel)
+- [ ] Connect/disconnect paired Bluetooth audio devices
+- [ ] Wi-Fi network list
+- [ ] Timer tile; lock and display-off tiles
+- [ ] Shutdown, restart, sleep with press-twice confirmation
+- [ ] Profile switcher tile
+- [ ] Mic and speaker test (level meter + test tone)
+- [ ] Scroll on island = volume, Shift+scroll = brightness, Ctrl+scroll = current app's volume
+- [ ] Option to show nothing on volume changes
+- [ ] Device name on the volume pill when there are several outputs
+
+### Widgets, clocks and desktop — [12 §43–47](research/12-design-activities-controls-widgets.md#43-widgets)
+- [ ] Widget edit mode (right-click → Edit widgets), group move, gallery
+- [ ] Click a widget to open its detail panel with the same spring
+- [ ] Widgets return to their monitor when it reconnects
+- [ ] Curate clocks to 8–10 visible, the rest under "More styles"
+- [ ] Liquid clock (digits made of the lens)
+- [ ] Clock extras: greeting, time-of-day colour, one secondary line (event, weather or prayer)
+- [ ] New widgets: Agenda, Countdown (exam/deadline), Devices, Day progress, Sticky note, Photo frame, Shortcuts, Custom text, Moon phase, Sunrise/sunset
+- [ ] Desktop sets: Minimal Pro, Late Night, Terminal, Mono Luxe, Soft Ambient, Music Desk
+- [ ] Full-screen live preview before applying a set; one coordinated 600 ms change
+- [ ] Time-of-day variants of a set
+- [ ] Wallpaper per profile and per time of day (Windows' wallpaper API)
+- [ ] Dim the wallpaper only (darkened copy) in Focus and Night
+- [ ] Small built-in ambient sounds for Focus (rain, brown noise, café; CC0, under 5 MB)
+- [ ] Sleep timer that pauses any player
+
+### Music player — [12 §48](research/12-design-activities-controls-widgets.md#48-the-standard-music-player)
+- [ ] Larger art in the expanded panel; click time to toggle elapsed/remaining
+- [ ] Podcast controls: ±30 s, playback speed
+- [ ] Compact layout for video sessions
+- [ ] Mini equaliser styles: bars, dots, line
+- [ ] "Now playing" card when the song changes while collapsed
+- [ ] Local "recently played" (opt-in)
+
+### Launcher, clipboard and shelf — [13 §50–51](research/13-modes-ai-devices-edge-cases.md#50-the-launcher)
+- [ ] File search through the Windows Search index
+- [ ] Every WinOrbit setting and action searchable (command palette)
+- [ ] Verbs: "timer 10m tea", "dark", "mute", "music mode", "profile study", "brightness 50"
+- [ ] Custom commands (name + program/URL/script), including app groups
+- [ ] Result actions: open folder, run as admin, copy path; image thumbnails
+- [ ] Time-of-day suggestions from local counts
+- [ ] Open the launcher from the island (the island stretches into the search bar)
+- [ ] Common-fix results (sound, network, Bluetooth troubleshooters)
+- [ ] Clipboard: pinned items saved after consent; snippets list; skip chosen apps; blur codes and keys until hovered
+- [ ] Clipboard auto-expiry (24 h default); clear on lock (option)
+- [ ] Shelf: stacked pile that fans out; tiny thumbnail in the collapsed island; pin open; screenshots land on the shelf (option)
+- [ ] Focus-safe paste (paste at the caret without stealing focus), as Island does
+
+### Modes and context — [13 §52–57](research/13-modes-ai-devices-edge-cases.md#52-focus-mode)
+- [ ] Focus profile: quiet island, timer as glance, rim fills with time, held cards shown as one summary at the end
+- [ ] Pomodoro, countdown, open-ended; task name in the pill
+- [ ] Daily focus total and a 7-day chart (local, no streaks)
+- [ ] Warn when a calendar event starts before a focus session ends
+- [ ] Gaming profile: hidden or minimal pill, only calls/battery/music
+- [ ] Optional local playtime per game
+- [ ] FAQ entry: why WinOrbit is anti-cheat safe
+- [ ] Merge profiles to Focus/Study, Gaming, Night, Minimal (+ custom)
+- [ ] Night profile: dimmer glass, Calm motion, warmer accent, fewer cards
+- [ ] Ambient view (big clock + slow gradient) without music
+- [ ] Meeting quiet mode when a call app uses the microphone
+- [ ] Restore each monitor arrangement's widget layout
+- [ ] Every automatic switch says why, with Undo; one switch to disable all automation
+- [ ] Profile triggers: app, schedule, power, monitor count, headphones
+
+### Agents, AI and extensions — [13 §58–60](research/13-modes-ai-devices-edge-cases.md#58-coding-agents)
+- [ ] Click an agent to bring its terminal to the front
+- [ ] Distinct done/failed build cards with the failing step
+- [ ] Agents widget mirroring the tab
+- [ ] AI usage warning card at 80 %, labelled as an estimate for plan limits
+- [ ] Usage for other tools that keep local logs (Codex, …)
+- [ ] Approve agent prompts from the island: **only** via documented hooks, full command shown, off by default (research; risky)
+- [ ] Declarative extensions: JSON launcher commands, Control Centre tiles, island tabs and widgets drawn with WinOrbit's own components
+- [ ] Approval per extension that runs a command; show what it runs and its last run
+- [ ] One local library for themes, sets, presets and extensions
+
+### Weather, prayer times, devices — [13 §61–63](research/13-modes-ai-devices-edge-cases.md#61-weather)
+- [ ] **Weather attribution line** ("Weather data by Open-Meteo.com", CC BY 4.0), in the weather page and About
+- [ ] Hourly line graph, 7-day forecast, wind, humidity, sunrise/sunset
+- [ ] Several saved cities
+- [ ] Sky-gradient weather panel; animated icons (static with Reduced Motion)
+- [ ] Prayer times module: offline calculation (MIT Adhan method ported, no packages), methods and adjustments, next-prayer glance, day widget, optional user sound, Ramadan times, Hijri date line
+- [ ] World clock rows with day/night shading; a "second city" glance
+- [ ] Devices view: Bluetooth devices by type with battery where reported, rename devices
+- [ ] External drives with free space and safe eject; monitor list with resolution and refresh rate
+
+### Fullscreen, input and accessibility — [13 §64–66](research/13-modes-ai-devices-edge-cases.md#64-fullscreen-visibility-and-screen-space)
+- [ ] Optional 4 px edge handle; push against the edge for 300 ms to reveal
+- [ ] Hide when a window reaches the pill (Island's approach)
+- [ ] Laptop defaults: Slim, battery glance, effects lower on battery
+- [ ] Middle-click play/pause; right-click menu with quiet, through mode, hide for 1 h
+- [ ] Click-through ("through") mode
+- [ ] Ignore the wheel for 300 ms after the pointer arrives
+- [ ] Rebindable shortcuts for Music Mode, mic mute, through mode, Control Centre
+- [ ] Animated gesture diagrams in Settings; each gesture can be turned off
+- [ ] Separate switches for spring overshoot and pulsing effects
+- [ ] Text scales with Windows' text size; the island grows in height
+- [ ] Colour-blind-safe status pairs (blue/orange)
+- [ ] Readability-first lyric mode
+- [ ] Hot corners (optional)
+
+### Performance as a feature — [13 §67](research/13-modes-ai-devices-edge-cases.md#67-performance-as-part-of-the-experience)
+- [ ] Visual quality: Efficient / Balanced / Full, picked from the GPU tier
+- [ ] Measured cost shown next to expensive options
+- [ ] "What's using resources" panel
+- [ ] "Reduce effects" in the Control Centre and tray
+- [ ] Live glass updates less when the background is still
+- [ ] Visualiser frame cap (30/60)
+
+### Small utilities — [14 §71](research/14-feature-decisions-and-inventory.md#71-utility-candidates)
+- [ ] Colour picker
+- [ ] Screenshot annotation: arrows, boxes, text, **blur**
+- [ ] PC health card: disk space, uptime, battery health, pending restart
+- [ ] Network details (adapter, IP, gateway, DNS) shown locally
+- [ ] "Open these apps in these positions" as a launcher command
+- [ ] Small milestone moments (first focus week): a quiet check, no confetti
+
+### Curate existing features — [14 §68](research/14-feature-decisions-and-inventory.md#68-existing-features-keep-redesign-merge-or-remove)
+- [ ] Neutral rim by default; Prism/Aurora as options
+- [ ] Eyes glance demoted to an optional character
+- [ ] Rainmeter manager and tweaks moved under Advanced
+- [ ] System glance: one metric per slot
+- [ ] Lo-fi and Ambient become Music Mode presets
+
+**Competitor pressure on "Not doing":** phone ↔ PC transfer by QR is now in Island, Dynamic Glass and at least five earlier competitors. The reason for not doing it (a network port open on the LAN) still stands; revisit only with a design that opens nothing by default and asks every time.
+
+## Not doing
+
+Reasons in [DECISIONS.md](DECISIONS.md).
+
+- Taskbar styling or transparency through Explorer (needs code injected into Explorer)
+- FPS in the game bar (needs code inside the game or admin)
+- Phone ↔ PC transfer by QR code
+- Live radio
+- Song recognition, Discord call controls, a web drawer, a built-in Rainmeter engine
+- Desktop pets on by default
+- AI that's on by default or needs a WinOrbit account
