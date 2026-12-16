@@ -176,7 +176,7 @@ public partial class IslandWindow
                 }
                 else Dispatcher.BeginInvoke(() => { if (!Pill.IsMouseOver) SetWheelHook(false); });
             }
-            catch { }
+            catch (Exception ex) { Core.Log.WarnOnce("Island wheel hook", ex); }
         }
         return Interop.Native.CallNextHookEx(_wheelHook, code, wParam, lParam);
     }

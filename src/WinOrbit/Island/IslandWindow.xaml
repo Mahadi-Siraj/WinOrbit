@@ -217,10 +217,14 @@
                     </Grid.RowDefinitions>
 
                     <Grid>
-                        <Border Background="{DynamicResource T.Input}" CornerRadius="10" HorizontalAlignment="Left" VerticalAlignment="Center" Padding="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Background="{DynamicResource T.Input}" CornerRadius="10" HorizontalAlignment="Left" VerticalAlignment="Center" Padding="1" ClipToBounds="True">
                             <StackPanel x:Name="Tabs" Orientation="Horizontal"/>
                         </Border>
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <StackPanel Grid.Column="1" Margin="6,0,0,0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                             <Button x:Name="PinButton" Style="{StaticResource Button.Icon}" Content="&#xE718;" Width="30" Height="30" FontSize="12" ToolTip="Keep open" AutomationProperties.Name="Keep open" Click="OnPin"/>
                             <Button Style="{StaticResource Button.Icon}" Content="&#xE713;" Width="30" Height="30" FontSize="12" ToolTip="Island settings" AutomationProperties.Name="Island settings" Click="OnSettings"/>
                             <Button Style="{StaticResource Button.Icon}" Content="&#xE70E;" Width="30" Height="30" FontSize="12" ToolTip="Collapse (Esc)" AutomationProperties.Name="Collapse" Click="OnCollapseClick"/>

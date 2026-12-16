@@ -187,8 +187,8 @@ public sealed class MusicView : Window
         vol.Children.Add(IconText("", 13, 0.6).With(t => t.VerticalAlignment = VerticalAlignment.Center));
         _volume = new Bar("Volume") { Margin = new Thickness(10, 0, 10, 0) };
         Grid.SetColumn(_volume, 1);
-        _volume.Dragging += v => Audio.SetVolume(v);
-        _volume.Committed += v => Audio.SetVolume(v);
+        _volume.Dragging += v => Audio.SetVolume(v, quiet: true);   // the bar shows the level; keep the island's meter hidden
+        _volume.Committed += v => Audio.SetVolume(v, quiet: true);
         vol.Children.Add(_volume);
         vol.Children.Add(IconText("", 13, 0.6).With(t => { t.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(t, 2); }));
         middle.Children.Add(vol);

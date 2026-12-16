@@ -335,7 +335,7 @@ public sealed class RainmeterPage : PageBase
             debounce.Tick += (_, _) => { debounce.Stop(); R.Scan(); RenderLibrary(); };
             _iniWatcher.Changed += (_, _) => Dispatcher.BeginInvoke(() => { debounce.Stop(); debounce.Start(); });
         }
-        catch { }
+        catch (Exception ex) { Log.Warn("Watching Rainmeter.ini: " + ex.Message); }
     }
 
     protected override void OnLeave() { _iniWatcher?.Dispose(); _iniWatcher = null; }

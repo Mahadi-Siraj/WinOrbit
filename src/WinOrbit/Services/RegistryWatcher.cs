@@ -2,6 +2,8 @@ using Microsoft.Win32;
 
 using static WinOrbit.Interop.Native;
 
+using WinOrbit.Core;
+
 namespace WinOrbit.Services;
 
 /// <summary>
@@ -29,7 +31,7 @@ internal sealed class RegistryWatcher : IDisposable
         {
             if (_disposed) return;
             Arm();   // one notification per registration: re-arm first so a quick second write isn't missed
-            try { _changed(); } catch { }
+            try { _changed(); } catch (Exception ex) { Log.WarnOnce("Registry change handler", ex); }
         }, null, Timeout.Infinite, false);
     }
 

@@ -827,3 +827,15 @@ public class PrivacyTests
         Assert.Equal(5, r.Days[0].RainChance);
     }
 }
+
+public class LogOnceTests
+{
+    [Fact]
+    public void A_repeating_failure_is_logged_once_per_place()
+    {
+        var where = "test place " + Guid.NewGuid();
+        Assert.True(Log.FirstTime(where));
+        Assert.False(Log.FirstTime(where));
+        Assert.True(Log.FirstTime(where + " elsewhere"));
+    }
+}

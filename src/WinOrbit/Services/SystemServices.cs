@@ -308,9 +308,17 @@ public static class Audio
         return ep is not null && ep.GetMasterVolumeLevelScalar(out var v) == 0 ? v : null;
     }
 
-    public static void SetVolume(double value)
+    /// <summary>
+    /// Event context WinOrbit passes with a volume change it already shows on screen (the music view's own slider).
+    /// Windows hands it back in every volume notification, so <see cref="AudioWatcher"/> can tell the change was ours
+    /// and keep the island's volume meter from popping up on top of the slider.
+    /// </summary>
+    internal static readonly Guid QuietContext = new("6f1d7a52-3c0e-4b8e-9a51-2d4f8c7e0b13");
+
+    /// <param name="quiet">True when the caller shows the new level itself, so the island's volume meter stays hidden.</param>
+    public static void SetVolume(double value, bool quiet = false)
     {
-        var ctx = Guid.Empty;
+        var ctx = quiet ? QuietContext : Guid.Empty;
         Endpoint()?.SetMasterVolumeLevelScalar((float)Math.Clamp(value, 0, 1), ref ctx);
     }
 
@@ -404,7 +412,7 @@ public static class Brightness
             try { action(arr[0].hPhysicalMonitor); }
             finally { Native.DestroyPhysicalMonitors(count, arr); }
         }
-        catch { }
+        catch (Exception ex) { Log.WarnOnce("Monitor brightness (DDC/CI)", ex); }
     }
 }
 

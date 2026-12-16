@@ -22,7 +22,6 @@ public sealed class AudioWatcher : IDisposable
     private IntPtr _callbackPtr;
     private VolumeCallback? _callback;
     private DeviceClient? _client;
-    private DateTime _suppressUntil;
 
     public AudioWatcher(Dispatcher ui) => _ui = ui;
 
@@ -38,8 +37,11 @@ public sealed class AudioWatcher : IDisposable
         catch (Exception ex) { Log.Warn("Audio events unavailable: " + ex.Message); }
     }
 
-    /// <summary>Don't announce changes WinOrbit itself makes for a moment (its own sliders already show the value).</summary>
-    public void SuppressBriefly() => _suppressUntil = DateTime.UtcNow.AddMilliseconds(400);
+    /// <summary>
+    /// True for a change WinOrbit made and already shows (see <see cref="Audio.QuietContext"/>), so it isn't announced
+    /// again. Changes from keys, the taskbar, other apps and the island's scroll wheel carry another context.
+    /// </summary>
+    internal static bool IsQuiet(Guid eventContext) => eventContext == Audio.QuietContext;
 
     private void Attach()
     {
@@ -107,9 +109,9 @@ public sealed class AudioWatcher : IDisposable
     private void OnNotify(IntPtr data)
     {
         // AUDIO_VOLUME_NOTIFICATION_DATA: GUID context (16 bytes), BOOL muted, float master volume, ...
+        if (IsQuiet(Marshal.PtrToStructure<Guid>(data))) return;
         var muted = Marshal.ReadInt32(data, 16) != 0;
         var level = BitConverter.Int32BitsToSingle(Marshal.ReadInt32(data, 20));
-        if (DateTime.UtcNow < _suppressUntil) return;
         _ui.BeginInvoke(() => VolumeChanged?.Invoke(Math.Clamp(level, 0, 1), muted));
     }
 
@@ -123,7 +125,7 @@ public sealed class AudioWatcher : IDisposable
     {
         private readonly AudioWatcher _owner;
         public VolumeCallback(AudioWatcher owner) => _owner = owner;
-        public int OnNotify(IntPtr data) { try { _owner.OnNotify(data); } catch { } return 0; }
+        public int OnNotify(IntPtr data) { try { _owner.OnNotify(data); } catch (Exception ex) { Log.WarnOnce("Volume notification", ex); } return 0; }
     }
 
     private sealed class DeviceClient : IMMNotificationClient

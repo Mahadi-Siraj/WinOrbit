@@ -201,9 +201,9 @@ public static class Tweaks
             if (t is null) continue;
             try { t.Write(value); n++; } catch (Exception ex) { Log.Error($"Revert {id}", ex); }
         }
-        if (b.AccentColor is { } accent) { try { SetSystemAccent(ColorMath.Parse(accent), false); n++; } catch { } }
+        if (b.AccentColor is { } accent) { try { SetSystemAccent(ColorMath.Parse(accent), false); n++; } catch (Exception ex) { Log.Warn("Restore accent colour: " + ex.Message); } }
         if (b.Wallpaper is { } wp && File.Exists(wp)) { WallpaperEngine.SetWallpaper(wp); n++; }
-        try { File.Move(BackupFile, BackupFile + $".restored-{DateTime.Now:yyyyMMdd-HHmmss}"); } catch { }
+        try { File.Move(BackupFile, BackupFile + $".restored-{DateTime.Now:yyyyMMdd-HHmmss}"); } catch (Exception ex) { Log.Warn("Tweaks backup rename: " + ex.Message); }
         return n;
     }
 
@@ -368,7 +368,7 @@ public static class Startup
             k.DeleteValue(legacy);
             if (!Environment.ProcessPath!.Contains("\\bin\\", StringComparison.OrdinalIgnoreCase)) SetRunKey(true);
         }
-        catch { }
+        catch (Exception ex) { Log.Warn("Old start-up entry: " + ex.Message); }
     }
 }
 

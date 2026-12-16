@@ -193,7 +193,7 @@ public sealed class DeviceEvents : IDisposable
                 AnnounceNet(NetKind.WiFi, name, connected);
             });
         }
-        catch { }
+        catch (Exception ex) { Log.WarnOnce("Wi-Fi notification", ex); }
     }
 
     // ------------------------------------------------------------------ Wi-Fi and Bluetooth radios

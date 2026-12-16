@@ -136,7 +136,7 @@ Can't be done within the rules (say so in the guide): other apps' tray icons and
 - [ ] Performance budgets and a check that catches regressions
 - [ ] Accessibility pass (keyboard, screen reader, contrast)
 - [ ] Safe mode (start with extras off after a crash)
-- [ ] Replace silent `catch {}` blocks with logging
+- [ ] Replace silent `catch {}` blocks with logging (partly done 16 Dec 2026: the ones that could hide a real fault now log via `Log.WarnOnce`; the remaining ~78 are clean-up or optional extras, still to review one by one)
 - [ ] ARM64 build
 
 ### Features

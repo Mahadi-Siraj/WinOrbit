@@ -406,7 +406,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        try { Hub.Store?.Flush(); } catch { }
+        try { Hub.Store?.Flush(); } catch (Exception ex) { Log.Warn("Saving settings on exit: " + ex.Message); }
         try { Hub.Shell?.RemoveTray(); } catch { }
         _mutex?.Dispose();
         base.OnExit(e);

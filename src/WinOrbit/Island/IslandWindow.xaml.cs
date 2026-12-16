@@ -1277,19 +1277,36 @@ public partial class IslandWindow : Window
         Tabs.Children.Clear();
         var active = ActiveTabs();
         if (!active.Contains(_tab)) _tab = active[0];
-        // Each button narrows as modules are added so the bar always clears the pin, settings and collapse buttons
-        // (about 326 px are free beside them; each button is its ~16 px glyph, its padding and a 2 px margin each side).
-        var pad = Math.Clamp(((ExpandedWidth - 134) / active.Count - 20) / 2, 5, 11);
+        // Each button narrows as modules are added so the bar always clears the pin, settings and collapse buttons.
+        var (pad, iconSize) = TabFit(ExpandedWidth - 134, active.Count);
         foreach (var t in active.Select(id => AllTabs.First(a => a.Id == id)))
         {
             var rb = new RadioButton { GroupName = "IslandTabs" + GetHashCode(), ToolTip = t.Name, Tag = t.Id, Padding = new Thickness(pad, 6, pad, 6), IsChecked = t.Id == _tab };
             rb.SetResourceReference(StyleProperty, "Segment");
             System.Windows.Automation.AutomationProperties.SetName(rb, t.Name);
-            var icon = new TextBlock { Text = t.Glyph, FontSize = 14, FontFamily = (FontFamily)FindResource("F.Icons") };
+            var icon = new TextBlock { Text = t.Glyph, FontSize = iconSize, FontFamily = (FontFamily)FindResource("F.Icons") };
             rb.Content = icon;
             rb.Checked += (_, _) => { if (!_loadingUi) ShowTab((string)rb.Tag); };
             Tabs.Children.Add(rb);
         }
+    }
+
+    /// <summary>
+    /// Side padding and icon size for <paramref name="count"/> tab buttons in <paramref name="available"/> px, so the
+    /// row never runs under the pin, settings and collapse buttons. A button is its icon (about as wide as its font
+    /// size), its padding on both sides and the style's 2 px margin on both sides. Roomy first; then tighter padding;
+    /// then smaller icons (never below 11 px).
+    /// </summary>
+    internal static (double Pad, double IconSize) TabFit(double available, int count)
+    {
+        if (count <= 0) return (11, 14);
+        var each = available / count;
+        foreach (var size in new[] { 14.0, 13, 12, 11 })
+        {
+            var pad = Math.Floor((each - size - 4) / 2);
+            if (pad >= 3 || size == 11) return (Math.Clamp(pad, 1, 11), size);
+        }
+        return (1, 11);
     }
 
     private void ShowTab(string id)

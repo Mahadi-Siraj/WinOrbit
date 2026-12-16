@@ -159,7 +159,7 @@ Project skills live in `.claude/skills/`. Claude loads one when a task matches i
 |---|---|
 | `microsoft-docs` | Microsoft's official Learn MCP server. Real API signatures and minimum Windows builds instead of guesses |
 | `superpowers` | Skills for test-driven development, systematic debugging and verify-before-done (336k GitHub stars) |
-| `pr-review-toolkit` | Review agents, including a silent-failure hunter (useful for the 89 empty `catch {}` blocks) and a test-coverage reviewer |
+| `pr-review-toolkit` | Review agents, including a silent-failure hunter (useful for the ~78 remaining empty `catch {}` blocks) and a test-coverage reviewer |
 | `claude-md-management` | Audits and tidies CLAUDE.md and AGENTS.md |
 
 **Third-party skills, plugins and MCP servers:**

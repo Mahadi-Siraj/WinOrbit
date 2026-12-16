@@ -36,7 +36,7 @@ public static class Paths
             var legacy = Path.Combine(Path.GetDirectoryName(root)!, "Glass" + "wave");
             if (!Directory.Exists(root) && Directory.Exists(legacy)) Directory.Move(legacy, root);
         }
-        catch { }
+        catch { }   // runs while Paths is being set up, before the log folder is known; the old folder simply stays
         return root;
     }
 
@@ -109,6 +109,19 @@ public static class Log
     public static void Info(string message) => Write("INFO", message);
     public static void Warn(string message) => Write("WARN", message);
     public static void Error(string message, Exception? ex = null) => Write("ERROR", ex is null ? message : $"{message}: {ex.GetType().Name}: {ex.Message}");
+
+    private static readonly HashSet<string> Reported = new();
+
+    /// <summary>
+    /// Logs a failure the app can carry on from, once per <paramref name="where"/> per run, so a fault in something
+    /// that runs often (a mouse hook, a volume callback) leaves one line instead of filling the log.
+    /// </summary>
+    public static void WarnOnce(string where, Exception ex)
+    {
+        if (FirstTime(where)) Write("WARN", $"{where}: {ex.GetType().Name}: {ex.Message} (further errors here are not logged this run)");
+    }
+
+    internal static bool FirstTime(string where) { lock (Reported) return Reported.Add(where); }
 
     private static void Write(string level, string message)
     {

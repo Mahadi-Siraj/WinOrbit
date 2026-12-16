@@ -19,14 +19,14 @@ Updated 16 December 2026. This is the owner's call: change it here when it chang
 1. **Finish the inspiration research** (after 22 Dec 2026). Output: a summary (top findings, competitor table, features ranked, design and motion rules, Music Mode ideas, marketing lessons) and an **ideas checklist** marking each idea done or not done against FEATURES.md. Fold the results into research 11 and 14 and this plan.
 2. **Release 2.1 as a beta.**
    * `/code-review` in a fresh session, and fix what it finds.
-   * Small known fix: `AudioWatcher.SuppressBriefly` is never called, so moving WinOrbit's own volume slider may also pop the island's volume meter.
+   * ~~Small known fix: the Music view's volume slider also popped the island's volume meter.~~ Fixed 16 Dec 2026: WinOrbit tags its own change and the island ignores it.
    * Decide the volume pop-up question (recommendation: leave Windows' own pop-up alone).
    * Merge or close Dependabot #5.
    * `/winorbit-verify`, `/winorbit-release-check`, then the owner's OK to push. Release = bump `VERSION`, "New in 2.1" in `.github/release-notes.md`, push to `main`.
    * A short launch video in the agreed calm product-launch style (cards and kinetic type, about 60 s, top 3–5 features).
 3. **Trust.** Microsoft Store listing (the owner opens a Partner Center account; test-install the package from #6 first), keep the SignPath application going, make releases tag-only with an approval step, follow up the winget submission.
 4. **Reach.** Test on a laptop, on several monitors with mixed scaling, and in a Windows 10 virtual machine. Recruit beta testers and fix what breaks.
-5. **Foundations.** Performance budgets with a check that catches regressions, an accessibility pass, safe mode after a crash, and logging instead of silent `catch {}` blocks.
+5. **Foundations.** Performance budgets with a check that catches regressions, an accessibility pass, safe mode after a crash, and logging instead of silent `catch {}` blocks (started 16 Dec 2026: the 10 that could hide a real fault now log, once per run where they repeat; the rest are clean-up or optional extras).
 6. **Next headline: Taskbar-free mode.** One switch that auto-hides Windows' taskbar and turns on WinOrbit's own dock, with the status on the island's glance. The checklist is in [FEATURES.md › Next up](FEATURES.md#next-up).
 7. **Music Mode.** Build the cinematic Music Mode (full screen and window, Album Glow, Line view); prototype Constellation, Liquid and Orbital lyrics against their conditions ([research 11](research/11-music-mode.md), [14 §69](research/14-feature-decisions-and-inventory.md#69-candidate-signature-features), [§73](research/14-feature-decisions-and-inventory.md#73-the-music-reference-collection)).
 8. **Signature features** marked *Build* in [research 14 §69](research/14-feature-decisions-and-inventory.md#69-candidate-signature-features): an activity queue (one main, two side, "+N"), Adaptive Island as visible rules with undo, one-click desktop transformation, a device hub with honest battery data, Visual Focus mode, universal quick actions.
@@ -90,6 +90,7 @@ Collected from the owner's messages and notes, so nothing gets forgotten. Each s
 
 * **The main idea (never lose this):** light, and the only app you need to make the desktop look aesthetic and cool, while keeping everything private. WinOrbit should be the first and only top choice for customising Windows.
 * The owner's private inspiration folder (desktop setups, competitor captures, clips; never committed) holds about 250 reference images and videos. The widget ideas from it shipped in 2.0; the rest of the images still need a pass for Music Mode, glow and theme-switch ideas.
+* **Simpler, friendlier settings and UI (owner, 16 Dec 2026):** the settings and island feel overwhelming and too complex. Wanted: fewer things on screen at once, pictures and live previews for choices, and confirmation pop-ups that look good. A major redesign, after the inspiration research; "it has so much potential".
 * **Music Mode effects:** more than one visual style, glow, liquid and "living" glass.
 * A **satisfying effect when switching themes**.
 * **Cursor effects** and **emoji** touches, kept tasteful and optional.

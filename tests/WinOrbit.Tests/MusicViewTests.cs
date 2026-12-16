@@ -66,4 +66,12 @@ public class MusicViewTests
         Assert.Equal("1:00:00", MusicView.Clock(TimeSpan.FromHours(1)));
         Assert.Equal("0:00", MusicView.Clock(TimeSpan.FromSeconds(-2)));
     }
+
+    [Fact]
+    public void The_music_view_slider_does_not_pop_the_island_volume_meter_but_other_changes_do()
+    {
+        Assert.True(AudioWatcher.IsQuiet(Audio.QuietContext));   // the music view's own slider
+        Assert.False(AudioWatcher.IsQuiet(Guid.Empty));           // keys, taskbar, island scroll wheel
+        Assert.False(AudioWatcher.IsQuiet(Guid.NewGuid()));       // another app
+    }
 }
