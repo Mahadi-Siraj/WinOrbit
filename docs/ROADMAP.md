@@ -20,6 +20,7 @@ Updated 16 December 2026. This is the owner's call: change it here when it chang
 2. **Release 2.1 as a beta.**
    * `/code-review` in a fresh session, and fix what it finds.
    * ~~Small known fix: the Music view's volume slider also popped the island's volume meter.~~ Fixed 16 Dec 2026: WinOrbit tags its own change and the island ignores it.
+   * **WinOrbit + Claude link** (small to medium): one-click connect, jump-to-Claude buttons and an honest AI chat tab. The full plan is under "What the owner has said they want".
    * Decide the volume pop-up question (recommendation: leave Windows' own pop-up alone).
    * Merge or close Dependabot #5.
    * `/winorbit-verify`, `/winorbit-release-check`, then the owner's OK to push. Release = bump `VERSION`, "New in 2.1" in `.github/release-notes.md`, push to `main`.
@@ -109,6 +110,12 @@ Collected from the owner's messages and notes, so nothing gets forgotten. Each s
 * **Better launch videos:** consider voice-over and sound effects; reach the right audience; a new Short before each release.
 * **Use helpful tools, skills and plugins** if they raise quality, after checking each one is safe (no unvetted installs).
 * **Translations** later (top 5–10 languages), and possibly a **Mac/Linux sister app**.
+* **WinOrbit + Claude link (owner, 16 Dec 2026; planned, build after 22 Dec).** The owner asked to sign in to WinOrbit's AI chat with their Claude account. **Not allowed:** Anthropic's Agent SDK docs say third-party developers may not "offer claude.ai login or rate limits" without prior approval; apps use API keys. So WinOrbit never uses the owner's Pro/Max plan and never routes its chat through Claude Code. What already exists: the Coding agents tab (Claude Code hooks report working / needs you / done; the island pops a card when Claude needs you and a peek when it finishes) and the AI usage tab. The plan makes that link easy and more useful:
+  1. **One-click connect.** Replace "Copy setup" with *Connect Claude Code*: a confirmation pop-up shows exactly what will be added to `%USERPROFILE%\.claude\settings.json`, WinOrbit keeps a backup, adds its six async hooks next to the user's own (never replacing or duplicating them), and shows "Connected". *Disconnect* removes only WinOrbit's hooks. A merge function with unit tests: keeps other hooks and settings, runs twice without duplicates, refuses a file it can't parse (says so, changes nothing).
+  2. **Jump to Claude.** Each agent row and the "needs you" card get an *Open* button: the Claude app if it is installed, otherwise a terminal in the session's folder. Check the Claude app's launch method (URI or app ID) in its docs before building; hide the button when nothing suitable is found.
+  3. **AI chat tab honesty.** An *Open Claude* button and one plain line: "WinOrbit can't use your Claude plan (Anthropic's rule). Chat here uses your own API key, or open Claude." The API-key chat stays as it is.
+  4. **Phone alerts** stay with Claude's own apps (Remote Control and the mobile app already notify); WinOrbit adds no network access for this.
+  * Checks: unit tests for the merge and the button logic; a real run on a copy of the settings file (the owner's real file is backed up first and restored); `/winorbit-ui-check` dark and light; USER-GUIDE, PRIVACY (WinOrbit writes to Claude's settings file only when you press Connect) and FEATURES updated.
 * Rejected so far: phone-to-PC file transfer by QR, heavy phonk-style edits, desktop pets on by default.
 
 ## Backlog and history
