@@ -74,3 +74,66 @@ public class PaletteThemeTests
         Assert.Equal("#ABCDEF", new Theme { TextDark = "#ABCDEF" }.Clone().TextDark);
     }
 }
+
+public class TextContrastTests
+{
+    private static Color Over(Color fg, double alpha, Color bg) => Color.FromRgb(
+        (byte)Math.Round(fg.R * alpha + bg.R * (1 - alpha)),
+        (byte)Math.Round(fg.G * alpha + bg.G * (1 - alpha)),
+        (byte)Math.Round(fg.B * alpha + bg.B * (1 - alpha)));
+
+    private static IEnumerable<(string Name, Color Bg)> Backgrounds(Color tint, bool dark)
+    {
+        yield return ("window", tint);
+        yield return ("card", Over(Colors.White, ThemeEngine.CardOpacity(dark), tint));
+    }
+
+    public static TheoryData<string, bool> Looks()
+    {
+        var data = new TheoryData<string, bool>();
+        foreach (var t in Presets.All)
+        {
+            data.Add(t.Id, true);
+            if (t.Mode != ThemeMode.Dark) data.Add(t.Id, false);
+        }
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(Looks))]
+    public void Every_text_colour_keeps_4_5_to_1_contrast(string id, bool dark)
+    {
+        var look = Presets.All.First(t => t.Id == id);
+        var tint = ColorMath.Parse(dark ? look.Dark.Tint : look.Light.Tint, dark ? Color.FromRgb(0x12, 0x15, 0x1C) : Color.FromRgb(0xF6, 0xF8, 0xFC));
+        var text = ThemeEngine.TextColour(dark ? look.TextDark : look.TextLight, dark, tint, out _);
+        var (danger, good, warn) = ThemeEngine.StatusColours(dark, tint);
+        var (secondary, faint) = ThemeEngine.TextAlphas(text, tint, dark);
+        var colours = new (string, Color, double)[]
+        {
+            ("text", text, 1), ("secondary", text, secondary), ("faint", text, faint),
+            ("danger", danger, 1), ("good", good, 1), ("warn", warn, 1),
+        };
+        var failures = new List<string>();
+        foreach (var (bgName, bg) in Backgrounds(tint, dark))
+            foreach (var (name, c, alpha) in colours)
+            {
+                var ratio = ColorMath.Contrast(Over(c, alpha, bg), bg);
+                if (ratio < 4.5) failures.Add($"{name} on {bgName}: {ratio:0.00}");
+            }
+        Assert.True(failures.Count == 0, $"{id} {(dark ? "dark" : "light")}: " + string.Join(", ", failures));
+    }
+
+    [Fact]
+    public void Standard_looks_keep_their_designed_levels_and_faint_text_stays_quieter()
+    {
+        var (sd, fd) = ThemeEngine.TextAlphas(Color.FromRgb(0xF5, 0xF7, 0xFB), Color.FromRgb(0x12, 0x15, 0x1C), true);
+        var (sl, fl) = ThemeEngine.TextAlphas(Color.FromRgb(0x10, 0x16, 0x22), Color.FromRgb(0xF6, 0xF8, 0xFC), false);
+        Assert.Equal(0.70, sd, 2);
+        Assert.Equal(0.68, sl, 2);
+        Assert.InRange(fd, 0.50, 0.56);   // raised a little from the old 0.46
+        Assert.InRange(fl, 0.60, 0.64);   // raised from the old 0.48
+        Assert.True(fd < sd && fl < sl);
+        // The standard red, green and amber already pass, so they are unchanged.
+        Assert.Equal(Color.FromRgb(0xC4, 0x2B, 0x1C), ThemeEngine.StatusColours(false, Color.FromRgb(0xF6, 0xF8, 0xFC)).Danger);
+    }
+}

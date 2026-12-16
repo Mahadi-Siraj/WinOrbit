@@ -134,9 +134,9 @@ Can't be done within the rules (say so in the guide): other apps' tray icons and
 - [ ] Test in a Windows 10 virtual machine
 - [ ] Beta testers
 - [ ] Performance budgets and a check that catches regressions
-- [ ] Accessibility pass (keyboard, screen reader, contrast) (started 16 Dec 2026: every settings row's slider, drop-down, text box and switch now carries its row's label as its screen-reader name and the description as help text; picture cards, profile buttons, app-launcher buttons and the AI chat send button are named. The island's Control Centre tiles and round Wi-Fi/Bluetooth buttons now read as on/off switches, and the volume and brightness pills as sliders Narrator can set. Keyboard and contrast still to check)
+- [ ] Accessibility pass (keyboard, screen reader, contrast) (started 16 Dec 2026: every settings row's slider, drop-down, text box and switch now carries its row's label as its screen-reader name and the description as help text; picture cards, profile buttons, app-launcher buttons and the AI chat send button are named. The island's Control Centre tiles and round Wi-Fi/Bluetooth buttons now read as on/off switches, and the volume and brightness pills as sliders Narrator can set. Text contrast fixed: hints and captions were below 4.5:1 (3.2:1 in light), and colour-scheme looks now raise faint text and status colours as far as 4.5:1 needs, tested for every look. Keyboard still to check)
 - [ ] Safe mode (start with extras off after a crash)
-- [ ] Replace silent `catch {}` blocks with logging (partly done 16 Dec 2026: the ones that could hide a real fault now log via `Log.WarnOnce`; the remaining ~78 are clean-up or optional extras, still to review one by one)
+- [ ] Replace silent `catch {}` blocks with logging (16 Dec 2026: the ones that could hide a real fault now log via `Log.WarnOnce`, including the privacy indicator's mic/camera check and the USB name lookup; the screen recorder, device events and privacy indicator are fully reviewed, with a note on each clean-up catch saying why it stays quiet. About 60 uncommented ones remain to review)
 - [ ] ARM64 build
 
 ### Features

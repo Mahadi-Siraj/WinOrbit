@@ -122,7 +122,7 @@ internal sealed class Recorder
         catch
         {
             await r.StopAsync();
-            try { System.IO.File.Delete(path); } catch { }
+            try { System.IO.File.Delete(path); } catch { }   // the recording already failed; a leftover partial file is not worth a second error
             throw;
         }
     }
@@ -240,8 +240,8 @@ internal sealed class Recorder
         _stopping = true;
         _clock.Stop();
         var end = Now() - _start;
-        try { _pool.FrameArrived -= OnFrame; } catch { }
-        try { _session.Dispose(); } catch { }
+        try { _pool.FrameArrived -= OnFrame; } catch { }   // shutting down: nothing useful to do if this fails
+        try { _session.Dispose(); } catch { }   // shutting down: nothing useful to do if this fails
         _loopback?.Stop();   // flushes the last sound and ends the sound stream
 
         // A screen that didn't change at the end still lasts until Stop: repeat the last picture there.
@@ -266,7 +266,7 @@ internal sealed class Recorder
             else if (t.IsFaulted) _error ??= "The encoder failed: " + t.Exception?.InnerException?.Message;
             else finished = true;
         }
-        try { _file?.Dispose(); } catch { }
+        try { _file?.Dispose(); } catch { }   // the result above is already decided; closing the file is best effort
         Release();
         if (_frames == 0) _error ??= "Nothing was recorded.";
         var saved = finished && _frames > 0;
@@ -276,11 +276,11 @@ internal sealed class Recorder
 
     private void Release()
     {
-        try { _pool?.Dispose(); } catch { }
+        try { _pool?.Dispose(); } catch { }   // shutting down: nothing useful to do if this fails
         foreach (var s in _slots)
         {
             if (s is null) continue;
-            try { (s.Surface as IDisposable)?.Dispose(); } catch { }
+            try { (s.Surface as IDisposable)?.Dispose(); } catch { }   // shutting down: nothing useful to do if this fails
             if (s.Texture != IntPtr.Zero) { Marshal.Release(s.Texture); s.Texture = IntPtr.Zero; }
         }
         _gpu.Dispose();
@@ -420,7 +420,7 @@ internal sealed class Recorder
             _stop = true;
             if (_thread.IsAlive) { _thread.Join(1000); return; }
             // Never started (the encoder couldn't be set up): let the device go now.
-            try { Marshal.ReleaseComObject(_capture); Marshal.ReleaseComObject(_client); } catch { }
+            try { Marshal.ReleaseComObject(_capture); Marshal.ReleaseComObject(_client); } catch { }   // shutting down: nothing useful to do if this fails
             _lane.End();
         }
 
@@ -472,8 +472,8 @@ internal sealed class Recorder
             catch (Exception ex) { _fail("the sound stopped: " + ex.Message); }
             finally
             {
-                try { _client.Stop(); } catch { }
-                try { Marshal.ReleaseComObject(_capture); Marshal.ReleaseComObject(_client); } catch { }
+                try { _client.Stop(); } catch { }   // shutting down: nothing useful to do if this fails
+                try { Marshal.ReleaseComObject(_capture); Marshal.ReleaseComObject(_client); } catch { }   // shutting down: nothing useful to do if this fails
                 _lane.End();
             }
         }

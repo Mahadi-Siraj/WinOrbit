@@ -103,6 +103,55 @@ public sealed class ThemeEngine
     /// The text colour for a look: its palette's own colour when it has one that reads well on its tint, otherwise
     /// WinOrbit's near-white or near-black.
     /// </summary>
+    /// <summary>How much white a card lays over the window tint.</summary>
+    internal static double CardOpacity(bool dark) => dark ? 0.055 : 0.62;
+
+    /// <summary>The solid backgrounds text sits on: the window tint and a card on it.</summary>
+    internal static Color[] TextBackgrounds(Color tint, bool dark) => [tint, ColorMath.Lerp(tint, Colors.White, CardOpacity(dark))];
+
+    /// <summary>Contrast every text colour keeps on <see cref="TextBackgrounds"/>: WCAG AA (4.5:1) plus a little margin for rounding.</summary>
+    internal const double TextContrastTarget = 4.6;
+
+    /// <summary>The lowest opacity at or above <paramref name="preferred"/> at which <paramref name="text"/> reaches the target on every background.</summary>
+    internal static double ReadableAlpha(Color text, double preferred, Color[] backgrounds)
+    {
+        for (var a = preferred; a < 1; a += 0.01)
+            if (backgrounds.All(bg => ColorMath.Contrast(ColorMath.Lerp(bg, text, a), bg) >= TextContrastTarget)) return a;
+        return 1;
+    }
+
+    /// <summary>
+    /// Opacity of secondary text (descriptions) and faint text (hints, captions, empty-state lines). Each starts at its
+    /// designed level and is raised only as far as 4.5:1 needs, so colour-scheme looks with softer text stay readable.
+    /// The faint level was a fixed 0.46/0.48, which read at about 4.3:1 (dark) and 3.2:1 (light).
+    /// </summary>
+    internal static (double Secondary, double Faint) TextAlphas(Color text, Color tint, bool dark)
+    {
+        var backgrounds = TextBackgrounds(tint, dark);
+        var secondary = ReadableAlpha(text, dark ? 0.70 : 0.68, backgrounds);
+        var faint = Math.Min(ReadableAlpha(text, dark ? 0.50 : 0.60, backgrounds), secondary);
+        return (secondary, faint);
+    }
+
+    /// <summary>Danger, good and warning colours, nudged towards white (dark) or black (light) until they reach the target on the look's backgrounds.</summary>
+    internal static (Color Danger, Color Good, Color Warn) StatusColours(bool dark, Color tint)
+    {
+        var backgrounds = TextBackgrounds(tint, dark);
+        var ink = dark ? Colors.White : Colors.Black;
+        Color Readable(Color c)
+        {
+            for (var t = 0.0; t < 1; t += 0.05)
+            {
+                var candidate = ColorMath.Lerp(c, ink, t);
+                if (backgrounds.All(bg => ColorMath.Contrast(candidate, bg) >= TextContrastTarget)) return candidate;
+            }
+            return ink;
+        }
+        return dark
+            ? (Readable(Color.FromRgb(0xFF, 0x7B, 0x72)), Readable(Color.FromRgb(0x6F, 0xDB, 0x9A)), Readable(Color.FromRgb(0xFF, 0xC8, 0x6B)))
+            : (Readable(Color.FromRgb(0xC4, 0x2B, 0x1C)), Readable(Color.FromRgb(0x10, 0x7C, 0x41)), Readable(Color.FromRgb(0x9A, 0x5B, 0x00)));
+    }
+
     internal static Color TextColour(string hex, bool dark, Color tint, out bool own)
     {
         var standard = dark ? Color.FromRgb(0xF5, 0xF7, 0xFB) : Color.FromRgb(0x10, 0x16, 0x22);
@@ -172,13 +221,14 @@ public sealed class ThemeEngine
         void B(string key, Color c) { var b = new SolidColorBrush(c); b.Freeze(); r[key] = b; }
 
         B("T.Text", text);
-        B("T.Text2", text.Alpha(dark ? 0.70 : 0.68));
-        B("T.Text3", text.Alpha(dark ? 0.46 : 0.48));
+        var (secondaryAlpha, faintAlpha) = TextAlphas(text, tint, dark);
+        B("T.Text2", text.Alpha(secondaryAlpha));
+        B("T.Text3", text.Alpha(faintAlpha));
         B("T.Accent", Accent);
         B("T.AccentSoft", Accent.Alpha(dark ? 0.20 : 0.16));
         B("T.AccentHover", ColorMath.Lerp(Accent, ink, dark ? 0.14 : 0.10));
         B("T.OnAccent", onAccent);
-        B("T.Card", dark ? Colors.White.Alpha(0.055) : Colors.White.Alpha(0.62));
+        B("T.Card", Colors.White.Alpha(CardOpacity(dark)));
         B("T.CardHover", dark ? Colors.White.Alpha(0.095) : Colors.White.Alpha(0.82));
         B("T.CardPressed", dark ? Colors.White.Alpha(0.04) : Colors.White.Alpha(0.5));
         B("T.Input", dark ? Colors.Black.Alpha(0.24) : Colors.White.Alpha(0.72));
@@ -191,9 +241,10 @@ public sealed class ThemeEngine
         // Menus and pop-ups are solid; a palette look keeps its own background there too.
         B("T.Popup", paletteText ? ColorMath.Lerp(tint, ink, dark ? 0.06 : 0.03).Alpha(dark ? 0.96 : 0.97)
             : dark ? Color.FromArgb(0xF4, 0x1D, 0x21, 0x2B) : Color.FromArgb(0xF7, 0xFA, 0xFB, 0xFE));
-        B("T.Danger", dark ? Color.FromRgb(0xFF, 0x7B, 0x72) : Color.FromRgb(0xC4, 0x2B, 0x1C));
-        B("T.Good", dark ? Color.FromRgb(0x6F, 0xDB, 0x9A) : Color.FromRgb(0x10, 0x7C, 0x41));
-        B("T.Warn", dark ? Color.FromRgb(0xFF, 0xC8, 0x6B) : Color.FromRgb(0x9A, 0x5B, 0x00));
+        var (danger, good, warn) = StatusColours(dark, tint);
+        B("T.Danger", danger);
+        B("T.Good", good);
+        B("T.Warn", warn);
         B("G.Tint", tint.Alpha(tintOpacity));
         B("G.TintSmoked", tint.Alpha(Math.Max(tintOpacity, 0.86)));
         B("G.TintSolid", tint);

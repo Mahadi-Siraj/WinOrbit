@@ -163,7 +163,7 @@ public sealed class PrivacyIndicator : IDisposable
     private void Unfollow(string id)
     {
         if (!_watched.Remove(id, out var w)) return;
-        try { w.Control.UnregisterAudioSessionNotification(w.Sink); } catch { }
+        try { w.Control.UnregisterAudioSessionNotification(w.Sink); } catch { }   // the session may already be gone
         Marshal.Release(w.Sink);
     }
 
@@ -195,7 +195,7 @@ public sealed class PrivacyIndicator : IDisposable
     private void DetachManagers()
     {
         foreach (var id in _watched.Keys.ToList()) Unfollow(id);
-        foreach (var (manager, sink) in _managers) { try { manager.UnregisterSessionNotification(sink); } catch { } }
+        foreach (var (manager, sink) in _managers) { try { manager.UnregisterSessionNotification(sink); } catch { } }   // shutting down: nothing useful to do if this fails
         _managers.Clear();
     }
 
@@ -206,7 +206,7 @@ public sealed class PrivacyIndicator : IDisposable
             DetachManagers();
             if (_enumerator is not null && _deviceClient is not null) _enumerator.UnregisterEndpointNotificationCallback(_deviceClient);
         }
-        catch { }
+        catch { }   // shutting down: nothing useful to do if this fails
     }
 
     public void Dispose() { _stop = true; _wake.Set(); }
@@ -260,7 +260,7 @@ public sealed class PrivacyIndicator : IDisposable
             using var np = key.OpenSubKey("NonPackaged");
             if (np is not null) Scan(np, false);
         }
-        catch { }
+        catch (Exception ex) { Log.WarnOnce("Privacy indicator: reading which apps use the mic or camera", ex); }
         return apps.Distinct().OrderBy(a => a, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
@@ -277,7 +277,7 @@ public sealed class PrivacyIndicator : IDisposable
         {
             if (File.Exists(path) && FileVersionInfo.GetVersionInfo(path).FileDescription is { Length: > 0 } d) return d.Trim();
         }
-        catch { }
+        catch { }   // falls back to the program file name
         return Path.GetFileNameWithoutExtension(path);
     }
 }

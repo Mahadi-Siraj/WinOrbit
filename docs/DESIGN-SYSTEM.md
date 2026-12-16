@@ -19,8 +19,8 @@ Set by `ThemeEngine` on every theme change. Values are `dark / light`; *alpha* m
 | Key | What it is for | Value |
 |---|---|---|
 | `T.Text` | Main text | The theme's (or palette's) text colour |
-| `T.Text2` | Secondary text | `T.Text` at alpha 0.70 / 0.68 |
-| `T.Text3` | Hints, captions | `T.Text` at alpha 0.46 / 0.48 |
+| `T.Text2` | Secondary text | `T.Text` at alpha 0.70 / 0.68, raised per look if needed for 4.5:1 |
+| `T.Text3` | Hints, captions | `T.Text` at alpha 0.50 / 0.60 (was 0.46 / 0.48, below 4.5:1), raised per look if needed; never above `T.Text2` |
 | `T.Accent` | The accent | The theme's accent |
 | `T.AccentSoft` | Accent wash behind selected things | accent at alpha 0.20 / 0.16 |
 | `T.AccentHover` | Accent under the pointer | accent mixed 14 % / 10 % toward white / black |
@@ -29,10 +29,12 @@ Set by `ThemeEngine` on every theme change. Values are `dark / light`; *alpha* m
 | `T.Input` | Text boxes | black at 0.24 / white at 0.72 |
 | `T.Stroke`, `T.StrokeStrong`, `T.Divider` | Lines | white 0.09 / 0.18 / 0.07 (dark), black 0.08 / 0.16 / 0.07 (light) |
 | `T.Track` | Slider and meter tracks | white 0.14 / black 0.12 |
-| `T.Danger`, `T.Good`, `T.Warn` | Status | `#FF7B72` / `#C42B1C`, `#6FDB9A` / `#107C41`, `#FFC86B` / `#9A5B00` |
+| `T.Danger`, `T.Good`, `T.Warn` | Status | `#FF7B72` / `#C42B1C`, `#6FDB9A` / `#107C41`, `#FFC86B` / `#9A5B00`, nudged towards white/black on a look whose tint would drop them below 4.5:1 |
 | `T.WindowTint`, `T.Popup` | Window backdrop tint, solid menus and pop-ups | From the glass tint (palettes keep their own background) |
 | `T.Rim`, `T.Sheen`, `T.Inset`, `T.CardGlass`, `T.Gloss`, `T.Wash`, `T.WashStrong` | Glass on controls: lit rim, top sheen, groove, card fill, gloss over accent, washes | Vertical gradients built per theme |
 | `G.Tint`, `G.TintSmoked`, `G.TintSolid`, `G.Stroke` | Glass surfaces (island, widgets) | The glass tint at the readable opacity, at least 0.86 for Smoked, opaque for Solid |
+
+Every text colour keeps at least 4.5:1 on the window tint and on a card, in every built-in look, light and dark (`ThemeEngine.TextAlphas` and `StatusColours`; checked by `TextContrastTests`).
 
 **Readability guard.** If the wallpaper is too bright for dark glass (or too dark for light glass), `ThemeEngine` quietly thickens the tint until text contrast is safe. Don't fight it with your own opacity.
 

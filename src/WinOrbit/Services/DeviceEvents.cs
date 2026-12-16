@@ -337,7 +337,7 @@ public sealed class DeviceEvents : IDisposable
             foreach (var w in new[] { _bt, _ble }) StopWatcher(w);
             _bt = _ble = null; _btReady = _bleReady = false;
             lock (_btDevices) { _btDevices.Clear(); _btContainers.Clear(); }
-            lock (_btLinks) { foreach (var d in _btLinks.Values) try { d.Dispose(); } catch { } _btLinks.Clear(); }
+            lock (_btLinks) { foreach (var d in _btLinks.Values) try { d.Dispose(); } catch { } _btLinks.Clear(); }   // shutting down: nothing useful to do if this fails
             return;
         }
         _btOn = true;
@@ -362,7 +362,7 @@ public sealed class DeviceEvents : IDisposable
         w.Removed += (_, u) =>
         {
             lock (_btDevices) { _btDevices.Remove(u.Id); _btContainers.Remove(u.Id); }
-            lock (_btLinks) if (_btLinks.Remove(u.Id, out var l)) try { l.Dispose(); } catch { }
+            lock (_btLinks) if (_btLinks.Remove(u.Id, out var l)) try { l.Dispose(); } catch { }   // the device has gone; its link may already be closed
         };
         w.EnumerationCompleted += (_, _) => ready();
         w.Start();
@@ -393,7 +393,7 @@ public sealed class DeviceEvents : IDisposable
             lock (_btLinks)
             {
                 if (!_btOn) { link.Dispose(); return; }   // switched off meanwhile
-                if (_btLinks.Remove(id, out var old)) try { old.Dispose(); } catch { }
+                if (_btLinks.Remove(id, out var old)) try { old.Dispose(); } catch { }   // replacing an old link that may already be closed
                 _btLinks[id] = link;
             }
         }
@@ -528,7 +528,7 @@ public sealed class DeviceEvents : IDisposable
                 if (!string.IsNullOrWhiteSpace(info?.Name)) return Clean(info.Name);
             }
         }
-        catch { }
+        catch (Exception ex) { Log.WarnOnce("USB device name", ex); }
         return string.IsNullOrWhiteSpace(d.Name) || IsGeneric(d.Name) ? null : Clean(d.Name);
     }
 
@@ -556,17 +556,17 @@ public sealed class DeviceEvents : IDisposable
 
     private static void StopWatcher(DeviceWatcher? w)
     {
-        try { if (w is not null && w.Status is DeviceWatcherStatus.Started or DeviceWatcherStatus.EnumerationCompleted) w.Stop(); } catch { }
+        try { if (w is not null && w.Status is DeviceWatcherStatus.Started or DeviceWatcherStatus.EnumerationCompleted) w.Stop(); } catch { }   // the watcher may already be stopped
     }
 
     public void Dispose()
     {
         _keys?.Stop();
         if (_netOn) NetworkInformation.NetworkStatusChanged -= OnNetworkStatus;
-        try { SetWlan(false); } catch { }
-        try { SetModes(false); } catch { }
+        try { SetWlan(false); } catch { }   // shutting down: nothing useful to do if this fails
+        try { SetModes(false); } catch { }   // shutting down: nothing useful to do if this fails
         foreach (var r in new[] { _wifiRadio, _btRadio }) if (r is not null) r.StateChanged -= OnRadioState;
         foreach (var w in new[] { _bt, _ble, _usb }) StopWatcher(w);
-        lock (_btLinks) { foreach (var d in _btLinks.Values) try { d.Dispose(); } catch { } _btLinks.Clear(); }
+        lock (_btLinks) { foreach (var d in _btLinks.Values) try { d.Dispose(); } catch { } _btLinks.Clear(); }   // shutting down: nothing useful to do if this fails
     }
 }
