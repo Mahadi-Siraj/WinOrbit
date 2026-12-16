@@ -472,6 +472,7 @@ public sealed class AboutPage : PageBase
         Children.Add(Kit.Section("Network ledger", "There is no telemetry, analytics or crash reporting in WinOrbit. Opening a link sends you to your own browser.", net));
 
         var log = new TextBox { Text = Log.Tail(40), IsReadOnly = true, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 11.5, Height = 220, TextWrapping = TextWrapping.NoWrap, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalContentAlignment = VerticalAlignment.Top };
+        System.Windows.Automation.AutomationProperties.SetName(log, "Diagnostics log");
         Children.Add(Kit.Section("Diagnostics log", null, log,
             Kit.Buttons(Kit.Btn("Refresh", () => log.Text = Log.Tail(40), Glyph.Refresh), Kit.Btn("Open log folder", () => Process.Start("explorer.exe", $"\"{Paths.Logs}\""), Glyph.Folder),
                 CopyButton()).With(b => b.Margin = new Thickness(0, 12, 0, 8))));

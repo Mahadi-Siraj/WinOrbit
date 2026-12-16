@@ -225,6 +225,7 @@ public sealed class HomePage : PageBase
         {
             var active = p.Id == Hub.Settings.ActiveProfileId;
             var b = new Button { Margin = new Thickness(0, 0, 8, 8), Padding = new Thickness(14, 9, 16, 9) };
+            System.Windows.Automation.AutomationProperties.SetName(b, active ? p.Name + " (current profile)" : p.Name);
             if (active) b.SetResourceReference(StyleProperty, "Button.Accent");
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
             sp.Children.Add(new TextBlock { Text = p.Glyph, FontFamily = (FontFamily)FindResource("F.Icons"), FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 9, 0) });
@@ -618,6 +619,7 @@ public sealed class StudioPage : PageBase
             head.Children.Add(Ui.Text(label, "Text.Body", 13.5));
             sp.Children.Add(head);
             var slider = Kit.Slider(min, max, val, set, fmt, 260);
+            Kit.NameFromLabel(slider, label, hint);
             sp.Children.Add(slider);
             sp.ToolTip = hint;
             return sp;

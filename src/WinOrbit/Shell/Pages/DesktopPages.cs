@@ -136,7 +136,8 @@ public sealed class WallpaperPage : PageBase
             var field = new ColorField(ColorMath.Parse(list[i].Color), $"Stop {i + 1} colour");
             field.Changed += c => Edit(t => t.Gradient.Stops[index].Color = ColorMath.Hex(c));
             var row = Kit.Buttons(field,
-                Kit.Slider(0, 1, list[i].Offset, v => Edit(t => t.Gradient.Stops[index].Offset = Math.Round(v, 3)), v => $"{v * 100:0}%", 180),
+                Kit.Slider(0, 1, list[i].Offset, v => Edit(t => t.Gradient.Stops[index].Offset = Math.Round(v, 3)), v => $"{v * 100:0}%", 180)
+                    .With(s => Kit.NameFromLabel(s, $"Stop {index + 1} position", null)),
                 Ui.IconButton(Glyph.Delete, "Remove stop", () => { if (Hub.Theme.Current.Gradient.Stops.Count <= 2) return; Edit(t => t.Gradient.Stops.RemoveAt(index)); RenderStops(); }));
             row.Margin = new Thickness(0, 4, 0, 4);
             _stops.Children.Add(row);
@@ -657,6 +658,7 @@ public sealed class WidgetsPage : PageBase
             sp.Children.Add(stage);
             sp.Children.Add(Ui.Text(name, "Text.Body", 13, FontWeights.SemiBold).With(t => t.Margin = new Thickness(2, 9, 0, 0)));
             var card = new Button { Width = 264, Margin = new Thickness(6), Padding = new Thickness(10, 10, 10, 10), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Top, ToolTip = $"Add the {name} clock to your desktop", Content = sp };
+            System.Windows.Automation.AutomationProperties.SetName(card, $"Add the {name} clock");
             card.Click += (_, _) => { Hub.Widgets.Add("clock", id, new Dictionary<string, string> { ["style"] = "bare" }, null, size); RenderPlaced(); };
             clocks.Children.Add(card);
         }
@@ -668,6 +670,7 @@ public sealed class WidgetsPage : PageBase
         {
             if (WidgetCatalog.Find(kindId) is not { } kind) continue;
             var card = new Button { Width = 196, Margin = new Thickness(6), Padding = new Thickness(16, 14, 16, 14), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Top, ToolTip = $"Add {name} to your desktop" };
+            System.Windows.Automation.AutomationProperties.SetName(card, "Add " + kind.Name);
             var sp = new StackPanel();
             var head = Ui.Grid("auto,*,auto");
             head.Children.Add(Ui.Icon(kind.Glyph, 15, "T.Accent").With(t => t.VerticalAlignment = VerticalAlignment.Center));
@@ -686,6 +689,7 @@ public sealed class WidgetsPage : PageBase
         foreach (var kind in group)
         {
             var card = new Button { Width = 196, Margin = new Thickness(6), Padding = new Thickness(16, 14, 16, 14), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Top, ToolTip = "Add " + kind.Name };
+            System.Windows.Automation.AutomationProperties.SetName(card, "Add " + kind.Name);
             var sp = new StackPanel();
             var head = Ui.Grid("auto,*,auto");
             var badge = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(10), Child = Ui.Icon(kind.Glyph, 15, "T.Accent") };
@@ -762,7 +766,8 @@ public sealed class WidgetsPage : PageBase
             var mon = Monitors.Find(w.Monitor);
             var controls = Kit.Buttons(
                 Kit.Switch(w.Visible, v => { Hub.Widgets.SetVisible(w, v); }, "Show " + kind.Name),
-                Kit.Slider(0.2, 1, w.Opacity, v => { w.Opacity = Math.Round(v, 2); Hub.Widgets.WindowOf(w)?.ApplyAppearance(); Hub.Store.Save(); }, v => $"{v * 100:0}%", 110),
+                Kit.Slider(0.2, 1, w.Opacity, v => { w.Opacity = Math.Round(v, 2); Hub.Widgets.WindowOf(w)?.ApplyAppearance(); Hub.Store.Save(); }, v => $"{v * 100:0}%", 110)
+                    .With(s => Kit.NameFromLabel(s, kind.Name + " opacity", null)),
                 Ui.IconButton(Glyph.Delete, "Remove " + kind.Name, () => { Hub.Widgets.Remove(w); RenderPlaced(); }));
             var size = WidgetSizes.Match(w.Width, w.Height) is { } sid ? WidgetSizes.All.First(s => s.Id == sid).Name : $"{w.Width:0}×{w.Height:0}";
             var style = kind.Id == "clock" ? " · " + (ClockWidget.Styles.FirstOrDefault(s => s.Id == w.Variant).Name ?? "Minimal") : "";
@@ -806,6 +811,7 @@ public sealed class WidgetsPage : PageBase
         var active = Hub.Settings.ActiveSetId == set.Id;
         var sp = new StackPanel();
         var stage = new Button { Padding = new Thickness(0), BorderThickness = new Thickness(0), Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = $"Use the {set.Name} set", Content = SetPreview(set, 372, previews) };
+        System.Windows.Automation.AutomationProperties.SetName(stage, $"Use the {set.Name} set");
         stage.Click += (_, _) => ConfirmAndApply(set);
         sp.Children.Add(stage);
         var head = Ui.Grid("*,auto");

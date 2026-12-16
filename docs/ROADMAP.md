@@ -90,7 +90,15 @@ Collected from the owner's messages and notes, so nothing gets forgotten. Each s
 
 * **The main idea (never lose this):** light, and the only app you need to make the desktop look aesthetic and cool, while keeping everything private. WinOrbit should be the first and only top choice for customising Windows.
 * The owner's private inspiration folder (desktop setups, competitor captures, clips; never committed) holds about 250 reference images and videos. The widget ideas from it shipped in 2.0; the rest of the images still need a pass for Music Mode, glow and theme-switch ideas.
-* **Simpler, friendlier settings and UI (owner, 16 Dec 2026):** the settings and island feel overwhelming and too complex. Wanted: fewer things on screen at once, pictures and live previews for choices, and confirmation pop-ups that look good. A major redesign, after the inspiration research; "it has so much potential".
+* **Simpler, friendlier settings and UI (owner, 16 Dec 2026):** the settings feel "like a plane's cockpit": too many functions and buttons at once. Wanted:
+  * **Basic and Advanced** settings: Basic shows the few things most people change; Advanced holds the rest.
+  * **Collapsible sections**, so a page opens calm.
+  * **Grouped settings with one master switch**: related options (for example all live activities) fold into one row with a single on/off switch, and open into the individual options only when wanted.
+  * **Before and after previews**, so you see what a setting will change before you commit, and a visible difference after.
+  * **Warnings and confirmations** that say what will happen, mark "not recommended" choices, and ask before anything big.
+  * Pictures and live previews for visual choices, and more ideas in the same spirit.
+
+  A major redesign, after the inspiration research; "it has so much potential".
 * **Music Mode effects:** more than one visual style, glow, liquid and "living" glass.
 * A **satisfying effect when switching themes**.
 * **Cursor effects** and **emoji** touches, kept tasteful and optional.

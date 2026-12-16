@@ -839,3 +839,42 @@ public class LogOnceTests
         Assert.True(Log.FirstTime(where + " elsewhere"));
     }
 }
+
+public class SettingsRowNamesTests
+{
+    private static string Name(System.Windows.UIElement e) => System.Windows.Automation.AutomationProperties.GetName(e);
+
+    [Fact]
+    public void Settings_controls_take_their_row_label_as_their_accessible_name()
+    {
+        Exception? error = null;
+        var t = new Thread(() =>
+        {
+            try
+            {
+                var slider = new System.Windows.Controls.Slider();
+                var panel = new System.Windows.Controls.StackPanel { Tag = slider };   // what Kit.Slider returns
+                WinOrbit.Shell.Pages.Kit.NameFromLabel(panel, "Island size", "How big the island is");
+                Assert.Equal("Island size", Name(slider));
+                Assert.Equal("How big the island is", System.Windows.Automation.AutomationProperties.GetHelpText(slider));
+
+                var combo = new System.Windows.Controls.ComboBox();
+                WinOrbit.Shell.Pages.Kit.NameFromLabel(combo, "Edge", null);
+                Assert.Equal("Edge", Name(combo));
+
+                var named = new System.Windows.Controls.TextBox();
+                System.Windows.Automation.AutomationProperties.SetName(named, "Key");
+                WinOrbit.Shell.Pages.Kit.NameFromLabel(named, "API key", null);
+                Assert.Equal("Key", Name(named));                    // a name set on purpose is kept
+
+                var button = new System.Windows.Controls.Button { Content = "Open folder" };
+                WinOrbit.Shell.Pages.Kit.NameFromLabel(button, "Wallpaper folder", null);
+                Assert.Equal("", Name(button));                      // buttons keep their own words
+            }
+            catch (Exception ex) { error = ex; }
+        });
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start(); t.Join();
+        if (error is not null) throw error;
+    }
+}

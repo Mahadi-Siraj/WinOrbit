@@ -112,6 +112,7 @@ public partial class IslandWindow
         var busy = Hub.AiChat.Busy;
         _chatSend.Content = Ui.Icon(busy ? GlyphStop : GlyphSend, busy ? 11 : 13, "T.OnAccent");
         _chatSend.ToolTip = busy ? "Stop" : "Send (Enter)";
+        System.Windows.Automation.AutomationProperties.SetName(_chatSend, busy ? "Stop" : "Send");
         System.Windows.Automation.AutomationProperties.SetName(_chatSend, busy ? "Stop the answer" : "Send");
         _chatSend.Opacity = busy || _chatInput.Text.Trim().Length > 0 ? 1 : 0.45;
     }

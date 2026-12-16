@@ -134,6 +134,7 @@ public static class Kit
         if (!string.IsNullOrEmpty(description)) left.Children.Add(Ui.Text(description, "Text.Caption", 12).With(t => t.Margin = new Thickness(0, 2, 0, 0)));
         g.Children.Add(left.At(0, col));
         if (control is FrameworkElement fe) fe.VerticalAlignment = VerticalAlignment.Center;
+        NameFromLabel(control, label, description);
         g.Children.Add(control.At(0, col + 1));
         // A wide control (a segmented picker) moves under its label in a narrow window, instead of squeezing the text.
         if (control is FrameworkElement wide)
@@ -162,6 +163,23 @@ public static class Kit
             g.Children.Add(line);
         }
         return g;
+    }
+
+    /// <summary>
+    /// Gives a row's control the row's label as its accessible name, and the description as help text, so a screen
+    /// reader says "Island size, slider" instead of just "slider". Covers sliders (also inside <see cref="Slider"/>'s
+    /// read-out panel), drop-downs, text boxes and switches. Buttons and check boxes that show their own words keep
+    /// them, and a name set on purpose is kept.
+    /// </summary>
+    internal static void NameFromLabel(UIElement control, string label, string? description)
+    {
+        var target = control is FrameworkElement { Tag: System.Windows.Controls.Slider inner } ? inner : control;
+        if (target is not (System.Windows.Controls.Slider or ComboBox or TextBox or PasswordBox or ToggleButton)) return;
+        if (target is ContentControl { Content: string text } && !string.IsNullOrWhiteSpace(text) && text.Length > 1) return;
+        if (!string.IsNullOrEmpty(System.Windows.Automation.AutomationProperties.GetName(target))) return;
+        System.Windows.Automation.AutomationProperties.SetName(target, label);
+        if (!string.IsNullOrEmpty(description) && string.IsNullOrEmpty(System.Windows.Automation.AutomationProperties.GetHelpText(target)))
+            System.Windows.Automation.AutomationProperties.SetHelpText(target, description);
     }
 
     /// <summary>Whether a row's control goes under its label: when it would take more than 45 % of the row.</summary>
@@ -238,6 +256,7 @@ public static class Kit
         sp.Children.Add(Ui.Text(label, "Text.Body", 14));
         if (!string.IsNullOrEmpty(description)) sp.Children.Add(Ui.Text(description, "Text.Caption", 12).With(t => t.Margin = new Thickness(0, 2, 0, 0)));
         if (content is FrameworkElement fe) fe.Margin = new Thickness(0, 10, 0, 0);
+        NameFromLabel(content, label, description);
         sp.Children.Add(content);
         g.Children.Add(sp);
         if (divider)

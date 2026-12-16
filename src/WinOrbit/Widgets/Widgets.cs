@@ -1104,6 +1104,7 @@ internal sealed class LauncherWidget : WidgetView
             var name = Path.GetFileNameWithoutExtension(path);
             if (string.IsNullOrEmpty(name)) name = path;
             var b = new Button { Margin = new Thickness(2), ToolTip = IconRow ? name : path };
+            System.Windows.Automation.AutomationProperties.SetName(b, name);
             b.SetResourceReference(StyleProperty, "Button.Ghost");
             if (IconRow)
             {
