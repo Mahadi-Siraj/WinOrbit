@@ -1,16 +1,13 @@
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using WinOrbit.Core;
 using WinOrbit.Design;
-using WinOrbit.Interop;
 using WinOrbit.Services;
 using WinOrbit.WindowsIntegration;
 using Windows.Devices.Radios;

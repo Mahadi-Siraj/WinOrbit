@@ -8,7 +8,6 @@ namespace WinOrbit.Core;
 /// <summary>Where WinOrbit keeps its files. Portable mode (a "portable.flag" beside the exe) keeps everything in .\Data.</summary>
 public static class Paths
 {
-    public static string ExeDir { get; } = AppContext.BaseDirectory;
     /// <summary>A portable copy (portable.flag beside the exe). Never the Store build, whose folder Windows keeps read-only.</summary>
     public static bool Portable { get; } = !AppPackage.Packaged && File.Exists(Path.Combine(AppContext.BaseDirectory, "portable.flag"));
 

@@ -198,7 +198,8 @@ public static class RenderGuard
         return same >= total * 0.97;
     }
 
-    private static byte[]? Snap(IntPtr hwnd, int width, int height)
+    /// <summary>One window's pixels (BGRA, top-down) through PrintWindow; null if Windows couldn't draw it. Also used by LiveWallpaper.</summary>
+    internal static byte[]? Snap(IntPtr hwnd, int width, int height)
     {
         var screen = Native.GetDC(IntPtr.Zero);
         var mem = Native.CreateCompatibleDC(screen);

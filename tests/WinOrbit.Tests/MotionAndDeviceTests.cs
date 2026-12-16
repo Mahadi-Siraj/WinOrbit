@@ -213,8 +213,6 @@ public class MotionAndDeviceTests
             new() { Date = day.AddDays(1), Time = new TimeSpan(8, 0, 0), Title = "Tomorrow" },
         };
         Assert.Equal(new[] { "Bins out", "Stand-up", "Dinner" }, WinOrbit.Island.IslandWindow.EventsOn(all, day).Select(e => e.Title));
-        Assert.Equal("Dinner", WinOrbit.Island.IslandWindow.NextToday(all, day.AddHours(12))?.Title);
-        Assert.Null(WinOrbit.Island.IslandWindow.NextToday(all, day.AddHours(20)));
 
         var dinner = all[0];
         var due = (Func<DateTime, string?>)(now => WinOrbit.Island.IslandWindow.ReminderDue(dinner, now));

@@ -490,7 +490,6 @@ public sealed class ThemeEngine
         _saveTimer.Start();
     }
 
-    public void ClearHistory() { _undo.Clear(); _redo.Clear(); HistoryChanged?.Invoke(); }
 
     // ----- user themes -----
     public Theme SaveAsNew(Theme source, string name)

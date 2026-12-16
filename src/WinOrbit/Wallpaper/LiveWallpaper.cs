@@ -98,28 +98,8 @@ public static class LiveWallpaper
 
     private static byte[]? Snap(IntPtr hwnd, int width, int height)
     {
-        var screen = Native.GetDC(IntPtr.Zero);
-        var mem = Native.CreateCompatibleDC(screen);
-        var bmi = new Native.BITMAPINFOHEADER { biSize = Marshal.SizeOf<Native.BITMAPINFOHEADER>(), biWidth = width, biHeight = -height, biPlanes = 1, biBitCount = 32 };
-        var dib = Native.CreateDIBSection(mem, ref bmi, 0, out var bits, IntPtr.Zero, 0);
-        try
-        {
-            if (dib == IntPtr.Zero) return null;
-            var old = Native.SelectObject(mem, dib);
-            var ok = Native.PrintWindow(hwnd, mem, Native.PW_RENDERFULLCONTENT);
-            Native.SelectObject(mem, old);
-            if (!ok) return null;
-            var data = new byte[width * height * 4];
-            Marshal.Copy(bits, data, 0, data.Length);
-            return data;
-        }
+        try { return Design.RenderGuard.Snap(hwnd, width, height); }
         catch (Exception ex) { Log.Warn("Live wallpaper capture: " + ex.Message); return null; }
-        finally
-        {
-            if (dib != IntPtr.Zero) Native.DeleteObject(dib);
-            Native.DeleteDC(mem);
-            Native.ReleaseDC(IntPtr.Zero, screen);
-        }
     }
 
     /// <summary>A capture of an un-rendered window comes back uniformly black or white.</summary>

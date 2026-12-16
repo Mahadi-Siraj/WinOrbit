@@ -291,8 +291,6 @@ public sealed class RainmeterService
     public void Move(RmSkin s, int x, int y) => Bang("!Move", x.ToString(), y.ToString(), s.Config);
     public void ZPos(RmSkin s, int pos) => Bang("!ZPos", pos.ToString(), s.Config);
     public void SetAlpha(RmSkin s, int alpha) => Bang("!SetTransparency", Math.Clamp(alpha, 0, 255).ToString(), s.Config);
-    public void SetClickThrough(RmSkin s, bool on) => Bang("!ClickThrough", on ? "1" : "0", s.Config);
-    public void SetDraggable(RmSkin s, bool on) => Bang("!Draggable", on ? "1" : "0", s.Config);
     public void Manage(RmSkin? s) { if (s is null) Bang("!Manage"); else Bang("!Manage", "Skins", s.Config, s.ActiveVariant.Length > 0 ? s.ActiveVariant : s.Variants[0]); }
 
     /// <summary>

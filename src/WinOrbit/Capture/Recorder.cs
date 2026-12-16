@@ -54,7 +54,6 @@ internal sealed class Recorder
     public string Path { get; }
     public int Width { get; }
     public int Height { get; }
-    public bool HasSound => _loopback is not null;
     public TimeSpan Elapsed => _clock.Elapsed;
 
     /// <summary>Something went wrong mid-recording (raised once, on a worker thread); the caller should stop.</summary>

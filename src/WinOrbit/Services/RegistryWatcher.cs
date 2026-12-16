@@ -1,5 +1,4 @@
 using Microsoft.Win32;
-using Microsoft.Win32.SafeHandles;
 
 using static WinOrbit.Interop.Native;
 

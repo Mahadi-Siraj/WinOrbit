@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Windows;
@@ -11,7 +10,6 @@ using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Interop;
 using WinOrbit.Services;
-using WinOrbit.WindowsIntegration;
 using Windows.Devices.Radios;
 
 namespace WinOrbit.Island;
@@ -152,7 +150,6 @@ public partial class IslandWindow : Window
     public double Radius { get => (double)GetValue(RadiusProperty); set => SetValue(RadiusProperty, value); }
 
     public string Device { get; }
-    public bool IsExpanded => _expanded;
 
     private static IslandSettings S => Hub.Settings.Island;
     private IntPtr _hwnd;
@@ -643,28 +640,10 @@ public partial class IslandWindow : Window
         var fresh = CPeek.Visibility != Visibility.Visible;
         _hudTimer?.Stop();
         CHud.Visibility = Visibility.Collapsed;
-        CPeekKey.Visibility = Visibility.Collapsed;
         CPeekGlyph.Visibility = Visibility.Visible;
         CPeekGlyph.Text = glyph;
         if (color is { } c) CPeekGlyph.Foreground = new SolidColorBrush(c);
         else CPeekGlyph.SetResourceReference(TextBlock.ForegroundProperty, "T.Accent");
-        ShowPeek(text, seconds, fresh);
-    }
-
-    /// <summary>A lock key changed: a key cap with its indicator light, e.g. [A•] Caps Lock on.</summary>
-    public void PeekKey(string cap, string text, bool on, double seconds = 1.6)
-    {
-        if (_expanded || !IsVisible) return;
-        if (PillBusy || SatelliteShowing && !_card) { ShowSatellite(null, cap, on, text, null, seconds); return; }
-        EndCard();
-        var fresh = CPeek.Visibility != Visibility.Visible;
-        _hudTimer?.Stop();
-        CHud.Visibility = Visibility.Collapsed;
-        CPeekGlyph.Visibility = Visibility.Collapsed;
-        CPeekKey.Visibility = Visibility.Visible;
-        CPeekKeyText.Text = cap;
-        CPeekKeyLed.Fill = on ? new SolidColorBrush(Color.FromRgb(0x30, 0xD1, 0x58)) : new SolidColorBrush(Color.FromArgb(0x50, 0x9A, 0x9A, 0x9A));
-        CPeekKey.Opacity = on ? 1 : 0.6;
         ShowPeek(text, seconds, fresh);
     }
 

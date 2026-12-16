@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using System.Windows;
 using System.Windows.Threading;
 using WinOrbit.Core;
 using WinOrbit.Interop;
@@ -97,8 +96,6 @@ public sealed class SystemMonitor : IDisposable
     private readonly object _gate = new();
 
     public SystemMonitor(Dispatcher ui) => _ui = ui;
-
-    public int SubscriberCount { get { lock (_gate) return _subscribers.Count; } }
 
     /// <summary>Subscribe to samples. Dispose the token when the view is hidden: with no subscribers the sampler is off.</summary>
     /// <param name="evenWhenPaused">Keep sampling during a fullscreen app too: the game bar, which is there for exactly that.</param>

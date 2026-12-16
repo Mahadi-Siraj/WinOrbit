@@ -75,9 +75,8 @@ public sealed class MediaService : IPlayer
     }
 
     private WindowPlayers? _players;
-    private bool _usingWindow;
     /// <summary>The current track comes from a player's window title (e.g. classic VLC), so there's no timeline or art.</summary>
-    public bool FromWindowTitle => _usingWindow;
+    private bool _usingWindow;
 
     public async void Start()
     {

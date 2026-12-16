@@ -14,7 +14,6 @@ namespace WinOrbit.Island;
 /// </summary>
 public partial class IslandWindow
 {
-    private static readonly Color RecRed = Color.FromRgb(0xFF, 0x45, 0x3A);
     private DispatcherTimer? _recTimer;
     private bool _recShown, _recBlink;
     private DateTime _recDemoStart, _recDemoUntil = DateTime.MinValue;

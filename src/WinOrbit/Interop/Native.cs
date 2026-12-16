@@ -66,9 +66,6 @@ public static partial class Native
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    public struct MARGINS { public int Left, Right, Top, Bottom; }
-
-    [StructLayout(LayoutKind.Sequential)]
     public struct FILETIME { public uint Low, High; public readonly ulong Value => ((ulong)High << 32) | Low; }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -338,8 +335,6 @@ public static partial class Native
     [LibraryImport(User32, SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool SetWindowDisplayAffinity(IntPtr hwnd, uint affinity);
     [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
-    [LibraryImport(User32, EntryPoint = "LoadImageW", StringMarshalling = StringMarshalling.Utf16)]
-    public static partial IntPtr LoadImage(IntPtr inst, string name, uint type, int cx, int cy, uint load);
     [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool DestroyIcon(IntPtr icon);
 
     [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool EnumWindows(IntPtr proc, IntPtr lParam);
@@ -540,7 +535,6 @@ public static partial class Native
     /// <summary>A window's rectangle as drawn (DWMWA_EXTENDED_FRAME_BOUNDS), without the invisible resize borders GetWindowRect counts.</summary>
     [LibraryImport(Dwmapi, EntryPoint = "DwmGetWindowAttribute")] public static partial int DwmGetWindowRect(IntPtr hwnd, int attr, out RECT value, int size);
     public const int DWMWA_EXTENDED_FRAME_BOUNDS = 9, DWMWA_CLOAKED = 14;
-    [LibraryImport(Dwmapi)] public static partial int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref MARGINS margins);
 
     // ======================================================================================== shell32
 
