@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -54,7 +56,10 @@ public sealed class QuickTile : Grid, IQuickToggle
         get => _on;
         set
         {
+            var was = _on;
             _on = value;
+            if (was != value && UIElementAutomationPeer.FromElement(this) is TilePeer peer)
+                peer.RaisePropertyChangedEvent(TogglePatternIdentifiers.ToggleStateProperty, was ? ToggleState.On : ToggleState.Off, value ? ToggleState.On : ToggleState.Off);
             Motion.To(_fill, OpacityProperty, value ? 0.9 : 0, 300, Motion.Settle);
             Motion.To(_sheen, OpacityProperty, value ? 0.95 : 0.55, 300);
             var fg = value ? "T.OnAccent" : "T.Text";
@@ -197,6 +202,22 @@ public sealed class QuickTile : Grid, IQuickToggle
             if (e.Key is Key.Space or Key.Enter) { e.Handled = true; Press(); Release(); Activate(new Point(ActualWidth / 2, ActualHeight / 2)); }
             else if (e.Key == Key.Apps) { e.Handled = true; Secondary?.Invoke(); }
         };
+    }
+
+    /// <summary>
+    /// A Grid is invisible to screen readers and UI Automation, so the tile announces itself as a toggle button
+    /// ("Wi-Fi, toggle button, on", with its status line as help text) that Narrator and keyboard users can switch.
+    /// </summary>
+    protected override AutomationPeer OnCreateAutomationPeer() => new TilePeer(this);
+
+    private sealed class TilePeer(QuickTile owner) : FrameworkElementAutomationPeer(owner), IToggleProvider
+    {
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Button;
+        protected override string GetClassNameCore() => "QuickTile";
+        protected override string GetHelpTextCore() => base.GetHelpTextCore() is { Length: > 0 } help ? help : owner.Status;
+        public override object? GetPattern(PatternInterface pattern) => pattern == PatternInterface.Toggle ? this : base.GetPattern(pattern);
+        public ToggleState ToggleState => owner.IsOn ? ToggleState.On : ToggleState.Off;
+        public void Toggle() => owner.Activate(new Point(owner.ActualWidth / 2, owner.ActualHeight / 2));
     }
 
     private void Activate(Point at)

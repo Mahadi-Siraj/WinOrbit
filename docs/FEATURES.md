@@ -134,7 +134,7 @@ Can't be done within the rules (say so in the guide): other apps' tray icons and
 - [ ] Test in a Windows 10 virtual machine
 - [ ] Beta testers
 - [ ] Performance budgets and a check that catches regressions
-- [ ] Accessibility pass (keyboard, screen reader, contrast) (started 16 Dec 2026: every settings row's slider, drop-down, text box and switch now carries its row's label as its screen-reader name and the description as help text; picture cards, profile buttons, app-launcher buttons and the AI chat send button are named. Keyboard and contrast still to check)
+- [ ] Accessibility pass (keyboard, screen reader, contrast) (started 16 Dec 2026: every settings row's slider, drop-down, text box and switch now carries its row's label as its screen-reader name and the description as help text; picture cards, profile buttons, app-launcher buttons and the AI chat send button are named. The island's Control Centre tiles and round Wi-Fi/Bluetooth buttons now read as on/off switches, and the volume and brightness pills as sliders Narrator can set. Keyboard and contrast still to check)
 - [ ] Safe mode (start with extras off after a crash)
 - [ ] Replace silent `catch {}` blocks with logging (partly done 16 Dec 2026: the ones that could hide a real fault now log via `Log.WarnOnce`; the remaining ~78 are clean-up or optional extras, still to review one by one)
 - [ ] ARM64 build

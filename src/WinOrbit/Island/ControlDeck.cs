@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -96,7 +98,10 @@ public sealed class RoundToggle : StackPanel, IQuickToggle
         get => _on;
         set
         {
+            var was = _on;
             _on = value;
+            if (was != value && UIElementAutomationPeer.FromElement(this) is TogglePeer peer)
+                peer.RaisePropertyChangedEvent(TogglePatternIdentifiers.ToggleStateProperty, was ? ToggleState.On : ToggleState.Off, value ? ToggleState.On : ToggleState.Off);
             Motion.To(_fill, OpacityProperty, value ? 1 : 0, 260, Motion.Settle);
             if (_icon.Content is FrameworkElement icon) Recolour(icon, value ? "T.OnAccent" : "T.Text");
         }
@@ -106,6 +111,19 @@ public sealed class RoundToggle : StackPanel, IQuickToggle
     {
         get => _available;
         set { _available = value; Opacity = value ? 1 : 0.5; }
+    }
+
+    /// <summary>A StackPanel is invisible to screen readers, so the disc announces itself as a toggle button with its status as help text.</summary>
+    protected override AutomationPeer OnCreateAutomationPeer() => new TogglePeer(this);
+
+    private sealed class TogglePeer(RoundToggle owner) : FrameworkElementAutomationPeer(owner), IToggleProvider
+    {
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Button;
+        protected override string GetClassNameCore() => "RoundToggle";
+        protected override string GetHelpTextCore() => base.GetHelpTextCore() is { Length: > 0 } help ? help : owner.Status;
+        public override object? GetPattern(PatternInterface pattern) => pattern == PatternInterface.Toggle ? this : base.GetPattern(pattern);
+        public ToggleState ToggleState => owner.IsOn ? ToggleState.On : ToggleState.Off;
+        public void Toggle() => owner.Activate();
     }
 
     private void Activate()
@@ -283,6 +301,23 @@ public sealed class PillSlider : Grid
     {
         get => _level;
         set => Set(value, false);
+    }
+
+    /// <summary>A Grid is invisible to screen readers, so the pill announces itself as a 0-100 slider that Narrator can read and set.</summary>
+    protected override AutomationPeer OnCreateAutomationPeer() => new SliderPeer(this);
+
+    private sealed class SliderPeer(PillSlider owner) : FrameworkElementAutomationPeer(owner), IRangeValueProvider
+    {
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Slider;
+        protected override string GetClassNameCore() => "PillSlider";
+        public override object? GetPattern(PatternInterface pattern) => pattern == PatternInterface.RangeValue ? this : base.GetPattern(pattern);
+        public double Value => Math.Round(owner._level);
+        public double Minimum => 0;
+        public double Maximum => 100;
+        public double SmallChange => 2;
+        public double LargeChange => 10;
+        public bool IsReadOnly => !owner.IsEnabled;
+        public void SetValue(double value) => owner.Set(value, true);
     }
 
     public void SetGlyph(string glyph)
