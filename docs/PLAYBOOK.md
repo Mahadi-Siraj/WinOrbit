@@ -15,27 +15,7 @@ When goals conflict, the higher item wins. This is from [research 08 §90](resea
 
 ## What comes next
 
-This is the owner's call. Change it here when it changes.
-
-1. **Save and stabilise.**
-   * ~~Commit the December work~~ (done 11 Dec 2026: three commits on `liquid-glass`, pushed as a branch).
-   * Run `/code-review` in a fresh session.
-   * ~~Fix the stale README facts~~ (done 11 Dec 2026: test count, private-memory figures, update-check wording, 2.1 features).
-   * Run `/winorbit-verify` and `/winorbit-release-check`, then ship **2.1 as a beta**.
-2. **Trust.**
-   * Get the Microsoft Store listing live (free, and Microsoft signs it).
-   * Keep the SignPath application going.
-   * Make releases tag-only, with an approval step.
-   * ~~Turn on GitHub secret scanning~~ (on, checked 11 Dec 2026).
-3. **Reach.**
-   * Test on a laptop, on multiple monitors with mixed DPI, and in a Windows 10 VM.
-   * Recruit beta testers and fix what breaks.
-4. **Foundations.**
-   * Performance budgets plus a regression check.
-   * An accessibility pass.
-   * Safe mode.
-   * Replace silent `catch {}` blocks with logging.
-5. **Then new features**, each through the admission test below. **Taskbar-free mode** (the owner's next headline, 11 Dec 2026) comes first, then Music Mode presets. The full tick-box list is [FEATURES.md](FEATURES.md).
+The plan, in order, with what's waiting on the owner and the design rules from the research, is in one place: [ROADMAP.md › The plan from here](ROADMAP.md#the-plan-from-here). Read it at the start of WinOrbit work and update it there when the owner changes priorities.
 
 ## Feature admission test
 

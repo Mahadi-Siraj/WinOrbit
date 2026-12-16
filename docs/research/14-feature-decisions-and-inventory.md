@@ -122,7 +122,7 @@ Verdicts: **Keep** (as is), **Refine** (same idea, better execution), **Grow** (
 
 ## 72. Extracting features from every reel and post
 
-**Status (15 Dec 2026).** The owner's private collection of inspiration clips is being analysed in a separate read-only session ([method](#how-the-reel-research-is-done)). Results stay on the owner's PC (other people's videos are never published).
+**Status (16 Dec 2026).** The owner's private collection of inspiration clips is analysed in a separate read-only session ([method](#how-the-reel-research-is-done)), each clip with a record and a verdict. What it changes is summarised in [ROADMAP › What the research says](../ROADMAP.md#what-the-research-says); the full summary follows after 22 Dec 2026. Results stay on the owner's PC (other people's videos are never published).
 
 ### How the reel research is done
 

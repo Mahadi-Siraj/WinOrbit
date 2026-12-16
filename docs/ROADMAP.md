@@ -1,6 +1,110 @@
-# WinOrbit roadmap — what people want, and what's next
+# WinOrbit roadmap — the plan, what people want, and what's next
 
-17 November 2026, updated 11 December 2026. What happens next, in order, is decided in [PLAYBOOK.md › What comes next](PLAYBOOK.md#what-comes-next); this page is the history and the backlog behind it. The tick-box list of everything built and planned is [FEATURES.md](FEATURES.md). Based on: Reddit threads about Windows Dynamic Island apps (NabyScape, Notchify, Dyno, Dynamic Edge, BuildNotch and the Windhawk island mod), Windows Central, MakeUseOf and Windows Forum coverage of those apps, and 2026 "best Windows customisation tools" round-ups.
+**Start here.** The top of this page is *the plan from here*: where WinOrbit stands, what to do next and in what order, what is waiting on the owner, and the design rules the research taught us. Below it is the history and backlog behind the plan. The tick-box list of every feature is [FEATURES.md](FEATURES.md); reasons for big calls are in [DECISIONS.md](DECISIONS.md); how the work is done is in [PLAYBOOK.md](PLAYBOOK.md).
+
+## The plan from here
+
+Updated 16 December 2026. This is the owner's call: change it here when it changes, and keep it short.
+
+### Where things stand
+
+* **2.0.0 is released** (25 Nov 2026). It's the public version.
+* **2.1 is built but not released.** It lives on the `liquid-glass` branch: the 2.1 features (b2267b7), up-to-date guides (0f8b07f), the feature research (3ec21e9) and a code cleanup (4b4c4db). GitHub has everything up to 0f8b07f; the last two commits are only on the owner's PC for now (owner's choice, 16 Dec 2026).
+* **Health:** the build has 0 warnings and all 833 tests pass. The cleanup on 16 Dec found the code already lean (about 100 unused lines removed).
+* **Open on GitHub:** pull request #6 (Microsoft Store package, not yet test-installed), #5 (Dependabot test-package update), and a new-package request for WinOrbit in microsoft/winget-pkgs.
+* **Research:** [research/](research/README.md) answers all 100 topics of the master question list (01–08) and the feature, UI and design inventory (09–14). The owner's private collection of design-inspiration clips is analysed locally; its summary feeds research 11 and 14 §72–73 and the research candidates in FEATURES.md. That material stays on the owner's PC.
+
+### What to do next, in order
+
+1. **Finish the inspiration research** (after 22 Dec 2026). Output: a summary (top findings, competitor table, features ranked, design and motion rules, Music Mode ideas, marketing lessons) and an **ideas checklist** marking each idea done or not done against FEATURES.md. Fold the results into research 11 and 14 and this plan.
+2. **Release 2.1 as a beta.**
+   * `/code-review` in a fresh session, and fix what it finds.
+   * Small known fix: `AudioWatcher.SuppressBriefly` is never called, so moving WinOrbit's own volume slider may also pop the island's volume meter.
+   * Decide the volume pop-up question (recommendation: leave Windows' own pop-up alone).
+   * Merge or close Dependabot #5.
+   * `/winorbit-verify`, `/winorbit-release-check`, then the owner's OK to push. Release = bump `VERSION`, "New in 2.1" in `.github/release-notes.md`, push to `main`.
+   * A short launch video in the agreed calm product-launch style (cards and kinetic type, about 60 s, top 3–5 features).
+3. **Trust.** Microsoft Store listing (the owner opens a Partner Center account; test-install the package from #6 first), keep the SignPath application going, make releases tag-only with an approval step, follow up the winget submission.
+4. **Reach.** Test on a laptop, on several monitors with mixed scaling, and in a Windows 10 virtual machine. Recruit beta testers and fix what breaks.
+5. **Foundations.** Performance budgets with a check that catches regressions, an accessibility pass, safe mode after a crash, and logging instead of silent `catch {}` blocks.
+6. **Next headline: Taskbar-free mode.** One switch that auto-hides Windows' taskbar and turns on WinOrbit's own dock, with the status on the island's glance. The checklist is in [FEATURES.md › Next up](FEATURES.md#next-up).
+7. **Music Mode.** Build the cinematic Music Mode (full screen and window, Album Glow, Line view); prototype Constellation, Liquid and Orbital lyrics against their conditions ([research 11](research/11-music-mode.md), [14 §69](research/14-feature-decisions-and-inventory.md#69-candidate-signature-features), [§73](research/14-feature-decisions-and-inventory.md#73-the-music-reference-collection)).
+8. **Signature features** marked *Build* in [research 14 §69](research/14-feature-decisions-and-inventory.md#69-candidate-signature-features): an activity queue (one main, two side, "+N"), Adaptive Island as visible rules with undo, one-click desktop transformation, a device hub with honest battery data, Visual Focus mode, universal quick actions.
+9. **Later.** ARM64 build; translations (top 5–10 languages); island follows the pointer between monitors; media extras (playback speed, hide chosen apps, wavy progress bar); microphone mute shortcut; option to stay behind maximised windows. Possibly a Mac/Linux sister app, which would be its own project.
+
+Every new feature still goes through the [admission test](PLAYBOOK.md#feature-admission-test) and the [scoring card](research/14-feature-decisions-and-inventory.md#74-feature-comparison-framework).
+
+### Waiting on the owner
+
+* When to push `liquid-glass` to GitHub (for now: keep it local).
+* Replace Windows' volume and brightness pop-up or not (recommendation: no).
+* Open a Microsoft Partner Center account for the Store.
+* The SignPath certificate application.
+* Changing the test PC's display scaling to 125 % / 150 % for a scaling test.
+* Competitor apps that only ship unsigned, closed-source installers (Island, Dynamic Glass) are not installed by Claude; the owner can install them if they should be compared.
+
+### Design rules from the research
+
+Use these for every new screen, and move them into [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) when they are confirmed there.
+
+* **Motion timing:** small changes 100–150 ms, the island opening 250–300 ms, exits about 200 ms, nothing over 500 ms; springs from `Design/Springs.cs`; everything calm under Reduced Motion.
+* **Nested corners:** an inner radius is the outer radius minus the border and padding, never below half the outer radius.
+* **One icon family** with one stroke weight; text contrast at least 4.5:1 in every theme, checked automatically.
+* **Prove motion with frames:** record each new animation and check the frames before calling it done.
+* **Music visuals:** thin lines, few words on screen, one bright word, one accent colour taken from the album art, slow drift, a composition that still looks good when paused, dark scenes by default.
+* **Never generic:** the owner's bar is unique, stylish and polished, checked in dark and light themes.
+
+### What the research says
+
+Two bodies of research feed this plan. The details and sources are in [research/](research/README.md) and in the owner's local inspiration notes; this is the part that changes what we do.
+
+**From the answered research questions (research 01–14)**
+
+* **Priorities when goals clash:** safety and privacy, then reliability, then not getting in the way, then looks, then lightness, then feature count ([PLAYBOOK](PLAYBOOK.md#priority-order)).
+* **The real bottleneck is testing on real hardware** (laptops, several monitors, Windows 10), not writing code. That's why "Reach" comes before most new features.
+* **Trust route:** Microsoft Store (free, Microsoft signs it) plus SignPath for the GitHub builds. Releasing on every `VERSION` push is too loose: move to tags with an approval step.
+* **Signature features** with a verdict and a condition each are in [14 §69](research/14-feature-decisions-and-inventory.md#69-candidate-signature-features); the full candidate list, grouped by area, is under *Research candidates* in [FEATURES.md](FEATURES.md#research-candidates-15-dec-2026).
+* **Music Mode as one engine:** album-derived atmosphere + liquid colour + constellation or line lyrics + glass, with presets. Lyrics seen *through* the island's refractive lens is something no rival has ([14 §73](research/14-feature-decisions-and-inventory.md#73-the-music-reference-collection)).
+* **Existing features to keep, redesign, merge or remove** are reviewed in [14 §68](research/14-feature-decisions-and-inventory.md#68-existing-features-keep-redesign-merge-or-remove).
+
+**From the owner's saved design inspiration (first pass, 16 Dec 2026; full summary after 22 Dec)**
+
+* **What keeps coming up** (most often first): theme and colour, glass and refraction, motion and springs, live activities and notifications, measured RAM and CPU shown openly, lyrics, music views, wallpaper-aware looks, screenshots and recording, trust and signing, sound, widgets, clipboard and shelf, glow.
+* **What viewers ask rivals most:** where to download it, is it free, how to set it up, does it work on Windows 10, Mac or Linux versions, source code, RAM use, is it safe or signed. WinOrbit's pages and videos should answer all of these on the first screen.
+* **Marked "build it":**
+  * hover opens only after a short pause (about 0.15–0.25 s), plus a click-only option and a per-edge hover switch;
+  * clipboard: spot one-time codes, skip data apps mark as private, pinned items, search;
+  * springs that keep their speed when interrupted, and a rubber-band pull past the island's limits;
+  * cheap utility tabs first: colour picker, calculator, QR;
+  * agent cards: done, needs permission and error states, allow and deny buttons, an "open terminal" button, a phase line and a progress bar in the pill;
+  * the music card tints to the album colour in about 0.3 s;
+  * the shelf catches each new screenshot as a card for a few seconds, then parks it;
+  * shadows tinted by the wallpaper and album art; smooth (squircle) corners shared by the island, widgets and lens;
+  * themes built in OKLCH with a test that keeps accents equally bright; a motion-token file checked by tests; a `NestedRadius` helper and a debug overlay that draws it.
+* **Look into first:** a radial launcher, per-app volume in the island, a glowing glass-orb shader (with its CPU cost checked), a local voice assistant for the AI tab, OBS and stream features, replying to messages from the island, and the closest free rivals (DynamicWin, Tepi, Dynamic Ledge, MacDock, Notchify).
+* **Promo lessons:** show the real app with real numbers, put "free, no account" on screen, answer RAM and signing up front, use a clickable island preview on the website, and use short pill captions. The owner also noticed rivals use voice-over and sound effects in their edits.
+
+### What the owner has said they want
+
+Collected from the owner's messages and notes, so nothing gets forgotten. Each still goes through the admission test.
+
+* **The main idea (never lose this):** light, and the only app you need to make the desktop look aesthetic and cool, while keeping everything private. WinOrbit should be the first and only top choice for customising Windows.
+* The owner's private inspiration folder (desktop setups, competitor captures, clips; never committed) holds about 250 reference images and videos. The widget ideas from it shipped in 2.0; the rest of the images still need a pass for Music Mode, glow and theme-switch ideas.
+* **Music Mode effects:** more than one visual style, glow, liquid and "living" glass.
+* A **satisfying effect when switching themes**.
+* **Cursor effects** and **emoji** touches, kept tasteful and optional.
+* **Live widgets** and live activities "taken to the next level".
+* **Bloom and glow** on the island.
+* A **running ideas checklist** with done / not done for every idea (comes with the 22 Dec summary).
+* **Test the many other island apps** against WinOrbit (only signed or open-source ones are installed by Claude).
+* **Better launch videos:** consider voice-over and sound effects; reach the right audience; a new Short before each release.
+* **Use helpful tools, skills and plugins** if they raise quality, after checking each one is safe (no unvetted installs).
+* **Translations** later (top 5–10 languages), and possibly a **Mac/Linux sister app**.
+* Rejected so far: phone-to-PC file transfer by QR, heavy phonk-style edits, desktop pets on by default.
+
+## Backlog and history
+
+The sections below are the record behind the plan, first written 17 November 2026. Based on: Reddit threads about Windows Dynamic Island apps (NabyScape, Notchify, Dyno, Dynamic Edge, BuildNotch and the Windhawk island mod), Windows Central, MakeUseOf and Windows Forum coverage of those apps, and 2026 "best Windows customisation tools" round-ups.
 
 ## The goal
 

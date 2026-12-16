@@ -8,7 +8,7 @@ One list of what WinOrbit has and what it will get. GitHub shows the boxes as ch
 * When a planned feature ships, tick it (`[ ]` → `[x]`) and add the version, e.g. *(2.2)*.
 * A feature that's dropped moves to **Not doing**, with the reason; or delete it if it was never more than a passing idea.
 * New ideas go under **Ideas to consider** until they pass the [feature admission test](PLAYBOOK.md#feature-admission-test).
-* The order of work is decided in [PLAYBOOK.md › What comes next](PLAYBOOK.md#what-comes-next). The reasons behind big calls are in [DECISIONS.md](DECISIONS.md), and the history is in [ROADMAP.md](ROADMAP.md).
+* The order of work is in [ROADMAP.md › The plan from here](ROADMAP.md#the-plan-from-here). The reasons behind big calls are in [DECISIONS.md](DECISIONS.md).
 
 Last updated 15 December 2026 (research candidates added). 2.0 is released; everything marked *(2.1)* is built on the `liquid-glass` branch but not released yet.
 
