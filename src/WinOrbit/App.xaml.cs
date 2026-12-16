@@ -59,7 +59,7 @@ public partial class App : Application
         if (ArgAfter(e.Args, "--after") is { } before && int.TryParse(before, out var oldPid))
         {
             var waited = Stopwatch.StartNew();
-            try { using var old = Process.GetProcessById(oldPid); old.WaitForExit(10000); } catch { }
+            try { using var old = Process.GetProcessById(oldPid); old.WaitForExit(10000); } catch { }   // the old copy may already have exited
             _restartWait = waited.Elapsed;   // not part of start-up time
         }
         _mutex = new Mutex(true, MutexName, out var first);
@@ -76,10 +76,10 @@ public partial class App : Application
         if (!first)
         {
             // "WinOrbit.exe --page widgets" opens that page in the running instance.
-            try { File.WriteAllText(ActivationFile, requestedPage ?? ""); } catch { }
+            try { File.WriteAllText(ActivationFile, requestedPage ?? ""); } catch (Exception ex) { Log.WarnOnce("Passing the page to the running copy", ex); }
             // This launch came from the user (Start menu, shortcut), so it may hand foreground rights to the running copy.
             Interop.Native.AllowSetForegroundWindow(-1);
-            try { EventWaitHandle.OpenExisting(ShowEventName).Set(); } catch { }
+            try { EventWaitHandle.OpenExisting(ShowEventName).Set(); } catch { }   // the running copy may be closing; it shows itself on its next start
             Shutdown();
             return;
         }
@@ -89,7 +89,7 @@ public partial class App : Application
             while (_showEvent.WaitOne())
             {
                 string? page = null;
-                try { if (File.Exists(ActivationFile)) { page = File.ReadAllText(ActivationFile).Trim(); File.Delete(ActivationFile); } } catch { }
+                try { if (File.Exists(ActivationFile)) { page = File.ReadAllText(ActivationFile).Trim(); File.Delete(ActivationFile); } } catch (Exception ex) { Log.WarnOnce("Reading the page request", ex); }
                 if (page == "quit") { Dispatcher.BeginInvoke(Quit); continue; }
                 if (page?.StartsWith("profile:") == true) { var name = page[8..]; Dispatcher.BeginInvoke(() => { if (ProfileService.Find(Hub.Profiles.All, name) is { } p) Hub.Profiles.Apply(p); else Log.Warn($"No profile called '{name}'"); }); continue; }
                 if (page == "copy-text") { Dispatcher.BeginInvoke(() => Capture.TextGrab.Start()); continue; }
@@ -242,7 +242,7 @@ public partial class App : Application
     {
         System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
         GC.Collect(2, GCCollectionMode.Forced, true, true);
-        try { Interop.Native.SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, -1, -1); } catch { }
+        try { Interop.Native.SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, -1, -1); } catch { }   // trimming memory is optional
     }
 
     private static void SeedFirstRun()
@@ -387,7 +387,7 @@ public partial class App : Application
     {
         // A recording is finished first, so quitting never leaves a broken video behind.
         if (Capture.ScreenCapture.Recording)
-            try { await Task.WhenAny(Capture.ScreenCapture.StopAsync(), Task.Delay(TimeSpan.FromSeconds(25))); } catch { }
+            try { await Task.WhenAny(Capture.ScreenCapture.StopAsync(), Task.Delay(TimeSpan.FromSeconds(25))); } catch { }   // quitting anyway; the wait above is best effort
         try
         {
             Hub.Store.Flush();
@@ -407,7 +407,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         try { Hub.Store?.Flush(); } catch (Exception ex) { Log.Warn("Saving settings on exit: " + ex.Message); }
-        try { Hub.Shell?.RemoveTray(); } catch { }
+        try { Hub.Shell?.RemoveTray(); } catch { }   // shutting down: nothing useful to do if this fails
         _mutex?.Dispose();
         base.OnExit(e);
     }

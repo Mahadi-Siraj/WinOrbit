@@ -29,7 +29,7 @@ public static class Monitors
             if (Native.GetMonitorInfo(h, ref mi))
             {
                 double scale = 1;
-                try { if (Native.GetDpiForMonitor(h, 0, out var dx, out _) == 0) scale = dx / 96.0; } catch { }
+                try { if (Native.GetDpiForMonitor(h, 0, out var dx, out _) == 0) scale = dx / 96.0; } catch { }   // falls back to 100% scaling
                 list.Add(new MonitorInfo(h, mi.szDevice, mi.rcMonitor, mi.rcWork, (mi.dwFlags & 1) != 0, scale));
             }
             return true;
@@ -156,7 +156,7 @@ public sealed class SystemMonitor : IDisposable
                         GpuSource = "Windows GPU Engine counter";
                     }
                 }
-                catch { }
+                catch (Exception ex) { Log.WarnOnce("GPU counter setup", ex); }
             }
         }
     }
@@ -205,7 +205,7 @@ public sealed class SystemMonitor : IDisposable
                         s.VramTotalGb = m.Total / 1073741824.0;
                     }
                 }
-                catch { }
+                catch (Exception ex) { Log.WarnOnce("NVIDIA GPU reading", ex); }
             }
 
             if (Native.GetSystemPowerStatus(out var p))
@@ -273,8 +273,8 @@ public sealed class SystemMonitor : IDisposable
     public void Dispose()
     {
         lock (_gate) { _timer?.Dispose(); _timer = null; }
-        if (_query != IntPtr.Zero) { try { Native.PdhCloseQuery(_query); } catch { } _query = IntPtr.Zero; }
-        if (_nvml != IntPtr.Zero) { try { Native.nvmlShutdown(); } catch { } _nvml = IntPtr.Zero; }
+        if (_query != IntPtr.Zero) { try { Native.PdhCloseQuery(_query); } catch { } _query = IntPtr.Zero; }   // shutting down: nothing useful to do if this fails
+        if (_nvml != IntPtr.Zero) { try { Native.nvmlShutdown(); } catch { } _nvml = IntPtr.Zero; }   // shutting down: nothing useful to do if this fails
     }
 
     private sealed class Token(Action dispose) : IDisposable
@@ -635,7 +635,7 @@ public sealed class TimerService
                 Mode = TimerMode.Focus;
                 Total = TimeSpan.FromMinutes(FocusMinutes);
             }
-            try { System.Media.SystemSounds.Asterisk.Play(); } catch { }
+            try { System.Media.SystemSounds.Asterisk.Play(); } catch { }   // the chime is optional
             Completed?.Invoke(finished);
         }
         Changed?.Invoke();

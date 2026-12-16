@@ -101,7 +101,7 @@ public sealed class RainmeterService
         foreach (var hive in new[] { Registry.LocalMachine, Registry.CurrentUser })
         foreach (var key in new[] { @"SOFTWARE\Rainmeter", @"SOFTWARE\WOW6432Node\Rainmeter" })
         {
-            try { if (hive.OpenSubKey(key)?.GetValue(null) is string dir) candidates.Add(Path.Combine(dir, "Rainmeter.exe")); } catch { }
+            try { if (hive.OpenSubKey(key)?.GetValue(null) is string dir) candidates.Add(Path.Combine(dir, "Rainmeter.exe")); } catch { }   // looking for Rainmeter: try the next place
         }
         try
         {
@@ -112,19 +112,19 @@ public sealed class RainmeterService
                 if (u?.GetValue("DisplayIcon") is string icon) candidates.Add(icon.Trim('"').Split(',')[0]);
             }
         }
-        catch { }
+        catch { }   // looking for Rainmeter: try the next place
         candidates.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Rainmeter", "Rainmeter.exe"));
         candidates.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Rainmeter", "Rainmeter.exe"));
         try
         {
             foreach (var p in Process.GetProcessesByName("Rainmeter"))
-                using (p) { try { if (p.MainModule?.FileName is { } f) candidates.Add(f); } catch { } }
+                using (p) { try { if (p.MainModule?.FileName is { } f) candidates.Add(f); } catch { } }   // another user's process: try the next place
         }
-        catch { }
+        catch { }   // looking for Rainmeter: try the next place
 
         ExePath = candidates.FirstOrDefault(File.Exists) ?? "";
         if (!Installed) { SettingsPath = SkinsPath = Version = ""; Skins = new(); return; }
-        try { Version = FileVersionInfo.GetVersionInfo(ExePath).ProductVersion ?? ""; } catch { }
+        try { Version = FileVersionInfo.GetVersionInfo(ExePath).ProductVersion ?? ""; } catch { }   // the version is shown only if known
 
         // Portable installs keep Rainmeter.ini beside the exe; normal ones under %APPDATA%\Rainmeter.
         var portableIni = Path.Combine(ProgramDir, "Rainmeter.ini");
