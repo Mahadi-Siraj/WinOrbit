@@ -221,7 +221,7 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <Border Background="{DynamicResource T.Input}" CornerRadius="10" HorizontalAlignment="Left" VerticalAlignment="Center" Padding="1" ClipToBounds="True">
+                        <Border x:Name="TabBar" Background="{DynamicResource T.Input}" CornerRadius="10" HorizontalAlignment="Left" VerticalAlignment="Center" Padding="1" ClipToBounds="True">
                             <StackPanel x:Name="Tabs" Orientation="Horizontal"/>
                         </Border>
                         <StackPanel Grid.Column="1" Margin="6,0,0,0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
@@ -231,7 +231,10 @@
                         </StackPanel>
                     </Grid>
 
-                    <Grid Grid.Row="1" Margin="0,10,0,0">
+                    <!-- Edit tabs: replaces the tab content while you choose tabs (IslandWindow.TabEdit.cs) -->
+                    <Border x:Name="TabEditHost" Grid.Row="1" Margin="0,10,0,0" Visibility="Collapsed"/>
+
+                    <Grid x:Name="TabContent" Grid.Row="1" Margin="0,10,0,0">
 
                         <!-- Media -->
                         <Grid x:Name="TabMedia" Visibility="Collapsed">

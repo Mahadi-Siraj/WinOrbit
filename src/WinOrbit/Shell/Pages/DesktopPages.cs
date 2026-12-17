@@ -173,7 +173,7 @@ public sealed class IslandPage : PageBase
     {
         "media" => "Artwork, progress, transport, volume and lyrics.",
         "system" => "CPU, memory, GPU (with temperature on NVIDIA), network, disk.",
-        "controls" => "Control Centre: volume, brightness (DDC/CI), Wi-Fi, Bluetooth and quick toggles.",
+        "controls" => "Volume, brightness (DDC/CI), Wi-Fi, Bluetooth and quick toggles.",
         "focus" => "Pomodoro, countdown and stopwatch.",
         "calendar" => "The month, your events (kept on this PC) and reminders.",
         "weather" => "Now, the next hours and days. Needs weather turned on in Settings › Privacy.",
@@ -184,27 +184,9 @@ public sealed class IslandPage : PageBase
         "usage" => "Claude Code usage: the 5-hour window, 7 days, today (AI usage, below).",
         "notifications" => "Your Windows notifications (Notifications, below).",
         "wallpaper" => "Change the desktop picture from a folder: previous, shuffle, next, undo. Off until you turn it on.",
+        "ai" => "Ask an AI model. Turn it on in AI chat below: it has its own setup.",
         _ => "",
     };
-
-    private static bool TabOn(string id) => id switch
-    {
-        "agents" => S.CodingAgents, "usage" => S.AiUsage, "notifications" => S.Notifications, _ => S.Modules.Contains(id),
-    };
-
-    private static void SetTab(string id, bool on)
-    {
-        switch (id)
-        {
-            case "agents": S.CodingAgents = on; break;
-            case "usage": S.AiUsage = on; break;
-            case "notifications": S.Notifications = on; break;
-            default:
-                if (on && !S.Modules.Contains(id)) S.Modules.Add(id);
-                if (!on) S.Modules.Remove(id);
-                break;
-        }
-    }
 
     /// <summary>
     /// Island layout: how big the island opens (presets or exact sliders, previewed live on the island) and which
@@ -232,33 +214,22 @@ public sealed class IslandPage : PageBase
         size.Children.Add(Kit.SliderRow("Height", null, Island.IslandWindow.MinPanelHeight, Island.IslandWindow.MaxPanelHeight, S.PanelHeight, v => Resize(S.PanelWidth, v), v => $"{v:0}", step: 10));
         size.Children.Add(sizeNote);
 
-        var tabs = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
-        var order = Island.IslandWindow.Ordered(Island.IslandWindow.TabList.Select(t => t.Id).ToList(), S.TabOrder);
-        for (var i = 0; i < order.Count; i++)
+        // Tabs: one-click sets, a live preview of the tab bar, then every tab as a chip (click to show or hide, drag to move).
+        var preview = new Island.TabBarPreview { Margin = new Thickness(0, 4, 0, 10) };
+        var picker = new Island.TabPicker(false, TabBlurb);
+        picker.Changed += () => { Save(); preview.Refresh(); };
+        picker.NeedsSetup += _ => Hub.Island.Peek(Glyph.Info, "Turn on AI chat below: it has its own setup");
+        var sets = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
+        foreach (var (pname, hint, ids) in Island.TabChoice.Presets)
         {
-            var id = order[i];
-            var (_, glyph, name) = Island.IslandWindow.TabList.First(t => t.Id == id);
-            var index = i;
-            var on = TabOn(id);
-            var row = Kit.Row(name, TabBlurb(id), new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Children =
-                {
-                    Ui.IconButton("\uE76B", $"Move {name} left", () => Move(order, index, -1), 30).With(b => b.IsEnabled = index > 0),
-                    Ui.IconButton("\uE76C", $"Move {name} right", () => Move(order, index, 1), 30).With(b => { b.IsEnabled = index < order.Count - 1; b.Margin = new Thickness(0, 0, 10, 0); }),
-                    Kit.Switch(on, v =>
-                    {
-                        // Keep at least one tab: the island always has something to open on.
-                        if (!v && order.Count(TabOn) <= 1) { Hub.Island.Peek(glyph, "The island needs at least one tab"); Rebuild(); return; }
-                        SetTab(id, v);
-                        Save();
-                    }, name),
-                },
-            }, i > 0, glyph);
-            if (!on) row.Opacity = 0.62;
-            tabs.Children.Add(row);
+            var b = Kit.Btn(pname, () => { Island.TabChoice.Apply(ids); Save(); picker.Build(); preview.Refresh(); }, tooltip: hint);
+            b.Margin = new Thickness(0, 0, 8, 6);
+            sets.Children.Add(b);
         }
+        var tabs = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
+        tabs.Children.Add(Kit.Row("Tabs", "Pick a set, or click tabs below to show or hide them. Drag a tab onto another to move it (or Ctrl + arrow keys). You can also right-click the tab bar on the island.", sets, false));
+        tabs.Children.Add(preview);
+        tabs.Children.Add(picker);
         var folder = new TextBlock { FontSize = 12, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 300 };
         folder.SetResourceReference(TextBlock.ForegroundProperty, "T.Text2");
         void FolderNote() => folder.Text = string.IsNullOrEmpty(S.WallpaperFolder) ? "Automatic" : System.IO.Path.GetFileName(S.WallpaperFolder.TrimEnd('\\', '/')) is { Length: > 0 } n ? n : S.WallpaperFolder;
@@ -275,20 +246,9 @@ public sealed class IslandPage : PageBase
                 }, tooltip: "Choose the Wallpaper tab folder"),
                 Kit.Btn("Automatic", () => { S.WallpaperFolder = ""; FolderNote(); Save(); }, tooltip: "Let the Wallpaper tab pick the folder")));
         System.Windows.Automation.AutomationProperties.SetName(folder, "Wallpaper tab folder");
-        return Kit.Section("Island layout", "Keep only what you use, in the order you like, at the size you like. Tabs read left to right in this order (top to bottom on a side edge); ←/→ or the number keys switch between them.",
+        return Kit.Section("Island layout", "Keep only what you use, in the order you like, at the size you like. On the island, ←/→ or the number keys switch between tabs.",
             size, tabs, wallpaperRow,
             Kit.Row("Reset", "Standard size, every tab back in its usual order.", Kit.Btn("Reset layout", () => { S.TabOrder.Clear(); Resize(460, 290); Rebuild(); }), false));
-    }
-
-    private void Move(List<string> order, int index, int by)
-    {
-        var to = index + by;
-        if (to < 0 || to >= order.Count) return;
-        var list = order.ToList();
-        (list[index], list[to]) = (list[to], list[index]);
-        S.TabOrder = list;
-        Save();
-        Rebuild();
     }
 
     private static void Save() { Hub.Store.Save(); Hub.Island.Apply(); }

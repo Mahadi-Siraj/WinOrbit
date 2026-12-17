@@ -281,6 +281,7 @@ public partial class IslandWindow : Window
         BuildSystemTiles();
         BuildShortcuts();
         BuildFocusModes();
+        HookTabEdit();
         Hub.Media.Changed += OnMediaChanged;
         Hub.Media.TrackChanged += OnTrackChanged;
         Hub.Timers.Changed += OnTimerChanged;
@@ -861,6 +862,7 @@ public partial class IslandWindow : Window
     public void Collapse(bool immediate = false)
     {
         if (!_expanded) return;
+        CloseTabEdit();
         _expanded = false;
         _pinned = false;
         PinButton.SetResourceReference(ForegroundProperty, "T.Text");
@@ -931,7 +933,7 @@ public partial class IslandWindow : Window
     {
         if (!_expanded) return;
         var typing = Keyboard.FocusedElement is TextBox;
-        if (e.Key == Key.Escape) { Collapse(); e.Handled = true; return; }
+        if (e.Key == Key.Escape) { if (_editingTabs) ShowTab(_tab); else Collapse(); e.Handled = true; return; }
         if (typing) return;
         var tabs = ActiveTabs();
         var i = Math.Max(0, tabs.IndexOf(_tab));
@@ -1135,6 +1137,7 @@ public partial class IslandWindow : Window
             menu.Items.Add(item);
         }
         Add("Open WinOrbit", () => App.Current.ShowMain("island"));
+        Add("Choose tabs…", EditTabs);
         menu.Items.Add(new Separator());
         Add("Expand on hover", () => { S.ExpandOnHover = !S.ExpandOnHover; Hub.Store.Save(); }, S.ExpandOnHover);
         Add("Auto-hide", () => { S.AutoHide = !S.AutoHide; Hub.Store.Save(); Hub.Island.Apply(); }, S.AutoHide);
@@ -1294,6 +1297,8 @@ public partial class IslandWindow : Window
             var icon = new TextBlock { Text = t.Glyph, FontSize = iconSize, FontFamily = (FontFamily)FindResource("F.Icons") };
             rb.Content = icon;
             rb.Checked += (_, _) => { if (!_loadingUi) ShowTab((string)rb.Tag); };
+            rb.Click += (_, _) => { if (_editingTabs) ShowTab((string)rb.Tag); };   // clicking a tab while choosing tabs ends it
+            rb.ToolTip = $"{t.Name} · right-click to choose tabs";
             Tabs.Children.Add(rb);
         }
     }
@@ -1318,6 +1323,7 @@ public partial class IslandWindow : Window
 
     private void ShowTab(string id)
     {
+        CloseTabEdit();
         if (_expanded && HeightFor(id) != HeightFor(_tab))
         {
             Expanded.Height = HeightFor(id) - 24;
