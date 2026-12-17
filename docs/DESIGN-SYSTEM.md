@@ -99,6 +99,8 @@ The island's motion comes from its **feel** (Settings › Dynamic Island › Mot
 
 * `GlassSurface` samples the blurred wallpaper (or live glass) for its own rectangle. Popups use `SampleWallpaper` and stay off live glass (`GlassSurface.InPopup`). Dialogs set `AllowLive = false` so they stay in screenshots.
 * Curved edges are the `LiquidGlassEffect` pixel shader (ps_2_0, at most 64 arithmetic instructions). The liquid lens is `LiquidLensEffect` (ps_3_0). Both apply to the backdrop layer only, never to text, and both turn off under software rendering.
+* The lens's rim follows Schlick's Fresnel (F0 = 0.04, glass in air): where the bevel turns steep, the glass reflects a sheen instead of showing more backdrop. A soft inner shadow sits a few pixels inside the edge on the side away from the light, and interleaved gradient noise (±½ of an 8-bit step) stops dark gradients from banding. All three scale with the rim-light strength.
+* Learn shader techniques from Shadertoy, Inigo Quilez and course notes, but write the code yourself: most of that material is non-commercial or share-alike, which clashes with WinOrbit's MIT licence. Credit the source in a comment.
 * After editing a `.fx` shader, run `.\tools\compile-shader.ps1 <file>` and commit the `.fx` and `.ps` together.
 
 ## Icons

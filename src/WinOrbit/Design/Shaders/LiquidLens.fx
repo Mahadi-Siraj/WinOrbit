@@ -11,6 +11,12 @@
 // On top: a faint prism split in the bevel, light on the rim (strongest on the side facing the light, fainter on
 // the opposite side, as a real rounded edge catches it), a crisp one-pixel edge line, and a readability term that
 // quietly calms bright backgrounds behind dark-theme text (or dark ones behind light-theme text) in the flat middle.
+// The rim follows Fresnel's law (Schlick's approximation): where the bevel turns steep, glass reflects more and lets
+// less through, so the very edge takes on a clear sheen instead of a painted-on highlight. A soft inner shadow sits
+// just inside the edge on the side away from the light, the way a raised drop shades its own far rim. Last, a
+// whisper of noise (interleaved gradient noise) breaks up the 8-bit steps that dark, smooth gradients show as bands.
+//
+// The rounded-rectangle distance is the standard formula from Inigo Quilez's 2D distance functions (iquilezles.org).
 //
 // Pixel shader 3.0: hardware only. Rebuild after editing:
 //   .\tools\compile-shader.ps1 src\WinOrbit\Design\Shaders\LiquidLens.fx -Profile ps_3_0
@@ -71,13 +77,30 @@ float4 main(float2 uv : TEXCOORD) : COLOR
     float3 lifted = lerp(rgb, float3(1, 1, 1), strength * (1 - smoothstep(0.0, 0.85, lum)) * 0.6);
     rgb = lerp(lifted, calmed, step(0, lens.w));
 
-    // Light on the rounded rim: bright on the side facing the light, a softer catch on the far side, a crisp edge line.
+    // Fresnel: the bevel tilts from flat (middle) to upright (edge); treat the tilt's sine as `edge`. Glass reflects
+    // F = F0 + (1 - F0)(1 - cos)^5 of the light (F0 = 0.04 for glass in air), so the steep rim turns into a sheen
+    // that is brighter on the side facing the light.
     float facing = dot(n, light.xy);
+    float cosTilt = sqrt(saturate(1 - edge * edge));
+    float fresnel = 0.04 + 0.96 * pow(1 - cosTilt, 5);
+    float sheen = (fresnel - 0.04) * lens.z * (0.6 + 0.4 * saturate(facing));
+    rgb = lerp(rgb, float3(1, 1, 1), sheen * 0.6);
+
+    // Inner shadow: a soft band a few pixels inside the edge, on the side away from the light.
+    float inside = -d;
+    float band = smoothstep(0.5, 2.0, inside) * (1 - smoothstep(2.0, 2.0 + min(bevel * 0.35, 9), inside));
+    rgb *= 1 - band * lens.z * (0.12 + 0.38 * saturate(-facing));
+
+    // Light on the rounded rim: bright on the side facing the light, a softer catch on the far side, a crisp edge line.
     float rim = curve * edge;
     float lit = rim * (0.55 * pow(saturate(facing), 2) + 0.22 * pow(saturate(-facing), 2) + 0.06);
     float outline = saturate(1.0 + d / 1.4);
     lit += outline * (0.18 + 0.42 * saturate(facing) + 0.12 * saturate(-facing));
     rgb += lit * lens.z * (1 + light.z);
+
+    // Dither: +-half a step of 8-bit colour, so dark smooth gradients don't show bands.
+    float ign = frac(52.9829189 * frac(dot(pos, float2(0.06711056, 0.00583715))));
+    rgb += (ign - 0.5) / 255;
 
     // The glass's own outline, anti-aliased (the input itself is a plain rectangle).
     float alpha = saturate(0.5 - d);
