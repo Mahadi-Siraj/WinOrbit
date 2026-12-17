@@ -152,9 +152,20 @@ public partial class IslandWindow
 
     // ----- quick tiles: each one switches the real setting; the chevron or right-click opens its settings page -----
     private readonly Dictionary<string, IQuickToggle> _quick = new();
+
+    /// <summary>The Control Centre assembles itself: switches, then the two pills, then the tiles, a beat apart.</summary>
+    private void IntroQuick()
+    {
+        var i = 0;
+        foreach (var t in _quick.Values) if (t is RoundToggle) t.Intro(i++);
+        _volPill?.Intro(i++);
+        _brightPill?.Intro(i++);
+        foreach (var t in _quick.Values) if (t is not RoundToggle) t.Intro(i++);
+    }
     private PillSlider? _volPill, _brightPill;
     private Border? _nowPlaying;
     private bool _quickHooked;
+    private bool? _builtLabels;
 
     /// <summary>
     /// Control Centre, laid out like a phone's: a connectivity block of round buttons, the music that's playing,
@@ -166,7 +177,7 @@ public partial class IslandWindow
         QShortcuts.Children.Clear();
         QShortcuts.RowDefinitions.Clear();
         _quick.Clear();
-        QShortcuts.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.2, GridUnitType.Star) });
+        QShortcuts.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.1, GridUnitType.Star) });
         QShortcuts.RowDefinitions.Add(new RowDefinition { Height = new GridLength(8) });
         QShortcuts.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
@@ -193,20 +204,23 @@ public partial class IslandWindow
 
         var tiles = new UniformGrid { Columns = 4, Rows = 2, Margin = new Thickness(-3) };
         QShortcuts.Children.Add(tiles.At(2, 0));
-        var disc = Math.Clamp(ExpandedWidth * 0.1, 42, 60);
+        var labels = S.ControlLabels;
+        _builtLabels = labels;
+        // Without names the discs have the room their labels had, so they grow, like a phone's.
+        var disc = labels ? Math.Clamp(ExpandedWidth * 0.1, 42, 60) : Math.Clamp(ExpandedWidth * 0.12, 48, 70);
 
         void Add(string id, string glyph, string label, Action toggle, Action secondary)
         {
             IQuickToggle t;
             if (id is "wifi" or "bt" or "airplane" or "dnd")
             {
-                var r = new RoundToggle(glyph, label, disc) { Status = "…" };
+                var r = new RoundToggle(glyph, label, disc) { Status = "…", ShowLabel = labels };
                 connect.Children.Add(r);
                 t = r;
             }
             else
             {
-                var tile = new QuickTile { Glyph = glyph, Label = label, Status = "…" };
+                var tile = new QuickTile { Glyph = glyph, Label = label, Status = "…", Compact = !labels };
                 tiles.Children.Add(tile);
                 t = tile;
             }
@@ -267,12 +281,27 @@ public partial class IslandWindow
             RefreshQuick();
         }, () => App.Current.ShowMain("widgets"));
 
+        RetintQuick();
         if (!_quickHooked)
         {
             _quickHooked = true;
             QuickControls.RadiosChanged += () => Dispatcher.BeginInvoke(RefreshQuick);
             Hub.Timers.Changed += () => { if (_expanded && _tab == "controls") UpdateFocusTile(); };
         }
+    }
+
+    /// <summary>
+    /// Phone-style colours (Settings › Appearance › Accent colour › Colourful Control Centre): round buttons fill with
+    /// their own colour, and on a white accent the tiles' icons and the brightness sun take theirs. Runs again whenever
+    /// the theme changes, since the accent decides whether coloured icons fit.
+    /// </summary>
+    private void RetintQuick()
+    {
+        var colourful = S.ColourfulControls;
+        var icons = ControlTint.TintIcons(Hub.Theme.Accent, colourful);
+        foreach (var (id, t) in _quick)
+            t.Tint = t is RoundToggle ? (colourful ? ControlTint.Fill(id) : null) : (icons ? ControlTint.Icon(id) : null);
+        if (_brightPill is not null) _brightPill.CoveredTint = icons ? ControlTint.Sun : null;
     }
 
     /// <summary>A Control Centre block: a frosted rounded panel with a lit rim, the size its grid cell gives it.</summary>

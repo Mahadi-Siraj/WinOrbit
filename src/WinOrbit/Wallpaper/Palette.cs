@@ -90,6 +90,10 @@ public static class ColorMath
     public static Color ForMode(Color accent, bool dark)
     {
         var (h, s, l) = ToHsl(accent);
+        // A colourless accent (white, silver, graphite) stays colourless: near-white on dark glass, like the
+        // clean white controls of a phone, and deep graphite on light glass. Tinting it would invent a colour.
+        if (s < 0.12 || l > 0.94 && s < 0.5)
+            return dark ? FromHsl(h, Math.Min(s, 0.08), 0.93) : FromHsl(h, Math.Min(s, 0.1), 0.16);
         s = Math.Clamp(s, 0.3, 0.95);
         l = dark ? Math.Clamp(l, 0.64, 0.78) : Math.Clamp(l, 0.36, 0.48);
         // Then walk lightness until the accent clears a contrast floor against the surface it sits on
@@ -196,8 +200,8 @@ public sealed class Palette
         Color accent, secondary;
         if (neutral)
         {
-            // Greyscale wallpaper: a quiet steel accent and graphite tones rather than inventing colour.
-            accent = ColorMath.FromHsl(212, 0.36, 0.64);
+            // Greyscale wallpaper: a clean white (graphite in light mode) rather than inventing a colour.
+            accent = ColorMath.FromHsl(215, 0.05, 0.92);
             secondary = ColorMath.FromHsl(216, 0.08, 0.46);
         }
         else

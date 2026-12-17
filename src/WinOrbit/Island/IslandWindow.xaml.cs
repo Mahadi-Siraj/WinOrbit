@@ -327,7 +327,7 @@ public partial class IslandWindow : Window
         CleanupLive();
     }
 
-    private void OnThemeApplied() { ApplyMaterial(); }
+    private void OnThemeApplied() { ApplyMaterial(); RetintQuick(); }
 
     /// <summary>Re-read settings: scale, material, position, visible items, tabs.</summary>
     public void ApplySettings()
@@ -339,6 +339,11 @@ public partial class IslandWindow : Window
         Height = wh * scale;
         Expanded.Width = ExpandedWidth - 28;
         FitTabsToSize();
+        if (_builtLabels is { } built && built != S.ControlLabels)
+        {
+            BuildShortcuts();
+            if (_expanded && _tab == "controls") { LoadVolume(); LoadBrightness(); RefreshQuick(); UpdateNowPlaying(); }
+        }
         if (_expanded)
         {
             // Resizing from Settings while the island is open: it grows or shrinks to the new size in place.
@@ -1344,7 +1349,7 @@ public partial class IslandWindow : Window
         switch (id)
         {
             case "media": UpdateMedia(); LoadVolume(); break;
-            case "controls": LoadVolume(); LoadBrightness(); RefreshQuick(); UpdateNowPlaying(); break;
+            case "controls": LoadVolume(); LoadBrightness(); RefreshQuick(); UpdateNowPlaying(); IntroQuick(); break;
             case "focus": UpdateFocus(); break;
             case "calendar": _calDay = DateTime.Today; CalView.Select(_calDay); UpdateCalendar(); break;
             case "weather": ShowWeather(); break;

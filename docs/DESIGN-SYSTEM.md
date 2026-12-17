@@ -88,6 +88,7 @@ The island's motion comes from its **feel** (Settings › Dynamic Island › Mot
 * `Springs.To(target, property, value, response, damping)` keeps the current speed, so motion can be redirected mid-way. `Springs.Kick` gives a wobble. The spring engine runs only while something moves.
 * `Motion.TimeScale` (0.75× to 1.35×, from the theme's Animation intensity) stretches every duration and spring period. Never multiply a duration by `Motion.Intensity` itself.
 * **Reduced Motion** (`Motion.Intensity` = 0) snaps everything to its end: no springs, no lens flex, no light sweeps, no drifting backgrounds.
+* **Control Centre:** controls enter as a cascade (`QuickIntro`: fade plus a scale from 0.86, 22 ms apart, capped at 14 steps). A tile switched by hand fills with a circle that grows from the click point (460 ms, Settle) and shrinks back when switched off (320 ms); its text colour waits until the fill has mostly spread (70 ms on, 200 ms off) so it never disappears into the fill. A round switch's colour blooms out from the centre instead.
 * The blur only runs on a GPU (`BlurAffordable`); in software rendering it becomes a fade.
 * Never animate the layout size of anything big. A switch knob's width is fine; a panel's is not.
 

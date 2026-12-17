@@ -5,6 +5,7 @@ using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using WinOrbit.Design;
 
@@ -17,8 +18,45 @@ public interface IQuickToggle
     string Status { get; set; }
     bool IsAvailable { get; set; }
     string Label { get; set; }
+    /// <summary>Plays its part in the Control Centre's opening cascade (see <see cref="QuickIntro"/>).</summary>
+    void Intro(int index);
+    /// <summary>Phone-style colour for when it's on (see <see cref="ControlTint"/>); null uses the accent.</summary>
+    Color? Tint { get; set; }
     event Action? Toggled;
     event Action? Secondary;
+}
+
+/// <summary>
+/// The Control Centre's opening cascade: each control fades in and settles from slightly smaller, one after another
+/// in reading order, the way a phone's control centre assembles. Nothing runs with Reduced Motion; the animations stop
+/// on their own (FillBehavior.Stop) so presses and springs own the values again afterwards.
+/// </summary>
+internal static class QuickIntro
+{
+    /// <summary>Delay before the control at <paramref name="index"/> starts, in milliseconds at normal pace.</summary>
+    internal static double DelayMs(int index) => Math.Min(index, 14) * 22;
+
+    internal static void Play(UIElement el, ScaleTransform scale, int index)
+    {
+        if (Motion.Intensity <= 0.01) return;
+        var k = Motion.TimeScale;
+        var delay = TimeSpan.FromMilliseconds(DelayMs(index) * k);
+        el.BeginAnimation(UIElement.OpacityProperty, Hold(0, el.Opacity, delay, TimeSpan.FromMilliseconds(220 * k), Motion.EaseOut));
+        var grow = Hold(0.86, 1, delay, TimeSpan.FromMilliseconds(420 * k), Motion.Spring);
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
+    }
+
+    /// <summary>Holds <paramref name="from"/> through the delay (a plain BeginTime would show the final value meanwhile), then eases to <paramref name="to"/>.</summary>
+    private static DoubleAnimationUsingKeyFrames Hold(double from, double to, TimeSpan delay, TimeSpan length, IEasingFunction ease)
+    {
+        var a = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
+        a.KeyFrames.Add(new DiscreteDoubleKeyFrame(from, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        a.KeyFrames.Add(new DiscreteDoubleKeyFrame(from, KeyTime.FromTimeSpan(delay)));
+        a.KeyFrames.Add(new EasingDoubleKeyFrame(to, KeyTime.FromTimeSpan(delay + length), ease));
+        a.Freeze();
+        return a;
+    }
 }
 
 /// <summary>
@@ -35,6 +73,9 @@ public sealed class RoundToggle : StackPanel, IQuickToggle
     private readonly ScaleTransform _scale = new(1, 1);
     private bool _on, _available = true, _down;
     private string _status = "";
+    private Color? _tint;
+    private readonly ScaleTransform _fillScale = new(1, 1);
+    private long _userUntil;
 
     public event Action? Toggled;
     public event Action? Secondary;
@@ -50,7 +91,7 @@ public sealed class RoundToggle : StackPanel, IQuickToggle
         _disc = new Grid { Width = size, Height = size, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = _scale };
         _glass = new Ellipse();
         _glass.SetResourceReference(Shape.FillProperty, "T.Input");
-        _fill = new Ellipse { Opacity = 0 };
+        _fill = new Ellipse { Opacity = 0, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = _fillScale };
         _fill.SetResourceReference(Shape.FillProperty, "T.Accent");
         var sheen = new Ellipse
         {
@@ -87,6 +128,9 @@ public sealed class RoundToggle : StackPanel, IQuickToggle
 
     public string Label { get => _label.Text; set { _label.Text = value; AutomationProperties.SetName(this, value); } }
 
+    /// <summary>The name under the disc; hidden in icons-only mode (it stays in the tooltip and for screen readers).</summary>
+    public bool ShowLabel { get => _label.Visibility == Visibility.Visible; set => _label.Visibility = value ? Visibility.Visible : Visibility.Collapsed; }
+
     public string Status
     {
         get => _status;
@@ -102,8 +146,33 @@ public sealed class RoundToggle : StackPanel, IQuickToggle
             _on = value;
             if (was != value && UIElementAutomationPeer.FromElement(this) is TogglePeer peer)
                 peer.RaisePropertyChangedEvent(TogglePatternIdentifiers.ToggleStateProperty, was ? ToggleState.On : ToggleState.Off, value ? ToggleState.On : ToggleState.Off);
-            Motion.To(_fill, OpacityProperty, value ? 1 : 0, 260, Motion.Settle);
-            if (_icon.Content is FrameworkElement icon) Recolour(icon, value ? "T.OnAccent" : "T.Text");
+            if (was != value && value && Environment.TickCount64 < _userUntil && Motion.Intensity > 0.01)
+            {
+                // Switched on by hand: the colour blooms out from the middle of the disc like a drop spreading.
+                Springs.Stop(_fillScale, ScaleTransform.ScaleXProperty);
+                Springs.Stop(_fillScale, ScaleTransform.ScaleYProperty);
+                _fillScale.ScaleX = _fillScale.ScaleY = 0.3;
+                Springs.To(_fillScale, ScaleTransform.ScaleXProperty, 1, 0.38, 0.72);
+                Springs.To(_fillScale, ScaleTransform.ScaleYProperty, 1, 0.38, 0.72);
+                Motion.To(_fill, OpacityProperty, 1, 140);
+            }
+            else Motion.To(_fill, OpacityProperty, value ? 1 : 0, 260, Motion.Settle);
+            if (_icon.Content is not FrameworkElement icon) return;
+            if (value && _tint is { } tint) Paint(icon, Frozen(new SolidColorBrush(ControlTint.GlyphOn(tint))));
+            else Recolour(icon, value ? "T.OnAccent" : "T.Text");
+        }
+    }
+
+    /// <summary>Its own colour when on (Wi-Fi blue, Airplane orange); null fills with the accent.</summary>
+    public Color? Tint
+    {
+        get => _tint;
+        set
+        {
+            _tint = value;
+            if (value is { } c) _fill.Fill = Frozen(new SolidColorBrush(c));
+            else _fill.SetResourceReference(Shape.FillProperty, "T.Accent");
+            IsOn = _on;
         }
     }
 
@@ -126,10 +195,13 @@ public sealed class RoundToggle : StackPanel, IQuickToggle
         public void Toggle() => owner.Activate();
     }
 
+    public void Intro(int index) => QuickIntro.Play(this, _scale, index);
+
     private void Activate()
     {
         if (!_available) { Secondary?.Invoke(); return; }
         var was = _on;
+        _userUntil = Environment.TickCount64 + 1500;   // the real state may arrive a moment later (radios answer asynchronously)
         Toggled?.Invoke();
         if (_on != was && Motion.Intensity > 0.01)
         {
@@ -167,6 +239,12 @@ public sealed class RoundToggle : StackPanel, IQuickToggle
         return t;
     }
 
+    internal static void Paint(FrameworkElement icon, Brush brush)
+    {
+        if (icon is TextBlock t) t.Foreground = brush;
+        else if (icon is Viewbox { Child: Canvas { Children: [Path p] } }) p.Stroke = brush;
+    }
+
     internal static void Recolour(FrameworkElement icon, string brush)
     {
         if (icon is TextBlock t) t.SetResourceReference(TextBlock.ForegroundProperty, brush);
@@ -186,6 +264,11 @@ public sealed class PillSlider : Grid
     private readonly Border _track, _fill, _clip;
     private readonly TextBlock _value;
     private readonly FrameworkElement _icon;
+    private bool? _covered;
+    private Color? _paintedTint, _coveredTint;
+
+    /// <summary>The icon's colour once the fill covers it (the brightness sun turns golden on a white fill); null reads on the accent.</summary>
+    public Color? CoveredTint { get => _coveredTint; set { _coveredTint = value; Layout(); } }
     private readonly ScaleTransform _scale = new(1, 1);
     private double _level, _startLevel;
     private Point _start;
@@ -320,6 +403,8 @@ public sealed class PillSlider : Grid
         public void SetValue(double value) => owner.Set(value, true);
     }
 
+    public void Intro(int index) => QuickIntro.Play(this, _scale, index);
+
     public void SetGlyph(string glyph)
     {
         if (_icon is TextBlock t) t.Text = glyph;
@@ -342,7 +427,10 @@ public sealed class PillSlider : Grid
         _fill.Height = ActualHeight * Math.Clamp(Shown, 0, 100) / 100;
         // The icon sits in the fill once the level covers it: switch it to the colour that reads on the accent.
         var covered = _fill.Height > 14 + 20 * 0.7;
-        RoundToggle.Recolour(_icon, covered ? "T.OnAccent" : "T.Text");
+        if (covered == _covered && _paintedTint == CoveredTint) { ToolTip = $"{_name} {_level:0}%"; return; }
+        _covered = covered; _paintedTint = CoveredTint;
+        if (covered && CoveredTint is { } tint) RoundToggle.Paint(_icon, Frozen(new SolidColorBrush(tint)));
+        else RoundToggle.Recolour(_icon, covered ? "T.OnAccent" : "T.Text");
         ToolTip = $"{_name} {_level:0}%";
     }
 

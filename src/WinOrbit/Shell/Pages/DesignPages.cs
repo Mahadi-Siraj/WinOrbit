@@ -362,7 +362,32 @@ public sealed class AppearancePage : PageBase
         var custom = new StackPanel { Visibility = t.AccentFromWallpaper ? Visibility.Collapsed : Visibility.Visible };
         custom.Children.Add(Kit.Row("Dark mode accent", null, darkAccent));
         custom.Children.Add(Kit.Row("Light mode accent", null, lightAccent));
+        var presets = new WrapPanel();
+        foreach (var preset in AccentPresets.All)
+        {
+            var dot = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13), BorderThickness = new Thickness(1), Background = new SolidColorBrush(ColorMath.Parse(Hub.Theme.IsDark ? preset.Dark : preset.Light)) };
+            dot.SetResourceReference(Border.BorderBrushProperty, "T.StrokeStrong");
+            var pick = new Button { Content = dot, ToolTip = preset.Name, Margin = new Thickness(0, 0, 4, 4), Padding = new Thickness(3) };
+            pick.SetResourceReference(StyleProperty, "Button.Icon");
+            System.Windows.Automation.AutomationProperties.SetName(pick, preset.Name + " accent");
+            var chosen = preset;
+            pick.Click += (_, _) => Hub.Theme.Edit(x =>
+            {
+                x.AccentFromWallpaper = false; x.AccentDark = chosen.Dark; x.AccentLight = chosen.Light;
+                darkAccent.Color = ColorMath.Parse(chosen.Dark); lightAccent.Color = ColorMath.Parse(chosen.Light); custom.Visibility = Visibility.Visible;
+            });
+            presets.Children.Add(pick);
+        }
         Children.Add(Kit.Section("Accent colour", "The accent appears on controls, progress, selections and the glow inside glass.",
+            Kit.Row("Colour", "One click. White gives clean white controls, like a phone's liquid glass.", presets),
+            Kit.ToggleRow("Colourful Control Centre", "Switches light up in their own colour when on, like a phone: blue Wi-Fi and Bluetooth, orange Airplane; with White, the tiles' icons and the brightness sun get theirs too. Off uses your accent everywhere.", Hub.Settings.Island.ColourfulControls, v =>
+            {
+                Hub.Settings.Island.ColourfulControls = v; Hub.Store.Save(); Hub.Theme.Apply();
+            }, false),
+            Kit.ToggleRow("Names on Control Centre switches", "Show each switch's name and state. Off gives clean round icon buttons, like a phone; hover one to see its name.", Hub.Settings.Island.ControlLabels, v =>
+            {
+                Hub.Settings.Island.ControlLabels = v; Hub.Store.Save(); Hub.Island.Apply();
+            }, false),
             Kit.ToggleRow("Match my wallpaper", "Pick the accent from the wallpaper automatically and update it when the wallpaper changes.", t.AccentFromWallpaper, v =>
             {
                 Hub.Theme.Edit(x => x.AccentFromWallpaper = v);

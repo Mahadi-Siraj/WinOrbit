@@ -12,14 +12,21 @@ using WinOrbit.Design;
 namespace WinOrbit.Island;
 
 /// <summary>
-/// A Liquid Glass quick-setting tile: frosted base, an accent fill when on, a curved sheen and a lit rim.
+/// A Liquid Glass quick-setting tile, shaped like a phone's control-centre tile: clear glass with a lit rim when off,
+/// a solid fill when on (white with the accent White, its icon in its own colour), the icon at the top left and the
+/// name and status at the bottom left.
 /// It reacts like glass under a fingertip: a soft light follows the pointer across it, pressing squeezes it,
 /// and a ripple spreads from the exact point you clicked (bright when switching on, dark when switching off).
 /// The chevron (or right-click) opens the related settings page.
 /// </summary>
 public sealed class QuickTile : Grid, IQuickToggle
 {
-    private static readonly CornerRadius Radius = new(18);
+    private static readonly CornerRadius Radius = new(20);
+    private Color? _tint;
+    private bool _compact;
+    private Point _revealAt;
+    private long _revealUntil;
+    private Grid _content = null!;
     private readonly Border _fill, _sheen, _bead;
     private readonly Ellipse _beadFill;
     private readonly TextBlock _icon, _label, _status, _chevron;
@@ -36,7 +43,33 @@ public sealed class QuickTile : Grid, IQuickToggle
     public event Action? Secondary;
 
     public string Label { get => _label.Text; set { _label.Text = value; AutomationProperties.SetName(this, value); } }
-    public string Status { get => _status.Text; set => _status.Text = value; }
+    public string Status { get => _status.Text; set { _status.Text = value; if (_compact) ToolTip = $"{Label} · {value}"; } }
+
+    /// <summary>
+    /// Icons only: a round glass button with no name or state under it, like a phone's control centre. The name and
+    /// state stay in the tooltip and for screen readers; on and off still show as a solid fill against clear glass.
+    /// </summary>
+    public bool Compact
+    {
+        get => _compact;
+        set
+        {
+            _compact = value;
+            _label.Visibility = _status.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+            _chevron.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+            _bead.HorizontalAlignment = value ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+            _bead.VerticalAlignment = value ? VerticalAlignment.Center : VerticalAlignment.Top;
+            Grid.SetRowSpan(_bead, value ? 4 : 1);
+            _bead.Width = _bead.Height = value ? 24 : 18;
+            _icon.FontSize = value ? 20 : 16;
+            _content.Margin = value ? new Thickness(0) : new Thickness(11, 7, 10, 6);
+            HorizontalAlignment = value ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
+            if (value) SetBinding(WidthProperty, new System.Windows.Data.Binding(nameof(ActualHeight)) { RelativeSource = System.Windows.Data.RelativeSource.Self });
+            else ClearValue(WidthProperty);
+            ToolTip = value ? $"{Label} · {Status}" : null;
+            FitShape(new Size(ActualWidth, ActualHeight));
+        }
+    }
 
     /// <summary>A Segoe Fluent glyph, or SVG-style path data in a 24×24 box (starts with "M") for a line icon.</summary>
     public string Glyph
@@ -60,16 +93,84 @@ public sealed class QuickTile : Grid, IQuickToggle
             _on = value;
             if (was != value && UIElementAutomationPeer.FromElement(this) is TilePeer peer)
                 peer.RaisePropertyChangedEvent(TogglePatternIdentifiers.ToggleStateProperty, was ? ToggleState.On : ToggleState.Off, value ? ToggleState.On : ToggleState.Off);
-            Motion.To(_fill, OpacityProperty, value ? 0.9 : 0, 300, Motion.Settle);
+            var reveal = was != value && Environment.TickCount64 < _revealUntil && Motion.Intensity > 0.01 && ActualWidth > 1;
+            if (reveal) { _revealUntil = 0; Reveal(_revealAt, value); }
+            else Motion.To(_fill, OpacityProperty, value ? 1 : 0, 300, Motion.Settle);
             Motion.To(_sheen, OpacityProperty, value ? 0.95 : 0.55, 300);
+            // Keep the old ink until the fill has mostly spread (or drained), so the name never vanishes into it.
+            if (reveal) { _ = InkLater(value, value ? 70 : 200); AutomationProperties.SetItemStatus(this, value ? "On" : "Off"); return; }
+            Ink(value);
+        }
+    }
+
+    private async Task InkLater(bool on, int ms)
+    {
+        await Task.Delay(TimeSpan.FromMilliseconds(ms * Motion.TimeScale));
+        if (_on == on) Ink(on);
+    }
+
+    /// <summary>
+    /// The fill spreads out from the point you clicked, like liquid filling the glass, and drains back to it when
+    /// switched off. One geometry and one animation per click; the clip is removed as soon as it's done.
+    /// </summary>
+    private void Reveal(Point at, bool on)
+    {
+        var w = ActualWidth; var h = ActualHeight;
+        var max = Math.Sqrt(Math.Pow(Math.Max(at.X, w - at.X), 2) + Math.Pow(Math.Max(at.Y, h - at.Y), 2));
+        var clip = new EllipseGeometry(at, on ? 0 : max, on ? 0 : max);
+        _fill.BeginAnimation(OpacityProperty, null);
+        Springs.Stop(_fill, OpacityProperty);
+        _fill.Opacity = 1;
+        _fill.Clip = clip;
+        var grow = new DoubleAnimation(on ? max : 0, TimeSpan.FromMilliseconds((on ? 460 : 320) * Motion.TimeScale)) { EasingFunction = on ? Motion.Settle : Motion.EaseInOut };
+        grow.Completed += (_, _) =>
+        {
+            if (!ReferenceEquals(_fill.Clip, clip)) return;
+            _fill.Clip = null;
+            if (!_on) _fill.Opacity = 0;
+        };
+        clip.BeginAnimation(EllipseGeometry.RadiusXProperty, grow);
+        clip.BeginAnimation(EllipseGeometry.RadiusYProperty, grow);
+    }
+
+    private void Ink(bool value)
+    {
+        {
             var fg = value ? "T.OnAccent" : "T.Text";
             foreach (var t in new[] { _icon, _label, _status, _chevron }) t.SetResourceReference(TextBlock.ForegroundProperty, fg);
             _path.SetResourceReference(Shape.StrokeProperty, fg);
+            if (value && _tint is { } tint)
+            {
+                var b = new SolidColorBrush(tint); b.Freeze();
+                _icon.Foreground = b; _path.Stroke = b;
+            }
             _beadFill.SetResourceReference(Shape.FillProperty, fg);
             _beadFill.Opacity = value ? 0.2 : 0.1;
             AutomationProperties.SetItemStatus(this, value ? "On" : "Off");
         }
     }
+
+    public void Intro(int index) => QuickIntro.Play(this, _scale, index);
+
+    /// <summary>The icon's own colour when on (shown on a white tile); null keeps the ink colour.</summary>
+    public Color? Tint { get => _tint; set { _tint = value; IsOn = _on; } }
+
+    /// <summary>Round in icons-only mode (as wide as it is tall), else a phone tile's corners.</summary>
+    private void FitShape(Size size)
+    {
+        // A short tile keeps the name and drops the state line rather than cutting it in half.
+        _status.Visibility = !_compact && size.Height >= StatusFits ? Visibility.Visible : Visibility.Collapsed;
+        var r = _compact ? size.Height / 2 : TileRadius(size.Height);
+        foreach (var b in Children.OfType<Border>()) b.CornerRadius = new CornerRadius(r);
+        if (_fill.Child is Border depth) depth.CornerRadius = new CornerRadius(r);
+        _ripples.Clip = new RectangleGeometry(new Rect(size), r, r);
+    }
+
+    /// <summary>The height a tile needs for icon, name and state: 7 + 18 + 16 + 14 + 6.</summary>
+    internal const double StatusFits = 61;
+
+    /// <summary>Corners as round as a phone's tiles, in proportion to the tile's height.</summary>
+    internal static double TileRadius(double height) => Math.Clamp(height * 0.34, 14, 24);
 
     /// <summary>False when the feature doesn't exist on this PC; clicking then opens Settings instead.</summary>
     public bool IsAvailable
@@ -89,7 +190,7 @@ public sealed class QuickTile : Grid, IQuickToggle
         FocusVisualStyle = null;
 
         var glass = new Border { CornerRadius = Radius };
-        glass.SetResourceReference(Border.BackgroundProperty, "T.Input");
+        glass.SetResourceReference(Border.BackgroundProperty, "T.Card");
         Children.Add(glass);
 
         // accent fill (on) with depth towards the bottom edge
@@ -126,7 +227,7 @@ public sealed class QuickTile : Grid, IQuickToggle
         Children.Add(_sheen);
 
         // click ripples, clipped to the tile's rounded shape
-        SizeChanged += (_, e) => _ripples.Clip = new RectangleGeometry(new Rect(e.NewSize), Radius.TopLeft, Radius.TopLeft);
+        SizeChanged += (_, e) => FitShape(e.NewSize);
         Children.Add(_ripples);
 
         // lit rim
@@ -135,27 +236,31 @@ public sealed class QuickTile : Grid, IQuickToggle
             CornerRadius = Radius, BorderThickness = new Thickness(1), IsHitTestVisible = false,
             BorderBrush = Frozen(new LinearGradientBrush(new GradientStopCollection
             {
-                new(Color.FromArgb(0x70, 0xFF, 0xFF, 0xFF), 0), new(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF), 0.5), new(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF), 1)
-            }, 90))
+                new(Color.FromArgb(0x9A, 0xFF, 0xFF, 0xFF), 0), new(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF), 0.5), new(Color.FromArgb(0x44, 0xFF, 0xFF, 0xFF), 1)
+            }, 70))
         });
 
-        // content: icon bead, label, status
-        var content = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 6, 1), IsHitTestVisible = false };
-        _bead = new Border { Width = 30, Height = 30, HorizontalAlignment = HorizontalAlignment.Center };
+        // Content, laid out like a phone's tile: the icon at the top left, then the name and its state stacked at the
+        // bottom left, all on one left edge.
+        var content = _content = new Grid { Margin = new Thickness(11, 7, 10, 6), IsHitTestVisible = false };
+        content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _bead = new Border { Width = 18, Height = 18, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
         var beadGrid = new Grid();
-        _beadFill = new Ellipse { Opacity = 0.1 };
-        _beadFill.SetResourceReference(Shape.FillProperty, "T.Text");
-        beadGrid.Children.Add(_beadFill);
-        beadGrid.Children.Add(new Ellipse { StrokeThickness = 1, Stroke = Frozen(new LinearGradientBrush(Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF), 90)) });
-        _icon = new TextBlock { FontSize = 15, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        _beadFill = new Ellipse { Opacity = 0.1, Visibility = Visibility.Collapsed };
+        _icon = new TextBlock { FontSize = 16, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         _icon.SetResourceReference(StyleProperty, "Icon");
         beadGrid.Children.Add(_icon);
-        _pathBox = new Viewbox { Width = 17, Height = 17, Visibility = Visibility.Collapsed, Child = new Canvas { Width = 24, Height = 24, Children = { _path } } };
+        _pathBox = new Viewbox { Visibility = Visibility.Collapsed, Child = new Canvas { Width = 24, Height = 24, Children = { _path } } };
         beadGrid.Children.Add(_pathBox);
         _bead.Child = beadGrid;
         content.Children.Add(_bead);
-        _label = new TextBlock { FontSize = 11.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 5, 0, 0) };
-        _status = new TextBlock { FontSize = 10, Opacity = 0.72, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center };
+        _label = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Left };
+        _status = new TextBlock { FontSize = 10.5, Opacity = 0.7, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Left };
+        Grid.SetRow(_label, 2);
+        Grid.SetRow(_status, 3);
         content.Children.Add(_label);
         content.Children.Add(_status);
         Children.Add(content);
@@ -163,7 +268,7 @@ public sealed class QuickTile : Grid, IQuickToggle
         _chevron = new TextBlock
         {
             Text = Design.Glyph.Right, FontSize = 9, Opacity = 0, Width = 22, Height = 22, TextAlignment = TextAlignment.Center,
-            Padding = new Thickness(0, 6, 0, 0), Margin = new Thickness(0, 3, 3, 0), Background = Brushes.Transparent, ToolTip = "Open settings"
+            Padding = new Thickness(0, 6, 0, 0), Margin = new Thickness(0, 4, 4, 0), Background = Brushes.Transparent, ToolTip = "Open settings"
         };
         _chevron.SetResourceReference(StyleProperty, "Icon");
         _chevron.HorizontalAlignment = HorizontalAlignment.Right;
@@ -224,10 +329,13 @@ public sealed class QuickTile : Grid, IQuickToggle
     {
         if (!_available) { Secondary?.Invoke(); return; }
         var wasOn = _on;
+        _revealAt = at;
+        _revealUntil = Environment.TickCount64 + 1500;   // some switches report their new state a moment later
         Toggled?.Invoke();
         if (_on != wasOn) Hop(_on);
         // Bright ripple when something switches on, a soft dark one when it switches off.
-        Ripple(at, _on && !wasOn ? Color.FromArgb(0x90, 0xFF, 0xFF, 0xFF) : !_on && wasOn ? Color.FromArgb(0x50, 0, 0, 0) : Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF));
+        // A switch that changed shows the liquid fill instead; one that didn't (or answers later) still gets a soft ripple.
+        if (_on == wasOn) Ripple(at, Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF));
     }
 
     private void Ripple(Point at, Color color)

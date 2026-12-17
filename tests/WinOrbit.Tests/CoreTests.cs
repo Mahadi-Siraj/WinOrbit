@@ -12,7 +12,7 @@ namespace WinOrbit.Tests;
 
 public class PaletteTests
 {
-    private static byte[] Fill(int w, int h, Func<int, int, Color> f)
+    internal static byte[] Fill(int w, int h, Func<int, int, Color> f)
     {
         var px = new byte[w * h * 4];
         for (var y = 0; y < h; y++)
@@ -108,6 +108,34 @@ public class ColorMathTests
 
     [Fact]
     public void Contrast_black_white_is_21() => Assert.InRange(ColorMath.Contrast(Colors.Black, Colors.White), 20.9, 21.1);
+
+    [Fact]
+    public void ForMode_keeps_white_white_and_graphite_in_light_mode()
+    {
+        var dark = ColorMath.ForMode(ColorMath.Parse("#EEF1F5"), true);
+        var light = ColorMath.ForMode(ColorMath.Parse("#EEF1F5"), false);
+        Assert.True(ColorMath.ToHsl(dark).L > 0.9 && ColorMath.ToHsl(dark).S < 0.1, "white stays white on dark glass");
+        Assert.True(ColorMath.Contrast(light, Colors.White) > 4.5, "white becomes readable graphite on light glass");
+        Assert.True(ColorMath.ToHsl(ColorMath.ForMode(Colors.White, true)).S < 0.1);
+    }
+
+    [Fact]
+    public void Accent_presets_read_on_glass_in_both_modes()
+    {
+        foreach (var p in WinOrbit.Design.AccentPresets.All)
+        {
+            Assert.True(ColorMath.Contrast(ColorMath.ForMode(ColorMath.Parse(p.Dark), true), Color.FromRgb(0x12, 0x15, 0x1C)) >= 4.5, p.Name + " dark");
+            Assert.True(ColorMath.Contrast(ColorMath.ForMode(ColorMath.Parse(p.Light), false), Colors.White) >= 3.0, p.Name + " light");
+        }
+    }
+
+    [Fact]
+    public void Monochrome_wallpaper_gives_a_white_accent()
+    {
+        var p = Palette.FromPixels(PaletteTests.Fill(320, 180, (x, y) => Color.FromRgb((byte)(x * 255 / 320), (byte)(x * 255 / 320), (byte)(x * 255 / 320))), 320, 180);
+        Assert.True(p.IsNeutral);
+        Assert.True(ColorMath.ToHsl(ColorMath.ForMode(p.Accent, true)).L > 0.9);
+    }
 
     [Fact]
     public void ForMode_keeps_text_legible()
