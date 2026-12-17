@@ -920,3 +920,77 @@ public class QuickTileAccessibilityTests
         if (error is not null) throw error;
     }
 }
+
+public class SafeSaveTests
+{
+    public sealed class Note { public string Text { get; set; } = ""; }
+
+    private static string TempFile()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "winorbit-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        return Path.Combine(dir, "unit-test-save.json");   // not "settings.json": these tests log warnings to the real log
+    }
+
+    [Fact]
+    public void Saving_keeps_the_previous_version_and_leaves_no_temp_file()
+    {
+        var path = TempFile();
+        Json.Write(path, new Note { Text = "first" }, keepPrevious: true);
+        Assert.False(File.Exists(path + Json.BackupSuffix));   // nothing to keep on the first save
+        Json.Write(path, new Note { Text = "second" }, keepPrevious: true);
+        Assert.Equal("second", Json.Read<Note>(path)!.Text);
+        Assert.Equal("first", Json.Read<Note>(path + Json.BackupSuffix)!.Text);
+        Assert.False(File.Exists(path + ".tmp"));
+    }
+
+    [Fact]
+    public void A_damaged_file_falls_back_to_the_previous_save()
+    {
+        var path = TempFile();
+        Json.Write(path, new Note { Text = "first" }, keepPrevious: true);
+        Json.Write(path, new Note { Text = "second" }, keepPrevious: true);
+        File.WriteAllText(path, "");   // what a power cut mid-save can leave behind
+        Assert.Equal("first", Json.Read<Note>(path)!.Text);
+        Assert.True(File.Exists(path + ".corrupt"));   // the damaged file is still kept for inspection
+    }
+
+    [Fact]
+    public void Without_keep_previous_no_backup_is_made_and_a_damaged_file_reads_as_missing()
+    {
+        var path = TempFile();
+        Json.Write(path, new Note { Text = "a" });
+        Json.Write(path, new Note { Text = "b" });
+        Assert.False(File.Exists(path + Json.BackupSuffix));
+        File.WriteAllText(path, "{ broken");
+        Assert.Null(Json.Read<Note>(path));
+    }
+}
+
+public class LauncherRecencyTests
+{
+    private static readonly DateTime Now = new(2026, 12, 16, 12, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public void Something_used_this_week_beats_an_old_favourite()
+    {
+        var recent = WinOrbit.Launcher.LauncherIndex.UsageBonus(5, Now.AddDays(-1), Now);     // 5 times, yesterday
+        var old = WinOrbit.Launcher.LauncherIndex.UsageBonus(10, Now.AddDays(-200), Now);     // 10 times, months ago
+        Assert.True(recent > old);
+    }
+
+    [Theory]
+    [InlineData(2, 1.0)]
+    [InlineData(10, 0.8)]
+    [InlineData(40, 0.5)]
+    [InlineData(400, 0.25)]
+    public void The_bonus_fades_with_time(int daysAgo, double share) =>
+        Assert.Equal(250 * share, WinOrbit.Launcher.LauncherIndex.UsageBonus(20, Now.AddDays(-daysAgo), Now), 3);
+
+    [Fact]
+    public void Old_counts_without_a_date_still_count_at_half_and_bad_counts_give_nothing()
+    {
+        Assert.Equal(50, WinOrbit.Launcher.LauncherIndex.UsageBonus(4, null, Now), 3);
+        Assert.Equal(0, WinOrbit.Launcher.LauncherIndex.UsageBonus(-3, Now, Now), 3);
+    }
+}

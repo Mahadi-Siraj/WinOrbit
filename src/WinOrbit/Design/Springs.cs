@@ -36,6 +36,8 @@ public static class Springs
     }
 
     private static readonly Dictionary<RefKey, State> Active = new();
+    /// <summary>This frame's springs, reused every frame so moving things allocate nothing (a fresh array each frame did).</summary>
+    private static readonly List<KeyValuePair<RefKey, State>> ThisFrame = new();
     private static bool _hooked;
     private static TimeSpan _last = TimeSpan.Zero;
     private static double _frame = 1 / 60.0;   // learned display frame length
@@ -166,7 +168,10 @@ public static class Springs
         List<RefKey>? finished = null;
         List<Action>? callbacks = null;
         // A snapshot: setting a value can raise property callbacks that start or retarget other springs.
-        foreach (var (key, s) in Active.ToArray())
+        // (AddRange copies a dictionary through its ICollection CopyTo, without an enumerator allocation.)
+        ThisFrame.Clear();
+        ThisFrame.AddRange(Active);
+        foreach (var (key, s) in ThisFrame)
         {
             Step(s, dt);
             if (Math.Abs(s.X - s.To) < s.Rest && Math.Abs(s.V) < s.Rest * 12)
@@ -177,6 +182,7 @@ public static class Springs
             }
             s.Target.SetValue(s.Property, s.X);
         }
+        ThisFrame.Clear();   // don't keep finished windows' elements alive until the next frame
         if (finished is not null) foreach (var k in finished) Active.Remove(k);
         if (Active.Count == 0) Unhook();
         if (callbacks is not null) foreach (var c in callbacks) c();

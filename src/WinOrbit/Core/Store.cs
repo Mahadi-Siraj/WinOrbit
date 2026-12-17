@@ -70,28 +70,62 @@ public static class Json
 
     public static T? Read<T>(string path) where T : class
     {
+        if (!File.Exists(path)) return null;
         try
         {
-            if (!File.Exists(path)) return null;
-            return JsonSerializer.Deserialize<T>(File.ReadAllText(path), Options);
+            if (JsonSerializer.Deserialize<T>(File.ReadAllText(path), Options) is { } value) return value;
+            return null;   // the file holds JSON null: treated like no file, as before
         }
         catch (Exception ex)
         {
             Log.Warn($"Could not read {Path.GetFileName(path)}: {ex.Message}");
             // Keep the unreadable file so nothing is lost silently.
-            try { File.Copy(path, path + ".corrupt", true); } catch { }
-            return null;
+            try { File.Copy(path, path + ".corrupt", true); } catch { }   // best effort: the warning above is already logged
+            return FromBackup<T>(path);
         }
     }
 
-    /// <summary>Atomic write: a crash mid-save can never leave a half-written settings file.</summary>
-    public static void Write<T>(string path, T value)
+    /// <summary>The previous save (<c>.bak</c>, kept by <see cref="Write"/> with keepPrevious), when the file itself is unreadable.</summary>
+    private static T? FromBackup<T>(string path) where T : class
+    {
+        var bak = path + BackupSuffix;
+        try
+        {
+            if (File.Exists(bak) && JsonSerializer.Deserialize<T>(File.ReadAllText(bak), Options) is { } value)
+            {
+                Log.Warn($"Used the previous save of {Path.GetFileName(path)} instead");
+                return value;
+            }
+        }
+        catch (Exception ex) { Log.Warn($"The previous save of {Path.GetFileName(path)} is unreadable too: {ex.Message}"); }
+        return null;
+    }
+
+    /// <summary>The previous save of an important file sits next to it with this ending.</summary>
+    public const string BackupSuffix = ".bak";
+
+    /// <summary>
+    /// Atomic write: a crash mid-save can never leave a half-written file. The new content is written to a temporary
+    /// file and forced onto the disk (not just into Windows' cache) before it replaces the old one, so a power cut can't
+    /// leave an empty file either. With <paramref name="keepPrevious"/> the old file is kept as <c>.bak</c>, which
+    /// <see cref="Read"/> falls back to if the file is ever unreadable.
+    /// </summary>
+    public static void Write<T>(string path, T value, bool keepPrevious = false)
     {
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             var tmp = path + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(value, Options));
+            using (var file = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(file, value, Options);
+                file.Flush(flushToDisk: true);
+            }
+            if (keepPrevious && File.Exists(path))
+            {
+                try { File.Replace(tmp, path, path + BackupSuffix, ignoreMetadataErrors: true); return; }
+                catch (IOException ex) { Log.WarnOnce("Keeping the previous save", ex); }   // falls back to a plain swap below
+            }
             File.Move(tmp, path, true);
         }
         catch (Exception ex) { Log.Error($"Could not write {Path.GetFileName(path)}", ex); }
@@ -184,8 +218,8 @@ public sealed class Store
     public void Flush()
     {
         _timer?.Stop();
-        if (_dirtySettings) { Json.Write(Paths.Settings, Settings); _dirtySettings = false; }
-        if (_dirtyData) { Json.Write(Paths.Data, Data); _dirtyData = false; }
+        if (_dirtySettings) { Json.Write(Paths.Settings, Settings, keepPrevious: true); _dirtySettings = false; }
+        if (_dirtyData) { Json.Write(Paths.Data, Data, keepPrevious: true); _dirtyData = false; }
     }
 
     // ----- themes & profiles on disk (one file each, so they are easy to share) -----

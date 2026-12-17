@@ -389,7 +389,7 @@ public sealed class SettingsPage : PageBase
         if (!Dialogs.Confirm("Reset WinOrbit?", "Settings, widget layout and island configuration return to defaults. Your themes, profiles, notes and tasks are kept. Windows settings are not touched.", "Reset")) return;
         var keepRain = Hub.Settings.Rainmeter;
         var fresh = new AppSettings { Rainmeter = keepRain };
-        Json.Write(Paths.Settings, fresh);
+        Json.Write(Paths.Settings, fresh, keepPrevious: true);   // the settings before the reset stay as settings.json.bak
         Hub.Store.Load();
         Hub.ApplyAll();
         Owner?.Reload();

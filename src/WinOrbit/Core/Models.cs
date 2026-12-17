@@ -527,6 +527,8 @@ public sealed class UserData
     public List<string> ClipPins { get; set; } = new();
     /// <summary>How often each launcher result was opened, to rank favourites first. Stays on this PC.</summary>
     public Dictionary<string, int> LaunchCounts { get; set; } = new();
+    /// <summary>When each launcher result was last opened (UTC), so old favourites fade behind what you use now. Stays on this PC.</summary>
+    public Dictionary<string, DateTime> LaunchedAt { get; set; } = new();
     /// <summary>Events added in the island's calendar.</summary>
     public List<CalendarEvent> Events { get; set; } = new();
     /// <summary>What's parked on the island's file shelf: paths to your files (never copies) and dropped text. Stays on this PC.</summary>

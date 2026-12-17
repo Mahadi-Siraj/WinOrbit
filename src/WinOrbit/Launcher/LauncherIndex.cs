@@ -180,9 +180,12 @@ public static class LauncherIndex
         if (q.Length == 0)
         {
             // Empty box: the things you use most.
-            var usage = Hub.Store.Data.LaunchCounts;
+            var data = Hub.Store.Data;
             var all = _apps.Concat(snapshot).ToList();
-            results.AddRange(usage.OrderByDescending(u => u.Value).Select(u => all.FirstOrDefault(i => i.Key == u.Key)).OfType<LauncherItem>().Take(max));
+            var now = DateTime.UtcNow;
+            results.AddRange(data.LaunchCounts
+                .OrderByDescending(u => UsageBonus(u.Value, data.LaunchedAt.TryGetValue(u.Key, out var at) ? at : null, now))
+                .Select(u => all.FirstOrDefault(i => i.Key == u.Key)).OfType<LauncherItem>().Take(max));
             return results;
         }
 
@@ -199,13 +202,15 @@ public static class LauncherIndex
         results.AddRange(ClipSearch.Items(q));
 
         var counts = Hub.Store.Data.LaunchCounts;
+        var lastOpened = Hub.Store.Data.LaunchedAt;
+        var utcNow = DateTime.UtcNow;
         foreach (var item in _apps.Concat(snapshot))
         {
             var s = Match(q, item.Title, item.Keywords);
             if (s <= 0) continue;
             if (item.Kind == ItemKind.Recent && s < 400) continue;      // recent files need a real name match
             s += item.Kind switch { ItemKind.App => 60, ItemKind.Action => 30, ItemKind.WinOrbit => 20, ItemKind.Setting => 10, ItemKind.Recent => -40, _ => 0 };
-            if (counts.TryGetValue(item.Key, out var n)) s += Math.Min(n * 25, 250);
+            if (counts.TryGetValue(item.Key, out var n)) s += UsageBonus(n, lastOpened.TryGetValue(item.Key, out var at) ? at : null, utcNow);
             item.Score = s;
             results.Add(item);
         }
@@ -269,9 +274,31 @@ public static class LauncherIndex
     public static void Used(LauncherItem item)
     {
         if (item.Kind is ItemKind.Calc or ItemKind.Web) return;
-        var counts = Hub.Store.Data.LaunchCounts;
+        var data = Hub.Store.Data;
+        var counts = data.LaunchCounts;
         counts[item.Key] = counts.TryGetValue(item.Key, out var n) ? n + 1 : 1;
-        if (counts.Count > 300) counts.Remove(counts.OrderBy(c => c.Value).First().Key);
+        data.LaunchedAt[item.Key] = DateTime.UtcNow;
+        if (counts.Count > 300)
+        {
+            var now = DateTime.UtcNow;
+            var weakest = counts.OrderBy(c => UsageBonus(c.Value, data.LaunchedAt.TryGetValue(c.Key, out var at) ? at : null, now)).First().Key;
+            counts.Remove(weakest);
+            data.LaunchedAt.Remove(weakest);
+        }
+        foreach (var stale in data.LaunchedAt.Keys.Where(k => !counts.ContainsKey(k)).ToList()) data.LaunchedAt.Remove(stale);
         Hub.Store.SaveData();
+    }
+
+    /// <summary>
+    /// How much opening something before lifts it in the results: 25 per time opened (up to 250), faded by how long ago
+    /// it was last opened, so what you use now beats an old favourite. Full strength within 3 days, then 80% (2 weeks),
+    /// 50% (2 months) and 25%. An item from before dates were kept counts as "a while ago" (50%) until it is opened again.
+    /// </summary>
+    internal static double UsageBonus(int count, DateTime? lastOpenedUtc, DateTime nowUtc)
+    {
+        var bonus = Math.Min(Math.Max(count, 0) * 25.0, 250);
+        if (lastOpenedUtc is not { } at) return bonus * 0.5;
+        var days = (nowUtc - at).TotalDays;
+        return bonus * (days <= 3 ? 1 : days <= 14 ? 0.8 : days <= 60 ? 0.5 : 0.25);
     }
 }
