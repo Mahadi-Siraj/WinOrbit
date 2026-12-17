@@ -29,6 +29,7 @@ public partial class IslandWindow
     {
         _mixerOpen = open;
         QShortcuts.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
+        QVolumeRow.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         QMixerScroll.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         QMixerButton.Content = open ? Glyph.Tiles : GlyphMixer;
         QMixerButton.ToolTip = open ? "Back to the controls" : "Volume by app";

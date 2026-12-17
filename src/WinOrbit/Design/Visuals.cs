@@ -85,6 +85,10 @@ public sealed class Ring : FrameworkElement
 
     public double Value { get => (double)GetValue(ValueProperty); set => SetValue(ValueProperty, value); }
     public double Thickness { get => (double)GetValue(ThicknessProperty); set => SetValue(ThicknessProperty, value); }
+    public static readonly DependencyProperty InkProperty = DependencyProperty.Register(nameof(Ink), typeof(Brush), typeof(Ring),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+    /// <summary>The arc's colour; null uses the theme's accent.</summary>
+    public Brush? Ink { get => (Brush?)GetValue(InkProperty); set => SetValue(InkProperty, value); }
 
     public Ring() => IsHitTestVisible = false;
 
@@ -98,7 +102,7 @@ public sealed class Ring : FrameworkElement
         dc.DrawEllipse(null, track, c, r, r);
         var v = Math.Clamp(Value, 0, 1);
         if (v <= 0.001) return;
-        var pen = new Pen(TryFindResource("T.Accent") as Brush ?? Brushes.DodgerBlue, Thickness) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+        var pen = new Pen(Ink ?? TryFindResource("T.Accent") as Brush ?? Brushes.DodgerBlue, Thickness) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
         if (v >= 0.999) { dc.DrawEllipse(null, pen, c, r, r); return; }
         var angle = v * 2 * Math.PI;
         var start = new Point(c.X, c.Y - r);

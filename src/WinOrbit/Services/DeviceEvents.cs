@@ -7,6 +7,8 @@ using Windows.Networking.Connectivity;
 using WinOrbit.Core;
 using WinOrbit.WindowsIntegration;
 
+using static WinOrbit.Interop.Native;
+
 namespace WinOrbit.Services;
 
 /// <summary>
@@ -57,7 +59,6 @@ public sealed class DeviceEvents : IDisposable
     private readonly Dictionary<string, DateTime> _recent = new();
     private bool _btReady, _bleReady, _usbReady;
 
-    [DllImport("user32.dll")] private static extern short GetKeyState(int key);
     private const int VkCapital = 0x14, VkNumLock = 0x90, VkScroll = 0x91;
 
     public DeviceEvents(Dispatcher ui, Func<IslandSettings> settings) { _ui = ui; _settings = settings; }
@@ -153,13 +154,9 @@ public sealed class DeviceEvents : IDisposable
     // ------------------------------------------------------------------ Wi-Fi service notifications (instant)
     [StructLayout(LayoutKind.Sequential)]
     private struct WlanNotification { public uint Source, Code; public Guid Interface; public uint Size; public IntPtr Data; }
-    private delegate void WlanCallback(IntPtr data, IntPtr context);
-    [DllImport("wlanapi.dll")] private static extern uint WlanOpenHandle(uint version, IntPtr reserved, out uint negotiated, out IntPtr handle);
-    [DllImport("wlanapi.dll")] private static extern uint WlanCloseHandle(IntPtr handle, IntPtr reserved);
-    [DllImport("wlanapi.dll")] private static extern uint WlanRegisterNotification(IntPtr handle, uint source, bool ignoreDuplicate, WlanCallback? callback, IntPtr context, IntPtr reserved, out uint previous);
     private const uint WlanSourceAcm = 0x8, AcmConnectionComplete = 10, AcmDisconnected = 21;
     private IntPtr _wlan;
-    private WlanCallback? _wlanCallback;   // kept alive while registered
+    private WinOrbit.Interop.Native.WlanCallback? _wlanCallback;   // kept alive while registered
 
     private void SetWlan(bool on)
     {
@@ -196,7 +193,7 @@ public sealed class DeviceEvents : IDisposable
                 AnnounceNet(NetKind.WiFi, name, connected);
             });
         }
-        catch { }
+        catch (Exception ex) { Log.WarnOnce("Wi-Fi notification", ex); }
     }
 
     // ------------------------------------------------------------------ Wi-Fi and Bluetooth radios
@@ -340,7 +337,7 @@ public sealed class DeviceEvents : IDisposable
             foreach (var w in new[] { _bt, _ble }) StopWatcher(w);
             _bt = _ble = null; _btReady = _bleReady = false;
             lock (_btDevices) { _btDevices.Clear(); _btContainers.Clear(); }
-            lock (_btLinks) { foreach (var d in _btLinks.Values) try { d.Dispose(); } catch { } _btLinks.Clear(); }
+            lock (_btLinks) { foreach (var d in _btLinks.Values) try { d.Dispose(); } catch { } _btLinks.Clear(); }   // shutting down: nothing useful to do if this fails
             return;
         }
         _btOn = true;
@@ -365,7 +362,7 @@ public sealed class DeviceEvents : IDisposable
         w.Removed += (_, u) =>
         {
             lock (_btDevices) { _btDevices.Remove(u.Id); _btContainers.Remove(u.Id); }
-            lock (_btLinks) if (_btLinks.Remove(u.Id, out var l)) try { l.Dispose(); } catch { }
+            lock (_btLinks) if (_btLinks.Remove(u.Id, out var l)) try { l.Dispose(); } catch { }   // the device has gone; its link may already be closed
         };
         w.EnumerationCompleted += (_, _) => ready();
         w.Start();
@@ -396,7 +393,7 @@ public sealed class DeviceEvents : IDisposable
             lock (_btLinks)
             {
                 if (!_btOn) { link.Dispose(); return; }   // switched off meanwhile
-                if (_btLinks.Remove(id, out var old)) try { old.Dispose(); } catch { }
+                if (_btLinks.Remove(id, out var old)) try { old.Dispose(); } catch { }   // replacing an old link that may already be closed
                 _btLinks[id] = link;
             }
         }
@@ -531,7 +528,7 @@ public sealed class DeviceEvents : IDisposable
                 if (!string.IsNullOrWhiteSpace(info?.Name)) return Clean(info.Name);
             }
         }
-        catch { }
+        catch (Exception ex) { Log.WarnOnce("USB device name", ex); }
         return string.IsNullOrWhiteSpace(d.Name) || IsGeneric(d.Name) ? null : Clean(d.Name);
     }
 
@@ -559,17 +556,17 @@ public sealed class DeviceEvents : IDisposable
 
     private static void StopWatcher(DeviceWatcher? w)
     {
-        try { if (w is not null && w.Status is DeviceWatcherStatus.Started or DeviceWatcherStatus.EnumerationCompleted) w.Stop(); } catch { }
+        try { if (w is not null && w.Status is DeviceWatcherStatus.Started or DeviceWatcherStatus.EnumerationCompleted) w.Stop(); } catch { }   // the watcher may already be stopped
     }
 
     public void Dispose()
     {
         _keys?.Stop();
         if (_netOn) NetworkInformation.NetworkStatusChanged -= OnNetworkStatus;
-        try { SetWlan(false); } catch { }
-        try { SetModes(false); } catch { }
+        try { SetWlan(false); } catch { }   // shutting down: nothing useful to do if this fails
+        try { SetModes(false); } catch { }   // shutting down: nothing useful to do if this fails
         foreach (var r in new[] { _wifiRadio, _btRadio }) if (r is not null) r.StateChanged -= OnRadioState;
         foreach (var w in new[] { _bt, _ble, _usb }) StopWatcher(w);
-        lock (_btLinks) { foreach (var d in _btLinks.Values) try { d.Dispose(); } catch { } _btLinks.Clear(); }
+        lock (_btLinks) { foreach (var d in _btLinks.Values) try { d.Dispose(); } catch { } _btLinks.Clear(); }   // shutting down: nothing useful to do if this fails
     }
 }

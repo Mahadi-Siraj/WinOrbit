@@ -4,6 +4,8 @@ using WinOrbit.Core;
 using Microsoft.Win32;
 using Windows.Devices.Radios;
 
+using static WinOrbit.Interop.Native;
+
 namespace WinOrbit.WindowsIntegration;
 
 /// <summary>
@@ -58,11 +60,16 @@ public static class QuickControls
     // ----------------------------------------------------------------- Dark mode (supported registry values)
     public static bool WindowsDark => Tweaks.GetInt(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 0) == 0;
 
-    /// <summary>Switch apps and Windows between dark and light, through the backed-up tweaks so Revert restores it.</summary>
-    public static void SetWindowsDark(bool dark)
+    /// <summary>
+    /// Switch apps and Windows between dark and light, through the backed-up tweaks so Revert restores it. False when this
+    /// copy can't change Windows' settings (some Store packages); the caller then opens Settings › Colours.
+    /// </summary>
+    public static bool SetWindowsDark(bool dark)
     {
+        if (!AppPackage.CanChangeWindowsSettings) return false;
         foreach (var id in new[] { "apps-theme", "system-theme" })
             if (Tweaks.All.FirstOrDefault(t => t.Id == id) is { } t) Tweaks.Apply(t, dark ? 0 : 1);
+        return true;
     }
 
     // ----------------------------------------------------------------- Night light (undocumented, experimental)
@@ -100,8 +107,10 @@ public static class QuickControls
 
     public static bool? NightLightOn => NightLightState(NightBlob());
 
+    /// <summary>False when it couldn't (unknown format, or a Store package that can't change Windows' settings); the caller opens Settings.</summary>
     public static bool SetNightLight(bool on)
     {
+        if (!AppPackage.CanChangeWindowsSettings) return false;
         var d = NightBlob();
         if (d is null) return false;
         var next = NightLightToggled(d, on);
@@ -119,7 +128,6 @@ public static class QuickControls
     }
 
     // ----------------------------------------------------------------- Keep awake (documented power request)
-    [DllImport("kernel32.dll")] private static extern uint SetThreadExecutionState(uint flags);
     private const uint EsContinuous = 0x80000000, EsSystemRequired = 0x1, EsDisplayRequired = 0x2;
 
     /// <summary>While on, Windows won't sleep or turn the screen off. Lasts until switched off or WinOrbit quits. Call on the UI thread.</summary>
@@ -133,10 +141,6 @@ public static class QuickControls
     }
 
     // ----------------------------------------------------------------- Power mode (Windows' power-mode slider)
-    [DllImport("powrprof.dll")] private static extern uint PowerGetEffectiveOverlayScheme(out Guid scheme);
-    [DllImport("powrprof.dll")] private static extern uint PowerSetActiveOverlayScheme(Guid scheme);
-    [DllImport("powrprof.dll")] private static extern uint PowerGetActiveScheme(IntPtr root, out IntPtr scheme);
-    [DllImport("kernel32.dll")] private static extern IntPtr LocalFree(IntPtr mem);
 
     public static readonly (string Name, Guid Id)[] PowerModes =
     {

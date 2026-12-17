@@ -59,10 +59,6 @@ public partial class IslandWindow
     internal static List<CalendarEvent> EventsOn(IEnumerable<CalendarEvent> all, DateTime day) =>
         all.Where(e => e.Date.Date == day.Date).OrderBy(e => e.Time ?? TimeSpan.MinValue).ThenBy(e => e.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
 
-    /// <summary>The next timed event that hasn't started yet today, if any.</summary>
-    internal static CalendarEvent? NextToday(IEnumerable<CalendarEvent> all, DateTime now) =>
-        all.Where(e => e.Start is { } s && s >= now && s.Date == now.Date).OrderBy(e => e.Start).FirstOrDefault();
-
     /// <summary>Which reminder is due at <paramref name="now"/>: "soon" (≤ 10 minutes away), "now" (started up to 5 minutes ago) or null.</summary>
     internal static string? ReminderDue(CalendarEvent e, DateTime now)
     {

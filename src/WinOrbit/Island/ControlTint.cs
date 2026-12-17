@@ -1,0 +1,44 @@
+using System.Windows.Media;
+using WinOrbit.Wallpaper;
+
+namespace WinOrbit.Island;
+
+/// <summary>
+/// Phone-style colours for the Control Centre: each switch can light up in its own colour when it's on (blue Wi-Fi,
+/// orange Airplane, green Energy saver), the way liquid-glass control centres do, instead of every switch using the accent.
+/// </summary>
+internal static class ControlTint
+{
+    private static Color Rgb(byte r, byte g, byte b) => Color.FromRgb(r, g, b);
+
+    /// <summary>The fill of a round connectivity button when it's on, or null to use the accent.</summary>
+    internal static Color? Fill(string id) => id switch
+    {
+        "wifi" or "bt" => Rgb(0x0A, 0x84, 0xFF),
+        "airplane" => Rgb(0xFF, 0x9F, 0x0A),
+        "dnd" => Rgb(0x5E, 0x5C, 0xE6),
+        _ => null,
+    };
+
+    /// <summary>The icon colour of a tile that's on, shown on a white tile; null keeps the ink colour (Dark mode's icon stays black).</summary>
+    internal static Color? Icon(string id) => id switch
+    {
+        "night" => Rgb(0xC4, 0x5A, 0x00),
+        "saver" => Rgb(0x1E, 0x87, 0x3A),
+        "power" => Rgb(0xA8, 0x62, 0x00),
+        "mic" => Rgb(0xD7, 0x00, 0x15),
+        "awake" => Rgb(0x96, 0x55, 0x2A),
+        "focus" => Rgb(0x4B, 0x49, 0xD6),
+        "widgets" => Rgb(0x0A, 0x6C, 0xDB),
+        _ => null,
+    };
+
+    /// <summary>The sun on the brightness slider once the white fill covers it.</summary>
+    internal static readonly Color Sun = Rgb(0xA8, 0x6E, 0x00);
+
+    /// <summary>Coloured icons only make sense on a light (white) "on" fill; on a coloured or dark accent they would clash.</summary>
+    internal static bool TintIcons(Color accent, bool colourful) => colourful && ColorMath.Luminance(accent) > 0.6;
+
+    /// <summary>White on a fill dark enough for it, otherwise near-black, so the glyph always reads.</summary>
+    internal static Color GlyphOn(Color fill) => ColorMath.Contrast(fill, Colors.White) >= 3 ? Colors.White : Rgb(0x0B, 0x10, 0x18);
+}

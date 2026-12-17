@@ -2,7 +2,6 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using WinOrbit.Core;
@@ -226,6 +225,7 @@ public sealed class HomePage : PageBase
         {
             var active = p.Id == Hub.Settings.ActiveProfileId;
             var b = new Button { Margin = new Thickness(0, 0, 8, 8), Padding = new Thickness(14, 9, 16, 9) };
+            System.Windows.Automation.AutomationProperties.SetName(b, active ? p.Name + " (current profile)" : p.Name);
             if (active) b.SetResourceReference(StyleProperty, "Button.Accent");
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
             sp.Children.Add(new TextBlock { Text = p.Glyph, FontFamily = (FontFamily)FindResource("F.Icons"), FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 9, 0) });
@@ -254,18 +254,21 @@ public sealed class HomePage : PageBase
         if (Updates.Available is { } v)
         {
             var n = v.ToString(3);
+            var have = Updates.Norm(Updates.Current).ToString(3);
             _updates.Children.Add(Kit.Notice(Glyph.Download, $"WinOrbit {n} is out",
-                Paths.Portable ? $"You have {Updates.Norm(Updates.Current).ToString(3)}. Download the new portable zip, close WinOrbit and unzip it over this copy; your settings are kept."
-                               : $"You have {Updates.Norm(Updates.Current).ToString(3)}. Download the installer and run it; your settings are kept.",
+                Updates.FromStore ? $"You have {have}. The Microsoft Store downloads and installs it; your settings are kept."
+                : Paths.Portable ? $"You have {have}. Download the new portable zip, close WinOrbit and unzip it over this copy; your settings are kept."
+                : $"You have {have}. Download the installer and run it; your settings are kept.",
                 "T.Accent", Kit.Buttons(
                     Kit.Btn("Skip this version", () => { Updates.Skip(); ShowUpdates(); }),
                     Kit.Btn("What's new", () => Island.IslandWindow.OpenUri(Updates.ReleasesUrl)),
-                    Kit.Btn("Download", () => Island.IslandWindow.OpenUri(Updates.DownloadUrl(v, Paths.Portable)), Glyph.Download, true))));
+                    Updates.FromStore ? Kit.Btn("Update", Updates.UpdateFromStore, Glyph.Download, true)
+                                      : Kit.Btn("Download", () => Island.IslandWindow.OpenUri(Updates.DownloadUrl(v, Paths.Portable)), Glyph.Download, true))));
         }
         else if (!p.UpdateAsked)
         {
             _updates.Children.Add(Kit.Notice(Glyph.Download, "Get told when there's an update?",
-                "Every 48 hours WinOrbit would ask GitHub for the latest version number, and show a card with a direct download link when there's a new one. Nothing else is sent and nothing installs by itself. Change it any time in Settings › Privacy & network.",
+                Updates.AutomaticText + " Change it any time in Settings › Privacy & network.",
                 "T.Accent", Kit.Buttons(
                     Kit.Btn("No thanks", () => { Updates.SetAutomatic(false); ShowUpdates(); }),
                     Kit.Btn("Yes, tell me", () => { Updates.SetAutomatic(true); ShowUpdates(); }, Glyph.Check, true))));
@@ -331,7 +334,8 @@ public sealed class AppearancePage : PageBase
 
     protected override void Build()
     {
-        Children.Add(Kit.Section("Themes", "Built-in themes are tuned for both dark and light. Editing one makes your own copy, so the originals are always available.", ThemeGallery()));
+        Children.Add(Kit.Section("Themes", "Built-in themes are tuned for both dark and light. Editing one makes your own copy, so the originals are always available.", ThemeGallery(palettes: false)));
+        Children.Add(Kit.Section("Colour palettes", "The palettes people know from their code editor and terminal, with their own background, text and accent. Most switch to their light flavour with Windows.", ThemeGallery(palettes: true)));
 
         var t = Hub.Theme.Current;
         var modes = new[] { ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Light, ThemeMode.Scheduled };
@@ -358,7 +362,32 @@ public sealed class AppearancePage : PageBase
         var custom = new StackPanel { Visibility = t.AccentFromWallpaper ? Visibility.Collapsed : Visibility.Visible };
         custom.Children.Add(Kit.Row("Dark mode accent", null, darkAccent));
         custom.Children.Add(Kit.Row("Light mode accent", null, lightAccent));
+        var presets = new WrapPanel();
+        foreach (var preset in AccentPresets.All)
+        {
+            var dot = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13), BorderThickness = new Thickness(1), Background = new SolidColorBrush(ColorMath.Parse(Hub.Theme.IsDark ? preset.Dark : preset.Light)) };
+            dot.SetResourceReference(Border.BorderBrushProperty, "T.StrokeStrong");
+            var pick = new Button { Content = dot, ToolTip = preset.Name, Margin = new Thickness(0, 0, 4, 4), Padding = new Thickness(3) };
+            pick.SetResourceReference(StyleProperty, "Button.Icon");
+            System.Windows.Automation.AutomationProperties.SetName(pick, preset.Name + " accent");
+            var chosen = preset;
+            pick.Click += (_, _) => Hub.Theme.Edit(x =>
+            {
+                x.AccentFromWallpaper = false; x.AccentDark = chosen.Dark; x.AccentLight = chosen.Light;
+                darkAccent.Color = ColorMath.Parse(chosen.Dark); lightAccent.Color = ColorMath.Parse(chosen.Light); custom.Visibility = Visibility.Visible;
+            });
+            presets.Children.Add(pick);
+        }
         Children.Add(Kit.Section("Accent colour", "The accent appears on controls, progress, selections and the glow inside glass.",
+            Kit.Row("Colour", "One click. White gives clean white controls, like a phone's liquid glass.", presets),
+            Kit.ToggleRow("Colourful Control Centre", "Switches light up in their own colour when on, like a phone: blue Wi-Fi and Bluetooth, orange Airplane; with White, the tiles' icons and the brightness sun get theirs too. Off uses your accent everywhere.", Hub.Settings.Island.ColourfulControls, v =>
+            {
+                Hub.Settings.Island.ColourfulControls = v; Hub.Store.Save(); Hub.Theme.Apply();
+            }, false),
+            Kit.ToggleRow("Names on Control Centre switches", "Show each switch's name and state. Off gives clean round icon buttons, like a phone; hover one to see its name.", Hub.Settings.Island.ControlLabels, v =>
+            {
+                Hub.Settings.Island.ControlLabels = v; Hub.Store.Save(); Hub.Island.Apply();
+            }, false),
             Kit.ToggleRow("Match my wallpaper", "Pick the accent from the wallpaper automatically and update it when the wallpaper changes.", t.AccentFromWallpaper, v =>
             {
                 Hub.Theme.Edit(x => x.AccentFromWallpaper = v);
@@ -384,7 +413,7 @@ public sealed class AppearancePage : PageBase
             {
                 Hub.Settings.General.ReducedMotion = v; Hub.Store.Save(); Hub.Theme.Apply();
             }, false),
-            Kit.Adv(Kit.SliderRow("Animation intensity", "How lively transitions feel. 0 turns animations off.", 0, 1.5, t.Animation, v => Hub.Theme.Edit(x => x.Animation = v), v => v < 0.05 ? "Off" : $"{v * 100:0}%"))));
+            Kit.Adv(Kit.SliderRow("Animation intensity", "How lively transitions feel: higher is quicker with a bit more bounce, lower is slower and softer. 0 turns animations off.", 0, 1.5, t.Animation, v => Hub.Theme.Edit(x => x.Animation = v), v => v < 0.05 ? "Off" : $"{v * 100:0}%"))));
 
         var materials = new[] { "acrylic", "mica", "glass" };
         var lens = HasLiquidLook(t);
@@ -447,15 +476,15 @@ public sealed class AppearancePage : PageBase
         return tb;
     }
 
-    private WrapPanel ThemeGallery()
+    private WrapPanel ThemeGallery(bool palettes)
     {
         var wrap = Kit.Gallery();
-        foreach (var theme in Hub.Theme.Offered)
+        foreach (var theme in Hub.Theme.Offered.Where(t => (t.BuiltIn && Presets.Palettes.Contains(t.Id)) == palettes))
         {
             var active = theme.Id == Hub.Theme.Current.Id;
             var card = new Border { Width = 214, Margin = new Thickness(6), CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(active ? 2 : 1), Cursor = Cursors.Hand, Padding = new Thickness(0) };
-            card.SetResourceReference(Border.BorderBrushProperty, active ? "T.Accent" : "T.Stroke");
-            card.SetResourceReference(Border.BackgroundProperty, "T.Card");
+            card.SetResourceReference(Border.BorderBrushProperty, active ? "T.Accent" : "T.Rim");
+            card.SetResourceReference(Border.BackgroundProperty, "T.CardGlass");
             var sp = new StackPanel();
             sp.Children.Add(Swatch(theme));
             var text = new StackPanel { Margin = new Thickness(14, 10, 14, 12) };
@@ -469,7 +498,7 @@ public sealed class AppearancePage : PageBase
             card.Child = sp;
             card.MouseLeftButtonUp += (_, _) => { Hub.Theme.Use(theme.Id); Rebuild(); };
             card.MouseEnter += (_, _) => card.SetResourceReference(Border.BackgroundProperty, "T.CardHover");
-            card.MouseLeave += (_, _) => card.SetResourceReference(Border.BackgroundProperty, "T.Card");
+            card.MouseLeave += (_, _) => card.SetResourceReference(Border.BackgroundProperty, "T.CardGlass");
             System.Windows.Automation.AutomationProperties.SetName(card, "Theme " + theme.Name);
             wrap.Children.Add(card);
         }
@@ -514,7 +543,8 @@ public sealed class AppearancePage : PageBase
         body.Children.Add(new Border { Background = new SolidColorBrush(ColorMath.Parse(p.Tint).Alpha(look.Tint)) });
         var accent = t.AccentFromWallpaper ? ColorMath.ForMode(Hub.Wallpaper.Palette.Accent, dark) : ColorMath.Parse(dark ? t.AccentDark : t.AccentLight);
         var inner = new StackPanel { Margin = new Thickness(10, 9, 10, 0) };
-        inner.Children.Add(new Border { Height = 5, Width = 54, CornerRadius = new CornerRadius(3), Background = new SolidColorBrush((dark ? Colors.White : Colors.Black).Alpha(0.7)), HorizontalAlignment = HorizontalAlignment.Left });
+        var line = ThemeEngine.TextColour(dark ? t.TextDark : t.TextLight, dark, ColorMath.Parse(p.Tint), out var own);
+        inner.Children.Add(new Border { Height = 5, Width = 54, CornerRadius = new CornerRadius(3), Background = new SolidColorBrush(own ? line : (dark ? Colors.White : Colors.Black).Alpha(0.7)), HorizontalAlignment = HorizontalAlignment.Left });
         inner.Children.Add(new Border { Height = 5, Width = 76, CornerRadius = new CornerRadius(3), Background = new SolidColorBrush(accent), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) });
         body.Children.Add(inner);
         chip.Child = body;
@@ -614,6 +644,7 @@ public sealed class StudioPage : PageBase
             head.Children.Add(Ui.Text(label, "Text.Body", 13.5));
             sp.Children.Add(head);
             var slider = Kit.Slider(min, max, val, set, fmt, 260);
+            Kit.NameFromLabel(slider, label, hint);
             sp.Children.Add(slider);
             sp.ToolTip = hint;
             return sp;

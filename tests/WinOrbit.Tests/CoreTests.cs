@@ -12,7 +12,7 @@ namespace WinOrbit.Tests;
 
 public class PaletteTests
 {
-    private static byte[] Fill(int w, int h, Func<int, int, Color> f)
+    internal static byte[] Fill(int w, int h, Func<int, int, Color> f)
     {
         var px = new byte[w * h * 4];
         for (var y = 0; y < h; y++)
@@ -108,6 +108,34 @@ public class ColorMathTests
 
     [Fact]
     public void Contrast_black_white_is_21() => Assert.InRange(ColorMath.Contrast(Colors.Black, Colors.White), 20.9, 21.1);
+
+    [Fact]
+    public void ForMode_keeps_white_white_and_graphite_in_light_mode()
+    {
+        var dark = ColorMath.ForMode(ColorMath.Parse("#EEF1F5"), true);
+        var light = ColorMath.ForMode(ColorMath.Parse("#EEF1F5"), false);
+        Assert.True(ColorMath.ToHsl(dark).L > 0.9 && ColorMath.ToHsl(dark).S < 0.1, "white stays white on dark glass");
+        Assert.True(ColorMath.Contrast(light, Colors.White) > 4.5, "white becomes readable graphite on light glass");
+        Assert.True(ColorMath.ToHsl(ColorMath.ForMode(Colors.White, true)).S < 0.1);
+    }
+
+    [Fact]
+    public void Accent_presets_read_on_glass_in_both_modes()
+    {
+        foreach (var p in WinOrbit.Design.AccentPresets.All)
+        {
+            Assert.True(ColorMath.Contrast(ColorMath.ForMode(ColorMath.Parse(p.Dark), true), Color.FromRgb(0x12, 0x15, 0x1C)) >= 4.5, p.Name + " dark");
+            Assert.True(ColorMath.Contrast(ColorMath.ForMode(ColorMath.Parse(p.Light), false), Colors.White) >= 3.0, p.Name + " light");
+        }
+    }
+
+    [Fact]
+    public void Monochrome_wallpaper_gives_a_white_accent()
+    {
+        var p = Palette.FromPixels(PaletteTests.Fill(320, 180, (x, y) => Color.FromRgb((byte)(x * 255 / 320), (byte)(x * 255 / 320), (byte)(x * 255 / 320))), 320, 180);
+        Assert.True(p.IsNeutral);
+        Assert.True(ColorMath.ToHsl(ColorMath.ForMode(p.Accent, true)).L > 0.9);
+    }
 
     [Fact]
     public void ForMode_keeps_text_legible()
@@ -284,6 +312,15 @@ public class RainmeterTests
     }
 }
 
+/// <summary>
+/// Tests that point the app's data folder (<c>Paths.OverrideRoot</c>, one static setting) at a temp folder. xUnit runs
+/// test classes in parallel, so these share one collection and take turns; otherwise one test could load or save the
+/// other's temp folder.
+/// </summary>
+[CollectionDefinition(Name)]
+public sealed class DataFolderTests { public const string Name = "Data folder"; }
+
+[Collection(DataFolderTests.Name)]
 public class SettingsTests
 {
     [Fact]
@@ -351,6 +388,8 @@ public class SettingsTests
             Assert.True(s.Widgets[1].Pinned);
             Assert.Equal(0.8, s.Widgets[1].Opacity);
             Assert.True(s.General.ReducedMotion);
+            Assert.False(s.General.LowMemoryMode);   // new setting: an old file keeps drawing on the graphics card
+            Assert.Equal("Calm", s.Island.Feel);     // new setting: an old file gets the calm motion
             Assert.False(s.General.Use24Hour);
             Assert.Equal("Ctrl+Alt+I", s.General.HotkeyIsland);
             Assert.True(s.Privacy.NetworkAllowed);
@@ -559,6 +598,68 @@ public class LiveActivityTests
         Assert.NotNull(PrivacyIndicator.InUse("webcam"));
         Assert.Empty(PrivacyIndicator.InUse("no-such-capability"));
     }
+
+    [Fact]
+    public void Recording_apps_are_active_capture_sessions_of_other_apps()
+    {
+        const uint self = 500;
+        var sessions = new[]
+        {
+            new PrivacyIndicator.CaptureSession(100, PrivacyIndicator.SessionActive, false),   // a browser in a call
+            new PrivacyIndicator.CaptureSession(100, PrivacyIndicator.SessionActive, false),   // a second tab of the same browser
+            new PrivacyIndicator.CaptureSession(200, 0, false),                                // opened the mic but not recording
+            new PrivacyIndicator.CaptureSession(300, 2, false),                                // finished
+            new PrivacyIndicator.CaptureSession(0, PrivacyIndicator.SessionActive, true),      // system sounds
+            new PrivacyIndicator.CaptureSession(self, PrivacyIndicator.SessionActive, false),  // WinOrbit itself
+        };
+        Assert.Equal(new uint[] { 100 }, PrivacyIndicator.Recording(sessions, self));
+        Assert.Empty(PrivacyIndicator.Recording(Array.Empty<PrivacyIndicator.CaptureSession>(), self));
+    }
+
+    [Fact]
+    public void Native_structs_keep_the_sizes_Windows_expects()
+    {
+        // Text fields are fixed UTF-16 buffers now; a wrong length would shift every field after it.
+        Assert.Equal(104, System.Runtime.InteropServices.Marshal.SizeOf<WinOrbit.Interop.Native.MONITORINFOEX>());
+        Assert.Equal(840, System.Runtime.InteropServices.Marshal.SizeOf<WinOrbit.Interop.Native.DISPLAY_DEVICE>());
+        Assert.Equal(264, System.Runtime.InteropServices.Marshal.SizeOf<WinOrbit.Interop.Native.PHYSICAL_MONITOR>());
+        Assert.Equal(696, System.Runtime.InteropServices.Marshal.SizeOf<WinOrbit.Interop.Native.SHFILEINFO>());
+        Assert.Equal(976, System.Runtime.InteropServices.Marshal.SizeOf<WinOrbit.Interop.Native.NOTIFYICONDATA>());
+
+        // The string properties round-trip and cut text that doesn't fit, always leaving the closing zero.
+        var tray = new WinOrbit.Interop.Native.NOTIFYICONDATA { szTip = "WinOrbit", szInfoTitle = new string('x', 200) };
+        Assert.Equal("WinOrbit", tray.szTip);
+        Assert.Equal(63, tray.szInfoTitle.Length);
+        Assert.Equal("", tray.szInfo);
+    }
+
+    [Fact]
+    public void Native_reads_real_window_and_process_text()
+    {
+        var shell = WinOrbit.Interop.Native.GetShellWindow();
+        if (shell == IntPtr.Zero) return;   // no desktop (a service session)
+        Assert.Equal("Progman", WinOrbit.Interop.Native.ClassNameOf(shell));
+        Assert.NotNull(WinOrbit.Interop.Native.WindowText(shell));
+        Assert.Equal(Environment.ProcessPath, WinOrbit.Interop.Native.ProcessImagePath((uint)Environment.ProcessId), ignoreCase: true);
+        Assert.False(string.IsNullOrEmpty(WinOrbit.Interop.Native.KnownFolder(new Guid("FDD39AD0-238F-46AF-ADB4-6C85480369C7"))));   // Documents
+        var monitors = 0;
+        WinOrbit.Interop.Native.EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (h, _, _, _) =>
+        {
+            var info = new WinOrbit.Interop.Native.MONITORINFOEX { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<WinOrbit.Interop.Native.MONITORINFOEX>() };
+            Assert.True(WinOrbit.Interop.Native.GetMonitorInfo(h, ref info));
+            Assert.StartsWith(@"\\.\DISPLAY", info.szDevice);
+            monitors++;
+            return true;
+        }, IntPtr.Zero);
+        Assert.True(monitors > 0);
+    }
+
+    [Fact]
+    public void Microphone_sources_merge_into_one_name_per_app()
+    {
+        var merged = PrivacyIndicator.Merge(new[] { "Brave Browser", "Zoom" }, new[] { "brave browser", "Discord", " " });
+        Assert.Equal(new[] { "Brave Browser", "Discord", "Zoom" }, merged);
+    }
 }
 
 public class WindowPlayerTests
@@ -752,5 +853,172 @@ public class PrivacyTests
         Assert.Equal(45, r.Hours[1].RainChance);
         Assert.Equal(new DateTime(2026, 11, 18, 17, 38, 0), r.Days[0].Sunset);
         Assert.Equal(5, r.Days[0].RainChance);
+    }
+}
+
+public class LogOnceTests
+{
+    [Fact]
+    public void A_repeating_failure_is_logged_once_per_place()
+    {
+        var where = "test place " + Guid.NewGuid();
+        Assert.True(Log.FirstTime(where));
+        Assert.False(Log.FirstTime(where));
+        Assert.True(Log.FirstTime(where + " elsewhere"));
+    }
+}
+
+public class SettingsRowNamesTests
+{
+    private static string Name(System.Windows.UIElement e) => System.Windows.Automation.AutomationProperties.GetName(e);
+
+    [Fact]
+    public void Settings_controls_take_their_row_label_as_their_accessible_name()
+    {
+        Exception? error = null;
+        var t = new Thread(() =>
+        {
+            try
+            {
+                var slider = new System.Windows.Controls.Slider();
+                var panel = new System.Windows.Controls.StackPanel { Tag = slider };   // what Kit.Slider returns
+                WinOrbit.Shell.Pages.Kit.NameFromLabel(panel, "Island size", "How big the island is");
+                Assert.Equal("Island size", Name(slider));
+                Assert.Equal("How big the island is", System.Windows.Automation.AutomationProperties.GetHelpText(slider));
+
+                var combo = new System.Windows.Controls.ComboBox();
+                WinOrbit.Shell.Pages.Kit.NameFromLabel(combo, "Edge", null);
+                Assert.Equal("Edge", Name(combo));
+
+                var named = new System.Windows.Controls.TextBox();
+                System.Windows.Automation.AutomationProperties.SetName(named, "Key");
+                WinOrbit.Shell.Pages.Kit.NameFromLabel(named, "API key", null);
+                Assert.Equal("Key", Name(named));                    // a name set on purpose is kept
+
+                var button = new System.Windows.Controls.Button { Content = "Open folder" };
+                WinOrbit.Shell.Pages.Kit.NameFromLabel(button, "Wallpaper folder", null);
+                Assert.Equal("", Name(button));                      // buttons keep their own words
+            }
+            catch (Exception ex) { error = ex; }
+        });
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start(); t.Join();
+        if (error is not null) throw error;
+    }
+}
+
+public class QuickTileAccessibilityTests
+{
+    [Fact]
+    public void A_control_centre_tile_is_a_named_toggle_for_screen_readers()
+    {
+        Exception? error = null;
+        var t = new Thread(() =>
+        {
+            try
+            {
+                var tile = new WinOrbit.Island.QuickTile { Label = "Wi-Fi", Status = "Home network" };
+                var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(tile);
+                Assert.Equal(System.Windows.Automation.Peers.AutomationControlType.Button, peer.GetAutomationControlType());
+                Assert.Equal("Wi-Fi", peer.GetName());
+                Assert.Equal("Home network", peer.GetHelpText());
+                var toggle = Assert.IsAssignableFrom<System.Windows.Automation.Provider.IToggleProvider>(peer.GetPattern(System.Windows.Automation.Peers.PatternInterface.Toggle));
+                Assert.Equal(System.Windows.Automation.ToggleState.Off, toggle.ToggleState);
+                tile.IsOn = true;
+                Assert.Equal(System.Windows.Automation.ToggleState.On, toggle.ToggleState);
+
+                var disc = new WinOrbit.Island.RoundToggle("", "Bluetooth", 48) { Status = "Off" };
+                var discPeer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(disc);
+                Assert.Equal("Bluetooth", discPeer.GetName());
+                Assert.NotNull(discPeer.GetPattern(System.Windows.Automation.Peers.PatternInterface.Toggle));
+
+                var pill = new WinOrbit.Island.PillSlider("", "Volume") { Value = 40 };
+                double? setTo = null;
+                pill.ValueChanged += v => setTo = v;
+                var range = Assert.IsAssignableFrom<System.Windows.Automation.Provider.IRangeValueProvider>(
+                    System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(pill).GetPattern(System.Windows.Automation.Peers.PatternInterface.RangeValue));
+                Assert.Equal(40, range.Value);
+                range.SetValue(55);
+                Assert.Equal(55, setTo);   // a screen reader's change goes through like a drag
+            }
+            catch (Exception ex) { error = ex; }
+        });
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start(); t.Join();
+        if (error is not null) throw error;
+    }
+}
+
+public class SafeSaveTests
+{
+    public sealed class Note { public string Text { get; set; } = ""; }
+
+    private static string TempFile()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "winorbit-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        return Path.Combine(dir, "unit-test-save.json");   // not "settings.json": these tests log warnings to the real log
+    }
+
+    [Fact]
+    public void Saving_keeps_the_previous_version_and_leaves_no_temp_file()
+    {
+        var path = TempFile();
+        Json.Write(path, new Note { Text = "first" }, keepPrevious: true);
+        Assert.False(File.Exists(path + Json.BackupSuffix));   // nothing to keep on the first save
+        Json.Write(path, new Note { Text = "second" }, keepPrevious: true);
+        Assert.Equal("second", Json.Read<Note>(path)!.Text);
+        Assert.Equal("first", Json.Read<Note>(path + Json.BackupSuffix)!.Text);
+        Assert.False(File.Exists(path + ".tmp"));
+    }
+
+    [Fact]
+    public void A_damaged_file_falls_back_to_the_previous_save()
+    {
+        var path = TempFile();
+        Json.Write(path, new Note { Text = "first" }, keepPrevious: true);
+        Json.Write(path, new Note { Text = "second" }, keepPrevious: true);
+        File.WriteAllText(path, "");   // what a power cut mid-save can leave behind
+        Assert.Equal("first", Json.Read<Note>(path)!.Text);
+        Assert.True(File.Exists(path + ".corrupt"));   // the damaged file is still kept for inspection
+    }
+
+    [Fact]
+    public void Without_keep_previous_no_backup_is_made_and_a_damaged_file_reads_as_missing()
+    {
+        var path = TempFile();
+        Json.Write(path, new Note { Text = "a" });
+        Json.Write(path, new Note { Text = "b" });
+        Assert.False(File.Exists(path + Json.BackupSuffix));
+        File.WriteAllText(path, "{ broken");
+        Assert.Null(Json.Read<Note>(path));
+    }
+}
+
+public class LauncherRecencyTests
+{
+    private static readonly DateTime Now = new(2026, 12, 16, 12, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public void Something_used_this_week_beats_an_old_favourite()
+    {
+        var recent = WinOrbit.Launcher.LauncherIndex.UsageBonus(5, Now.AddDays(-1), Now);     // 5 times, yesterday
+        var old = WinOrbit.Launcher.LauncherIndex.UsageBonus(10, Now.AddDays(-200), Now);     // 10 times, months ago
+        Assert.True(recent > old);
+    }
+
+    [Theory]
+    [InlineData(2, 1.0)]
+    [InlineData(10, 0.8)]
+    [InlineData(40, 0.5)]
+    [InlineData(400, 0.25)]
+    public void The_bonus_fades_with_time(int daysAgo, double share) =>
+        Assert.Equal(250 * share, WinOrbit.Launcher.LauncherIndex.UsageBonus(20, Now.AddDays(-daysAgo), Now), 3);
+
+    [Fact]
+    public void Old_counts_without_a_date_still_count_at_half_and_bad_counts_give_nothing()
+    {
+        Assert.Equal(50, WinOrbit.Launcher.LauncherIndex.UsageBonus(4, null, Now), 3);
+        Assert.Equal(0, WinOrbit.Launcher.LauncherIndex.UsageBonus(-3, Now, Now), 3);
     }
 }

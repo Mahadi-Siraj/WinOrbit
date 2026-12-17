@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using WinOrbit.Core;
-using WinOrbit.Design;
 using WinOrbit.WindowsIntegration;
 
 namespace WinOrbit.Launcher;
@@ -102,9 +101,6 @@ public static class LauncherIndex
         ("settings", "Settings", "shortcuts privacy network startup"), ("about", "About & Diagnostics", "memory cpu log ledger")
     };
 
-    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool LockWorkStation();
-    [System.Runtime.InteropServices.DllImport("powrprof.dll")] private static extern bool SetSuspendState(bool hibernate, bool force, bool disableWake);
-
     private static IEnumerable<LauncherItem> Fixed()
     {
         foreach (var (title, uri, kw) in WindowsSettings)
@@ -117,13 +113,28 @@ public static class LauncherIndex
         LauncherItem Act(string key, string title, string sub, string kw, string glyph, Action run, bool confirm = false)
             => new() { Kind = ItemKind.Action, Key = "act:" + key, Title = title, Subtitle = sub, Keywords = kw, Glyph = glyph, Run = run, Confirm = confirm };
         var dark = QuickControls.WindowsDark;
-        yield return Act("dark", dark ? "Switch to light mode" : "Switch to dark mode", "Windows and WinOrbit", "dark mode light mode theme", Design.Glyph.Color, () => QuickControls.SetWindowsDark(!dark));
+        yield return Act("dark", dark ? "Switch to light mode" : "Switch to dark mode", "Windows and WinOrbit", "dark mode light mode theme", Design.Glyph.Color, () => { if (!QuickControls.SetWindowsDark(!dark)) Island.IslandWindow.OpenUri("ms-settings:colors"); });
         var night = QuickControls.NightLightOn;
-        if (night is not null) yield return Act("night", night.Value ? "Turn night light off" : "Turn night light on", "Display", "night light blue warm", Design.Glyph.Moon, () => QuickControls.SetNightLight(!night.Value));
+        if (night is not null) yield return Act("night", night.Value ? "Turn night light off" : "Turn night light on", "Display", "night light blue warm", Design.Glyph.Moon, () => { if (!QuickControls.SetNightLight(!night.Value)) Island.IslandWindow.OpenUri("ms-settings:nightlight"); });
         yield return Act("awake", QuickControls.KeepAwake ? "Stop keeping the PC awake" : "Keep the PC awake", "Until switched off or WinOrbit quits", "awake caffeine sleep screen on", Design.Glyph.Clock, () => QuickControls.SetKeepAwake(!QuickControls.KeepAwake));
         var t = Hub.Timers;
         if (t.Running) yield return Act("timer-stop", $"Stop the {t.ModeLabel.ToLowerInvariant()} ({t.Display} left)", "Timer", "stop timer focus pause", Design.Glyph.Stopwatch, () => t.Stop());
         else yield return Act("focus", $"Start a {t.FocusMinutes}-minute focus", "Focus timer", "focus pomodoro timer start work", Design.Glyph.Stopwatch, () => { t.SetMode(Services.TimerMode.Focus); t.Start(); });
+        yield return Act("text", "Copy text from screen", string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyText) ? "Drag over any text on screen" : "Drag over any text on screen · " + Hub.Settings.General.HotkeyText,
+            "copy text screen ocr extract read recognise recognize grab", "", () => Capture.TextGrab.StartSoon());
+        var capture = string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyCapture) ? "" : " · " + Hub.Settings.General.HotkeyCapture;
+        if (Capture.ScreenCapture.Recording)
+            yield return Act("record-stop", $"Stop recording ({Capture.ScreenCapture.Clock(Capture.ScreenCapture.Elapsed)})", "Screen recording", "stop recording record screen video capture",
+                Design.Glyph.Cancel, () => Capture.ScreenCapture.StopRecording());
+        else
+        {
+            yield return Act("screenshot", "Take a screenshot", "An area, a window or the whole screen" + capture, "screenshot screen shot snip snipping capture picture print screen prtscn",
+                Design.Glyph.Photo, () => Capture.ScreenCapture.StartSoon("photo"));
+            yield return Act("record", "Record the screen", "An area or the whole screen, as an MP4 video" + capture, "record screen recording video capture film clip mp4",
+                Island.IslandWindow.RecordGlyph, () => Capture.ScreenCapture.StartSoon("video"));
+        }
+        yield return Act("now-playing", "Now playing", Hub.Media.HasTrack ? $"{Hub.Media.DisplayTitle} · full view with lyrics" : "Full music view with lyrics", "now playing music song lyrics player full view spotify karaoke",
+            Design.Glyph.Music, () => Island.MusicView.Preview());
         yield return Act("widgets", Hub.Settings.Layout.WidgetsVisible ? "Hide widgets" : "Show widgets", "WinOrbit", "widgets desktop toggle", Design.Glyph.Tiles, () => Hub.Widgets.ToggleAll());
         yield return Act("centre", "Centre the island", "Dynamic Island", "center centre island notch middle", Design.Glyph.More, () => Hub.Island.Centre());
         yield return Act("preview-charging", "Preview: charging animation", "Dynamic Island", "preview demo charging battery", Design.Glyph.Battery, () => Hub.Island.Demo("charging"));
@@ -133,8 +144,8 @@ public static class LauncherIndex
         yield return Act("dnd", "Do not disturb", "Opens the notification centre", "dnd do not disturb notifications focus quiet", "", () => Island.IslandWindow.OpenUri("ms-actioncenter:"));
         foreach (var p in Hub.Profiles.All)
             yield return Act("profile:" + p.Id, $"Profile: {p.Name}", p.Description, "profile mode " + p.Name, p.Glyph, () => Hub.Profiles.Apply(p));
-        yield return Act("lock", "Lock the PC", "Press Enter again to lock", "lock screen away", Design.Glyph.Lock, () => LockWorkStation(), true);
-        yield return Act("sleep", "Sleep", "Press Enter again to put the PC to sleep", "sleep suspend standby", Design.Glyph.Moon, () => SetSuspendState(false, false, false), true);
+        yield return Act("lock", "Lock the PC", "Press Enter again to lock", "lock screen away", Design.Glyph.Lock, () => Interop.Native.LockWorkStation(), true);
+        yield return Act("sleep", "Sleep", "Press Enter again to put the PC to sleep", "sleep suspend standby", Design.Glyph.Moon, () => Interop.Native.SetSuspendState(false, false, false), true);
     }
 
     private static IEnumerable<LauncherItem> RecentFiles()
@@ -169,9 +180,12 @@ public static class LauncherIndex
         if (q.Length == 0)
         {
             // Empty box: the things you use most.
-            var usage = Hub.Store.Data.LaunchCounts;
+            var data = Hub.Store.Data;
             var all = _apps.Concat(snapshot).ToList();
-            results.AddRange(usage.OrderByDescending(u => u.Value).Select(u => all.FirstOrDefault(i => i.Key == u.Key)).OfType<LauncherItem>().Take(max));
+            var now = DateTime.UtcNow;
+            results.AddRange(data.LaunchCounts
+                .OrderByDescending(u => UsageBonus(u.Value, data.LaunchedAt.TryGetValue(u.Key, out var at) ? at : null, now))
+                .Select(u => all.FirstOrDefault(i => i.Key == u.Key)).OfType<LauncherItem>().Take(max));
             return results;
         }
 
@@ -188,13 +202,15 @@ public static class LauncherIndex
         results.AddRange(ClipSearch.Items(q));
 
         var counts = Hub.Store.Data.LaunchCounts;
+        var lastOpened = Hub.Store.Data.LaunchedAt;
+        var utcNow = DateTime.UtcNow;
         foreach (var item in _apps.Concat(snapshot))
         {
             var s = Match(q, item.Title, item.Keywords);
             if (s <= 0) continue;
             if (item.Kind == ItemKind.Recent && s < 400) continue;      // recent files need a real name match
             s += item.Kind switch { ItemKind.App => 60, ItemKind.Action => 30, ItemKind.WinOrbit => 20, ItemKind.Setting => 10, ItemKind.Recent => -40, _ => 0 };
-            if (counts.TryGetValue(item.Key, out var n)) s += Math.Min(n * 25, 250);
+            if (counts.TryGetValue(item.Key, out var n)) s += UsageBonus(n, lastOpened.TryGetValue(item.Key, out var at) ? at : null, utcNow);
             item.Score = s;
             results.Add(item);
         }
@@ -258,9 +274,31 @@ public static class LauncherIndex
     public static void Used(LauncherItem item)
     {
         if (item.Kind is ItemKind.Calc or ItemKind.Web) return;
-        var counts = Hub.Store.Data.LaunchCounts;
+        var data = Hub.Store.Data;
+        var counts = data.LaunchCounts;
         counts[item.Key] = counts.TryGetValue(item.Key, out var n) ? n + 1 : 1;
-        if (counts.Count > 300) counts.Remove(counts.OrderBy(c => c.Value).First().Key);
+        data.LaunchedAt[item.Key] = DateTime.UtcNow;
+        if (counts.Count > 300)
+        {
+            var now = DateTime.UtcNow;
+            var weakest = counts.OrderBy(c => UsageBonus(c.Value, data.LaunchedAt.TryGetValue(c.Key, out var at) ? at : null, now)).First().Key;
+            counts.Remove(weakest);
+            data.LaunchedAt.Remove(weakest);
+        }
+        foreach (var stale in data.LaunchedAt.Keys.Where(k => !counts.ContainsKey(k)).ToList()) data.LaunchedAt.Remove(stale);
         Hub.Store.SaveData();
+    }
+
+    /// <summary>
+    /// How much opening something before lifts it in the results: 25 per time opened (up to 250), faded by how long ago
+    /// it was last opened, so what you use now beats an old favourite. Full strength within 3 days, then 80% (2 weeks),
+    /// 50% (2 months) and 25%. An item from before dates were kept counts as "a while ago" (50%) until it is opened again.
+    /// </summary>
+    internal static double UsageBonus(int count, DateTime? lastOpenedUtc, DateTime nowUtc)
+    {
+        var bonus = Math.Min(Math.Max(count, 0) * 25.0, 250);
+        if (lastOpenedUtc is not { } at) return bonus * 0.5;
+        var days = (nowUtc - at).TotalDays;
+        return bonus * (days <= 3 ? 1 : days <= 14 ? 0.8 : days <= 60 ? 0.5 : 0.25);
     }
 }

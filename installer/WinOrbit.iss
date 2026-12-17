@@ -57,6 +57,10 @@ Type: filesandordirs; Name: "{localappdata}\Programs\Glasswave"
 Type: files; Name: "{autoprograms}\Glasswave.lnk"
 Type: files; Name: "{autodesktop}\Glasswave.lnk"
 
+[UninstallDelete]
+; The file shelf's optional "Send to › WinOrbit shelf" shortcut (Dynamic Island › File shelf), if it was turned on.
+Type: files; Name: "{usersendto}\WinOrbit shelf.lnk"
+
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon

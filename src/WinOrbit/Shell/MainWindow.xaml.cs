@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using WinOrbit.Interop;
 using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Shell.Pages;
@@ -40,8 +41,8 @@ public partial class MainWindow : Window
             Nav.Items.Add(item);
         }
         SourceInitialized += (_, _) => ApplyBackdrop();
-        // If the GPU path fails to present this window, fall back to software rendering with an opaque material
-        // (DWM backdrops need a transparent hardware surface).
+        // If the GPU path fails to present this window, re-create its surface once; if it is still blank, fall back
+        // to software rendering with an opaque material (DWM backdrops need a transparent hardware surface).
         RenderGuard.Attach(this, Frame, () => { _software = true; ApplyBackdrop(); });
         Hub.Theme.Applied += OnTheme;
         Hub.Profiles.Changed += UpdateProfileChip;
@@ -187,6 +188,9 @@ public partial class MainWindow : Window
     {
         var hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd == IntPtr.Zero) return;
+        // The glass frame covers the whole window, so with a system menu Windows paints its own minimise, maximise
+        // and close buttons under ours, and clear glass shows them through as a ghosted second set.
+        Native.RemoveStyle(hwnd, Native.WS_SYSMENU);
         var source = HwndSource.FromHwnd(hwnd);
         var material = _software ? "glass" : Hub.Settings.General.WindowMaterial;
         _systemBackdrop = material != "glass" && WindowFx.ApplySystemBackdrop(this, Hub.Theme.IsDark, material == "acrylic");

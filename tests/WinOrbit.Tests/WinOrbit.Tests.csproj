@@ -22,6 +22,8 @@
   <ItemGroup>
     <!-- Settings, data and theme files written by an older release; they must keep loading. -->
     <None Update="Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The Microsoft Store package manifest template, checked against the code that relies on it. -->
+    <None Include="..\..\packaging\msix\AppxManifest.xml" Link="Fixtures\AppxManifest.xml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

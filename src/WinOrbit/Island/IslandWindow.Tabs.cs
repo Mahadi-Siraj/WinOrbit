@@ -1,15 +1,13 @@
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using WinOrbit.Core;
 using WinOrbit.Design;
-using WinOrbit.Interop;
 using WinOrbit.Services;
 using WinOrbit.WindowsIntegration;
 using Windows.Devices.Radios;
@@ -85,6 +83,8 @@ public partial class IslandWindow
     private void OnPrev(object s, RoutedEventArgs e) => Hub.Media.Previous();
     private void OnNext(object s, RoutedEventArgs e) => Hub.Media.Next();
     private void OnPlay(object s, RoutedEventArgs e) => Hub.Media.PlayPause();
+    private void OnMusicView(object s, RoutedEventArgs e) { e.Handled = true; MusicView.Open(); }
+    private void OnMediaSource(object s, MouseButtonEventArgs e) { e.Handled = true; MusicView.ShowPlayers(MSource); }
 
     // ----- volume / brightness -----
     private void LoadVolume()
@@ -96,6 +96,7 @@ public partial class IslandWindow
         MVolume.IsEnabled = QVolume.IsEnabled = QMute.IsEnabled = v is not null;
         QVolumeText.Text = v is null ? "n/a" : $"{pct:0}%";
         QMute.Content = Audio.GetMute() ? Glyph.Mute : Glyph.Volume;
+        if (_volPill is not null) { _volPill.Value = pct; _volPill.IsEnabled = v is not null; _volPill.SetGlyph(Audio.GetMute() ? Glyph.Mute : Glyph.Volume); }
         _loadingUi = false;
     }
 
@@ -115,6 +116,8 @@ public partial class IslandWindow
         var mute = !Audio.GetMute();
         Audio.SetMute(mute);
         QMute.Content = mute ? Glyph.Mute : Glyph.Volume;
+        _volPill?.SetGlyph(mute ? Glyph.Mute : Glyph.Volume);
+        Peek(mute ? Glyph.Mute : Glyph.Volume, mute ? "Sound off" : "Sound on", 1.2);
     }
 
     private async void LoadBrightness()
@@ -127,6 +130,12 @@ public partial class IslandWindow
         QBrightness.Value = value ?? 0;
         QBrightnessText.Text = value is null ? "n/a" : $"{value}%";
         QBrightnessRow.ToolTip = value is null ? "This display does not expose brightness control (DDC/CI)." : null;
+        if (_brightPill is not null)
+        {
+            _brightPill.Value = value ?? 0;
+            _brightPill.IsEnabled = value is not null;
+            if (value is null) _brightPill.ToolTip = "Brightness · this display doesn't let apps change it (DDC/CI)";
+        }
         _loadingUi = false;
     }
 
@@ -142,26 +151,88 @@ public partial class IslandWindow
     }
 
     // ----- quick tiles: each one switches the real setting; the chevron or right-click opens its settings page -----
-    private readonly Dictionary<string, QuickTile> _quick = new();
-    private bool _quickHooked;
+    private readonly Dictionary<string, IQuickToggle> _quick = new();
 
+    /// <summary>The Control Centre assembles itself: switches, then the two pills, then the tiles, a beat apart.</summary>
+    private void IntroQuick()
+    {
+        var i = 0;
+        foreach (var t in _quick.Values) if (t is RoundToggle) t.Intro(i++);
+        _volPill?.Intro(i++);
+        _brightPill?.Intro(i++);
+        foreach (var t in _quick.Values) if (t is not RoundToggle) t.Intro(i++);
+    }
+    private PillSlider? _volPill, _brightPill;
+    private Border? _nowPlaying;
+    private bool _quickHooked;
+    private bool? _builtLabels;
+
+    /// <summary>
+    /// Control Centre, laid out like a phone's: a connectivity block of round buttons, the music that's playing,
+    /// tall volume and brightness pills, and the other switches as tiles underneath. Every part stretches with the
+    /// island's open size (Settings › Island layout).
+    /// </summary>
     private void BuildShortcuts()
     {
         QShortcuts.Children.Clear();
+        QShortcuts.RowDefinitions.Clear();
         _quick.Clear();
+        QShortcuts.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.1, GridUnitType.Star) });
+        QShortcuts.RowDefinitions.Add(new RowDefinition { Height = new GridLength(8) });
+        QShortcuts.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+        var top = Ui.Grid("1.05*,8,*,8,auto", "*");
+        var connect = new UniformGrid { Columns = 2, Rows = 2, Margin = new Thickness(4, 6, 4, 6) };
+        top.Children.Add(Block(connect));
+        _nowPlaying = Block(null);
+        _nowPlaying.Cursor = Cursors.Hand;
+        _nowPlaying.MouseLeftButtonUp += (_, e) => { if (e.OriginalSource is DependencyObject d && FindParent<Button>(d) is not null) return; ShowTab("media"); };
+        top.Children.Add(_nowPlaying.At(0, 2));
+        var pills = new StackPanel { Orientation = Orientation.Horizontal };
+        var pillWidth = Math.Clamp(ExpandedWidth * 0.12, 50, 74);
+        _volPill = new PillSlider(Glyph.Volume, "Volume") { Width = pillWidth, Margin = new Thickness(0, 0, 8, 0) };
+        _volPill.ValueChanged += v => { QVolume.Value = v; Poke(); };
+        _volPill.Tapped += () => { OnMute(this, new RoutedEventArgs()); Poke(); };
+        _volPill.MouseRightButtonUp += (_, e) => { e.Handled = true; ShowMixer(true); };
+        _volPill.ToolTip = "Volume · tap to mute · right-click for volume by app";
+        _brightPill = new PillSlider("\uE706", "Brightness") { Width = pillWidth };
+        _brightPill.ValueChanged += v => { QBrightness.Value = v; Poke(); };
+        pills.Children.Add(_volPill);
+        pills.Children.Add(_brightPill);
+        top.Children.Add(pills.At(0, 4));
+        QShortcuts.Children.Add(top);
+
+        var tiles = new UniformGrid { Columns = 4, Rows = 2, Margin = new Thickness(-3) };
+        QShortcuts.Children.Add(tiles.At(2, 0));
+        var labels = S.ControlLabels;
+        _builtLabels = labels;
+        // Without names the discs have the room their labels had, so they grow, like a phone's.
+        var disc = labels ? Math.Clamp(ExpandedWidth * 0.1, 42, 60) : Math.Clamp(ExpandedWidth * 0.12, 48, 70);
+
         void Add(string id, string glyph, string label, Action toggle, Action secondary)
         {
-            var tile = new QuickTile { Glyph = glyph, Label = label, Status = "…" };
-            tile.Toggled += toggle;
-            tile.Secondary += () => { secondary(); if (id != "focus") Collapse(); };
-            _quick[id] = tile;
-            QShortcuts.Children.Add(tile);
+            IQuickToggle t;
+            if (id is "wifi" or "bt" or "airplane" or "dnd")
+            {
+                var r = new RoundToggle(glyph, label, disc) { Status = "…", ShowLabel = labels };
+                connect.Children.Add(r);
+                t = r;
+            }
+            else
+            {
+                var tile = new QuickTile { Glyph = glyph, Label = label, Status = "…", Compact = !labels };
+                tiles.Children.Add(tile);
+                t = tile;
+            }
+            t.Toggled += toggle;
+            t.Secondary += () => { secondary(); if (id != "focus") Collapse(); };
+            _quick[id] = t;
         }
         Add("wifi", LineIcons.WiFi, "Wi-Fi", () => ToggleRadio("wifi", RadioKind.WiFi), () => OpenUri("ms-settings:network-wifi"));
         Add("bt", LineIcons.Bluetooth, "Bluetooth", () => ToggleRadio("bt", RadioKind.Bluetooth), () => OpenUri("ms-settings:bluetooth"));
         // Windows offers apps no way to switch these; the tile shows what it can and opens the right place.
-        Add("airplane", LineIcons.Airplane, "Airplane mode", () => { OpenUri("ms-settings:network-airplanemode"); Collapse(); }, () => OpenUri("ms-settings:network-airplanemode"));
-        Add("dnd", LineIcons.Moon, "Do not disturb", () => { OpenUri("ms-actioncenter:"); Collapse(); }, () => OpenUri("ms-settings:notifications"));
+        Add("airplane", LineIcons.Airplane, "Airplane", () => { OpenUri("ms-settings:network-airplanemode"); Collapse(); }, () => OpenUri("ms-settings:network-airplanemode"));
+        Add("dnd", LineIcons.Moon, "Don't disturb", () => { OpenUri("ms-actioncenter:"); Collapse(); }, () => OpenUri("ms-settings:notifications"));
         Add("night", LineIcons.Sunset, "Night light", () =>
         {
             var on = !(_quick["night"].IsOn);
@@ -171,8 +242,8 @@ public partial class IslandWindow
         Add("dark", LineIcons.Contrast, "Dark mode", () =>
         {
             var dark = !QuickControls.WindowsDark;
-            QuickControls.SetWindowsDark(dark);
-            SetTile("dark", dark, dark ? "Dark" : "Light");
+            if (QuickControls.SetWindowsDark(dark)) SetTile("dark", dark, dark ? "Dark" : "Light");
+            else { OpenUri("ms-settings:colors"); Collapse(); }
         }, () => OpenUri("ms-settings:colors"));
         Add("saver", LineIcons.Leaf, "Energy saver", () => { OpenUri("ms-settings:batterysaver"); Collapse(); }, () => OpenUri("ms-settings:batterysaver"));
         Add("power", LineIcons.Bolt, "Power mode", () =>
@@ -210,12 +281,82 @@ public partial class IslandWindow
             RefreshQuick();
         }, () => App.Current.ShowMain("widgets"));
 
+        RetintQuick();
         if (!_quickHooked)
         {
             _quickHooked = true;
             QuickControls.RadiosChanged += () => Dispatcher.BeginInvoke(RefreshQuick);
             Hub.Timers.Changed += () => { if (_expanded && _tab == "controls") UpdateFocusTile(); };
         }
+    }
+
+    /// <summary>
+    /// Phone-style colours (Settings › Appearance › Accent colour › Colourful Control Centre): round buttons fill with
+    /// their own colour, and on a white accent the tiles' icons and the brightness sun take theirs. Runs again whenever
+    /// the theme changes, since the accent decides whether coloured icons fit.
+    /// </summary>
+    private void RetintQuick()
+    {
+        var colourful = S.ColourfulControls;
+        var icons = ControlTint.TintIcons(Hub.Theme.Accent, colourful);
+        foreach (var (id, t) in _quick)
+            t.Tint = t is RoundToggle ? (colourful ? ControlTint.Fill(id) : null) : (icons ? ControlTint.Icon(id) : null);
+        if (_brightPill is not null) _brightPill.CoveredTint = icons ? ControlTint.Sun : null;
+    }
+
+    /// <summary>A Control Centre block: a frosted rounded panel with a lit rim, the size its grid cell gives it.</summary>
+    private static Border Block(UIElement? child)
+    {
+        var b = new Border { CornerRadius = new CornerRadius(22), Child = child, ClipToBounds = false, BorderThickness = new Thickness(1) };
+        b.SetResourceReference(Border.BackgroundProperty, "T.Input");
+        var rim = new LinearGradientBrush(new GradientStopCollection
+        {
+            new(Color.FromArgb(0x5A, 0xFF, 0xFF, 0xFF), 0), new(Color.FromArgb(0x10, 0xFF, 0xFF, 0xFF), 0.5), new(Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF), 1),
+        }, 90);
+        rim.Freeze();
+        b.BorderBrush = rim;
+        return b;
+    }
+
+    /// <summary>The Control Centre's music block: artwork, title and artist, and the three buttons; or a quiet "Not playing".</summary>
+    private void UpdateNowPlaying()
+    {
+        if (_nowPlaying is null) return;
+        var m = Hub.Media;
+        if (!m.HasTrack)
+        {
+            var idle = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+            idle.Children.Add(new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(12), Child = Ui.Icon(Glyph.Music, 17, "T.Text2").With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.VerticalAlignment = VerticalAlignment.Center; }) }
+                .With(b => b.SetResourceReference(Border.BackgroundProperty, "T.Input")));
+            idle.Children.Add(Ui.Text("Not playing", "Text.Body", 12.5, FontWeights.SemiBold).With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 8, 0, 0); }));
+            idle.Children.Add(Ui.Text("Music you play shows here", "Text.Caption", 10.5).With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.TextAlignment = TextAlignment.Center; t.TextWrapping = TextWrapping.Wrap; }));
+            _nowPlaying.Child = idle;
+            return;
+        }
+        // Artwork and the app on top, then the title (two lines) and artist across the whole block, then the buttons:
+        // the title never has to squeeze in beside the artwork in a narrow block.
+        var g = Ui.Grid("*", "auto,*,auto");
+        g.Margin = new Thickness(12, 12, 12, 8);
+        var head = Ui.Grid("auto,*", "auto");
+        var artSize = Math.Clamp(ExpandedHeight * 0.15, 38, 64);
+        var art = new Border { Width = artSize, Height = artSize, CornerRadius = new CornerRadius(artSize * 0.22) };
+        if (m.Art is { } img) art.Background = new ImageBrush(img) { Stretch = Stretch.UniformToFill }.With(b => RenderOptions.SetBitmapScalingMode(b, BitmapScalingMode.HighQuality));
+        else { art.SetResourceReference(Border.BackgroundProperty, "T.Input"); art.Child = Ui.Icon(Glyph.Music, artSize * 0.4, "T.Text2").With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.VerticalAlignment = VerticalAlignment.Center; }); }
+        head.Children.Add(art);
+        var playing = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Right };
+        if (m.IsPlaying) playing.Children.Add(new Equalizer().With(e => { e.Margin = new Thickness(0, 2, 0, 0); e.IsVisibleChanged += (_, _) => e.Set(e.IsVisible); e.Unloaded += (_, _) => e.Set(false); }));
+        head.Children.Add(playing.At(0, 1));
+        g.Children.Add(head);
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
+        words.Children.Add(Ui.Text(m.DisplayTitle, "Text.Body", 12.5, FontWeights.SemiBold).With(t => { t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.Wrap; t.MaxHeight = 34; t.LineHeight = 16; }));
+        words.Children.Add(Ui.Text(m.Artist.Length > 0 ? m.Artist : m.Source, "Text.Caption", 11).With(t => t.TextTrimming = TextTrimming.CharacterEllipsis));
+        g.Children.Add(words.At(1, 0));
+        var buttons = new UniformGrid { Columns = 3, Rows = 1, Margin = new Thickness(-4, 0, -4, 0) };
+        buttons.Children.Add(Ui.IconButton(Glyph.Previous, "Previous", () => { Hub.Media.Previous(); Poke(); }, 32));
+        buttons.Children.Add(Ui.IconButton(m.IsPlaying ? Glyph.Pause : Glyph.Play, m.IsPlaying ? "Pause" : "Play", () => { Hub.Media.PlayPause(); Poke(); }, 36).With(b => b.FontSize = 16));
+        buttons.Children.Add(Ui.IconButton(Glyph.Next, "Next", () => { Hub.Media.Next(); Poke(); }, 32));
+        g.Children.Add(buttons.At(2, 0));
+        _nowPlaying.Child = g;
     }
 
     private void SetTile(string id, bool on, string status, bool available = true)

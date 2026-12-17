@@ -2,6 +2,8 @@ using System.Runtime.InteropServices;
 using System.Windows.Interop;
 using WinOrbit.Core;
 
+using static WinOrbit.Interop.Native;
+
 namespace WinOrbit.Services;
 
 /// <summary>
@@ -41,8 +43,6 @@ public sealed class PowerEvents : IDisposable
     private readonly List<IntPtr> _registrations = new();
     private DateTime _quietUntil;
 
-    [DllImport("user32.dll")] private static extern IntPtr RegisterPowerSettingNotification(IntPtr recipient, ref Guid setting, int flags);
-    [DllImport("user32.dll")] private static extern bool UnregisterPowerSettingNotification(IntPtr handle);
 
     public void Start()
     {

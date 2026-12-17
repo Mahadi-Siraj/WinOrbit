@@ -36,6 +36,8 @@ public static class Springs
     }
 
     private static readonly Dictionary<RefKey, State> Active = new();
+    /// <summary>This frame's springs, reused every frame so moving things allocate nothing (a fresh array each frame did).</summary>
+    private static readonly List<KeyValuePair<RefKey, State>> ThisFrame = new();
     private static bool _hooked;
     private static TimeSpan _last = TimeSpan.Zero;
     private static double _frame = 1 / 60.0;   // learned display frame length
@@ -72,7 +74,7 @@ public static class Springs
         if (Motion.Intensity <= 0.01) return;
         var s = Begin(new RefKey(target, property));
         s.To = rest;
-        s.V += velocity * Math.Clamp(Motion.Intensity, 0.4, 1.6);
+        s.V += velocity * Math.Clamp(Motion.Intensity, 0.4, 1.6);   // a livelier theme wobbles further (the pace is set in Tune)
         Tune(s, response, damping);
         Hook();
     }
@@ -100,8 +102,8 @@ public static class Springs
 
     private static void Tune(State s, double response, double damping)
     {
-        // Theme "animation" intensity stretches time like Motion.To does.
-        var period = response * Math.Clamp(Motion.Intensity, 0.4, 1.6);
+        // The theme's animation intensity sets the pace, exactly as it does for Motion.To (livelier is quicker).
+        var period = response * Motion.TimeScale;
         s.Omega = 2 * Math.PI / Math.Max(0.05, period);
         s.Zeta = Math.Clamp(damping, 0.05, 1.0);
         var span = Math.Max(Math.Abs(s.To), Math.Abs(s.X - s.To));
@@ -166,7 +168,10 @@ public static class Springs
         List<RefKey>? finished = null;
         List<Action>? callbacks = null;
         // A snapshot: setting a value can raise property callbacks that start or retarget other springs.
-        foreach (var (key, s) in Active.ToArray())
+        // (AddRange copies a dictionary through its ICollection CopyTo, without an enumerator allocation.)
+        ThisFrame.Clear();
+        ThisFrame.AddRange(Active);
+        foreach (var (key, s) in ThisFrame)
         {
             Step(s, dt);
             if (Math.Abs(s.X - s.To) < s.Rest && Math.Abs(s.V) < s.Rest * 12)
@@ -177,6 +182,7 @@ public static class Springs
             }
             s.Target.SetValue(s.Property, s.X);
         }
+        ThisFrame.Clear();   // don't keep finished windows' elements alive until the next frame
         if (finished is not null) foreach (var k in finished) Active.Remove(k);
         if (Active.Count == 0) Unhook();
         if (callbacks is not null) foreach (var c in callbacks) c();

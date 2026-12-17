@@ -6,7 +6,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Windows.Graphics.Capture;
 using Windows.Graphics.DirectX;
-using Windows.Graphics.DirectX.Direct3D11;
+using Windows.Security.Authorization.AppCapabilityAccess;
 using WinOrbit.Core;
 using WinOrbit.Interop;
 using WinOrbit.Wallpaper;
@@ -135,14 +135,71 @@ public sealed class LiveGlass
     public void Apply()
     {
         var want = Hub.Settings.General.LiveGlass && Supported;
+        if (!want) _asked = false;   // turning it off and on lets the Store version ask Windows again
         if (want == _on) { if (_on) Reconcile(); return; }
         if (want) Start(); else Stop(null);
     }
 
+    // ----- the Microsoft Store version: Windows' permission to capture -----
+    private const string Programmatic = "graphicsCaptureProgrammatic", Borderless = "graphicsCaptureWithoutBorder";
+    internal const string NoCapturePermission = "Windows hasn't allowed WinOrbit to capture the screen without a border. Allow it in Windows Settings › Privacy & security (Screenshot borders, and Screenshots and apps), then turn live glass off and on.";
+    private bool _asking, _asked;
+
+    public enum CaptureStep { Go, Ask, Refused }
+
+    /// <summary>
+    /// Whether this copy may start capturing. Only a packaged copy (the Microsoft Store version) needs Windows' permission
+    /// to capture without the picker and without a coloured frame round the screen; it asks once, when live glass is
+    /// turned on, and stays off if the answer is no (a frame round the screen would be worse than the wallpaper).
+    /// </summary>
+    internal static CaptureStep CaptureDecision(bool packaged, AppCapabilityAccessStatus programmatic, AppCapabilityAccessStatus borderless, bool askedAlready)
+    {
+        if (!packaged || (programmatic == AppCapabilityAccessStatus.Allowed && borderless == AppCapabilityAccessStatus.Allowed)) return CaptureStep.Go;
+        var undecided = programmatic is AppCapabilityAccessStatus.Allowed or AppCapabilityAccessStatus.UserPromptRequired
+                     && borderless is AppCapabilityAccessStatus.Allowed or AppCapabilityAccessStatus.UserPromptRequired;
+        return undecided && !askedAlready ? CaptureStep.Ask : CaptureStep.Refused;
+    }
+
+    private static AppCapabilityAccessStatus Access(string capability)
+    {
+        try { return AppCapability.Create(capability).CheckAccess(); }
+        catch (Exception ex) { Log.Warn($"Live glass: {capability}: {ex.Message}"); return AppCapabilityAccessStatus.DeniedBySystem; }
+    }
+
+    /// <summary>Windows shows its own prompts (once each); live glass then starts if both are allowed.</summary>
+    private async void AskForCapture()
+    {
+        _asking = true;
+        try
+        {
+            foreach (var capability in new[] { Programmatic, Borderless })
+            {
+                var cap = AppCapability.Create(capability);
+                if (cap.CheckAccess() == AppCapabilityAccessStatus.UserPromptRequired)
+                    Log.Info($"Live glass: asked Windows for {capability}: {await cap.RequestAccessAsync()}");
+            }
+        }
+        catch (Exception ex) { Log.Warn("Live glass: asking Windows for capture permission failed: " + ex.Message); }
+        finally { _asking = false; _asked = true; }
+        Apply();
+    }
+
     private void Start()
     {
-        try { _gpu ??= Gpu.Create(); }
-        catch (Exception ex) { Problem = "The graphics card could not be used for it."; Log.Warn("Live glass: " + ex.Message); return; }
+        if (AppPackage.Packaged)
+        {
+            switch (CaptureDecision(true, Access(Programmatic), Access(Borderless), _asked))
+            {
+                case CaptureStep.Ask:
+                    if (!_asking) AskForCapture();
+                    return;
+                case CaptureStep.Refused:
+                    if (Problem != NoCapturePermission) Log.Info("Live glass: no capture permission from Windows");
+                    Problem = NoCapturePermission;
+                    return;
+            }
+        }
+        // The graphics device itself is made by Reconcile, only while some screen needs capturing.
         _on = true;
         Problem = null;
         Log.Info("Live glass on");
@@ -250,15 +307,29 @@ public sealed class LiveGlass
         QueueReconcile();
     }
 
-    /// <summary>Capture exactly the screens where WinOrbit glass is showing; none while the screen is off.</summary>
+    /// <summary>
+    /// Capture exactly the screens where WinOrbit glass is showing; none while the screen is off. With nothing to
+    /// capture (a fullscreen game, the screen off, no glass showing) the graphics device is let go too: it and the
+    /// graphics driver's working memory for it are some 50 MB.
+    /// </summary>
     private void Reconcile()
     {
-        if (!_on || _gpu is null) return;
+        if (!_on) return;
         var monitors = Monitors.All();
         var showing = _kept.Where(k => k.Value.IsVisible && k.Value.WindowState != WindowState.Minimized)
             .Select(k => Native.MonitorFromWindow(k.Key, 2)).ToList();
         var want = Wanted(monitors, showing, Hub.Power.IsScreenShowing, Hub.Foreground.IsFullscreen ? Hub.Foreground.FullscreenDevice : null);
         foreach (var device in _feeds.Keys.Where(d => !want.Contains(d)).ToList()) { _feeds[device].Dispose(); _feeds.Remove(device); }
+        if (want.Count == 0)
+        {
+            if (_gpu is not null) { _gpu.Dispose(); _gpu = null; Log.Info("Live glass: nothing to capture, graphics device released"); }
+            return;
+        }
+        if (_gpu is null)
+        {
+            try { _gpu = Gpu.Create(); }
+            catch (Exception ex) { Log.Warn("Live glass: " + ex.Message); Stop("The graphics card could not be used for it."); return; }
+        }
         foreach (var mon in monitors.Where(m => want.Contains(m.Device) && !_feeds.ContainsKey(m.Device)))
         {
             try { _feeds[mon.Device] = new Feed(this, _gpu, mon); }
@@ -461,63 +532,6 @@ public sealed class LiveGlass
         _ui.BeginInvoke(() => { if (_on) Recover("It stopped after a graphics error."); });
     }
 
-    // ------------------------------------------------------------------ the graphics card
-
-    /// <summary>One Direct3D 11 device shared by every screen's capture. Its context is used under <see cref="Gate"/>.</summary>
-    private sealed class Gpu : IDisposable
-    {
-        public readonly object Gate = new();
-        public IntPtr Device, Context;
-        public IDirect3DDevice WinRt = null!;
-        public Native.D3DCreateTexture2D CreateTexture2D = null!;
-        public Native.D3DCreateShaderResourceView CreateView = null!;
-        public Native.D3DCopySubresourceRegion Copy = null!;
-        public Native.D3DGenerateMips GenerateMips = null!;
-        public Native.D3DMap Map = null!;
-        public Native.D3DUnmap Unmap = null!;
-
-        public static Gpu Create()
-        {
-            var hr = Native.D3D11CreateDevice(IntPtr.Zero, Native.D3D_DRIVER_TYPE_HARDWARE, IntPtr.Zero, Native.D3D11_CREATE_DEVICE_BGRA_SUPPORT, IntPtr.Zero, 0, Native.D3D11_SDK_VERSION, out var device, out _, out var context);
-            Marshal.ThrowExceptionForHR(hr);
-            var gpu = new Gpu { Device = device, Context = context };
-            try
-            {
-                var mt = Native.IID_ID3D10Multithread;
-                Marshal.ThrowExceptionForHR(Marshal.QueryInterface(context, in mt, out var multithread));
-                try { Native.ComSlot<Native.D3DSetMultithreadProtected>(multithread, 5)(multithread, 1); }
-                finally { Marshal.Release(multithread); }
-                var iid = Native.IID_IDXGIDevice;
-                Marshal.ThrowExceptionForHR(Marshal.QueryInterface(device, in iid, out var dxgi));
-                try
-                {
-                    Marshal.ThrowExceptionForHR(Native.CreateDirect3D11DeviceFromDXGIDevice(dxgi, out var inspectable));
-                    gpu.WinRt = WinRT.MarshalInterface<IDirect3DDevice>.FromAbi(inspectable);
-                    Marshal.Release(inspectable);
-                }
-                finally { Marshal.Release(dxgi); }
-                gpu.CreateTexture2D = Native.ComSlot<Native.D3DCreateTexture2D>(device, 5);
-                gpu.CreateView = Native.ComSlot<Native.D3DCreateShaderResourceView>(device, 7);
-                gpu.Map = Native.ComSlot<Native.D3DMap>(context, 14);
-                gpu.Unmap = Native.ComSlot<Native.D3DUnmap>(context, 15);
-                gpu.Copy = Native.ComSlot<Native.D3DCopySubresourceRegion>(context, 46);
-                gpu.GenerateMips = Native.ComSlot<Native.D3DGenerateMips>(context, 54);
-                return gpu;
-            }
-            catch { gpu.Dispose(); throw; }
-        }
-
-        public void Dispose()
-        {
-            lock (Gate)
-            {
-                (WinRt as IDisposable)?.Dispose();
-                if (Context != IntPtr.Zero) { Marshal.Release(Context); Context = IntPtr.Zero; }
-                if (Device != IntPtr.Zero) { Marshal.Release(Device); Device = IntPtr.Zero; }
-            }
-        }
-    }
-
     // ------------------------------------------------------------------ one screen
 
     private sealed class Feed : IDisposable
@@ -546,50 +560,18 @@ public sealed class LiveGlass
         public Feed(LiveGlass owner, Gpu gpu, MonitorInfo mon)
         {
             _owner = owner; _gpu = gpu; _device = mon.Device;
-            _item = ItemFor(mon.Handle);
+            _item = GpuCapture.ForMonitor(mon.Handle);
             _pool = Direct3D11CaptureFramePool.CreateFreeThreaded(gpu.WinRt, DirectXPixelFormat.B8G8R8A8UIntNormalized, Buffers, _item.Size);
             _session = _pool.CreateCaptureSession(_item);
             try
             {
                 _session.IsCursorCaptureEnabled = false;
-                NoBorder(_session);
+                GpuCapture.NoBorder(_session);
                 lock (_gpu.Gate) Allocate(_item.Size.Width, _item.Size.Height, LevelFor(Hub.Wallpaper.Blur));
                 _pool.FrameArrived += OnFrame;
                 _session.StartCapture();
             }
             catch { Dispose(); throw; }
-        }
-
-        private static GraphicsCaptureItem ItemFor(IntPtr monitor)
-        {
-            const string name = "Windows.Graphics.Capture.GraphicsCaptureItem";
-            Marshal.ThrowExceptionForHR(Native.WindowsCreateString(name, name.Length, out var hstring));
-            IntPtr interop;
-            try
-            {
-                var iid = Native.IID_IGraphicsCaptureItemInterop;
-                Marshal.ThrowExceptionForHR(Native.RoGetActivationFactory(hstring, ref iid, out interop));
-            }
-            finally { Native.WindowsDeleteString(hstring); }
-            try
-            {
-                var item = Native.IID_IGraphicsCaptureItem;
-                Marshal.ThrowExceptionForHR(Native.ComSlot<Native.CaptureItemForMonitor>(interop, 4)(interop, monitor, ref item, out var abi));
-                try { return GraphicsCaptureItem.FromAbi(abi); }
-                finally { Marshal.Release(abi); }
-            }
-            finally { Marshal.Release(interop); }
-        }
-
-        /// <summary>Windows 11 lets a capture run without the yellow frame round the screen; without that, no live glass.</summary>
-        private static void NoBorder(GraphicsCaptureSession session)
-        {
-            var iid = Native.IID_IGraphicsCaptureSession3;
-            var abi = ((WinRT.IWinRTObject)session).NativeObject.ThisPtr;
-            if (Marshal.QueryInterface(abi, in iid, out var s3) != 0 || s3 == IntPtr.Zero)
-                throw new NotSupportedException("Needs Windows 11: this version of Windows marks a captured screen with a yellow frame.");
-            try { Marshal.ThrowExceptionForHR(Native.ComSlot<Native.WinRtPutBool>(s3, 7)(s3, 0)); }
-            finally { Marshal.Release(s3); }
         }
 
         // Called under the GPU gate. The mip chain always reaches the softest level, so either level can be read from it.
@@ -698,7 +680,7 @@ public sealed class LiveGlass
                     if (want != _level) Allocate(_w, _h, want);
                     _busy[slot] = true;
                     _reading = true;
-                    var texture = TextureOf(frame.Surface);
+                    var texture = GpuCapture.TextureOf(frame.Surface);
                     try
                     {
                         var full = new Native.D3D11_BOX { Right = (uint)_w, Bottom = (uint)_h, Back = 1 };
@@ -769,24 +751,6 @@ public sealed class LiveGlass
             }
         }
 
-        private static Native.DxgiGetInterface? _getInterface;
-        private static IntPtr _getInterfaceFn;
-
-        private static IntPtr TextureOf(IDirect3DSurface surface)
-        {
-            var abi = ((WinRT.IWinRTObject)surface).NativeObject.ThisPtr;
-            var iid = Native.IID_IDirect3DDxgiInterfaceAccess;
-            Marshal.ThrowExceptionForHR(Marshal.QueryInterface(abi, in iid, out var access));
-            try
-            {
-                var fn = Marshal.ReadIntPtr(Marshal.ReadIntPtr(access), 3 * IntPtr.Size);
-                if (fn != _getInterfaceFn) { _getInterface = Marshal.GetDelegateForFunctionPointer<Native.DxgiGetInterface>(fn); _getInterfaceFn = fn; }
-                var tex = Native.IID_ID3D11Texture2D;
-                Marshal.ThrowExceptionForHR(_getInterface!(access, ref tex, out var texture));
-                return texture;
-            }
-            finally { Marshal.Release(access); }
-        }
         public void Dispose()
         {
             // Mark closed under the gate (Take checks it before touching the pool), but close the capture outside it:

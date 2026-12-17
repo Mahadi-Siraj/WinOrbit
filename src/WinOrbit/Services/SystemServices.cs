@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using System.Windows;
 using System.Windows.Threading;
 using WinOrbit.Core;
 using WinOrbit.Interop;
@@ -30,7 +29,7 @@ public static class Monitors
             if (Native.GetMonitorInfo(h, ref mi))
             {
                 double scale = 1;
-                try { if (Native.GetDpiForMonitor(h, 0, out var dx, out _) == 0) scale = dx / 96.0; } catch { }
+                try { if (Native.GetDpiForMonitor(h, 0, out var dx, out _) == 0) scale = dx / 96.0; } catch { }   // falls back to 100% scaling
                 list.Add(new MonitorInfo(h, mi.szDevice, mi.rcMonitor, mi.rcWork, (mi.dwFlags & 1) != 0, scale));
             }
             return true;
@@ -82,6 +81,8 @@ public sealed class SystemMonitor : IDisposable
     public bool GpuAvailable { get; private set; }
     public bool GpuTempAvailable { get; private set; }
     public string GpuSource { get; private set; } = "none";
+    /// <summary>Whether the GPU has been looked for yet (it is, the first time anything samples).</summary>
+    public bool GpuSourceKnown => _nvmlTried;
 
     /// <summary>Set while a fullscreen app runs (if the user allows) so sampling stops completely.</summary>
     public bool Paused { get => _paused; set { _paused = value; Reconfigure(); } }
@@ -96,21 +97,22 @@ public sealed class SystemMonitor : IDisposable
 
     public SystemMonitor(Dispatcher ui) => _ui = ui;
 
-    public int SubscriberCount { get { lock (_gate) return _subscribers.Count; } }
-
     /// <summary>Subscribe to samples. Dispose the token when the view is hidden: with no subscribers the sampler is off.</summary>
-    public IDisposable Subscribe(Action<SystemSample> handler)
+    /// <param name="evenWhenPaused">Keep sampling during a fullscreen app too: the game bar, which is there for exactly that.</param>
+    public IDisposable Subscribe(Action<SystemSample> handler, bool evenWhenPaused = false)
     {
-        lock (_gate) _subscribers.Add(handler);
+        lock (_gate) { _subscribers.Add(handler); if (evenWhenPaused) _unpausable++; }
         Reconfigure();
-        return new Token(() => { lock (_gate) _subscribers.Remove(handler); Reconfigure(); });
+        return new Token(() => { lock (_gate) { _subscribers.Remove(handler); if (evenWhenPaused) _unpausable--; } Reconfigure(); });
     }
+
+    private int _unpausable;
 
     private void Reconfigure()
     {
         lock (_gate)
         {
-            var shouldRun = _subscribers.Count > 0 && !_paused;
+            var shouldRun = _subscribers.Count > 0 && (!_paused || _unpausable > 0);
             if (shouldRun && _timer is null) _timer = new Timer(_ => Sample(), null, 0, 1500);
             else if (!shouldRun && _timer is not null) { _timer.Dispose(); _timer = null; }
         }
@@ -154,7 +156,7 @@ public sealed class SystemMonitor : IDisposable
                         GpuSource = "Windows GPU Engine counter";
                     }
                 }
-                catch { }
+                catch (Exception ex) { Log.WarnOnce("GPU counter setup", ex); }
             }
         }
     }
@@ -203,7 +205,7 @@ public sealed class SystemMonitor : IDisposable
                         s.VramTotalGb = m.Total / 1073741824.0;
                     }
                 }
-                catch { }
+                catch (Exception ex) { Log.WarnOnce("NVIDIA GPU reading", ex); }
             }
 
             if (Native.GetSystemPowerStatus(out var p))
@@ -271,8 +273,8 @@ public sealed class SystemMonitor : IDisposable
     public void Dispose()
     {
         lock (_gate) { _timer?.Dispose(); _timer = null; }
-        if (_query != IntPtr.Zero) { try { Native.PdhCloseQuery(_query); } catch { } _query = IntPtr.Zero; }
-        if (_nvml != IntPtr.Zero) { try { Native.nvmlShutdown(); } catch { } _nvml = IntPtr.Zero; }
+        if (_query != IntPtr.Zero) { try { Native.PdhCloseQuery(_query); } catch { } _query = IntPtr.Zero; }   // shutting down: nothing useful to do if this fails
+        if (_nvml != IntPtr.Zero) { try { Native.nvmlShutdown(); } catch { } _nvml = IntPtr.Zero; }   // shutting down: nothing useful to do if this fails
     }
 
     private sealed class Token(Action dispose) : IDisposable
@@ -306,9 +308,17 @@ public static class Audio
         return ep is not null && ep.GetMasterVolumeLevelScalar(out var v) == 0 ? v : null;
     }
 
-    public static void SetVolume(double value)
+    /// <summary>
+    /// Event context WinOrbit passes with a volume change it already shows on screen (the music view's own slider).
+    /// Windows hands it back in every volume notification, so <see cref="AudioWatcher"/> can tell the change was ours
+    /// and keep the island's volume meter from popping up on top of the slider.
+    /// </summary>
+    internal static readonly Guid QuietContext = new("6f1d7a52-3c0e-4b8e-9a51-2d4f8c7e0b13");
+
+    /// <param name="quiet">True when the caller shows the new level itself, so the island's volume meter stays hidden.</param>
+    public static void SetVolume(double value, bool quiet = false)
     {
-        var ctx = Guid.Empty;
+        var ctx = quiet ? QuietContext : Guid.Empty;
         Endpoint()?.SetMasterVolumeLevelScalar((float)Math.Clamp(value, 0, 1), ref ctx);
     }
 
@@ -402,7 +412,7 @@ public static class Brightness
             try { action(arr[0].hPhysicalMonitor); }
             finally { Native.DestroyPhysicalMonitors(count, arr); }
         }
-        catch { }
+        catch (Exception ex) { Log.WarnOnce("Monitor brightness (DDC/CI)", ex); }
     }
 }
 
@@ -625,7 +635,7 @@ public sealed class TimerService
                 Mode = TimerMode.Focus;
                 Total = TimeSpan.FromMinutes(FocusMinutes);
             }
-            try { System.Media.SystemSounds.Asterisk.Play(); } catch { }
+            try { System.Media.SystemSounds.Asterisk.Play(); } catch { }   // the chime is optional
             Completed?.Invoke(finished);
         }
         Changed?.Invoke();

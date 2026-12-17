@@ -1,0 +1,6 @@
+{
+  "_help": "Placeholders. After reserving the app name in Partner Center, copy the three values from Product management > Product identity (Package/Identity/Name, Package/Identity/Publisher, Package/Properties/PublisherDisplayName). They are not secret. See docs/STORE.md.",
+  "IdentityName": "Placeholder.WinOrbit",
+  "Publisher": "CN=00000000-0000-0000-0000-000000000000",
+  "PublisherDisplayName": "Placeholder publisher"
+}

@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using System.Text;
 using WinOrbit.Core;
 using WinOrbit.Interop;
 
@@ -119,19 +118,20 @@ public static class AppVolume
         finally { Marshal.FreeCoTaskMem(p); }
     }
 
-    private static readonly Dictionary<uint, (string Name, string? Exe, string? Description, DateTime At)> ProcessCache = new();
+    // Read from the UI thread (mixer) and the privacy indicator's watcher thread, so it is concurrent.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<uint, (string Name, string? Exe, string? Description, DateTime At)> ProcessCache = new();
 
     /// <summary>
     /// Process name, exe path and friendly name ("Spotify", "Google Chrome") for a session's process — cached for
     /// 30 s, since the list refreshes while the mixer is open and process ids are reused once a process ends.
     /// </summary>
-    private static (string Name, string? Exe, string? Description) ProcessOf(uint pid)
+    internal static (string Name, string? Exe, string? Description) ProcessOf(uint pid)
     {
         if (pid == 0) return ("", null, null);
         if (ProcessCache.TryGetValue(pid, out var c) && DateTime.UtcNow - c.At < TimeSpan.FromSeconds(30)) return (c.Name, c.Exe, c.Description);
         var name = "";
         try { using var p = Process.GetProcessById((int)pid); name = p.ProcessName; } catch { }
-        var exe = ImagePath(pid);
+        var exe = Native.ProcessImagePath(pid);
         var description = Describe(exe);
         if (ProcessCache.Count > 200) ProcessCache.Clear();
         ProcessCache[pid] = (name, exe, description, DateTime.UtcNow);
@@ -145,21 +145,4 @@ public static class AppVolume
         catch { return null; }
     }
 
-    // Asking only for "limited information" works for most apps, including many that run elevated.
-    [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern bool QueryFullProcessImageName(IntPtr process, uint flags, StringBuilder name, ref uint size);
-    [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr handle);
-
-    private static string? ImagePath(uint pid)
-    {
-        var h = OpenProcess(0x1000, false, pid);   // PROCESS_QUERY_LIMITED_INFORMATION
-        if (h == IntPtr.Zero) return null;
-        try
-        {
-            var sb = new StringBuilder(1024);
-            var size = (uint)sb.Capacity;
-            return QueryFullProcessImageName(h, 0, sb, ref size) ? sb.ToString() : null;
-        }
-        finally { CloseHandle(h); }
-    }
 }

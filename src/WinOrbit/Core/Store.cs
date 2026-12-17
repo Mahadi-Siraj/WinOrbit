@@ -8,12 +8,25 @@ namespace WinOrbit.Core;
 /// <summary>Where WinOrbit keeps its files. Portable mode (a "portable.flag" beside the exe) keeps everything in .\Data.</summary>
 public static class Paths
 {
-    public static string ExeDir { get; } = AppContext.BaseDirectory;
-    public static bool Portable { get; } = File.Exists(Path.Combine(AppContext.BaseDirectory, "portable.flag"));
+    /// <summary>A portable copy (portable.flag beside the exe). Never the Store build, whose folder Windows keeps read-only.</summary>
+    public static bool Portable { get; } = !AppPackage.Packaged && File.Exists(Path.Combine(AppContext.BaseDirectory, "portable.flag"));
 
-    public static string Root { get; private set; } = Portable
-        ? Path.Combine(AppContext.BaseDirectory, "Data")
-        : MigrateLegacy(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WinOrbit"));
+    /// <summary>Where the installer keeps settings and data: %APPDATA%\WinOrbit.</summary>
+    public static string InstallerRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WinOrbit");
+
+    public static string Root { get; private set; } = AppPackage.Packaged || Portable
+        ? RootFor(AppPackage.FamilyName, Portable, AppContext.BaseDirectory, "", Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData))
+        : MigrateLegacy(InstallerRoot);
+
+    /// <summary>
+    /// The Store build keeps everything in its package's own folder. Windows would otherwise put the files it creates under
+    /// %APPDATA% in a hidden per-package copy, which Explorer doesn't show (Open data folder) and which mixes badly with an
+    /// installer version's files. A portable copy uses Data beside the exe; the installer %APPDATA%\WinOrbit.
+    /// </summary>
+    internal static string RootFor(string? packageFamily, bool portable, string exeDir, string appData, string localAppData) =>
+        packageFamily is not null ? AppPackage.LocalState(localAppData, packageFamily)
+        : portable ? Path.Combine(exeDir, "Data")
+        : Path.Combine(appData, "WinOrbit");
 
     /// <summary>The app was called Glasswave before 1.1; carry its settings, notes and backups over once.</summary>
     private static string MigrateLegacy(string root)
@@ -23,7 +36,7 @@ public static class Paths
             var legacy = Path.Combine(Path.GetDirectoryName(root)!, "Glass" + "wave");
             if (!Directory.Exists(root) && Directory.Exists(legacy)) Directory.Move(legacy, root);
         }
-        catch { }
+        catch { }   // runs while Paths is being set up, before the log folder is known; the old folder simply stays
         return root;
     }
 
@@ -57,28 +70,62 @@ public static class Json
 
     public static T? Read<T>(string path) where T : class
     {
+        if (!File.Exists(path)) return null;
         try
         {
-            if (!File.Exists(path)) return null;
-            return JsonSerializer.Deserialize<T>(File.ReadAllText(path), Options);
+            if (JsonSerializer.Deserialize<T>(File.ReadAllText(path), Options) is { } value) return value;
+            return null;   // the file holds JSON null: treated like no file, as before
         }
         catch (Exception ex)
         {
             Log.Warn($"Could not read {Path.GetFileName(path)}: {ex.Message}");
             // Keep the unreadable file so nothing is lost silently.
-            try { File.Copy(path, path + ".corrupt", true); } catch { }
-            return null;
+            try { File.Copy(path, path + ".corrupt", true); } catch { }   // best effort: the warning above is already logged
+            return FromBackup<T>(path);
         }
     }
 
-    /// <summary>Atomic write: a crash mid-save can never leave a half-written settings file.</summary>
-    public static void Write<T>(string path, T value)
+    /// <summary>The previous save (<c>.bak</c>, kept by <see cref="Write"/> with keepPrevious), when the file itself is unreadable.</summary>
+    private static T? FromBackup<T>(string path) where T : class
+    {
+        var bak = path + BackupSuffix;
+        try
+        {
+            if (File.Exists(bak) && JsonSerializer.Deserialize<T>(File.ReadAllText(bak), Options) is { } value)
+            {
+                Log.Warn($"Used the previous save of {Path.GetFileName(path)} instead");
+                return value;
+            }
+        }
+        catch (Exception ex) { Log.Warn($"The previous save of {Path.GetFileName(path)} is unreadable too: {ex.Message}"); }
+        return null;
+    }
+
+    /// <summary>The previous save of an important file sits next to it with this ending.</summary>
+    public const string BackupSuffix = ".bak";
+
+    /// <summary>
+    /// Atomic write: a crash mid-save can never leave a half-written file. The new content is written to a temporary
+    /// file and forced onto the disk (not just into Windows' cache) before it replaces the old one, so a power cut can't
+    /// leave an empty file either. With <paramref name="keepPrevious"/> the old file is kept as <c>.bak</c>, which
+    /// <see cref="Read"/> falls back to if the file is ever unreadable.
+    /// </summary>
+    public static void Write<T>(string path, T value, bool keepPrevious = false)
     {
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             var tmp = path + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(value, Options));
+            using (var file = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(file, value, Options);
+                file.Flush(flushToDisk: true);
+            }
+            if (keepPrevious && File.Exists(path))
+            {
+                try { File.Replace(tmp, path, path + BackupSuffix, ignoreMetadataErrors: true); return; }
+                catch (IOException ex) { Log.WarnOnce("Keeping the previous save", ex); }   // falls back to a plain swap below
+            }
             File.Move(tmp, path, true);
         }
         catch (Exception ex) { Log.Error($"Could not write {Path.GetFileName(path)}", ex); }
@@ -96,6 +143,19 @@ public static class Log
     public static void Info(string message) => Write("INFO", message);
     public static void Warn(string message) => Write("WARN", message);
     public static void Error(string message, Exception? ex = null) => Write("ERROR", ex is null ? message : $"{message}: {ex.GetType().Name}: {ex.Message}");
+
+    private static readonly HashSet<string> Reported = new();
+
+    /// <summary>
+    /// Logs a failure the app can carry on from, once per <paramref name="where"/> per run, so a fault in something
+    /// that runs often (a mouse hook, a volume callback) leaves one line instead of filling the log.
+    /// </summary>
+    public static void WarnOnce(string where, Exception ex)
+    {
+        if (FirstTime(where)) Write("WARN", $"{where}: {ex.GetType().Name}: {ex.Message} (further errors here are not logged this run)");
+    }
+
+    internal static bool FirstTime(string where) { lock (Reported) return Reported.Add(where); }
 
     private static void Write(string level, string message)
     {
@@ -158,8 +218,8 @@ public sealed class Store
     public void Flush()
     {
         _timer?.Stop();
-        if (_dirtySettings) { Json.Write(Paths.Settings, Settings); _dirtySettings = false; }
-        if (_dirtyData) { Json.Write(Paths.Data, Data); _dirtyData = false; }
+        if (_dirtySettings) { Json.Write(Paths.Settings, Settings, keepPrevious: true); _dirtySettings = false; }
+        if (_dirtyData) { Json.Write(Paths.Data, Data, keepPrevious: true); _dirtyData = false; }
     }
 
     // ----- themes & profiles on disk (one file each, so they are easy to share) -----

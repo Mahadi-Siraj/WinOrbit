@@ -48,6 +48,9 @@ public sealed class ScreenshotWatcher : IDisposable
         catch (Exception ex) { Log.Warn("Screenshot watcher: " + ex.Message); }
     }
 
+    /// <summary>WinOrbit is about to save this screenshot itself and shows its own card: don't announce it twice.</summary>
+    public void Expect(string path) { _last = path; _lastAt = DateTime.UtcNow; }
+
     /// <summary>Only finished pictures count: not temp files, not hidden thumbnails.</summary>
     internal static bool IsScreenshot(string path)
     {

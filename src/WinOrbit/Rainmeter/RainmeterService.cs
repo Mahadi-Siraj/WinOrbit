@@ -101,7 +101,7 @@ public sealed class RainmeterService
         foreach (var hive in new[] { Registry.LocalMachine, Registry.CurrentUser })
         foreach (var key in new[] { @"SOFTWARE\Rainmeter", @"SOFTWARE\WOW6432Node\Rainmeter" })
         {
-            try { if (hive.OpenSubKey(key)?.GetValue(null) is string dir) candidates.Add(Path.Combine(dir, "Rainmeter.exe")); } catch { }
+            try { if (hive.OpenSubKey(key)?.GetValue(null) is string dir) candidates.Add(Path.Combine(dir, "Rainmeter.exe")); } catch { }   // looking for Rainmeter: try the next place
         }
         try
         {
@@ -112,19 +112,19 @@ public sealed class RainmeterService
                 if (u?.GetValue("DisplayIcon") is string icon) candidates.Add(icon.Trim('"').Split(',')[0]);
             }
         }
-        catch { }
+        catch { }   // looking for Rainmeter: try the next place
         candidates.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Rainmeter", "Rainmeter.exe"));
         candidates.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Rainmeter", "Rainmeter.exe"));
         try
         {
             foreach (var p in Process.GetProcessesByName("Rainmeter"))
-                using (p) { try { if (p.MainModule?.FileName is { } f) candidates.Add(f); } catch { } }
+                using (p) { try { if (p.MainModule?.FileName is { } f) candidates.Add(f); } catch { } }   // another user's process: try the next place
         }
-        catch { }
+        catch { }   // looking for Rainmeter: try the next place
 
         ExePath = candidates.FirstOrDefault(File.Exists) ?? "";
         if (!Installed) { SettingsPath = SkinsPath = Version = ""; Skins = new(); return; }
-        try { Version = FileVersionInfo.GetVersionInfo(ExePath).ProductVersion ?? ""; } catch { }
+        try { Version = FileVersionInfo.GetVersionInfo(ExePath).ProductVersion ?? ""; } catch { }   // the version is shown only if known
 
         // Portable installs keep Rainmeter.ini beside the exe; normal ones under %APPDATA%\Rainmeter.
         var portableIni = Path.Combine(ProgramDir, "Rainmeter.ini");
@@ -291,8 +291,6 @@ public sealed class RainmeterService
     public void Move(RmSkin s, int x, int y) => Bang("!Move", x.ToString(), y.ToString(), s.Config);
     public void ZPos(RmSkin s, int pos) => Bang("!ZPos", pos.ToString(), s.Config);
     public void SetAlpha(RmSkin s, int alpha) => Bang("!SetTransparency", Math.Clamp(alpha, 0, 255).ToString(), s.Config);
-    public void SetClickThrough(RmSkin s, bool on) => Bang("!ClickThrough", on ? "1" : "0", s.Config);
-    public void SetDraggable(RmSkin s, bool on) => Bang("!Draggable", on ? "1" : "0", s.Config);
     public void Manage(RmSkin? s) { if (s is null) Bang("!Manage"); else Bang("!Manage", "Skins", s.Config, s.ActiveVariant.Length > 0 ? s.ActiveVariant : s.Variants[0]); }
 
     /// <summary>
@@ -312,12 +310,8 @@ public sealed class RainmeterService
         {
             Interop.Native.GetWindowThreadProcessId(h, out var pid);
             if (!pids.Contains(pid)) return true;
-            var cls = new StringBuilder(64);
-            Interop.Native.GetClassName(h, cls, cls.Capacity);
-            if (cls.ToString() != "RainmeterMeterWindow") return true;
-            var title = new StringBuilder(1024);
-            Interop.Native.GetWindowText(h, title, title.Capacity);
-            var t = title.ToString();
+            if (Interop.Native.ClassNameOf(h) != "RainmeterMeterWindow") return true;
+            var t = Interop.Native.WindowText(h);
             if (!t.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || t.IndexOf('\\', prefix.Length) >= 0) return true;
             if (Interop.Native.GetWindowRect(h, out var r)) { found = r; return false; }
             return true;

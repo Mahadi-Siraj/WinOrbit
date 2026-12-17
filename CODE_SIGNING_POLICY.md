@@ -1,6 +1,8 @@
 # Code signing policy
 
-**Status: not signed yet.** WinOrbit is applying for free code signing for open-source projects from SignPath Foundation. Until that is approved, releases (1.3.1 and earlier) are **not code-signed**, and Windows SmartScreen may warn on first install. This page will say when signing starts and from which version.
+**Status: not signed yet.** WinOrbit is applying for free code signing for open-source projects from SignPath Foundation. Until that is approved, the GitHub releases (2.0.0 and earlier) are **not code-signed**, and Windows SmartScreen may warn on first install. This page will say when signing starts and from which version.
+
+**The Microsoft Store route.** A Microsoft Store package is prepared ([docs/STORE.md](docs/STORE.md)) but not submitted yet. Once the Store certifies it, Microsoft signs that package, so Store installs won't show the SmartScreen warning. That signature covers only the Store package: the GitHub installer and portable zip stay unsigned until the SignPath application is approved.
 
 Once approved:
 
@@ -33,7 +35,7 @@ Contributions from others arrive as pull requests and are reviewed before mergin
 
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
-The optional online features (weather, synced lyrics, rain alerts, the "Check now" update check) are off by default, each has its own switch, and every request is listed in the [privacy audit](docs/PRIVACY.md).
+The optional online features (weather, rain alerts, synced lyrics, the update check, and AI chat with an online service using your own key) are off by default, each has its own switch, and every request is listed in the [privacy audit](docs/PRIVACY.md).
 
 ## Uninstalling
 

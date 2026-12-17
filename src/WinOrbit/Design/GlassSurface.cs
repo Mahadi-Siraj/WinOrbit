@@ -29,6 +29,9 @@ public class GlassSurface : ContentControl
     public static readonly DependencyProperty OrnamentOpacityProperty = DependencyProperty.Register(nameof(OrnamentOpacity), typeof(double), typeof(GlassSurface), new PropertyMetadata(1.0));
     public static readonly DependencyProperty SampleWallpaperProperty = DependencyProperty.Register(nameof(SampleWallpaper), typeof(bool), typeof(GlassSurface),
         new PropertyMetadata(false, (d, _) => ((GlassSurface)d).UpdateBackdrop()));
+    /// <summary>False keeps this surface on the wallpaper even when live window glass is on (it must stay in screenshots).</summary>
+    public static readonly DependencyProperty AllowLiveProperty = DependencyProperty.Register(nameof(AllowLive), typeof(bool), typeof(GlassSurface),
+        new PropertyMetadata(true, (d, _) => ((GlassSurface)d).UpdateBackdrop()));
     public static readonly DependencyProperty CastShadowProperty = DependencyProperty.Register(nameof(CastShadow), typeof(bool), typeof(GlassSurface),
         new PropertyMetadata(true, (d, _) => ((GlassSurface)d).UpdateShadow()));
     public static readonly DependencyProperty ShadowSizeProperty = DependencyProperty.Register(nameof(ShadowSize), typeof(double), typeof(GlassSurface),
@@ -40,6 +43,7 @@ public class GlassSurface : ContentControl
     public double WashOpacity { get => (double)GetValue(WashOpacityProperty); set => SetValue(WashOpacityProperty, value); }
     public double OrnamentOpacity { get => (double)GetValue(OrnamentOpacityProperty); set => SetValue(OrnamentOpacityProperty, value); }
     public bool SampleWallpaper { get => (bool)GetValue(SampleWallpaperProperty); set => SetValue(SampleWallpaperProperty, value); }
+    public bool AllowLive { get => (bool)GetValue(AllowLiveProperty); set => SetValue(AllowLiveProperty, value); }
     public bool CastShadow { get => (bool)GetValue(CastShadowProperty); set => SetValue(CastShadowProperty, value); }
     public double ShadowSize { get => (double)GetValue(ShadowSizeProperty); set => SetValue(ShadowSizeProperty, value); }
 
@@ -218,11 +222,30 @@ public class GlassSurface : ContentControl
     {
         if (!HasLens || Motion.Intensity <= 0) return;
         var rest = _over ? 0.8 : 0;
-        var a = new System.Windows.Media.Animation.DoubleAnimation(1.4, rest, TimeSpan.FromMilliseconds(650 / Math.Max(0.5, Motion.Intensity)))
+        var a = new System.Windows.Media.Animation.DoubleAnimation(1.4, rest, TimeSpan.FromMilliseconds(650 * Motion.TimeScale))
         { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut }, FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop };
         a.Completed += (_, _) => SetValue(ShineProperty, rest);
         BeginAnimation(ShineProperty, a);
         Sweep(0.7);
+    }
+
+    /// <summary>
+    /// Touch: pressed, the glass takes the pressure, so its lens deepens a little and the rim light gathers; let go,
+    /// the lens springs back with a soft wobble and the light relaxes. Nothing under Reduced Motion.
+    /// </summary>
+    public void Press(bool down)
+    {
+        if (!HasLens || Motion.Intensity <= 0.01) return;
+        if (down)
+        {
+            if (_liquid is not null) Springs.To(this, FlexProperty, 0.32, 0.14, 1);
+            Glow(1.15, 110);
+        }
+        else
+        {
+            if (_liquid is not null) Springs.To(this, FlexProperty, 0, 0.42, 0.38);
+            Glow(_over ? 0.8 : 0, 360);
+        }
     }
 
     /// <summary>
@@ -233,7 +256,7 @@ public class GlassSurface : ContentControl
     {
         if (_liquid is null || Motion.Intensity <= 0.01) return;
         Springs.Kick(this, FlexProperty, 2.6 * strength, 0, 0.42, 0.4);
-        var turn = new System.Windows.Media.Animation.DoubleAnimation(-1.1 * strength, 0, TimeSpan.FromMilliseconds(760 / Math.Max(0.5, Motion.Intensity)))
+        var turn = new System.Windows.Media.Animation.DoubleAnimation(-1.1 * strength, 0, TimeSpan.FromMilliseconds(760 * Motion.TimeScale))
         { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut }, FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop };
         turn.Completed += (_, _) => SetValue(TurnProperty, 0.0);
         BeginAnimation(TurnProperty, turn);
@@ -287,6 +310,8 @@ public class GlassSurface : ContentControl
         UpdateShadow();
         UpdateBackdrop();
         UpdateLens();
+        // A popup is placed on screen after its content loads (and may flip above its owner): sample again once it is.
+        if (InPopup(this)) Dispatcher.BeginInvoke(UpdateBackdrop, System.Windows.Threading.DispatcherPriority.Background);
     }
 
     private void Unhook()
@@ -398,7 +423,9 @@ public class GlassSurface : ContentControl
         var bottomRight = visual.PointToScreen(area.BottomRight);
         var mon = Monitors.FromPoint((int)((topLeft.X + bottomRight.X) / 2), (int)((topLeft.Y + bottomRight.Y) / 2));
         // Live window glass (opt-in) when it has a picture of this screen; otherwise the blurred wallpaper.
-        var live = Hub.LiveGlass?.ImageFor(visual, mon);
+        // Menus, tooltips and drop-downs (popups) keep the wallpaper: they aren't kept out of captures, so a live
+        // picture of the screen would contain the menu itself.
+        var live = InPopup(visual) || visual is GlassSurface { AllowLive: false } ? null : Hub.LiveGlass?.ImageFor(visual, mon);
         if ((live ?? Hub.Wallpaper.Backdrop(mon.Device)) is not { } image) return null;
         double mw = mon.Bounds.Width, mh = mon.Bounds.Height;
         var x = (topLeft.X - mon.Bounds.Left) / mw;
@@ -410,6 +437,9 @@ public class GlassSurface : ContentControl
         if (live is not null) Hub.LiveGlass!.Sampled(visual, live, view);   // the caller shows exactly this view of it
         return (image, view, new Thickness(got.Left * area.Width, got.Top * area.Height, got.Right * area.Width, got.Bottom * area.Height));
     }
+
+    /// <summary>True for content of a menu, tooltip or drop-down: its own popup window, not a WinOrbit window.</summary>
+    internal static bool InPopup(Visual visual) => PresentationSource.FromVisual(visual)?.RootVisual is { } root && root is not Window;
 
     /// <summary>
     /// The part of the screen's picture to show for a surface at <paramref name="screen"/> (fractions of the screen):

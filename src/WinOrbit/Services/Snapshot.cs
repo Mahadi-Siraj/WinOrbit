@@ -74,7 +74,7 @@ public static class Snapshot
     }
 
     /// <summary>All screens as Windows shows them (WinOrbit's hidden windows are not in it).</summary>
-    private static BitmapSource CaptureScreens(int x, int y, int w, int h)
+    internal static BitmapSource CaptureScreens(int x, int y, int w, int h)
     {
         var screen = Native.GetDC(IntPtr.Zero);
         var mem = Native.CreateCompatibleDC(screen);

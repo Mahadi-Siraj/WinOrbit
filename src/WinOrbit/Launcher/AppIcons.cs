@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using WinOrbit.Interop;
 
 namespace WinOrbit.Launcher;
 
@@ -9,17 +10,6 @@ public static class AppIcons
 {
     private static readonly Dictionary<string, ImageSource?> Cache = new();
 
-    [StructLayout(LayoutKind.Sequential)] private struct SIZE { public int cx, cy; }
-
-    [ComImport, Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IShellItemImageFactory { [PreserveSig] int GetImage(SIZE size, int flags, out IntPtr hbitmap); }
-
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
-    private static extern void SHCreateItemFromParsingName(string path, IntPtr bindCtx, [MarshalAs(UnmanagedType.LPStruct)] Guid riid, [MarshalAs(UnmanagedType.Interface)] out IShellItemImageFactory item);
-
-    [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr h);
-    [DllImport("gdi32.dll")] private static extern int GetObject(IntPtr h, int size, ref BITMAP bmp);
-    [StructLayout(LayoutKind.Sequential)] private struct BITMAP { public int bmType, bmWidth, bmHeight, bmWidthBytes; public ushort bmPlanes, bmBitsPixel; public IntPtr bmBits; }
 
     /// <summary>Icon for an AppsFolder id, or null. Call on the UI thread.</summary>
     public static ImageSource? Get(string appId, int size = 32) => Shell("shell:AppsFolder\\" + appId, size, 0x5);   // SIIGBF_ICONONLY | BIGGERSIZEOK
@@ -40,13 +30,13 @@ public static class AppIcons
         ImageSource? result = null;
         try
         {
-            SHCreateItemFromParsingName(parsingName, IntPtr.Zero, typeof(IShellItemImageFactory).GUID, out var factory);
-            if (factory.GetImage(new SIZE { cx = size, cy = size }, flags, out var hbmp) == 0 && hbmp != IntPtr.Zero)
+            var factory = Native.ShellImageFactory(parsingName);
+            if (factory is not null && factory.GetImage(new Native.SIZE { cx = size, cy = size }, flags, out var hbmp) == 0 && hbmp != IntPtr.Zero)
             {
                 try
                 {
-                    var bmp = new BITMAP();
-                    GetObject(hbmp, Marshal.SizeOf<BITMAP>(), ref bmp);
+                    var bmp = new Native.BITMAP();
+                    Native.GetObject(hbmp, Marshal.SizeOf<Native.BITMAP>(), ref bmp);
                     if (bmp.bmBits != IntPtr.Zero && bmp.bmBitsPixel == 32)
                     {
                         // Copy the DIB with its alpha (CreateBitmapSourceFromHBitmap would drop transparency).
@@ -58,9 +48,9 @@ public static class AppIcons
                         result = final;
                     }
                 }
-                finally { DeleteObject(hbmp); }
+                finally { Native.DeleteObject(hbmp); }
             }
-            Marshal.ReleaseComObject(factory);
+            if (factory is not null) Marshal.ReleaseComObject(factory);
         }
         catch { result = null; }
         if (Cache.Count > 400) Cache.Clear();

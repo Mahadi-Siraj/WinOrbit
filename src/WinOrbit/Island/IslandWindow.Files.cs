@@ -29,9 +29,13 @@ public partial class IslandWindow
     private void ShowScreenshotCard(string path, ImageSource? thumb, string title = "Screenshot saved")
     {
         ShowCard(Glyph.Photo, title, "Click to open · drag to share", Shot, 6, art: thumb,
-            onClick: () => OpenFile(path), file: path,
-            actions: new (string, string, Action)[] { (Glyph.Folder, "Show in folder", () => ShowInFolder(path)) });
+            onClick: () => OpenFile(path), file: path, actions: FileActions(path));
     }
+
+    /// <summary>The buttons on a file card: show it in its folder, and put it on the shelf (when the shelf tab is on).</summary>
+    private (string, string, Action)[] FileActions(string path) => S.Modules.Contains("shelf")
+        ? new (string, string, Action)[] { (GlyphShelf, "Put on the shelf", () => ShelveFromCard(path)), (Glyph.Folder, "Show in folder", () => ShowInFolder(path)) }
+        : new (string, string, Action)[] { (Glyph.Folder, "Show in folder", () => ShowInFolder(path)) };
 
     private void ShowDownloadCard(string path)
     {
@@ -39,8 +43,7 @@ public partial class IslandWindow
         var open = SafeToOpen(path);
         // Programs and scripts are never run from a click on the island: the card shows them in their folder instead.
         ShowCard(Glyph.Download, name, open ? "Downloaded · click to open" : "Downloaded · click to show in folder", Connected, 6,
-            onClick: open ? () => OpenFile(path) : () => ShowInFolder(path), file: path,
-            actions: new (string, string, Action)[] { (Glyph.Folder, "Show in folder", () => ShowInFolder(path)) });
+            onClick: open ? () => OpenFile(path) : () => ShowInFolder(path), file: path, actions: FileActions(path));
     }
 
     /// <summary>A small, decoded-once thumbnail; the same one serves every display's island.</summary>

@@ -75,12 +75,12 @@ public sealed class ClassicMediaPlayer : IDisposable
         _helper = null;
         _last = null;
         if (p is null) return;
-        try { p.StandardInput.WriteLine("quit"); p.StandardInput.Flush(); } catch { }
+        try { p.StandardInput.WriteLine("quit"); p.StandardInput.Flush(); } catch { }   // the helper may already have exited
         // Give it a moment to release the player cleanly; never block the UI for it.
         _ = Task.Run(() =>
         {
-            try { if (!p.WaitForExit(3000)) p.Kill(); } catch { }
-            try { p.Dispose(); } catch { }
+            try { if (!p.WaitForExit(3000)) p.Kill(); } catch { }   // shutting down: nothing useful to do if this fails
+            try { p.Dispose(); } catch { }   // shutting down: nothing useful to do if this fails
         });
     }
 
@@ -152,7 +152,7 @@ public sealed class ClassicMediaPlayer : IDisposable
                     ui?.Post(_ => { if (!stopped) session.Command(cmd); }, null);
                 }
             }
-            catch { }
+            catch { }   // the pipe closed: the helper stops below
             ui?.Post(_ => Stop(), null);
         }) { IsBackground = true, Name = "wmp-link input" };
         reader.Start();
@@ -246,10 +246,10 @@ public sealed class ClassicMediaPlayer : IDisposable
         {
             var ocx = _host?.Player;
             _player = null;
-            try { _host?.Dispose(); } catch { }
-            try { _form?.Close(); _form?.Dispose(); } catch { }
+            try { _host?.Dispose(); } catch { }   // shutting down: nothing useful to do if this fails
+            try { _form?.Close(); _form?.Dispose(); } catch { }   // shutting down: nothing useful to do if this fails
             _host = null; _form = null;
-            if (ocx is not null && Marshal.IsComObject(ocx)) { try { Marshal.FinalReleaseComObject(ocx); } catch { } }
+            if (ocx is not null && Marshal.IsComObject(ocx)) { try { Marshal.FinalReleaseComObject(ocx); } catch { } }   // shutting down: nothing useful to do if this fails
         }
     }
 

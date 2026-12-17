@@ -1,6 +1,8 @@
-using System.Runtime.InteropServices;
 using Microsoft.Win32;
-using Microsoft.Win32.SafeHandles;
+
+using static WinOrbit.Interop.Native;
+
+using WinOrbit.Core;
 
 namespace WinOrbit.Services;
 
@@ -12,9 +14,6 @@ namespace WinOrbit.Services;
 internal sealed class RegistryWatcher : IDisposable
 {
     private const uint NotifyLastSet = 0x4, NotifyThreadAgnostic = 0x10000000;
-
-    [DllImport("advapi32.dll")]
-    private static extern int RegNotifyChangeKeyValue(SafeRegistryHandle key, bool watchSubtree, uint filter, SafeWaitHandle evt, bool asynchronous);
 
     private readonly RegistryKey _key;
     private readonly AutoResetEvent _signal = new(false);
@@ -32,7 +31,7 @@ internal sealed class RegistryWatcher : IDisposable
         {
             if (_disposed) return;
             Arm();   // one notification per registration: re-arm first so a quick second write isn't missed
-            try { _changed(); } catch { }
+            try { _changed(); } catch (Exception ex) { Log.WarnOnce("Registry change handler", ex); }
         }, null, Timeout.Infinite, false);
     }
 

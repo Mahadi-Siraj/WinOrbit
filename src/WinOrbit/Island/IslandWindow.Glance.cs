@@ -7,7 +7,6 @@ using Windows.Devices.Radios;
 using Windows.Networking.Connectivity;
 using WinOrbit.Core;
 using WinOrbit.Design;
-using WinOrbit.Services;
 using WinOrbit.WindowsIntegration;
 
 namespace WinOrbit.Island;
@@ -186,7 +185,6 @@ public partial class IslandWindow
 
     // ------------------------------------------------------------------ eyes
     private Canvas? _eyes;
-    private Border? _eyeL, _eyeR;
     private ScaleTransform? _lidL, _lidR;
     private TranslateTransform? _look;
     private DispatcherTimer? _eyesTimer;
@@ -211,8 +209,8 @@ public partial class IslandWindow
             c.Children.Add(e);
             return e;
         }
-        _eyeL = Eye(6, out _lidL);
-        _eyeR = Eye(EyesWidth - 6 - 13, out _lidR);
+        Eye(6, out _lidL);
+        Eye(EyesWidth - 6 - 13, out _lidR);
         c.RenderTransform = _look;
         c.ToolTip = "Glance: eyes. Choose what the island shows in Settings › Dynamic Island.";
         return c;

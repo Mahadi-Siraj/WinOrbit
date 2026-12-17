@@ -50,3 +50,27 @@ public class IslandSplitTests
         Assert.Equal(touching, IslandWindow.NeckWaist(-20, 19));   // overlapping: full neck
     }
 }
+
+public class IslandTabRowTests
+{
+    [Fact]
+    public void All_thirteen_tabs_fit_beside_the_pin_settings_and_collapse_buttons()
+    {
+        for (var width = 400; width <= 720; width += 20)
+            for (var count = 1; count <= 13; count++)
+            {
+                var available = width - 134;
+                var (pad, size) = IslandWindow.TabFit(available, count);
+                Assert.True(count * (size + 2 * pad + 4) <= available, $"{count} tabs overflow at {width} px");
+                Assert.InRange(size, 11, 14);
+            }
+    }
+
+    [Fact]
+    public void Few_tabs_keep_full_size_icons_and_roomy_padding()
+    {
+        Assert.Equal((11.0, 14.0), IslandWindow.TabFit(326, 4));
+        Assert.Equal((3.0, 14.0), IslandWindow.TabFit(326, 13));   // a full bar at the standard size: tighter padding, same icons
+        Assert.True(IslandWindow.TabFit(266, 13).IconSize < 14);     // a narrow panel: slightly smaller icons, never under the buttons
+    }
+}

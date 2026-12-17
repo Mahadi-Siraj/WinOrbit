@@ -35,5 +35,10 @@ public static class LineIcons
     public const string Snow = "M7.2,14.6 A3.6,3.6 0 0 1 6.9,7.4 A5.4,5.4 0 0 1 17.2,6 A4.3,4.3 0 0 1 17,14.6 Z M8,18.4 A0.4,0.4 0 1 1 7.99,18.4 Z M12,20.2 A0.4,0.4 0 1 1 11.99,20.2 Z M16,18.4 A0.4,0.4 0 1 1 15.99,18.4 Z";
     public const string Fog = "M3.6,8 L16.4,8 M6.6,12 L20.4,12 M3.6,16 L16.4,16 M8.6,20 L18.4,20";
 
+    // ---- transport (the wallpaper tab)
+    public const string Previous = "M18,5.8 L9,12 L18,18.2 Z M6,5.6 L6,18.4";
+    public const string Next = "M6,5.8 L15,12 L6,18.2 Z M18,5.6 L18,18.4";
+    public const string Shuffle = "M3.4,7 L7.4,7 C12.4,7 11.6,17 16.6,17 L20.4,17 M17.6,14 L20.4,17 L17.6,20 M3.4,17 L7.4,17 C8.8,17 9.8,16.4 10.5,15.4 M13.5,8.6 C14.2,7.6 15.2,7 16.6,7 L20.4,7 M17.6,4 L20.4,7 L17.6,10";
+
     public const string Grid ="M4.2,4.2 L10.4,4.2 L10.4,10.4 L4.2,10.4 Z M13.6,4.2 L19.8,4.2 L19.8,10.4 L13.6,10.4 Z M4.2,13.6 L10.4,13.6 L10.4,19.8 L4.2,19.8 Z M13.6,13.6 L19.8,13.6 L19.8,19.8 L13.6,19.8 Z";
 }

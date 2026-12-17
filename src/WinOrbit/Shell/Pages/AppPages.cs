@@ -83,8 +83,8 @@ public sealed class ProfilesPage : PageBase
     {
         var active = p.Id == Hub.Settings.ActiveProfileId;
         var card = new Border { Width = 252, Margin = new Thickness(6), CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(active ? 1.5 : 1), Padding = new Thickness(18, 16, 18, 12) };
-        card.SetResourceReference(Border.BackgroundProperty, "T.Card");
-        card.SetResourceReference(Border.BorderBrushProperty, active ? "T.Accent" : "T.Stroke");
+        card.SetResourceReference(Border.BackgroundProperty, "T.CardGlass");
+        card.SetResourceReference(Border.BorderBrushProperty, active ? "T.Accent" : "T.Rim");
         var sp = new StackPanel();
         var head = Ui.Grid("auto,*,auto");
         var badge = new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(12), Child = Ui.Icon(p.Glyph, 17, "T.Accent") };
@@ -163,10 +163,18 @@ public sealed class SettingsPage : PageBase
             Kit.Row("Show", null, Kit.Segmented(new[] { "Simple", "Advanced" }, G.Advanced ? 1 : 0, i => Kit.SetAdvanced(i == 1, Owner), "Settings mode"), false)));
 
         Children.Add(Kit.Section("General", null,
-            Kit.ToggleRow("Start with Windows", "Adds WinOrbit to your sign-in apps (per-user, no admin). Starts quietly in the tray.", Startup.Enabled, v => { try { Startup.Set(v); G.RunAtStartup = v; Hub.Store.Save(); } catch (Exception ex) { Dialogs.Message("Couldn't change start-up", ex.Message); } }, false),
+            Kit.ToggleRow("Start with Windows", AppPackage.Packaged ? "Adds WinOrbit to Windows' Startup apps (Settings › Apps › Startup). Starts quietly in the tray." : "Adds WinOrbit to your sign-in apps (per-user, no admin). Starts quietly in the tray.",
+                Startup.Enabled, SetStartup, false),
             Kit.ToggleRow("Keep running when the window is closed", "The island and widgets stay on your desktop; reopen from the tray icon.", G.CloseToTray, v => { G.CloseToTray = v; Hub.Store.Save(); }),
             Kit.ToggleRow("24-hour clock", null, G.Use24Hour, v => { G.Use24Hour = v; Hub.Store.Save(); Hub.Island.Apply(); Hub.Widgets.Apply(); foreach (var w in Hub.Widgets.Windows) w.Rebuild(); }),
             Kit.Adv(Kit.ToggleRow("Pause during fullscreen apps", "Stops widget updates and system sampling while a game or fullscreen video is in front.", G.PauseInFullscreen, v => { G.PauseInFullscreen = v; Hub.Store.Save(); })),
+            Kit.ToggleRow("Low memory mode", "Draws WinOrbit on the CPU instead of the graphics card: about 80 MB less memory on the test PC. The glass keeps its blur and colour but loses its curved edges and liquid lens, and animations use a little more CPU. Needs a restart.",
+                G.LowMemoryMode, v =>
+                {
+                    G.LowMemoryMode = v; Hub.Store.Save();
+                    if (Dialogs.Confirm("Restart WinOrbit?", v ? "Low memory mode starts with WinOrbit. Restart now to use it?" : "WinOrbit goes back to drawing on the graphics card after a restart. Restart now?", "Restart now", "Later"))
+                        ((App)Application.Current).Restart("settings");
+                }),
             Kit.Adv(Kit.ToggleRow("Software rendering for this window", "Only if this window ever appears blank. WinOrbit detects that automatically and switches for the session; this makes it permanent. Takes effect when the window is reopened.",
                 G.ForceSoftwareRendering, v => { G.ForceSoftwareRendering = v; Hub.Store.Save(); })),
             Kit.Adv(Kit.Row("Rainmeter page", "Automatic shows it only when Rainmeter is installed or running (with advanced settings on). Always show lists it in simple settings too.",
@@ -181,10 +189,29 @@ public sealed class SettingsPage : PageBase
         Children.Add(Kit.Section("Keyboard shortcuts", failures.Count > 0 ? $"Already used by another app: {string.Join(", ", failures)}. Choose a different combination." : "Global shortcuts. Use Ctrl, Alt, Shift or Win plus a key, for example Ctrl+Alt+Space.",
             HotkeyRow("Open the Dynamic Island", G.HotkeyIsland, v => G.HotkeyIsland = v, false),
             HotkeyRow("Search apps, settings and actions", G.HotkeyLauncher, v => G.HotkeyLauncher = v),
+            HotkeyRow("Copy text from screen", G.HotkeyText, v => G.HotkeyText = v),
+            HotkeyRow("Screenshot or record the screen", G.HotkeyCapture, v => G.HotkeyCapture = v),
+            HotkeyRow("Show or hide the game bar", G.HotkeyGameBar, v => G.HotkeyGameBar = v),
             Kit.Adv(Kit.Row("Web search in the launcher", "When nothing matches, the launcher offers a web search that opens in your own browser. WinOrbit itself sends nothing.",
                 Kit.Combo(new[] { "DuckDuckGo", "Google", "Bing" }, Math.Max(0, Array.IndexOf(new[] { "duckduckgo", "google", "bing" }, G.SearchEngine)), i => { G.SearchEngine = new[] { "duckduckgo", "google", "bing" }[i]; Hub.Store.Save(); }, 150))),
             Kit.Adv(HotkeyRow("Show or hide widgets", G.HotkeyWidgets, v => G.HotkeyWidgets = v)),
             Kit.Adv(HotkeyRow("Open WinOrbit", G.HotkeyMain, v => G.HotkeyMain = v))));
+
+        var C = Hub.Settings.Capture;
+        Children.Add(Kit.Section("Screenshots & screen recording",
+            (string.IsNullOrWhiteSpace(G.HotkeyCapture) ? "Search \"screenshot\" or \"record\" in the launcher" : $"Press {G.HotkeyCapture} (or search \"screenshot\" or \"record\" in the launcher)")
+            + " for the capture bar: Photo or Video, then an area, a window or the whole screen. Everything stays on this PC.",
+            Kit.ToggleRow("Keep screenshots", "Saves each screenshot in Pictures › Screenshots as well as copying it. Off: it's only copied.", C.SavePhotos, v => { C.SavePhotos = v; Hub.Store.Save(); }, false, Glyph.Photo),
+            Kit.ToggleRow("Record sound", "Records what your speakers play along with the video (never the microphone).", C.SystemSound, v => { C.SystemSound = v; Hub.Store.Save(); }, true, Glyph.Volume),
+            Kit.ToggleRow("Show the pointer in recordings", null, C.ShowPointer, v => { C.ShowPointer = v; Hub.Store.Save(); }),
+            Kit.ToggleRow("Count down before recording", "3, 2, 1 in the middle of the area, so you're ready when it starts.", C.Countdown, v => { C.Countdown = v; Hub.Store.Save(); }),
+            Kit.Adv(Kit.Row("Frame rate", "60 is smoothest; 30 makes files about half the size.",
+                Kit.Segmented(new[] { "60 fps", "30 fps" }, C.Fps == 30 ? 1 : 0, i => { C.Fps = i == 1 ? 30 : 60; Hub.Store.Save(); }, "Frame rate"))),
+            Kit.Row("Recordings", "Saved as MP4 in Videos › Screen Recordings.", Kit.Btn("Open folder", () =>
+            {
+                try { System.Diagnostics.Process.Start("explorer.exe", $"\"{Capture.ScreenCapture.VideosFolder()}\""); }
+                catch (Exception ex) { Log.Warn("Open recordings folder: " + ex.Message); }
+            }, Glyph.Folder))));
 
         // ---- privacy ----
         var weatherBody = new StackPanel { IsEnabled = P.NetworkAllowed, Opacity = P.NetworkAllowed ? 1 : 0.5 };
@@ -208,25 +235,42 @@ public sealed class SettingsPage : PageBase
         weatherBody.Children.Add(Kit.Row("Temperature unit", null, Kit.Segmented(new[] { "°C", "°F" }, P.WeatherFahrenheit ? 1 : 0, i => { P.WeatherFahrenheit = i == 1; Hub.Store.Save(); Hub.Weather.Invalidate(); Hub.Widgets.Apply(); })));
         weatherBody.Children.Add(Kit.ToggleRow("Synced lyrics", "Shows the line being sung in the island. Uses LRCLIB (free, open, no account). Sends only the song's title, artist, album and length when a new song starts; results stay in memory.",
             P.LyricsEnabled, v => { P.LyricsEnabled = v; Hub.Store.Save(); }, true, Glyph.Music));
-        Children.Add(Kit.Section("Privacy & network", "WinOrbit has no telemetry, analytics, crash uploads or accounts, and checks for updates only if you turn that on. This switch is the only way it can ever reach the internet.",
+        var privacy = new List<UIElement>
+        {
             Kit.ToggleRow("Allow optional internet features", "Off by default. While off, WinOrbit cannot open any network connection.", P.NetworkAllowed, v =>
             {
                 P.NetworkAllowed = v; Hub.Store.Save(); Hub.Weather.Invalidate(); Hub.Widgets.Apply(); Updates.Apply();
                 weatherBody.IsEnabled = v; weatherBody.Opacity = v ? 1 : 0.5;
             }, false, Glyph.Globe),
             weatherBody,
-            Kit.ToggleRow("Tell me about updates", "Asks GitHub for the latest version number when WinOrbit starts (if 48 hours have passed) and every 48 hours. When there's a new version, a card on the island and a note on Home link straight to the download. Nothing else is sent, and nothing is downloaded or installed by itself. Turns on the switch above."
-                    + (P.UpdateLastCheck is { } last ? $" Last checked {last:d MMM, HH:mm}." : ""),
-                P.UpdateCheck, v => { Updates.SetAutomatic(v); Rebuild(); }, true, Glyph.Download),
-            Kit.Row("Check for updates now", "Asks once, right now (needs the switch above).",
-                Kit.Btn("Check now", CheckForUpdate, Glyph.Refresh))));
+        };
+        privacy.Add(Kit.ToggleRow("Tell me about updates", Updates.AutomaticText + " Turns on the switch above."
+                + (P.UpdateLastCheck is { } last ? $" Last checked {last:d MMM, HH:mm}." : ""),
+            P.UpdateCheck, v => { Updates.SetAutomatic(v); Rebuild(); }, true, Glyph.Download));
+        privacy.Add(Kit.Row("Check for updates now", Updates.FromStore ? "Asks the Microsoft Store once, right now (needs the switch above)." : "Asks once, right now (needs the switch above).",
+            Kit.Btn("Check now", CheckForUpdate, Glyph.Refresh)));
+        Children.Add(Kit.Section("Privacy & network", "WinOrbit has no telemetry, analytics, crash uploads or accounts, and checks for updates only if you turn that on. This switch is the only way it can ever reach the internet.",
+            privacy.ToArray()));
 
         // ---- data ----
-        Children.Add(Kit.Section("Your data", $"Everything is stored in {Paths.Root}" + (Paths.Portable ? " (portable mode)." : "."),
+        Children.Add(Kit.Section("Your data", $"Everything is stored in {Paths.Root}" + (Paths.Portable ? " (portable mode)." : AppPackage.Packaged ? ". Windows deletes this folder when you uninstall the Microsoft Store version, so export a backup first if you might come back." : "."),
             Kit.Row("Back up everything", "One .zip with your settings, themes, profiles, desktop sets, notes and tasks.", Kit.Btn("Export backup…", ExportBackup, Glyph.Export), false),
             Kit.Adv(Kit.Row("Open data folder", "Settings, themes, profiles, desktop sets, notes, logs and backups as plain JSON files.", Kit.Btn("Open", () => Process.Start("explorer.exe", $"\"{Paths.Root}\""), Glyph.Folder))),
             Kit.Row("Restore a backup", "Replaces current settings with a backup (your current files are saved first).", Kit.Btn("Restore…", RestoreBackup, Glyph.Import)),
             Kit.Row("Reset WinOrbit", "Back to first-run defaults. Notes, tasks and Windows settings are kept.", Kit.Btn("Reset…", Reset, Glyph.Refresh))));
+    }
+
+    /// <summary>The Store build asks Windows through its startup task, which can say no (switched off in Startup apps, or a policy).</summary>
+    private async void SetStartup(bool on)
+    {
+        try
+        {
+            var problem = await Startup.SetAsync(on);
+            G.RunAtStartup = Startup.Enabled;
+            Hub.Store.Save();
+            if (problem is not null) { Dialogs.Message("Start with Windows", problem); Rebuild(); }
+        }
+        catch (Exception ex) { Dialogs.Message("Couldn't change start-up", ex.Message); Rebuild(); }
     }
 
     private static async void CheckForUpdate()
@@ -238,11 +282,16 @@ public sealed class SettingsPage : PageBase
         }
         Version? latest;
         try { latest = await Updates.LatestAsync(Hub.Net); }
-        catch (Exception ex) { Dialogs.Message("Check for updates", "Couldn't reach GitHub.", ex.Message); return; }
+        catch (Exception ex) { Dialogs.Message("Check for updates", Updates.FromStore ? "Couldn't reach the Microsoft Store." : "Couldn't reach GitHub.", Updates.Describe(ex)); return; }
         var message = Updates.Message(latest, Updates.Current);
         if (latest is not null && Updates.IsNewer(latest, Updates.Current))
         {
-            if (Dialogs.Confirm("Update available", message, "Download", "Not now", Paths.Portable
+            if (Updates.FromStore)
+            {
+                if (Dialogs.Confirm("Update available", message, "Update", "Not now", "The Microsoft Store downloads and installs it; WinOrbit may close for a moment. Your settings are kept."))
+                    Updates.UpdateFromStore();
+            }
+            else if (Dialogs.Confirm("Update available", message, "Download", "Not now", Paths.Portable
                     ? "Your browser downloads the new portable zip. Close WinOrbit, then unzip it over this copy; your settings are kept."
                     : "Your browser downloads the new installer. Run it; your settings are kept."))
                 Island.IslandWindow.OpenUri(Updates.DownloadUrl(latest, Paths.Portable));
@@ -340,7 +389,7 @@ public sealed class SettingsPage : PageBase
         if (!Dialogs.Confirm("Reset WinOrbit?", "Settings, widget layout and island configuration return to defaults. Your themes, profiles, notes and tasks are kept. Windows settings are not touched.", "Reset")) return;
         var keepRain = Hub.Settings.Rainmeter;
         var fresh = new AppSettings { Rainmeter = keepRain };
-        Json.Write(Paths.Settings, fresh);
+        Json.Write(Paths.Settings, fresh, keepPrevious: true);   // the settings before the reset stay as settings.json.bak
         Hub.Store.Load();
         Hub.ApplyAll();
         Owner?.Reload();
@@ -354,6 +403,8 @@ public sealed class AboutPage : PageBase
     public override string Subtitle => "What WinOrbit is doing, what it stores and what it costs — measured live.";
     private TextBlock? _ram, _cpu, _threads, _rm, _uptime;
     private System.Windows.Threading.DispatcherTimer? _timer;
+    /// <summary>Low memory mode is in effect now (the setting itself applies from the next start).</summary>
+    private static bool LowMemoryRunning => RenderOptions.ProcessRenderMode == System.Windows.Interop.RenderMode.SoftwareOnly;
     private TimeSpan _lastCpu;
     private DateTime _lastAt;
 
@@ -394,9 +445,10 @@ public sealed class AboutPage : PageBase
             Kit.Row("Rainmeter (separate process)", "Rainmeter's own usage; it is not part of WinOrbit.", _rm),
             Kit.Row("Start-up", "Time from launch until the island and widgets were on screen.", Ui.Text($"{App.StartupTime.TotalMilliseconds:0} ms", "Text.Body", 14, FontWeights.SemiBold)),
             Kit.Row("Running for", null, _uptime),
-            Kit.Row("Rendering", RenderGuard.FellBack ? "The graphics driver did not present this window, so WinOrbit switched it to software rendering for this session. Restarting the PC or updating the GPU driver usually restores hardware rendering."
+            Kit.Row("Rendering", LowMemoryRunning ? "Low memory mode: every WinOrbit window is drawn on the CPU (Settings › General)."
+                    : RenderGuard.FellBack ? "The graphics driver did not present this window, so WinOrbit switched it to software rendering for this session. Restarting the PC or updating the GPU driver usually restores hardware rendering."
                     : Hub.Settings.General.ForceSoftwareRendering ? "Software rendering is forced in Settings." : "GPU-accelerated (DirectX).",
-                Kit.Chip(RenderGuard.FellBack || Hub.Settings.General.ForceSoftwareRendering ? "Software" : "Hardware", RenderGuard.FellBack ? "T.Warn" : "T.Good")),
+                Kit.Chip(LowMemoryRunning ? "Low memory" : RenderGuard.FellBack || Hub.Settings.General.ForceSoftwareRendering ? "Software" : "Hardware", RenderGuard.FellBack && !LowMemoryRunning ? "T.Warn" : "T.Good")),
             Kit.Row("Sensors", $"GPU: {(Hub.Monitor.GpuAvailable ? Hub.Monitor.GpuSource : "not available until a monitor is shown")}{(Hub.Monitor.GpuTempAvailable ? " (with temperature)" : "")}. CPU temperature is not shown: Windows has no reliable, admin-free source for it.", Kit.Btn("Trim memory", App.TrimMemory))));
 
         var stores = new[]
@@ -420,6 +472,7 @@ public sealed class AboutPage : PageBase
         Children.Add(Kit.Section("Network ledger", "There is no telemetry, analytics or crash reporting in WinOrbit. Opening a link sends you to your own browser.", net));
 
         var log = new TextBox { Text = Log.Tail(40), IsReadOnly = true, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 11.5, Height = 220, TextWrapping = TextWrapping.NoWrap, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalContentAlignment = VerticalAlignment.Top };
+        System.Windows.Automation.AutomationProperties.SetName(log, "Diagnostics log");
         Children.Add(Kit.Section("Diagnostics log", null, log,
             Kit.Buttons(Kit.Btn("Refresh", () => log.Text = Log.Tail(40), Glyph.Refresh), Kit.Btn("Open log folder", () => Process.Start("explorer.exe", $"\"{Paths.Logs}\""), Glyph.Folder),
                 CopyButton()).With(b => b.Margin = new Thickness(0, 12, 0, 8))));
@@ -477,10 +530,10 @@ public sealed class AboutPage : PageBase
         }.Where(x => x.On).Select(x => x.Name);
         var lines = new[]
         {
-            $"WinOrbit {typeof(App).Assembly.GetName().Version?.ToString(3)}{(Paths.Portable ? " (portable)" : "")}",
+            $"WinOrbit {typeof(App).Assembly.GetName().Version?.ToString(3)} ({AppPackage.Kind})",
             $"Windows {Environment.OSVersion.Version} · .NET {Environment.Version} · {Environment.ProcessorCount} logical CPUs",
             $"Displays: {string.Join("; ", m.Select(x => $"{x.Bounds.Width}x{x.Bounds.Height} @{x.Scale * 100:0}%{(x.Device == Monitors.Primary.Device ? " (primary)" : "")}"))}",
-            $"Rendering: {(RenderGuard.FellBack ? "software (driver fallback)" : Hub.Settings.General.ForceSoftwareRendering ? "software (forced)" : "hardware")} · GPU source: {Hub.Monitor.GpuSource}",
+            $"Rendering: {(LowMemoryRunning ? "software (low memory mode)" : RenderGuard.FellBack ? "software (driver fallback)" : Hub.Settings.General.ForceSoftwareRendering ? "software (forced)" : "hardware")} · GPU source: {Hub.Monitor.GpuSource}",
             $"Island: {(i.Enabled ? "on" : "off")} · edge {i.Edge} · {i.Shape} {i.Thickness} · size {i.Scale * 100:0}% · {i.Material} · monitor {i.Monitor} · auto-hide {(i.AutoHide ? "on" : "off")} · hide in fullscreen {(i.HideInFullscreen ? "on" : "off")} · reduced motion {(Motion.Intensity <= 0.01 ? "on" : "off")}",
             $"Live activities on: {string.Join(", ", on)}",
             $"Tabs: {string.Join(", ", i.Modules)}",
