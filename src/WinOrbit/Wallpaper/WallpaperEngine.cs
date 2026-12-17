@@ -612,16 +612,5 @@ public sealed class WallpaperEngine
         }
     }
     /// <summary>Set the desktop wallpaper through the documented shell API.</summary>
-    public static bool SetWallpaper(string path)
-    {
-        try
-        {
-            var dw = (IDesktopWallpaper)new DesktopWallpaperCom();
-            return dw.SetWallpaper(null, path) == 0;
-        }
-        catch
-        {
-            return Native.SystemParametersInfo(Native.SPI_SETDESKWALLPAPER, 0, path, Native.SPIF_UPDATEINIFILE | Native.SPIF_SENDCHANGE);
-        }
-    }
+    public static bool SetWallpaper(string path) => WallpaperControl.Set(path, null);
 }

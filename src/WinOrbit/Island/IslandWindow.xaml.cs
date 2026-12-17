@@ -314,6 +314,8 @@ public partial class IslandWindow : Window
         _closing = true;
         foreach (var t in new[] { _clock, _collapseTimer, _mediaTick, _hoverPoll, _peekTimer, _hoverIntent }) t.Stop();
         _monitorSub?.Dispose();
+        ReleaseWallpaperThumbs();
+        _wpUndoTimer?.Stop();
         Hub.Media.Changed -= OnMediaChanged;
         Hub.Media.TrackChanged -= OnTrackChanged;
         Hub.Timers.Changed -= OnTimerChanged;
@@ -1235,7 +1237,7 @@ public partial class IslandWindow : Window
     {
         ("media", Glyph.Music, "Media"), ("system", Glyph.Chip, "System"), ("controls", Glyph.Settings, "Control Centre"),
         ("focus", Glyph.Stopwatch, "Focus timer"), ("calendar", Glyph.Calendar, "Calendar"), ("weather", Glyph.Cloud, "Weather"), ("notes", Glyph.Note, "Notes"),
-        ("clipboard", Glyph.Copy, "Clipboard"), ("shelf", GlyphShelf, "File shelf"), ("agents", GlyphAgents, "Coding agents"), ("usage", GlyphUsage, "AI usage"), ("notifications", GlyphBell, "Notifications"), ("ai", GlyphAi, "AI chat")
+        ("clipboard", Glyph.Copy, "Clipboard"), ("shelf", GlyphShelf, "File shelf"), ("agents", GlyphAgents, "Coding agents"), ("usage", GlyphUsage, "AI usage"), ("notifications", GlyphBell, "Notifications"), ("ai", GlyphAi, "AI chat"), ("wallpaper", GlyphWallpaper, "Wallpaper")
     };
 
     private List<string> ActiveTabs()
@@ -1332,9 +1334,10 @@ public partial class IslandWindow : Window
         TabShelf.Visibility = id == "shelf" ? Visibility.Visible : Visibility.Collapsed;
         TabAgents.Visibility = id == "agents" ? Visibility.Visible : Visibility.Collapsed;
         TabUsage.Visibility = id == "usage" ? Visibility.Visible : Visibility.Collapsed;
+        TabWallpaper.Visibility = id == "wallpaper" ? Visibility.Visible : Visibility.Collapsed;
         TabNotifications.Visibility = id == "notifications" ? Visibility.Visible : Visibility.Collapsed;
         TabAi.Visibility = id == "ai" ? Visibility.Visible : Visibility.Collapsed;
-        var view = id switch { "media" => (FrameworkElement)TabMedia, "system" => TabSystem, "controls" => TabControls, "focus" => TabFocus, "calendar" => TabCalendar, "weather" => TabWeather, "clipboard" => TabClipboard, "shelf" => TabShelf, "agents" => TabAgents, "usage" => TabUsage, "notifications" => TabNotifications, "ai" => TabAi, _ => TabNotes };
+        var view = id switch { "media" => (FrameworkElement)TabMedia, "system" => TabSystem, "controls" => TabControls, "focus" => TabFocus, "calendar" => TabCalendar, "weather" => TabWeather, "clipboard" => TabClipboard, "shelf" => TabShelf, "agents" => TabAgents, "usage" => TabUsage, "notifications" => TabNotifications, "ai" => TabAi, "wallpaper" => TabWallpaper, _ => TabNotes };
         Motion.Enter(view, 8, 220);
         _mediaTick.Stop();
         UpdateMonitorSubscription();
@@ -1351,6 +1354,7 @@ public partial class IslandWindow : Window
             case "usage": RenderUsage(); break;
             case "notifications": Hub.Island.Notes.Refresh(); RenderNotifications(); break;
             case "ai": RenderChat(); break;
+            case "wallpaper": RenderWallpaper(); break;
             case "notes":
                 _loadingUi = true;
                 NotesBox.Text = Hub.Store.Data.Notes.TryGetValue(UserData.IslandNoteKey, out var n) ? n : "";
@@ -1367,6 +1371,7 @@ public partial class IslandWindow : Window
         if (need && _monitorSub is null) _monitorSub = Hub.Monitor.Subscribe(OnSample);
         else if (!need && _monitorSub is not null) { _monitorSub.Dispose(); _monitorSub = null; }
         UpdateUsageLife();
+        if (!WallpaperTabLive) ReleaseWallpaperThumbs();   // thumbnails live only while the tab shows
     }
 
 }

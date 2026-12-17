@@ -1020,4 +1020,11 @@ internal interface IDesktopWallpaper
     [PreserveSig] int GetBackgroundColor(out uint color);
     [PreserveSig] int SetPosition(int position);
     [PreserveSig] int GetPosition(out int position);
+    [PreserveSig] int SetSlideshow(IntPtr items);
+    [PreserveSig] int GetSlideshow(out IntPtr items);
+    [PreserveSig] int SetSlideshowOptions(uint options, uint tickMs);
+    [PreserveSig] int GetSlideshowOptions(out uint options, out uint tickMs);
+    [PreserveSig] int AdvanceSlideshow([MarshalAs(UnmanagedType.LPWStr)] string? monitorId, int direction);
+    [PreserveSig] int GetStatus(out uint state);
+    [PreserveSig] int Enable([MarshalAs(UnmanagedType.Bool)] bool enable);
 }

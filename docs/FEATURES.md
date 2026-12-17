@@ -283,6 +283,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Desktop sets: Minimal Pro, Late Night, Terminal, Mono Luxe, Soft Ambient, Music Desk
 - [ ] Full-screen live preview before applying a set; one coordinated 600 ms change
 - [ ] Time-of-day variants of a set
+- [x] Wallpaper tab on the island: folder thumbnails, previous/shuffle/next (or the Windows slideshow), one screen or all, undo (off by default)
 - [ ] Wallpaper per profile and per time of day (Windows' wallpaper API)
 - [ ] Dim the wallpaper only (darkened copy) in Focus and Night
 - [ ] Small built-in ambient sounds for Focus (rain, brown noise, café; CC0, under 5 MB)

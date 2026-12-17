@@ -183,6 +183,7 @@ public sealed class IslandPage : PageBase
         "agents" => "AI coding sessions and when one needs you (Coding agents, below).",
         "usage" => "Claude Code usage: the 5-hour window, 7 days, today (AI usage, below).",
         "notifications" => "Your Windows notifications (Notifications, below).",
+        "wallpaper" => "Change the desktop picture from a folder: previous, shuffle, next, undo. Off until you turn it on.",
         _ => "",
     };
 
@@ -258,8 +259,24 @@ public sealed class IslandPage : PageBase
             if (!on) row.Opacity = 0.62;
             tabs.Children.Add(row);
         }
+        var folder = new TextBlock { FontSize = 12, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 300 };
+        folder.SetResourceReference(TextBlock.ForegroundProperty, "T.Text2");
+        void FolderNote() => folder.Text = string.IsNullOrEmpty(S.WallpaperFolder) ? "Automatic" : System.IO.Path.GetFileName(S.WallpaperFolder.TrimEnd('\\', '/')) is { Length: > 0 } n ? n : S.WallpaperFolder;
+        FolderNote();
+        var wallpaperRow = Kit.Row("Wallpaper tab folder", "Where the Wallpaper tab finds pictures. Automatic uses the folder of your current wallpaper.",
+            Kit.Buttons(folder,
+                Kit.Btn("Choose…", () =>
+                {
+                    var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Choose a folder of wallpapers" };
+                    if (dlg.ShowDialog() != true) return;
+                    S.WallpaperFolder = dlg.FolderName;
+                    FolderNote();
+                    Save();
+                }, tooltip: "Choose the Wallpaper tab folder"),
+                Kit.Btn("Automatic", () => { S.WallpaperFolder = ""; FolderNote(); Save(); }, tooltip: "Let the Wallpaper tab pick the folder")));
+        System.Windows.Automation.AutomationProperties.SetName(folder, "Wallpaper tab folder");
         return Kit.Section("Island layout", "Keep only what you use, in the order you like, at the size you like. Tabs read left to right in this order (top to bottom on a side edge); ←/→ or the number keys switch between them.",
-            size, tabs,
+            size, tabs, wallpaperRow,
             Kit.Row("Reset", "Standard size, every tab back in its usual order.", Kit.Btn("Reset layout", () => { S.TabOrder.Clear(); Resize(460, 290); Rebuild(); }), false));
     }
 

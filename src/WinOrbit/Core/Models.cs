@@ -159,6 +159,10 @@ public sealed class IslandSettings
     public bool CodingAgents { get; set; }
     /// <summary>The Usage tab: how much Claude Code has used, read from its own files on this PC. Off by default.</summary>
     public bool AiUsage { get; set; }
+    /// <summary>The folder the Wallpaper tab shows pictures from; "" picks one automatically (the current wallpaper's folder, then Pictures\Wallpapers, then Pictures).</summary>
+    public string WallpaperFolder { get; set; } = "";
+    /// <summary>Which screen the Wallpaper tab changes: "all", or one screen's Windows monitor path.</summary>
+    public string WallpaperScreen { get; set; } = "all";
     /// <summary>Windows notifications pop up on the island and list in a Notifications tab. Off by default.</summary>
     public bool Notifications { get; set; }
     /// <summary>Show a notification's message on the island; off shows only the app and "New notification".</summary>

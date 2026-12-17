@@ -403,6 +403,7 @@
                         <!-- Coding agents (built in code; only when coding agents are on) -->
                         <Grid x:Name="TabAgents" Visibility="Collapsed"/>
                         <Grid x:Name="TabUsage" Visibility="Collapsed"/>
+                        <Grid x:Name="TabWallpaper" Visibility="Collapsed"/>
                         <Grid x:Name="TabNotifications" Visibility="Collapsed"/>
                         <Grid x:Name="TabAi" Visibility="Collapsed"/>
 
