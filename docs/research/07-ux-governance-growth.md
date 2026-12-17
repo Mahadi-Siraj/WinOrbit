@@ -373,7 +373,7 @@ Product-market fit signs: people complain when something breaks (they depend on 
 4. **Performance tasks:** start with a measured baseline.
 5. **Bug fixes:** start by reproducing the bug, then fix the cause.
 6. **Scope:** one problem per session, or a few closely related ones. Unrelated work gets a new session.
-7. **Interruptions:** commit (or at least write `docs/research/SESSION-NOTES.md`) at each milestone, so a usage limit or crash loses nothing. The Reel Reader session stopping at the weekly limit mid-task shows why.
+7. **Interruptions:** commit (or at least write `docs/research/SESSION-NOTES.md`) at each milestone, so a usage limit or crash loses nothing. The inspiration-research session stopping at the weekly limit mid-task shows why.
 
 **Going in circles (84.10–84.12).**
 
@@ -398,7 +398,7 @@ Product-market fit signs: people complain when something breaks (they depend on 
 
 **Plans and limits (85.01, 85.04–85.06, 85.10) [B: Claude Code docs; plan allowances UNVERIFIED].**
 
-* Claude Pro works for WinOrbit, but Opus-heavy, long sessions hit limits quickly. The Reel Reader session hit the **weekly** limit.
+* Claude Pro works for WinOrbit, but Opus-heavy, long sessions hit limits quickly. The inspiration-research session hit the **weekly** limit.
 * The docs confirm that subagents count against the same limits, with their own context windows ([costs](https://code.claude.com/docs/en/costs.md)).
 * Exact Opus allowances per plan aren't stated in the docs; see [claude.com/pricing](https://claude.com/pricing).
 * Max/Ultra give more usage, not a smarter model. Worth it only if limits block real work every week.
@@ -426,7 +426,7 @@ Product-market fit signs: people complain when something breaks (they depend on 
 
 **Honest observations, not judgements (86.01–86.10) [Challenge, from this project's history].**
 
-* **Content vs building (86.01):** collecting 350 reels and a 1,500-question list is research; building and testing is development. Both are needed, but the balance has tipped towards collecting lately.
+* **Content vs building (86.01):** collecting hundreds of inspiration clips and a 1,500-question list is research; building and testing is development. Both are needed, but the balance has tipped towards collecting lately.
 * **New tools vs mastering (86.02–86.05):** the Sonnet vs Opus debate, skill collections and agent teams are interesting, but the measured bottleneck is **verification on real hardware**. No model or tool solves that.
 * **Direction changes and finishing (86.06–86.08):** the 2.0 → 2.1 sprint added 9 features in one week, and the multi-monitor and laptop test is still open. Finish-before-start would help: one feature "done" (tested on 2+ machines) before the next.
 * **Visible vs invisible work (86.09):** visible features are more fun than signing, tests and accessibility. Schedule invisible work deliberately (§83).

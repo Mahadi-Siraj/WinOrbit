@@ -4,11 +4,11 @@ Answers to topics 12–19 of the master question list. Labels and sources are ex
 
 ---
 
-## 12. Researching the Instagram reels and posts
+## 12. Researching saved inspiration clips
 
-**State on 10 Dec 2026 [Measured].** A separate local ReelReader tool (kept outside this repo) downloaded and processed about 252 reels and posts from your DMs. About 10 image posts were left. Only a handful of `analysis.md` files and no `SUMMARY.md` were written before the session hit the weekly usage limit. So:
+**State on 10 Dec 2026 [Measured].** A separate local, read-only tool (kept outside this repo) processed most of the owner's saved inspiration clips. Only a handful of `analysis.md` files and no `SUMMARY.md` were written before the session hit the weekly usage limit. So:
 
-* **12.05:** you do **not** yet have access to all 350. ~252 were reached. The rest are missing, deleted, private, or were never shared into the DMs that were read.
+* **12.05:** not every saved clip is still reachable; some are deleted or private.
 * **12.06:** the earlier compiled summary (made in ChatGPT from your descriptions) is **not** built from the downloaded files. Treat it as a secondary summary.
 
 **How to analyse each reel (12.01–12.04, 12.07, 12.17).** Do not analyse every frame (**12.19**). Look at state changes.
@@ -54,7 +54,7 @@ An app is real if the creator links a download or a repo, or another person's vi
 
 * Keep downloads private and local; do not republish clips.
 * Quoting short observations in your own notes is fine.
-* Your ReelReader rules (read-only, you sign in yourself, move slowly) are the right ones. Automated downloading may still break Instagram's terms, so keep it small and personal.
+* Keep the tool read-only and slow, with you signing in yourself, and keep it small and personal.
 
 **A reusable research database (12.24).** One CSV or JSON row per reel, with the fields from step 3, plus:
 
@@ -62,7 +62,7 @@ An app is real if the creator links a download or a repo, or another person's vi
 * `why`;
 * `winorbit_status`: exists / partial / missing.
 
-ReelReader's per-reel folders plus a single `SUMMARY.md` and `index.csv` are enough.
+The local tool's per-reel folders plus a single `SUMMARY.md` and `index.csv` are enough.
 
 ## 13. Judging research quality
 
