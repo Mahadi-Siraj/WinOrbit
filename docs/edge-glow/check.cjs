@@ -21,20 +21,49 @@ async function check() {
       for (let i = 0; i < 9; i++) {
         await choices.nth(i).click();
         const data = await page.evaluate(() => {
-          const animations = document.getAnimations();
-          for (const a of animations) { a.pause(); a.currentTime = 320; }
+          cancelAnimationFrame(frame);
+          paint(.52);
           const edge = document.querySelector('.edge');
-          return [animations.length, Number(getComputedStyle(edge).opacity),
-            [...edge.children].every(el => getComputedStyle(el).backgroundImage.includes('gradient') && getComputedStyle(el).maskImage !== 'none'),
+          return [Number(getComputedStyle(edge).opacity),
+            [...edge.children].every(el => getComputedStyle(el).maskImage !== 'none'),
             document.documentElement.scrollWidth];
         });
-        assert.equal(data[0], 5);
-        assert.ok(data[1] > .54 && data[1] <= .551);
-        assert.ok(data[2]);
-        assert.equal(data[3], width);
+        assert.ok(data[0] > .79 && data[0] < .80);
+        assert.ok(data[1]);
+        assert.equal(data[2], width);
         assert.equal(await choices.nth(i).getAttribute('aria-pressed'), 'true');
         if (out && i === 0) await page.screenshot({ path: path.join(out, 'glow-' + width + '.png'), fullPage: true });
       }
+      for (const origin of [2, 0, 1, 3]) {
+        await page.selectOption('#origin', String(origin));
+        const values = await page.evaluate(origin => {
+          cancelAnimationFrame(frame);
+          const alpha = side => {
+            const canvas = edge.children[side % 4];
+            return canvas.getContext('2d').getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data[3];
+          };
+          paint(.14);
+          const start = [alpha(origin), alpha(origin + 1), alpha(origin + 2)];
+          paint(.57);
+          const travel = [alpha(origin + 1), alpha(origin + 2)];
+          paint(.84);
+          const meeting = alpha(origin + 2);
+          const depth = t => {
+            paint(t);
+            const m = new DOMMatrix(getComputedStyle(edge.children[origin]).transform);
+            return Math.min(m.a, m.d);
+          };
+          return [...start, ...travel, meeting, depth(.95), depth(1.19), depth(1.87)];
+        }, origin);
+        const [near, side, far, during, before, after, swell, recoil, rest] = values;
+        assert.ok(near > 100 && side === 0 && far === 0);
+        assert.ok(during > 100 && before === 0 && after > 170);
+        assert.ok(swell > .94 && recoil < .50 && rest > .59 && rest < .65);
+      }
+      await page.check('#slow');
+      await page.waitForFunction(() => Number(getComputedStyle(edge).opacity) > .7);
+      assert.ok(await page.evaluate(() => frame > 0));
+      await choices.nth(8).focus();
       await page.keyboard.press('ArrowRight');
       assert.equal(await page.innerText('#scene'), 'Charging');
       await page.click('#expand');
@@ -52,7 +81,7 @@ async function check() {
       await page.click('#replay');
       assert.equal(await page.innerText('#message'), 'Hello <b>Moon</b> 🌙');
       assert.equal(await page.locator('#message *').count(), 0);
-      assert.equal(await page.evaluate(() => document.querySelector('.edge').getAnimations({ subtree: true }).length), 0);
+      assert.equal(await page.evaluate(() => frame), 0);
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.waitForFunction(() => document.querySelector('#reduce').checked);
       await page.press('#intensity', 'End');

@@ -17,10 +17,10 @@ header small{font-size:13px;color:#bab8cd}
 h1{font-size:clamp(30px,4vw,54px);letter-spacing:-.055em;line-height:1.05;margin:0;font-weight:580}
 p{margin:10px 0 0;color:#b6b5c5}
 .head{margin:34px 0 28px}
-button,input{font:inherit;color:inherit}
+button,input,select{font:inherit;color:inherit}
 button{border-radius:12px;border:1px solid #ffffff21;min-height:43px;background:#ffffff06;padding:8px 15px;cursor:pointer}
 button:hover{background:#ffffff12}
-button:focus-visible,input:focus-visible{outline:2px solid #d0c6ff;outline-offset:3px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #d0c6ff;outline-offset:3px}
 #expand{display:flex;align-items:center;gap:10px;font-size:14px;white-space:nowrap}
 #expand svg{width:17px;fill:none;stroke:currentColor;stroke-width:1.6}
 .lab{display:grid;grid-template-columns:minmax(0,1fr) 328px;gap:clamp(24px,3.6vw,52px);align-items:start}
@@ -34,21 +34,23 @@ button:focus-visible,input:focus-visible{outline:2px solid #d0c6ff;outline-offse
 .clock time{display:block;font-size:clamp(60px,7vw,110px);line-height:1.1;font-weight:250;letter-spacing:-.065em;font-variant-numeric:tabular-nums}
 .clock small{font-size:11px;font-weight:550;letter-spacing:.26em}
 .edge{--depth:clamp(30px,4vw,62px);opacity:0;overflow:hidden}
-.edge b{display:block;position:absolute;background-repeat:repeat}
-.edge b:nth-child(odd){width:100%;height:var(--depth);left:0}
-.edge b:nth-child(even){height:100%;width:var(--depth);top:0}
-.edge b:nth-child(1){top:0;--in:180deg}
-.edge b:nth-child(2){right:0;--in:270deg}
-.edge b:nth-child(3){bottom:0;--in:0deg}
-.edge b:nth-child(4){left:0;--in:90deg}
-.edge b{mask-image:linear-gradient(var(--in),#000,#000000f0 3.5%,#000000a3 9%,#00000057 24%,#00000021 50%,#00000006 80%,transparent)}
+.edge canvas{display:block;position:absolute;transform-origin:var(--anchor)}
+.edge canvas:nth-child(odd){width:100%;height:var(--depth);left:0}
+.edge canvas:nth-child(even){height:100%;width:var(--depth);top:0}
+.edge canvas:nth-child(1){top:0;--anchor:top;--in:180deg}
+.edge canvas:nth-child(2){right:0;--anchor:right;--in:270deg}
+.edge canvas:nth-child(3){bottom:0;--anchor:bottom;--in:0deg}
+.edge canvas:nth-child(4){left:0;--anchor:left;--in:90deg}
+.edge canvas{mask-image:linear-gradient(var(--in),#000 4%,#000000c7 7%,#00000085 19%,#00000040 42%,#00000011 72%,transparent)}
 #controls{position:absolute;bottom:25px;left:50%;transform:translateX(-50%);white-space:nowrap;display:none;gap:6px}
 #controls button{background:#060711b5;backdrop-filter:blur(12px);padding:8px 11px}
 #controls button:hover{background:#33295a}
 #desktop.expanded{position:fixed;inset:0;z-index:3;height:100dvh;border-radius:0}
 #desktop.expanded #controls{display:flex}
 #desktop.expanded .clock{top:31%}
-aside{display:grid;gap:20px}
+aside{display:grid;gap:16px}
+select{border:1px solid #ffffff25;background:#1c1b29;border-radius:9px;padding:6px 14px}
+.modes{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px}
 h2{font-size:14px;font-weight:580;margin:0;letter-spacing:-.01em}
 #choices{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:12px}
 #choices button{padding:12px 2px 10px;font-size:12px;min-height:70px}
@@ -74,7 +76,7 @@ input[type=text]{min-width:0;width:100%;border:1px solid #ffffff26;background:#0
 </style>
 <main>
 <header><div class="brand"><svg class="mark" viewBox="0 0 40 40" fill="none" stroke="#d3c9ff" stroke-width="1.7"><circle cx="20" cy="20" r="13"/><ellipse cx="20" cy="20" rx="19" ry="6" transform="rotate(-32 20 20)"/><circle cx="34" cy="8" r="2.5" fill="#d3c9ff"/></svg>WinOrbit</div><small>Interactive preview</small></header>
-<div class="head row"><div><h1>Screen glow</h1><p>Pick a moment to see the light move. Your devices stay untouched.</p></div>
+<div class="head row"><div><h1>Screen glow</h1><p>Watch the light split, meet on the far edge and spring back.</p></div>
 <button id="expand"><svg viewBox="0 0 20 20"><path d="M2 7V2H7M13 2H18V7M2 13V18H7M13 18H18V13"/></svg>Fill window</button></div>
 <div class="lab">
 <div>
@@ -82,7 +84,7 @@ input[type=text]{min-width:0;width:100%;border:1px solid #ffffff26;background:#0
 <canvas id="wall" aria-hidden="true"></canvas>
 <div id="island" aria-live="polite"><span id="dot"></span><span id="message">Charging · 64%</span></div>
 <div class="clock"><time id="time">18:24</time><small id="date"></small></div>
-<div class="edge" aria-hidden="true"><b></b><b></b><b></b><b></b></div>
+<div class="edge" aria-hidden="true"><canvas></canvas><canvas></canvas><canvas></canvas><canvas></canvas></div>
 <div id="controls">
 <button id="prev" aria-label="Previous moment">←</button><button id="again">Replay</button>
 <button id="next" aria-label="Next moment">→</button><button id="exit">Exit · Esc</button>
@@ -92,9 +94,12 @@ input[type=text]{min-width:0;width:100%;border:1px solid #ffffff26;background:#0
 </div>
 <aside>
 <div><h2>Moments</h2><div id="choices"></div></div>
+<div class="row"><label for="origin">Start from</label>
+<select id="origin"><option value="2">Bottom</option><option value="0">Top</option><option value="3">Left</option><option value="1">Right</option></select></div>
 <div><div class="row"><label for="intensity">Intensity</label><output for="intensity" id="amount">55%</output></div>
 <input id="intensity" type="range" min="10" max="100" step="5" value="55">
-<label class="check"><input id="reduce" type="checkbox">Reduced motion</label></div>
+<div class="modes"><label class="check"><input id="slow" type="checkbox">Slow motion</label>
+<label class="check"><input id="reduce" type="checkbox">Reduced motion</label></div></div>
 <div class="greeting"><h2>Island greeting</h2>
 <div class="group"><input id="words" type="text" maxlength="48" placeholder="Welcome back" aria-label="Custom greeting" autocomplete="off"><button id="greet">Try it</button></div>
 <small>In the app, set separate messages for startup and wake. This demo saves nothing.</small>
@@ -123,30 +128,88 @@ function gradient(i,angle) {
 }
 const media=matchMedia("(prefers-reduced-motion: reduce)");
 $("reduce").checked=media.matches;
-let current=0, greeting=false, running=[];
-function cancel(){running.forEach(a=>a.cancel());running=[];edge.style.opacity=0}
+// One thin line of colour per side, stretched through a feathered mask. Distance is measured
+// along half the perimeter, just as in GlowPath. Opposing fronts share one clock.
+const seconds=2.1, arrival=.84;
+const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+function spring(x,v,target,omega,zeta,t){
+ const d=x-target,w=omega*Math.sqrt(1-zeta*zeta);
+ return target+Math.exp(-omega*zeta*t)*(d*Math.cos(w*t)+(v+zeta*omega*d)*Math.sin(w*t)/w);
+}
+function wave(t){
+ const u=Math.min(1,t/arrival), impact=Math.max(0,t-arrival);
+ const front=impact?spring(1,1/arrival,1,13,.24,impact):u*u*(2-u);
+ const depth=spring(.1,2.8,.62,16,.35,t)+(impact?5.6*(front-1):0);
+ return {front,depth:Math.min(1,depth),opacity:smooth(t/.1)*smooth((seconds-t)/.93),crest:1-smooth(impact/.52)};
+}
+function palette(index){
+ const c=document.createElement("canvas"); c.width=1024;c.height=1;
+ const ctx=c.getContext("2d"),g=ctx.createLinearGradient(0,0,1024,0);
+ const [,h,s]=moments[index];
+ for(const [x,d,l] of stops)g.addColorStop(x,"hsl("+(h+s*d)+" 96% "+100*l+"%)");
+ ctx.fillStyle=g;ctx.fillRect(0,0,1024,1);
+ return ctx.getImageData(0,0,1024,1).data;
+}
+const palettes=moments.map((_,i)=>palette(i));
+function strips(){
+ const w=desktop.clientWidth,h=desktop.clientHeight,x=w/(w+h),starts=[0,x,1,1+x];
+ const origin=Number($("origin").value),zero=starts[origin]+(origin%2?1-x:x)/2;
+ return [...edge.children].map((bar,j)=>{
+  const vertical=j%2,len=vertical?h:w;
+  bar.width=vertical?1:w;bar.height=vertical?h:1;
+  const ctx=bar.getContext("2d"),pixels=ctx.createImageData(bar.width,bar.height);
+  const positions=Float32Array.from({length:len},(_,i)=>starts[j]-zero+(j>=2?len-i-.5:i+.5)/(w+h));
+  return {bar,vertical,ctx,pixels,positions};
+ });
+}
+let current=0, greeting=false, running=[], frame=0, paint;
+function cancel(){
+ cancelAnimationFrame(frame);frame=0;paint=null;
+ running.forEach(a=>a.cancel());running=[];edge.style.opacity=0;
+}
 function showDesktop(){
  if(desktop.getBoundingClientRect().bottom < 160)desktop.scrollIntoView({block:"start"});
 }
 function play(i) {
- cancel(); greeting=false; current=i; showDesktop();
- const [name,h,s,text,note]=moments[i];
+ cancel();greeting=false;current=i;showDesktop();
+ const [name,h,,text,note]=moments[i];
  $("scene").textContent=name;$("message").textContent=text;$("detail").textContent=note;
  desktop.style.setProperty("--signal","hsl("+h+" 95% 70%)");
  [...$("choices").children].forEach((el,j)=>el.setAttribute("aria-pressed",i===j));
- const still=$("reduce").checked, duration=still?1150:1550, k=$("intensity").value/100;
- [...edge.children].forEach((bar,j)=>{
-  bar.style.backgroundImage=gradient(i,[90,180,270,0][j]);
-  bar.style.backgroundSize="100% 100%";
-  if(still) return;
-  const shift=([3,4,8].includes(i)?-34:47)*(j>=2?-1:1);
-  const prop=j%2?"backgroundPositionY":"backgroundPositionX";
-  const span=j%2?desktop.clientHeight:desktop.clientWidth;
-  running.push(bar.animate({[prop]:["0px",(span*shift/100)+"px"]},{duration,easing:"cubic-bezier(.39,.58,.57,1)"}));
- });
- running.push(edge.animate(still?[{opacity:k*.65},{opacity:k*.65}]:[
-  {opacity:0,offset:0,easing:"cubic-bezier(.18,.6,.4,1)"},{opacity:k,offset:.21,easing:"cubic-bezier(.35,0,.65,1)"},
-  {opacity:k*.85,offset:.43,easing:"cubic-bezier(.26,0,.4,1)"},{opacity:0,offset:1}],{duration}));
+ const still=$("reduce").checked,k=$("intensity").value/100;
+ const bands=strips(),colours=palettes[i],travel=[3,4,8].includes(i)?-.42:.58;
+ paint=t=>{
+  const {front,depth,opacity,crest}=wave(t),shift=still?0:travel*(1-(1-t/seconds)**2);
+  edge.style.opacity=still?k*.65:opacity*k*(2-k);
+  for(const {bar,vertical,ctx,pixels,positions} of bands){
+   bar.style.transform=(vertical?"scaleX(":"scaleY(")+(still?1:depth)+")";
+   const p=pixels.data;
+   for(let j=0;j<positions.length;j++){
+    const along=positions[j],delta=Math.abs((along+3)%2-1)-front;
+    const light=still?1:smooth((.09-delta)/.1);
+    const core=still?0:smooth(1-Math.abs(delta)/.12)*crest;
+    const spark=.57*core*light,base=still?1:light*(.76+.24*core)*(1-spark);
+    const alpha=spark+base,idx=4*(Math.floor((along-shift)*1024)&1023);
+    p[4*j+3]=255*alpha;
+    if(alpha)for(let c=0;c<3;c++)p[4*j+c]=(255*spark+colours[idx+c]*base)/alpha;
+   }
+   ctx.putImageData(pixels,0,0);
+  }
+ };
+ if(still){
+  paint(0);
+  const fade=edge.animate([{opacity:k*.65},{opacity:k*.65}],{duration:1150});
+  edge.style.opacity=0;running.push(fade);return;
+ }
+ const rate=$("slow").checked ? .35 : 1;
+ let start;
+ function tick(now){
+  start??=now;
+  const t=(now-start)*rate/1000;
+  if(t>=seconds){edge.style.opacity=0;frame=0;return}
+  paint(t);frame=requestAnimationFrame(tick);
+ }
+ frame=requestAnimationFrame(tick);
 }
 moments.forEach(([name,h],i)=>{
  const b=document.createElement("button");
@@ -155,9 +218,11 @@ moments.forEach(([name,h],i)=>{
 });
 $("intensity").oninput=()=>{$("amount").value=$("intensity").value+"%";play(current)};
 function replay(){if(greeting)greet();else play(current)}
-$("reduce").onchange=()=>play(current);
+$("slow").disabled=media.matches;
+$("origin").onchange=$("slow").onchange=()=>play(current);
+$("reduce").onchange=()=>{$("slow").disabled=$("reduce").checked;play(current)};
 $("replay").onclick=replay;
-media.onchange=e=>{$("reduce").checked=e.matches;replay()};
+media.onchange=e=>{$("reduce").checked=$("slow").disabled=e.matches;replay()};
 function greet(){
  cancel();greeting=true;showDesktop();
  if(!$("reduce").checked)running.push($("island").animate(
@@ -185,7 +250,7 @@ $("again").onclick=replay;
 $("exit").onclick=()=>expand(false);
 $("expand").onclick=()=>expand(true);
 document.addEventListener("keydown",e=>{
- if(e.ctrlKey||e.altKey||e.metaKey||e.target.matches("input"))return;
+ if(e.ctrlKey||e.altKey||e.metaKey||e.target.matches("input,select"))return;
  if(e.key==="r"&&desktop.classList.contains("expanded"))replay();
  if(e.key==="Escape"&&desktop.classList.contains("expanded"))expand(false);
  if(["ArrowLeft","ArrowRight"].includes(e.key)){
