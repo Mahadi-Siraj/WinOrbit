@@ -1,5 +1,7 @@
 # WinOrbit First Light · engineering handoff
 
+The next round of work is covered in [Screen glow and island greetings](EDGE-GLOW-HANDOFF.md), including the newer Windows test results.
+
 ## Start here
 
 [First Light](https://github.com/Mahadi-Siraj/WinOrbit/tree/feat/first-light) is a review branch based directly on the unreleased 2.1 work in [liquid-glass](https://github.com/Mahadi-Siraj/WinOrbit/tree/liquid-glass) at `67bf689`. The work concentrates on a person's first few minutes with WinOrbit. They can compare desktop layouts without replacing their widgets, see an island card without playing audio, and keep their personal data under control.
