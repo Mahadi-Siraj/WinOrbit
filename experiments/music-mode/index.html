@@ -755,7 +755,7 @@
           <div class="line" aria-live="polite" id="now"></div>
           <div class="line" id="after"></div>
         </div>
-        <div id="transcript" hidden tabindex="0"></div>
+        <div id="transcript" role="region" aria-label="Full transcript" hidden tabindex="0"></div>
         <div class="orbit" aria-hidden="true">
           <div class="plain" id="plain"></div>
           <svg viewBox="0 0 580 64" id="dots" hidden></svg>
@@ -1039,25 +1039,36 @@
       frame = 0,
       part = 0,
       idx = 0;
-    $("motion").checked = matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
+    const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
+    $("motion").checked = motionPreference.matches;
+    motionPreference.addEventListener("change", (event) => {
+      $("motion").checked = event.matches;
+      render();
+    });
     function stamp(t) {
       return "0:" + String(Math.floor(t)).padStart(2, "0");
     }
+    let paintedBars = -1;
     function drawWave(t) {
+      const bars = Math.ceil((t * wave.length) / 48);
+      if (bars === paintedBars) return;
+      paintedBars = bars;
       const c = $("wave").getContext("2d");
       c.clearRect(0, 0, 2000, 74);
       wave.forEach((a, i) => {
-        c.fillStyle = (i * 48) / wave.length < t ? "#ffc7a4" : "#857481";
+        c.fillStyle = i < bars ? "#ffc7a4" : "#857481";
         c.fillRect(8 * i, 35 - a, 4, a * 2 + 4);
       });
     }
     function render(t = Math.min(48, song.currentTime)) {
       if (!Number.isFinite(t)) return;
-      seek.value = t;
-      $("clock").textContent = stamp(t);
-      seek.setAttribute("aria-valuetext", stamp(t));
+      const step = Math.round(t * 20) / 20;
+      if (seek.valueAsNumber !== step) seek.value = step;
+      const label = stamp(t);
+      if (seek.getAttribute("aria-valuetext") !== label) {
+        $("clock").textContent = label;
+        seek.setAttribute("aria-valuetext", label);
+      }
       drawWave(t);
       idx = cues.findLastIndex((x) => x <= t);
       part = Math.min(3, Math.floor(t / 12));
@@ -1065,7 +1076,8 @@
         sync = $("timing").checked,
         still = $("motion").checked;
       const key = [sync ? idx : -1, lang, sync, stars, still].join();
-      chapters.forEach((b, i) => b.setAttribute("aria-current", part === i));
+      if (chapters[part].getAttribute("aria-current") !== "true")
+        chapters.forEach((b, i) => b.setAttribute("aria-current", part === i));
       if (key === last) return;
       last = key;
       const text = phrases[lang],
@@ -1085,7 +1097,8 @@
       group.dir = lang === "ar" ? "rtl" : "ltr";
       if (sync) {
         $("before").textContent = rest ? "" : text[ids[idx - 1]] || "";
-        $("now").textContent = text[ids[idx]];
+        const phrase = text[ids[idx]];
+        if ($("now").textContent !== phrase) $("now").textContent = phrase;
         $("after").textContent = rest ? "" : text[ids[idx + 1]] || "";
       } else {
         const full = ids.map((i) => text[i]).join("\n");
@@ -1222,12 +1235,15 @@
       $("settings").hidden = !on;
       $("options").setAttribute("aria-expanded", on);
     }
+    document.querySelector(".opts").addEventListener("focusout", (e) => {
+      if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) menu(false);
+    });
     $("options").onclick = () => menu($("settings").hidden);
     document.addEventListener("click", (e) => {
       if (!e.target.closest(".opts")) menu(false);
     });
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !$("settings").hidden) {
         menu(false);
         $("options").focus();
         return;
@@ -1239,6 +1255,7 @@
         e.target.matches("input,select")
       )
         return;
+      if (e.repeat && (e.key === " " || e.key.toLowerCase() === "c")) return;
       if (e.key.toLowerCase() === "c") switchMode(!stars);
       if (e.key === " " && !e.target.matches("button,#transcript")) {
         e.preventDefault();

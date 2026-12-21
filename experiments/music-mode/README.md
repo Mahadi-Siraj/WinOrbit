@@ -11,6 +11,8 @@ Open `index.html` beside `song.mp3` in a modern browser. Both files work offline
 
 ## Development
 
+To share one offline file, run `node standalone.cjs ../Afterlight.html`. Choose a new filename for each export. The script uses only Node built-ins and refuses to overwrite an existing file.
+
 Run `node check.cjs` in this folder with Playwright and its Chromium installed. Set `CHROMIUM_PATH` to use a local Chromium. The check embeds the audio in memory, monitors network requests and tests six viewport sizes. It does not exercise Windows media sessions.
 
 The cover uses seeded Canvas drawing. The audio is already bundled. To regenerate it, run `python compose.py` with NumPy and SciPy, then `ffmpeg -i song.wav -b:a 128k song.mp3`. The waveform samples in the HTML are a static amplitude summary of the included arrangement. Keep generated WAV files out of commits.

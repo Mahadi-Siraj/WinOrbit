@@ -11,19 +11,40 @@ const { chromium } = require("playwright"),
     p.on("request", (r) => {
       if (r.url().startsWith("http")) errors.push(r.url());
     });
-    const fs = require("node:fs");
-    const html = fs
-      .readFileSync("index.html", "utf8")
-      .replace(
-        'src="song.mp3"',
-        'src="data:audio/mpeg;base64,' +
-          fs.readFileSync("song.mp3").toString("base64") +
-          '"',
-      );
+    const html = require("./standalone.cjs")();
     await p.setContent(html);
     await p.waitForFunction(
       () => document.querySelector("audio").readyState > 1,
     );
+    await p.focus("#options");
+    await p.keyboard.press("Enter");
+    await p.keyboard.press("Tab");
+    assert(await p.locator("#motion").evaluate((el) => el === document.activeElement));
+    await p.keyboard.press("Escape");
+    assert(await p.isHidden("#settings"));
+    await p.focus("#locale");
+    await p.keyboard.press("Escape");
+    assert(await p.locator("#locale").evaluate((el) => el === document.activeElement));
+    await p.emulateMedia({ reducedMotion: "reduce" });
+    await p.waitForFunction(() => $("motion").checked);
+    await p.emulateMedia({ reducedMotion: "no-preference" });
+    await p.waitForFunction(() => !$("motion").checked);
+    // One hundred frames within the same bar and cue should leave the UI alone.
+    assert.equal(await p.evaluate(() => {
+      render(1);
+      const observer = new MutationObserver(() => {});
+      observer.observe(document.body, { attributes: true, childList: true, subtree: true });
+      const ctx = $("wave").getContext("2d");
+      let paints = 0;
+      const clear = ctx.clearRect;
+      ctx.clearRect = function (...args) { paints++; clear.apply(this, args); };
+      for (let i = 0; i < 100; i++) render(1 + i / 10000);
+      const changes = observer.takeRecords().length;
+      observer.disconnect();
+      ctx.clearRect = clear;
+      render(0);
+      return changes + paints;
+    }), 0);
     await p.click("#stars");
     await p.click('button[data-t="12"]');
 
@@ -51,6 +72,12 @@ const { chromium } = require("playwright"),
     await p.uncheck("#timing");
     assert(await p.isVisible("#transcript"));
     assert(!(await p.isVisible("#dots")));
+    await p.click('button[data-t="36"]');
+    assert.equal(await p.getAttribute('button[data-t="36"]', "aria-current"), "true");
+    await p.selectOption("#locale", "ar");
+    assert.equal(await p.getAttribute("#transcript", "dir"), "rtl");
+    await p.selectOption("#locale", "en");
+    await p.click("#options");
     await p.check("#timing");
     await p.click("#options");
     await p.click("#loop");
