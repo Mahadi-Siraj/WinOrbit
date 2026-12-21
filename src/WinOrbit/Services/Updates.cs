@@ -129,7 +129,7 @@ public static class Updates
     {
         P.UpdateAsked = true;
         P.UpdateCheck = on;
-        if (on) P.NetworkAllowed = true;
+        if (on && !P.NetworkAllowed) { P.NetworkAllowed = true; Hub.Lyrics.RefreshAccess(); }
         Hub.Store.Save();
         Apply();
     }

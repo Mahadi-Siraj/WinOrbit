@@ -22,11 +22,13 @@ public sealed class NetworkGate
 
     public NetworkGate(Func<PrivacySettings> privacy) => _privacy = privacy;
 
+    internal NetworkGate(Func<PrivacySettings> privacy, HttpClient client) : this(privacy) => _client = client;
+
     public bool Allowed => _privacy().NetworkAllowed;
     public IReadOnlyList<Entry> Ledger { get { lock (_ledger) return _ledger.ToArray(); } }
     public int RequestCount { get { lock (_ledger) return _ledger.Count; } }
 
-    public async Task<string> GetStringAsync(string url, string purpose)
+    public async Task<string> GetStringAsync(string url, string purpose, CancellationToken token = default)
     {
         var uri = new Uri(url);
         if (!Allowed)
@@ -38,7 +40,7 @@ public sealed class NetworkGate
         _client ??= new HttpClient(new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(12) };
         try
         {
-            var text = await _client.GetStringAsync(uri);
+            var text = await _client.GetStringAsync(uri, token);
             Record(uri.Host, purpose, "OK");
             return text;
         }
@@ -70,7 +72,38 @@ public sealed class LyricsService
 {
     private readonly NetworkGate _net;
     private readonly Func<PrivacySettings> _privacy;
-    private readonly Dictionary<string, List<LyricLine>?> _cache = new();
+    internal readonly record struct Recording(string Title, string Artist, string Album, long Seconds)
+    {
+        public static Recording From(string title, string artist, string album, TimeSpan duration) =>
+            new(title.Trim(), artist.Trim(), album?.Trim() ?? "", (long)Math.Round(duration.TotalSeconds));
+    }
+
+    private readonly Dictionary<Recording, List<LyricLine>?> _cache = new();
+    private Recording? _current;
+    private CancellationTokenSource? _source;
+    private Task<List<LyricLine>?>? _pending;
+    internal event Action? AccessChanged;
+
+    // All islands share the same player and run on the UI dispatcher.
+    internal void StopLookup()
+    {
+        var old = _source;
+        _current = null;
+        _source = null;
+        _pending = null;
+        old?.Cancel();
+        old?.Dispose();
+    }
+
+    internal void RefreshAccess()
+    {
+        if (!Enabled)
+        {
+            StopLookup();
+            _cache.Clear();
+        }
+        AccessChanged?.Invoke();
+    }
 
     public LyricsService(NetworkGate net, Func<PrivacySettings> privacy) { _net = net; _privacy = privacy; }
 
@@ -82,13 +115,27 @@ public sealed class LyricsService
     /// "ArtistVEVO". The name is cleaned first (<see cref="Queries"/>); at most three requests are made per track:
     /// one exact lookup and up to two searches.
     /// </remarks>
-    public async Task<List<LyricLine>?> GetAsync(string title, string artist, string album, TimeSpan duration)
+    public Task<List<LyricLine>?> GetAsync(string title, string artist, string album, TimeSpan duration)
     {
-        if (!Enabled || string.IsNullOrWhiteSpace(title)) return null;
+        var key = Recording.From(title, artist, album, duration);
+        if (!Enabled || key.Title.Length == 0)
+        {
+            StopLookup();
+            return Task.FromResult<List<LyricLine>?>(null);
+        }
+        if (_current == key && _pending is { IsCompleted: false }) return _pending;
+        StopLookup();
+        if (_cache.TryGetValue(key, out var cached)) return Task.FromResult(cached);
+        _current = key;
+        _source = new CancellationTokenSource();
+        return _pending = LookupAsync(key, _source.Token);
+    }
+
+    private async Task<List<LyricLine>?> LookupAsync(Recording key, CancellationToken token)
+    {
+        var (title, artist, album, seconds) = key;
         var queries = Queries(title, artist);
         if (queries.Count == 0) return null;
-        var key = $"{title}|{artist}|{(int)duration.TotalSeconds}".ToLowerInvariant();
-        if (_cache.TryGetValue(key, out var cached)) return cached;
         List<LyricLine>? result = null;
         try
         {
@@ -96,29 +143,32 @@ public sealed class LyricsService
             var q = $"track_name={Uri.EscapeDataString(t0)}&artist_name={Uri.EscapeDataString(a0)}";
             // The album only helps when the name came through untouched (a music app, not a video page).
             if (!string.IsNullOrWhiteSpace(album) && t0 == title.Trim()) q += "&album_name=" + Uri.EscapeDataString(album);
-            if (duration > TimeSpan.Zero) q += "&duration=" + (int)Math.Round(duration.TotalSeconds);
+            if (seconds > 0) q += "&duration=" + seconds;
             try
             {
-                using var doc = JsonDocument.Parse(await _net.GetStringAsync("https://lrclib.net/api/get?" + q, "Lyrics: look up track"));
+                using var doc = JsonDocument.Parse(await _net.GetStringAsync("https://lrclib.net/api/get?" + q, "Lyrics: look up track", token));
                 result = FromRecord(doc.RootElement);
             }
             catch (HttpRequestException) { }      // 404: no exact match — try a search below
             foreach (var (t, a) in queries.Take(2))
             {
+                if (!Enabled || token.IsCancellationRequested) return null;
                 if (result is not null) break;
                 var s = $"track_name={Uri.EscapeDataString(t)}&artist_name={Uri.EscapeDataString(a)}";
-                using var doc = JsonDocument.Parse(await _net.GetStringAsync("https://lrclib.net/api/search?" + s, "Lyrics: search track"));
+                using var doc = JsonDocument.Parse(await _net.GetStringAsync("https://lrclib.net/api/search?" + s, "Lyrics: search track", token));
                 var found = new List<(double Duration, List<LyricLine> Lines)>();
                 foreach (var r in doc.RootElement.EnumerateArray())
                 {
                     var d = r.TryGetProperty("duration", out var dv) && dv.ValueKind == JsonValueKind.Number ? dv.GetDouble() : 0;
                     if (FromRecord(r) is { } lines) found.Add((d, lines));
                 }
-                var pick = Pick(found.Select(f => f.Duration).ToList(), duration.TotalSeconds);
+                var pick = Pick(found.Select(f => f.Duration).ToList(), seconds);
                 if (pick >= 0) result = found[pick].Lines;
             }
         }
-        catch (Exception ex) { Log.Warn("Lyrics lookup failed: " + ex.GetType().Name); }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return null; }
+        catch (Exception ex) { Log.Warn("Lyrics lookup failed: " + ex.GetType().Name); return null; }
+        if (!Enabled || token.IsCancellationRequested) return null;
         _cache[key] = result;
         if (_cache.Count > 200) _cache.Remove(_cache.Keys.First());
         return result;
@@ -237,7 +287,8 @@ public sealed class LyricsService
                 var tag = line[(i + 1)..close];
                 var colon = tag.IndexOf(':');
                 if (colon > 0 && int.TryParse(tag[..colon], NumberStyles.Integer, CultureInfo.InvariantCulture, out var min)
-                    && double.TryParse(tag[(colon + 1)..], NumberStyles.Float, CultureInfo.InvariantCulture, out var sec))
+                    && double.TryParse(tag[(colon + 1)..], NumberStyles.Float, CultureInfo.InvariantCulture, out var sec)
+                    && min >= 0 && sec is >= 0 and < 60 && min < int.MaxValue / 60000)
                     stamps.Add(TimeSpan.FromMinutes(min) + TimeSpan.FromSeconds(sec));
                 i = close + 1;
             }

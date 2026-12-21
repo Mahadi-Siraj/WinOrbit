@@ -26,7 +26,9 @@ public partial class IslandWindow
     private readonly double[] _levels = { 0.3, 0.3, 0.3 };
     private readonly Random _rng = new();
     private List<LyricLine>? _lyrics;
-    private string _lyricKey = "", _artKey = "";
+    private string _artKey = "";
+    private LyricsService.Recording? _lyricKey;
+    private int _lyricRevision;
     private int _lyricIndex = -1;
     private bool _privShown;
 
@@ -43,6 +45,7 @@ public partial class IslandWindow
         Hub.Privacy.Changed += UpdatePrivacyDot;
         Hub.Clipboard.Changed += OnClipboardChanged;
         Hub.Media.Changed += OnMediaForLive;
+        Hub.Lyrics.AccessChanged += RefreshLyrics;
         Shelf.Changed += OnShelfChanged;
         Hub.Power.PowerSourceChanged += OnPowerSource;
         Hub.Power.BatteryChanged += OnBattery;
@@ -84,6 +87,8 @@ public partial class IslandWindow
         Hub.Privacy.Changed -= UpdatePrivacyDot;
         Hub.Clipboard.Changed -= OnClipboardChanged;
         Hub.Media.Changed -= OnMediaForLive;
+        Hub.Lyrics.AccessChanged -= RefreshLyrics;
+        ++_lyricRevision;
         Shelf.Changed -= OnShelfChanged;
         Hub.Power.PowerSourceChanged -= OnPowerSource;
         Hub.Power.BatteryChanged -= OnBattery;
@@ -539,21 +544,28 @@ public partial class IslandWindow
         TintFromArt();
         UpdateArtWash();
         UpdateEqualizerDrive();
+        RefreshLyrics();
+    }
+
+    // ------------------------------------------------------------------ synced lyrics
+    private void RefreshLyrics()
+    {
         _ = LoadLyricsAsync();
         UpdateLyric();
     }
 
-    // ------------------------------------------------------------------ synced lyrics
     private async Task LoadLyricsAsync()
     {
         var m = Hub.Media;
-        var key = m.Title + "|" + m.Artist;
+        LyricsService.Recording? key = Hub.Lyrics.Enabled && m.HasTrack
+            ? LyricsService.Recording.From(m.Title, m.Artist, m.Album, m.Duration) : null;
         if (key == _lyricKey) return;
+        var revision = ++_lyricRevision;
         _lyricKey = key;
         _lyrics = null; _lyricIndex = -1;
-        if (!Hub.Lyrics.Enabled || !m.HasTrack) { UpdateLyric(); return; }
+        if (key is null) { Hub.Lyrics.StopLookup(); return; }
         var lines = await Hub.Lyrics.GetAsync(m.Title, m.Artist, m.Album, m.Duration);
-        if (key != _lyricKey) return;
+        if (revision != _lyricRevision || _closing || !Hub.Lyrics.Enabled) return;
         _lyrics = lines;
         UpdateLyric();
     }
@@ -564,7 +576,7 @@ public partial class IslandWindow
         _lyricTimer?.Stop();
         var m = Hub.Media;
         string? line = null;
-        if (_lyrics is { Count: > 0 } lines && m.HasTrack)
+        if (Hub.Lyrics.Enabled && _lyrics is { Count: > 0 } lines && m.HasTrack)
         {
             var pos = m.Position;
             var i = LyricsService.IndexAt(lines, pos);
@@ -595,7 +607,7 @@ public partial class IslandWindow
     private string CapsuleTitle()
     {
         var m = Hub.Media;
-        if (S.LyricsInCapsule && m.IsPlaying && _lyrics is { Count: > 0 } lines && _lyricIndex >= 0 && _lyricIndex < lines.Count && !string.IsNullOrWhiteSpace(lines[_lyricIndex].Text))
+        if (Hub.Lyrics.Enabled && S.LyricsInCapsule && m.IsPlaying && _lyrics is { Count: > 0 } lines && _lyricIndex >= 0 && _lyricIndex < lines.Count && !string.IsNullOrWhiteSpace(lines[_lyricIndex].Text))
             return lines[_lyricIndex].Text;
         return m.DisplayTitle;
     }

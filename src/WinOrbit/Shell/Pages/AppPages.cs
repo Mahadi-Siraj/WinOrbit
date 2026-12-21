@@ -207,11 +207,11 @@ public sealed class SettingsPage : PageBase
         }))));
         weatherBody.Children.Add(Kit.Row("Temperature unit", null, Kit.Segmented(new[] { "°C", "°F" }, P.WeatherFahrenheit ? 1 : 0, i => { P.WeatherFahrenheit = i == 1; Hub.Store.Save(); Hub.Weather.Invalidate(); Hub.Widgets.Apply(); })));
         weatherBody.Children.Add(Kit.ToggleRow("Synced lyrics", "Shows the line being sung in the island. Uses LRCLIB (free, open, no account). Sends only the song's title, artist, album and length when a new song starts; results stay in memory.",
-            P.LyricsEnabled, v => { P.LyricsEnabled = v; Hub.Store.Save(); }, true, Glyph.Music));
+            P.LyricsEnabled, v => { P.LyricsEnabled = v; Hub.Lyrics.RefreshAccess(); Hub.Store.Save(); }, true, Glyph.Music));
         Children.Add(Kit.Section("Privacy & network", "WinOrbit has no telemetry, analytics, crash uploads or accounts, and checks for updates only if you turn that on. This switch is the only way it can ever reach the internet.",
             Kit.ToggleRow("Allow optional internet features", "Off by default. While off, WinOrbit cannot open any network connection.", P.NetworkAllowed, v =>
             {
-                P.NetworkAllowed = v; Hub.Store.Save(); Hub.Weather.Invalidate(); Hub.Widgets.Apply(); Updates.Apply();
+                P.NetworkAllowed = v; Hub.Lyrics.RefreshAccess(); Hub.Store.Save(); Hub.Weather.Invalidate(); Hub.Widgets.Apply(); Updates.Apply();
                 weatherBody.IsEnabled = v; weatherBody.Opacity = v ? 1 : 0.5;
             }, false, Glyph.Globe),
             weatherBody,
@@ -326,6 +326,7 @@ public sealed class SettingsPage : PageBase
         }
         Hub.Store.Load();
         Hub.Clipboard.Reload();
+        Hub.Lyrics.RefreshAccess();
         Hub.ApplyAll();
         Owner?.Reload();
     }

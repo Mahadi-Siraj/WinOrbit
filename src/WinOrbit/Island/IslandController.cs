@@ -146,6 +146,7 @@ public sealed class IslandController
             _windows.Add(w);
             w.Show();
         }
+        if (_windows.Count == 0) Hub.Lyrics.StopLookup();
         foreach (var w in _windows) w.ApplySettings();
     }
 
