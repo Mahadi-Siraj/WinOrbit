@@ -24,4 +24,9 @@
     <None Update="Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- Keep test logs, legacy migration and any default storage out of the real user profile. -->
+  <Target Name="UseLocalTestData" AfterTargets="Build">
+    <WriteLinesToFile File="$(TargetDir)portable.flag" Lines="Test data only" Overwrite="true" />
+  </Target>
+
 </Project>

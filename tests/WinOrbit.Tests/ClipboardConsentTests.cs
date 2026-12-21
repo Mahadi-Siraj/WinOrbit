@@ -5,6 +5,7 @@ using Xunit;
 
 namespace WinOrbit.Tests;
 
+[Collection("Local storage")]
 public class ClipboardConsentTests
 {
     private sealed class FakeListener : IDisposable
@@ -109,5 +110,29 @@ public class ClipboardConsentTests
         history.Apply();
         old();
         Assert.Equal("new pin", Assert.Single(history.Items).Text);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Restart_preserves_explicit_consent_and_only_pinned_text(bool enabled)
+    {
+        using var scratch = new LocalStorage();
+        var current = new IslandSettings { ClipboardHistory = enabled };
+        var legacy = new IslandSettings { ClipboardHistory = !enabled, Shape = "Square" };
+        var settings = new AppSettings { Island = ProfileService.ForDesktop(legacy, current) };
+        Assert.True(Json.Write(Paths.Settings, settings));
+        Assert.True(Json.Write(Paths.Data, new UserData { ClipPins = ["saved"] }));
+        var store = new Store();
+        store.Load();
+        int starts = 0;
+        var history = new ClipboardHistory(store, () => store.Settings.Island,
+            _ => { starts++; return new FakeListener(); }, () => null);
+        history.Apply();
+        Assert.Equal("Square", store.Settings.Island.Shape);
+        Assert.Equal(enabled ? 1 : 0, starts);
+        Assert.Equal(enabled, history.Listening);
+        if (enabled) Assert.Equal("saved", Assert.Single(history.Items).Text);
+        else Assert.Empty(ClipSearch.Find(history.Items, "saved"));
     }
 }

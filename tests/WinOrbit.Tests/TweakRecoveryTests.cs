@@ -4,6 +4,7 @@ using Xunit;
 
 namespace WinOrbit.Tests;
 
+[Collection("Local storage")]
 public sealed class TweakRecoveryTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("winorbit-restore-").FullName;

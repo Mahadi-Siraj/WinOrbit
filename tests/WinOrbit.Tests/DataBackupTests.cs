@@ -6,6 +6,7 @@ using Xunit;
 
 namespace WinOrbit.Tests;
 
+[Collection("Local storage")]
 public sealed class DataBackupTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("winorbit-zip-").FullName;

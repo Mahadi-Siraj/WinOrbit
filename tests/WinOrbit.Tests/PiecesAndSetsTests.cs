@@ -242,6 +242,7 @@ public class DesktopSetTests
     }
 }
 
+[Collection("Local storage")]
 public class SimpleSettingsAndLiquidToggleTests
 {
     [Fact]
@@ -293,25 +294,19 @@ public class SimpleSettingsAndLiquidToggleTests
     [Fact]
     public void A_new_install_starts_with_simple_settings_and_an_old_one_keeps_all()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "gw-s-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
-        Paths.OverrideRoot(dir);
-        try
-        {
-            var fresh = new Store();
-            fresh.Load();
-            Assert.True(fresh.IsFirstRun);
-            Assert.False(fresh.Settings.General.Advanced);
-            fresh.Save();
+        using var storage = new LocalStorage();
+        var fresh = new Store();
+        fresh.Load();
+        Assert.True(fresh.IsFirstRun);
+        Assert.False(fresh.Settings.General.Advanced);
+        fresh.Save();
 
-            File.WriteAllText(Paths.Settings, """{"General":{"WelcomeDone":true}}""");
-            var old = new Store();
-            old.Load();
-            Assert.False(old.IsFirstRun);
-            Assert.True(old.Settings.General.Advanced);
-            Assert.True(Directory.Exists(Paths.Sets));
-        }
-        finally { try { Directory.Delete(dir, true); } catch { } }
+        File.WriteAllText(Paths.Settings, """{"General":{"WelcomeDone":true}}""");
+        var old = new Store();
+        old.Load();
+        Assert.False(old.IsFirstRun);
+        Assert.True(old.Settings.General.Advanced);
+        Assert.True(Directory.Exists(Paths.Sets));
     }
 
     private static string WriteTemp(string json)
