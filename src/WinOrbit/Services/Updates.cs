@@ -127,9 +127,7 @@ public static class Updates
     /// <summary>The answer to "tell me about updates?". Yes also turns on the network switch, which the check needs.</summary>
     public static void SetAutomatic(bool on)
     {
-        P.UpdateAsked = true;
-        P.UpdateCheck = on;
-        if (on && !P.NetworkAllowed) { P.NetworkAllowed = true; Hub.Lyrics.RefreshAccess(); }
+        P.SetAutomaticUpdates(on);
         Hub.Store.Save();
         Apply();
     }

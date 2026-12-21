@@ -265,7 +265,7 @@ public sealed class HomePage : PageBase
         else if (!p.UpdateAsked)
         {
             _updates.Children.Add(Kit.Notice(Glyph.Download, "Get told when there's an update?",
-                "Every 48 hours WinOrbit would ask GitHub for the latest version number, and show a card with a direct download link when there's a new one. Nothing else is sent and nothing installs by itself. Change it any time in Settings › Privacy & network.",
+                "Every 48 hours WinOrbit would ask GitHub for the latest version number, and show a card with a direct download link when there's a new one. Nothing else is sent and nothing installs by itself. If internet access is off, this enables it for updates only. Change it any time in Settings › Privacy & network.",
                 "T.Accent", Kit.Buttons(
                     Kit.Btn("No thanks", () => { Updates.SetAutomatic(false); ShowUpdates(); }),
                     Kit.Btn("Yes, tell me", () => { Updates.SetAutomatic(true); ShowUpdates(); }, Glyph.Check, true))));

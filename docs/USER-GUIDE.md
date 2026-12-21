@@ -225,7 +225,7 @@ WinOrbit only checks for updates if you say so. Home asks once (**Get told when 
 * When there's a new version, a card on the island says so; clicking it opens Home, where **Download** gets the installer straight from the release (the portable zip for a portable copy), **What's new** opens the release notes, and **Skip this version** stops the card until the next one.
 * Nothing is downloaded or installed by WinOrbit itself: your browser downloads the file and you run it. Your settings are kept.
 
-Turning it on also turns on **Allow optional internet features**, which the check needs. **Check now** (same page) asks once, right away, whether or not the automatic check is on.
+If **Allow optional internet features** is off, enabling updates turns it on for updates alone. Other paused features are switched off and can be enabled separately. To resume all your previous choices, turn the master switch on first. **Check now** (same page) asks once, right away, whether or not the automatic check is on.
 
 ## Uninstall and rollback
 

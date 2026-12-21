@@ -345,6 +345,28 @@ public sealed class PrivacySettings
 {
     /// <summary>Master network switch. Off by default; while off WinOrbit opens no sockets at all.</summary>
     public bool NetworkAllowed { get; set; }
+
+    // Only the master switch resumes all paused features. A shortcut grants one permission.
+    private void OpenForShortcut()
+    {
+        if (NetworkAllowed) return;
+        WeatherEnabled = LyricsEnabled = UpdateCheck = false;
+        NetworkAllowed = true;
+    }
+
+    internal void SetAutomaticUpdates(bool on)
+    {
+        if (on) OpenForShortcut();
+        UpdateAsked = true;
+        UpdateCheck = on;
+    }
+
+    internal void SetWelcomeLyrics(bool on)
+    {
+        if (on) OpenForShortcut();
+        LyricsEnabled = on;
+    }
+
     public bool WeatherEnabled { get; set; }
     public string WeatherPlace { get; set; } = "";
     public double WeatherLat { get; set; }

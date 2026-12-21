@@ -217,7 +217,7 @@ public sealed class SettingsPage : PageBase
         weatherBody.Children.Add(Kit.ToggleRow("Synced lyrics", "Shows the line being sung in the island. Uses LRCLIB (free, open, no account). Sends only the song's title, artist, album and length when a new song starts; results stay in memory.",
             P.LyricsEnabled, v => { P.LyricsEnabled = v; Hub.Lyrics.RefreshAccess(); Hub.Store.Save(); }, true, Glyph.Music));
         Children.Add(Kit.Section("Privacy & network", "WinOrbit has no telemetry, analytics, crash uploads or accounts, and checks for updates only if you turn that on. This switch is the only way it can ever reach the internet.",
-            Kit.ToggleRow("Allow optional internet features", "Off by default. While off, WinOrbit cannot open any network connection.", P.NetworkAllowed, v =>
+            Kit.ToggleRow("Allow optional internet features", "Off by default. Turning this back on resumes all selected internet features.", P.NetworkAllowed, v =>
             {
                 P.NetworkAllowed = v;
                 if (!v) Hub.Net.Revoke();
@@ -225,7 +225,7 @@ public sealed class SettingsPage : PageBase
                 weatherBody.IsEnabled = v; weatherBody.Opacity = v ? 1 : 0.5;
             }, false, Glyph.Globe),
             weatherBody,
-            Kit.ToggleRow("Tell me about updates", "Asks GitHub for the latest version number when WinOrbit starts (if 48 hours have passed) and every 48 hours. When there's a new version, a card on the island and a note on Home link straight to the download. Nothing else is sent, and nothing is downloaded or installed by itself. Turns on the switch above."
+            Kit.ToggleRow("Tell me about updates", "Asks GitHub for the latest version number when WinOrbit starts (if 48 hours have passed) and every 48 hours. When there's a new version, a card on the island and a note on Home link straight to the download. Nothing else is sent, and nothing is downloaded or installed by itself. If internet access is off, this enables it for updates only."
                     + (P.UpdateLastCheck is { } last ? $" Last checked {last:d MMM, HH:mm}." : ""),
                 P.UpdateCheck, v => { Updates.SetAutomatic(v); Rebuild(); }, true, Glyph.Download),
             Kit.Row("Check for updates now", "Asks once, right now (needs the switch above).",

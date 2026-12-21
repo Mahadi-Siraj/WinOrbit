@@ -70,6 +70,8 @@ There is exactly **one** class that can open a network connection: `NetworkGate`
 * HTTPS only; no cookies, no redirects, no custom headers, no identifiers.
 * Every attempt (including blocked ones) is recorded in an in-memory ledger visible under **About & Diagnostics › Network ledger**.
 
+Turning the master switch back on resumes selected features. Enabling updates or welcome-screen lyrics while the master switch is off turns on access for that feature alone and switches off other paused features. Your saved weather location stays on this device.
+
 Three optional features use it, each with its own switch under **Settings › Privacy & network**, all off by default:
 
 | Feature | Request | When | Data sent |
