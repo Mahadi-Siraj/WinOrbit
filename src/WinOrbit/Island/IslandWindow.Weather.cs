@@ -35,6 +35,11 @@ public partial class IslandWindow
         ShowCard(Glyph.Cloud, RainAlerts.Title(minutes, what), detail, RainBlue, 6, tab: "weather");
     }
 
+    private void RefreshWeather()
+    {
+        if (_expanded && _tab == "weather") ShowWeather();
+    }
+
     private async void ShowWeather(bool force = false)
     {
         if (!Hub.Weather.Enabled)

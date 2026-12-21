@@ -24,6 +24,14 @@ public sealed class NetworkGate
 
     internal NetworkGate(Func<PrivacySettings> privacy, HttpClient client) : this(privacy) => _client = client;
 
+    private int _generation;
+
+    internal void Revoke()
+    {
+        ++_generation;
+        _client?.CancelPendingRequests();
+    }
+
     public bool Allowed => _privacy().NetworkAllowed;
     public IReadOnlyList<Entry> Ledger { get { lock (_ledger) return _ledger.ToArray(); } }
     public int RequestCount { get { lock (_ledger) return _ledger.Count; } }
@@ -38,11 +46,19 @@ public sealed class NetworkGate
         }
         if (uri.Scheme != Uri.UriSchemeHttps) throw new InvalidOperationException("Only HTTPS requests are permitted.");
         _client ??= new HttpClient(new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(12) };
+        var generation = _generation;
         try
         {
             var text = await _client.GetStringAsync(uri, token);
+            if (!Allowed || generation != _generation) throw new OperationCanceledException();
+            token.ThrowIfCancellationRequested();
             Record(uri.Host, purpose, "OK");
             return text;
+        }
+        catch (OperationCanceledException) when (!Allowed || token.IsCancellationRequested || generation != _generation)
+        {
+            Record(uri.Host, purpose, "CANCELLED");
+            throw;
         }
         catch (Exception ex)
         {
@@ -345,15 +361,20 @@ public sealed class WeatherService
     private readonly NetworkGate _net;
     private readonly Func<PrivacySettings> _privacy;
     private WeatherReport? _cache;
+    private CancellationTokenSource _session = new();
+    private Task<WeatherReport?>? _pending;
+    internal event Action? Invalidated;
 
     public WeatherService(NetworkGate net, Func<PrivacySettings> privacy) { _net = net; _privacy = privacy; }
 
     public bool Enabled => _privacy().NetworkAllowed && _privacy().WeatherEnabled && !string.IsNullOrEmpty(_privacy().WeatherPlace);
 
-    public async Task<List<WeatherPlace>> SearchAsync(string query)
+    public async Task<List<WeatherPlace>> SearchAsync(string query, CancellationToken token = default)
     {
+        using var search = CancellationTokenSource.CreateLinkedTokenSource(token, _session.Token);
         var url = "https://geocoding-api.open-meteo.com/v1/search?count=6&format=json&name=" + Uri.EscapeDataString(query);
-        using var doc = JsonDocument.Parse(await _net.GetStringAsync(url, "Weather: find place"));
+        using var doc = JsonDocument.Parse(await _net.GetStringAsync(url, "Weather: find place", search.Token));
+        search.Token.ThrowIfCancellationRequested();
         var list = new List<WeatherPlace>();
         if (doc.RootElement.TryGetProperty("results", out var results))
             foreach (var r in results.EnumerateArray())
@@ -367,10 +388,17 @@ public sealed class WeatherService
     private static string Str(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
 
     /// <summary>Current conditions; cached for 30 minutes so a visible widget makes at most two requests an hour.</summary>
-    public async Task<WeatherReport?> GetAsync(bool force = false)
+    public Task<WeatherReport?> GetAsync(bool force = false)
     {
-        if (!Enabled) return null;
-        if (!force && _cache is not null && DateTime.Now - _cache.Fetched < TimeSpan.FromMinutes(30)) return _cache;
+        if (!Enabled) return Task.FromResult<WeatherReport?>(null);
+        if (_pending is { IsCompleted: false }) return _pending;
+        if (!force && _cache is not null && DateTime.Now - _cache.Fetched < TimeSpan.FromMinutes(30))
+            return Task.FromResult<WeatherReport?>(_cache);
+        return _pending = FetchAsync(_session.Token);
+    }
+
+    private async Task<WeatherReport?> FetchAsync(CancellationToken token)
+    {
         var p = _privacy();
         var ci = CultureInfo.InvariantCulture;
         var url = $"https://api.open-meteo.com/v1/forecast?latitude={p.WeatherLat.ToString("0.###", ci)}&longitude={p.WeatherLon.ToString("0.###", ci)}" +
@@ -378,13 +406,26 @@ public sealed class WeatherService
                   "&hourly=temperature_2m,weather_code,is_day,precipitation_probability&forecast_hours=12" +
                   "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max&timezone=auto&forecast_days=4" +
                   (p.WeatherFahrenheit ? "&temperature_unit=fahrenheit&wind_speed_unit=mph" : "");
-        using var doc = JsonDocument.Parse(await _net.GetStringAsync(url, "Weather: forecast"));
-        var report = Parse(doc.RootElement);
-        _cache = report;
-        return report;
+        try
+        {
+            var json = await _net.GetStringAsync(url, "Weather: forecast", token);
+            if (token.IsCancellationRequested || !Enabled) return null;
+            using var doc = JsonDocument.Parse(json);
+            return _cache = Parse(doc.RootElement);
+        }
+        catch (Exception) when (token.IsCancellationRequested) { return null; }
     }
 
-    public void Invalidate() => _cache = null;
+    public void Invalidate()
+    {
+        var previous = _session;
+        _session = new();
+        _cache = null;
+        _pending = null;
+        previous.Cancel();
+        previous.Dispose();
+        Invalidated?.Invoke();
+    }
 
     /// <summary>The last report fetched, without asking the network (for the launcher's tile and the island).</summary>
     public WeatherReport? Last => Enabled ? _cache : null;

@@ -99,7 +99,7 @@ public static class Updates
         try
         {
             var latest = await LatestAsync(Hub.Net, "Updates: automatic check (every 48 hours)");
-            if (ShouldTell(latest, Current, P.UpdateSkipped)) Tell(latest!);
+            if (P.NetworkAllowed && P.UpdateCheck && ShouldTell(latest, Current, P.UpdateSkipped)) Tell(latest!);
         }
         catch (Exception ex) { Log.Info("Update check failed: " + ex.Message); }
         Apply();

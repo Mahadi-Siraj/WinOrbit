@@ -152,6 +152,9 @@ public sealed class ProfilesPage : PageBase
 // =================================================================================================
 public sealed class SettingsPage : PageBase
 {
+    private CancellationTokenSource? _placeSearch;
+    protected override void OnLeave() => _placeSearch?.Cancel();
+
     public override string Title => "Settings";
     public override string Subtitle => "Start-up, shortcuts, privacy and your data.";
     private static GeneralSettings G => Hub.Settings.General;
@@ -194,16 +197,21 @@ public sealed class SettingsPage : PageBase
         {
             var q = Dialogs.Prompt("Weather place", "Type a city or town. This search is sent to Open-Meteo's geocoding service.", P.WeatherPlace, "Search");
             if (string.IsNullOrWhiteSpace(q)) return;
+            _placeSearch?.Cancel();
+            using var search = _placeSearch = new CancellationTokenSource();
             try
             {
-                var results = await Hub.Weather.SearchAsync(q);
+                var results = await Hub.Weather.SearchAsync(q, search.Token);
+                if (search.IsCancellationRequested || !P.NetworkAllowed) return;
                 if (results.Count == 0) { Dialogs.Message("No match", "No places matched that search."); return; }
                 var i = Dialogs.Choose("Choose a place", "Select the right match.", results.Select(r => r.ToString()).ToList());
-                if (i < 0) return;
+                if (i < 0 || search.IsCancellationRequested || !P.NetworkAllowed) return;
                 P.WeatherPlace = results[i].Name; P.WeatherLat = results[i].Lat; P.WeatherLon = results[i].Lon; P.WeatherEnabled = true;
                 Hub.Store.Save(); Hub.Weather.Invalidate(); Hub.Widgets.Apply(); Rebuild();
             }
+            catch (OperationCanceledException) { }
             catch (Exception ex) { Dialogs.Message("Search failed", ex.Message); }
+            finally { if (_placeSearch == search) _placeSearch = null; }
         }))));
         weatherBody.Children.Add(Kit.Row("Temperature unit", null, Kit.Segmented(new[] { "°C", "°F" }, P.WeatherFahrenheit ? 1 : 0, i => { P.WeatherFahrenheit = i == 1; Hub.Store.Save(); Hub.Weather.Invalidate(); Hub.Widgets.Apply(); })));
         weatherBody.Children.Add(Kit.ToggleRow("Synced lyrics", "Shows the line being sung in the island. Uses LRCLIB (free, open, no account). Sends only the song's title, artist, album and length when a new song starts; results stay in memory.",
@@ -211,7 +219,9 @@ public sealed class SettingsPage : PageBase
         Children.Add(Kit.Section("Privacy & network", "WinOrbit has no telemetry, analytics, crash uploads or accounts, and checks for updates only if you turn that on. This switch is the only way it can ever reach the internet.",
             Kit.ToggleRow("Allow optional internet features", "Off by default. While off, WinOrbit cannot open any network connection.", P.NetworkAllowed, v =>
             {
-                P.NetworkAllowed = v; Hub.Lyrics.RefreshAccess(); Hub.Store.Save(); Hub.Weather.Invalidate(); Hub.Widgets.Apply(); Updates.Apply();
+                P.NetworkAllowed = v;
+                if (!v) Hub.Net.Revoke();
+                Hub.Lyrics.RefreshAccess(); Hub.Store.Save(); Hub.Weather.Invalidate(); Hub.Widgets.Apply(); Updates.Apply();
                 weatherBody.IsEnabled = v; weatherBody.Opacity = v ? 1 : 0.5;
             }, false, Glyph.Globe),
             weatherBody,
@@ -238,6 +248,7 @@ public sealed class SettingsPage : PageBase
         }
         Version? latest;
         try { latest = await Updates.LatestAsync(Hub.Net); }
+        catch (OperationCanceledException) when (!Hub.Net.Allowed) { return; }
         catch (Exception ex) { Dialogs.Message("Check for updates", "Couldn't reach GitHub.", ex.Message); return; }
         var message = Updates.Message(latest, Updates.Current);
         if (latest is not null && Updates.IsNewer(latest, Updates.Current))
@@ -326,7 +337,10 @@ public sealed class SettingsPage : PageBase
         }
         Hub.Store.Load();
         Hub.Clipboard.Reload();
+        Hub.Net.Revoke();
         Hub.Lyrics.RefreshAccess();
+        Hub.Weather.Invalidate();
+        Updates.Apply();
         Hub.ApplyAll();
         Owner?.Reload();
     }
