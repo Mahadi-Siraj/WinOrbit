@@ -21,21 +21,16 @@ public partial class IslandWindow
     public void NotificationArrived(WinNote n)
     {
         if (!S.Notifications) return;
-        var (title, sub) = CardTexts(n, S.NotificationText);
+        var (title, sub) = WinNotifications.CardTexts(n, S.NotificationText);
         ShowCard(GlyphBell, title, sub, NoteTint, 6, logo: n.Logo,
             onClick: () => WinNotifications.Open(n),
-            actions: new (string, string, Action)[] { (Glyph.Cancel, "Dismiss", () => Hub.Island.Notes.Dismiss(n.Id)) });
+            actions: new (string, string, Action)[] { (Glyph.Cancel, "Dismiss", () => Hub.Island.Notes.Dismiss(n)) });
     }
-
-    /// <summary>What the card says: the sender or subject, then the app and the message (or just the app when text is hidden).</summary>
-    internal static (string Title, string Sub) CardTexts(WinNote n, bool showText) =>
-        !showText ? (n.App, "New notification")
-        : n.Body.Length == 0 ? (n.Title, n.App)
-        : (n.Title, n.App + " · " + n.Body);
 
     public void OnNotificationsChanged()
     {
         if (_expanded && _tab == "notifications") RenderNotifications();
+        else TabNotifications.Children.Clear();
     }
 
     private void RenderNotifications()
@@ -43,7 +38,10 @@ public partial class IslandWindow
         TabNotifications.Children.Clear();
         var root = Ui.Grid("*", "auto,*");
         var head = new Grid { Margin = new Thickness(2, 0, 0, 8) };
-        var list = Hub.Island.Notes.Current;
+        var notes = Hub.Island.Notes;
+        var list = notes.Current;
+        var shown = list.Take(WinNotifications.VisibleLimit).ToArray();
+        var session = notes.Session;
         root.Children.Add(head);
         TabNotifications.Children.Add(root);
 
@@ -57,10 +55,19 @@ public partial class IslandWindow
             return;
         }
 
-        head.Children.Add(Ui.Text(list.Count == 0 ? "No notifications" : $"{list.Count} notification{(list.Count == 1 ? "" : "s")} · click to open the app", "Text.Caption").With(t => t.VerticalAlignment = VerticalAlignment.Center));
-        if (list.Count > 0)
-            head.Children.Add(new Button { Content = "Clear all", HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(12, 4, 12, 4), FontSize = 12 }
-                .With(b => b.Click += (_, _) => Hub.Island.Notes.ClearAll()));
+        var count = list.Count > shown.Length ? $"Newest {shown.Length} of {list.Count}" :
+            list.Count == 0 ? "No notifications" : $"{list.Count} notification{(list.Count == 1 ? "" : "s")}";
+        head.Children.Add(Ui.Text(count, "Text.Caption").With(t => t.VerticalAlignment = VerticalAlignment.Center));
+        if (shown.Length > 0)
+            head.Children.Add(new Button { Content = "Dismiss shown…", HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(12, 4, 12, 4), FontSize = 12 }
+                .With(b => b.Click += (_, _) =>
+                {
+                    if (!Dialogs.Confirm("Dismiss from Windows too?",
+                        $"This removes the {shown.Length} shown here from Windows Notification Center. New and changed notifications will stay.",
+                        "Dismiss shown")) return;
+                    var failed = notes.DismissShown(shown, session);
+                    if (failed > 0) Dialogs.Message("Some notifications stayed", $"Windows could not dismiss {failed}. Check notification access and try again.");
+                }));
 
         if (list.Count == 0)
         {
@@ -75,7 +82,7 @@ public partial class IslandWindow
         var stack = new StackPanel();
         var now = DateTimeOffset.Now;
         var i = 0;
-        foreach (var n in list.Take(30))
+        foreach (var n in shown)
         {
             var row = NoteRow(n, now);
             stack.Children.Add(row);
@@ -103,7 +110,7 @@ public partial class IslandWindow
             text.Children.Add(Ui.Text(n.Body, "Text.Sub", 12).With(t => { t.TextWrapping = TextWrapping.Wrap; t.TextTrimming = TextTrimming.CharacterEllipsis; t.MaxHeight = 34; t.Margin = new Thickness(0, 1, 0, 0); }));
         g.Children.Add(text.At(0, 1));
 
-        var close = Ui.IconButton(Glyph.Cancel, "Dismiss", () => Hub.Island.Notes.Dismiss(n.Id), 26);
+        var close = Ui.IconButton(Glyph.Cancel, "Dismiss", () => Hub.Island.Notes.Dismiss(n), 26);
         close.VerticalAlignment = VerticalAlignment.Top;
         close.Opacity = 0;
         g.Children.Add(close.At(0, 2));
@@ -115,7 +122,7 @@ public partial class IslandWindow
         var menu = new ContextMenu();
         menu.Items.Add(new MenuItem { Header = "Open " + n.App }.With(m => m.Click += (_, _) => { WinNotifications.Open(n); Collapse(); }));
         menu.Items.Add(new MenuItem { Header = muted ? $"Pop up again for {n.App}" : $"Don't pop up for {n.App}" }.With(m => m.Click += (_, _) => { MuteApp(n.App, !muted); }));
-        menu.Items.Add(new MenuItem { Header = "Dismiss" }.With(m => m.Click += (_, _) => Hub.Island.Notes.Dismiss(n.Id)));
+        menu.Items.Add(new MenuItem { Header = "Dismiss" }.With(m => m.Click += (_, _) => Hub.Island.Notes.Dismiss(n)));
         row.ContextMenu = menu;
 
         row.MouseLeftButtonUp += (_, e) =>
@@ -155,7 +162,7 @@ public partial class IslandWindow
     private void DemoNotification()
     {
         var sample = new WinNote(0, "", "Messages", "Alex", "Are we still on for 6? I booked the table near the window.", DateTimeOffset.Now);
-        var (title, sub) = CardTexts(sample, S.NotificationText);
+        var (title, sub) = WinNotifications.CardTexts(sample, S.NotificationText);
         ShowCard(GlyphBell, title, sub, NoteTint, 6, onClick: () => { },
             actions: new (string, string, Action)[] { (Glyph.Cancel, "Dismiss", () => { }) });
     }

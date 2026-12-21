@@ -34,6 +34,9 @@ public sealed class WinNotifications : IDisposable
     private readonly HashSet<uint> _known = new();
     private readonly Dictionary<string, ImageSource?> _logos = new(StringComparer.OrdinalIgnoreCase);
     private DispatcherTimer? _tick;
+    internal const int VisibleLimit = 30;
+    internal int Session { get; private set; }
+    private bool _denied;
     private bool _on, _first = true, _busy, _again, _pushed;
 
     /// <summary>A notification that just arrived and passes the filters (raised on the UI thread).</summary>
@@ -73,6 +76,7 @@ public sealed class WinNotifications : IDisposable
     {
         if (on == _on) return;
         _on = on;
+        ++Session;
         if (!on)
         {
             if (_pushed) { try { UserNotificationListener.Current.NotificationChanged -= OnPushed; } catch { } _pushed = false; }
@@ -109,6 +113,23 @@ public sealed class WinNotifications : IDisposable
     /// <summary>Look now (after a dismissal, say).</summary>
     public void Refresh() { if (_on) _ = SyncAsync(); }
 
+    private bool CanRead(int session)
+    {
+        if (!_on || Session != session) return false;
+        if (Access == UserNotificationListenerAccessStatus.Allowed) { _denied = false; return true; }
+        if (!_denied)
+        {
+            _denied = true;
+            ++Session;
+            _known.Clear();
+            _logos.Clear();
+            _first = true;
+            Current = Array.Empty<WinNote>();
+            Changed?.Invoke();
+        }
+        return false;
+    }
+
     private async Task SyncAsync()
     {
         if (_busy) { _again = true; return; }
@@ -118,31 +139,37 @@ public sealed class WinNotifications : IDisposable
             do
             {
                 _again = false;
-                if (Access != UserNotificationListenerAccessStatus.Allowed) { Current = Array.Empty<WinNote>(); return; }
+                var session = Session;
+                if (!CanRead(session)) return;
                 var list = await Task.Run(async () =>
                 {
                     var raw = await UserNotificationListener.Current.GetNotificationsAsync(NotificationKinds.Toast);
                     return raw.Select(Read).Where(n => n is not null).Select(n => n!).OrderByDescending(n => n.At).ToList();
                 });
-                if (!_on) return;
+                if (!CanRead(session)) continue;
+                var withLogos = new List<WinNote>(list.Count);
+                foreach (var n in list)
+                {
+                    if (session != Session) break;
+                    withLogos.Add(n with { Logo = await LogoAsync(n, session) });
+                }
+                if (!CanRead(session)) continue;
                 var fresh = Fresh(list.Select(n => (n.Id, n.At)), _known, DateTimeOffset.Now, _first);
-                var changed = _first || list.Count != Current.Count || list.Zip(Current).Any(p => p.First.Id != p.Second.Id);
+                var changed = _first || list.Count != Current.Count || list.Zip(Current).Any(p => !SameNotification(p.First, p.Second));
                 _known.Clear();
                 foreach (var n in list) _known.Add(n.Id);
                 _first = false;
-                // Logos are fetched once per app and reused.
-                var withLogos = new List<WinNote>(list.Count);
-                foreach (var n in list) withLogos.Add(n with { Logo = await LogoAsync(n) });
                 Current = withLogos;
                 if (changed) Changed?.Invoke();
                 foreach (var id in fresh)
                 {
+                    if (Session != session) break;
                     var n = withLogos.First(x => x.Id == id);
                     if (ShouldShow(n.App, n.AppId, Hub.Settings.Island.NotificationMuted, Quiet())) Arrived?.Invoke(n);
                 }
             } while (_again && _on);
         }
-        catch (Exception ex) { Log.Warn("Notifications: " + ex.GetType().Name + " " + ex.Message); }
+        catch (Exception ex) { Log.Warn("Notifications: " + ex.GetType().Name); }
         finally { _busy = false; }
     }
 
@@ -161,7 +188,7 @@ public sealed class WinNotifications : IDisposable
         catch { return null; }
     }
 
-    private async Task<ImageSource?> LogoAsync(WinNote n)
+    private async Task<ImageSource?> LogoAsync(WinNote n, int session)
     {
         var key = n.AppId.Length > 0 ? n.AppId : n.App;
         if (_logos.TryGetValue(key, out var cached)) return cached;
@@ -187,24 +214,44 @@ public sealed class WinNotifications : IDisposable
             }
         }
         catch { }
-        _logos[key] = logo;
+        if (Session == session) _logos[key] = logo;
         return logo;
     }
 
-    /// <summary>Removes it from Windows' notification centre too.</summary>
-    public void Dismiss(uint id)
+    /// <summary>What the card says: the sender or subject, then the app and the message (or just the app when text is hidden).</summary>
+    internal static (string Title, string Sub) CardTexts(WinNote n, bool showText) =>
+        !showText ? (n.App, "New notification")
+        : n.Body.Length == 0 ? (n.Title, n.App)
+        : (n.Title, n.App + " · " + n.Body);
+
+    internal static bool SameNotification(WinNote a, WinNote b) =>
+        a.Id == b.Id && a.At == b.At && a.AppId == b.AppId && a.App == b.App && a.Title == b.Title && a.Body == b.Body;
+
+    public void Dismiss(WinNote note) => DismissShown([note], Session);
+
+    internal int DismissShown(IReadOnlyList<WinNote> shown, int session)
     {
-        try { UserNotificationListener.Current.RemoveNotification(id); }
-        catch (Exception ex) { Log.Warn("Notifications: can't dismiss: " + ex.Message); }
+        if (!CanRead(session)) return 0;
+        var failed = DismissMatching(shown,
+            id => UserNotificationListener.Current.GetNotification(id) is { } raw ? Read(raw) : null,
+            id => UserNotificationListener.Current.RemoveNotification(id));
         Refresh();
+        return failed;
     }
 
-    /// <summary>Clears every notification in Windows' notification centre.</summary>
-    public void ClearAll()
+    internal static int DismissMatching(IEnumerable<WinNote> shown, Func<uint, WinNote?> lookup, Action<uint> dismiss)
     {
-        try { UserNotificationListener.Current.ClearNotifications(); }
-        catch (Exception ex) { Log.Warn("Notifications: can't clear: " + ex.Message); }
-        Refresh();
+        var failed = 0;
+        foreach (var original in shown.Take(VisibleLimit))
+        {
+            try
+            {
+                if (lookup(original.Id) is { } current && SameNotification(original, current))
+                    dismiss(original.Id);
+            }
+            catch (Exception) { ++failed; }
+        }
+        return failed;
     }
 
     /// <summary>Opens the app a notification came from (through its app id, the way Start opens it).</summary>

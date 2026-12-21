@@ -93,9 +93,9 @@ public class WinNotificationsTests
     public void The_card_hides_the_message_when_asked()
     {
         var n = new WinNote(1, "id", "Messages", "Alex", "See you at 6", Now);
-        Assert.Equal(("Alex", "Messages · See you at 6"), IslandWindow.CardTexts(n, true));
-        Assert.Equal(("Messages", "New notification"), IslandWindow.CardTexts(n, false));
-        Assert.Equal(("Alex", "Messages"), IslandWindow.CardTexts(n with { Body = "" }, true));
+        Assert.Equal(("Alex", "Messages · See you at 6"), WinNotifications.CardTexts(n, true));
+        Assert.Equal(("Messages", "New notification"), WinNotifications.CardTexts(n, false));
+        Assert.Equal(("Alex", "Messages"), WinNotifications.CardTexts(n with { Body = "" }, true));
     }
 }
 
