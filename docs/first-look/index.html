@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<title>WinOrbit · A first look</title>
+<style>
+*{box-sizing:border-box}
+body{--tone:#963451;--ink:#ffb7b7;margin:0;color:#fff9f4;background:#100e12;font:16px/1.5 system-ui,sans-serif}
+body:before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse 62% 70% at 75% 45%,var(--tone),transparent),linear-gradient(116deg,#ffffff05,transparent)}
+main{max-width:1440px;margin:auto;min-height:100svh;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(20px,4vh,52px) 6vw}
+header,footer,nav,.pager,.brand{display:flex;align-items:center}
+header,footer{justify-content:space-between;gap:16px}
+.brand{font-size:21px;font-weight:650;letter-spacing:-.8px;gap:10px}
+.brand img{width:36px;height:36px}
+small{font-size:13px;color:#efe6e1bf}
+header small{text-align:right}
+section{display:grid;grid-template-columns:41% 59%;align-items:center;margin:32px 0}
+.copy{z-index:1}
+.label{font-size:12px;letter-spacing:.19em;font-weight:650;text-transform:uppercase;color:var(--ink)}
+h1{font:500 clamp(54px,6.1vw,94px)/1.01 system-ui,sans-serif;letter-spacing:-.075em;margin:.3em 0}
+em{font:italic 1.08em/1.06 Georgia,serif;letter-spacing:-.055em;color:var(--ink);display:block}
+p{max-width:365px;margin:0 5% 30px 0;color:#f8eff1d9;font-size:clamp(16px,1.3vw,19px);line-height:1.6}
+button{font:inherit;color:inherit;background:none;border:1px solid transparent;border-radius:99px;cursor:pointer;min-height:44px}
+button:hover{background:#ffffff16}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.pager{gap:10px}
+.pager button{width:46px;height:46px;display:grid;place-items:center;border-color:#ffffff42}
+svg{width:19px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.pager span{font:14px system-ui;font-variant-numeric:tabular-nums;letter-spacing:.12em;margin-left:10px}
+figure{margin:0;position:relative;display:grid;place-items:center;min-width:0}
+figure img{width:100%;max-height:60vh;object-fit:contain;display:block;mask-image:linear-gradient(to right,transparent,#000 7%,#000 93%,transparent),linear-gradient(transparent,#000 9%,#000 91%,transparent);mask-composite:intersect}
+figure img[hidden]{display:none}
+footer{border-top:1px solid #ffffff22;padding-top:22px}
+nav{gap:4px;flex-wrap:wrap}
+nav button{font-size:14px;padding:8px 19px;color:#f4eeeecc}
+nav button[aria-pressed=true]{background:#fff9f4;color:#171219;font-weight:600}
+a{color:inherit;text-underline-offset:5px;text-decoration-color:#ffffff54}
+a:hover{text-decoration-color:currentColor}
+@media(prefers-reduced-motion:no-preference){figure img{animation:light .28s ease-out}@keyframes light{from{opacity:.38;transform:translateY(4px)}}}
+@media(max-width:850px){main{padding:22px 5vw}section{grid-template-columns:1fr;margin:32px 0 16px}figure{margin:14px auto 0;width:min(100%,580px)}figure img{max-height:42svh}h1{font-size:clamp(42px,9vw,68px)}p{max-width:490px;margin-bottom:16px;font-size:16px}body:before{background:radial-gradient(ellipse 95% 55% at 55% 62%,var(--tone),transparent)}footer{flex-direction:column;align-items:flex-start;padding-top:16px;gap:12px}nav{gap:0}nav button{padding:7px 11px;font-size:13px}.brand{font-size:18px}small{font-size:12px}}
+</style>
+<main>
+<header><div class="brand"><img src="../assets/winorbit-512.png" alt="">WinOrbit</div><small>Windows 10 &amp; 11 &nbsp; / &nbsp; Screenshot tour</small></header>
+<section>
+<div class="copy">
+<div aria-live="polite" aria-atomic="true">
+<div class="label" id="label">Dynamic Island</div>
+<h1>Stay in <em>the song.</em></h1>
+<p>Change tracks, scrub to a favourite line or turn it down. The island picks up the colours of the album playing.</p>
+</div>
+<div class="pager">
+<button aria-label="Previous view" id="prev"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+<button aria-label="Next view" id="next"><svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+<span id="counter">01 / 05</span>
+</div>
+</div>
+<figure>
+<img src="../assets/shot-media.png" alt="Night Drive playing in a rose-tinted island">
+<img hidden src="../assets/shot-focus.png" alt="Focus timer with a circular countdown">
+<img hidden src="../assets/shot-calendar.png" alt="Calendar and event list in one panel">
+<img hidden src="../assets/shot-weather.png" alt="Current conditions and hourly forecast">
+<img hidden src="../assets/shot-system.png" alt="Live graphs for processor, memory and graphics usage">
+</figure>
+</section>
+<footer>
+<nav aria-label="Choose a screenshot"><button aria-pressed="true">Music</button><button>Focus</button><button>Calendar</button><button>Weather</button><button>System</button></nav>
+<small><a href="https://github.com/Mahadi-Siraj/WinOrbit/releases/latest" target="_blank" rel="noopener noreferrer">Latest public release <svg aria-hidden="true" viewBox="0 0 24 24" style="width:14px;vertical-align:middle"><path d="M5 19 19 5M6 5h13v13"/></svg></a></small>
+</footer>
+</main>
+<script>
+const pages = [
+  ["Dynamic Island","Stay in","the song.","Change tracks, scrub to a favourite line or turn it down. The island picks up the colours of the album playing.","#963451","#ffb7b7"],
+  ["Focus timer","Take back","25 minutes.","Start a focus session and return to your work. The countdown stays within reach, right at the edge of your screen.","#52408b","#d2c0ff"],
+  ["Calendar","Make room","for today.","Check the month and your next event together. Keep a reminder close while you finish what you started.","#75422f","#ffcdab"],
+  ["Weather","Before you","head out.","See the next few hours at a glance. Forecasts are optional and use the place you choose.","#184d73","#93deff"],
+  ["System monitor","See what’s","running hot.","Check CPU, memory and graphics use together. The little graphs show which numbers are still climbing.","#225560","#a4efe4"]
+];
+const images = document.querySelectorAll("figure img"), buttons = document.querySelectorAll("nav button");
+let index = 0;
+function show(n) {
+  index = (n + pages.length) % pages.length;
+  const [label,first,last,body,tone,ink] = pages[index];
+  document.querySelector("#label").textContent = label;
+  document.querySelector("h1").firstChild.data = first + " ";
+  document.querySelector("em").textContent = last;
+  document.querySelector("p").textContent = body;
+  document.body.style.setProperty("--tone",tone);
+  document.body.style.setProperty("--ink",ink);
+  document.querySelector("#counter").textContent = "0" + (index + 1) + " / 05";
+  buttons.forEach((b,i) => { b.setAttribute("aria-pressed",i===index); images[i].hidden = i!==index; });
+}
+buttons.forEach((b,i) => b.onclick = () => show(i));
+document.querySelector("#next").onclick = () => show(index+1);
+document.querySelector("#prev").onclick = () => show(index-1);
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.altKey || e.metaKey || !["ArrowLeft","ArrowRight"].includes(e.key)) return;
+  e.preventDefault();
+  show(index + (e.key === "ArrowLeft" ? -1 : 1));
+  if (e.target.closest("nav")) buttons[index].focus();
+});
+show(0);
+</script>
+</html>
