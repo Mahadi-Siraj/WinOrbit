@@ -61,8 +61,7 @@ public static class QuickControls
     /// <summary>Switch apps and Windows between dark and light, through the backed-up tweaks so Revert restores it.</summary>
     public static void SetWindowsDark(bool dark)
     {
-        foreach (var id in new[] { "apps-theme", "system-theme" })
-            if (Tweaks.All.FirstOrDefault(t => t.Id == id) is { } t) Tweaks.Apply(t, dark ? 0 : 1);
+        Tweaks.ApplyBatch(Tweaks.All.Where(t => t.Id is "apps-theme" or "system-theme").Select(t => (t, dark ? 0 : 1)));
     }
 
     // ----------------------------------------------------------------- Night light (undocumented, experimental)

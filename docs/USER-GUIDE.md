@@ -176,7 +176,9 @@ Switching profiles, applying an imported profile or restoring the previous deskt
 ## Windows Tweaks
 
 * Every setting here is per-user and reversible. The first change of each setting records its original value in `%APPDATA%\WinOrbit\backups\windows-settings-backup.json`.
-* **Revert all** restores everything (including accent colour and wallpaper). The uninstaller offers the same.
+* If WinOrbit cannot read or save the originals, the change stops. Applying the WinOrbit look saves all the affected settings together. A gradient wallpaper requires an existing wallpaper picture that Windows can restore.
+* **Revert all** tries each pending setting, including the original accent colour and wallpaper path. If a setting fails, the page shows the reason. Fix the problem (for example, reconnect the drive with your wallpaper) and choose **Revert all** again. Completed settings stay out of the retry, even after quitting. If saving progress itself failed, check the settings before retrying.
+* If you choose to restore during uninstall and the restore fails, the uninstaller keeps your WinOrbit data for a retry after reinstalling.
 
 ---
 

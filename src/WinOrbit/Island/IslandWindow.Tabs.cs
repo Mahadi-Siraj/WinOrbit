@@ -171,7 +171,8 @@ public partial class IslandWindow
         Add("dark", LineIcons.Contrast, "Dark mode", () =>
         {
             var dark = !QuickControls.WindowsDark;
-            QuickControls.SetWindowsDark(dark);
+            try { QuickControls.SetWindowsDark(dark); }
+            catch (Exception ex) { Dialogs.Message("Couldn’t change Windows mode", ex.Message); return; }
             SetTile("dark", dark, dark ? "Dark" : "Light");
         }, () => OpenUri("ms-settings:colors"));
         Add("saver", LineIcons.Leaf, "Energy saver", () => { OpenUri("ms-settings:batterysaver"); Collapse(); }, () => OpenUri("ms-settings:batterysaver"));

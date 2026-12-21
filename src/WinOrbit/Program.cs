@@ -23,7 +23,7 @@ public static class Program
         StartJitProfile(args);
         var app = new App();
         app.InitializeComponent();
-        app.Run();
+        Environment.ExitCode = app.Run();
     }
 
     /// <summary>

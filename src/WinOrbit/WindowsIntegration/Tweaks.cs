@@ -48,7 +48,7 @@ public static class Tweaks
             Id = "apps-theme", Name = "App mode", Tier = TweakTier.Supported, Options = new[] { "Dark", "Light" },
             Description = "Whether apps use dark or light mode (Settings › Personalisation › Colours).",
             SideEffects = "Open apps switch immediately.",
-            Read = () => GetInt(Personalize, "AppsUseLightTheme", 0) == 1 ? 1 : 0,
+            Read = () => ReadInt(Personalize, "AppsUseLightTheme", 0) == 1 ? 1 : 0,
             Write = v => { SetInt(Personalize, "AppsUseLightTheme", v); Native.BroadcastSettingChange("ImmersiveColorSet"); },
             Touches = new[] { (Personalize, "AppsUseLightTheme") }
         },
@@ -57,8 +57,8 @@ public static class Tweaks
             Id = "system-theme", Name = "Windows mode", Tier = TweakTier.Supported, Options = new[] { "Dark", "Light" },
             Description = "Dark or light for the taskbar, Start and system flyouts.",
             SideEffects = "The taskbar redraws; accent on taskbar is unavailable in light mode.",
-            Read = () => GetInt(Personalize, "SystemUsesLightTheme", 0) == 1 ? 1 : 0,
-            Write = v => { SetInt(Personalize, "SystemUsesLightTheme", v); if (v == 1) SetInt(Personalize, "ColorPrevalence", 0); Native.BroadcastSettingChange("ImmersiveColorSet"); },
+            Read = () => ReadInt(Personalize, "SystemUsesLightTheme", 0) == 1 ? 1 : 0,
+            Write = v => { SetInt(Personalize, "SystemUsesLightTheme", v); Native.BroadcastSettingChange("ImmersiveColorSet"); },
             Touches = new[] { (Personalize, "SystemUsesLightTheme"), (Personalize, "ColorPrevalence") }
         },
         new Tweak
@@ -66,7 +66,7 @@ public static class Tweaks
             Id = "transparency", Name = "Transparency effects", Tier = TweakTier.Supported,
             Description = "Windows' own translucency for the taskbar, Start and Mica windows. WinOrbit's glass works either way.",
             SideEffects = "Turning it off makes system surfaces opaque and saves a little GPU work.",
-            Read = () => GetInt(Personalize, "EnableTransparency", 1),
+            Read = () => ReadInt(Personalize, "EnableTransparency", 1),
             Write = v => { SetInt(Personalize, "EnableTransparency", v); Native.BroadcastSettingChange("ImmersiveColorSet"); },
             Touches = new[] { (Personalize, "EnableTransparency") }
         },
@@ -75,7 +75,7 @@ public static class Tweaks
             Id = "accent-taskbar", Name = "Accent on Start and taskbar", Tier = TweakTier.Supported,
             Description = "Tint Start and the taskbar with the accent colour. Requires Windows mode = Dark.",
             SideEffects = "Ignored by Windows while Windows mode is Light.",
-            Read = () => GetInt(Personalize, "ColorPrevalence", 0),
+            Read = () => ReadInt(Personalize, "ColorPrevalence", 0),
             Write = v => { SetInt(Personalize, "ColorPrevalence", v); Native.BroadcastSettingChange("ImmersiveColorSet"); },
             Touches = new[] { (Personalize, "ColorPrevalence") }
         },
@@ -84,7 +84,7 @@ public static class Tweaks
             Id = "accent-titlebars", Name = "Accent on title bars and borders", Tier = TweakTier.Supported,
             Description = "Colour window title bars and borders with the accent colour.",
             SideEffects = "Applies to apps that use the standard Windows frame.",
-            Read = () => GetInt(Dwm, "ColorPrevalence", 0),
+            Read = () => ReadInt(Dwm, "ColorPrevalence", 0),
             Write = v => { SetInt(Dwm, "ColorPrevalence", v); Native.BroadcastSettingChange("ImmersiveColorSet"); },
             Touches = new[] { (Dwm, "ColorPrevalence") }
         },
@@ -93,15 +93,19 @@ public static class Tweaks
             Id = "animations", Name = "Animation effects", Tier = TweakTier.Supported,
             Description = "Windows' own window and control animations (SPI_SETCLIENTAREAANIMATION).",
             SideEffects = "Off makes Windows feel snappier and also enables Reduced Motion in apps that respect it.",
-            Read = () => { var v = 0; Native.SystemParametersInfoBool(Native.SPI_GETCLIENTAREAANIMATION, 0, ref v, 0); return v != 0 ? 1 : 0; },
-            Write = v => Native.SystemParametersInfoSet(Native.SPI_SETCLIENTAREAANIMATION, 0, new IntPtr(v), Native.SPIF_UPDATEINIFILE | Native.SPIF_SENDCHANGE),
+            Read = () => { var v = 0; if (!Native.SystemParametersInfoBool(Native.SPI_GETCLIENTAREAANIMATION, 0, ref v, 0)) throw new IOException("Could not read animation effects."); return v != 0 ? 1 : 0; },
+            Write = v =>
+            {
+                if (!Native.SystemParametersInfoSet(Native.SPI_SETCLIENTAREAANIMATION, 0, new IntPtr(v), Native.SPIF_UPDATEINIFILE | Native.SPIF_SENDCHANGE))
+                    throw new IOException("Windows could not change animation effects.");
+            },
         },
         new Tweak
         {
             Id = "taskbar-align", Name = "Taskbar alignment", Tier = TweakTier.Tweak, Options = new[] { "Left", "Centre" },
             Description = "Position of the taskbar icons. WinOrbit's island looks best with centred icons.",
             SideEffects = "The taskbar re-lays out its icons.",
-            Read = () => GetInt(Advanced, "TaskbarAl", 1),
+            Read = () => ReadInt(Advanced, "TaskbarAl", 1),
             Write = v => { SetInt(Advanced, "TaskbarAl", v); Native.BroadcastSettingChange("TraySettings"); },
             Touches = new[] { (Advanced, "TaskbarAl") }
         },
@@ -115,7 +119,8 @@ public static class Tweaks
             {
                 var d = new Native.APPBARDATA { cbSize = Marshal.SizeOf<Native.APPBARDATA>(), hWnd = Native.FindWindow("Shell_TrayWnd", null) };
                 d.lParam = new IntPtr(v == 1 ? Native.ABS_AUTOHIDE : Native.ABS_ALWAYSONTOP);
-                Native.SHAppBarMessage(Native.ABM_SETSTATE, ref d);
+                if (d.hWnd == IntPtr.Zero || Native.SHAppBarMessage(Native.ABM_SETSTATE, ref d) == UIntPtr.Zero)
+                    throw new IOException("Windows could not change taskbar auto-hide.");
             }
         },
         new Tweak
@@ -123,7 +128,7 @@ public static class Tweaks
             Id = "taskbar-search", Name = "Taskbar search", Tier = TweakTier.Tweak, Options = new[] { "Hidden", "Icon", "Box" },
             Description = "How search appears on the taskbar. Hiding it gives a cleaner, more minimal bar.",
             SideEffects = "Search remains available from Start and with Win+S.",
-            Read = () => Math.Clamp(GetInt(Search, "SearchboxTaskbarMode", 2), 0, 2) switch { 0 => 0, 1 => 1, _ => 2 },
+            Read = () => ReadInt(Search, "SearchboxTaskbarMode", 2),
             Write = v => { SetInt(Search, "SearchboxTaskbarMode", v); Native.BroadcastSettingChange("TraySettings"); },
             Touches = new[] { (Search, "SearchboxTaskbarMode") }
         },
@@ -132,11 +137,23 @@ public static class Tweaks
             Id = "taskview", Name = "Task view button", Tier = TweakTier.Tweak,
             Description = "Show or hide the Task view button on the taskbar.",
             SideEffects = "Task view stays available with Win+Tab.",
-            Read = () => GetInt(Advanced, "ShowTaskViewButton", 1),
+            Read = () => ReadInt(Advanced, "ShowTaskViewButton", 1),
             Write = v => { SetInt(Advanced, "ShowTaskViewButton", v); Native.BroadcastSettingChange("TraySettings"); },
             Touches = new[] { (Advanced, "ShowTaskViewButton") }
         },
     };
+
+    // A read error must not turn into a made-up backup. Use the Windows default only for a missing value.
+    private static int ReadInt(string key, string name, int fallback)
+    {
+        using var k = Registry.CurrentUser.OpenSubKey(key);
+        return k?.GetValue(name) switch
+        {
+            null => fallback,
+            int value => value,
+            _ => throw new InvalidDataException($"Unexpected Windows setting format for {name}.")
+        };
+    }
 
     public static int GetInt(string key, string name, int fallback)
     {
@@ -150,54 +167,40 @@ public static class Tweaks
     }
 
     // ----- backup / revert -----
-    public sealed class Backup
-    {
-        public DateTime Taken { get; set; }
-        public Dictionary<string, int> Values { get; set; } = new();   // tweak id → original option
-        public string? AccentColor { get; set; }
-        public string? Wallpaper { get; set; }
-    }
+    private static TweakRecovery Recovery => new(BackupFile);
+    internal static TweakBackup LoadBackup() => Recovery.Load();
 
-    public static Backup LoadBackup() => Json.Read<Backup>(BackupFile) ?? new Backup();
+    public static void Apply(Tweak t, int value) => ApplyBatch([(t, value)]);
 
-    /// <summary>Record the current value the first time a tweak is changed. Later changes keep the original.</summary>
-    public static void Remember(Tweak t)
+    internal static void ApplyBatch(IEnumerable<(Tweak Setting, int Value)> settings, Color? accent = null)
     {
-        var b = LoadBackup();
-        if (b.Values.ContainsKey(t.Id)) return;
-        if (b.Taken == default) b.Taken = DateTime.Now;
-        b.Values[t.Id] = t.Read();
-        Json.Write(BackupFile, b);
-    }
+        var changes = settings.ToList();
+        // Windows light mode also clears the taskbar accent. Back it up in the same transaction.
+        if (changes.Any(c => c.Setting.Id == "system-theme" && c.Value == 1))
+            changes.Add((All.First(t => t.Id == "accent-taskbar"), 0));
 
-    public static void Apply(Tweak t, int value)
-    {
-        Remember(t);
-        try { t.Write(value); Log.Info($"Tweak {t.Id} = {value}"); }
-        catch (Exception ex) { Log.Error($"Tweak {t.Id} failed", ex); throw; }
-    }
-
-    /// <summary>Restore everything WinOrbit changed to how it was before.</summary>
-    public static int RevertAll()
-    {
-        var b = LoadBackup();
-        var n = 0;
-        foreach (var (id, value) in b.Values)
+        Recovery.Change(changes.Select(c => c.Setting), () =>
         {
-            var t = All.FirstOrDefault(x => x.Id == id);
-            if (t is null) continue;
-            try { t.Write(value); n++; } catch (Exception ex) { Log.Error($"Revert {id}", ex); }
-        }
-        if (b.AccentColor is { } accent) { try { SetSystemAccent(ColorMath.Parse(accent), false); n++; } catch { } }
-        if (b.Wallpaper is { } wp && File.Exists(wp)) { WallpaperEngine.SetWallpaper(wp); n++; }
-        try { File.Move(BackupFile, BackupFile + $".restored-{DateTime.Now:yyyyMMdd-HHmmss}"); } catch { }
-        return n;
+            foreach (var (t, value) in changes)
+            {
+                t.Write(value);
+                Log.Info($"Tweak {t.Id} = {value}");
+            }
+            if (accent is { } color) WriteAccent(color);
+        }, accent: accent.HasValue ? () => ColorMath.Hex(CurrentSystemAccent()) : null);
     }
+
+    internal static RestoreResult RevertAll() => Recovery.Restore(All, hex =>
+    {
+        var color = ColorMath.Parse(hex);
+        if (color.A != 255) throw new InvalidDataException("Invalid accent colour in backup.");
+        WriteAccent(color);
+    }, WallpaperEngine.SetWallpaper);
 
     // ----- system accent colour -----
     public static Color CurrentSystemAccent()
     {
-        var v = GetInt(Dwm, "AccentColor", unchecked((int)0xFFD77800));
+        var v = ReadInt(Dwm, "AccentColor", unchecked((int)0xFFD77800));
         var u = unchecked((uint)v);   // ABGR
         return Color.FromRgb((byte)(u & 0xFF), (byte)((u >> 8) & 0xFF), (byte)((u >> 16) & 0xFF));
     }
@@ -206,13 +209,10 @@ public static class Tweaks
     /// Set the Windows accent colour the way Settings does: DWM accent values plus the Explorer accent palette.
     /// Title bars update at once; Start and the taskbar pick it up on the colour-set broadcast.
     /// </summary>
-    public static void SetSystemAccent(Color c, bool remember = true)
+    public static void SetSystemAccent(Color c) => ApplyBatch([], c);
+
+    private static void WriteAccent(Color c)
     {
-        if (remember)
-        {
-            var b = LoadBackup();
-            if (b.AccentColor is null) { b.AccentColor = ColorMath.Hex(CurrentSystemAccent()); if (b.Taken == default) b.Taken = DateTime.Now; Json.Write(BackupFile, b); }
-        }
         var abgr = unchecked((int)(0xFF000000u | ((uint)c.B << 16) | ((uint)c.G << 8) | c.R));
         var argb = unchecked((int)(0xC4000000u | ((uint)c.R << 16) | ((uint)c.G << 8) | c.B));
         SetInt(Dwm, "AccentColor", abgr);
@@ -244,13 +244,6 @@ public static class Tweaks
     /// <summary>Render a gradient as a PNG at the primary display's resolution and make it the wallpaper.</summary>
     public static string ApplyGradientWallpaper(Brush gradient, int width, int height)
     {
-        var b = LoadBackup();
-        if (b.Wallpaper is null)
-        {
-            try { using var k = Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop"); b.Wallpaper = k?.GetValue("WallPaper") as string ?? ""; } catch { b.Wallpaper = ""; }
-            if (b.Taken == default) b.Taken = DateTime.Now;
-            Json.Write(BackupFile, b);
-        }
         var dv = new DrawingVisual();
         using (var dc = dv.RenderOpen())
         {
@@ -265,14 +258,23 @@ public static class Tweaks
         rtb.Render(dv);
         var dir = Path.Combine(Paths.Root, "wallpapers");
         Directory.CreateDirectory(dir);
-        var file = Path.Combine(dir, $"gradient-{DateTime.Now:yyyyMMdd-HHmmss}.png");
+        var file = Path.Combine(dir, $"gradient-{Guid.NewGuid():N}.png");
         using (var fs = File.Create(file))
         {
             var enc = new PngBitmapEncoder();
             enc.Frames.Add(BitmapFrame.Create(rtb));
             enc.Save(fs);
         }
-        WallpaperEngine.SetWallpaper(file);
+        Recovery.Change([], () =>
+        {
+            if (!WallpaperEngine.SetWallpaper(file)) throw new IOException("Windows could not apply the gradient wallpaper.");
+        }, wallpaper: () =>
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop");
+            if (key?.GetValue("WallPaper") is not string original || !File.Exists(original))
+                throw new IOException("Cannot back up the current wallpaper. Select an available picture in Windows first.");
+            return original;
+        });
         return file;
     }
 }

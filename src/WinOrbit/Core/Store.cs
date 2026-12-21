@@ -72,7 +72,7 @@ public static class Json
     }
 
     /// <summary>Atomic write: a crash mid-save can never leave a half-written settings file.</summary>
-    public static void Write<T>(string path, T value)
+    public static bool Write<T>(string path, T value)
     {
         try
         {
@@ -80,8 +80,9 @@ public static class Json
             var tmp = path + ".tmp";
             File.WriteAllText(tmp, JsonSerializer.Serialize(value, Options));
             File.Move(tmp, path, true);
+            return true;
         }
-        catch (Exception ex) { Log.Error($"Could not write {Path.GetFileName(path)}", ex); }
+        catch (Exception ex) { Log.Error($"Could not write {Path.GetFileName(path)}", ex); return false; }
     }
 
     public static T Clone<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value, Options), Options)!;
@@ -158,8 +159,8 @@ public sealed class Store
     public void Flush()
     {
         _timer?.Stop();
-        if (_dirtySettings) { Json.Write(Paths.Settings, Settings); _dirtySettings = false; }
-        if (_dirtyData) { Json.Write(Paths.Data, Data); _dirtyData = false; }
+        if (_dirtySettings) _dirtySettings = !Json.Write(Paths.Settings, Settings);
+        if (_dirtyData) _dirtyData = !Json.Write(Paths.Data, Data);
     }
 
     // ----- themes & profiles on disk (one file each, so they are easy to share) -----
