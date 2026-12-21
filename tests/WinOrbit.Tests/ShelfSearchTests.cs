@@ -1,8 +1,10 @@
+using WinOrbit.Core;
 using WinOrbit.Launcher;
 using Xunit;
 
 namespace WinOrbit.Tests;
 
+[Collection("Local storage")]
 public class ShelfSearchTests
 {
     [Theory]
@@ -37,5 +39,43 @@ public class ShelfSearchTests
         Assert.Equal(ItemKind.Shelf, item.Kind);
         Assert.DoesNotContain("report", item.Title);
         Assert.DoesNotContain("private", item.Subtitle);
+    }
+
+    [Fact]
+    public void Launcher_keeps_duplicate_names_distinct_and_never_ranks_or_web_searches_shelf_results()
+    {
+        using var storage = new LocalStorage();
+        var previous = Hub.Store;
+        Assert.Empty(Hub.Shelf.Paths);
+        try
+        {
+            Hub.Store = new Store();
+            var island = Hub.Settings.Island;
+            island.Enabled = true;
+            island.Modules = ["shelf"];
+            Hub.Shelf.Add(["work/report.txt", "school/report.txt"]);
+            var results = LauncherIndex.Search("shelf report", []);
+            Assert.Equal(2, results.Count);
+            Assert.Contains("work", results[0].Subtitle);
+            Assert.Contains("school", results[1].Subtitle);
+            Assert.All(results, item =>
+            {
+                Assert.Equal(ItemKind.Shelf, item.Kind);
+                Assert.Equal("report.txt", item.Title);
+                LauncherIndex.Used(item);
+            });
+            Assert.Empty(Hub.Store.Data.LaunchCounts);
+            Assert.Equal("shelf-none", Assert.Single(LauncherIndex.Search("shelf absent", [])).Key);
+            island.Modules.Clear();
+            Assert.Equal("shelf-none", Assert.Single(LauncherIndex.Search("shelf", [])).Key);
+            island.Modules.Add("shelf");
+            island.Enabled = false;
+            Assert.Equal("shelf-none", Assert.Single(LauncherIndex.Search("shelf", [])).Key);
+        }
+        finally
+        {
+            Hub.Shelf.Clear();
+            Hub.Store = previous;
+        }
     }
 }
