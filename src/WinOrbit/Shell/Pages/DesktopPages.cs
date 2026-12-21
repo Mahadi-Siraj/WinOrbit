@@ -273,10 +273,28 @@ public sealed class IslandPage : PageBase
             {
                 var url = new TextBox { Text = AiChat.BaseUrl, Width = 260 };
                 System.Windows.Automation.AutomationProperties.SetName(url, "Address");
-                url.LostFocus += (_, _) => { var v = url.Text.Trim().TrimEnd('/'); a.BaseUrl = v == p.DefaultBase ? "" : v; Hub.Store.Save(); Status(); };
+                url.LostFocus += (_, _) =>
+                {
+                    if (AiChat.Current != p || !url.IsLoaded) return;
+                    var v = url.Text.Trim().TrimEnd('/');
+                    if (v.Length == 0) v = p.DefaultBase;
+                    if (v == AiChat.BaseUrl) return;
+                    if (v.Length > 0 && AiEndpoint.Problem(p.Id, v) is { } problem)
+                    {
+                        url.Text = AiChat.BaseUrl;
+                        status.Text = problem + " Address unchanged.";
+                        return;
+                    }
+                    a.BaseUrl = v == p.DefaultBase ? "" : v;
+                    a.Model = "";
+                    Hub.AiChat.Clear();
+                    Hub.Store.Save();
+                    Build();
+                    Status();
+                };
                 details.Children.Add(Kit.Row("Address", p.Id == "local"
                     ? "Ollama: http://127.0.0.1:11434/v1 (the default) · LM Studio: http://127.0.0.1:1234/v1. Start the app and download a model there first."
-                    : "The service's OpenAI-compatible address, usually ending in /v1. It must start with https unless it runs on this PC.", url));
+                    : "Use HTTPS outside this PC. Changing the address clears the chat and model. Keys are separate for each address.", url));
             }
             if (p.NeedsKey || p.Id == "custom")
             {
@@ -286,12 +304,12 @@ public sealed class IslandPage : PageBase
                 var buttons = new List<UIElement> { box, Kit.Btn(has ? "Replace" : "Save key", () =>
                 {
                     if (box.Password.Trim().Length == 0) return;
-                    try { AiChat.SaveKey(p.Id, box.Password); } catch (Exception ex) { status.Text = ex.Message; return; }
+                    try { AiChat.SaveKey(p.Id, box.Password); Hub.AiChat.Clear(); } catch (Exception ex) { status.Text = ex.Message; return; }
                     box.Clear();
                     Build();
                     Status();
                 }, accent: !has) };
-                if (has) buttons.Add(Kit.Btn("Remove", () => { AiChat.ForgetKey(p.Id); Build(); Status(); }));
+                if (has) buttons.Add(Kit.Btn("Remove", () => { AiChat.ForgetKey(p.Id); Hub.AiChat.Clear(); Build(); Status(); }));
                 details.Children.Add(Kit.Row("Your key", (has ? "A key is saved. " : "") + p.KeyHint
                     + " It's kept in Windows Credential Manager (encrypted for your Windows account), never in WinOrbit's settings, and sent only to this service.", Kit.Buttons(buttons.ToArray())));
             }
@@ -307,7 +325,14 @@ public sealed class IslandPage : PageBase
                 if (!p.Anthropic)
                 {
                     status.Text = "Asking the service for its models…";
-                    try { names = await AiChat.ModelsAsync(CancellationToken.None); Status(); }
+                    var token = Hub.AiChat.ModelListToken;
+                    try
+                    {
+                        names = await AiChat.ModelsAsync(token);
+                        if (token.IsCancellationRequested || pick?.IsLoaded != true) return;
+                        Status();
+                    }
+                    catch (Exception) when (token.IsCancellationRequested || pick?.IsLoaded != true) { return; }
                     catch (Exception ex) { status.Text = ex is InvalidOperationException or AiException ? ex.Message : "Couldn't get the list: " + ex.Message; return; }
                     if (names.Count == 0) { status.Text = "The service lists no models. For Ollama, download one first (ollama pull llama3.2)."; return; }
                 }
@@ -325,9 +350,10 @@ public sealed class IslandPage : PageBase
         var index = Math.Max(0, Array.FindIndex(AiChat.Providers, x => x.Id == a.Provider));
         return Kit.Section("AI chat", "Chat with an AI from the island: a model running on this PC (free; nothing leaves your computer) or a service like Claude or OpenAI with your own key (you pay that service). Off by default. Answers are plain text; nothing in them is opened or run, and the chat is forgotten when WinOrbit closes.",
             Kit.ToggleRow("AI chat", "Adds an AI tab to the island. Messages are sent only when you press Enter, and only to the service below. A model on this PC needs only this switch; an online service also needs network access (Settings › Privacy & network) and its address must use https. Each request shows in the network ledger (the service's name, never what you wrote).",
-                a.Enabled, v => { a.Enabled = v; Save(); Status(); }, true, ""),
+                a.Enabled, v => { a.Enabled = v; if (!v) Hub.AiChat.Clear(); Save(); Status(); }, true, ""),
             Kit.Row("Model service", null, Kit.Combo(AiChat.Providers.Select(x => x.Name), index, i =>
             {
+                if (a.Provider == AiChat.Providers[i].Id) return;
                 a.Provider = AiChat.Providers[i].Id;
                 a.BaseUrl = "";
                 a.Model = "";

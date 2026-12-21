@@ -58,10 +58,11 @@ public sealed class AiChat
     public static string Model => S.Model.Trim() is { Length: > 0 } m ? m : Current.DefaultModel;
 
     /// <summary>The Credential Manager entry that holds a provider's key.</summary>
-    public static string KeyTarget(string providerId) => "WinOrbit/AI/" + providerId;
-    public static bool HasKey(string providerId) => Native.HasSecret(KeyTarget(providerId));
-    public static void SaveKey(string providerId, string key) { if (!Native.SaveSecret(KeyTarget(providerId), "WinOrbit AI chat", key.Trim())) throw new InvalidOperationException("Windows didn't save the key."); }
-    public static void ForgetKey(string providerId) => Native.DeleteSecret(KeyTarget(providerId));
+    private static string? KeyTarget(string providerId) =>
+        providerId == Current.Id ? AiEndpoint.KeyTarget(providerId, BaseUrl) : null;
+    public static bool HasKey(string providerId) => KeyTarget(providerId) is { } target && Native.HasSecret(target);
+    public static void SaveKey(string providerId, string key) { if (!Native.SaveSecret(KeyTarget(providerId) ?? throw new InvalidOperationException("Enter a valid service address first."), "WinOrbit AI chat", key.Trim())) throw new InvalidOperationException("Windows didn't save the key."); }
+    public static void ForgetKey(string providerId) { if (KeyTarget(providerId) is { } target) Native.DeleteSecret(target); }
 
     /// <summary>What's missing before the chat can work, in plain words, or null when it's ready.</summary>
     public static string? NotReady()
@@ -69,16 +70,29 @@ public sealed class AiChat
         if (!S.Enabled) return "AI chat is off. Turn it on in Settings › Dynamic Island › AI chat.";
         var p = Current;
         if (BaseUrl.Length == 0) return "Enter the service's address in Settings › Dynamic Island › AI chat.";
-        if (!Uri.TryCreate(BaseUrl, UriKind.Absolute, out var uri)) return "The address in Settings isn't a web address.";
+        if (AiEndpoint.Problem(p.Id, BaseUrl) is { } problem) return problem;
+        var uri = new Uri(BaseUrl);
         if (NetworkGate.AiRefusal(uri, true, Hub.Settings.Privacy.NetworkAllowed) is { } why) return why;
         if (p.NeedsKey && !HasKey(p.Id)) return $"Add your {p.Name} key in Settings › Dynamic Island › AI chat.";
         if (Model.Length == 0) return "Choose a model in Settings › Dynamic Island › AI chat.";
         return null;
     }
 
+    private CancellationTokenSource _modelList = new();
+    internal CancellationToken ModelListToken => _modelList.Token;
+
+    internal void CancelRequests()
+    {
+        var old = _modelList;
+        _modelList = new();
+        old.Cancel();
+        old.Dispose();
+        Stop();
+    }
+
     public void Clear()
     {
-        Stop();
+        CancelRequests();
         _turns.Clear();
         Changed?.Invoke();
     }
@@ -102,7 +116,7 @@ public sealed class AiChat
             await StreamAsync(answer, _cts.Token);
             if (answer.Text.Length == 0 && answer.Note.Length == 0) answer.Note = "The model sent an empty answer.";
         }
-        catch (OperationCanceledException) when (_cts.IsCancellationRequested) { answer.Note = "Stopped."; }
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested) { answer.Failed = true; answer.Note = "Stopped."; }
         catch (AiException ex) { answer.Failed = true; answer.Note = ex.Message; }
         catch (Exception ex) { answer.Failed = true; answer.Note = Explain(ex); }
         finally
@@ -113,12 +127,27 @@ public sealed class AiChat
         }
     }
 
+    // Turns are added and evicted in pairs. A failed or stopped exchange must never silently
+    // send the user's prompt again on their next message.
+    internal static List<(bool, string)> History(IReadOnlyList<AiTurn> turns)
+    {
+        var result = new List<(bool, string)>();
+        for (int i = 0; i + 1 < turns.Count; i += 2)
+        {
+            var reply = turns[i + 1];
+            bool pending = i + 2 == turns.Count;
+            if (!pending && (reply.Failed || reply.Text.Length == 0)) continue;
+            result.Add((true, turns[i].Text));
+            if (!pending) result.Add((false, reply.Text));
+        }
+        return result;
+    }
+
     private async Task StreamAsync(AiTurn answer, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var p = Current;
-        var history = _turns.Where(t => t != answer && !t.Failed && t.Text.Length > 0).Select(t => (t.FromUser, t.Text)).ToList();
-        // A conversation must start with the user (the oldest turns may have been dropped).
-        while (history.Count > 0 && !history[0].FromUser) history.RemoveAt(0);
+        var history = History(_turns);
         var url = BaseUrl + (p.Anthropic ? "/messages" : "/chat/completions");
         using var req = new HttpRequestMessage(HttpMethod.Post, url)
         {
@@ -136,6 +165,7 @@ public sealed class AiChat
         var last = DateTime.UtcNow;
         while (await reader.ReadLineAsync(ct) is { } line)
         {
+            ct.ThrowIfCancellationRequested();
             if (!line.StartsWith("data:", StringComparison.Ordinal)) continue;
             var d = ReadEvent(p.Anthropic, line[5..].Trim());
             if (d.Error is { } error) throw new AiException(error);
@@ -152,7 +182,7 @@ public sealed class AiChat
 
     private static void AddKey(HttpRequestMessage req, AiProvider p)
     {
-        var key = Native.ReadSecret(KeyTarget(p.Id));
+        var key = KeyTarget(p.Id) is { } target ? Native.ReadSecret(target) : null;
         if (p.Anthropic)
         {
             req.Headers.TryAddWithoutValidation("x-api-key", key ?? "");
@@ -166,6 +196,7 @@ public sealed class AiChat
     public static async Task<List<string>> ModelsAsync(CancellationToken ct)
     {
         var p = Current;
+        if (AiEndpoint.Problem(p.Id, BaseUrl) is { } problem) throw new AiException(problem);
         using var req = new HttpRequestMessage(HttpMethod.Get, BaseUrl + "/models");
         AddKey(req, p);
         using var resp = await Hub.Net.SendAiAsync(req, "AI chat: list models", ct);

@@ -237,9 +237,12 @@ public sealed class SettingsPage : PageBase
             P.LyricsEnabled, v => { P.LyricsEnabled = v; Hub.Store.Save(); }, true, Glyph.Music));
         var privacy = new List<UIElement>
         {
-            Kit.ToggleRow("Allow optional internet features", "Off by default. While off, WinOrbit cannot open any network connection.", P.NetworkAllowed, v =>
+            Kit.ToggleRow("Allow optional internet features", "Off by default. While off, only an enabled AI model on this PC can connect locally.", P.NetworkAllowed, v =>
             {
-                P.NetworkAllowed = v; Hub.Store.Save(); Hub.Weather.Invalidate(); Hub.Widgets.Apply(); Updates.Apply();
+                P.NetworkAllowed = v;
+                if (!v && (!Uri.TryCreate(AiChat.BaseUrl, UriKind.Absolute, out var address) || !NetworkGate.IsLoopback(address)))
+                    Hub.AiChat.CancelRequests();
+                Hub.Store.Save(); Hub.Weather.Invalidate(); Hub.Widgets.Apply(); Updates.Apply();
                 weatherBody.IsEnabled = v; weatherBody.Opacity = v ? 1 : 0.5;
             }, false, Glyph.Globe),
             weatherBody,
@@ -373,6 +376,7 @@ public sealed class SettingsPage : PageBase
                     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                     e.ExtractToFile(target, true);
                 }
+            Hub.AiChat.Clear();
             Hub.Store.Load();
             Hub.Theme.Load();
             Hub.Profiles.Load();
@@ -390,6 +394,7 @@ public sealed class SettingsPage : PageBase
         var keepRain = Hub.Settings.Rainmeter;
         var fresh = new AppSettings { Rainmeter = keepRain };
         Json.Write(Paths.Settings, fresh, keepPrevious: true);   // the settings before the reset stay as settings.json.bak
+        Hub.AiChat.Clear();
         Hub.Store.Load();
         Hub.ApplyAll();
         Owner?.Reload();
@@ -464,7 +469,7 @@ public sealed class AboutPage : PageBase
 
         var ledger = Hub.Net.Ledger;
         var net = new StackPanel();
-        net.Children.Add(Kit.Row("Network access", Hub.Settings.Privacy.NetworkAllowed ? "Allowed for the optional features you enabled." : "Off — no connections are possible.",
+        net.Children.Add(Kit.Row("Network access", Hub.Settings.Privacy.NetworkAllowed ? "Allowed for the optional features you enabled." : "Off — only local AI connections are possible.",
             Kit.Chip(Hub.Settings.Privacy.NetworkAllowed ? "On" : "Off", Hub.Settings.Privacy.NetworkAllowed ? "T.Warn" : "T.Good"), false));
         net.Children.Add(Kit.Row("Requests this session", ledger.Count == 0 ? "None." : "Each request WinOrbit made, newest first.", Ui.Text(ledger.Count.ToString(), "Text.Body", 14, FontWeights.SemiBold)));
         foreach (var e in ledger.Reverse().Take(12))

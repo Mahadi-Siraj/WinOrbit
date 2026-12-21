@@ -19,7 +19,7 @@ public sealed class NetworkGate
 
     private readonly Func<PrivacySettings> _privacy;
     private readonly Func<bool> _ai;
-    private HttpClient? _client, _aiClient;
+    private HttpClient? _client, _aiClient, _localAiClient;
     private readonly List<Entry> _ledger = new();
 
     public NetworkGate(Func<PrivacySettings> privacy, Func<bool>? aiChat = null) => (_privacy, _ai) = (privacy, aiChat ?? (() => false));
@@ -42,7 +42,8 @@ public sealed class NetworkGate
         return null;
     }
 
-    internal static bool IsLoopback(Uri uri) => uri.IsLoopback || uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase);
+    internal static bool IsLoopback(Uri uri) => uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
+        (uri.HostNameType is UriHostNameType.IPv4 or UriHostNameType.IPv6 && uri.IsLoopback);
 
     /// <summary>
     /// Sends one AI chat request (a model list or a conversation) after the checks in <see cref="AiRefusal"/>. Returns as
@@ -59,14 +60,18 @@ public sealed class NetworkGate
         }
         foreach (var h in request.Headers)
             if (!AiHeaders.Contains(h.Key, StringComparer.OrdinalIgnoreCase)) throw new InvalidOperationException("Header not allowed: " + h.Key);
-        _aiClient ??= new HttpClient(new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(10) }) { Timeout = Timeout.InfiniteTimeSpan };
+        static HttpClient Client(bool proxy) => new(new SocketsHttpHandler
+        {
+            UseCookies = false, AllowAutoRedirect = false, UseProxy = proxy, ConnectTimeout = TimeSpan.FromSeconds(10)
+        }) { Timeout = Timeout.InfiniteTimeSpan };
+        var client = IsLoopback(uri) ? (_localAiClient ??= Client(false)) : (_aiClient ??= Client(true));
         // Waiting for the first byte: a local model may need a while to load; an online one shouldn't.
         using var first = CancellationTokenSource.CreateLinkedTokenSource(ct);
         first.CancelAfter(TimeSpan.FromSeconds(IsLoopback(uri) ? 180 : 60));
         var host = IsLoopback(uri) ? uri.Host + " (this PC)" : uri.Host;
         try
         {
-            var response = await _aiClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, first.Token);
+            var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, first.Token);
             Record(host, purpose, response.IsSuccessStatusCode ? "OK" : "FAILED: HTTP " + (int)response.StatusCode);
             return response;
         }
