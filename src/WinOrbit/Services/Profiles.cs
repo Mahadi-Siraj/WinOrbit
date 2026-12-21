@@ -41,7 +41,7 @@ public sealed class ProfileService
     {
         Name = name,
         ThemeId = Hub.Settings.ActiveThemeId,
-        Island = Hub.Settings.Island.Clone(),
+        Island = ForDesktop(Hub.Settings.Island, new IslandSettings()),
         Widgets = Hub.Settings.Widgets.Select(w => w.Clone()).ToList(),
         Layout = Hub.Settings.Layout.Clone(),
         ReducedMotion = Hub.Settings.General.ReducedMotion
@@ -113,7 +113,7 @@ public sealed class ProfileService
         foreach (var w in copy.Widgets) if (string.IsNullOrEmpty(w.Monitor)) w.Monitor = Monitors.Primary.Device;
 
         s.ActiveThemeId = copy.ThemeId;
-        s.Island = copy.Island;
+        s.Island = ForDesktop(copy.Island, s.Island);
         s.Widgets = copy.Widgets;
         s.Layout = copy.Layout;
         s.General.ReducedMotion = copy.ReducedMotion;
@@ -160,6 +160,16 @@ public sealed class ProfileService
         });
     }
 
+    // Profiles (including automatic switches and old snapshots) cannot grant or revoke access.
+    internal static IslandSettings ForDesktop(IslandSettings saved, IslandSettings current)
+    {
+        var next = saved.Clone();
+        next.ClipboardHistory = current.ClipboardHistory;
+        next.AppCards = current.AppCards;
+        next.CodingAgents = current.CodingAgents;
+        return next;
+    }
+
     public bool CanRestorePrevious => Hub.Settings.Previous is not null;
 
     public void RestorePrevious()
@@ -170,7 +180,7 @@ public sealed class ProfileService
         var current = Capture("Previous desktop");
         current.Id = s.ActiveProfileId;
         s.ActiveThemeId = prev.ThemeId;
-        s.Island = prev.Island;
+        s.Island = ForDesktop(prev.Island, s.Island);
         s.Widgets = prev.Widgets;
         s.Layout = prev.Layout;
         s.General.ReducedMotion = prev.ReducedMotion;

@@ -602,7 +602,11 @@ public partial class IslandWindow
     }
 
     // ------------------------------------------------------------------ clipboard tab
-    private void OnClipboardChanged() { if (_expanded && _tab == "clipboard") RenderClipboard(); }
+    private void OnClipboardChanged()
+    {
+        if (_expanded && _tab == "clipboard") RenderClipboard();
+        else ClipList.Children.Clear(); // Release removed previews and their click handlers even while hidden.
+    }
 
     private void RenderClipboard()
     {
@@ -643,9 +647,9 @@ public partial class IslandWindow
         row.MouseLeftButtonUp += (_, e) =>
         {
             if (e.OriginalSource is DependencyObject d && FindParent<Button>(d) is not null) return;
-            Hub.Clipboard.Copy(item);
+            var copied = Hub.Clipboard.Copy(item);
             Collapse();
-            Peek(Glyph.Copy, "Copied — press Ctrl+V to paste", 1.6);
+            Peek(Glyph.Copy, copied ? "Copied — press Ctrl+V to paste" : "Couldn’t copy this item", 1.6);
         };
         return row;
     }

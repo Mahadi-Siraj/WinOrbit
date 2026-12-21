@@ -61,7 +61,7 @@ public static class ClipSearch
         if (Term(query) is not { } term) yield break;
         if (!Hub.Settings.Island.ClipboardHistory)
         {
-            yield return new LauncherItem { Kind = ItemKind.Action, Key = "clip-off", Title = "Clipboard history is off", Subtitle = "Turn it on in Dynamic Island › Clipboard history (kept in memory only)", Glyph = Design.Glyph.Copy, Score = 10_000,
+            yield return new LauncherItem { Kind = ItemKind.Clip, Key = "clip-off", Title = "Clipboard history is off", Subtitle = "Turn it on in Dynamic Island › Clipboard history (kept in memory only)", Glyph = Design.Glyph.Copy, Score = 10_000,
                 Run = () => App.Current.ShowMain("island") };
             yield break;
         }
@@ -69,7 +69,7 @@ public static class ClipSearch
         var found = Find(Hub.Clipboard.Items, term);
         if (found.Count == 0)
         {
-            yield return new LauncherItem { Kind = ItemKind.Action, Key = "clip-none", Title = term.Length == 0 ? "Nothing copied yet" : $"Nothing copied matches “{term}”", Subtitle = "Clipboard history", Glyph = Design.Glyph.Copy, Score = 10_000 };
+            yield return new LauncherItem { Kind = ItemKind.Clip, Key = "clip-none", Title = term.Length == 0 ? "Nothing copied yet" : $"Nothing copied matches “{term}”", Subtitle = "Clipboard history", Glyph = Design.Glyph.Copy, Score = 10_000 };
             yield break;
         }
         var rank = 0;
@@ -79,9 +79,9 @@ public static class ClipSearch
             var kind = it.Kind switch { ClipKind.Link => "Link", ClipKind.Image => "Image", ClipKind.Files => "Files", _ => "Text" };
             yield return new LauncherItem
             {
-                Kind = ItemKind.Calc, Key = "clip", Title = Line(it), Glyph = Design.Glyph.Copy, Score = 10_000 - rank++,
+                Kind = ItemKind.Clip, Key = "clip", Title = Line(it), Glyph = Design.Glyph.Copy, Score = 10_000 - rank++,
                 Subtitle = $"{kind} · {(it.Pinned ? "pinned" : Ago(it.At, now))} · Enter copies it again",
-                Run = () => Hub.Clipboard.Copy(it)
+                Run = () => Hub.Island.Peek(Design.Glyph.Copy, Hub.Clipboard.Copy(it) ? "Copied" : "Couldn’t copy this item")
             };
         }
     }

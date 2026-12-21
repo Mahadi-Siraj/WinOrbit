@@ -128,6 +128,7 @@ public sealed class ProfilesPage : PageBase
         var dlg = new SaveFileDialog { FileName = all[i].Name + ".glassprofile", Filter = "WinOrbit profile|*.glassprofile" };
         if (dlg.ShowDialog() != true) return;
         var p = Json.Clone(all[i]);
+        p.Island = ProfileService.ForDesktop(p.Island, new IslandSettings());
         p.BuiltIn = false;
         var theme = Hub.Theme.Find(p.ThemeId);
         Json.Write(dlg.FileName, new ProfileBundle { Profile = p, Theme = theme is { BuiltIn: false } ? theme : null });
@@ -325,6 +326,7 @@ public sealed class SettingsPage : PageBase
                     e.ExtractToFile(target, true);
                 }
             Hub.Store.Load();
+            Hub.Clipboard.Reload();
             Hub.Theme.Load();
             Hub.Profiles.Load();
             DesktopSets.Load();
@@ -342,6 +344,7 @@ public sealed class SettingsPage : PageBase
         var fresh = new AppSettings { Rainmeter = keepRain };
         Json.Write(Paths.Settings, fresh);
         Hub.Store.Load();
+        Hub.Clipboard.Reload();
         Hub.ApplyAll();
         Owner?.Reload();
     }

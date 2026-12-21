@@ -79,6 +79,8 @@ public sealed class LauncherWindow : Window
         _glass.Content = stack;
         Content = new Grid { Margin = new Thickness(Pad), Children = { _glass } };
 
+        Hub.Clipboard.Changed += RefreshClipboard;
+        Closed += (_, _) => Hub.Clipboard.Changed -= RefreshClipboard;
         Deactivated += (_, _) => Dismiss();
         LocationChanged += (_, _) => _glass.UpdateBackdrop();
         SizeChanged += (_, _) => _glass.UpdateBackdrop();
@@ -119,7 +121,13 @@ public sealed class LauncherWindow : Window
     {
         if (!IsVisible) return;
         Hide();
+        if (ClipSearch.Term(_box.Text) is not null) _box.Clear();
         _armed = null;
+    }
+
+    private void RefreshClipboard()
+    {
+        if (ClipSearch.Term(_box.Text) is not null) Refresh();
     }
 
     private void Refresh()

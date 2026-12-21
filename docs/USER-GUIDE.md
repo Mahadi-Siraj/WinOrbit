@@ -157,6 +157,8 @@ New installs start with **simple settings**: each page shows the settings most p
 
 ## Profiles and automation
 
+Switching profiles, applying an imported profile or restoring the previous desktop keeps your choices for **Clipboard history**, **App cards** and **Coding agents**. Change these under **Dynamic Island**. Turning history off clears unpinned items immediately. Pinned text stays saved and appears again when you turn history back on. Launcher searches beginning with `clip` or `clipboard` followed by a space stay local and offer no web search.
+
 * A profile stores theme + island + widget layout + reduced motion. **Restore previous desktop** undoes the last switch.
 * Built in: **Study** (warm and calm, focus timer and calendar), **Gaming** (teal, island hides in fullscreen), **Productivity** (calendar, tasks, media, system), **Lo-fi** (Neon glass, a big clock with a visualiser and now playing under it, new songs pop up on the island), **Minimal** (one clock) and **Night** (Midnight glass, reduced motion, dims a DDC/CI monitor to 35 %). Leaving Night for a profile that doesn't set a brightness puts the screen back to where it was.
 * Automation is **off** until you enable it: switch by time of day, while a fullscreen app runs, or when a chosen app is in front (e.g. `code`, `photoshop`). Rules end automatically and restore the previous profile.

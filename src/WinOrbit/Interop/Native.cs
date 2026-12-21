@@ -10,6 +10,12 @@ namespace WinOrbit.Interop;
 /// </summary>
 public static class Native
 {
+    // ---------- clipboard ----------
+    [DllImport("user32.dll", SetLastError = true)] internal static extern bool AddClipboardFormatListener(IntPtr hwnd);
+    [DllImport("user32.dll", SetLastError = true)] internal static extern bool RemoveClipboardFormatListener(IntPtr hwnd);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] internal static extern uint RegisterClipboardFormat(string name);
+    [DllImport("user32.dll")] internal static extern bool IsClipboardFormatAvailable(uint format);
+
     // ---------- structs ----------
     [StructLayout(LayoutKind.Sequential)]
     public struct RECT

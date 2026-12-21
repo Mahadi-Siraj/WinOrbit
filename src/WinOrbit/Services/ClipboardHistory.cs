@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using WinOrbit.Core;
+using static WinOrbit.Interop.Native;
 
 namespace WinOrbit.Services;
 
@@ -43,109 +44,162 @@ public sealed class ClipboardHistory
     private readonly Store _store;
     private readonly Func<IslandSettings> _settings;
     private readonly List<ClipItem> _items = new();
-    private HwndSource? _window;
+    private readonly Func<Action, IDisposable?> _listen;
+    private readonly Func<ClipItem?> _read;
+    private IDisposable? _listener;
     private bool _selfWrite;
-    private static readonly uint ExcludeFormat = RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing");
-    private static readonly uint HistoryFormat = RegisterClipboardFormat("CanIncludeInClipboardHistory");
-    private static readonly uint IgnoreFormat = RegisterClipboardFormat("Clipboard Viewer Ignore");
+    private int _session;
 
     public event Action? Changed;
-    public IReadOnlyList<ClipItem> Items => _items;
-    public bool Listening => _window is not null;
+    public IReadOnlyList<ClipItem> Items => _settings().ClipboardHistory ? _items : Array.Empty<ClipItem>();
+    public bool Listening => _listener is not null;
 
     public ClipboardHistory(Store store, Func<IslandSettings> settings)
+        : this(store, settings, null, ReadClipboard) { }
+
+    internal ClipboardHistory(Store store, Func<IslandSettings> settings, Func<Action, IDisposable?>? listen, Func<ClipItem?> read)
     {
+        _listen = listen ?? Listen;
+        _read = read;
         _store = store;
         _settings = settings;
-        foreach (var pin in store.Data.ClipPins) _items.Add(new ClipItem { Kind = IsLink(pin) ? ClipKind.Link : ClipKind.Text, Text = pin, Pinned = true });
+        LoadPins();
     }
 
-    [DllImport("user32.dll", SetLastError = true)] private static extern bool AddClipboardFormatListener(IntPtr hwnd);
-    [DllImport("user32.dll", SetLastError = true)] private static extern bool RemoveClipboardFormatListener(IntPtr hwnd);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern uint RegisterClipboardFormat(string name);
-    [DllImport("user32.dll")] private static extern bool IsClipboardFormatAvailable(uint format);
+    private void LoadPins()
+    {
+        foreach (var pin in _store.Data.ClipPins) _items.Add(new ClipItem { Kind = IsLink(pin) ? ClipKind.Link : ClipKind.Text, Text = pin, Pinned = true });
+    }
 
     /// <summary>Start or stop listening to match the setting.</summary>
     public void Apply()
     {
         var want = _settings().ClipboardHistory;
-        if (want && _window is null)
+        if (want && !Listening)
         {
-            _window = new HwndSource(new HwndSourceParameters("WinOrbit clipboard") { ParentWindow = new IntPtr(-3), Width = 0, Height = 0, WindowStyle = 0 });   // message-only window
-            _window.AddHook(Hook);
-            AddClipboardFormatListener(_window.Handle);
-            Log.Info("Clipboard history on");
+            var session = ++_session;
+            _listener = _listen(() => Capture(session));
+            Changed?.Invoke();
+            if (Listening) Log.Info("Clipboard history on");
         }
-        else if (!want && _window is not null)
+        else if (!want && Listening)
         {
-            RemoveClipboardFormatListener(_window.Handle);
-            _window.Dispose();
-            _window = null;
-            _items.RemoveAll(i => !i.Pinned);   // turning it off forgets everything that wasn't pinned
+            Stop();
+            _items.RemoveAll(i => !i.Pinned);
             Changed?.Invoke();
             Log.Info("Clipboard history off; unpinned items cleared");
         }
     }
 
-    private IntPtr Hook(IntPtr hwnd, int msg, IntPtr w, IntPtr l, ref bool handled)
+    private void Stop()
     {
-        if (msg == WmClipboardUpdate)
-        {
-            if (_selfWrite) { _selfWrite = false; return IntPtr.Zero; }
-            // Read slightly later: the copying app may still hold the clipboard open.
-            Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Background, Capture);
-        }
-        return IntPtr.Zero;
+        ++_session; // Invalidate callbacks already queued on the dispatcher before disposing the HWND.
+        var old = _listener;
+        _listener = null;
+        _selfWrite = false;
+        old?.Dispose();
     }
 
-    private bool IsPrivate()
+    // Reset and backup restore replace both settings and user data, including the list of pins.
+    public void Reload()
+    {
+        Stop();
+        _items.Clear();
+        LoadPins();
+        if (_settings().ClipboardHistory) Apply();
+        else Changed?.Invoke();
+    }
+
+    private IDisposable? Listen(Action capture)
+    {
+        var window = new HwndSource(new HwndSourceParameters("WinOrbit clipboard")
+            { ParentWindow = new IntPtr(-3), Width = 0, Height = 0, WindowStyle = 0 });
+        window.AddHook(Hook);
+        if (AddClipboardFormatListener(window.Handle)) return new Listener(window);
+        window.Dispose();
+        Log.Warn("Could not start clipboard history");
+        return null;
+
+        IntPtr Hook(IntPtr hwnd, int msg, IntPtr w, IntPtr l, ref bool handled)
+        {
+            if (msg == WmClipboardUpdate)
+            {
+                if (_selfWrite) _selfWrite = false;
+                else window.Dispatcher.BeginInvoke(DispatcherPriority.Background, capture);
+            }
+            return IntPtr.Zero;
+        }
+    }
+
+    private sealed class Listener(HwndSource window) : IDisposable
+    {
+        public void Dispose()
+        {
+            RemoveClipboardFormatListener(window.Handle);
+            window.Dispose();
+        }
+    }
+
+    private static readonly uint ExcludeFormat = RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing");
+    private static readonly uint HistoryFormat = RegisterClipboardFormat("CanIncludeInClipboardHistory");
+    private static readonly uint IgnoreFormat = RegisterClipboardFormat("Clipboard Viewer Ignore");
+
+    private static bool IsPrivate()
     {
         if (IsClipboardFormatAvailable(ExcludeFormat) || IsClipboardFormatAvailable(IgnoreFormat)) return true;
         if (IsClipboardFormatAvailable(HistoryFormat))
         {
             try
             {
-                if (Clipboard.GetData("CanIncludeInClipboardHistory") is MemoryStream ms && ms.Length >= 4)
-                {
-                    var b = ms.ToArray();
-                    if (BitConverter.ToInt32(b, 0) == 0) return true;
-                }
+                if (Clipboard.GetData("CanIncludeInClipboardHistory") is not MemoryStream ms || ms.Length < 4) return true;
+                return BitConverter.ToInt32(ms.ToArray(), 0) == 0;
             }
             catch { return true; }   // can't tell → treat as private
         }
         return false;
     }
 
-    private void Capture()
+    private bool Active(int session) => session == _session && Listening && _settings().ClipboardHistory;
+
+    private async void Capture(int session)
     {
-        for (var attempt = 0; attempt < 3; attempt++)
+        for (var attempt = 0; attempt < 3 && Active(session); attempt++)
         {
             try
             {
-                if (IsPrivate()) return;
-                ClipItem? item = null;
-                if (Clipboard.ContainsFileDropList())
-                {
-                    var files = Clipboard.GetFileDropList().Cast<string>().ToArray();
-                    if (files.Length > 0) item = new ClipItem { Kind = ClipKind.Files, Files = files };
-                }
-                else if (Clipboard.ContainsImage())
-                {
-                    var img = Clipboard.GetImage();
-                    if (img is not null) item = FromImage(img);
-                }
-                else if (Clipboard.ContainsText())
-                {
-                    var text = Clipboard.GetText();
-                    if (!string.IsNullOrWhiteSpace(text) && text.Length <= 100_000)
-                        item = new ClipItem { Kind = IsLink(text) ? ClipKind.Link : ClipKind.Text, Text = text };
-                }
-                if (item is not null) Add(item);
+                // Reading from another application can pump messages. Recheck before publishing too.
+                if (_read() is { } item && Active(session)) Add(item);
                 return;
             }
-            catch (COMException) { Thread.Sleep(60); }   // clipboard busy
+            catch (COMException)
+            {
+                if (attempt < 2) await Task.Delay(60); // Let the UI process an opt-out while the clipboard is busy.
+            }
             catch (Exception ex) { Log.Warn("Clipboard read: " + ex.Message); return; }
         }
+    }
+
+    private static ClipItem? ReadClipboard()
+    {
+        if (IsPrivate()) return null;
+        ClipItem? item = null;
+        if (Clipboard.ContainsFileDropList())
+        {
+            var files = Clipboard.GetFileDropList().Cast<string>().ToArray();
+            if (files.Length > 0) item = new ClipItem { Kind = ClipKind.Files, Files = files };
+        }
+        else if (Clipboard.ContainsImage())
+        {
+            var img = Clipboard.GetImage();
+            if (img is not null) item = FromImage(img);
+        }
+        else if (Clipboard.ContainsText())
+        {
+            var text = Clipboard.GetText();
+            if (!string.IsNullOrWhiteSpace(text) && text.Length <= 100_000)
+                item = new ClipItem { Kind = IsLink(text) ? ClipKind.Link : ClipKind.Text, Text = text };
+        }
+        return item;
     }
 
     private static ClipItem FromImage(BitmapSource img)
@@ -183,11 +237,13 @@ public sealed class ClipboardHistory
     }
 
     /// <summary>Put an item back on the clipboard (it then pastes anywhere with Ctrl+V).</summary>
-    public void Copy(ClipItem item)
+    public bool Copy(ClipItem item)
     {
+        var session = _session;
+        if (!_settings().ClipboardHistory || !_items.Contains(item)) return false;
         try
         {
-            _selfWrite = _window is not null;
+            _selfWrite = _listener is not null;
             switch (item.Kind)
             {
                 case ClipKind.Files:
@@ -202,15 +258,17 @@ public sealed class ClipboardHistory
                     break;
                 default: Clipboard.SetText(item.Text); break;
             }
-            _items.Remove(item); item.At = DateTime.Now; _items.Insert(0, item);
+            if (session != _session || !_items.Remove(item)) return true;
+            item.At = DateTime.Now; _items.Insert(0, item);
             Changed?.Invoke();
+            return true;
         }
-        catch (Exception ex) { _selfWrite = false; Log.Warn("Clipboard write: " + ex.Message); }
+        catch (Exception ex) { _selfWrite = false; Log.Warn("Clipboard write: " + ex.Message); return false; }
     }
 
     public void TogglePin(ClipItem item)
     {
-        if (item.Kind is not (ClipKind.Text or ClipKind.Link)) return;   // only text is ever written to disk
+        if (!Items.Contains(item) || item.Kind is not (ClipKind.Text or ClipKind.Link)) return;   // only text is ever written to disk
         item.Pinned = !item.Pinned;
         _store.Data.ClipPins = _items.Where(i => i.Pinned && i.Kind is ClipKind.Text or ClipKind.Link).Select(i => i.Text).ToList();
         _store.SaveData();
@@ -219,7 +277,7 @@ public sealed class ClipboardHistory
 
     public void Remove(ClipItem item)
     {
-        _items.Remove(item);
+        if (!_items.Remove(item)) return;
         if (item.Pinned) { _store.Data.ClipPins.Remove(item.Text); _store.SaveData(); }
         Changed?.Invoke();
     }
