@@ -59,13 +59,13 @@ The frozen picture is kept only while the bar is open. Recording uses Windows' o
 
 ### First start
 
-The first time WinOrbit opens, Home walks you through three short steps. Every choice shows on your desktop the moment you make it, and you can change all of it later.
+The first time WinOrbit opens, Home walks you through three short steps.
 
-1. **Pick a look**: three desktop sets (**Orbit**, **Poster** and **Terminal**, each drawn live on a picture of your own wallpaper), or **Keep it simple** (a clock, your music and a system card on glass). Trying a set and then picking Keep it simple puts the starter widgets back.
-2. **Glass and colour**: **Liquid glass** or **Classic glass**, on a live sample; the **Surface** (Glass, Gradient, Smoked, Solid or Black, for people who'd rather have no glass); the colour mode (Auto, Dark or Light); and **Live glass** (off unless you turn it on). If this window is being drawn without the graphics card, the sample says so, because it can't show the lens then.
-3. **How many settings**: **Simple settings** (recommended) or **All settings**, plus clipboard history, synced lyrics and **Tell me about updates** (all off unless you turn them on).
+1. **Make this desktop yours** lets you compare Orbit, Poster, Terminal and your original layout on a live preview of your wallpaper. Pick **Try the island** for a silent Golden Hour song card when the island is visible. **Apply and continue** puts the selected layout on your desktop. To return to the starting layout during setup, go Back, pick **Keep it simple** and apply it.
+2. **Find your light** lets you compare Liquid glass and Classic glass, change the surface and choose Auto, Dark or Light. These changes take effect immediately. Live glass stays off unless you enable it.
+3. **Make it work for you** offers Simple or All settings. Clipboard history, synced lyrics and update checks are optional.
 
-**Skip setup** keeps everything as it is.
+**Skip setup** keeps changes already applied and discards a layout you were only previewing.
 
 ### Simple and advanced settings
 

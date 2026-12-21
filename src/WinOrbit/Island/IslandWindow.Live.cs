@@ -276,6 +276,7 @@ public partial class IslandWindow
             case "split": DemoSplit(); break;
             case "saver": ShowCard(GlyphLeaf, "Energy saver", "On", Saver, 2.6, toggle: true); break;
             case "dark": ShowCard(Glyph.Moon, "Dark mode", "Apps and Windows", Indigo, 2.6, toggle: true); break;
+            case "welcome-song": ShowSampleSong(); break;
             case "song":
                 if (Hub.Media.HasTrack) ShowMediaCard();
                 else ShowSampleSong();
@@ -510,7 +511,7 @@ public partial class IslandWindow
     }
 
     /// <summary>Preview with nothing playing: a generated sunset "cover" and its colours, exactly as a real song shows.</summary>
-    private void ShowSampleSong()
+    internal static (BitmapSource Art, Palette Colours) SampleCover()
     {
         const int size = 64;
         var px = new byte[size * size * 4];
@@ -525,7 +526,12 @@ public partial class IslandWindow
             }
         var art = BitmapSource.Create(size, size, 96, 96, PixelFormats.Bgra32, null, px, size * 4);
         art.Freeze();
-        var palette = Palette.FromPixels(px, size, size);
+        return (art, Palette.FromPixels(px, size, size));
+    }
+
+    private void ShowSampleSong()
+    {
+        var (art, palette) = SampleCover();
         ShowCard(Glyph.Music, "Golden Hour", "Sample artist · preview", ColorMath.ForMode(palette.Accent, Hub.Theme.IsDark), 3.4, art: art);
         _cardIsMedia = true;
         if (!S.AlbumTint) return;

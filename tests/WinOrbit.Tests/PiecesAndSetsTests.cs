@@ -276,9 +276,9 @@ public class SimpleSettingsAndLiquidToggleTests
     [Fact]
     public void The_first_start_flow_stays_within_its_steps()
     {
-        Assert.Equal(1, WelcomeFlow.Move(0, true));
-        Assert.Equal(0, WelcomeFlow.Move(0, false));
-        Assert.Equal(WelcomeFlow.Steps - 1, WelcomeFlow.Move(WelcomeFlow.Steps - 1, true));
+        Assert.Equal(1, WelcomeLayout.Move(0, true));
+        Assert.Equal(0, WelcomeLayout.Move(0, false));
+        Assert.Equal(WelcomeLayout.Steps - 1, WelcomeLayout.Move(WelcomeLayout.Steps - 1, true));
     }
 
     [Fact]
