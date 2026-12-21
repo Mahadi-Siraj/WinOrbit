@@ -16,7 +16,7 @@ internal static class FeedbackSection
         Hub.Island.Feedback.Apply();
     }
 
-    internal static Grid Switch() => Kit.ToggleRow("Screen glow", "A short wash of colour at the edges of the display with your island. No sound. Reduced Motion keeps the light still.",
+    internal static Grid Switch() => Kit.ToggleRow("Screen glow", "Light sweeps around your display and springs back as the two sides meet. Reduced Motion keeps the light still.",
         Hub.Settings.Feedback.Glow, on =>
         {
             Hub.Settings.Feedback.Glow = on;
@@ -78,6 +78,13 @@ internal static class FeedbackSection
 
         return Kit.Section("Screen glow", "Choose the moments you want to see. Turning on a glow never enables a data source.",
             Switch(),
+            Kit.Row("Start from", "Choose the edge where the light begins. Island edge follows the island’s placement.",
+                Kit.Combo(GlowWave.Origins, Math.Max(0, Array.IndexOf(GlowWave.Origins, f.Origin)), i =>
+                {
+                    f.Origin = GlowWave.Origins[i];
+                    Hub.Store.Save();
+                    if (f.Glow) Hub.Island.Feedback.Pulse(GlowCue.Charging, preview: true);
+                }, 145)),
             Kit.SliderRow("Intensity", null, 10, 100, Math.Clamp(f.Strength, 10, 100), v => { f.Strength = (int)Math.Round(v); Hub.Store.Save(); },
                 v => $"{v:0}%", step: 5),
             Kit.WideRow("Try a colour", "Previews work with screen glow off and leave your devices alone.", samples),

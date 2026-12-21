@@ -28,7 +28,7 @@ public class EdgeLightTests
             Assert.InRange(box.X, x, x + w - box.Width);
             Assert.InRange(box.Y, y, y + h - box.Height);
             Assert.False(new Rect(box.X, box.Y, box.Width, box.Height).Contains(x + w / 2d, y + h / 2d));
-            if (side is EdgeLight.Side.Top or EdgeLight.Side.Bottom) Assert.Equal(w, box.Width);
+            if (side is GlowEdge.Top or GlowEdge.Bottom) Assert.Equal(w, box.Width);
             else Assert.Equal(h, box.Height);
             Assert.Equal(expectedDepth, Math.Min(box.Width, box.Height));
         }
@@ -39,9 +39,9 @@ public class EdgeLightTests
     {
         RunSta(() =>
         {
-            foreach (var side in Enum.GetValues<EdgeLight.Side>())
+            foreach (var side in Enum.GetValues<GlowEdge>())
             {
-                var band = EdgeLight.Band(side, GlowCue.Full, 80, null, true, TimeSpan.FromSeconds(1));
+                var band = new GlowBand(side, GlowPath.For(side, GlowEdge.Bottom, 100, 100), GlowCue.Full, 80, null, true);
                 Assert.False(band.HasAnimatedProperties);
                 band.Measure(new Size(100, 100));
                 band.Arrange(new Rect(0, 0, 100, 100));
@@ -51,9 +51,9 @@ public class EdgeLightTests
                 bitmap.CopyPixels(pixels, 400, 0);
                 int Pixel(int depth) => 4 * (side switch
                 {
-                    EdgeLight.Side.Top => depth * 100 + 50,
-                    EdgeLight.Side.Bottom => (99 - depth) * 100 + 50,
-                    EdgeLight.Side.Left => 5000 + depth,
+                    GlowEdge.Top => depth * 100 + 50,
+                    GlowEdge.Bottom => (99 - depth) * 100 + 50,
+                    GlowEdge.Left => 5000 + depth,
                     _ => 5099 - depth
                 });
                 var near = Pixel(1);
@@ -62,9 +62,51 @@ public class EdgeLightTests
                 Assert.True(pixels[Pixel(25) + 3] > pixels[Pixel(65) + 3]);
                 Assert.InRange(pixels[Pixel(99) + 3], 0, 2);
             }
-            var music = EdgeLight.Band(EdgeLight.Side.Bottom, GlowCue.Music, 55, Colors.Blue, false, TimeSpan.FromSeconds(1));
+            var music = new GlowBand(GlowEdge.Bottom, GlowPath.For(GlowEdge.Bottom, GlowEdge.Bottom, 100, 100), GlowCue.Music, 55, Colors.Blue, false);
+            music.Start(TimeSpan.FromSeconds(1));
             Assert.True(music.HasAnimatedProperties);
             Assert.Equal(240, EdgeLight.Hues(GlowCue.Music, Colors.Blue).Hue);
+        });
+    }
+
+    [Theory]
+    [InlineData((int)GlowEdge.Bottom)]
+    [InlineData((int)GlowEdge.Left)]
+    [InlineData((int)GlowEdge.Right)]
+    [InlineData((int)GlowEdge.Top)]
+    public void Real_pixels_start_locally_travel_to_the_far_edge_and_bounce(int source)
+    {
+        RunSta(() =>
+        {
+            var origin = (GlowEdge)source;
+            var adjacent = (GlowEdge)((source + 1) % 4);
+            var opposite = (GlowEdge)((source + 2) % 4);
+            byte Sample(GlowEdge side, double time, int depth = 1, int along = 120)
+            {
+                bool horizontal = side is GlowEdge.Top or GlowEdge.Bottom;
+                int w = horizontal ? 240 : 60, h = horizontal ? 60 : 240;
+                var host = new Grid();
+                var band = new GlowBand(side, GlowPath.For(side, origin, 1920, 1080), GlowCue.Charging, 75, null, false);
+                host.Children.Add(band);
+                host.Measure(new Size(w, h));
+                host.Arrange(new Rect(0, 0, w, h));
+                band.Draw(time);
+                var target = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+                target.Render(host);
+                int x = horizontal ? along : side == GlowEdge.Left ? depth : w - depth - 1;
+                int y = !horizontal ? along : side == GlowEdge.Top ? depth : h - depth - 1;
+                var pixel = new byte[4];
+                target.CopyPixels(new Int32Rect(x, y, 1, 1), pixel, 4, 0);
+                return pixel[3];
+            }
+            Assert.True(Sample(origin, 0.14) > 120);
+            Assert.True(Sample(origin, 0.14, along: 3) < 10);
+            Assert.True(Sample(adjacent, 0.14) < 10);
+            Assert.True(Sample(adjacent, 0.57) > 100);
+            Assert.True(Sample(opposite, 0.57) < 10);
+            Assert.True(Sample(opposite, GlowWave.Arrival) > 170);
+            Assert.True(Sample(opposite, 0.95, 20) > Sample(opposite, 1.19, 20) + 18);
+            Assert.True(Sample(origin, GlowWave.Seconds) < 2);
         });
     }
 
@@ -104,7 +146,7 @@ public class EdgeLightTests
             timeout.Tick += (_, _) => frame.Continue = false;
             try
             {
-                light.Play([screen], GlowCue.Charging, 55, null);
+                light.Play([screen], GlowCue.Charging, 55, null, GlowEdge.Bottom);
                 var initial = Strips();
                 Assert.Equal(4, initial.Length);
                 Assert.All(initial, w =>
@@ -112,7 +154,7 @@ public class EdgeLightTests
                     Assert.True(w.IsVisible);
                     Assert.False(w.IsActive);
                 });
-                light.Play([screen], GlowCue.Full, 55, null);
+                light.Play([screen], GlowCue.Full, 55, null, GlowEdge.Bottom);
                 Assert.All(initial, w => Assert.False(w.IsVisible));
                 var replacement = Strips();
                 Assert.Equal(4, replacement.Length);
