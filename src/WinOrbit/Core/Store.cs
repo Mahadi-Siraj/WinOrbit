@@ -156,11 +156,12 @@ public sealed class Store
         _timer.Start();
     }
 
-    public void Flush()
+    public bool Flush()
     {
         _timer?.Stop();
         if (_dirtySettings) _dirtySettings = !Json.Write(Paths.Settings, Settings);
         if (_dirtyData) _dirtyData = !Json.Write(Paths.Data, Data);
+        return !_dirtySettings && !_dirtyData;
     }
 
     // ----- themes & profiles on disk (one file each, so they are easy to share) -----

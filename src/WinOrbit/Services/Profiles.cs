@@ -29,6 +29,8 @@ public sealed class ProfileService
     {
         UserProfiles.Clear();
         UserProfiles.AddRange(Hub.Store.LoadUserProfiles().Where(p => !p.BuiltIn));
+        Hub.Foreground.FullscreenChanged -= EvaluateEventRules;
+        Hub.Foreground.ForegroundChanged -= EvaluateEventRules;
         Hub.Foreground.FullscreenChanged += EvaluateEventRules;
         Hub.Foreground.ForegroundChanged += EvaluateEventRules;
         ArmTimeRules();

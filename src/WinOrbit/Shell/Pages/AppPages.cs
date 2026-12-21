@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.IO;
-using System.IO.Compression;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -276,30 +275,19 @@ public sealed class SettingsPage : PageBase
         return Kit.Row(label, null, box, divider);
     }
 
-    /// <summary>
-    /// What a backup carries: the JSON files (settings, data, themes, profiles), never the logs or the
-    /// <c>backups</c> folder. That folder holds this PC's original Windows values for Revert all; restoring an
-    /// older copy (or another PC's) over it would make Revert all put back the wrong values.
-    /// </summary>
-    internal static bool BackupIncludes(string relativePath)
+    private static void FlushForBackup()
     {
-        var p = relativePath.Replace('\\', '/').TrimStart('/');
-        if (!p.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) return false;
-        return !p.StartsWith("backups/", StringComparison.OrdinalIgnoreCase) && !p.StartsWith("logs/", StringComparison.OrdinalIgnoreCase);
+        if (!Hub.Store.Flush()) throw new IOException("WinOrbit couldn’t save the latest data. Check free space and folder permissions.");
     }
 
     private static void ExportBackup()
     {
         var dlg = new SaveFileDialog { FileName = $"WinOrbit backup {DateTime.Now:yyyy-MM-dd}.zip", Filter = "Zip archive|*.zip" };
         if (dlg.ShowDialog() != true) return;
-        Hub.Store.Flush();
         try
         {
-            if (File.Exists(dlg.FileName)) File.Delete(dlg.FileName);
-            using var zip = ZipFile.Open(dlg.FileName, ZipArchiveMode.Create);
-            foreach (var f in Directory.EnumerateFiles(Paths.Root, "*.json", SearchOption.AllDirectories))
-                if (BackupIncludes(Path.GetRelativePath(Paths.Root, f)))
-                    zip.CreateEntryFromFile(f, Path.GetRelativePath(Paths.Root, f));
+            FlushForBackup();
+            DataBackup.Export(Paths.Root, dlg.FileName);
             Dialogs.Message("Backup saved", "Your WinOrbit data was saved to " + dlg.FileName);
         }
         catch (Exception ex) { Dialogs.Message("Backup failed", ex.Message); }
@@ -309,22 +297,11 @@ public sealed class SettingsPage : PageBase
     {
         var dlg = new OpenFileDialog { Filter = "WinOrbit backup|*.zip" };
         if (dlg.ShowDialog() != true) return;
-        if (!Dialogs.Confirm("Restore this backup?", "Your current settings, themes and profiles will be replaced. A copy of them is saved in the backups folder first.", "Restore")) return;
+        if (!Dialogs.Confirm("Restore this backup?", "Matching files, including notes, pinned text and tasks, will be replaced. Privacy settings and clipboard access stay as they are. A copy of your current data is saved first.", "Restore")) return;
         try
         {
-            Hub.Store.Flush();
-            var safety = Path.Combine(Paths.Backups, $"before-restore-{DateTime.Now:yyyyMMdd-HHmmss}.zip");
-            using (var z = ZipFile.Open(safety, ZipArchiveMode.Create))
-                foreach (var f in Directory.EnumerateFiles(Paths.Root, "*.json", SearchOption.AllDirectories).Where(f => !f.StartsWith(Paths.Backups)))
-                    z.CreateEntryFromFile(f, Path.GetRelativePath(Paths.Root, f));
-            using (var zip = ZipFile.OpenRead(dlg.FileName))
-                foreach (var e in zip.Entries.Where(e => BackupIncludes(e.FullName)))
-                {
-                    var target = Path.GetFullPath(Path.Combine(Paths.Root, e.FullName));
-                    if (!target.StartsWith(Path.GetFullPath(Paths.Root), StringComparison.OrdinalIgnoreCase)) continue;   // zip-slip guard
-                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                    e.ExtractToFile(target, true);
-                }
+            FlushForBackup();
+            DataBackup.Restore(Paths.Root, dlg.FileName, Hub.Settings);
             Hub.Store.Load();
             Hub.Clipboard.Reload();
             Hub.Theme.Load();
@@ -342,7 +319,11 @@ public sealed class SettingsPage : PageBase
         if (!Dialogs.Confirm("Reset WinOrbit?", "Settings, widget layout and island configuration return to defaults. Your themes, profiles, notes and tasks are kept. Windows settings are not touched.", "Reset")) return;
         var keepRain = Hub.Settings.Rainmeter;
         var fresh = new AppSettings { Rainmeter = keepRain };
-        Json.Write(Paths.Settings, fresh);
+        if (!Hub.Store.Flush() || !Json.Write(Paths.Settings, fresh))
+        {
+            Dialogs.Message("Reset stopped", "Couldn’t save your data or reset the settings. Check free space and folder permissions.");
+            return;
+        }
         Hub.Store.Load();
         Hub.Clipboard.Reload();
         Hub.ApplyAll();

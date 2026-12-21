@@ -619,7 +619,7 @@ public partial class IslandWindow
             var box = new StackPanel { Margin = new Thickness(4, 10, 4, 0) };
             box.Children.Add(Ui.Text("Keep the last 40 things you copied — text, links, images and files — one click away.", "Text.Sub", 13).With(t => t.TextWrapping = TextWrapping.Wrap));
             box.Children.Add(Ui.Text("History stays in memory only and is gone when WinOrbit quits; only items you pin are saved. Copies that password managers mark as private are never recorded.", "Text.Caption", 11.5).With(t => { t.TextWrapping = TextWrapping.Wrap; t.Margin = new Thickness(0, 6, 0, 12); }));
-            box.Children.Add(Kit.Btn("Turn on clipboard history", () => { S.ClipboardHistory = true; Hub.Store.Save(); Hub.Clipboard.Apply(); RenderClipboard(); }, Glyph.Copy, true).With(b => b.HorizontalAlignment = HorizontalAlignment.Left));
+            box.Children.Add(Kit.Btn("Turn on clipboard history", () => Hub.SetClipboardHistory(true), Glyph.Copy, true).With(b => b.HorizontalAlignment = HorizontalAlignment.Left));
             ClipList.Children.Add(box);
             return;
         }

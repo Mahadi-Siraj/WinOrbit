@@ -36,6 +36,15 @@ public static class Hub
     /// <summary>Opt-in: glass shows the windows behind it instead of the wallpaper.</summary>
     public static LiveGlass? LiveGlass { get; set; }
 
+    public static void SetClipboardHistory(bool enabled)
+    {
+        Settings.Island.ClipboardHistory = enabled;
+        Clipboard.Apply();
+        Store.Save();
+        if (!Store.Flush())
+            Dialogs.Message("Couldn’t save your preference", "The change applies to this session. Check free space and folder permissions before restarting.");
+    }
+
     /// <summary>Re-apply everything from settings (after a profile switch or import).</summary>
     public static void ApplyAll()
     {
