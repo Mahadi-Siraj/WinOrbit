@@ -1,5 +1,7 @@
 # WinOrbit implementation handoff
 
+> For the newer preview, additional commits and current test results, read the [continuation handoff](CONTINUATION-HANDOFF.md).
+
 ## Decision and current status
 
 **Ready for Windows verification. Hold release until that verification passes.** This is a local branch of [Mahadi-Siraj/WinOrbit](https://github.com/Mahadi-Siraj/WinOrbit). It builds in Release, and all 53 focused checks passed in the Linux build environment. There is no Windows desktop test result yet.
