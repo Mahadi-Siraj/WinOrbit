@@ -11,7 +11,7 @@ namespace WinOrbit.Island;
 
 public partial class IslandWindow
 {
-    private static readonly FileShelf Shelf = new();
+    private static FileShelf Shelf => Hub.Shelf;
     private bool _shelfDrag;
     private int _hintVersion;
 

@@ -7,7 +7,7 @@ using WinOrbit.WindowsIntegration;
 
 namespace WinOrbit.Launcher;
 
-public enum ItemKind { App, Setting, WinOrbit, Action, Recent, Calc, Web, Clip }
+public enum ItemKind { App, Setting, WinOrbit, Action, Recent, Calc, Web, Clip, Shelf }
 
 public sealed class LauncherItem
 {
@@ -175,8 +175,9 @@ public static class LauncherIndex
             return results;
         }
 
-        // A clipboard query stays local, even if no item matches.
+        // Clipboard and shelf queries stay local, even if no item matches.
         if (ClipSearch.Term(q) is not null) return ClipSearch.Items(q).Take(max).ToList();
+        if (ShelfSearch.Term(q) is { } term) return ShelfSearch.Items(Hub.Shelf.Paths, term, ShelfSearch.Enabled, max);
 
         if (Calculator.TryEvaluate(q, out var value))
         {
@@ -259,7 +260,7 @@ public static class LauncherIndex
 
     public static void Used(LauncherItem item)
     {
-        if (item.Kind is ItemKind.Calc or ItemKind.Web or ItemKind.Clip) return;
+        if (item.Kind is ItemKind.Calc or ItemKind.Web or ItemKind.Clip or ItemKind.Shelf) return;
         var counts = Hub.Store.Data.LaunchCounts;
         counts[item.Key] = counts.TryGetValue(item.Key, out var n) ? n + 1 : 1;
         if (counts.Count > 300) counts.Remove(counts.OrderBy(c => c.Value).First().Key);

@@ -30,6 +30,7 @@ public static class Hub
     public static AudioWatcher Audio { get; set; } = null!;
     public static LyricsService Lyrics { get; set; } = null!;
     public static PrivacyIndicator Privacy { get; set; } = null!;
+    internal static FileShelf Shelf { get; } = new();
     public static ClipboardHistory Clipboard { get; set; } = null!;
     public static PowerEvents Power { get; set; } = null!;
     public static DeviceEvents Devices { get; set; } = null!;
