@@ -30,7 +30,7 @@ public partial class IslandWindow
     {
         ShowCard(Glyph.Photo, title, "Click to open · drag to share", Shot, 6, art: thumb,
             onClick: () => OpenFile(path), file: path,
-            actions: new (string, string, Action)[] { (Glyph.Folder, "Show in folder", () => ShowInFolder(path)) });
+            actions: FileActions(path));
     }
 
     private void ShowDownloadCard(string path)
@@ -40,7 +40,21 @@ public partial class IslandWindow
         // Programs and scripts are never run from a click on the island: the card shows them in their folder instead.
         ShowCard(Glyph.Download, name, open ? "Downloaded · click to open" : "Downloaded · click to show in folder", Connected, 6,
             onClick: open ? () => OpenFile(path) : () => ShowInFolder(path), file: path,
-            actions: new (string, string, Action)[] { (Glyph.Folder, "Show in folder", () => ShowInFolder(path)) });
+            actions: FileActions(path));
+    }
+
+    private List<(string, string, Action)> FileActions(string path)
+    {
+        var actions = new List<(string, string, Action)>();
+        if (S.Modules.Contains("shelf"))
+            actions.Add((GlyphShelf, "Keep on file shelf", () =>
+            {
+                if (!S.Modules.Contains("shelf")) return;
+                var added = Shelf.Add([path]);
+                Peek(GlyphShelf, added > 0 ? "Kept on file shelf" : "Already on file shelf", 1.8);
+            }));
+        actions.Add((Glyph.Folder, "Show in folder", () => ShowInFolder(path)));
+        return actions;
     }
 
     /// <summary>A small, decoded-once thumbnail; the same one serves every display's island.</summary>

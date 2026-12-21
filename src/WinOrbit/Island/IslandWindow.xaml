@@ -408,7 +408,7 @@
                             </Grid.RowDefinitions>
                             <Grid Margin="2,0,0,8">
                                 <TextBlock x:Name="ShelfHeader" Style="{StaticResource Text.Caption}" VerticalAlignment="Center"/>
-                                <Button Content="Clear" HorizontalAlignment="Right" Padding="12,4" FontSize="12" Click="OnShelfClear"/>
+                                <Button x:Name="ShelfClear" Content="Clear" HorizontalAlignment="Right" Padding="12,4" FontSize="12" Click="OnShelfClear"/>
                             </Grid>
                             <Border Grid.Row="1" x:Name="ShelfZone" CornerRadius="14" BorderThickness="1.5" BorderBrush="{DynamicResource T.Stroke}" Background="{DynamicResource T.Input}">
                                 <Grid>
@@ -417,7 +417,7 @@
                                         <TextBlock Text="Drop files here to keep them handy" Style="{StaticResource Text.Sub}" FontSize="13" HorizontalAlignment="Center" Margin="0,8,0,2"/>
                                         <TextBlock Text="Then drag them out into any app or folder. Files stay where they are." Style="{StaticResource Text.Caption}" HorizontalAlignment="Center"/>
                                     </StackPanel>
-                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="6">
+                                    <ScrollViewer x:Name="ShelfScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="6">
                                         <WrapPanel x:Name="ShelfList"/>
                                     </ScrollViewer>
                                 </Grid>
@@ -425,6 +425,13 @@
                         </Grid>
                     </Grid>
                 </Grid>
+                <!-- Independent of the current tab, focus and pin. Never intercept the drop itself. -->
+                <Border x:Name="ShelfHint" IsHitTestVisible="False" Visibility="Collapsed"
+                        CornerRadius="{Binding CornerRadius, ElementName=PillRim}" Background="#F0141822"
+                        BorderThickness="1.5" BorderBrush="{DynamicResource T.Accent}">
+                    <TextBlock x:Name="ShelfHintText" Foreground="White" FontWeight="SemiBold" FontSize="12"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+                </Border>
             </Grid>
         </d:GlassSurface>
     </Grid>

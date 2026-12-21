@@ -394,7 +394,9 @@ public partial class IslandWindow
     {
         _pinned = !_pinned;
         PinButton.SetResourceReference(ForegroundProperty, _pinned ? "T.Accent" : "T.Text");
-        if (_pinned) _collapseTimer.Stop();
+        PinButton.ToolTip = _pinned ? "Unpin" : "Keep open";
+        System.Windows.Automation.AutomationProperties.SetName(PinButton, (string)PinButton.ToolTip);
+        ArmCollapse();
     }
 
     private void OnSettings(object s, RoutedEventArgs e) { Collapse(); App.Current.ShowMain("island"); }

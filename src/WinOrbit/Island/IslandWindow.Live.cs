@@ -29,8 +29,6 @@ public partial class IslandWindow
     private string _lyricKey = "", _artKey = "";
     private int _lyricIndex = -1;
     private bool _privShown;
-    private static readonly List<string> Shelf = new();
-    private static event Action? ShelfChanged;
 
     private void InitLive()
     {
@@ -45,7 +43,7 @@ public partial class IslandWindow
         Hub.Privacy.Changed += UpdatePrivacyDot;
         Hub.Clipboard.Changed += OnClipboardChanged;
         Hub.Media.Changed += OnMediaForLive;
-        ShelfChanged += OnShelfChanged;
+        Shelf.Changed += OnShelfChanged;
         Hub.Power.PowerSourceChanged += OnPowerSource;
         Hub.Power.BatteryChanged += OnBattery;
         Hub.Power.BrightnessChanged += OnBrightness;
@@ -66,9 +64,11 @@ public partial class IslandWindow
         Hub.Island.Rain.RainSoon += OnRainSoon;
         Hub.Island.Language.Changed += OnLanguage;
         Pill.AllowDrop = true;
-        Pill.DragEnter += OnDragEnter;
-        Pill.DragOver += OnDragOver;
-        Pill.Drop += OnDrop;
+        Pill.PreviewDragEnter += OnShelfDrag;
+        Pill.PreviewDragOver += OnShelfDrag;
+        Pill.PreviewDragLeave += (_, _) => EndShelfDrag();
+        Pill.PreviewDrop += OnDrop;
+        IsVisibleChanged += (_, _) => { if (!IsVisible) EndShelfDrag(); };
         UpdatePrivacyDot();
         OnMediaForLive();
         IsVisibleChanged += (_, _) => UpdateGlanceLife();
@@ -84,7 +84,7 @@ public partial class IslandWindow
         Hub.Privacy.Changed -= UpdatePrivacyDot;
         Hub.Clipboard.Changed -= OnClipboardChanged;
         Hub.Media.Changed -= OnMediaForLive;
-        ShelfChanged -= OnShelfChanged;
+        Shelf.Changed -= OnShelfChanged;
         Hub.Power.PowerSourceChanged -= OnPowerSource;
         Hub.Power.BatteryChanged -= OnBattery;
         Hub.Power.BrightnessChanged -= OnBrightness;
@@ -661,87 +661,4 @@ public partial class IslandWindow
     }
 
     private void OnClipClear(object sender, RoutedEventArgs e) => Hub.Clipboard.ClearUnpinned();
-
-    // ------------------------------------------------------------------ file shelf
-    private static bool HasFiles(DragEventArgs e) => e.Data.GetDataPresent(DataFormats.FileDrop);
-
-    private void OnDragEnter(object sender, DragEventArgs e)
-    {
-        if (_dragOut || !HasFiles(e) || !S.Modules.Contains("shelf")) { e.Effects = DragDropEffects.None; e.Handled = true; return; }
-        if (!_expanded) Expand(false);
-        if (_tab != "shelf") ShowTab("shelf");
-        _pinned = true;   // stay open while the user aims for the shelf
-        ShelfZone.SetResourceReference(Border.BorderBrushProperty, "T.Accent");
-        e.Effects = DragDropEffects.Link;
-        e.Handled = true;
-    }
-
-    private void OnDragOver(object sender, DragEventArgs e)
-    {
-        e.Effects = HasFiles(e) && !_dragOut ? DragDropEffects.Link : DragDropEffects.None;
-        e.Handled = true;
-    }
-
-    private void OnDrop(object sender, DragEventArgs e)
-    {
-        if (_dragOut) { e.Handled = true; return; }
-        ShelfZone.SetResourceReference(Border.BorderBrushProperty, "T.Stroke");
-        _pinned = false;
-        if (e.Data.GetData(DataFormats.FileDrop) is string[] files)
-        {
-            foreach (var f in files.Where(f => !Shelf.Contains(f, StringComparer.OrdinalIgnoreCase))) Shelf.Add(f);
-            ShelfChanged?.Invoke();
-        }
-        e.Handled = true;
-        ArmCollapse();
-    }
-
-    private void OnShelfChanged() { if (_expanded && _tab == "shelf") RenderShelf(); }
-
-    private void OnShelfClear(object sender, RoutedEventArgs e) { Shelf.Clear(); ShelfChanged?.Invoke(); }
-
-    private void RenderShelf()
-    {
-        ShelfList.Children.Clear();
-        Shelf.RemoveAll(p => !File.Exists(p) && !Directory.Exists(p));
-        ShelfEmpty.Visibility = Shelf.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        ShelfHeader.Text = Shelf.Count == 0 ? "File shelf" : $"{Shelf.Count} on the shelf · drag out to use, double-click to open";
-        foreach (var path in Shelf.ToList()) ShelfList.Children.Add(ShelfChip(path));
-    }
-
-    private FrameworkElement ShelfChip(string path)
-    {
-        var isDir = Directory.Exists(path);
-        var chip = new Border { Width = 96, Height = 84, Margin = new Thickness(4), CornerRadius = new CornerRadius(12), Cursor = Cursors.Hand, ToolTip = path, Padding = new Thickness(6) };
-        chip.SetResourceReference(Border.BackgroundProperty, "T.Card");
-        var g = new Grid();
-        var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        var ext = Path.GetExtension(path).ToLowerInvariant();
-        var glyph = isDir ? Glyph.Folder : ext is ".png" or ".jpg" or ".jpeg" or ".gif" or ".webp" or ".bmp" ? Glyph.Photo : ext is ".mp3" or ".wav" or ".flac" or ".m4a" ? Glyph.Music : Glyph.Page;
-        sp.Children.Add(Ui.Icon(glyph, 22, "T.Accent"));
-        sp.Children.Add(Ui.Text(Path.GetFileName(path.TrimEnd('\\')), "Text.Caption", 11).With(t => { t.TextAlignment = TextAlignment.Center; t.TextWrapping = TextWrapping.Wrap; t.MaxHeight = 30; t.TextTrimming = TextTrimming.CharacterEllipsis; t.Margin = new Thickness(0, 6, 0, 0); }));
-        g.Children.Add(sp);
-        var remove = Ui.IconButton(Glyph.Cancel, "Remove from shelf (the file stays)", () => { Shelf.Remove(path); ShelfChanged?.Invoke(); }, 20)
-            .With(b => { b.HorizontalAlignment = HorizontalAlignment.Right; b.VerticalAlignment = VerticalAlignment.Top; b.Margin = new Thickness(0, -4, -4, 0); b.FontSize = 8; });
-        g.Children.Add(remove);
-        chip.Child = g;
-
-        Point? down = null;
-        chip.MouseLeftButtonDown += (_, e) =>
-        {
-            if (e.ClickCount == 2) { try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); } catch { } return; }
-            down = e.GetPosition(chip);
-        };
-        chip.MouseMove += (_, e) =>
-        {
-            if (down is null || e.LeftButton != MouseButtonState.Pressed) { down = null; return; }
-            var p = e.GetPosition(chip);
-            if (Math.Abs(p.X - down.Value.X) + Math.Abs(p.Y - down.Value.Y) < 6) return;
-            down = null;
-            _pinned = true;
-            try { DragDrop.DoDragDrop(chip, new DataObject(DataFormats.FileDrop, new[] { path }), DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link); }
-            finally { _pinned = false; ArmCollapse(); }
-        };
-        return chip;
-    }
 }

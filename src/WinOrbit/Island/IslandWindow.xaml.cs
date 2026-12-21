@@ -167,13 +167,13 @@ public partial class IslandWindow : Window
         _peekTimer = new DispatcherTimer();
         _peekTimer.Tick += (_, _) => { _peekTimer.Stop(); CPeek.Visibility = Visibility.Collapsed; CNormal.Visibility = Visibility.Visible; Pop(CNormal, 0.9); RefreshCompact(); };
         _hoverIntent = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(260) };
-        _hoverIntent.Tick += (_, _) => { _hoverIntent.Stop(); if (Pill.IsMouseOver && !_expanded && S.ExpandOnHover) Expand(false); };
+        _hoverIntent.Tick += (_, _) => { _hoverIntent.Stop(); if (Pill.IsMouseOver && !_expanded && !_shelfDrag && S.ExpandOnHover) Expand(false); };
 
         SourceInitialized += OnSourceInitialized;
         Loaded += OnLoaded;
         Closed += OnClosed;
         DpiChanged += (_, _) => Dispatcher.BeginInvoke(Place);
-        Deactivated += (_, _) => { if (_interactive && _expanded && !_pinned && !_closing) Collapse(); };
+        Deactivated += (_, _) => { if (_interactive && _expanded && !HeldOpen && !_closing) Collapse(); };
         PreviewKeyDown += OnKey;
 
         Pill.MouseLeftButtonDown += OnPillDown;
@@ -775,6 +775,8 @@ public partial class IslandWindow : Window
         if (!_expanded) return;
         _expanded = false;
         _pinned = false;
+        PinButton.ToolTip = "Keep open";
+        System.Windows.Automation.AutomationProperties.SetName(PinButton, "Keep open");
         PinButton.SetResourceReference(ForegroundProperty, "T.Text");
         _collapseTimer.Stop();
         _mediaTick.Stop();
@@ -807,7 +809,7 @@ public partial class IslandWindow : Window
     private void ArmCollapse(bool leaving = false)
     {
         _collapseTimer.Stop();
-        if (!_expanded || _pinned || S.AutoCollapseSeconds <= 0) return;
+        if (!_expanded || HeldOpen || S.AutoCollapseSeconds <= 0) return;
         var seconds = Math.Max(1, S.AutoCollapseSeconds);
         _collapseTimer.Interval = TimeSpan.FromSeconds(leaving ? Math.Min(2.5, seconds) : seconds);
         _collapseTimer.Start();
@@ -816,7 +818,8 @@ public partial class IslandWindow : Window
     private void Poke() { if (_expanded) ArmCollapse(); }
 
     // A pointer resting on the open island (reading the weather, say) keeps it open; leaving starts the short count.
-    private bool BusyInside => _pinned || _seekDragging || Pill.IsMouseOver || NotesBox.IsKeyboardFocusWithin || CalAdd.IsKeyboardFocusWithin;
+    private bool HeldOpen => _pinned || _shelfDrag || _dragOut;
+    private bool BusyInside => HeldOpen || ShelfList.IsKeyboardFocusWithin || _seekDragging || Pill.IsMouseOver || NotesBox.IsKeyboardFocusWithin || CalAdd.IsKeyboardFocusWithin;
 
     /// <summary>Keyboard interaction is opt-in: only then does the island accept focus.</summary>
     private void SetInteractive(bool on)
