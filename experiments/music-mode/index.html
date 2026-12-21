@@ -1,0 +1,1254 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Afterlight · WinOrbit Music Mode</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    html {
+      color-scheme: dark;
+      background: #0d0c12;
+      color: #fff7f4;
+      font:
+        16px "Segoe UI Variable",
+        "Segoe UI",
+        Arial,
+        sans-serif;
+    }
+    body {
+      margin: 0;
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(ellipse at 14% 48%, #8a463650, transparent 52%),
+        radial-gradient(ellipse at 80% 0, #69438035, transparent 65%),
+        linear-gradient(155deg, #19141e, #0d0c12 72%);
+      --gold: #ffc5a1;
+      --mist: #c0b6c5;
+      --rule: #ffffff20;
+    }
+    main {
+      width: min(1190px, 88vw);
+      padding: clamp(24px, 5vh, 68px) 0;
+    }
+    header,
+    .row,
+    .buttons,
+    .controls,
+    .group,
+    .top,
+    .tool,
+    .foot {
+      display: flex;
+      align-items: center;
+    }
+    header,
+    .row,
+    .controls,
+    .top,
+    .foot {
+      justify-content: space-between;
+    }
+    header {
+      padding-bottom: 26px;
+      border-bottom: 1px solid var(--rule);
+    }
+    .brand {
+      letter-spacing: -0.6px;
+      font-size: 20px;
+      font-weight: 650;
+      gap: 10px;
+    }
+    .brand svg {
+      width: 34px;
+      height: 34px;
+      color: var(--gold);
+    }
+    .brand span {
+      font-weight: 400;
+      color: var(--mist);
+      font-size: 15px;
+      letter-spacing: 0;
+      border-left: 1px solid var(--rule);
+      margin-left: 9px;
+      padding-left: 18px;
+    }
+    .buttons {
+      gap: 14px;
+    }
+    button,
+    select {
+      font: inherit;
+      cursor: pointer;
+      border: 0;
+      color: inherit;
+      background: none;
+      padding: 0;
+    }
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-width: 40px;
+      min-height: 40px;
+      border-radius: 24px;
+    }
+    button:hover,
+    select:hover {
+      background: #ffffff12;
+    }
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 3px solid #ffc5a1;
+      outline-offset: 4px;
+    }
+    svg {
+      width: 21px;
+      height: 21px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .group {
+      background: #ffffff08;
+      border: 1px solid var(--rule);
+      border-radius: 30px;
+      padding: 4px;
+    }
+    .group button {
+      font-size: 14px;
+      padding: 0 17px;
+      min-height: 36px;
+      color: var(--mist);
+    }
+    .group svg {
+      width: 17px;
+    }
+    .group button[aria-pressed="true"] {
+      background: #f7eee9;
+      color: #20171e;
+    }
+    .scene {
+      display: grid;
+      grid-template-columns: 35% 1fr;
+      gap: 8%;
+      align-items: center;
+      padding: clamp(32px, 7vh, 90px) 0;
+    }
+    .art {
+      border-radius: 18px;
+      box-shadow:
+        0 35px 62px #08040b77,
+        0 0 0 1px #ffffff24;
+      display: block;
+      width: 100%;
+      aspect-ratio: 1;
+    }
+    h1 {
+      font-size: clamp(26px, 2.5vw, 36px);
+      margin: 24px 0 7px;
+      letter-spacing: -1px;
+      font-weight: 550;
+    }
+    .credit {
+      color: var(--mist);
+      font-size: 15px;
+    }
+    .cap,
+    time,
+    .foot {
+      font:
+        12px ui-monospace,
+        Consolas,
+        monospace;
+      letter-spacing: 1.8px;
+      text-transform: uppercase;
+      color: var(--mist);
+    }
+    .cap strong {
+      color: var(--gold);
+      font-weight: 500;
+    }
+    .cap {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .cap:before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 100%;
+      background: var(--gold);
+      box-shadow: 0 0 12px #ff9355;
+    }
+    select {
+      padding: 8px 10px;
+      border-radius: 9px;
+      color: var(--mist);
+      font-size: 14px;
+    }
+    option {
+      background: #221b25;
+    }
+    .lyric {
+      position: relative;
+      min-width: 0;
+    }
+    .lines {
+      display: grid;
+      grid-template-rows: 1fr 1.62fr 1fr;
+      height: clamp(280px, 26vw, 370px);
+      align-items: center;
+      gap: 6px;
+    }
+    .line {
+      font-size: clamp(19px, 2vw, 30px);
+      color: #b5a7b7;
+      line-height: 1.32;
+      letter-spacing: -0.025em;
+    }
+    #now {
+      position: relative;
+      color: #fff6ef;
+      font:
+        normal clamp(38px, 4.1vw, 62px) / 1.04 Georgia,
+        "Times New Roman",
+        serif;
+      letter-spacing: -0.045em;
+      text-wrap: balance;
+    }
+    .line:lang(bn),
+    .line:lang(ar),
+    #now:lang(bn),
+    #now:lang(ar) {
+      font-family:
+        "Noto Sans Bengali", "Noto Sans Arabic", "Nirmala UI", sans-serif;
+      line-height: 1.43;
+      letter-spacing: 0;
+    }
+    #now:lang(ar),
+    #now:lang(bn) {
+      font-size: clamp(32px, 3.15vw, 50px);
+    }
+    .orbit {
+      height: 58px;
+      width: 100%;
+      position: relative;
+    }
+    .orbit svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      stroke-width: 1px;
+    }
+    .orbit .plain {
+      height: 1px;
+      background: var(--rule);
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+    }
+    #dots {
+      color: var(--gold);
+    }
+    #dots circle.hot {
+      filter: drop-shadow(0 0 7px #ffbc87);
+    }
+    [hidden] {
+      display: none !important;
+    }
+    .caption {
+      font-size: 13px;
+      color: var(--mist);
+      line-height: 1.5;
+      margin-top: 9px;
+    }
+    .transport {
+      border-top: 1px solid var(--rule);
+      padding-top: 24px;
+    }
+    .scrub {
+      display: grid;
+      grid-template-columns: 48px 1fr 48px;
+      align-items: center;
+      gap: 12px;
+    }
+    time {
+      letter-spacing: 0;
+      font-size: 13px;
+    }
+    time:last-child {
+      text-align: right;
+    }
+    .rail {
+      position: relative;
+      height: 37px;
+    }
+    #wave {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    input[type="range"] {
+      accent-color: var(--gold);
+      cursor: pointer;
+    }
+    #seek {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      appearance: none;
+      background: transparent;
+      border: 0;
+    }
+    #seek::-webkit-slider-thumb {
+      appearance: none;
+      width: 3px;
+      height: 37px;
+      background: white;
+      border-radius: 3px;
+    }
+    #seek::-moz-range-thumb {
+      border: 0;
+      width: 3px;
+      height: 37px;
+      background: white;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      margin-top: 19px;
+      gap: 16px;
+    }
+    .chapters {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+    .chapters button {
+      font-size: 13px;
+      color: var(--mist);
+      padding: 0 12px;
+      border: 1px solid var(--rule);
+      min-height: 34px;
+    }
+    .chapters button[aria-current="true"] {
+      background: #ffbe9120;
+      color: var(--gold);
+      border-color: #ffbe9160;
+    }
+    #play {
+      background: #fff3e8;
+      color: #17121a;
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+    }
+    #play:hover {
+      background: #ffd4bd;
+    }
+    #play svg {
+      width: 26px;
+      height: 26px;
+      fill: currentColor;
+      stroke-width: 0;
+    }
+    .tool {
+      justify-self: end;
+      gap: 14px;
+    }
+    .tool button {
+      font-size: 14px;
+      color: var(--mist);
+      padding: 0 8px;
+    }
+    #speed {
+      font-variant-numeric: tabular-nums;
+    }
+    .tool svg {
+      width: 19px;
+    }
+    .foot {
+      letter-spacing: 1px;
+      font-size: 11px;
+      margin-top: 30px;
+      color: #a49ba9;
+    }
+    .opts {
+      position: relative;
+    }
+    #settings {
+      position: absolute;
+      z-index: 4;
+      top: 54px;
+      right: 0;
+      width: 270px;
+      background: #251f2c;
+      padding: 20px;
+      border: 1px solid var(--rule);
+      border-radius: 18px;
+      box-shadow: 0 15px 45px #0008;
+    }
+    #settings label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 15px;
+      line-height: 2.4;
+    }
+    input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--gold);
+    }
+    #transcript {
+      overflow: auto;
+      height: clamp(280px, 26vw, 370px);
+      font-size: 23px;
+      line-height: 1.8;
+      padding: 15px 12px 15px 0;
+      white-space: pre-line;
+    }
+    @media (max-width: 1050px) {
+      main {
+        width: 92vw;
+      }
+      .scene {
+        gap: 6%;
+      }
+      .chapters {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .tool {
+        gap: 7px;
+      }
+      .group button {
+        padding: 0 12px;
+      }
+      .brand span {
+        display: none;
+      }
+    }
+    @media (max-width: 760px) {
+      main {
+        width: min(92vw, 560px);
+        padding: 18px 0;
+      }
+      .brand {
+        font-size: 0;
+        gap: 0;
+      }
+      .brand svg {
+        width: 30px;
+      }
+      .buttons {
+        gap: 5px;
+      }
+      .group button {
+        font-size: 13px;
+        padding: 0 10px;
+        gap: 5px;
+      }
+      .group svg {
+        width: 14px;
+      }
+      header {
+        padding-bottom: 14px;
+      }
+      .scene {
+        display: block;
+        padding: 22px 0 18px;
+      }
+      .album {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        margin-bottom: 21px;
+      }
+      .art {
+        width: 95px;
+        border-radius: 10px;
+      }
+      h1 {
+        margin: 0 0 6px;
+      }
+      .credit {
+        font-size: 13px;
+      }
+      .lines {
+        height: 234px;
+      }
+      #now {
+        font-size: clamp(32px, 8vw, 40px);
+      }
+      .line {
+        font-size: 18px;
+      }
+      #now:lang(ar),
+      #now:lang(bn) {
+        font-size: 27px;
+      }
+      .orbit {
+        height: 43px;
+      }
+      .caption {
+        font-size: 12px;
+      }
+      .controls {
+        grid-template-columns: 1fr auto;
+        gap: 14px;
+      }
+      .chapters {
+        grid-row: 2;
+        grid-column: 1/-1;
+        display: flex;
+        justify-content: center;
+      }
+      .chapters button {
+        padding: 0 10px;
+      }
+      .tool {
+        gap: 0;
+      }
+      .tool button {
+        padding: 0 5px;
+      }
+      .transport {
+        padding-top: 12px;
+      }
+      .scrub {
+        grid-template-columns: 38px 1fr 38px;
+        gap: 8px;
+      }
+      .controls .buttons {
+        gap: 5px;
+      }
+      #play {
+        width: 48px;
+        height: 48px;
+      }
+      .foot {
+        margin-top: 16px;
+        font-size: 10px;
+      }
+      .foot span:last-child {
+        display: none;
+      }
+      .cap {
+        font-size: 11px;
+        letter-spacing: 1px;
+      }
+      .cap:before {
+        display: none;
+      }
+    }
+    @media (max-width: 390px) {
+      .group svg {
+        display: none;
+      }
+      .chapters button {
+        padding: 0 7px;
+        font-size: 12px;
+      }
+      #play {
+        width: 43px;
+        height: 43px;
+      }
+      .controls {
+        gap: 10px;
+      }
+      .line {
+        font-size: 17px;
+      }
+      .tool svg {
+        width: 17px;
+      }
+      .tool button {
+        font-size: 13px;
+      }
+      .group button {
+        padding: 0 9px;
+      }
+    }
+    @media (min-width: 761px) and (max-height: 1000px) {
+      main {
+        padding: 2.2vh 0;
+      }
+      header {
+        padding-bottom: 1.7vh;
+      }
+      .scene {
+        grid-template-columns: min(35%, 46vh) 1fr;
+        gap: 8%;
+        padding: 3.9vh 0;
+      }
+      .lines,
+      #transcript {
+        height: clamp(235px, 34vh, 340px);
+      }
+      #now {
+        font-size: min(4.1vw, 6.4vh);
+      }
+      .line {
+        font-size: min(2vw, 3.3vh);
+      }
+      h1 {
+        margin: 17px 0 4px;
+      }
+      .transport {
+        padding-top: 1.8vh;
+      }
+      .controls {
+        margin-top: 1.7vh;
+      }
+      .foot {
+        margin-top: 1.9vh;
+      }
+    }
+    @media (min-width: 761px) and (max-height: 790px) {
+      .scene {
+        padding: 2.2vh 0;
+      }
+      .orbit {
+        height: 44px;
+      }
+      .caption {
+        margin-top: 4px;
+      }
+      .controls {
+        margin-top: 8px;
+      }
+      .chapters button {
+        min-height: 30px;
+      }
+    }
+    @media (max-width: 355px) {
+      .controls {
+        grid-template-columns: auto 1fr;
+        gap: 6px;
+      }
+      .tool button {
+        min-width: 34px;
+        padding: 0 3px;
+      }
+      .tool select {
+        padding: 8px 0;
+        font-size: 13px;
+      }
+      .tool #loop {
+        font-size: 0;
+        gap: 0;
+      }
+      .scene {
+        padding: 14px 0;
+      }
+      .album {
+        margin-bottom: 12px;
+      }
+      .art {
+        width: 80px;
+      }
+      .lines {
+        height: 215px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div class="brand row">
+        <svg viewBox="0 0 36 36">
+          <circle cx="18" cy="18" r="12" />
+          <ellipse
+            cx="18"
+            cy="18"
+            rx="18"
+            ry="6"
+            transform="rotate(-37 18 18)"
+          />
+          <circle cx="30" cy="7" r="2" fill="currentColor" /></svg
+        >WinOrbit<span>Music Mode</span>
+      </div>
+      <div class="buttons">
+        <div class="group" role="group" aria-label="Lyrics view">
+          <button id="line" aria-pressed="true">
+            <svg viewBox="0 0 24 24"><path d="M4 6h11M4 12h16M4 18h8" /></svg
+            >Line
+          </button>
+          <button id="stars" aria-pressed="false">
+            <svg viewBox="0 0 24 24">
+              <path d="m3 17 6-11 6 9 6-6" />
+              <g fill="currentColor">
+                <circle cx="3" cy="17" r="1.6" />
+                <circle cx="9" cy="6" r="1.6" />
+                <circle cx="15" cy="15" r="1.6" />
+                <circle cx="21" cy="9" r="1.6" />
+              </g></svg
+            >Constellation
+          </button>
+        </div>
+        <div class="opts">
+          <button
+            id="options"
+            aria-label="Reading options"
+            aria-controls="settings"
+            aria-expanded="false"
+          >
+            <svg viewBox="0 0 24 24">
+              <path d="M3 7h7m4 0h7M3 17h12m4 0h2" />
+              <circle cx="12" cy="7" r="2" />
+              <circle cx="17" cy="17" r="2" />
+            </svg>
+          </button>
+          <div id="settings" hidden>
+            <label><input type="checkbox" id="motion" />Reduce motion</label
+            ><label
+              ><input type="checkbox" id="timing" checked />Use phrase
+              timing</label
+            >
+            <div class="caption">
+              Turn timing off to read the full text without highlights.
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+    <div class="scene">
+      <section class="album">
+        <canvas
+          id="cover"
+          class="art"
+          width="900"
+          height="900"
+          role="img"
+          aria-label="An ivory sun over a violet sea beneath an orbital chart"
+        ></canvas>
+        <div>
+          <h1>Afterlight</h1>
+          <div class="credit">WinOrbit Studio &nbsp;·&nbsp; Instrumental</div>
+        </div>
+      </section>
+      <section class="lyric" aria-label="Sample lyrics">
+        <div class="top">
+          <div class="cap">
+            <strong id="section">Verse</strong><span id="position"></span>
+          </div>
+          <select id="locale" aria-label="Text language">
+            <option value="en">English</option>
+            <option value="bn">বাংলা</option>
+            <option value="ar">العربية</option>
+          </select>
+        </div>
+        <div class="lines" id="lines">
+          <div class="line" id="before"></div>
+          <div class="line" aria-live="polite" id="now"></div>
+          <div class="line" id="after"></div>
+        </div>
+        <div id="transcript" hidden tabindex="0"></div>
+        <div class="orbit" aria-hidden="true">
+          <div class="plain" id="plain"></div>
+          <svg viewBox="0 0 580 64" id="dots" hidden></svg>
+        </div>
+        <div class="caption" id="explain"></div>
+      </section>
+    </div>
+    <section class="transport" aria-label="Playback">
+      <div class="scrub">
+        <time id="clock">0:00</time>
+        <div class="rail">
+          <canvas id="wave" width="2000" height="74" aria-hidden="true"></canvas
+          ><input
+            type="range"
+            id="seek"
+            min="0"
+            max="48"
+            step="0.05"
+            value="0"
+            aria-label="Playback position"
+          />
+        </div>
+        <time>0:48</time>
+      </div>
+      <div class="controls">
+        <div class="chapters" role="group" aria-label="Jump to section">
+          <button data-t="0">Verse</button><button data-t="12">Chorus</button
+          ><button data-t="24">Bridge</button
+          ><button data-t="36">Reprise</button>
+        </div>
+        <div class="buttons">
+          <button id="prev" aria-label="Previous phrase">
+            <svg viewBox="0 0 24 24">
+              <path d="M5 5v14M19 5 8 12l11 7z" fill="currentColor" />
+            </svg>
+          </button>
+          <button id="play" aria-label="Play">
+            <svg viewBox="0 0 24 24">
+              <path id="playIcon" d="M7 4L20 12 7 20Z" />
+            </svg>
+          </button>
+          <button id="next" aria-label="Next phrase">
+            <svg viewBox="0 0 24 24">
+              <path d="M19 5v14M5 5l11 7L5 19z" fill="currentColor" />
+            </svg>
+          </button>
+        </div>
+        <div class="tool">
+          <button
+            id="loop"
+            aria-pressed="false"
+            aria-label="Repeat current section"
+          >
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M3 11V9a3 3 0 0 1 3-3h14l-3-3m3 3-3 3M21 13v2a3 3 0 0 1-3 3H4l3 3m-3-3 3-3"
+              /></svg
+            >Loop
+          </button>
+          <select id="speed" aria-label="Playback speed">
+            <option value=".75">0.75×</option>
+            <option value="1" selected>1×</option>
+            <option value="1.5">1.5×</option>
+            <option value="2">2×</option>
+          </select>
+          <button id="mute" aria-label="Mute">
+            <svg viewBox="0 0 24 24">
+              <path d="M3 9h4l5-4v14l-5-4H3z" />
+              <path id="sound" d="M16 8q4 4 0 8m3-11q7 7 0 14" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </section>
+    <div class="foot">
+      <span>Listening study &nbsp;/&nbsp; 01 &nbsp;·&nbsp; Offline</span
+      ><span
+        >Space &nbsp; Play or pause &nbsp;&nbsp; ← → &nbsp; Seek &nbsp;&nbsp; C
+        &nbsp; Switch view</span
+      >
+    </div>
+    <audio id="song" preload="auto" src="song.mp3"></audio>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      song = $("song"),
+      seek = $("seek");
+    let seed = 39;
+    function rand() {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+    function artwork() {
+      const c = $("cover").getContext("2d"),
+        g = c.createLinearGradient(0, 0, 140, 900);
+      [
+        "#15102e",
+        "#403162",
+        "#a76585",
+        "#ffad7c",
+        "#803e67",
+        "#211533",
+        "#100e20",
+      ].forEach((color, i) =>
+        g.addColorStop([0, 0.21, 0.39, 0.57, 0.64, 0.8, 1][i], color),
+      );
+      c.fillStyle = g;
+      c.fillRect(0, 0, 900, 900);
+      function circle(x, y, r, color) {
+        c.fillStyle = color;
+        c.beginPath();
+        c.arc(x, y, r, 0, 7);
+        c.fill();
+      }
+      for (let i = 0; i < 1800; i++)
+        circle(rand() * 900, rand() * 510, rand() ** 4 * 1.8, "#ffeddaaa");
+      const light = c.createRadialGradient(464, 406, 95, 464, 406, 390);
+      light.addColorStop(0, "#ffd78add");
+      light.addColorStop(0.5, "#ff826839");
+      light.addColorStop(1, "#ff735800");
+      circle(464, 406, 390, light);
+      circle(464, 406, 116, "#fff4ce");
+      c.strokeStyle = "#ffe6c898";
+      c.lineWidth = 1.3;
+      for (let i of [165, 253, 358]) {
+        c.beginPath();
+        c.arc(464, 406, i, 0, 7);
+        c.stroke();
+      }
+      c.beginPath();
+      c.ellipse(464, 406, 535, 75, -0.61, 0, 7);
+      c.stroke();
+      for (let a of [1.7, 3.7, 4.2, 5.45])
+        circle(464 + 253 * Math.cos(a), 406 + 253 * Math.sin(a), 5, "#fff5d9");
+      for (let j = 0; j < 5; j++) {
+        c.beginPath();
+        c.moveTo(0, 575);
+        let z = 0;
+        for (let x = 0; x <= 900; x++) {
+          z = 0.95 * z + rand() * 5 - 2.5;
+          const y =
+            492 +
+            j * 15 +
+            z +
+            ((12 * Math.sin(0.017 * x + j * 7) +
+              43 * Math.sin(0.01 * x + j * 2) +
+              19 * Math.sin(0.032 * x - j) -
+              101) *
+              Math.abs(x - 460)) /
+              450;
+          c.lineTo(x, Math.min(y, 551));
+        }
+        c.lineTo(900, 575);
+        c.fillStyle = ["#c07176", "#9b566d", "#713758", "#482349", "#2d193a"][
+          j
+        ];
+        c.fill();
+      }
+      for (let i = 0; i < 11500; i++) {
+        let x = rand() * 920 - 20,
+          y = 552 + rand() * 360,
+          w = rand() * 43 + 4;
+        c.fillStyle =
+          Math.abs(x + w / 2 - 464) < rand() * (42 + (y - 552) * 0.35)
+            ? "rgba(255,199,139," + rand() * 0.65 + ")"
+            : "rgba(167,104,149," + rand() * 0.19 + ")";
+        c.fillRect(x, y, w, rand() * 2.6);
+      }
+      const data = c.getImageData(0, 0, 900, 900);
+      for (let i = 0; i < data.data.length; i += 4) {
+        let v = (rand() - 0.5) * 23;
+        for (let k = 0; k < 3; k++) data.data[i + k] += v;
+      }
+      c.putImageData(data, 0, 0);
+      c.fillStyle = "#fff2df";
+      c.font = "21px monospace";
+      c.fillText("W O  /  0 1", 43, 853);
+      c.fillText("8 0   B P M", 714, 853);
+    }
+    artwork();
+    const phrases = {
+      en: [
+        "I left the light on",
+        "Above the sleeping sea",
+        "One window burning",
+        "So you could find me",
+        "Follow the afterlight",
+        "Over the water",
+        "Follow the afterlight",
+        "Home to me",
+        "Instrumental",
+        "Slowly",
+        "Slowly",
+        "The tide turns",
+        "We drift",
+        "We turn",
+        "We return",
+      ],
+      bn: [
+        "আলো জ্বেলে রেখেছি",
+        "ঘুমন্ত সাগরের ওপরে",
+        "একটি জানালা জ্বলে",
+        "যেন তুমি আমায় খুঁজে পাও",
+        "শেষ আলো ধরে এসো",
+        "জলের ওপর দিয়ে",
+        "শেষ আলো ধরে এসো",
+        "আমার কাছে",
+        "বাদ্যযন্ত্রের সুর",
+        "ধীরে",
+        "ধীরে",
+        "জোয়ার ফেরে",
+        "ভেসে যাই",
+        "ঘুরে যাই",
+        "ফিরে আসি",
+      ],
+      ar: [
+        "تركت الضوء مضاءً",
+        "فوق البحر النائم",
+        "نافذة واحدة تضيء",
+        "كي تجدني",
+        "اتبع آخر ضوء",
+        "فوق الماء",
+        "اتبع آخر ضوء",
+        "وعد إليّ",
+        "فاصل موسيقي",
+        "مهلاً",
+        "مهلاً",
+        "يتغيّر المدّ",
+        "ننجرف",
+        "ندور",
+        "نعود",
+      ],
+    };
+    const cues = [
+      0, 3, 6, 9, 12, 15, 18, 21, 24, 30, 30.75, 31.5, 33, 33.75, 34.5, 36, 39,
+      42, 45,
+    ];
+    const ids = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 4, 5, 6, 7];
+    const paths = [
+      [
+        [16, 42],
+        [172, 14],
+        [330, 46],
+        [553, 24],
+      ],
+      [
+        [24, 18],
+        [221, 49],
+        [374, 10],
+        [560, 38],
+      ],
+      [
+        [24, 26],
+        [110, 49],
+        [194, 18],
+        [302, 43],
+        [415, 29],
+        [555, 9],
+      ],
+    ];
+    const chapters = [...document.querySelectorAll("[data-t]")],
+      wave = [
+        21, 22, 21, 20, 19, 16, 17, 17, 18, 14, 12, 11, 12, 10, 9, 16, 25, 25,
+        22, 21, 20, 18, 16, 18, 14, 12, 11, 13, 13, 10, 8, 19, 21, 20, 17, 18,
+        15, 16, 16, 19, 16, 13, 12, 16, 13, 10, 11, 28, 28, 24, 21, 22, 19, 18,
+        19, 16, 15, 13, 13, 13, 11, 9, 17, 25, 23, 22, 22, 20, 20, 18, 20, 16,
+        13, 11, 14, 12, 10, 9, 24, 26, 23, 21, 23, 20, 19, 17, 18, 14, 12, 11,
+        18, 13, 9, 12, 23, 21, 19, 17, 20, 16, 20, 19, 19, 15, 13, 15, 17, 13,
+        11, 21, 30, 26, 23, 23, 21, 20, 19, 20, 15, 15, 13, 16, 13, 11, 9, 20,
+        23, 22, 21, 18, 16, 15, 15, 14, 12, 11, 10, 10, 9, 9, 11, 23, 23, 22,
+        20, 18, 17, 16, 15, 14, 12, 11, 10, 10, 9, 8, 19, 20, 20, 17, 18, 15,
+        16, 16, 19, 16, 13, 12, 16, 13, 10, 11, 28, 28, 24, 22, 22, 19, 18, 19,
+        16, 15, 13, 13, 13, 11, 9, 17, 25, 23, 22, 22, 20, 20, 18, 20, 16, 13,
+        11, 14, 12, 10, 9, 24, 26, 23, 21, 23, 20, 19, 17, 18, 14, 12, 11, 18,
+        13, 9, 12, 23, 21, 19, 17, 20, 16, 20, 19, 19, 14, 13, 15, 17, 13, 11,
+        19, 27, 24, 20, 18, 16, 14, 11, 9, 7, 6, 4, 4, 2, 1, 0,
+      ];
+    let stars = false,
+      loop = false,
+      last = "",
+      frame = 0,
+      part = 0,
+      idx = 0;
+    $("motion").checked = matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    function stamp(t) {
+      return "0:" + String(Math.floor(t)).padStart(2, "0");
+    }
+    function drawWave(t) {
+      const c = $("wave").getContext("2d");
+      c.clearRect(0, 0, 2000, 74);
+      wave.forEach((a, i) => {
+        c.fillStyle = (i * 48) / wave.length < t ? "#ffc7a4" : "#857481";
+        c.fillRect(8 * i, 35 - a, 4, a * 2 + 4);
+      });
+    }
+    function render(t = Math.min(48, song.currentTime)) {
+      if (!Number.isFinite(t)) return;
+      seek.value = t;
+      $("clock").textContent = stamp(t);
+      seek.setAttribute("aria-valuetext", stamp(t));
+      drawWave(t);
+      idx = cues.findLastIndex((x) => x <= t);
+      part = Math.min(3, Math.floor(t / 12));
+      const lang = $("locale").value,
+        sync = $("timing").checked,
+        still = $("motion").checked;
+      const key = [sync ? idx : -1, lang, sync, stars, still].join();
+      chapters.forEach((b, i) => b.setAttribute("aria-current", part === i));
+      if (key === last) return;
+      last = key;
+      const text = phrases[lang],
+        rest = idx === 8;
+      const constellation = sync && stars && !rest;
+      $("position").textContent =
+        sync && !rest
+          ? " / " + String(idx + 1).padStart(2, "0") + " of 19"
+          : "";
+      $("section").textContent = sync ? chapters[part].textContent : "Untimed";
+      $("line").setAttribute("aria-pressed", !stars);
+      $("stars").setAttribute("aria-pressed", stars);
+      $("transcript").hidden = sync;
+      $("lines").hidden = !sync;
+      const group = sync ? $("lines") : $("transcript");
+      group.lang = lang;
+      group.dir = lang === "ar" ? "rtl" : "ltr";
+      if (sync) {
+        $("before").textContent = rest ? "" : text[ids[idx - 1]] || "";
+        $("now").textContent = text[ids[idx]];
+        $("after").textContent = rest ? "" : text[ids[idx + 1]] || "";
+      } else {
+        const full = ids.map((i) => text[i]).join("\n");
+        if (group.textContent !== full) group.textContent = full;
+      }
+      $("dots").toggleAttribute("hidden", !constellation);
+      $("plain").hidden = constellation;
+      $("explain").textContent = !sync
+        ? "No timestamps. Read at your own pace."
+        : rest
+          ? "Instrumental break · next phrase at 0:30"
+          : stars
+            ? "One light per phrase. The chorus returns to the same stars."
+            : "A fixed reading line with the next phrase below.";
+      $("dots").replaceChildren();
+      if (constellation) {
+        const points = paths[part === 3 ? 1 : part],
+          k = idx - [0, 4, 9, 15][part],
+          p = points[k];
+        const trail =
+          k > 0
+            ? '<line x1="' +
+              points[k - 1][0] +
+              '" y1="' +
+              points[k - 1][1] +
+              '" x2="' +
+              p[0] +
+              '" y2="' +
+              p[1] +
+              '" opacity=".85"/>'
+            : "";
+        $("dots").innerHTML =
+          '<polyline points="' +
+          points.join(" ") +
+          '" opacity=".28"/>' +
+          trail +
+          points
+            .map(
+              ([x, y], i) =>
+                '<circle cx="' +
+                x +
+                '" cy="' +
+                y +
+                '" r="' +
+                (i === k ? 5.5 : 3) +
+                '" class="' +
+                (i === k ? "hot" : "") +
+                '" fill="currentColor" opacity="' +
+                (i === k ? 1 : i === k - 1 ? 0.68 : 0.36) +
+                '"/>',
+            )
+            .join("") +
+          '<circle cx="' +
+          p[0] +
+          '" cy="' +
+          p[1] +
+          '" r="13" opacity=".55"/>';
+        if (!still && !song.paused)
+          $("dots")
+            .querySelector(".hot")
+            .animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 240 });
+      }
+    }
+    function jump(t) {
+      song.currentTime = Math.min(48, Math.max(0, t));
+      render();
+    }
+    function tick() {
+      frame = 0;
+      if (song.paused || document.hidden) return;
+      if (loop && song.currentTime >= (part + 1) * 12) jump(part * 12);
+      render();
+      frame = requestAnimationFrame(tick);
+    }
+    function playback() {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      $("play").setAttribute("aria-label", song.paused ? "Play" : "Pause");
+      $("playIcon").setAttribute(
+        "d",
+        song.paused ? "M7 4L20 12 7 20Z" : "M5 4H10V20H5ZM14 4H19V20H14Z",
+      );
+      if (!song.paused && !document.hidden) tick();
+    }
+    function toggle() {
+      if (song.paused) {
+        if (song.currentTime >= 47.99) jump(0);
+        song.play().catch(() => {
+          $("explain").textContent = "Audio unavailable in this browser.";
+        });
+      } else song.pause();
+    }
+    song.onplay = song.onpause = playback;
+    song.onseeked = () => render();
+    song.onended = () => {
+      if (loop) {
+        jump(36);
+        toggle();
+      } else render(48);
+    };
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) song.pause();
+      playback();
+    });
+    $("play").onclick = toggle;
+    seek.oninput = () => jump(+seek.value);
+    $("prev").onclick = () => jump(cues[Math.max(0, idx - 1)]);
+    $("next").onclick = () => jump(cues[idx + 1] ?? 0);
+    $("speed").onchange = (e) => (song.playbackRate = +e.target.value);
+    $("loop").onclick = () => {
+      loop = !loop;
+      $("loop").setAttribute("aria-pressed", loop);
+      $("loop").style.color = loop ? "#ffc5a1" : "";
+      $("loop").style.background = loop ? "#ffffff12" : "";
+    };
+    $("mute").onclick = () => {
+      song.muted = !song.muted;
+      $("mute").setAttribute("aria-label", song.muted ? "Unmute" : "Mute");
+      $("sound").setAttribute(
+        "d",
+        song.muted ? "M16 10l5 5m0-5-5 5" : "M16 8q4 4 0 8m3-11q7 7 0 14",
+      );
+    };
+    chapters.forEach((b) => (b.onclick = () => jump(+b.dataset.t)));
+    function switchMode(on) {
+      stars = on;
+      render();
+    }
+    $("line").onclick = () => switchMode(false);
+    $("stars").onclick = () => switchMode(true);
+    for (const id of ["locale", "timing", "motion"])
+      $(id).onchange = () => render();
+    function menu(on) {
+      $("settings").hidden = !on;
+      $("options").setAttribute("aria-expanded", on);
+    }
+    $("options").onclick = () => menu($("settings").hidden);
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".opts")) menu(false);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        menu(false);
+        $("options").focus();
+        return;
+      }
+      if (
+        e.ctrlKey ||
+        e.altKey ||
+        e.metaKey ||
+        e.target.matches("input,select")
+      )
+        return;
+      if (e.key.toLowerCase() === "c") switchMode(!stars);
+      if (e.key === " " && !e.target.matches("button,#transcript")) {
+        e.preventDefault();
+        toggle();
+      }
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        jump(song.currentTime + (e.key === "ArrowLeft" ? -3 : 3));
+      }
+    });
+    render();
+  </script>
+</html>
