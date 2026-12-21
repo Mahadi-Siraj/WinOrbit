@@ -300,8 +300,7 @@ public partial class IslandWindow
             case { } page when page.StartsWith("open:", StringComparison.Ordinal)
                 && page[5..] is "media" or "system" or "controls" or "focus" or "calendar" or "weather" or "notes" or "clipboard" or "shelf" or "agents":
                 Expand(false); ShowTab(page[5..]); break;   // "open:controls": the panel on that page
-            case "download": ShowCard(Glyph.Download, "report.pdf", "Downloaded · click to open", Connected, 4,
-                actions: new (string, string, Action)[] { (Glyph.Folder, "Show in folder", () => { }) }); break;
+            case "download": ShowCard(Glyph.Download, "report.pdf", "Sample download · preview", Connected, 4); break;
         }
     }
 
@@ -496,7 +495,7 @@ public partial class IslandWindow
         var m = Hub.Media;
         TintFromArt();
         var color = _artPalette is { } p ? ColorMath.ForMode(p.Accent, Hub.Theme.IsDark) : AccentColor();
-        ShowCard(Glyph.Music, m.Title, string.IsNullOrWhiteSpace(m.Artist) ? (m.Album ?? "") : m.Artist, color, seconds, art: m.Art);
+        ShowCard(Glyph.Music, m.Title, string.IsNullOrWhiteSpace(m.Artist) ? (m.Album ?? "") : m.Artist, color, seconds, art: m.Art, tab: "media");
         _cardIsMedia = true;
         UpdateArtWash();
     }
@@ -518,7 +517,7 @@ public partial class IslandWindow
         var art = BitmapSource.Create(size, size, 96, 96, PixelFormats.Bgra32, null, px, size * 4);
         art.Freeze();
         var palette = Palette.FromPixels(px, size, size);
-        ShowCard(Glyph.Music, "Golden Hour", "Sample artist · preview", ColorMath.ForMode(palette.Accent, Hub.Theme.IsDark), 3.4, art: art);
+        ShowCard(Glyph.Music, "Golden Hour", "Sample artist · preview", ColorMath.ForMode(palette.Accent, Hub.Theme.IsDark), 3.4, art: art, tab: "media");
         _cardIsMedia = true;
         if (!S.AlbumTint) return;
         _washKey = "preview";   // the next real update fades this out again

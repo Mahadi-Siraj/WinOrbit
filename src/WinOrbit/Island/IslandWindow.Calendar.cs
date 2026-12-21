@@ -176,12 +176,12 @@ public partial class IslandWindow
         var at = Fmt.Time(start, Hub.Settings.General.Use24Hour);
         if (ev.AtTimeOnly)
         {
-            ShowCard(Glyph.Clock, ev.Title, "Reminder · " + at, EventRed, 10);
+            ShowCard(Glyph.Clock, ev.Title, "Reminder · " + at, EventRed, 10, tab: "calendar");
             try { System.Media.SystemSounds.Asterisk.Play(); } catch { }
             return;
         }
         var minutes = (int)Math.Ceiling((start - now).TotalMinutes - 0.05);
         var sub = minutes >= 2 ? $"In {minutes} minutes · {at}" : now < start ? $"In a minute · {at}" : "Now · " + at;
-        ShowCard(Glyph.Calendar, ev.Title, sub, EventRed, minutes >= 2 ? 5 : 7);
+        ShowCard(Glyph.Calendar, ev.Title, sub, EventRed, minutes >= 2 ? 5 : 7, tab: "calendar");
     }
 }

@@ -25,6 +25,8 @@ public partial class IslandWindow
     private const double CardHeight = 64;
     private static readonly Color SwitchOff = Color.FromArgb(0x60, 0x78, 0x78, 0x80);
     private bool _card;
+    private int _cardRevision;
+    private string? _cardTab;
     private DispatcherTimer? _cardTimer, _switchDelay;
 
     /// <summary>
@@ -38,15 +40,17 @@ public partial class IslandWindow
     /// <param name="art">Fill the tile with this image (album artwork) instead of an icon.</param>
     /// <param name="onClick">Clicking the card does this (and closes it) instead of opening the island.</param>
     /// <param name="file">Dragging the card drags this file into another app.</param>
+    /// <param name="tab">Tab to open when this card expands.</param>
     /// <param name="actions">Small icon buttons on the right of the card.</param>
     public void ShowCard(string glyph, string title, string subtitle, Color color, double seconds = 3, bool? toggle = null, string? cap = null, Color? switchColor = null, ImageSource? art = null,
-        Action? onClick = null, string? file = null, IReadOnlyList<(string Glyph, string Name, Action Do)>? actions = null)
+        Action? onClick = null, string? file = null, IReadOnlyList<(string Glyph, string Name, Action Do)>? actions = null, string? tab = null)
     {
         if (_expanded || !IsVisible) return;
         EndSatellite(true);   // a card takes over the whole island
         var fresh = !_card;
         _card = true;
         _cardIsMedia = false;
+        _cardTab = tab;
         SetCardActions(onClick, file, actions);
         _hudTimer?.Stop(); _peekTimer.Stop();
         CHud.Visibility = Visibility.Collapsed; CPeek.Visibility = Visibility.Collapsed; CNormal.Visibility = Visibility.Visible;
@@ -112,17 +116,18 @@ public partial class IslandWindow
     private void OnCardTimer(object? sender, EventArgs e)
     {
         // A card you can act on waits while the pointer rests on it.
-        if (CardInteractive && Pill.IsMouseOver) return;
+        if (_shelfDrag || _pressed || CardInteractive && Pill.IsMouseOver) return;
         EndCard();
     }
 
     private Action? _cardClick;
     private string? _cardFile;
     private bool _dragOut;
-    private bool CardInteractive => _card && (_cardClick is not null || _cardFile is not null || CardActions.Children.Count > 0);
+    private bool CardInteractive => _card && (_cardTab is not null || _cardClick is not null || _cardFile is not null || CardActions.Children.Count > 0);
 
     private void SetCardActions(Action? onClick, string? file, IReadOnlyList<(string Glyph, string Name, Action Do)>? actions)
     {
+        var revision = ++_cardRevision;
         _cardClick = onClick;
         _cardFile = file;
         CardActions.Children.Clear();
@@ -131,7 +136,12 @@ public partial class IslandWindow
             var b = new Button { Content = glyph, FontSize = 14, Width = 32, Height = 32, Margin = new Thickness(2, 0, 0, 0), ToolTip = name };
             b.SetResourceReference(StyleProperty, "Button.Icon");
             System.Windows.Automation.AutomationProperties.SetName(b, name);
-            b.Click += (_, _) => { EndCard(); act(); };
+            b.Click += (_, _) =>
+            {
+                if (!_card || revision != _cardRevision || !IsVisible) return;
+                EndCard();
+                act();
+            };
             CardActions.Children.Add(b);
         }
         CardActions.Visibility = CardActions.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -143,10 +153,15 @@ public partial class IslandWindow
     private void DragCardFile(string file)
     {
         _cardTimer?.Stop();
+        var revision = _cardRevision;
         _dragOut = true;
         try { DragDrop.DoDragDrop(Pill, new DataObject(DataFormats.FileDrop, new[] { file }), DragDropEffects.Copy | DragDropEffects.Link); }
         catch (Exception ex) { Log.Warn("Card drag: " + ex.Message); }
-        finally { _dragOut = false; EndCard(); }
+        finally
+        {
+            _dragOut = false;
+            if (revision == _cardRevision) EndCard();
+        }
     }
 
     /// <summary>Artwork fills the tile edge to edge; the icon and key cap step aside.</summary>

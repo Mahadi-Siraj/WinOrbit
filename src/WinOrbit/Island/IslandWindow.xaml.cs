@@ -199,7 +199,15 @@ public partial class IslandWindow : Window
         Pill.MouseLeave += (_, _) => { if (!_expanded) SetPillScale(1, 0.4, 0.6); };
         Pill.PreviewMouseLeftButtonDown += (_, _) => { if (!_expanded) SetPillScale(0.95, 0.18, 1); };
         Pill.PreviewMouseLeftButtonUp += (_, _) => { if (!_expanded) SetPillScale(Pill.IsMouseOver ? 1.035 : 1, 0.36, 0.45); };
-        Pill.LostMouseCapture += (_, _) => { if (!_expanded && !Pill.IsMouseOver) SetPillScale(1); };
+        Pill.LostMouseCapture += (_, _) =>
+        {
+            if (_pressed && !Pill.IsMouseCaptured)
+            {
+                _pressed = false;
+                if (_dragging) { _dragging = false; Hub.Store.Save(); }
+            }
+            if (!_expanded && !Pill.IsMouseOver) SetPillScale(1);
+        };
         Pill.PreviewMouseDown += (_, _) => Poke();
         Pill.PreviewMouseWheel += (_, _) => Poke();
         PreviewKeyDown += (_, _) => Poke();
@@ -520,16 +528,17 @@ public partial class IslandWindow : Window
         if (CPeek.Visibility == Visibility.Visible || CHud.Visibility == Visibility.Visible) { FitCompact(); return; }
         var media = Hub.Media;
         var timers = Hub.Timers;
-        var showMedia = S.ShowMedia && media.HasTrack;
-        var showCall = CallActive;
-        var showTimer = S.ShowTimer && timers.IsActive && !showCall;
-        var showDownload = S.WatchDownloads && _downloads.Active is not null && !showTimer && !showCall;
+        _activity = IslandTarget.Select(CallActive, S.ShowTimer && timers.IsActive,
+            S.WatchDownloads && _downloads.Active is not null, S.ShowMedia && media.HasTrack);
+        var showCall = _activity == ActivityKind.Microphone;
+        var showTimer = _activity == ActivityKind.Timer;
+        var showDownload = _activity == ActivityKind.Download;
 
         // One live activity at a time keeps the pill calm: microphone > timer > download > media.
         UpdateCall(showCall);
         CTimer.Visibility = showTimer ? Visibility.Visible : Visibility.Collapsed;
         CDownload.Visibility = showDownload ? Visibility.Visible : Visibility.Collapsed;
-        CMedia.Visibility = showMedia && !showTimer && !showDownload && !showCall ? Visibility.Visible : Visibility.Collapsed;
+        CMedia.Visibility = _activity == ActivityKind.Media ? Visibility.Visible : Visibility.Collapsed;
         if (showTimer) CTimerText.Text = $"{timers.Display}";
         if (showDownload) CDownloadText.Text = _downloads.Active!.Value.Name;
         if (CMedia.Visibility == Visibility.Visible)
@@ -692,10 +701,13 @@ public partial class IslandWindow : Window
     private void OnMediaChanged() { RefreshCompact(); if (_expanded && _tab == "media") UpdateMedia(); }
     private void OnTrackChanged()
     {
+        ++_trackRevision;
         // New song: title and artwork glide in rather than snapping.
         if (_expanded && _tab == "media") { Motion.Enter(MTitle, 8, 300); Motion.Enter(MArtist, 10, 360); Motion.Enter(MArt, 6, 320); }
         else if (CMedia.Visibility == Visibility.Visible) Motion.Enter(CMedia, 6, 280);
-        if (S.PeekOnMediaChange && S.ShowMedia && !string.IsNullOrWhiteSpace(Hub.Media.Title))
+        if (S.PeekOnMediaChange && S.ShowMedia && !string.IsNullOrWhiteSpace(Hub.Media.Title)
+            && !_expanded && !_shelfDrag && !_dragOut && !_pressed && (!_card || _cardIsMedia)
+            && !CallActive && !(S.ShowTimer && Hub.Timers.IsActive) && !(S.WatchDownloads && _downloads.Active is not null))
             ShowMediaCard();
     }
     private void OnTimerChanged() { if (!_expanded) RefreshCompact(); else if (_tab == "focus") UpdateFocus(); }
@@ -703,7 +715,7 @@ public partial class IslandWindow : Window
     {
         var (title, sub) = TimerDoneText(mode, Hub.Timers.Total, Hub.Timers.BreakMinutes);
         if (_expanded || !IsVisible) Peek(Glyph.Check, $"{title} — {sub}", 7);
-        else ShowCard(Glyph.Check, title, sub, Color.FromRgb(0x30, 0xD1, 0x58), 8);
+        else ShowCard(Glyph.Check, title, sub, Color.FromRgb(0x30, 0xD1, 0x58), 8, tab: "focus");
     }
 
     /// <summary>The "done" card's words. <paramref name="total"/> is the countdown's length (focus/break use their own).</summary>
@@ -726,9 +738,29 @@ public partial class IslandWindow : Window
         if (_expanded) Collapse(); else Expand(keyboard);
     }
 
+    private ActivityKind _activity;
+    private int _trackRevision;
+    private IslandTarget _pressTarget;
+
+    private IslandTarget VisibleTarget()
+    {
+        if (_card) return new(ActivityKind.Card, _cardRevision, _cardTab);
+        if (CHud.Visibility == Visibility.Visible) return new(ActivityKind.Meter);
+        if (CPeek.Visibility == Visibility.Visible) return new(ActivityKind.Alert, Name: CPeekText.Text);
+        return _activity switch
+        {
+            ActivityKind.Media => new(_activity, _trackRevision),
+            ActivityKind.Download => new(_activity, Name: CDownloadText.Text),
+            ActivityKind.Microphone => new(_activity, Name: CCallText.Text),
+            ActivityKind.Timer => new(_activity, (int)Hub.Timers.Mode),
+            _ => new(_activity)
+        };
+    }
+
     public void Expand(bool keyboard)
     {
         if (_expanded || !IsVisible) { if (keyboard && _expanded) SetInteractive(true); return; }
+        var target = VisibleTarget();
         EndSatellite(true);
         _expanded = true;
         UpdateGlanceLife();   // the eyes and the status row rest while the island is open
@@ -745,7 +777,7 @@ public partial class IslandWindow : Window
         // of opening late (25–50 ms); now the motion starts only once the heavy work is done.
         Expanded.Opacity = 0;
         Expanded.Visibility = Visibility.Visible;
-        if (AgentsWaiting && ActiveTabs().Contains("agents")) _tab = "agents";   // open where the waiting session is
+        _tab = target.Destination(ActiveTabs(), _tab, AgentsWaiting);
         Expanded.Height = HeightFor(_tab) - 24;
         ShowTab(_tab);
         Expanded.UpdateLayout();
@@ -766,7 +798,11 @@ public partial class IslandWindow : Window
             Pill.Sweep();
             BlurPass(Expanded, 9, 0, 280);
         }
-        if (keyboard) SetInteractive(true);
+        if (keyboard)
+        {
+            SetInteractive(true);
+            Tabs.Children.OfType<RadioButton>().FirstOrDefault(b => b.IsChecked == true)?.Focus();
+        }
         ArmCollapse();   // the short count applies only once the pointer has been inside and left
     }
 
@@ -848,6 +884,7 @@ public partial class IslandWindow : Window
         {
             var next = tabs[(i + (e.Key == Key.Right ? 1 : tabs.Count - 1)) % tabs.Count];
             ShowTab(next);
+            if (Tabs.IsKeyboardFocusWithin) Tabs.Children.OfType<RadioButton>().FirstOrDefault(b => b.IsChecked == true)?.Focus();
             e.Handled = true;
         }
         else if (e.Key == Key.Space && _tab == "media" && Keyboard.FocusedElement is not Button) { Hub.Media.PlayPause(); e.Handled = true; }
@@ -863,6 +900,7 @@ public partial class IslandWindow : Window
     private void OnPillDown(object sender, MouseButtonEventArgs e)
     {
         if (_expanded) return;
+        _pressTarget = VisibleTarget();
         _pressed = true;
         _dragging = false;
         Native.GetCursorPos(out var p);
@@ -887,12 +925,19 @@ public partial class IslandWindow : Window
         Native.GetCursorPos(out var p);
         double dx = p.X - _pressPoint.X, dy = p.Y - _pressPoint.Y;
         if (!_dragging && Math.Abs(dx) + Math.Abs(dy) < 7) return;
-        if (!_dragging && _card && _cardFile is { } file && File.Exists(file))
+        if (!_dragging && _pressTarget != VisibleTarget())
+        {
+            _pressed = false;
+            Pill.ReleaseMouseCapture();
+            return;
+        }
+        if (!_dragging && _card && _cardFile is { } file)
         {
             // Dragging a file card carries the file, not the island.
             _pressed = false;
             Pill.ReleaseMouseCapture();
-            DragCardFile(file);
+            if (File.Exists(file)) DragCardFile(file);
+            else Peek(Glyph.Warning, "File unavailable");
             return;
         }
         _dragging = true;
@@ -972,7 +1017,18 @@ public partial class IslandWindow : Window
             if (Edge != _edgeAtPress) Hub.Island.Apply();   // islands on other displays follow to the new edge
             else if (Offset().X == 0 && _pressOffsetX != 0) Peek(Glyph.Check, "Centred", 1.0);
         }
+        else if (_expanded || !IsVisible || _pressTarget != VisibleTarget()) return;
         else if (_card && _cardClick is { } click) { EndCard(); click(); }
+        else if (_pressTarget.Kind == ActivityKind.Download)
+        {
+            var downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+            try
+            {
+                if (Directory.Exists(downloads)) Process.Start(new ProcessStartInfo(downloads) { UseShellExecute = true });
+                else Peek(Glyph.Warning, "Downloads unavailable");
+            }
+            catch (Exception) { Peek(Glyph.Warning, "Couldn’t open Downloads"); }
+        }
         else Expand(false);
     }
 

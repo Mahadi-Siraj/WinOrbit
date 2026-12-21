@@ -32,8 +32,7 @@ public partial class IslandWindow
         var place = Hub.Settings.Privacy.WeatherPlace;
         var detail = chance >= 0 ? $"{chance}% chance" : "Likely";
         if (!string.IsNullOrWhiteSpace(place)) detail += " · " + place.Split(',')[0];
-        ShowCard(Glyph.Cloud, RainAlerts.Title(minutes, what), detail, RainBlue, 6,
-            onClick: S.Modules.Contains("weather") ? () => { Expand(false); ShowTab("weather"); } : null);
+        ShowCard(Glyph.Cloud, RainAlerts.Title(minutes, what), detail, RainBlue, 6, tab: "weather");
     }
 
     private async void ShowWeather(bool force = false)

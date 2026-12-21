@@ -40,8 +40,7 @@ public partial class IslandWindow
         if (!S.CodingAgents) return;
         if (_expanded) { if (_tab == "agents") RenderAgents(); return; }
         var line = s.Text.Length > 0 ? s.Text : "Waiting for your answer";
-        ShowCard(GlyphBell, $"{s.AgentName} needs you", s.Folder.Length > 0 ? $"{line} · {s.Folder}" : line, AgentWaiting, 6,
-            onClick: () => { Expand(false); ShowTab("agents"); });
+        ShowCard(GlyphBell, $"{s.AgentName} needs you", s.Folder.Length > 0 ? $"{line} · {s.Folder}" : line, AgentWaiting, 6, tab: "agents");
     }
 
     public void AgentFinished(AgentSession s)
