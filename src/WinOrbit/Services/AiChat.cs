@@ -49,6 +49,7 @@ public sealed class AiChat
     public bool Busy => _cts is not null;
     /// <summary>Something in the conversation changed (a new turn, more text, done). Raised on the caller's thread.</summary>
     public event Action? Changed;
+    internal event Action? RequestFailed;
 
     private static AiChatSettings S => Hub.Settings.Ai;
 
@@ -108,11 +109,13 @@ public sealed class AiChat
         var answer = new AiTurn { FromUser = false };
         _turns.Add(answer);
         while (_turns.Count > MaxTurns) _turns.RemoveAt(0);
+        var attempted = false;
         _cts = new CancellationTokenSource();
         Changed?.Invoke();
         try
         {
             if (NotReady() is { } why) throw new AiException(why);
+            attempted = true;
             await StreamAsync(answer, _cts.Token);
             if (answer.Text.Length == 0 && answer.Note.Length == 0) answer.Note = "The model sent an empty answer.";
         }
@@ -121,9 +124,11 @@ public sealed class AiChat
         catch (Exception ex) { answer.Failed = true; answer.Note = Explain(ex); }
         finally
         {
+            var failed = attempted && answer.Failed && !_cts.IsCancellationRequested;
             _cts.Dispose();
             _cts = null;
             Changed?.Invoke();
+            if (failed) RequestFailed?.Invoke();
         }
     }
 

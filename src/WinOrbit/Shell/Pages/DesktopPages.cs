@@ -446,6 +446,8 @@ public sealed class IslandPage : PageBase
         monitorOptions.AddRange(monitors.Select(m => m.Label));
         var selected = S.Monitor == "primary" ? 0 : S.Monitor == "all" ? 1 : 2 + Math.Max(0, monitors.FindIndex(m => m.Device == S.Monitor));
         Children.Add(IslandLayout());
+        Children.Add(FeedbackSection.Light());
+        Children.Add(FeedbackSection.Greetings());
 
         Children.Add(Kit.Section("Placement", null,
             Kit.ToggleRow("Show the Dynamic Island", null, S.Enabled, v => { S.Enabled = v; Save(); }, false),

@@ -483,6 +483,8 @@ public sealed class AppSettings
     public List<WidgetInstance> Widgets { get; set; } = new();
     public LayoutSettings Layout { get; set; } = new();
     public GeneralSettings General { get; set; } = new();
+    // Personal feedback choices stay independent of desktop profiles.
+    public FeedbackSettings Feedback { get; set; } = new();
     public CaptureSettings Capture { get; set; } = new();
     public PrivacySettings Privacy { get; set; } = new();
     public AiChatSettings Ai { get; set; } = new();
@@ -543,4 +545,22 @@ public sealed class UserData
     public List<Services.ShelfItem> Shelf { get; set; } = new();
 
     [JsonIgnore] public const string IslandNoteKey = "island";
+}
+
+/// <summary>Local, optional screen-edge light and island greetings. Older installations remain quiet.</summary>
+public sealed class FeedbackSettings
+{
+    public bool Glow { get; set; }
+    public int Strength { get; set; } = 55;
+    public bool Power { get; set; } = true;
+    public bool Connections { get; set; } = true;
+    public bool Work { get; set; } = true;
+    public bool Reminders { get; set; } = true;
+    public bool Music { get; set; }
+    public bool Checklist { get; set; }
+    public int CheckHour { get; set; } = 18;
+    public bool OnStart { get; set; }
+    public bool OnWake { get; set; }
+    public string StartText { get; set; } = "";
+    public string WakeText { get; set; } = "";
 }

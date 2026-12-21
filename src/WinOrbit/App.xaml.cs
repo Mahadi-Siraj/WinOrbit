@@ -181,6 +181,7 @@ public partial class App : Application
         Hub.Widgets.Apply();
         Hub.LiveGlass?.Apply();
         RegisterHotkeys();
+        if (page is null) Hub.Island.Feedback.Startup();
         Hub.Shell.AddTray("WinOrbit");
         Hub.Shell.TrayLeftClick += () => ShowMain(null);
         Hub.Shell.TrayRightClick += ShowTrayMenu;
@@ -395,6 +396,7 @@ public partial class App : Application
             Hub.Widgets?.CloseAll();
             Hub.GameBarIfMade?.Stop();
             Hub.Monitor?.Dispose();
+            Hub.Power?.Dispose();
             Hub.Foreground?.Dispose();
             Hub.Island?.Downloads.Dispose();
             Hub.Shell?.Dispose();

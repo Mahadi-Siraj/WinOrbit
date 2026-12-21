@@ -109,8 +109,11 @@ public sealed class IslandController
     public WinNotifications Notes { get; }
     public IReadOnlyList<IslandWindow> Windows => _windows;
 
+    internal IslandFeedback Feedback { get; }
+
     public IslandController(Dispatcher ui)
     {
+        Feedback = new IslandFeedback(this, ui);
         Downloads = new DownloadWatcher(ui);
         Screenshots = new ScreenshotWatcher(ui);
         Rain = new RainAlerts(ui);
@@ -164,6 +167,7 @@ public sealed class IslandController
             w.Show();
         }
         foreach (var w in _windows) w.ApplySettings();
+        Feedback.Apply();
     }
 
     public void Toggle(bool keyboard)
@@ -229,7 +233,7 @@ public sealed class IslandController
     public void Shelved(int added) { foreach (var w in _windows) w.ShowShelved(added); }
     /// <summary>Events changed outside the island (an import): redraw the month marks and the open day.</summary>
     public void RefreshCalendar() { foreach (var w in _windows) w.RefreshCalendar(); }
-    public void CloseAll() { Pipe.SetEnabled(false); foreach (var w in _windows.ToList()) w.Close(); _windows.Clear(); }
+    public void CloseAll() { Feedback.Close(); Pipe.SetEnabled(false); foreach (var w in _windows.ToList()) w.Close(); _windows.Clear(); }
 
     /// <summary>
     /// A card from the local pipe. The sending program's name always leads the second line, so a card can't pass
