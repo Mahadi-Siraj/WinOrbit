@@ -75,6 +75,7 @@ public partial class MainWindow : Window
             // Pages with live data stop all work while the window is hidden.
             if (!IsVisible) _current?.Leave(); else _current?.Enter();
         };
+        Scroller.AddHandler(ManipulationCompletedEvent, new EventHandler<ManipulationCompletedEventArgs>(OnPageReleased), true);
         PreviewKeyDown += OnKeys;
         IsVisibleChanged += (_, _) => { if (IsVisible) UpdateOptionalPages(); };
         UpdateProfileChip();
@@ -197,9 +198,22 @@ public partial class MainWindow : Window
         else _current?.OnKey(e);
     }
 
+    // Touch overscroll stays local to the page. Mouse wheels and nested sliders keep their normal behaviour.
+    private void OnPageBoundary(object? sender, ManipulationBoundaryFeedbackEventArgs e)
+    {
+        if (e.OriginalSource != Scroller) return;
+        e.Handled = true;
+        var y = Motion.Intensity <= 0.01 ? 0 : Physics.RubberBand(e.BoundaryFeedback.Translation.Y, 22);
+        SurfaceTokens.Follow.Move(PagePull, TranslateTransform.YProperty, y);
+    }
+
+    private void OnPageReleased(object? sender, ManipulationCompletedEventArgs e) =>
+        SurfaceTokens.Lift.Move(PagePull, TranslateTransform.YProperty, 0);
+
     private void OnTheme()
     {
         ApplyBackdrop();
+        if (Motion.Intensity <= 0.01) Springs.To(PagePull, TranslateTransform.YProperty, 0, 0);
         UpdateProfileChip();
     }
 
@@ -247,6 +261,7 @@ public partial class MainWindow : Window
             PageSubtitle.Text = _current.Subtitle;
             PageSubtitle.Visibility = string.IsNullOrEmpty(_current.Subtitle) ? Visibility.Collapsed : Visibility.Visible;
             PageHost.Content = _current;
+            Springs.To(PagePull, TranslateTransform.YProperty, 0, 0);
             Scroller.ScrollToTop();
             _current.Enter();
             UpdateOptionalPages();   // an advanced page opened from search or a link stays listed while it's open

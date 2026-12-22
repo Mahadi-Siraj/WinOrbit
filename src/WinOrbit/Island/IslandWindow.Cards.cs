@@ -44,6 +44,7 @@ public partial class IslandWindow
         EndSatellite(true);   // a card takes over the whole island
         var fresh = !_card;
         _card = true;
+        UpdateEqualizerDrive();
         _cardIsMedia = false;
         SetCardActions(onClick, file, actions);
         _hudTimer?.Stop(); _peekTimer.Stop();

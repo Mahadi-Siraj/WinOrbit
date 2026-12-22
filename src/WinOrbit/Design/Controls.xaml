@@ -196,6 +196,19 @@
         <Setter Property="Padding" Value="10,6"/>
     </Style>
 
+    <!-- Theme previews draw their own material, but share the primary action's input behaviour. -->
+    <Style x:Key="Button.Preview" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <d:ActionSurface Primary="True" Pressed="{TemplateBinding IsPressed}">
+                        <ContentPresenter/>
+                    </d:ActionSurface>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Round icon button: Content is a Segoe Fluent glyph -->
     <Style x:Key="Button.Icon" TargetType="Button">
         <Setter Property="Foreground" Value="{DynamicResource T.Text}"/>

@@ -42,7 +42,16 @@ public static class Dialogs
             Content = card;
             card.MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) { try { DragMove(); } catch { } } };
             PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { DialogResult = false; } };
-            Loaded += (_, _) => Motion.Enter(card, 10, 220);
+            Loaded += (_, _) =>
+            {
+                Motion.Enter(card, 12, 250);
+                if (Motion.Intensity <= 0.01) return;
+                var scale = new ScaleTransform(0.964, 0.964);
+                stack.RenderTransformOrigin = new Point(0.5, 0.5);
+                stack.RenderTransform = scale;
+                SurfaceTokens.Lift.Move(scale, ScaleTransform.ScaleXProperty, 1);
+                SurfaceTokens.Lift.Move(scale, ScaleTransform.ScaleYProperty, 1);
+            };
         }
 
         public Button AddButton(string text, bool? result, string? style = null, bool isDefault = false)

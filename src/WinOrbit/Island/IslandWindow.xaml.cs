@@ -303,7 +303,7 @@ public partial class IslandWindow : Window
             // Drop in once start-up work (widgets, wallpaper, devices) has finished, so the entrance runs on a free thread.
             Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
             {
-                Motion.To(Pill, OpacityProperty, S.Opacity, 420);
+                Springs.To(Pill, OpacityProperty, Math.Clamp(S.Opacity, 0.3, 1), 0.38, Springs.Smooth);
                 Motion.To(PillShift, TranslateTransform.XProperty, 0, 520, Motion.Spring);
                 Motion.To(PillShift, TranslateTransform.YProperty, 0, 520, Motion.Spring);
             });
@@ -328,7 +328,7 @@ public partial class IslandWindow : Window
         CleanupLive();
     }
 
-    private void OnThemeApplied() { ApplyMaterial(); RetintQuick(); }
+    private void OnThemeApplied() { ApplyMaterial(); RetintQuick(); UpdateEqualizerDrive(); }
 
     /// <summary>Re-read settings: scale, material, position, visible items, tabs.</summary>
     public void ApplySettings()
@@ -382,7 +382,7 @@ public partial class IslandWindow : Window
 
     private void ApplyMaterial()
     {
-        Pill.Opacity = Math.Clamp(S.Opacity, 0.3, 1);
+        Springs.To(Pill, OpacityProperty, Math.Clamp(S.Opacity, 0.3, 1), 0);
         Pill.UseMaterial(S.Material);
         MatchLook(Pill);
         ApplyRim();
@@ -519,17 +519,18 @@ public partial class IslandWindow : Window
         var hide = ShouldHide(S, fg.ProcessName,
             fullscreenHere: fg.IsFullscreen && (fg.FullscreenDevice == Device || single),
             inFrontHere: !fg.DesktopForeground && (fg.ForegroundDevice == Device || single));
-        if (hide && IsVisible) { if (_expanded) Collapse(true); EndSatellite(true); Hide(); }
+        if (hide && IsVisible) { if (_expanded) Collapse(true); EndSatellite(true); Hide(); UpdateEqualizerDrive(); }
         else if (!hide && !IsVisible && !_closing)
         {
             Show();
             Place();
+            UpdateEqualizerDrive();
             if (Motion.Intensity > 0.01 && !_autoHidden)   // an auto-hidden island stays tucked away until the pointer calls it
             {
                 // Comes back the way it first arrived: dropping in from its edge with a little bounce.
-                Pill.Opacity = 0;
+                Springs.To(Pill, OpacityProperty, 0, 0);
                 PlaceOut(24);
-                Motion.To(Pill, OpacityProperty, S.Opacity, 260);
+                Springs.To(Pill, OpacityProperty, Math.Clamp(S.Opacity, 0.3, 1), 0.26, Springs.Smooth);
                 ShiftOut(0, true, 0.42, 0.66);
             }
         }

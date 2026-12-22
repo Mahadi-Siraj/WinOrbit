@@ -102,7 +102,6 @@
                         </Popup>
                     </Grid>
 
-
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" WindowChrome.IsHitTestVisibleInChrome="True">
                         <Button Style="{StaticResource Button.Caption}" Content="&#xE921;" Click="OnMinimize" AutomationProperties.Name="Minimise"/>
                         <Button x:Name="MaxButton" Style="{StaticResource Button.Caption}" Content="&#xE922;" Click="OnMaximize" AutomationProperties.Name="Maximise"/>
@@ -119,8 +118,11 @@
                         <TextBlock x:Name="PageTitle" Style="{StaticResource Text.Display}" FontSize="32"/>
                         <TextBlock x:Name="PageSubtitle" Style="{StaticResource Text.Muted}" Margin="0,4,0,0" MaxWidth="760" HorizontalAlignment="Left"/>
                     </StackPanel>
-                    <ScrollViewer x:Name="Scroller" Grid.Row="1" Style="{StaticResource PageScroll}">
-                        <ContentControl x:Name="PageHost" Margin="0,0,14,28" Focusable="False"/>
+                    <ScrollViewer x:Name="Scroller" Grid.Row="1" Style="{StaticResource PageScroll}" PanningMode="VerticalOnly"
+                                  ManipulationBoundaryFeedback="OnPageBoundary">
+                        <ContentControl x:Name="PageHost" Margin="0,0,14,28" Focusable="False">
+                            <ContentControl.RenderTransform><TranslateTransform x:Name="PagePull"/></ContentControl.RenderTransform>
+                        </ContentControl>
                     </ScrollViewer>
                 </Grid>
             </Grid>

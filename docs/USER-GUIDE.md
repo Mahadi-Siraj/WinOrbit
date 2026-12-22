@@ -67,9 +67,19 @@ The first time WinOrbit opens, Home walks you through three short steps.
 
 **Skip setup** keeps changes already applied and discards a layout you were only previewing.
 
+### Moving around WinOrbit
+
+The left dock shows the section names on wider windows. Narrow the window below 1,040 logical pixels and it switches to icons. Hover for each name. Ctrl+1 through Ctrl+9 still open the first nine visible sections. Use Ctrl+K to search, arrow keys to choose a result and Enter to jump to it. The outline around the matching setting disappears on its own. The profile button below the dock also works with the keyboard.
+
+Home uses the current clock, media session and hardware readings in the preview. A muted GPU bar with “n/a” in System means there is no reading. The preview uses the existing system sampler. It adds no network requests.
+
+Buttons respond to pressure and primary buttons follow the pointer slightly. Dragging an unlocked widget lifts the glass, with a small tilt on horizontal drags. The pointer still controls the drop position. The moving selection in the dock, island tabs, segmented controls, settings search and launcher follows your last choice even if you change direction quickly.
+
+Use **Appearance › Motion › Reduce motion** to stop the spring and pointer effects. Turning Windows animation effects off or using Windows high contrast also disables this motion. When you switch motion off, controls and selections still work.
+
 ### Simple and advanced settings
 
-New installs start with **simple settings**: each page shows the settings most people change, and a note at the bottom says how many more are hidden there, with **Show advanced settings**. The Liquid Glass Editor (studio), Wallpaper & Gradients, Windows Tweaks and Rainmeter pages appear in the sidebar only with advanced settings on. Switch any time in **Settings › Settings mode**. Search always finds every setting: a hidden one is shown when you pick it. If you used WinOrbit before 2.0, you keep all settings.
+New installs start with **simple settings**: each page shows the settings most people change, and a note at the bottom says how many more are hidden there, with **Show advanced settings**. The Liquid Glass Editor (studio), Wallpaper & Gradients, Windows Tweaks and Rainmeter pages appear in the navigation dock only with advanced settings on. Switch any time in **Settings › Settings mode**. Search always finds every setting: a hidden one is shown when you pick it. If you used WinOrbit before 2.0, you keep all settings.
 
 ## Dynamic Island
 
@@ -265,6 +275,8 @@ A small bar in a corner of the screen with **CPU**, **GPU** and **RAM** load and
 
 ## Themes and the Liquid Glass Editor
 
+Use the keyboard or mouse to select a theme. In **Liquid Glass Editor**, try **Start**, **Finish**, **Replay** and **Reset** in the wallpaper preview. These step through a simulated focus session. They never start your timer or change your focus totals. Reset inside the preview only clears the demo. The Reset button in the editor toolbar changes your theme after confirmation. Enable advanced settings to see the editor in the dock.
+
 * Pick a theme in **Appearance**. Edits never change the built-in themes: the first edit creates "*Name* (custom)", saved automatically.
 * **Animation intensity** (in the editor's advanced settings) sets how lively motion feels: above 100 % is quicker with a little more bounce, below is slower and softer, and 0 turns animation off. The pace changes gently (from about three-quarters to one-and-a-third of the normal time), so no setting makes things snap or drag. Before December 2026 this slider worked the wrong way round: a higher setting made motion slower. If you raised it to make WinOrbit feel livelier, it now does what it says.
 * Themes with their own colour: **Midnight** (indigo), **Neon** (violet liquid glass with a hot-pink glow and a pink-to-cyan sheen), **Sakura** (blush pink by day, plum at night, liquid glass), **AMOLED Black**, **Productivity** (blue), **Gaming** (teal), **Ember** (charcoal with a molten-orange glow) and **Study** (warm amber). Pure Liquid Glass, Liquid Clear, Liquid Frosted and Wallpaper Adaptive take their colour from your wallpaper; Soft Light is white glass for daylight.
@@ -294,7 +306,7 @@ A small bar in a corner of the screen with **CPU**, **GPU** and **RAM** load and
 
 ## Rainmeter
 
-* The Rainmeter page appears in the sidebar only when Rainmeter is installed or running; otherwise Home shows a Focus card in its place. Change this in **Settings › Rainmeter page** (Automatic / Always show / Hide).
+* The Rainmeter page appears in the navigation dock only when Rainmeter is installed or running; otherwise Home shows a Focus card in its place. Change this in **Settings › Rainmeter page** (Automatic / Always show / Hide).
 
 * WinOrbit finds a normal Rainmeter install automatically. A portable copy is found while it is running; otherwise use **Locate Rainmeter.exe** once. The library shows every skin config with preview images where the skin has one (`preview.png`, `@Resources\preview.png`, …), metadata, favourites and recents.
 * Warnings: **Third-party plugin** means the skin loads a plugin DLL that didn't come with Rainmeter (Rainmeter's own plugins, such as InputText or WebParser, aren't flagged). **Runs programs** means a click action or RunCommand can start a program or script; hover the chip to see which. Links and folders aren't flagged.

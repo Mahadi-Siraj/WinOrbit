@@ -127,6 +127,17 @@ public sealed class Equalizer : StackPanel
     public Equalizer()
     {
         Orientation = Orientation.Horizontal;
+        IsVisibleChanged += (_, _) => RefreshBars();
+        Loaded += (_, _) =>
+        {
+            if (Hub.Ready) Hub.Theme.Applied += RefreshBars;
+            RefreshBars();
+        };
+        Unloaded += (_, _) =>
+        {
+            if (Hub.Ready) Hub.Theme.Applied -= RefreshBars;
+            RefreshBars();
+        };
         Height = 14;
         VerticalAlignment = VerticalAlignment.Center;
         IsHitTestVisible = false;
@@ -164,17 +175,23 @@ public sealed class Equalizer : StackPanel
     {
         if (playing == _running) return;
         _running = playing;
+        RefreshBars();
+    }
+
+    private void RefreshBars()
+    {
+        var playing = _running && IsVisible && IsLoaded;
         if (External)
         {
             for (var i = 0; i < 3; i++) { _scales[i].BeginAnimation(ScaleTransform.ScaleYProperty, null); _scales[i].ScaleY = 0.3; }
             return;
         }
-        var durations = new[] { 520, 380, 640 };
+        ReadOnlySpan<int> durations = [520, 380, 640];
         for (var i = 0; i < 3; i++)
         {
             if (playing && Motion.Intensity > 0.01)
             {
-                var a = new DoubleAnimation(0.3, 1, TimeSpan.FromMilliseconds(durations[i])) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = Motion.EaseInOut };
+                var a = new DoubleAnimation(0.3, 1, TimeSpan.FromMilliseconds(durations[i] * Motion.TimeScale)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = Motion.EaseInOut };
                 Timeline.SetDesiredFrameRate(a, 20);
                 _scales[i].BeginAnimation(ScaleTransform.ScaleYProperty, a);
             }
