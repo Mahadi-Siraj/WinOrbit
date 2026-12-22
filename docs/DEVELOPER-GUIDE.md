@@ -31,7 +31,7 @@ Useful command-line switches: `--startup` (tray only), `--page <name>` (open a s
 | Portable build | everything goes in a `Data` folder next to the exe while `portable.flag` exists |
 | Microsoft Store build | everything goes in `%LOCALAPPDATA%\Packages\<package family>\LocalState` (Windows deletes it on uninstall); the first start copies `%APPDATA%\WinOrbit` there (`AppPackage.ImportInstallerData`) |
 
-`Core/Store.cs` saves atomically (write to a temp file, then replace) and debounces saves. When you test something that changes settings, **back up both JSON files first and restore them after**.
+`Core/Store.cs` batches settings, data and snapshots of edited themes. `TryFlush` keeps failed writes pending. Call it before a transfer, reset or restart. `Core/Json.cs` owns temporary writes, replacement and validation. Use `Json.Read` for WinOrbit-owned files, `Json.Import` for individual files chosen by the user and `Json.WriteRequired` for explicit saves that must succeed before updating a collection. `Core/DataBackup.cs` stages ZIP restores. When you test something that changes settings, **back up both JSON files first and restore them after**.
 
 ## 3. The code, folder by folder
 
