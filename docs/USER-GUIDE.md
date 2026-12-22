@@ -303,6 +303,8 @@ A small bar in a corner of the screen with **CPU**, **GPU** and **RAM** load and
 
 ## Configuration files
 
+WinOrbit checks backup files before applying them, saves a recovery ZIP in `backups` and attempts to undo replacements if a later file fails. Restore keeps this PC’s AI configuration, automation, capture and network preferences. Profiles and restores also preserve clipboard history access, notification access and text visibility, download and screenshot monitoring, Send to integration, app cards, live activities, coding agents and AI usage access. Restoring data replaces pinned clipboard text and clears unpinned history. Launcher queries beginning with the `clip` command only search local history.
+
 All in `%APPDATA%\WinOrbit` (portable: `Data\` next to the exe; Microsoft Store version: see [below](#microsoft-store-version)). **Settings › Your data** shows the folder. They are plain JSON and safe to back up. Use **Settings › Your data** to export/restore a `.zip` backup — handy for moving WinOrbit to another PC. A backup holds your settings, notes, tasks, events, themes, profiles and desktop sets (`sets\`); it leaves out the logs and the `backups` folder (this PC's original Windows values for **Revert all**), so restoring an old backup never changes what Revert all puts back. If a file is damaged, WinOrbit keeps a `.corrupt` copy and starts with defaults rather than failing. The installed version also keeps `startup.jitprofile`, which only lists what .NET compiled while WinOrbit started, so it can compile that on a spare core next time and start faster; it is rewritten at each start, left out of backups and safe to delete.
 
 ## Troubleshooting

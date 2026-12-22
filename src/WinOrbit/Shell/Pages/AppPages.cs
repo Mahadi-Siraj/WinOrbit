@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.IO;
-using System.IO.Compression;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -332,25 +331,16 @@ public sealed class SettingsPage : PageBase
     /// <c>backups</c> folder. That folder holds this PC's original Windows values for Revert all; restoring an
     /// older copy (or another PC's) over it would make Revert all put back the wrong values.
     /// </summary>
-    internal static bool BackupIncludes(string relativePath)
-    {
-        var p = relativePath.Replace('\\', '/').TrimStart('/');
-        if (!p.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) return false;
-        return !p.StartsWith("backups/", StringComparison.OrdinalIgnoreCase) && !p.StartsWith("logs/", StringComparison.OrdinalIgnoreCase);
-    }
+    internal static bool BackupIncludes(string relativePath) => DataBackup.Includes(relativePath);
 
     private static void ExportBackup()
     {
         var dlg = new SaveFileDialog { FileName = $"WinOrbit backup {DateTime.Now:yyyy-MM-dd}.zip", Filter = "Zip archive|*.zip" };
         if (dlg.ShowDialog() != true) return;
-        Hub.Store.Flush();
+        if (!Hub.Store.TryFlush()) { Dialogs.Message("Couldn’t save changes", "Check free space and write access, then try again."); return; }
         try
         {
-            if (File.Exists(dlg.FileName)) File.Delete(dlg.FileName);
-            using var zip = ZipFile.Open(dlg.FileName, ZipArchiveMode.Create);
-            foreach (var f in Directory.EnumerateFiles(Paths.Root, "*.json", SearchOption.AllDirectories))
-                if (BackupIncludes(Path.GetRelativePath(Paths.Root, f)))
-                    zip.CreateEntryFromFile(f, Path.GetRelativePath(Paths.Root, f));
+            DataBackup.Export(Paths.Root, dlg.FileName);
             Dialogs.Message("Backup saved", "Your WinOrbit data was saved to " + dlg.FileName);
         }
         catch (Exception ex) { Dialogs.Message("Backup failed", ex.Message); }
@@ -360,24 +350,14 @@ public sealed class SettingsPage : PageBase
     {
         var dlg = new OpenFileDialog { Filter = "WinOrbit backup|*.zip" };
         if (dlg.ShowDialog() != true) return;
-        if (!Dialogs.Confirm("Restore this backup?", "Your current settings, themes and profiles will be replaced. A copy of them is saved in the backups folder first.", "Restore")) return;
+        if (!Dialogs.Confirm("Restore this backup?", "Matching settings, data, themes and profiles will be replaced. This PC’s access choices will be kept. A copy of them is saved in the backups folder first.", "Restore")) return;
         try
         {
-            Hub.Store.Flush();
-            var safety = Path.Combine(Paths.Backups, $"before-restore-{DateTime.Now:yyyyMMdd-HHmmss}.zip");
-            using (var z = ZipFile.Open(safety, ZipArchiveMode.Create))
-                foreach (var f in Directory.EnumerateFiles(Paths.Root, "*.json", SearchOption.AllDirectories).Where(f => !f.StartsWith(Paths.Backups)))
-                    z.CreateEntryFromFile(f, Path.GetRelativePath(Paths.Root, f));
-            using (var zip = ZipFile.OpenRead(dlg.FileName))
-                foreach (var e in zip.Entries.Where(e => BackupIncludes(e.FullName)))
-                {
-                    var target = Path.GetFullPath(Path.Combine(Paths.Root, e.FullName));
-                    if (!target.StartsWith(Path.GetFullPath(Paths.Root), StringComparison.OrdinalIgnoreCase)) continue;   // zip-slip guard
-                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                    e.ExtractToFile(target, true);
-                }
+            if (!Hub.Store.TryFlush()) { Dialogs.Message("Couldn’t save changes", "Check free space and write access, then try again."); return; }
+            DataBackup.Restore(Paths.Root, dlg.FileName, Hub.Settings);
             Hub.AiChat.Clear();
             Hub.Store.Load();
+            Hub.Clipboard.Reload();
             Hub.Theme.Load();
             Hub.Profiles.Load();
             DesktopSets.Load();
@@ -396,6 +376,7 @@ public sealed class SettingsPage : PageBase
         Json.Write(Paths.Settings, fresh, keepPrevious: true);   // the settings before the reset stay as settings.json.bak
         Hub.AiChat.Clear();
         Hub.Store.Load();
+        Hub.Clipboard.Reload();
         Hub.ApplyAll();
         Owner?.Reload();
     }

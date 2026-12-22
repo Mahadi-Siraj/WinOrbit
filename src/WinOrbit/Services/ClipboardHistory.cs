@@ -53,14 +53,28 @@ public sealed class ClipboardHistory
     private static readonly uint IgnoreFormat = RegisterClipboardFormat("Clipboard Viewer Ignore");
 
     public event Action? Changed;
-    public IReadOnlyList<ClipItem> Items => _items;
+    public IReadOnlyList<ClipItem> Items => _settings().ClipboardHistory ? _items : Array.Empty<ClipItem>();
     public bool Listening => _window is not null;
 
     public ClipboardHistory(Store store, Func<IslandSettings> settings)
     {
         _store = store;
         _settings = settings;
-        foreach (var pin in store.Data.ClipPins) _items.Add(new ClipItem { Kind = IsLink(pin) ? ClipKind.Link : ClipKind.Text, Text = pin, Pinned = true });
+        LoadPins();
+    }
+
+    internal void Reload()
+    {
+        Stop();
+        _items.Clear();
+        LoadPins();
+        Apply();
+        Changed?.Invoke();
+    }
+
+    private void LoadPins()
+    {
+        foreach (var pin in _store.Data.ClipPins) _items.Add(new ClipItem { Kind = IsLink(pin) ? ClipKind.Link : ClipKind.Text, Text = pin, Pinned = true });
     }
 
 
@@ -197,15 +211,17 @@ public sealed class ClipboardHistory
     }
 
     /// <summary>Put an item back on the clipboard (it then pastes anywhere with Ctrl+V).</summary>
-    public void Copy(ClipItem item)
+    public bool Copy(ClipItem item)
     {
+        if (!_settings().ClipboardHistory || !_items.Contains(item)) return false;
         try
         {
             _selfWrite = _window is not null;
             switch (item.Kind)
             {
                 case ClipKind.Files:
-                    var list = new StringCollection(); list.AddRange(item.Files.Where(File.Exists).ToArray());
+                    var list = new StringCollection(); list.AddRange(item.Files.Where(f => File.Exists(f) || Directory.Exists(f)).ToArray());
+                    if (list.Count == 0) { _selfWrite = false; return false; }
                     Clipboard.SetFileDropList(list); break;
                 case ClipKind.Image when item.Png is not null:
                     using (var ms = new MemoryStream(item.Png))
@@ -218,12 +234,14 @@ public sealed class ClipboardHistory
             }
             _items.Remove(item); item.At = DateTime.Now; _items.Insert(0, item);
             Changed?.Invoke();
+            return true;
         }
-        catch (Exception ex) { _selfWrite = false; Log.Warn("Clipboard write: " + ex.Message); }
+        catch (Exception ex) { _selfWrite = false; Log.Warn("Clipboard write: " + ex.GetType().Name); return false; }
     }
 
     public void TogglePin(ClipItem item)
     {
+        if (!_settings().ClipboardHistory || !_items.Contains(item)) return;
         if (item.Kind is not (ClipKind.Text or ClipKind.Link)) return;   // only text is ever written to disk
         item.Pinned = !item.Pinned;
         _store.Data.ClipPins = _items.Where(i => i.Pinned && i.Kind is ClipKind.Text or ClipKind.Link).Select(i => i.Text).ToList();
@@ -233,7 +251,7 @@ public sealed class ClipboardHistory
 
     public void Remove(ClipItem item)
     {
-        _items.Remove(item);
+        if (!_settings().ClipboardHistory || !_items.Remove(item)) return;
         if (item.Pinned) { _store.Data.ClipPins.Remove(item.Text); _store.SaveData(); }
         Changed?.Invoke();
     }
