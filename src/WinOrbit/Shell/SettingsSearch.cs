@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Documents;
+using System.Windows.Controls;
 using WinOrbit.Design;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -17,14 +18,20 @@ public sealed record SettingHit(string PageId, string PageName, string Label, st
 /// </summary>
 public static class SettingsSearch
 {
-    private static List<(string PageId, string PageName, string Label, string Description)>? _index;
+    private sealed record Entry(string PageId, string PageName, string Label, string Description)
+    {
+        // Index once. The scorer no longer joins these strings for every row on every keystroke.
+        internal string Keywords { get; } = Description + " " + PageName;
+    }
+
+    private static List<Entry>? _index;
 
     public static void Invalidate() => _index = null;
 
-    private static List<(string, string, string, string)> Index(IEnumerable<(string Id, string Name, Func<PageBase> Create)> pages)
+    private static List<Entry> Index(IEnumerable<(string Id, string Name, Func<PageBase> Create)> pages)
     {
         if (_index is not null) return _index;
-        var list = new List<(string, string, string, string)>();
+        var list = new List<Entry>();
         foreach (var (id, name, create) in pages)
         {
             if (id == "home") continue;
@@ -33,7 +40,7 @@ public static class SettingsSearch
                 var page = create();
                 page.EnsureBuilt();
                 foreach (var tag in Walk(page).Select(e => e.Tag).OfType<Kit.SearchTag>())
-                    if (!string.IsNullOrWhiteSpace(tag.Label)) list.Add((id, name, tag.Label, tag.Description));
+                    if (!string.IsNullOrWhiteSpace(tag.Label)) list.Add(new(id, name, tag.Label, tag.Description));
             }
             catch (Exception ex) { Log.Warn($"Settings index: page {id}: {ex.Message}"); }
         }
@@ -53,20 +60,28 @@ public static class SettingsSearch
     {
         var q = query.Trim();
         if (q.Length < 2) return new();
-        return Index(pages)
-            .Select(e =>
-            {
-                var s = Launcher.LauncherIndex.Match(q, e.Item3, e.Item4 + " " + e.Item2);
-                if (s <= 0 && e.Item4.Contains(q, StringComparison.OrdinalIgnoreCase)) s = 150;   // words in the description
-                return new SettingHit(e.Item1, e.Item2, e.Item3, e.Item4, s);
-            })
-            .Where(h => h.Score > 0)
-            .OrderByDescending(h => h.Score).ThenBy(h => h.Label.Length)
-            .Take(max).ToList();
+        var hits = new List<SettingHit>();
+        foreach (var entry in Index(pages))
+        {
+            double score = Launcher.LauncherIndex.Match(q, entry.Label, entry.Keywords);
+            if (score <= 0 && entry.Description.Contains(q, StringComparison.OrdinalIgnoreCase)) score = 150;
+            if (score > 0) hits.Add(new(entry.PageId, entry.PageName, entry.Label, entry.Description, score));
+        }
+        return hits.OrderByDescending(h => h.Score).ThenBy(h => h.Label.Length).Take(max).ToList();
+    }
+
+    /// <summary>Stay within this row and skip hidden sections, disabled actions and decorative elements.</summary>
+    internal static Control? FocusTarget(FrameworkElement root)
+    {
+        if (root.Visibility != Visibility.Visible || !root.IsEnabled) return null;
+        if (root is Control { Focusable: true, IsTabStop: true } control) return control;
+        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<FrameworkElement>())
+            if (FocusTarget(child) is { } found) return found;
+        return null;
     }
 
     /// <summary>Scroll the row with this label into view and flash it.</summary>
-    public static void Reveal(FrameworkElement page, string label)
+    public static void Reveal(FrameworkElement page, string label, bool focus = false)
     {
         var target = Walk(page).FirstOrDefault(e => e.Tag is Kit.SearchTag t && t.Label == label);
         if (target is null) return;
@@ -74,6 +89,7 @@ public static class SettingsSearch
         for (DependencyObject? d = target; d is not null && d != page; d = LogicalTreeHelper.GetParent(d))
             if (d is UIElement u && Kit.GetAdvanced(u) && u.Visibility != Visibility.Visible) u.Visibility = Visibility.Visible;
         target.UpdateLayout();
+        if (focus) FocusTarget(target)?.Focus();
         target.BringIntoView(new Rect(0, -40, target.ActualWidth, target.ActualHeight + 80));
         if (AdornerLayer.GetAdornerLayer(target) is not { } layer) return;
         // Never overwrite a section's theme bindings or alter its measured size.

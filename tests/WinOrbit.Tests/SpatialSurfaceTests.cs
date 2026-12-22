@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using WinOrbit.Design;
+using WinOrbit.Shell;
 using WinOrbit.Shell.Pages;
 using WinOrbit.Wallpaper;
 using Xunit;
@@ -96,6 +97,64 @@ public class SpatialSurfaceTests
         Layout(track, 300);
         Assert.Equal(56, pane.Width);
         Assert.Equal(2, shift.X);
+    });
+
+    [Fact]
+    public void Settings_focus_finds_the_named_slider_without_adjusting_it() => WpfTest.Run(() =>
+    {
+        var changes = 0;
+        var row = Kit.SliderRow("Glow strength", "Adjust the edge light", 0, 100, 40, _ => changes++);
+        var slider = Assert.IsType<Slider>(SettingsSearch.FocusTarget(row));
+        var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(slider);
+        Assert.NotNull(peer);
+        Assert.Equal("Glow strength", peer.GetName());
+        Assert.Equal("Adjust the edge light", peer.GetHelpText());
+        Assert.Equal(40, slider.Value);
+        Assert.Equal(0, changes);
+    });
+
+    [Fact]
+    public void Settings_focus_skips_hidden_groups_disabled_actions_and_non_tab_stops() => WpfTest.Run(() =>
+    {
+        var field = new TextBox();
+        var group = new StackPanel
+        {
+            Children =
+            {
+                new Border { Visibility = Visibility.Collapsed, Child = new Button() },
+                new Button { IsEnabled = false },
+                new Button { IsTabStop = false },
+                field
+            }
+        };
+        Assert.Same(field, SettingsSearch.FocusTarget(group));
+        field.IsEnabled = false;
+        Assert.Null(SettingsSearch.FocusTarget(group));
+    });
+
+    private sealed class BrokenSubscriptionPage : PageBase
+    {
+        public override string Title => "Subscriptions";
+        internal int Releases, Leaves;
+        protected override void Build() { }
+        protected override void OnEnter()
+        {
+            Live(() => { }, () => throw new InvalidOperationException("Test unsubscribe"));
+            Live(() => { }, () => Releases++);
+        }
+        protected override void OnLeave() => Leaves++;
+    }
+
+    [Fact]
+    public void Broken_subscription_does_not_skip_later_releases_or_accumulate_on_reentry() => WpfTest.Run(() =>
+    {
+        var page = new BrokenSubscriptionPage();
+        page.Enter();
+        page.Leave();
+        page.Enter();
+        page.Leave();
+        Assert.Equal(2, page.Releases);
+        Assert.Equal(2, page.Leaves);
     });
 
     private sealed class TestPage : PageBase

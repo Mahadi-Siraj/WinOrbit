@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Automation;
-using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -61,7 +60,11 @@ public sealed class LauncherWindow : Window
         _box.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetName(_box, "Search apps, settings and actions");
         AutomationProperties.SetHelpText(_box, "Use Up and Down to choose a result, Enter to select, Escape to clear or close.");
-        _box.TextChanged += (_, _) => { _armed = null; Refresh(); };
+        _box.TextChanged += (_, _) =>
+        {
+            Refresh();
+            if (IsVisible && _box.Text.Length > 0) AnnounceSelection();
+        };
         _box.PreviewKeyDown += OnKey;
         _hint.Text = "Search apps, settings, files — or type a sum";
         _hint.FontSize = 21;
@@ -268,6 +271,8 @@ public sealed class LauncherWindow : Window
     {
         var name = item.Kind switch
         {
+            ItemKind.Web => "Web search",
+            ItemKind.Recent => "Recent file",
             ItemKind.Clip => "Clipboard result",
             ItemKind.Checklist => "Task result",
             ItemKind.Shelf => "Shelf result",
@@ -278,10 +283,9 @@ public sealed class LauncherWindow : Window
 
     private void AnnounceSelection()
     {
-        if (!AutomationPeer.ListenerExists(AutomationEvents.Notification)) return;
-        var peer = UIElementAutomationPeer.CreatePeerForElement(_box);
-        peer?.RaiseNotificationEvent(AutomationNotificationKind.Other, AutomationNotificationProcessing.MostRecent,
-            Announcement(_results[_selected], _selected, _results.Count, _armed is not null), "WinOrbit.Launcher.Selection");
+        var message = _results.Count == 0 ? "No matches." :
+            Announcement(_results[_selected], _selected, _results.Count, _armed is not null);
+        SearchFeedback.Announce(_box, "WinOrbit.Launcher.Selection", message);
     }
 
     private void MoveSelection(int delta)
