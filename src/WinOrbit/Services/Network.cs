@@ -195,8 +195,92 @@ public sealed class LyricsService
         }
     }
 
-    // All islands share the same player and run on the UI dispatcher.
+    // The song playing now and its words, shared by every island and the music view (all on the UI dispatcher).
+    private LyricsSong? _song;
+    private Task<List<LyricLine>?>? _words;
+    private Recording _looked;
+    private CancellationTokenSource? _following;
+    private bool _waiting;
+    internal Func<TimeSpan> Clock = () => TimeSpan.FromMilliseconds(Environment.TickCount64);
+    internal Func<TimeSpan, CancellationToken, Task> Delay = Task.Delay;
+    internal static readonly Task<List<LyricLine>?> Nothing = Task.FromResult<List<LyricLine>?>(null);
+    /// <summary>The same song turned out to be another recording, so <see cref="Follow"/> now has newer words for it.</summary>
+    internal event Action? WordsRenewed;
+
+    /// <summary>
+    /// The words for what the player reports now: the same task for as long as it is the same song, whatever happens
+    /// to its length or album meanwhile (<see cref="LyricsSong"/> decides). A view that is <paramref name="opening"/>
+    /// gives a lookup that failed another try.
+    /// </summary>
+    internal Task<List<LyricLine>?> Follow(Recording? heard, bool opening = false)
+    {
+        if (!Enabled || heard is not { Title.Length: > 0 } now) { StopLookup(); return Nothing; }
+        if (opening && _words is { IsCompleted: true } && !_cache.ContainsKey(_looked)) StopLookup();
+        var fresh = _song is null || !LyricsSong.Same(_song.Heard, now);
+        if (fresh) StopLookup();
+        _song = LyricsSong.Hear(_song, now, Clock());
+        if (fresh)
+        {
+            _following = new CancellationTokenSource();
+            _words = FirstLookAsync(_following.Token);
+        }
+        else if (!_waiting && _song.Due is not null) _ = LookAgainAsync(_following!.Token);
+        return _words!;
+    }
+
+    /// <summary>The words without timings for the song being followed, when it has no synced ones.</summary>
+    internal string? Plain => _song is null ? null : PlainFor(_looked.Title, _looked.Artist, _looked.Album, TimeSpan.FromSeconds(_looked.Seconds));
+
+    private async Task<List<LyricLine>?> FirstLookAsync(CancellationToken token)
+    {
+        try { if (!_cache.ContainsKey(_song!.Heard)) await DueAsync(token); }
+        catch (OperationCanceledException) { return null; }
+        return await Look();
+    }
+
+    private async Task LookAgainAsync(CancellationToken token)
+    {
+        try { if (!await DueAsync(token)) return; }
+        catch (OperationCanceledException) { return; }
+        _words = Look();
+        WordsRenewed?.Invoke();
+    }
+
+    private Task<List<LyricLine>?> Look()
+    {
+        _song = _song!.LookedUp();
+        _looked = _song.Heard;
+        return GetAsync(_looked);
+    }
+
+    /// <summary>Waits until a lookup is due; false when it no longer is. Reports that arrive meanwhile move the moment.</summary>
+    private async Task<bool> DueAsync(CancellationToken token)
+    {
+        _waiting = true;
+        while (_song!.Due is { } due)
+        {
+            var wait = due - Clock();
+            if (wait <= TimeSpan.Zero) { _waiting = false; return true; }
+            await Delay(wait, token);
+            token.ThrowIfCancellationRequested();
+        }
+        _waiting = false;
+        return false;
+    }
+
     internal void StopLookup()
+    {
+        CancelRequest();
+        var old = _following;
+        _following = null;
+        _song = null;
+        _words = null;
+        _waiting = false;
+        old?.Cancel();
+        old?.Dispose();
+    }
+
+    private void CancelRequest()
     {
         var old = _source;
         _current = null;
@@ -227,16 +311,18 @@ public sealed class LyricsService
     /// "ArtistVEVO". The name is cleaned first (<see cref="Queries"/>); at most three requests are made per track:
     /// one exact lookup and up to two searches.
     /// </remarks>
-    public Task<List<LyricLine>?> GetAsync(string title, string artist, string album, TimeSpan duration)
+    public Task<List<LyricLine>?> GetAsync(string title, string artist, string album, TimeSpan duration) =>
+        GetAsync(Recording.From(title, artist, album, duration));
+
+    private Task<List<LyricLine>?> GetAsync(Recording key)
     {
-        var key = Recording.From(title, artist, album, duration);
         if (!Enabled || key.Title.Length == 0)
         {
-            StopLookup();
-            return Task.FromResult<List<LyricLine>?>(null);
+            CancelRequest();
+            return Nothing;
         }
         if (_current == key && _pending is { IsCompleted: false }) return _pending;
-        StopLookup();
+        CancelRequest();
         if (_cache.TryGetValue(key, out var cached)) return Task.FromResult(cached);
         _current = key;
         _source = new CancellationTokenSource();

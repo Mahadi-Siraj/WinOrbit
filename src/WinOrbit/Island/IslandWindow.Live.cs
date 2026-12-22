@@ -25,7 +25,8 @@ public partial class IslandWindow
     private readonly double[] _levels = { 0.3, 0.3, 0.3 };
     private readonly Random _rng = new();
     private List<LyricLine>? _lyrics;
-    private LyricsService.Recording? _lyricKey;
+    private LyricsService.Recording? _lyricSong;
+    private Task<List<LyricLine>?>? _lyricWords;
     private int _lyricsVersion;
     private string _artKey = "";
     private int _lyricIndex = -1;
@@ -45,6 +46,7 @@ public partial class IslandWindow
         Hub.Clipboard.Changed += OnClipboardChanged;
         Hub.Media.Changed += OnMediaForLive;
         Hub.Lyrics.AccessChanged += ReloadLyrics;
+        Hub.Lyrics.WordsRenewed += OnWordsRenewed;
         Hub.Shelf.Changed += OnShelfChanged;
         Hub.Power.PowerSourceChanged += OnPowerSource;
         Hub.Power.BatteryChanged += OnBattery;
@@ -89,6 +91,7 @@ public partial class IslandWindow
         Hub.Clipboard.Changed -= OnClipboardChanged;
         Hub.Media.Changed -= OnMediaForLive;
         Hub.Lyrics.AccessChanged -= ReloadLyrics;
+        Hub.Lyrics.WordsRenewed -= OnWordsRenewed;
         ++_lyricsVersion;
         Hub.Shelf.Changed -= OnShelfChanged;
         Hub.Power.PowerSourceChanged -= OnPowerSource;
@@ -569,22 +572,28 @@ public partial class IslandWindow
     // ------------------------------------------------------------------ synced lyrics
     private void ReloadLyrics()
     {
-        _lyricKey = null;
+        _lyricWords = null;
         _ = LoadLyricsAsync();
     }
+
+    private void OnWordsRenewed() => _ = LoadLyricsAsync();
 
     private async Task LoadLyricsAsync()
     {
         var m = Hub.Media;
-        var key = m.HasTrack ? LyricsService.Recording.From(m.Title, m.Artist, m.Album, m.Duration) : default;
-        if (key == _lyricKey) return;
-        _lyricKey = key;
+        LyricsService.Recording? heard = m.HasTrack ? LyricsService.Recording.From(m.Title, m.Artist, m.Album, m.Duration) : null;
+        var words = Hub.Lyrics.Follow(heard, _lyricWords is null);
+        var sameSong = _lyricWords is not null && LyricsSong.Same(_lyricSong, heard);
+        if (sameSong && words == _lyricWords) return;
+        _lyricSong = heard;
+        _lyricWords = words;
         var version = ++_lyricsVersion;
-        if (!m.HasTrack) Hub.Lyrics.StopLookup();
-        _lyrics = null; _lyricIndex = -1;
-        UpdateLyric();
-        if (!Hub.Lyrics.Enabled || !m.HasTrack) return;
-        var lines = await Hub.Lyrics.GetAsync(m.Title, m.Artist, m.Album, m.Duration);
+        if (!sameSong)   // another recording of the same song keeps its words until the new ones are here
+        {
+            _lyrics = null; _lyricIndex = -1;
+            UpdateLyric();
+        }
+        var lines = await words;
         if (version != _lyricsVersion) return;
         _lyrics = lines;
         UpdateLyric();

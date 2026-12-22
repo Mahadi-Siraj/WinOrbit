@@ -61,7 +61,8 @@ public sealed class MusicView : Window
     private readonly DispatcherTimer _hintTimer = new() { Interval = TimeSpan.FromSeconds(3) };
 
     private List<LyricLine>? _lyrics;
-    private LyricsService.Recording? _lyricsKey;
+    private LyricsService.Recording? _lyricsSong;
+    private Task<List<LyricLine>?>? _lyricsWords;
     private int _lyricsVersion;
     private string _artKey = "";
     private int _active = -2;
@@ -241,14 +242,14 @@ public sealed class MusicView : Window
         _lineTimer.Tick += (_, _) => { _lineTimer.Stop(); UpdateLine(); };
 
         _m.Changed += OnMedia;
-        if (_m is not SamplePlayer) Hub.Lyrics.AccessChanged += ReloadLyrics;
+        if (_m is not SamplePlayer) { Hub.Lyrics.AccessChanged += ReloadLyrics; Hub.Lyrics.WordsRenewed += OnWordsRenewed; }
         Hub.Theme.Applied += OnMotionChanged;
         StateChanged += (_, _) => Wake();
         IsVisibleChanged += (_, _) => Wake();
         Closed += (_, _) =>
         {
             _m.Changed -= OnMedia;
-            if (_m is not SamplePlayer) Hub.Lyrics.AccessChanged -= ReloadLyrics;
+            if (_m is not SamplePlayer) { Hub.Lyrics.AccessChanged -= ReloadLyrics; Hub.Lyrics.WordsRenewed -= OnWordsRenewed; }
             ++_lyricsVersion;
             Hub.Theme.Applied -= OnMotionChanged;
             _tick.Stop(); _lineTimer.Stop(); _hintTimer.Stop();
@@ -415,22 +416,31 @@ public sealed class MusicView : Window
 
     private void ReloadLyrics()
     {
-        _lyricsKey = null;
+        _lyricsWords = null;
         _ = LoadLyricsAsync();
+    }
+
+    private void OnWordsRenewed() => _ = LoadLyricsAsync();
+
+    private void ClearLines()
+    {
+        _lineTimer.Stop();
+        _lyrics = null;
+        _active = -2;
+        _lines.Children.Clear();
     }
 
     private async Task LoadLyricsAsync()
     {
         var m = _m;
-        var key = m.HasTrack ? LyricsService.Recording.From(m.Title, m.Artist, m.Album, m.Duration) : default;
-        if (key == _lyricsKey) return;
-        _lyricsKey = key;
+        LyricsService.Recording? heard = m.HasTrack ? LyricsService.Recording.From(m.Title, m.Artist, m.Album, m.Duration) : null;
+        var words = m is SamplePlayer ? LyricsService.Nothing : Hub.Lyrics.Follow(heard, _lyricsWords is null);
+        var sameSong = _lyricsWords is not null && LyricsSong.Same(_lyricsSong, heard);
+        if (sameSong && words == _lyricsWords) return;
+        _lyricsSong = heard;
+        _lyricsWords = words;
         var version = ++_lyricsVersion;
-        if (!m.HasTrack && m is not SamplePlayer) Hub.Lyrics.StopLookup();
-        _lineTimer.Stop();
-        _lyrics = null;
-        _active = -2;
-        _lines.Children.Clear();
+        if (!sameSong) ClearLines();   // another recording of the same song keeps its words until the new ones are here
         if (!m.HasTrack) { Note(""); return; }
         if (m is SamplePlayer sample)
         {
@@ -441,9 +451,10 @@ public sealed class MusicView : Window
             return;
         }
         if (!Hub.Lyrics.Enabled) { Note("Lyrics are off.\nTurn on Lyrics in Settings › Privacy to see the words here, in time with the song.", true); return; }
-        Note("Looking for the lyrics…");
-        var lines = await Hub.Lyrics.GetAsync(m.Title, m.Artist, m.Album, m.Duration);
+        if (_lines.Children.Count == 0) Note("Looking for the lyrics…");
+        var lines = await words;
         if (version != _lyricsVersion) return;
+        ClearLines();
         if (lines is { Count: > 0 })
         {
             _lyrics = lines;
@@ -452,7 +463,7 @@ public sealed class MusicView : Window
             _ = Dispatcher.BeginInvoke(() => { _active = -2; UpdateLine(instant: true); }, DispatcherPriority.Loaded);
             return;
         }
-        if (Hub.Lyrics.PlainFor(m.Title, m.Artist, m.Album, m.Duration) is { } plain)
+        if (Hub.Lyrics.Plain is { } plain)
         {
             Note(null);
             _lines.Children.Add(Label("Not time-synced", 12, FontWeights.SemiBold, 0.55).With(t => t.Margin = new Thickness(0, 40, 0, 14)));
