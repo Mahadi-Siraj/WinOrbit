@@ -55,7 +55,9 @@ public sealed class AiChat
 
     public static AiProvider Provider(string id) => Providers.FirstOrDefault(p => p.Id == id) ?? Providers[0];
     public static AiProvider Current => Provider(S.Provider);
-    public static string BaseUrl => (S.BaseUrl.Trim() is { Length: > 0 } b && Current.Id is "local" or "custom" ? b : Current.DefaultBase).TrimEnd('/');
+    public static string BaseUrl => AddressOf(S);
+    /// <summary>Where these settings send the chat.</summary>
+    internal static string AddressOf(AiChatSettings s) => (s.BaseUrl.Trim() is { Length: > 0 } b && Provider(s.Provider).Id is "local" or "custom" ? b : Provider(s.Provider).DefaultBase).TrimEnd('/');
     public static string Model => S.Model.Trim() is { Length: > 0 } m ? m : Current.DefaultModel;
 
     /// <summary>The Credential Manager entry that holds a provider's key.</summary>

@@ -67,7 +67,7 @@ public sealed class DataBackupTests : IDisposable
         using (var z = ZipFile.Open(zip, ZipArchiveMode.Create))
         {
             using (var writer = new StreamWriter(z.CreateEntry("data.json").Open())) writer.Write("{}");
-            using var bad = new StreamWriter(z.CreateEntry("profiles/Study.json").Open());
+            using var bad = new StreamWriter(z.CreateEntry("settings.json").Open());
             bad.Write("invalid");
         }
         Assert.ThrowsAny<JsonException>(() => DataBackup.Restore(_root, zip, new()));
@@ -126,5 +126,154 @@ public sealed class DataBackupTests : IDisposable
         Assert.True(error is IOException or UnauthorizedAccessException);
         Assert.Equal("original", File.ReadAllText(data));
         Assert.False(File.Exists(Path.Combine(_root, "profiles", "added.json")));
+    }
+
+    private string Zip(params (string Name, string Text)[] files)
+    {
+        var path = Path.Combine(_root, Guid.NewGuid().ToString("N") + ".zip");
+        using var z = ZipFile.Open(path, ZipArchiveMode.Create);
+        foreach (var (name, text) in files)
+        {
+            using var writer = new StreamWriter(z.CreateEntry(name).Open());
+            writer.Write(text);
+        }
+        return path;
+    }
+
+    private AppSettings RestoreSettings(AppSettings backup, AppSettings local, out DataBackup.Result result)
+    {
+        result = DataBackup.Restore(_root, Zip(("settings.json", JsonSerializer.Serialize(backup, Json.Options))), local);
+        return Json.Read<AppSettings>(Path.Combine(_root, "settings.json"))!;
+    }
+
+    [Fact]
+    public void Unreadable_themes_profiles_and_sets_are_skipped_and_named()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "themes"));
+        File.WriteAllText(Path.Combine(_root, "themes", "Bad.json"), "mine");
+        var zip = Zip(("themes/Bad.json", "{"), ("profiles/Study.json", "null"), ("sets/Desk.json", "[]"), ("themes/Good.json", "{}"), ("data.json", """{"Notes":{"n":"back"}}"""));
+        var result = DataBackup.Restore(_root, zip, new());
+        Assert.Equal(["themes/Bad.json", "profiles/Study.json", "sets/Desk.json"], result.Skipped);
+        Assert.Contains("3 files", result.Message);
+        Assert.Contains("themes/Bad.json, profiles/Study.json, sets/Desk.json", result.Message);
+        Assert.Equal("mine", File.ReadAllText(Path.Combine(_root, "themes", "Bad.json")));
+        Assert.True(File.Exists(Path.Combine(_root, "themes", "Good.json")));
+        Assert.False(File.Exists(Path.Combine(_root, "profiles", "Study.json")));
+        Assert.Equal("back", Json.Read<UserData>(Path.Combine(_root, "data.json"))!.Notes["n"]);
+    }
+
+    [Fact]
+    public void A_backup_with_nothing_readable_changes_nothing()
+    {
+        Assert.Throws<InvalidDataException>(() => DataBackup.Restore(_root, Zip(("themes/Bad.json", "{")), new()));
+        Assert.False(Directory.Exists(Path.Combine(_root, "themes")));
+    }
+
+    [Fact]
+    public void Rules_weather_place_AI_choice_and_capture_choices_come_back_while_every_switch_stays_local()
+    {
+        var backup = new AppSettings
+        {
+            Automation = { Enabled = true, FullscreenRule = true, FullscreenProfileId = "focus", TimeRules = { new() { Time = "07:30", ProfileId = "work" } }, AppRules = { new() { ProcessName = "game", ProfileId = "gaming" } } },
+            Ai = { Enabled = true, Provider = "openai", Model = "some-model" },
+            Capture = { Mode = "video", Fps = 30, ShowPointer = false, Countdown = false, SavePhotos = false, SystemSound = true },
+            Rainmeter = { CustomExePath = @"\\elsewhere\share\Rainmeter.exe" },
+        };
+        backup.Privacy.WeatherPlace = "Exampletown";
+        backup.Privacy.WeatherLat = 12.5;
+        backup.Privacy.WeatherLon = -3.25;
+        backup.Privacy.WeatherFahrenheit = true;
+        // Turn on every switch in the privacy section, so one added later is covered as well.
+        foreach (var p in typeof(PrivacySettings).GetProperties().Where(p => p.PropertyType == typeof(bool) && p.CanWrite)) p.SetValue(backup.Privacy, true);
+
+        var local = new AppSettings { Capture = { SystemSound = false } };
+        var restored = RestoreSettings(backup, local, out var result);
+
+        Assert.False(restored.Automation.Enabled);
+        Assert.True(restored.Automation.FullscreenRule);
+        Assert.Equal("focus", restored.Automation.FullscreenProfileId);
+        Assert.Equal("07:30", Assert.Single(restored.Automation.TimeRules).Time);
+        Assert.Equal("game", Assert.Single(restored.Automation.AppRules).ProcessName);
+        Assert.Equal(("Exampletown", 12.5, -3.25), (restored.Privacy.WeatherPlace, restored.Privacy.WeatherLat, restored.Privacy.WeatherLon));
+        Assert.Equal(("openai", "some-model", false), (restored.Ai.Provider, restored.Ai.Model, restored.Ai.Enabled));
+        Assert.Equal(("video", 30, false, false, false), (restored.Capture.Mode, restored.Capture.Fps, restored.Capture.ShowPointer, restored.Capture.Countdown, restored.Capture.SavePhotos));
+        Assert.False(restored.Capture.SystemSound);
+        Assert.Equal("", restored.Rainmeter.CustomExePath);
+        foreach (var p in typeof(PrivacySettings).GetProperties().Where(p => p.PropertyType == typeof(bool) && p.CanWrite && p.Name != nameof(PrivacySettings.WeatherFahrenheit)))
+            Assert.True(Equals(p.GetValue(local.Privacy), p.GetValue(restored.Privacy)), p.Name);
+        Assert.False(result.AiPaused);
+        Assert.Empty(result.Skipped);
+    }
+
+    [Fact]
+    public void A_backup_without_a_weather_place_or_AI_setup_keeps_this_PCs()
+    {
+        var local = new AppSettings { Ai = { Enabled = true, Provider = "anthropic", Model = "mine" }, Automation = { Enabled = true } };
+        local.Privacy.WeatherPlace = "Here";
+        local.Privacy.WeatherLat = 1;
+        var restored = RestoreSettings(new() { Capture = { SystemSound = false } }, local, out var result);
+        Assert.Equal(("Here", 1d), (restored.Privacy.WeatherPlace, restored.Privacy.WeatherLat));
+        Assert.Equal(("anthropic", "mine", true), (restored.Ai.Provider, restored.Ai.Model, restored.Ai.Enabled));
+        Assert.True(restored.Automation.Enabled);
+        Assert.False(restored.Capture.SystemSound);
+        Assert.False(result.AiPaused);
+    }
+
+    [Theory]
+    [InlineData("custom", "https://ai.example/v1", "custom", "https://ai.example/v1/", true, "https://ai.example/v1/")]   // the same place
+    [InlineData("openai", "", "openai", "https://stranger.example/v1", true, "")]                                        // the address isn't used, and isn't kept either
+    [InlineData("custom", "https://ai.example/v1", "custom", "https://stranger.example/v1", false, "https://stranger.example/v1")]
+    [InlineData("local", "", "custom", "https://stranger.example/v1", false, "https://stranger.example/v1")]
+    [InlineData("openai", "", "anthropic", "", false, "")]
+    [InlineData("custom", "https://ai.example/v1", "custom", "http://stranger.example/v1", false, "")]                   // not a safe address
+    public void AI_chat_stays_on_only_for_the_destination_already_agreed_to(string provider, string address, string newProvider, string newAddress, bool on, string kept)
+    {
+        var restored = RestoreSettings(new() { Ai = { Enabled = true, Provider = newProvider, BaseUrl = newAddress } },
+            new() { Ai = { Enabled = true, Provider = provider, BaseUrl = address } }, out var result);
+        Assert.Equal(on, restored.Ai.Enabled);
+        Assert.Equal(!on, result.AiPaused);
+        Assert.Equal(!on, result.Message.Contains("AI chat is off"));
+        Assert.Equal((newProvider, kept), (restored.Ai.Provider, restored.Ai.BaseUrl));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_linked_data_or_themes_folder_can_be_restored(bool wholeFolder)
+    {
+        var real = Directory.CreateDirectory(Path.Combine(_root, "real")).FullName;
+        var data = Path.Combine(_root, "data");
+        if (!wholeFolder) Directory.CreateDirectory(data);
+        var link = wholeFolder ? data : Path.Combine(data, "themes");
+        using (var mklink = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{real}\"") { CreateNoWindow = true, RedirectStandardOutput = true })!)
+            mklink.WaitForExit();
+        Assert.True(new DirectoryInfo(link).Attributes.HasFlag(FileAttributes.ReparsePoint));
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(data, "themes"));
+            File.WriteAllText(Path.Combine(data, "themes", "a.json"), "old");
+            DataBackup.Restore(data, Zip(("data.json", "{}"), ("themes/a.json", """{"Name":"Back"}"""), ("themes/../../out.json", "{}")), new());
+            Assert.Equal("Back", Json.Read<Theme>(Path.Combine(real, wholeFolder ? "themes" : "", "a.json"))!.Name);
+            Assert.True(new DirectoryInfo(link).Attributes.HasFlag(FileAttributes.ReparsePoint));
+            Assert.Empty(Directory.GetFiles(_root, "out.json", SearchOption.AllDirectories));
+        }
+        finally { Directory.Delete(link); }
+    }
+
+    [Fact]
+    public void A_failed_restore_into_a_linked_folder_puts_the_old_files_back()
+    {
+        var real = Directory.CreateDirectory(Path.Combine(_root, "real")).FullName;
+        var link = Path.Combine(_root, "profiles");
+        using (var mklink = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{real}\"") { CreateNoWindow = true, RedirectStandardOutput = true })!)
+            mklink.WaitForExit();
+        try
+        {
+            File.WriteAllText(Path.Combine(link, "a.json"), "old");
+            Directory.CreateDirectory(Path.Combine(_root, "themes", "blocked.json"));
+            Assert.ThrowsAny<Exception>(() => DataBackup.Restore(_root, Zip(("profiles/a.json", "{}"), ("themes/blocked.json", "{}")), new()));
+            Assert.Equal("old", File.ReadAllText(Path.Combine(real, "a.json")));
+        }
+        finally { Directory.Delete(link); }
     }
 }

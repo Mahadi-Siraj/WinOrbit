@@ -273,7 +273,7 @@ public sealed class SettingsPage : PageBase
         Children.Add(Kit.Section("Your data", $"Everything is stored in {Paths.Root}" + (Paths.Portable ? " (portable mode)." : AppPackage.Packaged ? ". Windows deletes this folder when you uninstall the Microsoft Store version, so export a backup first if you might come back." : "."),
             Kit.Row("Back up everything", "One .zip with your settings, themes, profiles, desktop sets, notes and tasks.", Kit.Btn("Export backup…", ExportBackup, Glyph.Export), false),
             Kit.Adv(Kit.Row("Open data folder", "Settings, themes, profiles, desktop sets, notes, logs and backups as plain JSON files.", Kit.Btn("Open", () => Process.Start("explorer.exe", $"\"{Paths.Root}\""), Glyph.Folder))),
-            Kit.Row("Restore a backup", "Checks files first and keeps this PC’s access choices. A recovery copy is saved before replacement.", Kit.Btn("Restore…", RestoreBackup, Glyph.Import)),
+            Kit.Row("Restore a backup", "Brings back your setup and content. What WinOrbit may use, and whether automation and AI chat are on, stays as it is on this PC. A recovery copy is saved first.", Kit.Btn("Restore…", RestoreBackup, Glyph.Import)),
             Kit.Row("Reset WinOrbit", "Back to first-run defaults. Notes, tasks and Windows settings are kept.", Kit.Btn("Reset…", Reset, Glyph.Refresh))));
     }
 
@@ -365,11 +365,14 @@ public sealed class SettingsPage : PageBase
     {
         var dlg = new OpenFileDialog { Filter = "WinOrbit backup|*.zip" };
         if (dlg.ShowDialog() != true) return;
-        if (!Dialogs.Confirm("Restore this backup?", "Matching settings, data, themes and profiles will be replaced. This PC’s access choices will be kept. A copy of them is saved in the backups folder first.", "Restore")) return;
+        if (!Dialogs.Confirm("Restore this backup?", "Matching settings, data, themes, profiles and desktop sets on this PC are replaced. A copy of them is saved in the backups folder first.", "Restore",
+                detail: "Comes back: your setup and content, including automation rules, weather place, AI service and model, and capture choices.\n\n"
+                    + "Stays as it is on this PC: whether automation and AI chat are on, and what WinOrbit may use (internet, weather, lyrics, update checks, clipboard, notifications, recording sound and similar). If automation is on here, the restored rules apply.\n\n"
+                    + "If the backup uses a different AI service or address, AI chat turns off until you check it and turn it on again.")) return;
         try
         {
             if (!Hub.Store.TryFlush()) { Dialogs.Message("Couldn’t save changes", "Check free space and write access, then try again."); return; }
-            DataBackup.Restore(Paths.Root, dlg.FileName, Hub.Settings);
+            var result = DataBackup.Restore(Paths.Root, dlg.FileName, Hub.Settings);
             Hub.AiChat.Clear();
             Hub.Store.Load();
             Hub.Net.Revoke();
@@ -382,7 +385,7 @@ public sealed class SettingsPage : PageBase
             DesktopSets.Load();
             Hub.ApplyAll();
             Owner?.Reload();
-            Dialogs.Message("Backup restored", "WinOrbit is now using the restored settings.");
+            Dialogs.Message("Backup restored", result.Message);
         }
         catch (Exception ex) { Dialogs.Message("Restore failed", ex.Message); }
     }
