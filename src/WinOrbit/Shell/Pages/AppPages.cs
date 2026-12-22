@@ -249,7 +249,7 @@ public sealed class SettingsPage : PageBase
             P.LyricsEnabled, v => { P.LyricsEnabled = v; Hub.Store.Save(); Hub.Lyrics.RefreshAccess(); }, true, Glyph.Music));
         var privacy = new List<UIElement>
         {
-            Kit.ToggleRow("Allow optional internet features", "Off by default. While off, only an enabled AI model on this PC can connect locally.", P.NetworkAllowed, v =>
+            Kit.ToggleRow("Allow optional internet features", "Off by default. While off, only an enabled AI model on this PC can connect locally. Turning it back on resumes the features you left on.", P.NetworkAllowed, v =>
             {
                 P.NetworkAllowed = v;
                 if (!v) Hub.Net.Revoke();
@@ -261,7 +261,7 @@ public sealed class SettingsPage : PageBase
             }, false, Glyph.Globe),
             weatherBody,
         };
-        privacy.Add(Kit.ToggleRow("Tell me about updates", Updates.AutomaticText + " Turns on the switch above."
+        privacy.Add(Kit.ToggleRow("Tell me about updates", Updates.AutomaticText + (P.NetworkAllowed ? "" : " This turns on internet access for updates only; other internet features stay off until you turn them on.")
                 + (P.UpdateLastCheck is { } last ? $" Last checked {last:d MMM, HH:mm}." : ""),
             P.UpdateCheck, v => { Updates.SetAutomatic(v); Rebuild(); }, true, Glyph.Download));
         privacy.Add(Kit.Row("Check for updates now", Updates.FromStore ? "Asks the Microsoft Store once, right now (needs the switch above)." : "Asks once, right now (needs the switch above).",

@@ -41,7 +41,6 @@ public partial class IslandWindow
         var notes = Hub.Island.Notes;
         var list = notes.Current;
         var shown = list.Take(WinNotifications.VisibleLimit).ToArray();
-        var session = notes.Session;
         root.Children.Add(head);
         TabNotifications.Children.Add(root);
 
@@ -59,15 +58,8 @@ public partial class IslandWindow
             list.Count == 0 ? "No notifications" : $"{list.Count} notification{(list.Count == 1 ? "" : "s")}";
         head.Children.Add(Ui.Text(count, "Text.Caption").With(t => t.VerticalAlignment = VerticalAlignment.Center));
         if (shown.Length > 0)
-            head.Children.Add(new Button { Content = "Dismiss shown…", HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(12, 4, 12, 4), FontSize = 12 }
-                .With(b => b.Click += (_, _) =>
-                {
-                    if (!Dialogs.Confirm("Dismiss from Windows too?",
-                        $"This removes the {shown.Length} shown here from Windows Notification Center. New and changed notifications will stay.",
-                        "Dismiss shown")) return;
-                    var failed = notes.DismissShown(shown, session);
-                    if (failed > 0) Dialogs.Message("Some notifications stayed", $"Windows could not dismiss {failed}. Check notification access and try again.");
-                }));
+            head.Children.Add(new Button { Content = "Clear all…", HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(12, 4, 12, 4), FontSize = 12 }
+                .With(b => b.Click += (_, _) => ClearNotifications()));
 
         if (list.Count == 0)
         {
@@ -90,6 +82,18 @@ public partial class IslandWindow
             i++;
         }
         root.Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = stack }.At(1, 0));
+    }
+
+    /// <summary>One question for everything Windows lists at the click; whatever arrives or changes after that stays.</summary>
+    private static async void ClearNotifications()
+    {
+        var notes = Hub.Island.Notes;
+        var (all, session) = (notes.Current.ToArray(), notes.Session);
+        if (all.Length == 0) return;
+        var (title, message) = WinNotifications.ClearQuestion(all.Length);
+        if (!Dialogs.Confirm(title, message, "Clear all")) return;
+        var failed = await notes.DismissAllAsync(all, session);
+        if (failed > 0) Dialogs.Message("Some notifications stayed", $"Windows could not dismiss {failed}. Check notification access and try again.");
     }
 
     private FrameworkElement NoteRow(WinNote n, DateTimeOffset now)

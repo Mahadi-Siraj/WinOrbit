@@ -46,6 +46,21 @@ public static class Hub
     /// <summary>Opt-in: glass shows the windows behind it instead of the wallpaper.</summary>
     public static LiveGlass? LiveGlass { get; set; }
 
+    /// <summary>
+    /// Saves an internet feature accepted from a shortcut (<see cref="AppSettings.AcceptUpdates"/>,
+    /// <see cref="AppSettings.AcceptLyrics"/>) and lets go of an online AI chat that was switched off with it.
+    /// </summary>
+    internal static void AcceptOnline(Action<AppSettings> accept)
+    {
+        var ai = Settings.Ai.Enabled;
+        accept(Settings);
+        Store.Save();
+        Lyrics.RefreshAccess();
+        if (!ai || Settings.Ai.Enabled) return;
+        AiChat.Clear();
+        Island.Apply();
+    }
+
     /// <summary>Re-apply everything from settings (after a profile switch or import).</summary>
     public static void ApplyAll()
     {

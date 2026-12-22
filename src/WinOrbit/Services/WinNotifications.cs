@@ -227,23 +227,38 @@ public sealed class WinNotifications : IDisposable
     internal static bool SameNotification(WinNote a, WinNote b) =>
         a.Id == b.Id && a.At == b.At && a.AppId == b.AppId && a.App == b.App && a.Title == b.Title && a.Body == b.Body;
 
-    public void Dismiss(WinNote note) => DismissShown([note], Session);
+    public void Dismiss(WinNote note)
+    {
+        if (!CanRead(Session)) return;
+        DismissMatching([note], Lookup, Remove);
+        Refresh();
+    }
 
-    internal int DismissShown(IReadOnlyList<WinNote> shown, int session)
+    /// <summary>
+    /// Dismisses the notifications the user confirmed, off the UI thread because there can be hundreds. Stops if
+    /// notifications are switched off meanwhile. Returns how many Windows would not dismiss.
+    /// </summary>
+    internal async Task<int> DismissAllAsync(IReadOnlyList<WinNote> confirmed, int session)
     {
         if (!CanRead(session)) return 0;
-        var failed = DismissMatching(shown,
-            id => UserNotificationListener.Current.GetNotification(id) is { } raw ? Read(raw) : null,
-            id => UserNotificationListener.Current.RemoveNotification(id));
+        var failed = await Task.Run(() => DismissMatching(confirmed, Lookup, Remove, () => Session == session));
         Refresh();
         return failed;
     }
 
-    internal static int DismissMatching(IEnumerable<WinNote> shown, Func<uint, WinNote?> lookup, Action<uint> dismiss)
+    private static WinNote? Lookup(uint id) => UserNotificationListener.Current.GetNotification(id) is { } raw ? Read(raw) : null;
+    private static void Remove(uint id) => UserNotificationListener.Current.RemoveNotification(id);
+
+    /// <summary>
+    /// Dismisses exactly the notifications in <paramref name="confirmed"/>, and each only while Windows still holds the
+    /// very same one under its id: a changed, replaced or newer notification stays.
+    /// </summary>
+    internal static int DismissMatching(IEnumerable<WinNote> confirmed, Func<uint, WinNote?> lookup, Action<uint> dismiss, Func<bool>? go = null)
     {
         var failed = 0;
-        foreach (var original in shown.Take(VisibleLimit))
+        foreach (var original in confirmed)
         {
+            if (go?.Invoke() == false) break;
             try
             {
                 if (lookup(original.Id) is { } current && SameNotification(original, current))
@@ -329,6 +344,13 @@ public sealed class WinNotifications : IDisposable
     internal static bool OpensByAppId(string appId) =>
         appId.Length is > 0 and < 260 && appId.All(c => char.IsLetterOrDigit(c) || c is '.' or '_' or '-' or '!' or '{' or '}' or '\\' or ' ')
         && !appId.Contains("..", StringComparison.Ordinal) && !appId.StartsWith('\\');
+
+    /// <summary>What "Clear all…" asks, with the exact number, including the ones the tab has no room for.</summary>
+    internal static (string Title, string Message) ClearQuestion(int count) =>
+        (count == 1 ? "Clear 1 notification?" : $"Clear all {count} notifications?",
+            (count == 1 ? "This removes it from Windows Notification Center too."
+                : $"This removes all {count} from Windows Notification Center too" + (count > VisibleLimit ? $", including {count - VisibleLimit} older ones not shown here." : "."))
+            + " Notifications that arrive or change after this will stay.");
 
     /// <summary>"now", "4 min", "2 h", "Mon".</summary>
     internal static string When(DateTimeOffset at, DateTimeOffset now)

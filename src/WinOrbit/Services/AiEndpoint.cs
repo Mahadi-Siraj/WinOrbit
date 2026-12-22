@@ -20,6 +20,10 @@ internal static class AiEndpoint
         return null;
     }
 
+    /// <summary>Whether these settings send the chat to a service on the internet (not to a model on this PC).</summary>
+    internal static bool IsOnline(Core.AiChatSettings settings) =>
+        Uri.TryCreate(AiChat.AddressOf(settings), UriKind.Absolute, out var uri) && !NetworkGate.IsLoopback(uri);
+
     // Windows credential names are case-insensitive, while URL paths can be case-sensitive.
     // Never fall back to the old shared custom entry, whose intended destination is unknown.
     internal static string? KeyTarget(string provider, string address)

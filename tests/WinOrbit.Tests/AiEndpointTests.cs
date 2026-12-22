@@ -56,14 +56,31 @@ public class AiEndpointTests
     }
 
     [Fact]
-    public void Next_request_skips_failed_stopped_and_empty_pairs()
+    public void Next_request_keeps_stopped_and_broken_off_answers_and_skips_empty_pairs()
     {
         var history = AiChat.History([
             new() { FromUser = true, Text = "Hello" }, new() { FromUser = false, Text = "Hi" },
-            new() { FromUser = true, Text = "Stopped" }, new() { FromUser = false, Text = "Partial", Failed = true },
+            new() { FromUser = true, Text = "Long story" }, new() { FromUser = false, Text = "Once upon ", Failed = true, Stopped = true },
+            new() { FromUser = true, Text = "Another" }, new() { FromUser = false, Text = "There was", Failed = true },
             new() { FromUser = true, Text = "No answer" }, new() { FromUser = false },
             new() { FromUser = true, Text = "Next" }, new() { FromUser = false }
-        ]);
-        Assert.Equal([(true, "Hello"), (false, "Hi"), (true, "Next")], history);
+        ], userRuns: true);
+        Assert.Equal([(true, "Hello"), (false, "Hi"),
+            (true, "Long story"), (false, "Once upon\n\n[The user stopped this answer here.]"),
+            (true, "Another"), (false, "There was\n\n[An error cut this answer off here.]"), (true, "Next")], history);
+    }
+
+    [Theory]
+    [InlineData("anthropic", true)]
+    [InlineData("openai", true)]
+    [InlineData("local", false)]
+    [InlineData("custom", false)]
+    public void A_question_stopped_before_any_text_stays_only_where_the_message_order_allows_it(string provider, bool kept)
+    {
+        var history = AiChat.History([
+            new() { FromUser = true, Text = "Quick one" }, new() { FromUser = false, Text = "  ", Failed = true, Stopped = true },
+            new() { FromUser = true, Text = "Next" }, new() { FromUser = false }
+        ], AiChat.TakesUserRuns(provider));
+        Assert.Equal(kept ? [(true, "Quick one"), (true, "Next")] : [(true, "Next")], history);
     }
 }

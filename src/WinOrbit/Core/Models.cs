@@ -493,6 +493,29 @@ public sealed class AppSettings
     public RainmeterPrefs Rainmeter { get; set; } = new();
     /// <summary>Snapshot taken before the last profile was applied, for "Restore previous".</summary>
     public Profile? Previous { get; set; }
+
+    // Only the master switch resumes everything that was selected before it was turned off. Accepting one feature from a
+    // shortcut (first start, Home, "Tell me about updates") allows that feature alone; the others wait to be turned on.
+    private void OpenForShortcut()
+    {
+        if (Privacy.NetworkAllowed) return;
+        Privacy.WeatherEnabled = Privacy.LyricsEnabled = Privacy.UpdateCheck = false;
+        if (Services.AiEndpoint.IsOnline(Ai)) Ai.Enabled = false;
+        Privacy.NetworkAllowed = true;
+    }
+
+    internal void AcceptUpdates(bool on)
+    {
+        if (on) OpenForShortcut();
+        Privacy.UpdateAsked = true;
+        Privacy.UpdateCheck = on;
+    }
+
+    internal void AcceptLyrics(bool on)
+    {
+        if (on) OpenForShortcut();
+        Privacy.LyricsEnabled = on;
+    }
 }
 
 public sealed class TaskItem

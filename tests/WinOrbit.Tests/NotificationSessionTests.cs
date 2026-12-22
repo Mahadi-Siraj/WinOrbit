@@ -23,13 +23,30 @@ public class NotificationSessionTests
     }
 
     [Fact]
-    public void A_failure_keeps_other_rows_working_and_dismissal_stops_at_the_visible_limit()
+    public void One_confirmation_covers_every_listed_item_and_a_failure_keeps_the_others_working()
     {
         var removed = new List<uint>();
-        var failed = WinNotifications.DismissMatching(Enumerable.Range(1, 35).Select(i => Note((uint)i)), Note,
+        var failed = WinNotifications.DismissMatching(Enumerable.Range(1, 95).Select(i => Note((uint)i)), Note,
             id => { if (id == 2) throw new UnauthorizedAccessException(); removed.Add(id); });
         Assert.Equal(1, failed);
-        Assert.Equal(29, removed.Count);
-        Assert.Equal(30u, removed.Last());
+        Assert.Equal(94, removed.Count);
+        Assert.Equal(95u, removed.Last());
+    }
+
+    [Fact]
+    public void Clearing_stops_when_notifications_are_switched_off_meanwhile()
+    {
+        var removed = new List<uint>();
+        WinNotifications.DismissMatching(Enumerable.Range(1, 95).Select(i => Note((uint)i)), Note, removed.Add, () => removed.Count < 10);
+        Assert.Equal(10, removed.Count);
+    }
+
+    [Fact]
+    public void The_question_says_how_many_and_how_many_are_out_of_sight()
+    {
+        Assert.Equal("Clear all 95 notifications?", WinNotifications.ClearQuestion(95).Title);
+        Assert.Contains("including 65 older ones not shown here", WinNotifications.ClearQuestion(95).Message);
+        Assert.DoesNotContain("not shown", WinNotifications.ClearQuestion(30).Message);
+        Assert.Equal("Clear 1 notification?", WinNotifications.ClearQuestion(1).Title);
     }
 }

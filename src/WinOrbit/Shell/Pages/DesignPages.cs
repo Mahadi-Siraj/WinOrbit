@@ -301,7 +301,7 @@ public sealed class HomePage : PageBase
         else if (!p.UpdateAsked)
         {
             _updates.Children.Add(Kit.Notice(Glyph.Download, "Get told when there's an update?",
-                Updates.AutomaticText + " Change it any time in Settings › Privacy & network.",
+                Updates.AutomaticText + (p.NetworkAllowed ? "" : " This turns on internet access for updates only.") + " Change it any time in Settings › Privacy & network.",
                 "T.Accent", Kit.Buttons(
                     Kit.Btn("No thanks", () => { Updates.SetAutomatic(false); ShowUpdates(); }),
                     Kit.Btn("Yes, tell me", () => { Updates.SetAutomatic(true); ShowUpdates(); }, Glyph.Check, true))));
