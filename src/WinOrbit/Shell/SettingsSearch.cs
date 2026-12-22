@@ -86,8 +86,12 @@ public static class SettingsSearch
         var target = Walk(page).FirstOrDefault(e => e.Tag is Kit.SearchTag t && t.Label == label);
         if (target is null) return;
         // With simple settings, an advanced row is hidden: show that one (and the section it sits in) on its own.
+        // A row inside a closed group can't be focused or scrolled to until every group around it is open.
         for (DependencyObject? d = target; d is not null && d != page; d = LogicalTreeHelper.GetParent(d))
+        {
             if (d is UIElement u && Kit.GetAdvanced(u) && u.Visibility != Visibility.Visible) u.Visibility = Visibility.Visible;
+            if (d is Expander { IsExpanded: false } group) group.IsExpanded = true;
+        }
         target.UpdateLayout();
         if (focus) FocusTarget(target)?.Focus();
         target.BringIntoView(new Rect(0, -40, target.ActualWidth, target.ActualHeight + 80));

@@ -231,7 +231,7 @@ public class SpatialSurfaceTests
         var nav = new ListBox { ItemContainerStyle = (Style)resources["NavItem"] };
         foreach (var field in typeof(DockIcons).GetFields(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static))
             if (field.IsLiteral && field.GetRawConstantValue() is string path)
-                nav.Items.Add(new ListBoxItem { Content = DockIcons.Label(path, field.Name, out _) });
+                nav.Items.Add(new ListBoxItem { Content = DockIcons.Label(path, field.Name) });
         Assert.Equal(11, nav.Items.Count);
         var rail = new SelectionTrack { Children = { nav } };
         root.Children.Add(rail);

@@ -212,6 +212,24 @@ public static class Kit
     public static Grid ToggleRow(string label, string? description, bool value, Action<bool> changed, bool divider = true, string? glyph = null)
         => Row(label, description, Switch(value, changed, label), divider, glyph);
 
+    internal static ToggleButton SwitchOf(Grid row) => row.Children.OfType<ToggleButton>().First();
+
+    /// <summary>
+    /// A compact card for one feature: its master switch, and everything else behind "Options", which opens while the
+    /// switch is on. Search opens it too.
+    /// </summary>
+    internal static Border Group(Grid master, params UIElement[] details)
+    {
+        var toggle = SwitchOf(master);
+        var stack = new StackPanel();
+        foreach (var d in details) stack.Children.Add(d);
+        var options = new Expander { Header = "Options", Content = stack, IsExpanded = toggle.IsChecked == true };
+        System.Windows.Automation.AutomationProperties.SetName(options, ((SearchTag)master.Tag).Label + " options");
+        toggle.Checked += (_, _) => options.IsExpanded = true;
+        toggle.Unchecked += (_, _) => options.IsExpanded = false;
+        return Section("", null, master, options);
+    }
+
     /// <summary>Slider with a live value read-out.</summary>
     public static StackPanel Slider(double min, double max, double value, Action<double> changed, Func<double, string>? format = null, double width = 220, double step = 0)
     {

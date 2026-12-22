@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
+using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Island;
 using WinOrbit.Wallpaper;
@@ -67,12 +68,11 @@ internal static class FeedbackSection
             Hub.Store.Save();
         }, 110);
         hour.IsEnabled = f.Checklist;
-        groups.Children.Add(Kit.ToggleRow("Daily checklist", "At the selected local time, show amber light and the number of unfinished items in visible Tasks widgets. Task text stays private.",
+        groups.Children.Add(Kit.ToggleRow("Daily checklist", "Once a day, show amber light and the number of unfinished items in visible Tasks widgets. Task text stays private.",
             f.Checklist, v => { f.Checklist = v; hour.IsEnabled = v; Save(); }, true, Glyph.List));
-        groups.Children.Add(Kit.Row("Check at", "Once a day while WinOrbit is running.", hour));
+        groups.Children.Add(Kit.Row("Check at", "If the PC is busy, locked or asleep then, the check waits for the first free moment that day.", hour));
 
-        return Kit.Section("Screen glow", "Choose the moments you want to see. Turning on a glow never enables a data source.",
-            Switch(),
+        return Kit.Group(Switch(),
             Kit.Row("Start from", "Choose the edge where the light begins. Island edge follows the island’s placement.",
                 Kit.Combo(GlowWave.Origins, Math.Max(0, Array.IndexOf(GlowWave.Origins, f.Origin)), i =>
                 {
@@ -83,8 +83,14 @@ internal static class FeedbackSection
             Kit.SliderRow("Intensity", null, 10, 100, Math.Clamp(f.Strength, 10, 100), v => { f.Strength = (int)Math.Round(v); Hub.Store.Save(); },
                 v => $"{v:0}%", step: 5),
             Kit.WideRow("Try a colour", "Previews work with screen glow off. In the launcher, try “glow music left”.", samples),
-            new Expander { Header = "Choose events and checklist time", Content = groups, Padding = new Thickness(0, 8, 0, 8) }
-                .With(e => e.SetResourceReference(Control.ForegroundProperty, "T.Text")));
+            new Expander { Header = "Choose events and checklist time", Content = groups });
+    }
+
+    /// <summary>The master switch: on greets at both moments unless one is already chosen, off stops both.</summary>
+    internal static void SetGreetings(FeedbackSettings f, bool on)
+    {
+        if (on && (f.OnStart || f.OnWake)) return;
+        f.OnStart = f.OnWake = on;
     }
 
     internal static Border Greetings()
@@ -111,12 +117,24 @@ internal static class FeedbackSection
             AutomationProperties.SetName(preview, "Preview " + title);
             return Kit.Row(title, wake ? "Leave blank for “Welcome back”." : "Leave blank for a greeting based on the time of day.", Kit.Buttons(box, preview));
         }
-        return Kit.Section("Island greetings", "Your words, kept on this PC. Greetings work independently of screen glow.",
-            Kit.ToggleRow("When WinOrbit starts", "For a greeting after sign-in or restart, also enable Start with Windows in Settings.",
-                f.OnStart, v => { f.OnStart = v; Save(); }, false, Glyph.Home),
-            Message(false),
-            Kit.ToggleRow("After sleep or hibernation", "Waits for you to unlock the PC. Unlocking alone won’t trigger it.",
-                f.OnWake, v => { f.OnWake = v; Save(); }, true, Glyph.Moon),
-            Message(true), notice);
+        Grid master = null!;
+        void Changed()
+        {
+            Kit.SwitchOf(master).IsChecked = f.OnStart || f.OnWake;
+            Save();
+        }
+        var start = Kit.ToggleRow("When WinOrbit starts", "For a greeting after sign-in or restart, also enable Start with Windows in Settings.",
+            f.OnStart, v => { f.OnStart = v; Changed(); }, true, Glyph.Home);
+        var wake = Kit.ToggleRow("After sleep or hibernation", "Waits for you to unlock the PC. Unlocking alone won’t trigger it.",
+            f.OnWake, v => { f.OnWake = v; Changed(); }, true, Glyph.Moon);
+        master = Kit.ToggleRow("Island greetings", "A short hello on the island when WinOrbit starts and after sleep. Your words stay on this PC.",
+            f.OnStart || f.OnWake, on =>
+            {
+                SetGreetings(f, on);
+                Kit.SwitchOf(start).IsChecked = f.OnStart;
+                Kit.SwitchOf(wake).IsChecked = f.OnWake;
+                Save();
+            }, false, Glyph.Note);
+        return Kit.Group(master, start, Message(false), wake, Message(true), notice);
     }
 }

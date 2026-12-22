@@ -27,7 +27,6 @@ public partial class MainWindow : Window
         ("about", DockIcons.About, "About & Diagnostics", () => new AboutPage()),
     };
 
-    private readonly List<TextBlock> _labels = new();
     private PageBase? _current;
     private string _currentId = "";
     private bool _systemBackdrop, _software;
@@ -37,8 +36,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         foreach (var p in _pages)
         {
-            var item = new ListBoxItem { Content = DockIcons.Label(p.Glyph, p.Name, out var label), DataContext = p.Id, ToolTip = p.Name };
-            _labels.Add(label);
+            var item = new ListBoxItem { Content = DockIcons.Label(p.Glyph, p.Name), DataContext = p.Id, ToolTip = p.Name };
             System.Windows.Automation.AutomationProperties.SetName(item, p.Name);
             Nav.Items.Add(item);
         }
@@ -61,16 +59,7 @@ public partial class MainWindow : Window
             // A maximised chrome-less window overhangs the screen by the resize border; pad it back in.
             Frame.Margin = WindowState == WindowState.Maximized ? new Thickness(7) : new Thickness(0);
         };
-        SizeChanged += (_, e) =>
-        {
-            var compact = e.NewSize.Width < 1040;
-            var width = compact ? 82 : 248;
-            if (SideColumn.Width.Value == width) return;
-            SideColumn.Width = new GridLength(width);
-            var show = compact ? Visibility.Collapsed : Visibility.Visible;
-            Brand.Visibility = ProfileArrow.Visibility = ProfileLabel.Visibility = show;
-            foreach (var label in _labels) label.Visibility = show;
-        };
+        SizeChanged += (_, e) => SideColumn.Width = new GridLength(SideWidth(e.NewSize.Width));
         IsVisibleChanged += (_, _) =>
         {
             // Pages with live data stop all work while the window is hidden.
@@ -83,6 +72,9 @@ public partial class MainWindow : Window
         UpdateOptionalPages();
         Navigate("home");
     }
+
+    /// <summary>The sidebar always shows every section's name; it's a little narrower in a small window.</summary>
+    internal static double SideWidth(double window) => window < 1000 ? 212 : 248;
 
     // ------------------------------------------------------------------ settings search
     private List<SettingHit> _hits = new();

@@ -5,7 +5,7 @@ using System.Windows.Shapes;
 
 namespace WinOrbit.Design;
 
-/// <summary>Original 24-unit outlines. Open paths keep the same visual weight in both dock sizes.</summary>
+/// <summary>Original 24-unit outlines.</summary>
 internal static class DockIcons
 {
     internal const string Home = "M3,10 L12,3 21,10 V19 Q21,21 19,21 H15 V14 H9 V21 H5 Q3,21 3,19 Z";
@@ -20,10 +20,10 @@ internal static class DockIcons
     internal const string Settings = "M3,7 H7 M13,7 H21 M3,17 H12 M18,17 H21 M7,7 A3,3 0 1 0 13,7 A3,3 0 1 0 7,7 M12,17 A3,3 0 1 0 18,17 A3,3 0 1 0 12,17";
     internal const string About = "M12,2 A10,10 0 1 0 12,22 A10,10 0 1 0 12,2 M12,11 V17 M12,7 V7.3";
 
-    internal static Grid Label(string path, string name, out TextBlock label)
+    internal static Grid Label(string path, string name)
     {
         var row = new Grid();
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
         row.ColumnDefinitions.Add(new ColumnDefinition());
         var geometry = Geometry.Parse(path);
         geometry.Freeze();
@@ -37,7 +37,7 @@ internal static class DockIcons
             RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(ListBoxItem), 1)
         });
         row.Children.Add(new Viewbox { Width = 20, Height = 20, Child = new Canvas { Width = 24, Height = 24, Children = { icon } } });
-        label = new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        var label = new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
         Grid.SetColumn(label, 1);
         row.Children.Add(label);
         return row;
