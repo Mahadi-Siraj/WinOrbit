@@ -27,12 +27,14 @@ public sealed class ThemeEngine
     /// <summary>Resources were rebuilt.</summary>
     public event Action? Applied;
 
+    private readonly ResourceDictionary _resources;
     private readonly Store _store;
     private readonly WallpaperEngine _wallpaper;
     private readonly DispatcherTimer _scheduleTimer;
 
-    public ThemeEngine(Store store, WallpaperEngine wallpaper)
+    public ThemeEngine(Store store, WallpaperEngine wallpaper, ResourceDictionary resources)
     {
+        _resources = resources;
         _store = store;
         _wallpaper = wallpaper;
         _scheduleTimer = new DispatcherTimer();
@@ -41,6 +43,9 @@ public sealed class ThemeEngine
 
     public void Load()
     {
+        _undo.Clear();
+        _redo.Clear();
+        _lastSnapshot = DateTime.MinValue;
         UserThemes.Clear();
         UserThemes.AddRange(_store.LoadUserThemes().Where(t => !t.BuiltIn));
         var id = _store.Settings.ActiveThemeId;
@@ -72,17 +77,10 @@ public sealed class ThemeEngine
     {
         var t = Find(id);
         if (t is null) return;
-        if (Current.Id != id) { _undo.Push(Current.Clone()); _redo.Clear(); HistoryChanged?.Invoke(); }
+        if (Current.Id != id) { Remember(); HistoryChanged?.Invoke(); }
         Current = t.Clone();
         _store.Settings.ActiveThemeId = id;
         _store.Save();
-        Apply();
-    }
-
-    /// <summary>Swap in an edited copy (live preview, undo/redo) without touching what is saved.</summary>
-    public void Preview(Theme theme)
-    {
-        Current = theme;
         Apply();
     }
 
@@ -217,7 +215,7 @@ public sealed class ThemeEngine
         var liquid = EffectiveLiquid(g.Liquid, _store.Settings.General.LiquidGlass);
         var tintOpacity = ReadableTintOpacity(_wallpaper.Palette.AverageLuminance, ColorMath.Luminance(tint), g.TintOpacity, dark, liquid);
 
-        var r = Application.Current.Resources;
+        var r = _resources;
         void B(string key, Color c) { var b = new SolidColorBrush(c); b.Freeze(); r[key] = b; }
 
         B("T.Text", text);
@@ -439,11 +437,8 @@ public sealed class ThemeEngine
     // ----- editing with undo/redo -----
     private readonly Stack<Theme> _undo = new(), _redo = new();
     private DateTime _lastSnapshot = DateTime.MinValue;
-    private DispatcherTimer? _saveTimer;
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;
-    /// <summary>A built-in theme was copied into an editable user theme.</summary>
-    public event Action<Theme>? Forked;
     public event Action? HistoryChanged;
 
     /// <summary>
@@ -452,18 +447,28 @@ public sealed class ThemeEngine
     /// </summary>
     public void Edit(Action<Theme> change)
     {
-        if ((DateTime.UtcNow - _lastSnapshot).TotalMilliseconds > 700)
-        {
-            _undo.Push(Current.Clone());
-            if (_undo.Count > 80) { var keep = _undo.Take(60).Reverse().ToList(); _undo.Clear(); foreach (var k in keep) _undo.Push(k); }
-            _redo.Clear();
-        }
+        if ((DateTime.UtcNow - _lastSnapshot).TotalMilliseconds > 700) Remember();
         _lastSnapshot = DateTime.UtcNow;
-        if (Current.BuiltIn) Fork();
+        bool forked = Current.BuiltIn;
+        if (forked) Fork();
         change(Current);
-        Apply();
         ScheduleSave();
+        if (forked) _store.Save();
+        Apply();
         HistoryChanged?.Invoke();
+    }
+
+    private void Remember()
+    {
+        _undo.Push(Current.Clone());
+        if (_undo.Count > 80)
+        {
+            var keep = _undo.Take(60).Reverse().ToArray();
+            _undo.Clear();
+            foreach (var item in keep) _undo.Push(item);
+        }
+        _redo.Clear();
+        _lastSnapshot = DateTime.MinValue;
     }
 
     private void Fork()
@@ -473,12 +478,8 @@ public sealed class ThemeEngine
         fork.Id = Guid.NewGuid().ToString("N")[..12];
         fork.Name = Current.Name + " (custom)";
         fork.BuiltIn = false;
-        UserThemes.Add(fork.Clone());
         Current = fork;
         _store.Settings.ActiveThemeId = fork.Id;
-        _store.Save();
-        _store.SaveTheme(fork);
-        Forked?.Invoke(fork);
     }
 
     public void Undo() => Step(_undo, _redo);
@@ -490,45 +491,39 @@ public sealed class ThemeEngine
         to.Push(Current.Clone());
         var t = from.Pop();
         Current = t.Clone();
-        if (!t.BuiltIn && UserThemes.All(u => u.Id != t.Id)) UserThemes.Add(t.Clone());
         _store.Settings.ActiveThemeId = t.Id;
+        ScheduleSave();
         _store.Save();
         _lastSnapshot = DateTime.MinValue;
         Apply();
-        ScheduleSave();
         HistoryChanged?.Invoke();
     }
 
     /// <summary>Return a customised theme to the built-in it was based on (keeps the custom copy until deleted).</summary>
     public void ResetToBase()
     {
-        var baseId = Current.BuiltIn ? Current.Id : Current.BasedOn;
-        var b = Presets.All.FirstOrDefault(p => p.Id == baseId) ?? Presets.All[0];
-        _undo.Push(Current.Clone());
-        _redo.Clear();
-        if (Current.BuiltIn) { Use(b.Id); }
-        else
-        {
-            var name = Current.Name; var id = Current.Id;
-            Current = b.Clone();
-            Current.Id = id; Current.Name = name; Current.BuiltIn = false; Current.BasedOn = b.Id;
-            Apply();
-            ScheduleSave();
-        }
+        if (Current.BuiltIn) return;
+        var b = Presets.All.FirstOrDefault(p => p.Id == Current.BasedOn) ?? Presets.All[0];
+        Remember();
+        var previous = Current;
+        Current = b.Clone();
+        Current.Id = previous.Id;
+        Current.Name = previous.Name;
+        Current.BuiltIn = false;
+        Current.BasedOn = b.Id;
+        ScheduleSave();
+        Apply();
         HistoryChanged?.Invoke();
     }
 
     private void ScheduleSave()
     {
-        if (_saveTimer is null)
-        {
-            _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
-            _saveTimer.Tick += (_, _) => { _saveTimer.Stop(); if (!Current.BuiltIn) SaveExisting(Current); };
-        }
-        _saveTimer.Stop();
-        _saveTimer.Start();
+        if (Current.BuiltIn) return;
+        var copy = Current.Clone();
+        var idx = UserThemes.FindIndex(t => t.Id == copy.Id);
+        if (idx >= 0) UserThemes[idx] = copy; else UserThemes.Add(copy);
+        _store.QueueTheme(copy);
     }
-
 
     // ----- user themes -----
     public Theme SaveAsNew(Theme source, string name)
@@ -537,25 +532,16 @@ public sealed class ThemeEngine
         copy.Id = Guid.NewGuid().ToString("N")[..12];
         copy.Name = name;
         copy.BuiltIn = false;
+        _store.SaveTheme(copy);
         UserThemes.Add(copy);
-        _store.SaveTheme(copy);
         return copy;
-    }
-
-    public void SaveExisting(Theme theme)
-    {
-        if (theme.BuiltIn) return;
-        var idx = UserThemes.FindIndex(t => t.Id == theme.Id);
-        var copy = theme.Clone();
-        if (idx >= 0) UserThemes[idx] = copy; else UserThemes.Add(copy);
-        _store.SaveTheme(copy);
     }
 
     public void Delete(Theme theme)
     {
         if (theme.BuiltIn) return;
-        UserThemes.RemoveAll(t => t.Id == theme.Id);
         _store.DeleteTheme(theme);
+        UserThemes.RemoveAll(t => t.Id == theme.Id);
     }
 }
 

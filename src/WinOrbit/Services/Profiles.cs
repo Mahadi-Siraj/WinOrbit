@@ -29,6 +29,10 @@ public sealed class ProfileService
     {
         UserProfiles.Clear();
         UserProfiles.AddRange(Hub.Store.LoadUserProfiles().Where(p => !p.BuiltIn));
+        _beforeAutomaticId = null;
+        _ruleActive = false;
+        Hub.Foreground.FullscreenChanged -= EvaluateEventRules;
+        Hub.Foreground.ForegroundChanged -= EvaluateEventRules;
         Hub.Foreground.FullscreenChanged += EvaluateEventRules;
         Hub.Foreground.ForegroundChanged += EvaluateEventRules;
         ArmTimeRules();
@@ -50,8 +54,8 @@ public sealed class ProfileService
     public Profile SaveCurrentAs(string name)
     {
         var p = Capture(name);
-        UserProfiles.Add(p);
         Hub.Store.SaveProfile(p);
+        UserProfiles.Add(p);
         Hub.Settings.ActiveProfileId = p.Id;
         Hub.Store.Save();
         Changed?.Invoke();
@@ -62,16 +66,30 @@ public sealed class ProfileService
     {
         if (p.BuiltIn) return;
         var c = Capture(p.Name);
+        c.Id = p.Id;
+        c.Glyph = p.Glyph;
+        c.Description = p.Description;
+        c.Brightness = p.Brightness;
+        Hub.Store.SaveProfile(c);
         p.ThemeId = c.ThemeId; p.Island = c.Island; p.Widgets = c.Widgets; p.Layout = c.Layout; p.ReducedMotion = c.ReducedMotion;
-        Hub.Store.SaveProfile(p);
+        Changed?.Invoke();
+    }
+
+    public void Rename(Profile p, string name)
+    {
+        if (p.BuiltIn) return;
+        var updated = Json.Clone(p);
+        updated.Name = name;
+        Hub.Store.SaveProfile(updated);
+        p.Name = name;
         Changed?.Invoke();
     }
 
     public void Delete(Profile p)
     {
         if (p.BuiltIn) return;
-        UserProfiles.RemoveAll(x => x.Id == p.Id);
         Hub.Store.DeleteProfile(p);
+        UserProfiles.RemoveAll(x => x.Id == p.Id);
         if (Hub.Settings.ActiveProfileId == p.Id) Hub.Settings.ActiveProfileId = "";
         Hub.Store.Save();
         Changed?.Invoke();
@@ -84,8 +102,8 @@ public sealed class ProfileService
         copy.Name = name;
         copy.BuiltIn = false;
         foreach (var w in copy.Widgets) w.Id = Guid.NewGuid().ToString("N")[..10];
-        UserProfiles.Add(copy);
         Hub.Store.SaveProfile(copy);
+        UserProfiles.Add(copy);
         Changed?.Invoke();
         return copy;
     }

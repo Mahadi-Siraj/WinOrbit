@@ -57,6 +57,8 @@ public static class Paths
     }
 }
 
+internal sealed class StorageException(string message, Exception? inner = null) : IOException(message, inner);
+
 public static class Json
 {
     public static readonly JsonSerializerOptions Options = new()
@@ -68,20 +70,25 @@ public static class Json
         Converters = { new JsonStringEnumConverter() }
     };
 
-    public static T? Read<T>(string path) where T : class
+    public static T? Read<T>(string path) where T : class => Read<T>(path, out _);
+
+    internal static T? Read<T>(string path, out bool recovered) where T : class
     {
+        recovered = false;
         if (!File.Exists(path)) return null;
         try
         {
-            if (JsonSerializer.Deserialize<T>(File.ReadAllText(path), Options) is { } value) return value;
-            return null;   // the file holds JSON null: treated like no file, as before
+            return JsonSerializer.Deserialize<T>(File.ReadAllText(path), ReadOptions)
+                ?? throw new JsonException("Expected a saved object.");
         }
         catch (Exception ex)
         {
             Log.Warn($"Could not read {Path.GetFileName(path)}: {ex.Message}");
             // Keep the unreadable file so nothing is lost silently.
             try { File.Copy(path, path + ".corrupt", true); } catch { }   // best effort: the warning above is already logged
-            return FromBackup<T>(path);
+            var previous = FromBackup<T>(path);
+            recovered = previous is not null;
+            return previous;
         }
     }
 
@@ -91,7 +98,7 @@ public static class Json
         var bak = path + BackupSuffix;
         try
         {
-            if (File.Exists(bak) && JsonSerializer.Deserialize<T>(File.ReadAllText(bak), Options) is { } value)
+            if (File.Exists(bak) && JsonSerializer.Deserialize<T>(File.ReadAllText(bak), ReadOptions) is { } value)
             {
                 Log.Warn($"Used the previous save of {Path.GetFileName(path)} instead");
                 return value;
@@ -99,6 +106,23 @@ public static class Json
         }
         catch (Exception ex) { Log.Warn($"The previous save of {Path.GetFileName(path)} is unreadable too: {ex.Message}"); }
         return null;
+    }
+
+    internal static readonly JsonSerializerOptions ReadOptions = new(Options) { RespectNullableAnnotations = true };
+
+    internal static void WriteRequired<T>(string path, T value)
+    {
+        if (!Write(path, value))
+            throw new StorageException($"Couldn’t save {Path.GetFileName(path)}. Check free space and write access, then try again.");
+    }
+
+    internal static void DeleteRequired(string path)
+    {
+        try { File.Delete(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new StorageException($"Couldn’t remove {Path.GetFileName(path)}. Check file permissions, then try again.", ex);
+        }
     }
 
     /// <summary>The previous save of an important file sits next to it with this ending.</summary>
@@ -189,16 +213,21 @@ public sealed class Store
 
     private DispatcherTimer? _timer;
     private bool _dirtySettings, _dirtyData;
+    private bool _recoveredSettings, _recoveredData;
+    private readonly Dictionary<string, Theme> _pendingThemes = new();
 
     public void Load()
     {
         Paths.Ensure();
-        var s = Json.Read<AppSettings>(Paths.Settings);
+        var s = Json.Read<AppSettings>(Paths.Settings, out _recoveredSettings);
         IsFirstRun = s is null;
         Settings = s ?? new AppSettings();
         // Simple settings for a new install; people upgrading keep every page they already use.
         Settings.General.ShowAdvanced ??= !IsFirstRun;
-        Data = Json.Read<UserData>(Paths.Data) ?? new UserData();
+        Data = Json.Read<UserData>(Paths.Data, out _recoveredData) ?? new UserData();
+        // Repair recovered files on the next flush, retaining the good .bak through that first write.
+        _dirtySettings = _recoveredSettings;
+        _dirtyData = _recoveredData;
     }
 
     public void Save() { _dirtySettings = true; Arm(); }
@@ -221,9 +250,17 @@ public sealed class Store
     internal bool TryFlush()
     {
         _timer?.Stop();
-        if (_dirtySettings) _dirtySettings = !Json.Write(Paths.Settings, Settings, keepPrevious: true);
-        if (_dirtyData) _dirtyData = !Json.Write(Paths.Data, Data, keepPrevious: true);
-        return !_dirtySettings && !_dirtyData;
+        if (_pendingThemes.Count > 0)
+            foreach (var (id, theme) in _pendingThemes.ToArray())
+                if (Json.Write(ThemePath(id), theme)) _pendingThemes.Remove(id);
+
+        // Never persist a pointer to a newly forked theme before its file exists.
+        if (_dirtySettings && !_pendingThemes.ContainsKey(Settings.ActiveThemeId)
+            && Json.Write(Paths.Settings, Settings, keepPrevious: !_recoveredSettings))
+            _dirtySettings = _recoveredSettings = false;
+        if (_dirtyData && Json.Write(Paths.Data, Data, keepPrevious: !_recoveredData))
+            _dirtyData = _recoveredData = false;
+        return _pendingThemes.Count == 0 && !_dirtySettings && !_dirtyData;
     }
 
     // ----- themes & profiles on disk (one file each, so they are easy to share) -----
@@ -239,11 +276,29 @@ public sealed class Store
         return list;
     }
 
-    public void SaveTheme(Theme t) => Json.Write(Path.Combine(Paths.Themes, Safe(t.Id) + ".json"), t);
-    public void DeleteTheme(Theme t) => TryDelete(Path.Combine(Paths.Themes, Safe(t.Id) + ".json"));
-    public void SaveProfile(Profile p) => Json.Write(Path.Combine(Paths.Profiles, Safe(p.Id) + ".json"), p);
-    public void DeleteProfile(Profile p) => TryDelete(Path.Combine(Paths.Profiles, Safe(p.Id) + ".json"));
+    private static string ThemePath(string id) => Path.Combine(Paths.Themes, Safe(id) + ".json");
+
+    // The caller keeps editing its live object. Only the latest snapshot per theme needs a disk write.
+    internal void QueueTheme(Theme theme)
+    {
+        _pendingThemes[theme.Id] = theme.Clone();
+        Arm();
+    }
+
+    public void SaveTheme(Theme t)
+    {
+        Json.WriteRequired(ThemePath(t.Id), t);
+        _pendingThemes.Remove(t.Id);
+    }
+
+    public void DeleteTheme(Theme t)
+    {
+        Json.DeleteRequired(ThemePath(t.Id));
+        _pendingThemes.Remove(t.Id);
+    }
+
+    public void SaveProfile(Profile p) => Json.WriteRequired(Path.Combine(Paths.Profiles, Safe(p.Id) + ".json"), p);
+    public void DeleteProfile(Profile p) => Json.DeleteRequired(Path.Combine(Paths.Profiles, Safe(p.Id) + ".json"));
 
     private static string Safe(string id) => string.Concat(id.Where(c => char.IsLetterOrDigit(c) || c is '-' or '_'));
-    private static void TryDelete(string path) { try { if (File.Exists(path)) File.Delete(path); } catch (Exception ex) { Log.Error("Delete failed", ex); } }
 }

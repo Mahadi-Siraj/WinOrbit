@@ -112,6 +112,13 @@ public partial class App : Application
 
         DispatcherUnhandledException += (_, ex) =>
         {
+            if (ex.Exception is StorageException failure)
+            {
+                ex.Handled = true;
+                Log.Error("Saving changes", failure);
+                Dialogs.Message("Changes couldn’t be saved", failure.Message);
+                return;
+            }
             Log.Error("Unhandled UI exception", ex.Exception);
             ex.Handled = true;   // keep the desktop running; the error is in the local log
         };
@@ -130,7 +137,7 @@ public partial class App : Application
 
         Hub.Shell = new ShellHost();
         Hub.Wallpaper = new WallpaperEngine(Dispatcher);
-        Hub.Theme = new ThemeEngine(store, Hub.Wallpaper);
+        Hub.Theme = new ThemeEngine(store, Hub.Wallpaper, Resources);
         Hub.Monitor = new SystemMonitor(Dispatcher);
         Hub.Media = new MediaService(Dispatcher);
         Hub.Timers = new TimerService(store);
@@ -382,6 +389,12 @@ public partial class App : Application
     /// <summary>Starts a fresh copy (which waits for this one to close), opened on <paramref name="page"/>, then quits.</summary>
     public void Restart(string? page = null)
     {
+        if (_quitting) return;
+        if (!Hub.Store.TryFlush())
+        {
+            Dialogs.Message("Restart paused", "Some changes couldn’t be saved. Check free space and write access, then restart again.");
+            return;
+        }
         try
         {
             var args = $"--after {Environment.ProcessId}" + (page is null ? " --startup" : $" --page {page}");
@@ -398,9 +411,16 @@ public partial class App : Application
     {
         if (_quitting) return;
         _quitting = true;
+        if (!Hub.Store.TryFlush() && !Dialogs.Confirm("Some changes haven’t been saved",
+            "Stay open to check free space and write access. Quitting now could lose recent edits.",
+            "Quit without saving", "Stay open", defaultCancel: true))
+        {
+            _quitting = false;
+            return;
+        }
         // A recording is finished first, so quitting never leaves a broken video behind.
         if (Capture.ScreenCapture.Recording)
-            try { await Task.WhenAny(Capture.ScreenCapture.StopAsync(), Task.Delay(TimeSpan.FromSeconds(25))); } catch { }   // quitting anyway; the wait above is best effort
+            try { await Task.WhenAny(Capture.ScreenCapture.StopAsync(), Task.Delay(TimeSpan.FromSeconds(25))); } catch (Exception ex) { Log.WarnOnce("Finishing recording on exit", ex); }
         // An unavailable device or a failed save must not skip the remaining shutdown steps.
         static void Stop(Action stop)
         {
@@ -438,7 +458,7 @@ public partial class App : Application
     {
         SystemParameters.StaticPropertyChanged -= OnSystemMotion;
         try { Hub.Store?.Flush(); } catch (Exception ex) { Log.Warn("Saving settings on exit: " + ex.Message); }
-        try { Hub.Shell?.RemoveTray(); } catch { }   // shutting down: nothing useful to do if this fails
+        try { Hub.Shell?.RemoveTray(); } catch (Exception ex) { Log.WarnOnce("Removing tray icon", ex); }
         _mutex?.Dispose();
         base.OnExit(e);
     }

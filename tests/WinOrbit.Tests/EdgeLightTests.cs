@@ -37,7 +37,7 @@ public class EdgeLightTests
     [Fact]
     public void Wpf_bands_render_green_at_full_charge_and_fall_to_transparent_inward()
     {
-        RunSta(() =>
+        WpfTest.Run(() =>
         {
             foreach (var side in Enum.GetValues<GlowEdge>())
             {
@@ -76,7 +76,7 @@ public class EdgeLightTests
     [InlineData((int)GlowEdge.Top)]
     public void Real_pixels_start_locally_travel_to_the_far_edge_and_bounce(int source)
     {
-        RunSta(() =>
+        WpfTest.Run(() =>
         {
             var origin = (GlowEdge)source;
             var adjacent = (GlowEdge)((source + 1) % 4);
@@ -113,7 +113,7 @@ public class EdgeLightTests
     [Fact]
     public void Window_has_click_through_and_no_activation_styles_before_it_is_shown()
     {
-        RunSta(() =>
+        WpfTest.Run(() =>
         {
             var window = EdgeLight.Strip(new Int32Rect(0, 0, 200, 40), 1, new Border());
             try
@@ -131,7 +131,7 @@ public class EdgeLightTests
     [Fact]
     public void Playing_again_replaces_all_four_windows_and_expiry_releases_them()
     {
-        RunSta(() =>
+        WpfTest.Run(() =>
         {
             // Exercise real HWNDs without putting a test effect over a contributor's desktop.
             int x = Monitors.All().Min(m => m.Bounds.Left) - 400;
@@ -174,13 +174,4 @@ public class EdgeLightTests
         });
     }
 
-    private static void RunSta(Action test)
-    {
-        Exception? error = null;
-        var thread = new Thread(() => { try { test(); } catch (Exception ex) { error = ex; } });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        if (error is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();
-    }
 }

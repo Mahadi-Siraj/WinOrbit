@@ -786,7 +786,8 @@ public sealed class WidgetsPage : PageBase
         var dlg = new Microsoft.Win32.OpenFileDialog { Filter = $"WinOrbit desktop set|*{DesktopSets.Extension}" };
         if (dlg.ShowDialog() != true) return;
         DesktopSet? set = null;
-        try { set = DesktopSets.Import(dlg.FileName); } catch (Exception ex) { Log.Error("Import set failed", ex); }
+        try { set = DesktopSets.Import(dlg.FileName); }
+        catch (Exception ex) { Log.Error("Import set failed", ex); Dialogs.Message("Couldn’t import the set", ex.Message); return; }
         if (set is null) { Dialogs.Message("Not a desktop set", "That file isn't a WinOrbit desktop set, or none of its widgets are ones WinOrbit has."); return; }
         if (Dialogs.Confirm("Set imported", $"“{set.Name}” is with your sets now. Use it?", "Use it", "Later", "The widgets on your desktop are replaced. Profiles › Restore previous desktop brings them back."))
             DesktopSets.Apply(set);

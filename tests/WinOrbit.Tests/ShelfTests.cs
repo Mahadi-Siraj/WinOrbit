@@ -312,7 +312,7 @@ public class ShelfTests
         {
             // Black words on a see-through background (a typical copied snippet): read as text on white.
             var words = Path.Combine(root, "words.png");
-            OnSta(() => SaveText(words, "Hello WinOrbit 2026"));
+            WpfTest.Run(() => SaveText(words, "Hello WinOrbit 2026"));
             var (outcome, text) = await PictureText.ReadAsync(words);
             if (outcome == PictureText.Outcome.NoLanguage) return;   // a Windows without any text-recognition language
             Assert.Equal(PictureText.Outcome.Read, outcome);
@@ -327,15 +327,6 @@ public class ShelfTests
             Assert.Equal(PictureText.Outcome.Failed, (await PictureText.ReadAsync(fake)).Outcome);
         }
         finally { try { Directory.Delete(root, true); } catch { } }
-    }
-
-    private static void OnSta(Action work)
-    {
-        Exception? error = null;
-        var t = new Thread(() => { try { work(); } catch (Exception ex) { error = ex; } });
-        t.SetApartmentState(ApartmentState.STA);
-        t.Start(); t.Join();
-        if (error is not null) throw error;
     }
 
     private static void SaveText(string path, string text)

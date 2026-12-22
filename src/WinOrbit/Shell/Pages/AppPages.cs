@@ -108,7 +108,7 @@ public sealed class ProfilesPage : PageBase
             MenuItem I(string h, Action a, bool en = true) { var i = new MenuItem { Header = h, IsEnabled = en }; i.Click += (_, _) => a(); return i; }
             m.Items.Add(I("Update with current desktop", () => { if (Dialogs.Confirm("Update profile?", $"“{p.Name}” will be replaced with your current theme, island and widget layout.", "Update")) { Hub.Profiles.UpdateFromCurrent(p); Rebuild(); } }, !p.BuiltIn));
             m.Items.Add(I("Duplicate", () => { Hub.Profiles.Duplicate(p, p.Name + " copy"); Rebuild(); }));
-            m.Items.Add(I("Rename…", () => { if (Dialogs.Prompt("Rename profile", "New name.", p.Name) is { Length: > 0 } n) { p.Name = n; Hub.Store.SaveProfile(p); Rebuild(); } }, !p.BuiltIn));
+            m.Items.Add(I("Rename…", () => { if (Dialogs.Prompt("Rename profile", "New name.", p.Name) is { Length: > 0 } n) { Hub.Profiles.Rename(p, n); Rebuild(); } }, !p.BuiltIn));
             m.Items.Add(new Separator());
             m.Items.Add(I("Delete", () => { if (Dialogs.Confirm("Delete profile?", $"“{p.Name}” will be removed. Your current desktop is not changed.", "Delete")) { Hub.Profiles.Delete(p); Rebuild(); } }, !p.BuiltIn));
             m.PlacementTarget = more; m.IsOpen = true;
@@ -129,7 +129,7 @@ public sealed class ProfilesPage : PageBase
         var p = Json.Clone(all[i]);
         p.BuiltIn = false;
         var theme = Hub.Theme.Find(p.ThemeId);
-        Json.Write(dlg.FileName, new ProfileBundle { Profile = p, Theme = theme is { BuiltIn: false } ? theme : null });
+        Json.WriteRequired(dlg.FileName, new ProfileBundle { Profile = p, Theme = theme is { BuiltIn: false } ? theme : null });
     }
 
     private void ImportProfile()
