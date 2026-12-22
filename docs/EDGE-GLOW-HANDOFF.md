@@ -35,7 +35,7 @@ The starting point for this work was `811a27b`. The branch builds on the unrelea
 | Work finishes or needs attention | Green for a completed live activity or coding session. Amber when attention is requested. A live activity that finishes or needs attention with the explicit `error` icon gives rose. |
 | AI request fails | Rose after an attempted WinOrbit chat request reports failure. User cancellation and local setup checks stay quiet. External agents must report an event WinOrbit understands. No screen reading, transcript inspection or inference from wording. |
 | Calendar, reminders and timers | Amber when a calendar reminder becomes due or a countdown finishes. Green when a focus session or break ends. These events indicate a time was reached. The current model has no acknowledgement record for a missed alarm. |
-| Optional checklist | At the selected local hour, initially 18:00, amber plus a count for unfinished, nonblank items in visible Tasks widgets. Items have no deadline field. A count avoids inventing overdue status or showing private task text. The check runs on the existing island minute tick and skips missed times. Its once-per-date guard is in memory for that process. |
+| Optional checklist | At the selected local hour, initially 18:00, amber plus a count for unfinished, nonblank items in visible Tasks widgets. Items have no deadline field. A count avoids inventing overdue status or showing private task text. The check runs on the existing island minute tick. If it can’t be shown at that hour it waits for the first free moment the same day. Its once-per-date guard is saved in `data.json` (`CheckedOn`). |
 
 ## Implementation notes for the next maintainer
 

@@ -4,7 +4,7 @@ Work is on [feat/first-light](https://github.com/Mahadi-Siraj/WinOrbit/tree/feat
 
 ## What changed for the person using WinOrbit
 
-- The main window has a floating navigation dock, 11 original vector outlines and a single moving selection pane. Below 1,040 logical pixels the names give way to icons with tooltips. Full automation names remain. The profile picker is a keyboard button. Settings search is available above the page and via Ctrl+K.
+- The main window has a floating navigation dock, 11 original vector outlines and a single moving selection pane. The names always show: the dock is 212 pixels wide below 1,000 logical pixels and 248 above, and scrolls when the list does not fit. The profile picker is a keyboard button. Settings search is available above the page and via Ctrl+K.
 - Home’s preview clock, current track, CPU, RAM and GPU are fed by the app’s existing services. Previous sample bars were fixed at 34, 58 and 21 percent. GPU absence is indicated by a dim meter and “n/a” in the System panel.
 - Primary actions subtly follow the pointer. Pressing compresses the visual inside a stationary input target. Buttons, icon actions, theme choices, dialogs, switches, sliders and segmented controls use the shared physics infrastructure. Theme cards work with the keyboard.
 - The dock, segmented controls, island tabs, Focus modes, search and launcher reuse a moving selection. Settings pages cascade the first few sections. Touch pulls at a page boundary have limited travel. Widgets lift and tilt during dragging, then settle without changing saved coordinates.
@@ -68,7 +68,7 @@ The application scan counted 41,334 lines across those files. `Widgets/Widgets.c
 
 Use a disposable writable portable directory. Quit any other WinOrbit instance first. Keep portable.flag next to the executable. Windows integrations and Credential Manager remain account-wide. Follow AGENTS.md for backup and restore before using an existing profile.
 
-1. Check dock reflow above and below 1,040 logical pixels, the minimum 880 × 580 window, large fonts and 100%, 150% and mixed DPI. Verify keyboard selection, Ctrl+K, Tab, Space, Enter, profile switching and Narrator.
+1. Check the dock above and below 1,000 logical pixels, the minimum 880 × 580 window, large fonts and 100%, 150% and mixed DPI. Verify keyboard selection, Ctrl+K, Tab, Space, Enter, profile switching and Narrator.
 2. Try light, dark, palette, bare and Black looks over bright and dark wallpapers. Check touch overscroll, rapid page changes, picking a theme and restarting a demo mid-spring. Compare hardware and software rendering.
 3. On each island edge and shape, switch tabs rapidly. Use built-in previews, including `glow music left`. Confirm that motion is suppressed appropriately under Reduce motion and Windows settings. Leave real radios and power controls untouched.
 4. Drag an unlocked widget between monitors, interrupt capture and change opacity after reappearance. Check that settings persist and the drop point stays stable.

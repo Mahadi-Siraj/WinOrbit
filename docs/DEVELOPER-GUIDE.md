@@ -132,7 +132,7 @@ The open panel's size is a setting (`Island.PanelWidth`/`PanelHeight`, read thro
 
 **Add a setting**
 1. Add a property with a safe default to the right class in `Core/Models.cs` (old settings files load with that default).
-2. Add a row to the settings page with the `Kit` helpers (`Kit.ToggleRow`, `Kit.SliderRow`, `Kit.Segmented`, `Kit.WideRow`…), then `Save()`.
+2. Add a row to the settings page with the `Kit` helpers (`Kit.ToggleRow`, `Kit.SliderRow`, `Kit.Segmented`, `Kit.WideRow`…), then `Save()`. A feature with several options goes in a `Kit.Group`: one master switch, with the details closed until it is on.
 3. Mention it in [USER-GUIDE.md](USER-GUIDE.md); if it touches the network or personal data, in [PRIVACY.md](PRIVACY.md) too.
 
 ## 5. Testing
