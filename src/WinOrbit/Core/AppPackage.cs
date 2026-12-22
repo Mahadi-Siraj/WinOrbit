@@ -76,7 +76,7 @@ public static class AppPackage
     /// <summary>Only the Store build imports, only into an empty start (no settings of its own yet), and only when there is something to import.</summary>
     internal static bool ShouldImport(bool packaged, bool hasOwnSettings, bool installerHasSettings) => packaged && !hasOwnSettings && installerHasSettings;
 
-    /// <summary>Which files of the installer's folder are copied: everything except logs, half-written and unreadable files, and the start-up profile.</summary>
+    /// <summary>Which files of the installer's folder are copied: everything except logs, half-written, unreadable and set-aside files, and the start-up profile.</summary>
     internal static bool Imports(string relativePath)
     {
         var p = relativePath.Replace('/', '\\');
@@ -84,7 +84,8 @@ public static class AppPackage
         var name = Path.GetFileName(p);
         if (name.Equals(Program.JitProfileName, StringComparison.OrdinalIgnoreCase)) return false;
         var ext = Path.GetExtension(name);
-        return !ext.Equals(".tmp", StringComparison.OrdinalIgnoreCase) && !ext.Equals(".corrupt", StringComparison.OrdinalIgnoreCase);
+        return !ext.Equals(".tmp", StringComparison.OrdinalIgnoreCase) && !ext.Equals(".corrupt", StringComparison.OrdinalIgnoreCase)
+            && !ext.StartsWith(".newer-", StringComparison.OrdinalIgnoreCase);
     }
 
     // ----- Windows' own settings -----

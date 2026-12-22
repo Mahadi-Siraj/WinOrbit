@@ -149,4 +149,62 @@ public sealed class SaveReliabilityTests : IDisposable
         Assert.Equal("previous", Json.Read<AppSettings>(Paths.Settings)!.ActiveThemeId);
         Assert.Equal("previous", Json.Read<AppSettings>(Paths.Settings + Json.BackupSuffix)!.ActiveThemeId);
     }
+
+    [Fact]
+    public void A_file_held_for_a_moment_is_read_again_instead_of_replaced_by_its_older_copy()
+    {
+        Assert.True(Json.Write(Paths.Settings + Json.BackupSuffix, new AppSettings { ActiveThemeId = "older" }));
+        Assert.True(Json.Write(Paths.Settings, new AppSettings { ActiveThemeId = "newest" }));
+        var held = new FileStream(Paths.Settings, FileMode.Open, FileAccess.Read, FileShare.None);
+        var release = new Thread(() => { Thread.Sleep(50); held.Dispose(); });
+        release.Start();
+        _store.Load();
+        release.Join();
+        Assert.Equal("newest", _store.Settings.ActiveThemeId);
+        Assert.False(File.Exists(Paths.Settings + ".corrupt"));
+    }
+
+    [Fact]
+    public void A_file_that_stays_locked_is_never_replaced_without_keeping_it() => WpfTest.Run(() =>
+    {
+        _ = Dispatcher.CurrentDispatcher;
+        foreach (var (path, older, newer) in new (string, object, object)[]
+        {
+            (Paths.Settings, new AppSettings { ActiveThemeId = "older" }, new AppSettings { ActiveThemeId = "newest" }),
+            (Paths.Data, new UserData { Notes = { ["n"] = "older" } }, new UserData { Notes = { ["n"] = "newest" } }),
+        })
+        {
+            Assert.True(Json.Write(path + Json.BackupSuffix, older));
+            Assert.True(Json.Write(path, newer));
+        }
+        using (new FileStream(Paths.Settings, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (new FileStream(Paths.Data, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            _store.Load();
+            Assert.False(_store.IsFirstRun);
+            Assert.Equal("older", _store.Settings.ActiveThemeId);
+            Assert.Equal("older", _store.Data.Notes["n"]);
+            Assert.True(_store.TryFlush());                       // nothing to repair, so nothing is written
+            _store.Save();
+            _store.SaveData();
+            Assert.False(_store.TryFlush());                      // can't be kept yet, so it isn't replaced
+        }
+        Assert.Equal("newest", Json.Read<AppSettings>(Paths.Settings)!.ActiveThemeId);
+        Assert.Equal("newest", Json.Read<UserData>(Paths.Data)!.Notes["n"]);
+        Assert.Empty(Directory.GetFiles(_root, "*.corrupt"));
+
+        Assert.True(_store.TryFlush());
+        Assert.Equal("newest", Json.Read<AppSettings>(Assert.Single(Directory.GetFiles(_root, "settings.json.newer-*")))!.ActiveThemeId);
+        Assert.Equal("newest", Json.Read<UserData>(Assert.Single(Directory.GetFiles(_root, "data.json.newer-*")))!.Notes["n"]);
+        Assert.Equal("older", Json.Read<AppSettings>(Paths.Settings)!.ActiveThemeId);
+    });
+
+    [Fact]
+    public void A_locked_file_without_an_older_copy_is_not_a_first_run()
+    {
+        Assert.True(Json.Write(Paths.Settings, new AppSettings()));
+        using var held = new FileStream(Paths.Settings, FileMode.Open, FileAccess.Read, FileShare.None);
+        _store.Load();
+        Assert.False(_store.IsFirstRun);
+    }
 }

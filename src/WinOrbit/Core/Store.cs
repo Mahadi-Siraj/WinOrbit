@@ -110,18 +110,20 @@ public sealed class Store
     private DispatcherTimer? _timer;
     private bool _dirtySettings, _dirtyData;
     private bool _recoveredSettings, _recoveredData;
+    private bool _unreadSettings, _unreadData;
     private readonly Dictionary<string, Theme> _pendingThemes = new();
 
     public void Load()
     {
         Paths.Ensure();
-        var s = Json.Read<AppSettings>(Paths.Settings, out _recoveredSettings);
-        IsFirstRun = s is null;
+        var s = Json.Read<AppSettings>(Paths.Settings, out _recoveredSettings, out _unreadSettings);
+        IsFirstRun = s is null && !_unreadSettings;
         Settings = s ?? new AppSettings();
         // Simple settings for a new install; people upgrading keep every page they already use.
         Settings.General.ShowAdvanced ??= !IsFirstRun;
-        Data = Json.Read<UserData>(Paths.Data, out _recoveredData) ?? new UserData();
+        Data = Json.Read<UserData>(Paths.Data, out _recoveredData, out _unreadData) ?? new UserData();
         // Repair recovered files on the next flush, retaining the good .bak through that first write.
+        // A file that only couldn't be opened isn't repaired: it is probably fine, and newer than its .bak.
         _dirtySettings = _recoveredSettings;
         _dirtyData = _recoveredData;
     }
@@ -150,11 +152,15 @@ public sealed class Store
             foreach (var (id, theme) in _pendingThemes.ToArray())
                 if (Json.Write(ThemePath(id), theme)) _pendingThemes.Remove(id);
 
+        // Keep a file that couldn't be opened at start before the first save replaces it.
+        if (_dirtySettings && _unreadSettings) _unreadSettings = !Json.KeepUnread(Paths.Settings);
+        if (_dirtyData && _unreadData) _unreadData = !Json.KeepUnread(Paths.Data);
+
         // Never persist a pointer to a newly forked theme before its file exists.
-        if (_dirtySettings && !_pendingThemes.ContainsKey(Settings.ActiveThemeId)
+        if (_dirtySettings && !_unreadSettings && !_pendingThemes.ContainsKey(Settings.ActiveThemeId)
             && Json.Write(Paths.Settings, Settings, keepPrevious: !_recoveredSettings))
             _dirtySettings = _recoveredSettings = false;
-        if (_dirtyData && Json.Write(Paths.Data, Data, keepPrevious: !_recoveredData))
+        if (_dirtyData && !_unreadData && Json.Write(Paths.Data, Data, keepPrevious: !_recoveredData))
             _dirtyData = _recoveredData = false;
         return _pendingThemes.Count == 0 && !_dirtySettings && !_dirtyData;
     }

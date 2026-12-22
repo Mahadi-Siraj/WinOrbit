@@ -32,14 +32,25 @@ public static class Json
 
     public static T? Read<T>(string path) where T : class => Read<T>(path, out _);
 
-    internal static T? Read<T>(string path, out bool recovered) where T : class
+    internal static T? Read<T>(string path, out bool recovered) where T : class => Read<T>(path, out recovered, out _);
+
+    /// <param name="recovered">The file is damaged and its previous save was used: repair the file.</param>
+    /// <param name="unread">The file couldn't be opened (another program holds it). It may well be fine and newer than what
+    /// is returned here, so call <see cref="KeepUnread"/> before writing over it.</param>
+    internal static T? Read<T>(string path, out bool recovered, out bool unread) where T : class
     {
-        recovered = false;
+        recovered = unread = false;
         if (!File.Exists(path)) return null;
         try
         {
-            return JsonSerializer.Deserialize<T>(File.ReadAllText(path), ReadOptions)
+            return JsonSerializer.Deserialize<T>(ReadText(path), ReadOptions)
                 ?? throw new JsonException("Expected a saved object.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warn($"Could not open {Path.GetFileName(path)}: {ex.GetType().Name}");
+            unread = true;
+            return FromBackup<T>(path);
         }
         catch (Exception ex)
         {
@@ -51,6 +62,27 @@ public static class Json
             recovered = previous is not null;
             return previous;
         }
+    }
+
+    /// <summary>Virus scanners, sync and backup tools can hold a file for a moment, so try again for about a fifth of a second.</summary>
+    private static string ReadText(string path)
+    {
+        for (var wait = 30; ; wait *= 2)
+        {
+            try { return File.ReadAllText(path); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && wait <= 120) { Thread.Sleep(wait); }
+        }
+    }
+
+    /// <summary>Copies a file that couldn't be read earlier to <c>.newer-date</c> before it is replaced. False: it still can't be read, so don't replace it.</summary>
+    internal static bool KeepUnread(string path)
+    {
+        try
+        {
+            if (File.Exists(path)) File.Copy(path, $"{path}.newer-{DateTime.Now:yyyyMMdd-HHmmss-fff}");
+            return true;
+        }
+        catch (Exception ex) { Log.WarnOnce("Keeping " + Path.GetFileName(path), ex); return false; }
     }
 
     /// <summary>The previous save (<c>.bak</c>, kept by <see cref="Write"/> with keepPrevious), when the file itself is unreadable.</summary>

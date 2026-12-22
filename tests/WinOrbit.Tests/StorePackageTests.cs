@@ -49,6 +49,7 @@ public class StorePackageTests
     [InlineData("startup.jitprofile", false)]
     [InlineData("settings.json.tmp", false)]
     [InlineData("data.json.corrupt", false)]
+    [InlineData("data.json.newer-20261101-101010-123", false)]
     public void Logs_temporary_files_and_the_start_up_profile_stay_behind(string file, bool copied) =>
         Assert.Equal(copied, AppPackage.Imports(file));
 
