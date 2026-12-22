@@ -151,7 +151,7 @@ public sealed class LauncherWindow : Window
         try
         {
             await warming.WaitAsync(session);
-            if (!session.IsCancellationRequested && IsVisible && !_navigated && _armed is null && !LocalQuery(_box.Text))
+            if (!session.IsCancellationRequested && IsVisible && !_navigated && _armed is null && (!LocalQuery(_box.Text) || ClipSearch.Term(_box.Text) is not null))
                 Refresh();
         }
         catch (OperationCanceledException) when (session.IsCancellationRequested) { return; }

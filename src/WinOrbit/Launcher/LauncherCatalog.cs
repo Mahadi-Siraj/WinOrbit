@@ -24,7 +24,13 @@ internal sealed class LauncherCatalog(string name, TimeSpan lifetime, Func<IRead
             var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var thread = new Thread(() =>
             {
-                try { _items = load(); }
+                var found = false;
+                try
+                {
+                    var items = load();
+                    _items = items;
+                    found = items.Count > 0;
+                }
                 catch (Exception ex)
                 {
                     // Shell exceptions can contain personal paths. Keep the previous working snapshot.
@@ -32,7 +38,8 @@ internal sealed class LauncherCatalog(string name, TimeSpan lifetime, Func<IRead
                 }
                 finally
                 {
-                    lock (_gate) _finishedAt = Environment.TickCount64;
+                    // A failed or empty scan is tried again on the next open.
+                    if (found) lock (_gate) _finishedAt = Environment.TickCount64;
                     done.SetResult();
                 }
             }) { IsBackground = true, Name = "WinOrbit " + name };

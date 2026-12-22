@@ -7,6 +7,7 @@ namespace WinOrbit.Launcher;
 /// "clip" or "clip invoice" in the launcher: the clipboard history (opt-in, memory-only), newest first, filtered by
 /// the words after "clip". Enter puts the item back on the clipboard. Results only appear after the "clip" prefix,
 /// so copied text never shows up in ordinary searches, and nothing about the item is written to the usage counts.
+/// Apps and settings with a matching name ("Clip Studio Paint") are listed too, see <see cref="Combine"/>.
 /// </summary>
 public static class ClipSearch
 {
@@ -29,6 +30,21 @@ public static class ClipSearch
     {
         var words = term.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         return items.Where(i => words.All(w => Searchable(i).Contains(w, StringComparison.CurrentCultureIgnoreCase))).Take(max).ToList();
+    }
+
+    /// <summary>
+    /// Clipboard rows and matching apps and settings in one list. An app whose name fits all the words typed goes first
+    /// ("clip studio"). "clip" on its own is the clipboard command, so there only an app of exactly that name, or one
+    /// you open often, goes first. Settings and actions follow the clipboard rows; "off" and "nothing found" come last.
+    /// </summary>
+    internal static List<LauncherItem> Combine(string term, IReadOnlyList<LauncherItem> clips, IReadOnlyList<LauncherItem> matches, int max)
+    {
+        double top = term.Length == 0 ? 900 : 640;
+        var rows = clips.Take(matches.Count == 0 ? max : max - Math.Min(matches.Count, 3)).ToList();
+        for (var i = 0; i < rows.Count; i++) if (rows[i].Score > 0) rows[i].Score = top - i;
+        foreach (var m in matches) if (m.Kind != ItemKind.App) m.Score = Math.Min(m.Score, top - 10);
+        return matches.OrderByDescending(m => m.Score).ThenBy(m => m.Title.Length).Take(max - rows.Count)
+            .Concat(rows).OrderByDescending(r => r.Score).ToList();
     }
 
     private static string Searchable(ClipItem i) => i.Kind switch
@@ -61,7 +77,7 @@ public static class ClipSearch
         if (Term(query) is not { } term) yield break;
         if (!Hub.Settings.Island.ClipboardHistory)
         {
-            yield return new LauncherItem { Kind = ItemKind.Clip, Key = "clip-off", Title = "Clipboard history is off", Subtitle = "Turn it on in Dynamic Island › Clipboard history (kept in memory only)", Glyph = Design.Glyph.Copy, Score = 10_000,
+            yield return new LauncherItem { Kind = ItemKind.Clip, Key = "clip-off", Title = "Clipboard history is off", Subtitle = "Turn it on in Dynamic Island › Clipboard history (kept in memory only)", Glyph = Design.Glyph.Copy,
                 Run = () => App.Current.ShowMain("island") };
             yield break;
         }
@@ -69,7 +85,7 @@ public static class ClipSearch
         var found = Find(Hub.Clipboard.Items, term);
         if (found.Count == 0)
         {
-            yield return new LauncherItem { Kind = ItemKind.Clip, Key = "clip-none", Title = term.Length == 0 ? "Nothing copied yet" : $"Nothing copied matches “{term}”", Subtitle = "Clipboard history", Glyph = Design.Glyph.Copy, Score = 10_000 };
+            yield return new LauncherItem { Kind = ItemKind.Clip, Key = "clip-none", Title = term.Length == 0 ? "Nothing copied yet" : $"Nothing copied matches “{term}”", Subtitle = "Clipboard history", Glyph = Design.Glyph.Copy };
             yield break;
         }
         var rank = 0;

@@ -33,6 +33,47 @@ public class LauncherClipTests
         Assert.Empty(ClipSearch.Find(items, "nothing like this"));
     }
 
+    private static List<LauncherItem> Ask(string query, int copies, int opened = 0, int max = 8)
+    {
+        LauncherItem[] all =
+        [
+            new() { Kind = ItemKind.App, Key = "app:csp", Title = "Clip Studio Paint" }, new() { Kind = ItemKind.App, Key = "app:champ", Title = "Clipchamp" },
+            new() { Kind = ItemKind.App, Key = "app:edge", Title = "Microsoft Edge" }, new() { Kind = ItemKind.Setting, Key = "ms:clipboard", Title = "Clipboard", Keywords = "win+v history settings" },
+            new() { Kind = ItemKind.Action, Key = "act:record", Title = "Record the screen", Keywords = "record screen video film clip mp4" }
+        ];
+        List<LauncherItem> clips = copies == 0 ? [new() { Kind = ItemKind.Clip, Key = "clip-none", Title = "Nothing copied" }]
+            : Enumerable.Range(0, copies).Select(i => new LauncherItem { Kind = ItemKind.Clip, Key = "clip", Title = "Copy " + i, Score = 10_000 - i }).ToList();
+        var now = DateTime.UtcNow;
+        var matches = LauncherIndex.Matches(query, all, new Dictionary<string, int> { ["app:csp"] = opened }, new Dictionary<string, DateTime> { ["app:csp"] = now }, now);
+        return ClipSearch.Combine(ClipSearch.Term(query)!, clips, matches, max);
+    }
+
+    [Fact]
+    public void An_app_whose_name_was_typed_comes_before_copied_text()
+    {
+        var found = Ask("clip studio", 6);
+        Assert.Equal("Clip Studio Paint", found[0].Title);
+        Assert.Equal(["Copy 0", "Copy 1", "Copy 2", "Copy 3", "Copy 4", "Copy 5"], found.Skip(1).Select(i => i.Title));
+        Assert.Equal(["Clip Studio Paint", "Nothing copied"], Ask("clip studio", 0).Select(i => i.Title));
+        Assert.All(Ask("clip invoice", 2), i => Assert.Equal(ItemKind.Clip, i.Kind));
+    }
+
+    [Theory]
+    [InlineData("clip", "Clipchamp")]
+    [InlineData("clipboard", "Clipboard")]
+    public void The_bare_command_lists_copies_first_and_still_shows_apps_and_settings(string query, string also)
+    {
+        var found = Ask(query, 6);
+        Assert.Equal("Copy 0", found[0].Title);
+        Assert.Contains(found, i => i.Title == also);
+        Assert.InRange(found.Count, 7, 8);
+        Assert.DoesNotContain(found, i => i.Kind == ItemKind.Web);
+    }
+
+    [Fact]
+    public void An_app_you_open_often_wins_even_for_the_bare_command() =>
+        Assert.Equal("Clip Studio Paint", Ask("clip", 6, opened: 8)[0].Title);
+
     [Fact]
     public void Results_show_one_tidy_line()
     {

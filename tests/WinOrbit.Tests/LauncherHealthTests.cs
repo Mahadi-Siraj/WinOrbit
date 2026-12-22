@@ -45,6 +45,26 @@ public sealed class LauncherHealthTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Only_a_scan_that_found_something_starts_the_lifetime(bool throws)
+    {
+        var attempt = 0;
+        var catalog = new LauncherCatalog("test", TimeSpan.FromMinutes(5), () => ++attempt switch
+        {
+            1 when throws => throw new InvalidOperationException(),
+            1 => [],
+            _ => [new LauncherItem { Title = "Found" }]
+        });
+        await catalog.Refresh();
+        Assert.Empty(catalog.Items);
+        await catalog.Refresh();
+        Assert.Equal("Found", Assert.Single(catalog.Items).Title);
+        await catalog.Refresh();
+        Assert.Equal(2, attempt);
+    }
+
+    [Theory]
     [InlineData("Wo", "Win Orbit", "", 560)]
     [InlineData("vsc", "Visual Studio Code", "", 560)]
     [InlineData("vscode", "Visual Studio Code", "", 220)]

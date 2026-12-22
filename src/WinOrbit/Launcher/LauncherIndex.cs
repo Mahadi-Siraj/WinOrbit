@@ -40,7 +40,7 @@ public static class LauncherIndex
     {
         var list = new List<LauncherItem>();
         var shellType = Type.GetTypeFromProgID("Shell.Application");
-        if (shellType is null) return list;
+        if (shellType is null) throw new InvalidOperationException("Windows Shell unavailable.");
         dynamic shell = Activator.CreateInstance(shellType)!;
         dynamic folder = shell.NameSpace("shell:AppsFolder");
         foreach (dynamic item in folder.Items())
@@ -56,6 +56,8 @@ public static class LauncherIndex
                 Run = () => Process.Start(new ProcessStartInfo("explorer.exe", "shell:AppsFolder\\" + appId) { UseShellExecute = true })
             });
         }
+        // Every PC has apps: an empty list means Windows wasn't ready, so keep the last good one and try again.
+        if (list.Count == 0) throw new InvalidOperationException("No apps listed.");
         return list.GroupBy(i => i.Title, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
     }
 
@@ -187,9 +189,11 @@ public static class LauncherIndex
             return ShelfSearch.Items(enabled ? Hub.Shelf.FilePaths.ToList() : [], term, enabled, max);
         }
         if (TaskCommand.Matches(q)) return TaskCommand.Items(q, Hub.Settings, Hub.Store.Data, max);
-        if (ClipSearch.Term(q) is not null) return ClipSearch.Items(q).Take(max).ToList();
-        var results = new List<LauncherItem>();
         var candidates = Apps.Items.Concat(snapshot).Concat(Recent.Items);
+        // Clipboard text next to the apps and settings of that name ("clip studio"), but never a web search.
+        if (ClipSearch.Term(q) is { } clip)
+            return ClipSearch.Combine(clip, ClipSearch.Items(q).ToList(), Matches(q, candidates, Hub.Store.Data.LaunchCounts, Hub.Store.Data.LaunchedAt, DateTime.UtcNow), max);
+        var results = new List<LauncherItem>();
         if (q.Length == 0)
         {
             // Empty box: the things you use most.
@@ -214,19 +218,7 @@ public static class LauncherIndex
         if (ReminderCommand.Item(q) is { } reminder) results.Add(reminder);
         if (WorldTime.Item(q) is { } worldTime) results.Add(worldTime);
 
-        var counts = Hub.Store.Data.LaunchCounts;
-        var lastOpened = Hub.Store.Data.LaunchedAt;
-        var utcNow = DateTime.UtcNow;
-        foreach (var item in candidates)
-        {
-            var s = Match(q, item.Title, item.Keywords);
-            if (s <= 0) continue;
-            if (item.Kind == ItemKind.Recent && s < 400) continue;      // recent files need a real name match
-            s += item.Kind switch { ItemKind.App => 60, ItemKind.Action => 30, ItemKind.WinOrbit => 20, ItemKind.Setting => 10, ItemKind.Recent => -40, _ => 0 };
-            if (counts.TryGetValue(item.Key, out var n)) s += UsageBonus(n, lastOpened.TryGetValue(item.Key, out var at) ? at : null, utcNow);
-            item.Score = s;
-            results.Add(item);
-        }
+        results.AddRange(Matches(q, candidates, Hub.Store.Data.LaunchCounts, Hub.Store.Data.LaunchedAt, DateTime.UtcNow));
         results = results.OrderByDescending(r => r.Score).ThenBy(r => r.Title.Length).Take(max).ToList();
         var engine = Hub.Settings.General.SearchEngine;
         var url = engine switch
@@ -237,6 +229,24 @@ public static class LauncherIndex
         } + Uri.EscapeDataString(q);
         var engineName = engine switch { "google" => "Google", "bing" => "Bing", _ => "DuckDuckGo" };
         if (results.Count < max) results.Add(new LauncherItem { Kind = ItemKind.Web, Key = "web", Title = $"Search {engineName} for “{q}”", Subtitle = "Opens in your browser", Glyph = Design.Glyph.Globe, Run = () => Island.IslandWindow.OpenUri(url) });
+        return results;
+    }
+
+    /// <summary>The apps, settings, actions and recent files that fit the query, each with its score.</summary>
+    internal static List<LauncherItem> Matches(string q, IEnumerable<LauncherItem> candidates, IReadOnlyDictionary<string, int> counts,
+        IReadOnlyDictionary<string, DateTime> lastOpened, DateTime utcNow)
+    {
+        var results = new List<LauncherItem>();
+        foreach (var item in candidates)
+        {
+            var s = Match(q, item.Title, item.Keywords);
+            if (s <= 0) continue;
+            if (item.Kind == ItemKind.Recent && s < 400) continue;      // recent files need a real name match
+            s += item.Kind switch { ItemKind.App => 60, ItemKind.Action => 30, ItemKind.WinOrbit => 20, ItemKind.Setting => 10, ItemKind.Recent => -40, _ => 0 };
+            if (counts.TryGetValue(item.Key, out var n)) s += UsageBonus(n, lastOpened.TryGetValue(item.Key, out var at) ? at : null, utcNow);
+            item.Score = s;
+            results.Add(item);
+        }
         return results;
     }
 
