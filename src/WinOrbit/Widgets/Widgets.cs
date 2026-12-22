@@ -1528,8 +1528,18 @@ internal sealed class WeatherWidget : WidgetView
         return row;
     }
 
-    protected override async void OnStart() { _timer.Start(); await Refresh(false); }
-    protected override void OnStop() => _timer.Stop();
+    private void OnWeatherChanged() => _ = Refresh(false);
+    protected override void OnStart()
+    {
+        Hub.Weather.Invalidated += OnWeatherChanged;
+        _timer.Start();
+        OnWeatherChanged();
+    }
+    protected override void OnStop()
+    {
+        Hub.Weather.Invalidated -= OnWeatherChanged;
+        _timer.Stop();
+    }
     public override void BuildMenu(ItemCollection items)
     {
         items.Add(Choice("Style", "variant", ("Card", ""), ("Line", "line")));

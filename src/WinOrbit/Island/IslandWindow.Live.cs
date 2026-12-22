@@ -63,6 +63,7 @@ public partial class IslandWindow
         InitActivities();
         InitSplit();
         Hub.Island.Rain.RainSoon += OnRainSoon;
+        Hub.Weather.Invalidated += RefreshWeather;
         Hub.Island.Language.Changed += OnLanguage;
         Pill.AllowDrop = true;
         Pill.DragEnter += OnDragEnter;
@@ -100,6 +101,7 @@ public partial class IslandWindow
         Hub.Devices.ModeChanged -= OnMode;
         CleanupFiles();
         Hub.Island.Rain.RainSoon -= OnRainSoon;
+        Hub.Weather.Invalidated -= RefreshWeather;
         Hub.Island.Language.Changed -= OnLanguage;
     }
 

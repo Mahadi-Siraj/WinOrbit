@@ -36,6 +36,11 @@ public partial class IslandWindow
             onClick: S.Modules.Contains("weather") ? () => { Expand(false); ShowTab("weather"); } : null);
     }
 
+    private void RefreshWeather()
+    {
+        if (_expanded && _tab == "weather") ShowWeather();
+    }
+
     private async void ShowWeather(bool force = false)
     {
         if (!Hub.Weather.Enabled)
