@@ -144,7 +144,7 @@ public sealed class DeviceEvents : IDisposable
             // Switching the Wi-Fi radio off also drops the connection. Give the radio's own event a moment and
             // let "Wi-Fi off" speak for both, instead of two pop-ups back to back.
             await Task.Delay(450);
-            if (_wifiRadio is { } r && r.State != RadioState.On) return;
+            if (!_netKnown || _net.Kind == NetKind.WiFi || _wifiRadio is { } r && r.State != RadioState.On) return;
         }
         if (Bounce($"net|{kind}|{name}|{connected}", 10)) return;
         lock (_recent) _recent.Remove($"net|{kind}|{name}|{!connected}");   // a quick flip the other way still shows
@@ -426,6 +426,8 @@ public sealed class DeviceEvents : IDisposable
                 // Bluetooth switched off drops every device at once; "Bluetooth off" says it all.
                 await Task.Delay(450);
                 if (_btRadio is { } r && r.State != RadioState.On) return;
+                lock (_btDevices)
+                    if (_btDevices.TryGetValue(id, out var current) && current.Item2) return;
             }
             BluetoothChanged?.Invoke(name, kind, connected);
         });

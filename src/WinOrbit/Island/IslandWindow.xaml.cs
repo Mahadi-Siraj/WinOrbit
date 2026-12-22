@@ -563,6 +563,7 @@ public partial class IslandWindow : Window
         CDate.Text = now.ToString("ddd d MMM", CultureInfo.CurrentCulture);
         if (_expanded && _tab == "calendar") UpdateCalendar();
         if (!_expanded) FitCompact();
+        Hub.Island.Feedback.CheckTasks(now);
         CheckReminders(now);
     }
 
@@ -653,6 +654,13 @@ public partial class IslandWindow : Window
         if (color is { } c) CPeekGlyph.Foreground = new SolidColorBrush(c);
         else CPeekGlyph.SetResourceReference(TextBlock.ForegroundProperty, "T.Accent");
         ShowPeek(text, seconds, fresh);
+    }
+
+    internal bool TryGreet(string message, bool preview)
+    {
+        if (_expanded || !IsVisible || !preview && (_card || _peekTimer.IsEnabled || CHud.IsVisible)) return false;
+        Peek(Glyph.Home, message, 4);
+        return true;
     }
 
     private void ShowPeek(string text, double seconds, bool fresh)

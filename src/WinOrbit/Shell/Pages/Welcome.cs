@@ -283,6 +283,7 @@ public sealed class WelcomeFlow : Border
             !_simple, "Show all settings", () => { _simple = false; Render(); }).At(0, 2));
         root.Children.Add(choices.With(g => g.Margin = new Thickness(0, 0, 0, 12)));
         var s = Hub.Settings;
+        root.Children.Add(FeedbackSection.Switch());
         root.Children.Add(Kit.ToggleRow("Clipboard history", "Recent copies in the island. Memory only; private copies are skipped.", s.Island.ClipboardHistory,
             v => { s.Island.ClipboardHistory = v; Hub.Store.Save(); Hub.Clipboard.Apply(); }, false, Glyph.Copy));
         root.Children.Add(Kit.ToggleRow("Synced lyrics", "Uses the internet (LRCLIB) to fetch lyrics for the song that's playing. Turns on the network switch.", s.Privacy.LyricsEnabled && s.Privacy.NetworkAllowed,

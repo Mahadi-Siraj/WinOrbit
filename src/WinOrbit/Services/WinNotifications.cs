@@ -263,7 +263,7 @@ public sealed class WinNotifications : IDisposable
     }
 
     /// <summary>Windows' own "don't disturb" states: Do not disturb, a fullscreen game, a presentation, busy.</summary>
-    private static bool Quiet()
+    internal static bool Quiet()
     {
         try { return Native.SHQueryUserNotificationState(out var state) == 0 && IsQuiet(state); }
         catch { return false; }

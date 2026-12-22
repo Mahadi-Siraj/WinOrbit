@@ -161,6 +161,7 @@ public partial class IslandWindow
             if (due is null || _reminded.Contains(ev.Id + due)) continue;
             _reminded.Add(ev.Id + due);
             if (due == "now") _reminded.Add(ev.Id + "soon");
+            if (due == "now") Hub.Island.Feedback.Reminder();
             ShowEventCard(ev, now);
             return;   // one at a time; the next waits for the next minute
         }

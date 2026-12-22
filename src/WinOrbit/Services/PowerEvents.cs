@@ -37,6 +37,8 @@ public sealed class PowerEvents : IDisposable
     /// <summary>Plugged in (true) or unplugged (false).</summary>
     public event Action<bool>? PowerSourceChanged;
     public event Action<int>? BatteryChanged;
+    internal event Action<int, int>? BatteryTransition;
+    internal event Action? Resumed;
     public event Action<int>? BrightnessChanged;
 
     private HwndSource? _window;
@@ -58,6 +60,7 @@ public sealed class PowerEvents : IDisposable
                 if (h != IntPtr.Zero) _registrations.Add(h);
             }
             Microsoft.Win32.SystemEvents.SessionSwitch += OnSessionSwitch;
+            Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerMode;
             // Our window above is message-only, and those never get Windows' "time changed" broadcast; SystemEvents does.
             Microsoft.Win32.SystemEvents.TimeChanged += OnTimeChanged;
         }
@@ -91,9 +94,13 @@ public sealed class PowerEvents : IDisposable
         }
         else if (setting == BatteryPercent)
         {
-            var changed = Battery is not null && Battery != value;
-            Battery = value;
-            if (changed && !quiet) BatteryChanged?.Invoke(value);
+            var previous = Battery;
+            Battery = value is >= 0 and <= 100 ? value : null;
+            if (previous is int before && Battery is int after && before != after && !quiet)
+            {
+                BatteryChanged?.Invoke(after);
+                BatteryTransition?.Invoke(before, after);
+            }
         }
         else if (setting == EnergySaverStatus)
         {
@@ -119,6 +126,12 @@ public sealed class PowerEvents : IDisposable
     /// <summary>The battery thresholds worth a warning, crossed on the way down.</summary>
     internal static int? LowBatteryWarning(int previous, int now) =>
         previous > 10 && now <= 10 ? 10 : previous > 20 && now <= 20 ? 20 : null;
+
+    private void OnPowerMode(object sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == Microsoft.Win32.PowerModes.Resume)
+            System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => Resumed?.Invoke());
+    }
 
     private void OnSessionSwitch(object? sender, Microsoft.Win32.SessionSwitchEventArgs e)
     {
@@ -154,6 +167,7 @@ public sealed class PowerEvents : IDisposable
     public void Dispose()
     {
         Microsoft.Win32.SystemEvents.SessionSwitch -= OnSessionSwitch;
+        Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerMode;
         Microsoft.Win32.SystemEvents.TimeChanged -= OnTimeChanged;
         foreach (var h in _registrations) UnregisterPowerSettingNotification(h);
         _registrations.Clear();

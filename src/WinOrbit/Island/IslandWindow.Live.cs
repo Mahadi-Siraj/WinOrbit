@@ -453,6 +453,7 @@ public partial class IslandWindow
 
     // ------------------------------------------------------------------ album colours in the glass
     private Palette? _artPalette;
+    internal Color? AlbumAccent => _artPalette?.Accent;
     private string _washKey = "";
     private bool _washOnA;
 

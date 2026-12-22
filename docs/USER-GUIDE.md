@@ -63,7 +63,7 @@ The first time WinOrbit opens, Home walks you through three short steps.
 
 1. **Make this desktop yours** lets you compare Orbit, Poster, Terminal and your original layout on a live preview of your wallpaper. Pick **Try the island** for a silent Golden Hour song card when the island is visible. **Apply and continue** puts the selected layout on your desktop. To return to the starting layout during setup, go Back, pick **Keep it simple** and apply it.
 2. **Find your light** lets you compare Liquid glass and Classic glass, change the surface and choose Auto, Dark or Light. These changes take effect immediately. Live glass stays off unless you enable it.
-3. **Make it work for you** offers Simple or All settings. Clipboard history, synced lyrics and update checks are optional.
+3. **Make it work for you** offers Simple or All settings. Screen glow, clipboard history, synced lyrics and update checks are optional.
 
 **Skip setup** keeps changes already applied and discards a layout you were only previewing.
 
@@ -72,6 +72,28 @@ The first time WinOrbit opens, Home walks you through three short steps.
 New installs start with **simple settings**: each page shows the settings most people change, and a note at the bottom says how many more are hidden there, with **Show advanced settings**. The Liquid Glass Editor (studio), Wallpaper & Gradients, Windows Tweaks and Rainmeter pages appear in the sidebar only with advanced settings on. Switch any time in **Settings › Settings mode**. Search always finds every setting: a hidden one is shown when you pick it. If you used WinOrbit before 2.0, you keep all settings.
 
 ## Dynamic Island
+
+### Screen glow and island greetings
+
+Open **Dynamic Island → Screen glow**. Try a colour before switching it on. These previews draw light on the display with your visible island. They leave your hardware, music and alarms alone. Enabling the switch plays one charging preview. The switch is also available in the last step of first-run setup.
+
+Set **Intensity** from 10% to 100%. **Choose events and checklist time** controls each group. Glow is off by default. Music and the daily checklist each need their own switch too. An event source you turned off stays off.
+
+| Moment | What you see |
+|---|---|
+| Plug in, reach 100% | Aqua and mint on power connection, green at full charge. Unplugging at 100% stays quiet. |
+| Unplug below full, drop through 20% or 10% on battery | Warm light on disconnect, a deeper coral for low battery. |
+| Wi-Fi or Bluetooth | Blue when connected, a warm sweep in the opposite direction on disconnect or radio off. |
+| Change the playing track | A short sweep drawn from the cover when available, otherwise violet. Skipping quickly gives at most one music glow every eight seconds. |
+| A live activity or coding session finishes | Green on completion, amber for attention. A live activity with the error icon finishing or asking for attention, or a failed AI chat request, gives a rose glow. Stopping chat yourself stays quiet. |
+| Reminder or timer | Amber when a reminder comes due or a countdown ends. The earlier calendar heads-up stays quiet. Completing a focus block or break gives green. |
+| Daily checklist | At the chosen local hour, a single amber check-in shows the count of unfinished items in visible Tasks widgets. The default hour is 18:00. A completed or hidden list is quiet. |
+
+The centre of the screen stays clear. Light passes clicks through, takes no focus and makes no sound. Reduced Motion uses stationary light. Full screen, Windows quiet states, high contrast, a locked or sleeping display, and WinOrbit capture suppress the effects. A burst of events shares a short cooldown. Important warnings can replace a lower-priority glow. Missed glows and checklist times are never replayed as a backlog.
+
+In **Dynamic Island → Island greetings**, enable startup and wake separately. Each has a **Try it** button and a message of up to 48 characters. Blank startup text follows the local time of day. Blank wake text gives “Welcome back”. Keep the island visible and collapsed for greetings. A busy card takes precedence. Enable **Settings → Start with Windows** for the startup greeting when you sign in after boot or restart. A normal launch of WinOrbit also qualifies. A Windows resume after sleep or hibernation waits for unlock for up to ten minutes. Unlocking by itself does not trigger a greeting.
+
+### Using the island
 
 * **Click** the capsule to expand; **Esc** or clicking elsewhere collapses it. It also collapses a few seconds after the pointer leaves (configurable; pin it open with the pin button).
 * **Scroll** on the capsule to change volume. **Swipe sideways** on it (two fingers on a touchpad, or tilt the mouse wheel) to skip to the next or previous track (Dynamic Island › Live activities › Swipe to skip tracks). Both work even when Windows' "Scroll inactive windows when I hover over them" is off. **Drag** it to move it; **right-click** for quick options.
