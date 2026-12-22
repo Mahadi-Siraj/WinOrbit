@@ -641,7 +641,7 @@ public sealed class WidgetsPage : PageBase
             Kit.Buttons(
                 Kit.Btn("Save my desktop as a set…", () =>
                 {
-                    if (Hub.Settings.Widgets.Count(w => w.Visible) == 0) { Dialogs.Message("Nothing to save", "Put a few widgets on your desktop first; a set is made from the ones that are showing."); return; }
+                    if (!Hub.Settings.Widgets.Any(w => w.Visible)) { Dialogs.Message("Nothing to save", "Put a few widgets on your desktop first; a set is made from the ones that are showing."); return; }
                     if (Dialogs.Prompt("Save as a set", "Name", "My desktop") is { Length: > 0 } name) DesktopSets.SaveCurrentAs(name.Trim());
                 }, Glyph.Save),
                 Kit.Btn("Import a set…", ImportSet, Glyph.Import))));

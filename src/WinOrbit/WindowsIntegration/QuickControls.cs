@@ -120,7 +120,8 @@ public static class QuickControls
             var backup = Path.Combine(Paths.Backups, "nightlight-state.bin");
             if (!File.Exists(backup)) File.WriteAllBytes(backup, d);
             using var k = Registry.CurrentUser.OpenSubKey(NightKey, true);
-            k?.SetValue("Data", next, RegistryValueKind.Binary);
+            if (k is null) return false;
+            k.SetValue("Data", next, RegistryValueKind.Binary);
             Log.Info($"Night light → {(on ? "on" : "off")}");
             return true;
         }
@@ -133,11 +134,19 @@ public static class QuickControls
     /// <summary>While on, Windows won't sleep or turn the screen off. Lasts until switched off or WinOrbit quits. Call on the UI thread.</summary>
     public static bool KeepAwake { get; private set; }
 
-    public static void SetKeepAwake(bool on)
+    internal static bool RequestAwake(bool on, Func<uint, uint> request) =>
+        request(on ? EsContinuous | EsSystemRequired | EsDisplayRequired : EsContinuous) != 0;
+
+    public static bool SetKeepAwake(bool on)
     {
-        SetThreadExecutionState(on ? EsContinuous | EsSystemRequired | EsDisplayRequired : EsContinuous);
+        if (!RequestAwake(on, SetThreadExecutionState))
+        {
+            Log.Warn("Windows rejected the Keep awake request");
+            return false;
+        }
         KeepAwake = on;
         Log.Info($"Keep awake → {(on ? "on" : "off")}");
+        return true;
     }
 
     // ----------------------------------------------------------------- Power mode (Windows' power-mode slider)

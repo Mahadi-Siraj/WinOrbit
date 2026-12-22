@@ -26,7 +26,7 @@ public sealed class QuickTile : Grid, IQuickToggle
     private bool _compact;
     private Point _revealAt;
     private long _revealUntil;
-    private Grid _content = null!;
+    private readonly Grid _content;
     private readonly Border _fill, _sheen, _bead;
     private readonly Ellipse _beadFill;
     private readonly TextBlock _icon, _label, _status, _chevron;

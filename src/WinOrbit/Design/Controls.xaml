@@ -337,7 +337,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
                     <StackPanel Orientation="Horizontal" Background="Transparent">
-                        <Grid x:Name="boxGlass" Width="20" Height="20" VerticalAlignment="Center" d:Touch.Check="True">
+                        <Grid Width="20" Height="20" VerticalAlignment="Center" d:Touch.Check="True">
                             <Border x:Name="box" CornerRadius="6" Background="{DynamicResource T.Input}" BorderBrush="{DynamicResource T.StrokeStrong}" BorderThickness="1"/>
                             <Border x:Name="gloss" CornerRadius="6" Background="{DynamicResource T.Sheen}" Margin="1" IsHitTestVisible="False"/>
                             <TextBlock x:Name="tick" Text="&#xE73E;" FontFamily="{StaticResource F.Icons}" FontSize="12" Foreground="{DynamicResource T.OnAccent}"
