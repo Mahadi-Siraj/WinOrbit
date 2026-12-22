@@ -30,26 +30,11 @@ public sealed class LauncherItem
 /// </summary>
 public static class LauncherIndex
 {
-    private static List<LauncherItem> _apps = new();
-    private static DateTime _appsAt;
-    private static Task? _loading;
+    private static readonly LauncherCatalog Apps = new("app index", TimeSpan.FromMinutes(5), LoadApps);
+    private static readonly LauncherCatalog Recent = new("recent files", TimeSpan.FromSeconds(15), RecentFiles);
 
-    /// <summary>Refresh the app list in the background (at most every 5 minutes).</summary>
-    public static Task WarmUp()
-    {
-        if (_loading is { IsCompleted: false }) return _loading;
-        if (DateTime.Now - _appsAt < TimeSpan.FromMinutes(5) && _apps.Count > 0) return Task.CompletedTask;
-        var tcs = new TaskCompletionSource();
-        var t = new Thread(() =>
-        {
-            try { _apps = LoadApps(); _appsAt = DateTime.Now; }
-            catch (Exception ex) { Log.Warn("Launcher app index: " + ex.Message); }
-            tcs.TrySetResult();
-        }) { IsBackground = true, Name = "WinOrbit app index" };
-        t.SetApartmentState(ApartmentState.STA);   // the Shell object model is apartment-threaded
-        t.Start();
-        return _loading = tcs.Task;
-    }
+    internal static Task RefreshApps() => Apps.Refresh();
+    internal static Task RefreshRecent() => Recent.Refresh();
 
     private static List<LauncherItem> LoadApps()
     {
@@ -151,30 +136,46 @@ public static class LauncherIndex
         yield return Act("sleep", "Sleep", "Press Enter again to put the PC to sleep", "sleep suspend standby", Design.Glyph.Moon, () => Interop.Native.SetSuspendState(false, false, false), true);
     }
 
-    private static IEnumerable<LauncherItem> RecentFiles()
+    private static List<LauncherItem> RecentFiles()
     {
         var dir = Environment.GetFolderPath(Environment.SpecialFolder.Recent);
-        List<FileInfo> files;
-        try { files = new DirectoryInfo(dir).EnumerateFiles("*.lnk").OrderByDescending(f => f.LastWriteTimeUtc).Take(60).ToList(); }
-        catch { yield break; }
-        dynamic? wsh = null;
-        try { if (Type.GetTypeFromProgID("WScript.Shell") is { } t) wsh = Activator.CreateInstance(t); } catch { }
-        foreach (var f in files)
+        var files = new DirectoryInfo(dir).EnumerateFiles("*.lnk").OrderByDescending(f => f.LastWriteTimeUtc).Take(60);
+        var items = new List<LauncherItem>();
+        if (Type.GetTypeFromProgID("WScript.Shell") is not { } type) return items;
+        dynamic shell = Activator.CreateInstance(type)!;
+        try
         {
-            var name = Path.GetFileNameWithoutExtension(f.Name);
-            var path = f.FullName;
-            // Windows also records app-internal pseudo documents here; keep only shortcuts to real files and folders.
-            string target = "";
-            try { if (wsh is not null) target = (string)wsh.CreateShortcut(path).TargetPath; } catch { }
-            if (target.Length == 0 || !(File.Exists(target) || Directory.Exists(target))) continue;
-            yield return new LauncherItem { Kind = ItemKind.Recent, Key = "recent:" + name, Title = name, Subtitle = "Recent · " + f.LastWriteTime.ToString("d MMM"), Glyph = Design.Glyph.Page,
-                Run = () => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }) };
+            foreach (var file in files)
+            {
+                dynamic? shortcut = null;
+                try
+                {
+                    var path = file.FullName;
+                    shortcut = shell.CreateShortcut(path);
+                    string target = shortcut.TargetPath;
+                    if (!File.Exists(target) && !Directory.Exists(target)) continue;
+                    var name = Path.GetFileNameWithoutExtension(file.Name);
+                    items.Add(new LauncherItem
+                    {
+                        Kind = ItemKind.Recent, Key = "recent:" + name, Title = name,
+                        Subtitle = "Recent · " + file.LastWriteTime.ToString("d MMM"), Glyph = Design.Glyph.Page,
+                        Run = () => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })
+                    });
+                }
+                catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or IOException or UnauthorizedAccessException)
+                {
+                    // One stale shortcut must not discard the remaining recent files.
+                    continue;
+                }
+                finally { LauncherCatalog.Release((object?)shortcut); }
+            }
         }
+        finally { LauncherCatalog.Release((object)shell); }
+        return items;
     }
 
-    // ------------------------------------------------------------------ search
-    /// <summary>Settings, actions and recent files as of now; taken once each time the launcher opens.</summary>
-    public static List<LauncherItem> Snapshot() => Fixed().Concat(RecentFiles()).ToList();
+    /// <summary>UI-owned actions for this session. Shell results arrive independently.</summary>
+    public static List<LauncherItem> Snapshot() => Fixed().ToList();
 
     public static List<LauncherItem> Search(string query, IReadOnlyList<LauncherItem> snapshot, int max = 8)
     {
@@ -188,11 +189,12 @@ public static class LauncherIndex
         if (TaskCommand.Matches(q)) return TaskCommand.Items(q, Hub.Settings, Hub.Store.Data, max);
         if (ClipSearch.Term(q) is not null) return ClipSearch.Items(q).Take(max).ToList();
         var results = new List<LauncherItem>();
+        var candidates = Apps.Items.Concat(snapshot).Concat(Recent.Items);
         if (q.Length == 0)
         {
             // Empty box: the things you use most.
             var data = Hub.Store.Data;
-            var all = _apps.Concat(snapshot).ToList();
+            var all = candidates.ToList();
             var now = DateTime.UtcNow;
             results.AddRange(data.LaunchCounts
                 .OrderByDescending(u => UsageBonus(u.Value, data.LaunchedAt.TryGetValue(u.Key, out var at) ? at : null, now))
@@ -215,7 +217,7 @@ public static class LauncherIndex
         var counts = Hub.Store.Data.LaunchCounts;
         var lastOpened = Hub.Store.Data.LaunchedAt;
         var utcNow = DateTime.UtcNow;
-        foreach (var item in _apps.Concat(snapshot))
+        foreach (var item in candidates)
         {
             var s = Match(q, item.Title, item.Keywords);
             if (s <= 0) continue;
@@ -244,24 +246,36 @@ public static class LauncherIndex
     /// </summary>
     internal static double Match(string query, string title, string keywords = "")
     {
-        var q = query.ToLowerInvariant();
-        var t = title.ToLowerInvariant();
-        if (t == q) return 1000;
-        if (t.StartsWith(q)) return 800 - Math.Min(t.Length - q.Length, 100);
-        var words = t.Split(new[] { ' ', '-', '_', '.', '&', ':', '(' }, StringSplitOptions.RemoveEmptyEntries);
-        if (words.Any(w => w.StartsWith(q))) return 650 - Math.Min(t.Length, 100) / 2;
-        var initials = new string(words.Where(w => w.Length > 0).Select(w => w[0]).ToArray());
-        if (q.Length >= 2 && initials.StartsWith(q)) return 560;
-        if (t.Contains(q)) return 420;
-        if (keywords.Length > 0)
+        const StringComparison comparison = StringComparison.OrdinalIgnoreCase;
+        if (title.Equals(query, comparison)) return 1000;
+        if (title.StartsWith(query, comparison)) return 800 - Math.Min(title.Length - query.Length, 100);
+
+        // Score in a single pass over spans. Never allocate a lowercase title, word array or initials per app.
+        var text = title.AsSpan();
+        var initials = query.Length >= 2 ? 0 : -1;
+        foreach (var range in text.SplitAny(" -_.&:("))
         {
-            var kw = keywords.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (kw.Any(k => k == q)) return 380;
-            if (q.Length >= 3 && kw.Any(k => k.StartsWith(q))) return 320;
+            var word = text[range];
+            if (word.IsEmpty) continue;
+            if (word.StartsWith(query, comparison)) return 650 - Math.Min(text.Length, 100) / 2;
+            if (initials >= 0 && initials < query.Length)
+                initials = SameLetter(word[0], query[initials]) ? initials + 1 : -1;
         }
-        if (q.Length >= 3 && WordJump(q, t)) return 220;   // e.g. "vscode" → Visual Studio Code
-        return 0;
+        if (initials == query.Length) return 560;
+        if (title.Contains(query, comparison)) return 420;
+        bool prefix = false;
+        var tags = keywords.AsSpan();
+        foreach (var range in tags.Split(' '))
+        {
+            var tag = tags[range];
+            if (tag.Equals(query, comparison)) return 380;
+            if (query.Length >= 3 && tag.StartsWith(query, comparison)) prefix = true;
+        }
+        if (prefix) return 320;
+        return query.Length >= 3 && WordJump(query, title) ? 220 : 0;
     }
+
+    private static bool SameLetter(char a, char b) => a == b || char.ToUpperInvariant(a) == char.ToUpperInvariant(b);
 
     /// <summary>
     /// Fuzzy match that only jumps to the start of a word: each letter continues the current run or starts a
@@ -273,9 +287,9 @@ public static class LauncherIndex
         var p = -1;
         foreach (var c in q)
         {
-            if (p >= 0 && p < t.Length && t[p] == c) { p++; continue; }
+            if (p >= 0 && p < t.Length && SameLetter(t[p], c)) { p++; continue; }
             var next = -1;
-            for (var i = Math.Max(p, 0); i < t.Length; i++) if (t[i] == c && IsStart(i)) { next = i; break; }
+            for (var i = Math.Max(p, 0); i < t.Length; i++) if (IsStart(i) && SameLetter(t[i], c)) { next = i; break; }
             if (next < 0) return false;
             p = next + 1;
         }
