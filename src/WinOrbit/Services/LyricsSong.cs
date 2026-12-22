@@ -6,7 +6,7 @@ namespace WinOrbit.Services;
 /// Decides when lyrics are looked up, so that one song means one lookup however its player reports it. Players publish a
 /// new song in pieces (the old length first, the album late), and a live stream's length grows every second. A song is
 /// its title and artist: the first lookup waits a moment for the rest to settle, and only a clearly different length
-/// that then stays put (a live version after the studio one) is looked up again. Pure; <see cref="LyricsService"/> keeps the clock.
+/// that then stays put (a live version after the studio one), or one first reported late, is looked up again. Pure; <see cref="LyricsService"/> keeps the clock.
 /// </summary>
 /// <param name="Heard">What the player said last.</param>
 /// <param name="Began">When this song was first heard of.</param>
@@ -38,7 +38,9 @@ internal sealed record LyricsSong(Recording Heard, TimeSpan Began, TimeSpan Move
         heard = heard with { Seconds = heard.Seconds > 0 ? heard.Seconds : last, Album = heard.Album.Length > 0 ? heard.Album : song.Heard.Album };
         var next = heard.Seconds;
         var rises = next > last && last > 0 ? song.Rises + 1 : next < last ? 0 : song.Rises;
-        if (song.Length <= 0 || Math.Abs(next - song.Length) <= Small)
+        // Words found without a length may be another version's, so a length that turns up later is worth a second look.
+        var late = song.Length <= 0 && song.Lookups > 0 && next > 0;
+        if (!late && (song.Length <= 0 || Math.Abs(next - song.Length) <= Small))
             return song with { Heard = heard, Length = next, Other = null, Rises = rises };
         // Before the first lookup a jump is the player correcting the last song's length.
         if (song.Lookups == 0) return song with { Heard = heard, Length = next, Moved = now, Rises = 0 };
@@ -51,7 +53,7 @@ internal sealed record LyricsSong(Recording Heard, TimeSpan Began, TimeSpan Move
     internal TimeSpan? Due =>
         Lookups == 0 ? (Moved + Settle < Began + Longest ? Moved + Settle : Began + Longest)
         : Other is null || Rises >= 2 || Lookups >= MostLookups ? null
-        : Moved + SettleOther;
+        : Moved + (Length > 0 ? SettleOther : Settle);
 
     internal LyricsSong LookedUp() => this with { Lookups = Lookups + 1, Length = Heard.Seconds, Other = null };
 }

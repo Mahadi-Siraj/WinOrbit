@@ -196,7 +196,8 @@ public partial class App : Application
         Hub.Widgets.Apply();
         Hub.LiveGlass?.Apply();
         RegisterHotkeys();
-        if (page is null) Hub.Island.Feedback.Startup();
+        if (Hub.Store.OpenedOlderCopy) Hub.Island.Peek(Design.Glyph.Warning, "A file was busy, so WinOrbit opened older settings or notes", 12);
+        else if (page is null) Hub.Island.Feedback.Startup();
         Hub.Shell.AddTray("WinOrbit");
         Hub.Shell.TrayLeftClick += () => ShowMain(null);
         Hub.Shell.TrayRightClick += ShowTrayMenu;

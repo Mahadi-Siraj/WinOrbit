@@ -106,6 +106,8 @@ public sealed class Store
     public AppSettings Settings { get; private set; } = new();
     public UserData Data { get; private set; } = new();
     public bool IsFirstRun { get; private set; }
+    /// <summary>Another program held the settings or data file at start, so this run began from an older copy (or defaults).</summary>
+    public bool OpenedOlderCopy { get; private set; }
 
     private DispatcherTimer? _timer;
     private bool _dirtySettings, _dirtyData;
@@ -122,6 +124,7 @@ public sealed class Store
         // Simple settings for a new install; people upgrading keep every page they already use.
         Settings.General.ShowAdvanced ??= !IsFirstRun;
         Data = Json.Read<UserData>(Paths.Data, out _recoveredData, out _unreadData) ?? new UserData();
+        OpenedOlderCopy = _unreadSettings || _unreadData;
         // Repair recovered files on the next flush, retaining the good .bak through that first write.
         // A file that only couldn't be opened isn't repaired: it is probably fine, and newer than its .bak.
         _dirtySettings = _recoveredSettings;

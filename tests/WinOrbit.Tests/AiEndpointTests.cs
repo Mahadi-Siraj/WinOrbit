@@ -70,6 +70,17 @@ public class AiEndpointTests
             (true, "Another"), (false, "There was\n\n[An error cut this answer off here.]"), (true, "Next")], history);
     }
 
+    [Fact]
+    public void A_question_the_service_refused_is_not_sent_again()
+    {
+        // Too long, or against its rules: sending it along again would make every later message fail too.
+        var history = AiChat.History([
+            new() { FromUser = true, Text = "Far too long" }, new() { FromUser = false, Failed = true, Note = "Too long." },
+            new() { FromUser = true, Text = "Short" }, new() { FromUser = false }
+        ], userRuns: true);
+        Assert.Equal([(true, "Short")], history);
+    }
+
     [Theory]
     [InlineData("anthropic", true)]
     [InlineData("openai", true)]

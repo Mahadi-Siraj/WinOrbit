@@ -156,10 +156,11 @@ public sealed class SaveReliabilityTests : IDisposable
         Assert.True(Json.Write(Paths.Settings + Json.BackupSuffix, new AppSettings { ActiveThemeId = "older" }));
         Assert.True(Json.Write(Paths.Settings, new AppSettings { ActiveThemeId = "newest" }));
         var held = new FileStream(Paths.Settings, FileMode.Open, FileAccess.Read, FileShare.None);
-        var release = new Thread(() => { Thread.Sleep(50); held.Dispose(); });
+        var release = new Thread(() => { Thread.Sleep(400); held.Dispose(); });
         release.Start();
         _store.Load();
         release.Join();
+        Assert.False(_store.OpenedOlderCopy);
         Assert.Equal("newest", _store.Settings.ActiveThemeId);
         Assert.False(File.Exists(Paths.Settings + ".corrupt"));
     }
@@ -184,6 +185,7 @@ public sealed class SaveReliabilityTests : IDisposable
             Assert.False(_store.IsFirstRun);
             Assert.Equal("older", _store.Settings.ActiveThemeId);
             Assert.Equal("older", _store.Data.Notes["n"]);
+            Assert.True(_store.OpenedOlderCopy);                  // so the island can say so
             Assert.True(_store.TryFlush());                       // nothing to repair, so nothing is written
             _store.Save();
             _store.SaveData();

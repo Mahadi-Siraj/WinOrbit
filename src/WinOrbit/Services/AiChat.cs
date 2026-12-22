@@ -145,8 +145,9 @@ public sealed class AiChat
 
     /// <summary>
     /// What the model is told of the conversation so far. Turns are added and evicted in pairs. An answer that was
-    /// stopped or broke off stays in, marked, so "go on" works. A question that got no text at all stays only where
-    /// two user messages in a row are fine (<see cref="TakesUserRuns"/>); an empty or declined answer drops both.
+    /// stopped or broke off stays in, marked, so "go on" works. A question stopped before any text stays only where two
+    /// user messages in a row are fine (<see cref="TakesUserRuns"/>). An empty, declined or refused one drops both: a
+    /// question the service refuses (too long, say) would make every later request fail too.
     /// </summary>
     internal static List<(bool, string)> History(IReadOnlyList<AiTurn> turns, bool userRuns)
     {
@@ -155,7 +156,7 @@ public sealed class AiChat
         {
             var reply = turns[i + 1];
             bool pending = i + 2 == turns.Count, silent = string.IsNullOrWhiteSpace(reply.Text);
-            if (!pending && silent && !(reply.Failed && userRuns)) continue;
+            if (!pending && silent && !(reply.Stopped && userRuns)) continue;
             result.Add((true, turns[i].Text));
             if (pending || silent) continue;
             result.Add((false, !reply.Failed ? reply.Text : reply.Text.TrimEnd()

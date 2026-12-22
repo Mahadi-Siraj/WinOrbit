@@ -64,13 +64,13 @@ public static class Json
         }
     }
 
-    /// <summary>Virus scanners, sync and backup tools can hold a file for a moment, so try again for about a fifth of a second.</summary>
+    /// <summary>Virus scanners, sync and backup tools can hold a file for a moment, so try again for about a second (a refused permission rarely clears, so less).</summary>
     private static string ReadText(string path)
     {
         for (var wait = 30; ; wait *= 2)
         {
             try { return File.ReadAllText(path); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && wait <= 120) { Thread.Sleep(wait); }
+            catch (Exception ex) when (ex is IOException && wait <= 480 || ex is UnauthorizedAccessException && wait <= 120) { Thread.Sleep(wait); }
         }
     }
 

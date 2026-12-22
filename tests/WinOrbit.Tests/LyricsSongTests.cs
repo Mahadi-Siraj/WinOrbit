@@ -73,6 +73,19 @@ public class LyricsSongTests
     }
 
     [Fact]
+    public void A_length_that_arrives_after_the_first_lookup_is_looked_up_once_more()
+    {
+        var looked = Play(60, (0, Song(0)), (2, Song(300)), (3, Song(300)), (9, Song(301)));
+        Assert.Equal([0L, 300L], looked.Select(l => l.Heard.Seconds));
+        Assert.InRange(looked[1].At, 2.8, 2.9);
+        // In time for the first lookup, or never: one is enough.
+        Assert.Equal(300, Assert.Single(Play(60, (0, Song(0)), (0.5, Song(300)))).Heard.Seconds);
+        Assert.Single(Play(60, (0, Song(0)), (5, Song(0))));
+        // A stream that starts counting late still costs at most two.
+        Assert.InRange(Play(300, Enumerable.Range(0, 300).Select(i => ((double)i, Song(i < 3 ? 0 : i))).ToArray()).Count, 1, 2);
+    }
+
+    [Fact]
     public void Lengths_that_keep_switching_are_looked_up_a_limited_number_of_times()
     {
         var reports = Enumerable.Range(0, 100).Select(i => (i * 20.0, Song(i % 2 == 0 ? 180 : 300))).ToArray();
