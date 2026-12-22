@@ -1,5 +1,7 @@
 # WinOrbit screen glow and island greetings
 
+See the [spring glow update](SPRING-GLOW-HANDOFF.md) for the current animation, controls and test results. The following report covers the earlier prototype.
+
 ## Outcome
 
 The [First Light branch](https://github.com/Mahadi-Siraj/WinOrbit/tree/feat/first-light) now has native Windows screen-edge feedback, editable launch and wake greetings, and a [standalone interactive study](edge-glow/index.html). The glow is a brief sweep of light along the display perimeter. The centre stays clear. There is no added sound or continuous music visualizer. Existing notifications, cards and timer sounds keep their own behaviour.
