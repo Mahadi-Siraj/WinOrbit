@@ -27,9 +27,8 @@ internal static class FeedbackRules
     // Daily check-in, not a deadline inferred from the contents of a task.
     internal static int OpenTasks(AppSettings settings, UserData data)
     {
-        if (!settings.Layout.WidgetsVisible) return 0;
-        return settings.Widgets.Where(w => w.Visible && w.Kind == "tasks").Select(w => w.Id).Distinct()
-            .Sum(id => data.Tasks.TryGetValue(id, out var list) ? list.Count(t => !t.Done && !string.IsNullOrWhiteSpace(t.Text)) : 0);
+        return TaskLists.Visible(settings)
+            .Sum(w => data.Tasks.TryGetValue(w.Id, out var list) ? list.Count(TaskLists.Open) : 0);
     }
 
     internal static bool CheckDue(FeedbackSettings s, DateTime now, DateTime? checkedOn) =>

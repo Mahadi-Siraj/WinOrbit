@@ -121,7 +121,7 @@ public sealed class LauncherWindow : Window
     {
         if (!IsVisible) return;
         Hide();
-        if (ClipSearch.Term(_box.Text) is not null) _box.Clear();
+        if (ClipSearch.Term(_box.Text) is not null || TaskCommand.Matches(_box.Text.TrimStart())) _box.Clear();
         _armed = null;
     }
 
@@ -222,7 +222,7 @@ public sealed class LauncherWindow : Window
         }
         catch (Exception ex)
         {
-            if (item.Kind == ItemKind.Clip) { Log.Warn("Clipboard action failed"); return; }
+            if (item.Kind is ItemKind.Clip or ItemKind.Checklist) { Log.Warn("Local launcher action failed"); return; }
             Log.Warn($"Launcher could not open {item.Title}: {ex.Message}");
             Dialogs.Message("Couldn't open that", ex.Message);
         }
