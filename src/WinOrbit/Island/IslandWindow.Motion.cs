@@ -174,8 +174,7 @@ public partial class IslandWindow
         if (!_expanded) return;
         CloseTabEdit();
         _expanded = false;
-        _pinned = false;
-        PinButton.SetResourceReference(ForegroundProperty, "T.Text");
+        SetPinned(false);
         _collapseTimer.Stop();
         _mediaTick.Stop();
         UpdateMonitorSubscription();

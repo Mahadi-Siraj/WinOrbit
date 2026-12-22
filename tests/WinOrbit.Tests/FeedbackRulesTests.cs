@@ -85,11 +85,37 @@ public class FeedbackRulesTests
         f.Glow = true;
         Assert.True(FeedbackRules.CheckDue(f, now, null));
         Assert.False(FeedbackRules.CheckDue(f, now, now.Date));
-        Assert.False(FeedbackRules.CheckDue(f, now.AddMinutes(1), null));
+        Assert.False(FeedbackRules.CheckDue(f, now.AddMinutes(-1), null));
+        Assert.True(FeedbackRules.CheckDue(f, now.AddMinutes(1), null));   // busy, locked or asleep at 18:00: still due
+        Assert.True(FeedbackRules.CheckDue(f, now.Date.AddHours(23.9), null));
+        Assert.False(FeedbackRules.CheckDue(f, now.Date.AddHours(23.9), now.Date));   // once a day
+        Assert.False(FeedbackRules.CheckDue(f, now.Date.AddDays(1), null));   // yesterday's check is not replayed
         Assert.True(FeedbackRules.CheckDue(f, now.AddDays(1), now.Date));
         Assert.Equal(1, FeedbackRules.OpenTasks(s, data));
         s.Layout.WidgetsVisible = false;
         Assert.Equal(0, FeedbackRules.OpenTasks(s, data));
+    }
+}
+
+public class DailyCheckTests
+{
+    [Fact]
+    public void A_check_is_finished_only_when_it_was_shown_or_nothing_is_open()
+    {
+        var said = new List<string>();
+        Assert.False(FeedbackRules.Check(2, text => { said.Add(text); return false; }));   // the island was busy: try again
+        Assert.True(FeedbackRules.Check(1, text => { said.Add(text); return true; }));
+        Assert.Equal(["2 tasks still open", "1 task still open"], said);
+        Assert.True(FeedbackRules.Check(0, _ => throw new InvalidOperationException("nothing to say")));
+    }
+
+    [Fact]
+    public void The_last_check_survives_a_restart_and_older_data_has_none()
+    {
+        var day = new DateTime(2026, 3, 31);
+        var data = System.Text.Json.JsonSerializer.Deserialize<UserData>(System.Text.Json.JsonSerializer.Serialize(new UserData { CheckedOn = day }))!;
+        Assert.Equal(day, data.CheckedOn);
+        Assert.Null(System.Text.Json.JsonSerializer.Deserialize<UserData>("{}")!.CheckedOn);
     }
 }
 

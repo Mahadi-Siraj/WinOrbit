@@ -532,9 +532,14 @@ public partial class IslandWindow
     // ----- header buttons -----
     private void OnPin(object s, RoutedEventArgs e)
     {
-        _pinned = !_pinned;
-        PinButton.SetResourceReference(ForegroundProperty, _pinned ? "T.Accent" : "T.Text");
+        SetPinned(!_pinned);
         if (_pinned) _collapseTimer.Stop();
+    }
+
+    private void SetPinned(bool on)
+    {
+        _pinned = on;
+        PinButton.SetResourceReference(ForegroundProperty, on ? "T.Accent" : "T.Text");
     }
 
     private void OnSettings(object s, RoutedEventArgs e) { Collapse(); App.Current.ShowMain("island"); }

@@ -31,8 +31,16 @@ internal static class FeedbackRules
             .Sum(w => data.Tasks.TryGetValue(w.Id, out var list) ? list.Count(TaskLists.Open) : 0);
     }
 
+    /// <summary>Due from the chosen hour until midnight, so a check the PC slept through still comes, once, that day.</summary>
     internal static bool CheckDue(FeedbackSettings s, DateTime now, DateTime? checkedOn) =>
-        s.Glow && s.Checklist && now.Hour == Math.Clamp(s.CheckHour, 0, 23) && now.Minute == 0 && checkedOn != now.Date;
+        s.Glow && s.Checklist && now.Hour >= Math.Clamp(s.CheckHour, 0, 23) && checkedOn != now.Date;
+
+    /// <summary>
+    /// Runs the check and says whether the day's check is finished: when the note was really shown, or when nothing was
+    /// open (a task added later that evening must not set it off).
+    /// </summary>
+    internal static bool Check(int open, Func<string, bool> show) =>
+        open == 0 || show(open == 1 ? "1 task still open" : $"{open} tasks still open");
 
     internal static string Greeting(bool wake, string? message, int hour)
     {

@@ -129,6 +129,30 @@ public class EdgeLightTests
     }
 
     [Fact]
+    public void A_scale_change_puts_a_strip_back_on_its_edge()
+    {
+        WpfTest.Run(() =>
+        {
+            int x = Monitors.All().Min(m => m.Bounds.Left) - 400;   // off every screen, and never shown
+            var window = EdgeLight.Strip(new Int32Rect(x, 20, 200, 40), 1, new Border());
+            var hwnd = new WindowInteropHelper(window).EnsureHandle();
+            Native.RECT Now() { Native.GetWindowRect(hwnd, out var r); return r; }
+            try
+            {
+                Assert.Equal((x, 20, 200, 40), (Now().Left, Now().Top, Now().Width, Now().Height));
+                // What Windows does to a window that lands on a display with another scale.
+                Native.SetWindowPos(hwnd, IntPtr.Zero, x + 30, 50, 300, 60, Native.SWP_NOACTIVATE | Native.SWP_NOZORDER);
+                Assert.Equal(300, Now().Width);
+                typeof(Window).GetMethod("OnDpiChanged", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                    .Invoke(window, [new DpiScale(1, 1), new DpiScale(1.5, 1.5)]);
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
+                Assert.Equal((x, 20, 200, 40), (Now().Left, Now().Top, Now().Width, Now().Height));
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
     public void Playing_again_replaces_all_four_windows_and_expiry_releases_them()
     {
         WpfTest.Run(() =>

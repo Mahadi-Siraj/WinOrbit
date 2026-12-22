@@ -30,6 +30,7 @@ public partial class IslandWindow
     private void OnDragEnter(object sender, DragEventArgs e)
     {
         if (_dragOut || !HasShelfData(e) || !S.Modules.Contains("shelf")) { e.Effects = DragDropEffects.None; e.Handled = true; return; }
+        _dragVisit.Enter(_tab, _pinned);
         if (!_expanded) Expand(false);
         if (_tab != "shelf") ShowTab("shelf");
         _pinned = true;   // stay open while the user aims for the shelf
@@ -38,18 +39,30 @@ public partial class IslandWindow
         e.Handled = true;
     }
 
+    private readonly DragVisit _dragVisit = new();
+
     private void OnDragOver(object sender, DragEventArgs e)
     {
+        _dragVisit.Over();
         e.Effects = _dragOut || !HasShelfData(e) ? DragDropEffects.None : DropEffect(e);
         e.Handled = true;
     }
 
     private void OnDragLeave(object sender, DragEventArgs e)
     {
-        // Leaving the glass without dropping: let the island close again on its usual timer.
-        if (Pill.IsMouseOver) return;
+        // Windows also reports a leave when the drag crosses from one part of the island to the next; an enter follows
+        // at once then. So look a moment later (this also catches Esc, which leaves the pointer over the island).
+        if (_dragVisit.Leave()) Dispatcher.BeginInvoke(EndDragVisit);
+    }
+
+    /// <summary>Gone without dropping: back to the tab and pin from before, and the usual closing time.</summary>
+    private void EndDragVisit()
+    {
+        if (_closing || _dragVisit.Left() is not { } before) return;
         ShelfZone.SetResourceReference(Border.BorderBrushProperty, "T.Stroke");
-        _pinned = false;
+        SetPinned(_expanded && before.Pinned);
+        if (!_expanded) _tab = before.Tab;
+        else if (_tab == "shelf" && before.Tab != "shelf") ShowTab(before.Tab);
         ArmCollapse(true);
     }
 
@@ -62,7 +75,7 @@ public partial class IslandWindow
         e.Handled = true;
         if (_dragOut) return;
         ShelfZone.SetResourceReference(Border.BorderBrushProperty, "T.Stroke");
-        _pinned = false;
+        SetPinned(_expanded && _dragVisit.Take() is { Pinned: true });   // the shelf stays in view; the pin is the user's
         var added = 0;
         if (e.Data.GetData(DataFormats.FileDrop) is string[] files) added = Hub.Shelf.AddPaths(files);
         else if (e.Data.GetData(DataFormats.UnicodeText) is string text && Hub.Shelf.AddText(text)) added = 1;
@@ -257,8 +270,9 @@ public partial class IslandWindow
             mi.Click += (_, _) => ConvertShelf(item, to);
             menu.Items.Add(mi);
         }
+        var wasPinned = _pinned;
         _pinned = true;
-        menu.Closed += (_, _) => { _pinned = false; ArmCollapse(); };
+        menu.Closed += (_, _) => { _pinned = _expanded && wasPinned; ArmCollapse(); };
         menu.IsOpen = true;
     }
 
@@ -333,12 +347,13 @@ public partial class IslandWindow
             var p = e.GetPosition(source);
             if (Math.Abs(p.X - down.Value.X) + Math.Abs(p.Y - down.Value.Y) < 6) return;
             down = null;
+            var wasPinned = _pinned;
             _pinned = true;
             _dragOut = true;   // the island ignores its own drag passing back over it
             // Copy or link only: allowing Move would let Explorer move the user's original file away (same-drive default).
             try { if (DragDrop.DoDragDrop(source, data(), DragDropEffects.Copy | DragDropEffects.Link) != DragDropEffects.None) used?.Invoke(); }
             catch (Exception ex) { Log.Warn("Shelf drag: " + ex.Message); }
-            finally { _dragOut = false; _pinned = false; ArmCollapse(); }
+            finally { _dragOut = false; _pinned = _expanded && wasPinned; ArmCollapse(); }
         };
     }
 
@@ -363,4 +378,19 @@ public partial class IslandWindow
         var line = text.Split('\n', 2)[0].Trim();
         return line.Length > 60 ? line[..60] + "…" : line;
     }
+}
+
+/// <summary>The tab and pin the island had before something was dragged over it. The first enter of a drag counts; the
+/// leave and enter between two parts of the island don't end it.</summary>
+internal sealed class DragVisit
+{
+    private (string Tab, bool Pinned)? _before;
+    private bool _leaving;
+
+    internal void Enter(string tab, bool pinned) { _leaving = false; _before ??= (tab, pinned); }
+    internal void Over() => _leaving = false;
+    internal bool Leave() => _leaving = _before is not null;
+    /// <summary>What to go back to when the drag really left; null when it came back or nothing was remembered.</summary>
+    internal (string Tab, bool Pinned)? Left() => _leaving ? Take() : null;
+    internal (string Tab, bool Pinned)? Take() { var before = _before; _before = null; _leaving = false; return before; }
 }

@@ -89,9 +89,18 @@ internal sealed class EdgeLight
             var handle = new WindowInteropHelper(window).Handle;
             Native.AddExStyle(handle, Native.WS_EX_TRANSPARENT | Native.WS_EX_LAYERED | Native.WS_EX_NOACTIVATE | Native.WS_EX_TOOLWINDOW);
             Native.SetWindowDisplayAffinity(handle, Native.WDA_EXCLUDEFROMCAPTURE);
-            Native.SetWindowPos(handle, Native.HWND_TOPMOST, box.X, box.Y, box.Width, box.Height, Native.SWP_NOACTIVATE);
+            Place();
         };
+        // On a display with another scale Windows resizes the new window, so put it back on the edge afterwards.
+        window.DpiChanged += (_, _) => window.Dispatcher.BeginInvoke(Place);
         return window;
+
+        void Place()
+        {
+            var handle = new WindowInteropHelper(window).Handle;
+            if (handle != IntPtr.Zero)
+                Native.SetWindowPos(handle, Native.HWND_TOPMOST, box.X, box.Y, box.Width, box.Height, Native.SWP_NOACTIVATE);
+        }
     }
 
     // Hue families describe the event. Music follows the cover when the island has already sampled it.

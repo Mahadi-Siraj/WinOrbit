@@ -11,12 +11,24 @@ namespace WinOrbit.Island;
 public partial class IslandWindow
 {
     // ------------------------------------------------------------------ pointer: click, drag, wheel
+    internal enum PressTarget { Nothing, Card, Island }
+    private int _pressedCard;
+
+    /// <summary>
+    /// What a press acts on once it turns into a drag or a click. It belongs to the card that was showing when it began
+    /// (0: none), so it never reaches a card that replaced it. Only a plain capsule can still be dragged under a new card.
+    /// </summary>
+    internal static PressTarget PressOn(int pressed, int showing, bool drag, bool cardActs) =>
+        pressed == showing ? (showing != 0 && cardActs ? PressTarget.Card : PressTarget.Island)
+        : drag && pressed == 0 ? PressTarget.Island : PressTarget.Nothing;
+
     private void OnPillDown(object sender, MouseButtonEventArgs e)
     {
         if (_expanded) return;
         StopSettling();   // caught while springing back from a pull: carry on from where it is
         _pressed = true;
         _dragging = false;
+        _pressedCard = CardShowing;
         Native.GetCursorPos(out var p);
         _pressPoint = new Point(p.X, p.Y);
         (_pressOffsetX, _pressOffsetY) = Offset();
@@ -39,13 +51,18 @@ public partial class IslandWindow
         Native.GetCursorPos(out var p);
         double dx = p.X - _pressPoint.X, dy = p.Y - _pressPoint.Y;
         if (!_dragging && Math.Abs(dx) + Math.Abs(dy) < 7) return;
-        if (!_dragging && _card && _cardFile is { } file && File.Exists(file))
+        if (!_dragging)
         {
-            // Dragging a file card carries the file, not the island.
-            _pressed = false;
-            Pill.ReleaseMouseCapture();
-            DragCardFile(file);
-            return;
+            var file = _cardFile is { } f && File.Exists(f) ? f : null;
+            var target = PressOn(_pressedCard, CardShowing, true, file is not null);
+            if (target != PressTarget.Island)
+            {
+                // Dragging a file card carries the file, not the island.
+                _pressed = false;
+                Pill.ReleaseMouseCapture();
+                if (target == PressTarget.Card) DragCardFile(file!);
+                return;
+            }
         }
         _dragging = true;
         var mon = Monitors.Find(Device);
@@ -167,8 +184,13 @@ public partial class IslandWindow
             if (Edge != _edgeAtPress) Hub.Island.Apply();   // islands on other displays follow to the new edge
             else if (Offset().X == 0 && _pressOffsetX != 0) Peek(Glyph.Check, "Centred", 1.0);
         }
-        else if (_card && _cardClick is { } click) { EndCard(); click(); }
-        else Expand(false);
+        else
+        {
+            var click = _cardClick;
+            var target = PressOn(_pressedCard, CardShowing, false, click is not null);
+            if (target == PressTarget.Card) { EndCard(); click!(); }
+            else if (target == PressTarget.Island) Expand(false);
+        }
     }
 
     private void OnWheel(object sender, MouseWheelEventArgs e) { if (OnUpDownScroll(e.Delta)) e.Handled = true; }

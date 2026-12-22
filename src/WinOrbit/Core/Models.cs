@@ -543,6 +543,8 @@ public sealed class UserData
     public List<CalendarEvent> Events { get; set; } = new();
     /// <summary>What's parked on the island's file shelf: paths to your files (never copies) and dropped text. Stays on this PC.</summary>
     public List<Services.ShelfItem> Shelf { get; set; } = new();
+    /// <summary>The day the daily checklist last ran, so a restart doesn't repeat it. Stays on this PC.</summary>
+    public DateTime? CheckedOn { get; set; }
 
     [JsonIgnore] public const string IslandNoteKey = "island";
 }

@@ -22,6 +22,9 @@ public partial class IslandWindow
     private const double CardHeight = 64;
     private static readonly Color SwitchOff = Color.FromArgb(0x60, 0x78, 0x78, 0x80);
     private bool _card;
+    private int _cardId;
+    /// <summary>Which card is on show (a new one replaces the last in place); 0 when there is none.</summary>
+    private int CardShowing => _card ? _cardId : 0;
     private DispatcherTimer? _cardTimer, _switchDelay;
 
     /// <summary>
@@ -44,6 +47,7 @@ public partial class IslandWindow
         EndSatellite(true);   // a card takes over the whole island
         var fresh = !_card;
         _card = true;
+        _cardId++;
         UpdateEqualizerDrive();
         _cardIsMedia = false;
         SetCardActions(onClick, file, actions);
@@ -168,11 +172,16 @@ public partial class IslandWindow
     /// <summary>Drag the card's file out into another app (a chat, an email, a folder).</summary>
     private void DragCardFile(string file)
     {
+        var card = CardShowing;
         _cardTimer?.Stop();
         _dragOut = true;
         try { DragDrop.DoDragDrop(Pill, new DataObject(DataFormats.FileDrop, new[] { file }), DragDropEffects.Copy | DragDropEffects.Link); }
         catch (Exception ex) { Log.Warn("Card drag: " + ex.Message); }
-        finally { _dragOut = false; EndCard(); }
+        finally
+        {
+            _dragOut = false;
+            if (CardShowing == card) EndCard();   // another card may have arrived during the drag; it keeps its own time
+        }
     }
 
     /// <summary>Artwork fills the tile edge to edge; the icon and key cap step aside.</summary>

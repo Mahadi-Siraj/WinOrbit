@@ -19,7 +19,6 @@ internal sealed class IslandFeedback
     private readonly GreetingQueue _greetings = new();
     private EdgeLight? _light;
     private bool _listening, _closed;
-    private DateTime? _checkedOn;
     private long _quietUntil = Environment.TickCount64 + 3500;
     private static FeedbackSettings F => Hub.Settings.Feedback;
     private static IslandSettings S => Hub.Settings.Island;
@@ -191,13 +190,19 @@ internal sealed class IslandFeedback
 
     internal void CheckTasks(DateTime now)
     {
-        if (!FeedbackRules.CheckDue(F, now, _checkedOn)) return;
-        _checkedOn = now.Date;
-        if (!Available()) return;
-        var count = FeedbackRules.OpenTasks(Hub.Settings, Hub.Store.Data);
-        if (count == 0) return;
-        _island.Peek(Glyph.List, count == 1 ? "1 task still open" : $"{count} tasks still open");
-        Pulse(GlowCue.Attention);
+        // Called every minute by the island's own clock, so a check that can't be shown now is simply tried again.
+        var data = Hub.Store.Data;
+        if (!FeedbackRules.CheckDue(F, now, data.CheckedOn) || Environment.TickCount64 < _quietUntil || !Available()) return;
+        var done = FeedbackRules.Check(FeedbackRules.OpenTasks(Hub.Settings, data), text =>
+        {
+            var shown = false;
+            foreach (var w in _island.Windows) shown |= w.TryNote(Glyph.List, text);
+            if (shown) Pulse(GlowCue.Attention);
+            return shown;
+        });
+        if (!done) return;
+        data.CheckedOn = DateTime.SpecifyKind(now.Date, DateTimeKind.Unspecified);   // a plain date: no time zone to shift it
+        Hub.Store.SaveData();
     }
 
     internal bool Pulse(GlowCue cue, bool preview = false, GlowEdge? origin = null)

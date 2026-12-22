@@ -654,10 +654,13 @@ public partial class IslandWindow : Window
         ShowPeek(text, seconds, fresh);
     }
 
-    internal bool TryGreet(string message, bool preview)
+    internal bool TryGreet(string message, bool preview) => TryNote(Glyph.Home, message, preview);
+
+    /// <summary>Peek only when nothing else is showing. Returns false when the note was not shown.</summary>
+    internal bool TryNote(string glyph, string message, bool preview = false)
     {
         if (_expanded || !IsVisible || !preview && (_card || _peekTimer.IsEnabled || CHud.IsVisible)) return false;
-        Peek(Glyph.Home, message, 4);
+        Peek(glyph, message, 4);
         return true;
     }
 
