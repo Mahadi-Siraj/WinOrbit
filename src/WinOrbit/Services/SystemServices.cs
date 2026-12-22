@@ -95,13 +95,25 @@ public sealed class SystemMonitor : IDisposable
     private ulong _lastIdle, _lastKernel, _lastUser;
     private readonly object _gate = new();
 
-    public SystemMonitor(Dispatcher ui) => _ui = ui;
+    private readonly MonitorLifetime _sampling;
+    private bool _disposed, _nvmlStarted;
+
+    public SystemMonitor(Dispatcher ui)
+    {
+        _ui = ui;
+        _sampling = new MonitorLifetime(Sample, CloseCounters);
+    }
 
     /// <summary>Subscribe to samples. Dispose the token when the view is hidden: with no subscribers the sampler is off.</summary>
     /// <param name="evenWhenPaused">Keep sampling during a fullscreen app too: the game bar, which is there for exactly that.</param>
     public IDisposable Subscribe(Action<SystemSample> handler, bool evenWhenPaused = false)
     {
-        lock (_gate) { _subscribers.Add(handler); if (evenWhenPaused) _unpausable++; }
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            _subscribers.Add(handler);
+            if (evenWhenPaused) _unpausable++;
+        }
         Reconfigure();
         return new Token(() => { lock (_gate) { _subscribers.Remove(handler); if (evenWhenPaused) _unpausable--; } Reconfigure(); });
     }
@@ -112,8 +124,9 @@ public sealed class SystemMonitor : IDisposable
     {
         lock (_gate)
         {
+            if (_disposed) return;
             var shouldRun = _subscribers.Count > 0 && (!_paused || _unpausable > 0);
-            if (shouldRun && _timer is null) _timer = new Timer(_ => Sample(), null, 0, 1500);
+            if (shouldRun && _timer is null) _timer = new Timer(_ => _sampling.Tick(), null, 0, 1500);
             else if (!shouldRun && _timer is not null) { _timer.Dispose(); _timer = null; }
         }
     }
@@ -124,12 +137,15 @@ public sealed class SystemMonitor : IDisposable
         _pdhReady = true;
         try
         {
-            if (Native.PdhOpenQuery(null, IntPtr.Zero, out _query) != 0) return;
-            Native.PdhAddEnglishCounter(_query, @"\PhysicalDisk(_Total)\Disk Bytes/sec", IntPtr.Zero, out _cDisk);
-            Native.PdhAddEnglishCounter(_query, @"\PhysicalDisk(_Total)\% Idle Time", IntPtr.Zero, out _cDiskIdle);
-            Native.PdhAddEnglishCounter(_query, @"\Network Interface(*)\Bytes Received/sec", IntPtr.Zero, out _cNetIn);
-            Native.PdhAddEnglishCounter(_query, @"\Network Interface(*)\Bytes Sent/sec", IntPtr.Zero, out _cNetOut);
-            Native.PdhCollectQueryData(_query);
+            if (Native.PdhOpenQuery(null, IntPtr.Zero, out var query) == 0)
+            {
+                _query = query;
+                Native.PdhAddEnglishCounter(_query, @"\PhysicalDisk(_Total)\Disk Bytes/sec", IntPtr.Zero, out _cDisk);
+                Native.PdhAddEnglishCounter(_query, @"\PhysicalDisk(_Total)\% Idle Time", IntPtr.Zero, out _cDiskIdle);
+                Native.PdhAddEnglishCounter(_query, @"\Network Interface(*)\Bytes Received/sec", IntPtr.Zero, out _cNetIn);
+                Native.PdhAddEnglishCounter(_query, @"\Network Interface(*)\Bytes Sent/sec", IntPtr.Zero, out _cNetOut);
+                Native.PdhCollectQueryData(_query);
+            }
         }
         catch (Exception ex) { Log.Warn("Performance counters unavailable: " + ex.Message); }
 
@@ -139,8 +155,10 @@ public sealed class SystemMonitor : IDisposable
             _nvmlTried = true;
             try
             {
-                if (Native.nvmlInit_v2() == 0 && Native.nvmlDeviceGetHandleByIndex_v2(0, out _nvml) == 0)
+                _nvmlStarted = Native.nvmlInit_v2() == 0;
+                if (_nvmlStarted && Native.nvmlDeviceGetHandleByIndex_v2(0, out var device) == 0)
                 {
+                    _nvml = device;
                     GpuAvailable = GpuTempAvailable = true;
                     GpuSource = "NVIDIA NVML";
                 }
@@ -165,6 +183,7 @@ public sealed class SystemMonitor : IDisposable
     {
         try
         {
+            lock (_gate) if (_disposed || _timer is null) return;
             EnsureCounters();
             var s = new SystemSample();
 
@@ -186,8 +205,8 @@ public sealed class SystemMonitor : IDisposable
 
             if (_query != IntPtr.Zero && Native.PdhCollectQueryData(_query) == 0)
             {
-                s.DiskBytes = Single(_cDisk);
-                s.DiskActive = Math.Clamp(100 - Single(_cDiskIdle), 0, 100);
+                s.DiskBytes = Single(_cDisk) ?? 0;
+                s.DiskActive = DiskActivity(Single(_cDiskIdle));
                 s.NetDown = SumArray(_cNetIn, true);
                 s.NetUp = SumArray(_cNetOut, true);
                 if (_cGpu != IntPtr.Zero) s.Gpu = Math.Clamp(SumArray(_cGpu, false), 0, 100);
@@ -221,10 +240,19 @@ public sealed class SystemMonitor : IDisposable
             Push(NetHistory, s.NetDown + s.NetUp);
             Latest = s;
 
-            Action<SystemSample>[] targets;
-            lock (_gate) targets = _subscribers.ToArray();
-            if (targets.Length > 0)
-                _ui.BeginInvoke(DispatcherPriority.Background, () => { foreach (var t in targets) { try { t(s); } catch (Exception ex) { Log.Error("Monitor subscriber", ex); } } });
+            _ui.BeginInvoke(DispatcherPriority.Background, () =>
+            {
+                Action<SystemSample>[] targets;
+                lock (_gate)
+                {
+                    if (_disposed || _timer is null || !ReferenceEquals(Latest, s)) return;
+                    targets = _subscribers.ToArray();
+                }
+                foreach (var callback in targets)
+                {
+                    try { callback(s); } catch (Exception ex) { Log.Error("Monitor subscriber", ex); }
+                }
+            });
         }
         catch (Exception ex) { Log.Error("Sampling failed", ex); }
     }
@@ -235,10 +263,14 @@ public sealed class SystemMonitor : IDisposable
         buffer[^1] = value;
     }
 
-    private static double Single(IntPtr counter)
+    // Missing idle-time data is not evidence of a fully busy disk.
+    internal static double DiskActivity(double? idle) =>
+        idle is double value && double.IsFinite(value) ? Math.Clamp(100 - value, 0, 100) : 0;
+
+    private static double? Single(IntPtr counter)
     {
-        if (counter == IntPtr.Zero) return 0;
-        return Native.PdhGetFormattedCounterValue(counter, Native.PDH_FMT_DOUBLE, out _, out var v) == 0 && v.CStatus == 0 ? v.DoubleValue : 0;
+        if (counter == IntPtr.Zero) return null;
+        return Native.PdhGetFormattedCounterValue(counter, Native.PDH_FMT_DOUBLE, out _, out var v) == 0 && v.CStatus is 0 or 1 ? v.DoubleValue : null;
     }
 
     private static readonly string[] VirtualAdapters = { "loopback", "isatap", "teredo", "vethernet", "virtual", "filter", "qos", "wfp", "pseudo" };
@@ -257,7 +289,7 @@ public sealed class SystemMonitor : IDisposable
             for (var i = 0; i < count; i++)
             {
                 var item = buffer + i * 24;                       // { LPWSTR name; PDH_FMT_COUNTERVALUE value }
-                if (Marshal.ReadInt32(item, 8) != 0) continue;     // CStatus
+                if (Marshal.ReadInt32(item, 8) is not (0 or 1)) continue;     // CStatus
                 if (skipVirtual)
                 {
                     var name = Marshal.PtrToStringUni(Marshal.ReadIntPtr(item))?.ToLowerInvariant() ?? "";
@@ -272,15 +304,27 @@ public sealed class SystemMonitor : IDisposable
 
     public void Dispose()
     {
-        lock (_gate) { _timer?.Dispose(); _timer = null; }
+        lock (_gate)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _timer?.Dispose();
+            _timer = null;
+            _subscribers.Clear();
+        }
+        _sampling.Dispose();
+    }
+
+    private void CloseCounters()
+    {
         if (_query != IntPtr.Zero) { try { Native.PdhCloseQuery(_query); } catch { } _query = IntPtr.Zero; }   // shutting down: nothing useful to do if this fails
-        if (_nvml != IntPtr.Zero) { try { Native.nvmlShutdown(); } catch { } _nvml = IntPtr.Zero; }   // shutting down: nothing useful to do if this fails
+        if (_nvmlStarted) { try { Native.nvmlShutdown(); } catch { } _nvml = IntPtr.Zero; }   // shutting down: nothing useful to do if this fails
     }
 
     private sealed class Token(Action dispose) : IDisposable
     {
         private Action? _dispose = dispose;
-        public void Dispose() { _dispose?.Invoke(); _dispose = null; }
+        public void Dispose() => Interlocked.Exchange(ref _dispose, null)?.Invoke();
     }
 }
 
@@ -685,5 +729,40 @@ public static class Fmt
         var c = (System.Globalization.CultureInfo)System.Globalization.CultureInfo.GetCultureInfo("en-US").Clone();
         c.DateTimeFormat.FirstDayOfWeek = region.DateTimeFormat.FirstDayOfWeek;
         return System.Globalization.CultureInfo.ReadOnly(c);
+    }
+}
+
+/// <summary>Skip overlapping timer ticks. The last reader releases the counters if shutdown
+/// starts while a driver is busy, keeping the UI thread free to finish closing.</summary>
+internal sealed class MonitorLifetime(Action read, Action release) : IDisposable
+{
+    private readonly object _gate = new();
+    private bool _busy, _closed;
+
+    internal void Tick()
+    {
+        lock (_gate)
+        {
+            if (_busy || _closed) return;
+            _busy = true;
+        }
+        try { read(); }
+        finally
+        {
+            bool closing;
+            lock (_gate) { _busy = false; closing = _closed; }
+            if (closing) release();
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (_gate)
+        {
+            if (_closed) return;
+            _closed = true;
+            if (_busy) return;
+        }
+        release();
     }
 }
