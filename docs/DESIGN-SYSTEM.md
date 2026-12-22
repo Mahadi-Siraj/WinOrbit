@@ -23,7 +23,7 @@ Set by `ThemeEngine` on every theme change. Values are `dark / light`; *alpha* m
 | `T.Text3` | Hints, captions | `T.Text` at alpha 0.50 / 0.60 (was 0.46 / 0.48, below 4.5:1), raised per look if needed; never above `T.Text2` |
 | `T.Accent` | The accent | The theme's accent |
 | `T.AccentSoft` | Accent wash behind selected things | accent at alpha 0.20 / 0.16 |
-| `T.AccentHover` | Accent under the pointer | accent mixed 14 % / 10 % toward white / black |
+| `T.AccentHover` | Accent under the pointer | accent mixed 9 % away from the chosen label colour |
 | `T.OnAccent` | Text on accent | white when its contrast with the base accent is at least 4.5, otherwise black |
 | `T.Card`, `T.CardHover`, `T.CardPressed` | Flat card fills | white at 0.055 / 0.095 / 0.04 (dark), white at 0.62 / 0.82 / 0.5 (light) |
 | `T.Input` | Text boxes | black at 0.24 / white at 0.72 |
