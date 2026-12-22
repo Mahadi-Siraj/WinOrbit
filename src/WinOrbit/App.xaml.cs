@@ -196,8 +196,7 @@ public partial class App : Application
         Hub.Widgets.Apply();
         Hub.LiveGlass?.Apply();
         RegisterHotkeys();
-        if (Hub.Store.OpenedOlderCopy) Hub.Island.Peek(Design.Glyph.Warning, "A file was busy, so WinOrbit opened older settings or notes", 12);
-        else if (page is null) Hub.Island.Feedback.Startup();
+        if (page is null) Hub.Island.Feedback.Startup();
         Hub.Shell.AddTray("WinOrbit");
         Hub.Shell.TrayLeftClick += () => ShowMain(null);
         Hub.Shell.TrayRightClick += ShowTrayMenu;
@@ -209,6 +208,10 @@ public partial class App : Application
         // Measured from process creation, so it includes .NET runtime start-up, not just our own code.
         using (var self = Process.GetCurrentProcess()) StartupTime = DateTime.Now - self.StartTime - _restartWait;
         Log.Info($"Started in {StartupTime.TotalMilliseconds:0} ms");
+        // A window, not an island note: the island may be off, hidden or busy, and this must not be missed.
+        if (Hub.Store.OpenedOlderCopy)
+            _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => Dialogs.Message("WinOrbit opened an older save",
+                "Another program was using your settings or notes file, so your last changes may be missing for now. The newer file is safe: WinOrbit keeps a copy in its data folder before saving over it. If you haven't changed anything yet, restarting WinOrbit usually brings it back."));
         Updates.Apply();   // the opt-in update check: nothing at all unless it's on (the Store build asks the Store)
         _ = WindowsIntegration.Startup.RefreshAsync();   // the Store build reads its startup task's state from Windows
         // Trim the start-up working set once everything has settled.

@@ -118,12 +118,12 @@ public sealed class Store
     public void Load()
     {
         Paths.Ensure();
-        var s = Json.Read<AppSettings>(Paths.Settings, out _recoveredSettings, out _unreadSettings);
+        var s = Json.Read<AppSettings>(Paths.Settings, out _recoveredSettings, out _unreadSettings, patient: true);
         IsFirstRun = s is null && !_unreadSettings;
         Settings = s ?? new AppSettings();
         // Simple settings for a new install; people upgrading keep every page they already use.
         Settings.General.ShowAdvanced ??= !IsFirstRun;
-        Data = Json.Read<UserData>(Paths.Data, out _recoveredData, out _unreadData) ?? new UserData();
+        Data = Json.Read<UserData>(Paths.Data, out _recoveredData, out _unreadData, patient: true) ?? new UserData();
         OpenedOlderCopy = _unreadSettings || _unreadData;
         // Repair recovered files on the next flush, retaining the good .bak through that first write.
         // A file that only couldn't be opened isn't repaired: it is probably fine, and newer than its .bak.

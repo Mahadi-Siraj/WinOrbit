@@ -64,7 +64,7 @@ public class AiEndpointTests
             new() { FromUser = true, Text = "Another" }, new() { FromUser = false, Text = "There was", Failed = true },
             new() { FromUser = true, Text = "No answer" }, new() { FromUser = false },
             new() { FromUser = true, Text = "Next" }, new() { FromUser = false }
-        ], userRuns: true);
+        ]);
         Assert.Equal([(true, "Hello"), (false, "Hi"),
             (true, "Long story"), (false, "Once upon\n\n[The user stopped this answer here.]"),
             (true, "Another"), (false, "There was\n\n[An error cut this answer off here.]"), (true, "Next")], history);
@@ -77,21 +77,17 @@ public class AiEndpointTests
         var history = AiChat.History([
             new() { FromUser = true, Text = "Far too long" }, new() { FromUser = false, Failed = true, Note = "Too long." },
             new() { FromUser = true, Text = "Short" }, new() { FromUser = false }
-        ], userRuns: true);
+        ]);
         Assert.Equal([(true, "Short")], history);
     }
 
-    [Theory]
-    [InlineData("anthropic", true)]
-    [InlineData("openai", true)]
-    [InlineData("local", false)]
-    [InlineData("custom", false)]
-    public void A_question_stopped_before_any_text_stays_only_where_the_message_order_allows_it(string provider, bool kept)
+    [Fact]
+    public void A_question_stopped_before_any_text_is_left_out()
     {
         var history = AiChat.History([
             new() { FromUser = true, Text = "Quick one" }, new() { FromUser = false, Text = "  ", Failed = true, Stopped = true },
             new() { FromUser = true, Text = "Next" }, new() { FromUser = false }
-        ], AiChat.TakesUserRuns(provider));
-        Assert.Equal(kept ? [(true, "Quick one"), (true, "Next")] : [(true, "Next")], history);
+        ]);
+        Assert.Equal([(true, "Next")], history);
     }
 }

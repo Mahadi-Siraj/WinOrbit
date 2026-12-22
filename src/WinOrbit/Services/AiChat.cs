@@ -138,27 +138,20 @@ public sealed class AiChat
     }
 
     /// <summary>
-    /// Claude and OpenAI accept two user messages in a row. Many local models (their chat templates insist on
-    /// user, assistant, user…) and other services may refuse the whole request, so they never get that.
-    /// </summary>
-    internal static bool TakesUserRuns(string providerId) => providerId is "anthropic" or "openai";
-
-    /// <summary>
     /// What the model is told of the conversation so far. Turns are added and evicted in pairs. An answer that was
-    /// stopped or broke off stays in, marked, so "go on" works. A question stopped before any text stays only where two
-    /// user messages in a row are fine (<see cref="TakesUserRuns"/>). An empty, declined or refused one drops both: a
-    /// question the service refuses (too long, say) would make every later request fail too.
+    /// stopped or broke off stays in, marked, so "go on" works. A question that got no text at all is left out: many
+    /// models refuse two user messages in a row, and one that is too long would make every later request fail too.
     /// </summary>
-    internal static List<(bool, string)> History(IReadOnlyList<AiTurn> turns, bool userRuns)
+    internal static List<(bool, string)> History(IReadOnlyList<AiTurn> turns)
     {
         var result = new List<(bool, string)>();
         for (int i = 0; i + 1 < turns.Count; i += 2)
         {
             var reply = turns[i + 1];
             bool pending = i + 2 == turns.Count, silent = string.IsNullOrWhiteSpace(reply.Text);
-            if (!pending && silent && !(reply.Stopped && userRuns)) continue;
+            if (!pending && silent) continue;
             result.Add((true, turns[i].Text));
-            if (pending || silent) continue;
+            if (pending) continue;
             result.Add((false, !reply.Failed ? reply.Text : reply.Text.TrimEnd()
                 + (reply.Stopped ? "\n\n[The user stopped this answer here.]" : "\n\n[An error cut this answer off here.]")));
         }
@@ -169,7 +162,7 @@ public sealed class AiChat
     {
         ct.ThrowIfCancellationRequested();
         var p = Current;
-        var history = History(_turns, TakesUserRuns(p.Id));
+        var history = History(_turns);
         var url = BaseUrl + (p.Anthropic ? "/messages" : "/chat/completions");
         using var req = new HttpRequestMessage(HttpMethod.Post, url)
         {

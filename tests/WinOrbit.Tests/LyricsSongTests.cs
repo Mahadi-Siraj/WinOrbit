@@ -168,6 +168,22 @@ public class LyricsSongTests
     }
 
     [Fact]
+    public async Task Words_already_shown_stay_when_a_second_lookup_gets_no_answer()
+    {
+        var words = _service.Follow(Song(0));
+        Pass(1);
+        Assert.NotNull(await words);
+        var asked = _web.Asked.Count;
+        _web.Words = null;                                        // offline for a moment
+        _ = _service.Follow(Song(300));
+        Pass(1);
+        for (var i = 0; i < 100 && _web.Asked.Count == asked; i++) await Task.Delay(10);
+        await Task.Delay(50);
+        Assert.True(_web.Asked.Count > asked);
+        Assert.Equal("words", Assert.Single((await _service.Follow(Song(300)))!).Text);
+    }
+
+    [Fact]
     public async Task A_new_song_or_opt_out_ends_the_wait_without_a_request()
     {
         var first = _service.Follow(Song(180));

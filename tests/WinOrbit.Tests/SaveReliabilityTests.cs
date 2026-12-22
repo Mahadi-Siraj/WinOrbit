@@ -202,6 +202,21 @@ public sealed class SaveReliabilityTests : IDisposable
     });
 
     [Fact]
+    public void Locked_themes_do_not_hold_up_the_start_for_a_second_each()
+    {
+        var held = Enumerable.Range(0, 4).Select(i =>
+        {
+            var path = Path.Combine(Directory.CreateDirectory(Paths.Themes).FullName, $"t{i}.json");
+            Assert.True(Json.Write(path, new Theme { Id = "t" + i }));
+            return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+        }).ToList();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Empty(_store.LoadUserThemes());
+        Assert.InRange(clock.ElapsedMilliseconds, 0, 2500);
+        held.ForEach(h => h.Dispose());
+    }
+
+    [Fact]
     public void A_locked_file_without_an_older_copy_is_not_a_first_run()
     {
         Assert.True(Json.Write(Paths.Settings, new AppSettings()));

@@ -37,13 +37,15 @@ public static class Json
     /// <param name="recovered">The file is damaged and its previous save was used: repair the file.</param>
     /// <param name="unread">The file couldn't be opened (another program holds it). It may well be fine and newer than what
     /// is returned here, so call <see cref="KeepUnread"/> before writing over it.</param>
-    internal static T? Read<T>(string path, out bool recovered, out bool unread) where T : class
+    /// <param name="patient">Wait up to a second for a file that is held, not a fifth of one: for the settings and data
+    /// files only, because themes and sets are read one after another before any window shows.</param>
+    internal static T? Read<T>(string path, out bool recovered, out bool unread, bool patient = false) where T : class
     {
         recovered = unread = false;
         if (!File.Exists(path)) return null;
         try
         {
-            return JsonSerializer.Deserialize<T>(ReadText(path), ReadOptions)
+            return JsonSerializer.Deserialize<T>(ReadText(path, patient ? 480 : 120), ReadOptions)
                 ?? throw new JsonException("Expected a saved object.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -64,13 +66,13 @@ public static class Json
         }
     }
 
-    /// <summary>Virus scanners, sync and backup tools can hold a file for a moment, so try again for about a second (a refused permission rarely clears, so less).</summary>
-    private static string ReadText(string path)
+    /// <summary>Virus scanners, sync and backup tools can hold a file for a moment, so try again, waiting up to about twice <paramref name="longest"/> ms.</summary>
+    private static string ReadText(string path, int longest)
     {
         for (var wait = 30; ; wait *= 2)
         {
             try { return File.ReadAllText(path); }
-            catch (Exception ex) when (ex is IOException && wait <= 480 || ex is UnauthorizedAccessException && wait <= 120) { Thread.Sleep(wait); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && wait <= longest) { Thread.Sleep(wait); }
         }
     }
 

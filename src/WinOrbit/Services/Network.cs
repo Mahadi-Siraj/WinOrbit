@@ -242,7 +242,14 @@ public sealed class LyricsService
     {
         try { if (!await DueAsync(token)) return; }
         catch (OperationCanceledException) { return; }
-        _words = Look();
+        _song = _song!.LookedUp();
+        var heard = _song.Heard;
+        var again = GetAsync(heard);
+        await again;
+        // No answer (offline, too slow): the words already found stay.
+        if (token.IsCancellationRequested || !_cache.ContainsKey(heard)) return;
+        _looked = heard;
+        _words = again;
         WordsRenewed?.Invoke();
     }
 
