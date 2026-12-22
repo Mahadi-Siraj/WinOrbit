@@ -363,8 +363,9 @@ internal sealed class TextOverlay : Window
             _busy = false;
             return;
         }
-        if (!SetClipboard(text))
+        if (!await CaptureClipboard.CopyAsync(() => Clipboard.SetText(text), () => IsLoaded))
         {
+            if (!IsLoaded) return;
             Say("Couldn't reach the clipboard — try again");
             _busy = false;
             return;
@@ -372,18 +373,7 @@ internal sealed class TextOverlay : Window
         Log.Info($"Copy text from screen: copied {text.Length} characters");
         _layer.Flash(shown);
         if (Motion.Intensity > 0.01) await Task.Delay(260);
-        TextGrab.Copied(text);
-    }
-
-    /// <summary>The clipboard can be held open by another app for a moment: try a few times.</summary>
-    private static bool SetClipboard(string text)
-    {
-        for (var i = 0; i < 5; i++)
-        {
-            try { Clipboard.SetText(text); return true; }
-            catch { Thread.Sleep(40); }
-        }
-        return false;
+        if (IsLoaded) TextGrab.Copied(text);
     }
 
     /// <summary>

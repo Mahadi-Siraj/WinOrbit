@@ -189,26 +189,13 @@ public static class ScreenCapture
     }
 
     /// <summary>As a picture (for most apps) and as PNG (keeps see-through corners, for chat apps and browsers).</summary>
-    private static async Task<bool> CopyImageAsync(BitmapSource picture, byte[] png)
+    private static Task<bool> CopyImageAsync(BitmapSource picture, byte[] png) => CaptureClipboard.CopyAsync(() =>
     {
-        for (var i = 0; i < 5; i++)
-        {
-            try
-            {
-                var data = new DataObject();
-                data.SetImage(picture);
-                data.SetData("PNG", new MemoryStream(png), false);
-                Clipboard.SetDataObject(data, true);
-                return true;
-            }
-            catch (ExternalException ex)
-            {
-                if (i == 4) { Log.WarnOnce("Copying screenshot", ex); break; }
-                await Task.Delay(40);
-            }
-        }
-        return false;
-    }
+        var data = new DataObject();
+        data.SetImage(picture);
+        data.SetData("PNG", new MemoryStream(png), false);
+        Clipboard.SetDataObject(data, true);
+    });
 
     private static BitmapSource Thumb(BitmapSource picture)
     {
