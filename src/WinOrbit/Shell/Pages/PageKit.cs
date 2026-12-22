@@ -22,12 +22,21 @@ public abstract class PageBase : StackPanel
 
     protected PageBase() { }
 
+    // The search index needs labels, never timers, preview subscriptions or filesystem watchers.
+    internal void EnsureBuilt()
+    {
+        if (_built) return;
+        BuildAll();
+        _built = true;
+    }
+
     public void Enter()
     {
         if (_entered) return;
+        EnsureBuilt();
         _entered = true;
-        if (!_built) { _built = true; BuildAll(); }
-        OnEnter();
+        try { OnEnter(); }
+        catch { Leave(); throw; }
     }
 
     private void BuildAll()

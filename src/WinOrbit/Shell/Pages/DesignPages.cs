@@ -100,6 +100,7 @@ public sealed class HomePage : PageBase
     }
 
     private TextBlock? _mediaTitle, _mediaArtist;
+    private Action? _refreshFocus;
 
     private static string Greeting() => DateTime.Now.Hour switch { < 5 => "Good night", < 12 => "Good morning", < 18 => "Good afternoon", _ => "Good evening" };
 
@@ -174,6 +175,7 @@ public sealed class HomePage : PageBase
         hero.Children.Add(Kit.Card(quick, new Thickness(20, 16, 20, 18)).At(0, 2));
         Children.Add(hero);
 
+        _refreshFocus = null;
         // ---------- live row ----------
         var row = Ui.Grid("*,16,*,16,*", "auto");
         row.Margin = new Thickness(0, 0, 0, 16);
@@ -242,10 +244,7 @@ public sealed class HomePage : PageBase
                 else { timers.SetMode(TimerMode.Focus); timers.Start(); }
                 Refresh();
             };
-            Action onTick = () => Refresh();
-            third.Loaded += (_, _) => timers.Changed += onTick;
-            third.Unloaded += (_, _) => timers.Changed -= onTick;
-            Refresh();
+            _refreshFocus = Refresh;
             third.Children.Add(headline);
             third.Children.Add(detail);
             third.Children.Add(button);
@@ -337,6 +336,11 @@ public sealed class HomePage : PageBase
     protected override void OnEnter()
     {
         if (_welcome) return;
+        if (_refreshFocus is { } refresh)
+        {
+            refresh();
+            Live(() => Hub.Timers.Changed += refresh, () => Hub.Timers.Changed -= refresh);
+        }
         Live(Hub.Monitor.Subscribe(s =>
         {
             UpdateTime();
@@ -354,7 +358,7 @@ public sealed class HomePage : PageBase
             var m = Hub.Media;
             var has = m.HasTrack;
             if (_mediaTitle is null || _mediaArtist is null) return;
-            if (_pillText is not null) _pillText.Text = has ? m.DisplayTitle : "Now playing";
+            if (_pillText is not null) _pillText.Text = has ? m.DisplayTitle : "Nothing playing";
             if (_play is not null) _play.Content = m.IsPlaying ? Glyph.Pause : Glyph.Play;
             _mediaTitle.Text = has ? m.DisplayTitle : "Nothing playing";
             _mediaArtist.Text = has ? $"{m.Artist}{(m.Source.Length > 0 ? " · " + m.Source : "")}" : "Media from any app appears here";
@@ -523,7 +527,7 @@ public sealed class AppearancePage : PageBase
         foreach (var theme in Hub.Theme.Offered.Where(t => (t.BuiltIn && Presets.Palettes.Contains(t.Id)) == palettes))
         {
             var active = theme.Id == Hub.Theme.Current.Id;
-            var card = new Border { Width = 214, Margin = new Thickness(6), CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(active ? 2 : 1), Cursor = Cursors.Hand, Padding = new Thickness(0) };
+            var card = new Border { Width = 214, CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(active ? 2 : 1), Cursor = Cursors.Hand, Padding = new Thickness(0) };
             card.SetResourceReference(Border.BorderBrushProperty, active ? "T.Accent" : "T.Rim");
             card.SetResourceReference(Border.BackgroundProperty, "T.CardGlass");
             var sp = new StackPanel();
@@ -537,11 +541,20 @@ public sealed class AppearancePage : PageBase
                 .With(x => { x.MaxHeight = 34; x.TextTrimming = TextTrimming.CharacterEllipsis; x.Margin = new Thickness(0, 3, 0, 0); }));
             sp.Children.Add(text);
             card.Child = sp;
-            card.MouseLeftButtonUp += (_, _) => { Hub.Theme.Use(theme.Id); Rebuild(); };
+            var pick = new Button { Content = card, Margin = new Thickness(6), Tag = theme.Id };
+            pick.SetResourceReference(StyleProperty, "Button.Preview");
+            pick.Click += (_, _) =>
+            {
+                var keyboard = pick.IsKeyboardFocusWithin;
+                Hub.Theme.Use(theme.Id);
+                Rebuild();
+                if (keyboard)
+                    SettingsSearch.Walk(this).OfType<Button>().FirstOrDefault(b => Equals(b.Tag, theme.Id))?.Focus();
+            };
             card.MouseEnter += (_, _) => card.SetResourceReference(Border.BackgroundProperty, "T.CardHover");
             card.MouseLeave += (_, _) => card.SetResourceReference(Border.BackgroundProperty, "T.CardGlass");
-            System.Windows.Automation.AutomationProperties.SetName(card, "Theme " + theme.Name);
-            wrap.Children.Add(card);
+            System.Windows.Automation.AutomationProperties.SetName(pick, "Theme " + theme.Name + (active ? ", selected" : ""));
+            wrap.Children.Add(pick);
         }
         return wrap;
     }
@@ -614,28 +627,68 @@ public sealed class StudioPage : PageBase
         var left = new StackPanel();
         var stage = new PreviewStage { Height = 380 };
         var island = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        island.Children.Add(new Equalizer().With(e => { e.Margin = new Thickness(0, 0, 8, 0); e.Set(true); }));
-        island.Children.Add(Ui.Text("Midnight City", "Text.Body", 11, FontWeights.SemiBold));
-        island.Children.Add(Ui.Text("  ·  21:48", "Text.Caption", 11));
-        stage.AddGlass(0.34, 0.04, 0.32, 0.085, island, 15);
-        var panel = new StackPanel { Margin = new Thickness(18, 16, 18, 14) };
-        panel.Children.Add(Ui.Text("Liquid Glass", "Text.Title", 20));
-        panel.Children.Add(Ui.Text("Translucent, layered and lit from above.", "Text.Caption", 12).With(t => t.Margin = new Thickness(0, 3, 0, 12)));
-        panel.Children.Add(new ProgressBar { Value = 64, Maximum = 100 });
+        var eq = new Equalizer { Margin = new Thickness(0, 0, 7, 0) };
+        var status = Ui.Text("Focus", "Text.Body", 12, FontWeights.SemiBold);
+        island.Children.Add(eq);
+        island.Children.Add(status);
+        var pill = stage.AddGlass(0.32, 0.05, 0.36, 0.095, island, 19);
+        var panel = new StackPanel { Margin = new Thickness(15), Width = 165 };
+        panel.Children.Add(Ui.Text("Motion preview", "Text.Title", 17));
+        var message = Ui.Text("Try a focus session here.", "Text.Caption", 12);
+        message.Margin = new Thickness(0, 4, 0, 12);
+        panel.Children.Add(message);
+        var progress = new ProgressBar { Maximum = 1, Height = 5 };
+        System.Windows.Automation.AutomationProperties.SetName(progress, "Preview progress");
+        panel.Children.Add(progress);
         var chips = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 14, 0, 0) };
-        chips.Children.Add(new Button { Content = "Primary", FontSize = 11.5, Padding = new Thickness(12, 5, 12, 5) }.With(b => b.SetResourceReference(StyleProperty, "Button.Accent")));
-        chips.Children.Add(new Button { Content = "Secondary", FontSize = 11.5, Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(8, 0, 0, 0) });
+        var advance = new Button { FontSize = 12, Padding = new Thickness(12, 6, 12, 6) };
+        advance.SetResourceReference(StyleProperty, "Button.Accent");
+        var reset = new Button { Content = "Reset", FontSize = 12, Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(8, 0, 0, 0) };
+        chips.Children.Add(advance);
+        chips.Children.Add(reset);
         panel.Children.Add(chips);
-        stage.AddGlass(0.06, 0.24, 0.48, 0.48, panel);
-        var widget = new StackPanel { Margin = new Thickness(16, 12, 16, 12), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        widget.Children.Add(Ui.Text("09:41", "Text.Display", 34).With(t => t.HorizontalAlignment = HorizontalAlignment.Center));
-        widget.Children.Add(Ui.Text("Tuesday, 17 November", "Text.Caption", 11).With(t => t.HorizontalAlignment = HorizontalAlignment.Center));
-        stage.AddGlass(0.6, 0.24, 0.34, 0.27, widget);
-        var ring = new Grid { Margin = new Thickness(14) };
-        ring.Children.Add(new Ring { Value = 0.68, Thickness = 6 });
-        ring.Children.Add(Ui.Text("18:24", "Text.Sub", 15).With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.VerticalAlignment = VerticalAlignment.Center; }));
-        stage.AddGlass(0.6, 0.56, 0.16, 0.27, ring);
-        stage.AddGlass(0.78, 0.56, 0.16, 0.27, new Viewbox { Margin = new Thickness(22), Child = Ui.Icon(Glyph.Play, 20, "T.Accent") });
+        var pane = stage.AddGlass(0.055, 0.24, 0.5, 0.51, new Viewbox { Child = panel, StretchDirection = StretchDirection.DownOnly });
+        var widget = new StackPanel { Margin = new Thickness(12), HorizontalAlignment = HorizontalAlignment.Center };
+        var now = DateTime.Now;
+        widget.Children.Add(Ui.Text(now.ToString("HH:mm"), "Text.Display", 34).With(t => t.HorizontalAlignment = HorizontalAlignment.Center));
+        widget.Children.Add(Ui.Text(now.ToString("ddd, d MMM", CultureInfo.CurrentCulture), "Text.Caption", 12).With(t => t.HorizontalAlignment = HorizontalAlignment.Center));
+        stage.AddGlass(0.6, 0.24, 0.34, 0.27, new Viewbox { Child = widget, StretchDirection = StretchDirection.DownOnly });
+        var ring = new Grid { Margin = new Thickness(8) };
+        var arc = new Ring { Thickness = 4 };
+        var time = Ui.Text("", "Text.Sub", 13);
+        System.Windows.Documents.Typography.SetNumeralAlignment(time, FontNumeralAlignment.Tabular);
+        ring.Children.Add(arc);
+        ring.Children.Add(new Viewbox { Margin = new Thickness(8), StretchDirection = StretchDirection.DownOnly, Child = time });
+        var dial = stage.AddGlass(0.6, 0.56, 0.16, 0.26, ring);
+        var step = Ui.IconButton(Glyph.Play, "Advance focus preview", () => advance.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)), 32);
+        stage.AddGlass(0.78, 0.56, 0.16, 0.26, step);
+        // An isolated, interactive sample. Never start a real timer, change a profile or request audio.
+        int phase = 0;
+        void Preview(int next, bool animate = true)
+        {
+            phase = next;
+            var running = next == 1;
+            var done = next == 2;
+            double value = done ? 1 : running ? 0.6 : 0;
+            status.Text = done ? "Complete" : running ? "Focusing" : "Focus";
+            message.Text = done ? "Session complete." : running ? "10 minutes left." : "Try a focus session here.";
+            advance.Content = done ? "Replay" : running ? "Finish" : "Start";
+            reset.IsEnabled = next != 0;
+            step.Content = running ? Glyph.Check : Glyph.Play;
+            time.Text = done ? "00:00" : running ? "10:00" : "25:00";
+            eq.Set(running);
+            var period = animate ? SurfaceTokens.Lift.Period : 0;
+            Springs.To(arc, Ring.ValueProperty, value, period, Springs.Smooth);
+            Springs.To(progress, ProgressBar.ValueProperty, value, period, Springs.Smooth);
+            if (!animate) return;
+            pill.Flare();
+            pane.Flare();
+            dial.Flare();
+            Motion.Enter(status, 4, 220);
+        }
+        advance.Click += (_, _) => Preview(phase == 1 ? 2 : 1);
+        reset.Click += (_, _) => Preview(0);
+        Preview(0, false);
         var stageCard = new Border { CornerRadius = new CornerRadius(20), Child = stage, BorderThickness = new Thickness(1) };
         stageCard.SetResourceReference(Border.BorderBrushProperty, "T.Stroke");
         stageCard.SizeChanged += (_, _) => stageCard.Clip = new RectangleGeometry(new Rect(0, 0, stageCard.ActualWidth, stageCard.ActualHeight), 20, 20);

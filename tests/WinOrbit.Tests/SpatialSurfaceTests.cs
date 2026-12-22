@@ -124,6 +124,9 @@ public class SpatialSurfaceTests
     public void Showing_or_hiding_the_page_twice_does_not_duplicate_subscriptions() => OnSta(() =>
     {
         var page = new TestPage();
+        page.EnsureBuilt();
+        Assert.Equal(1, page.Builds);
+        Assert.Equal(0, page.Subscriptions);
         page.Enter();
         page.Enter();
         Assert.Equal(1, page.Subscriptions);
@@ -134,6 +137,30 @@ public class SpatialSurfaceTests
         Assert.Equal(1, page.Subscriptions);
         Assert.Equal(1, page.Builds);
         page.Leave();
+    });
+
+    [Fact]
+    public void Offscreen_equalizer_never_starts_its_own_animation() => OnSta(() =>
+    {
+        var equalizer = new Equalizer();
+        equalizer.Set(true);
+        foreach (UIElement bar in equalizer.Children)
+            Assert.False(Assert.IsType<ScaleTransform>(bar.RenderTransform).HasAnimatedProperties);
+        equalizer.Set(false);
+    });
+
+    [Fact]
+    public void Search_reveal_does_not_replace_the_sections_theme_or_change_its_size() => OnSta(() =>
+    {
+        var page = new StackPanel();
+        var section = new Border { BorderThickness = new Thickness(1), BorderBrush = Brushes.Orange, Tag = new Kit.SearchTag("Motion","") };
+        page.Children.Add(section);
+        var host = new System.Windows.Documents.AdornerDecorator { Child = page };
+        Layout(host, 320);
+        WinOrbit.Shell.SettingsSearch.Reveal(page, "Motion");
+        Assert.Same(Brushes.Orange, section.BorderBrush);
+        Assert.Equal(new Thickness(1), section.BorderThickness);
+        Assert.False(Assert.Single(host.AdornerLayer.GetAdorners(section)!).IsHitTestVisible);
     });
 
     [Theory]
@@ -166,9 +193,12 @@ public class SpatialSurfaceTests
         nav.SelectedIndex = 2;
         var primary = new Button { Style = (Style)resources["Button.Accent"], Content = "Start focus" };
         root.Children.Add(primary);
+        var preview = new Button { Style = (Style)resources["Button.Preview"], Content = new Border { Height = 18 } };
+        root.Children.Add(preview);
         root.Children.Add(Kit.Segmented(["Calm", "Lively"], 1, _ => { }));
         Layout(root, 240);
         Assert.IsType<ActionSurface>(VisualTreeHelper.GetChild(primary, 0));
+        Assert.True(Assert.IsType<ActionSurface>(VisualTreeHelper.GetChild(preview, 0)).Primary);
         Assert.InRange(primary.ActualHeight, 20, 60);
         Assert.True(nav.ActualHeight >= 11 * 44);
         var bitmap = new RenderTargetBitmap(240, (int)Math.Ceiling(root.ActualHeight), 96, 96, PixelFormats.Pbgra32);

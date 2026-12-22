@@ -24,14 +24,14 @@ Set by `ThemeEngine` on every theme change. Values are `dark / light`; *alpha* m
 | `T.Accent` | The accent | The theme's accent |
 | `T.AccentSoft` | Accent wash behind selected things | accent at alpha 0.20 / 0.16 |
 | `T.AccentHover` | Accent under the pointer | accent mixed 14 % / 10 % toward white / black |
-| `T.OnAccent` | Text on accent | white when its contrast with the accent is at least 3.2, otherwise near-black `#0B1018` |
+| `T.OnAccent` | Text on accent | white when its contrast with the base accent is at least 4.5, otherwise black |
 | `T.Card`, `T.CardHover`, `T.CardPressed` | Flat card fills | white at 0.055 / 0.095 / 0.04 (dark), white at 0.62 / 0.82 / 0.5 (light) |
 | `T.Input` | Text boxes | black at 0.24 / white at 0.72 |
 | `T.Stroke`, `T.StrokeStrong`, `T.Divider` | Lines | white 0.09 / 0.18 / 0.07 (dark), black 0.08 / 0.16 / 0.07 (light) |
 | `T.Track` | Slider and meter tracks | white 0.14 / black 0.12 |
 | `T.Danger`, `T.Good`, `T.Warn` | Status | `#FF7B72` / `#C42B1C`, `#6FDB9A` / `#107C41`, `#FFC86B` / `#9A5B00`, nudged towards white/black on a look whose tint would drop them below 4.5:1 |
 | `T.WindowTint`, `T.Popup` | Window backdrop tint, solid menus and pop-ups | From the glass tint (palettes keep their own background) |
-| `T.Rim`, `T.Sheen`, `T.Inset`, `T.CardGlass`, `T.Gloss`, `T.Wash`, `T.WashStrong` | Glass on controls: lit rim, top sheen, groove, card fill, gloss over accent, washes | Vertical gradients built per theme |
+| `T.Rim`, `T.Sheen`, `T.Inset`, `T.CardGlass`, `T.Gloss`, `T.Wash`, `T.WashStrong` | Glass on controls: lit rim, top sheen, groove, card fill, gloss over accent, washes | Frozen gradients built per theme |
 | `G.Tint`, `G.TintSmoked`, `G.TintSolid`, `G.Stroke` | Glass surfaces (island, widgets) | The glass tint at the readable opacity, at least 0.86 for Smoked, opaque for Solid |
 
 Every text colour keeps at least 4.5:1 on the window tint and on a card, in every built-in look, light and dark (`ThemeEngine.TextAlphas` and `StatusColours`; checked by `TextContrastTests`).
@@ -39,6 +39,21 @@ Every text colour keeps at least 4.5:1 on the window tint and on a card, in ever
 **Readability guard.** If the wallpaper is too bright for dark glass (or too dark for light glass), `ThemeEngine` quietly thickens the tint until text contrast is safe. Don't fight it with your own opacity.
 
 **Surfaces.** The island and widgets can be Glass, Gradient, Smoked, Solid or Black (Appearance › Glass › Surface). New UI must read well on all five.
+
+## Surface and interaction tokens
+
+`Design/SurfaceTokens.cs` defines the desktop controls. Island geometry still follows the user’s Calm or Lively setting. The native glass shaders and wallpaper blur continue to use each individual theme’s strengths. `T.Dock`, `T.Rim`, `T.Selection`, `T.SelectionRim` and `G.Border` use diagonal light. `G.Glint` is a frozen radial template, cloned once on first use per surface and reset when the theme changes. The moving reflection only covers the one-pixel rim. Black suppresses it.
+
+| Response | Period (s) | Damping ratio | Use |
+|---|---:|---:|---|
+| Press | 0.15 | 0.94 | Contact |
+| Release | 0.32 | 0.57 | Button release and widget tilt recovery |
+| Follow | 0.19 | 0.88 | Pointer movement and page pull |
+| Selection | 0.34 | 0.72 | Active pane position |
+| Reflow | 0.39 | 0.82 | Active pane size and section entrance |
+| Lift | 0.42 | 0.68 | Widgets and dialogs |
+
+For unit mass and period T, angular frequency ω = 2π/T, stiffness k = ω² and damping coefficient c = 2ζω. Periods scale with `Motion.TimeScale`. Primary actions follow up to 2.4 × 1.5 logical pixels. Selection geometry follows the arranged controls. The first six visible sections can trail each other by 26 ms. WinOrbit Reduce motion, Windows animation effects off and Windows high contrast suppress the new movement.
 
 ## Widget grid and look
 

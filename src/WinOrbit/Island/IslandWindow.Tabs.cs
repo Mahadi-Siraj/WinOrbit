@@ -344,7 +344,7 @@ public partial class IslandWindow
         else { art.SetResourceReference(Border.BackgroundProperty, "T.Input"); art.Child = Ui.Icon(Glyph.Music, artSize * 0.4, "T.Text2").With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.VerticalAlignment = VerticalAlignment.Center; }); }
         head.Children.Add(art);
         var playing = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Right };
-        if (m.IsPlaying) playing.Children.Add(new Equalizer().With(e => { e.Margin = new Thickness(0, 2, 0, 0); e.IsVisibleChanged += (_, _) => e.Set(e.IsVisible); e.Unloaded += (_, _) => e.Set(false); }));
+        if (m.IsPlaying) playing.Children.Add(new Equalizer().With(e => { e.Margin = new Thickness(0, 2, 0, 0); e.Set(true); }));
         head.Children.Add(playing.At(0, 1));
         g.Children.Add(head);
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };

@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Documents;
+using WinOrbit.Design;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using WinOrbit.Core;
@@ -26,16 +28,14 @@ public static class SettingsSearch
         foreach (var (id, name, create) in pages)
         {
             if (id == "home") continue;
-            PageBase? page = null;
             try
             {
-                page = create();
-                page.Enter();
+                var page = create();
+                page.EnsureBuilt();
                 foreach (var tag in Walk(page).Select(e => e.Tag).OfType<Kit.SearchTag>())
                     if (!string.IsNullOrWhiteSpace(tag.Label)) list.Add((id, name, tag.Label, tag.Description));
             }
             catch (Exception ex) { Log.Warn($"Settings index: page {id}: {ex.Message}"); }
-            finally { page?.Leave(); }
         }
         return _index = list.Distinct().ToList();
     }
@@ -75,13 +75,31 @@ public static class SettingsSearch
             if (d is UIElement u && Kit.GetAdvanced(u) && u.Visibility != Visibility.Visible) u.Visibility = Visibility.Visible;
         target.UpdateLayout();
         target.BringIntoView(new Rect(0, -40, target.ActualWidth, target.ActualHeight + 80));
-        var color = (page.TryFindResource("T.AccentSoft") as SolidColorBrush)?.Color ?? Color.FromArgb(0x40, 0x5B, 0x9D, 0xFF);
-        var brush = new SolidColorBrush(color);
-        switch (target)
+        if (AdornerLayer.GetAdornerLayer(target) is not { } layer) return;
+        // Never overwrite a section's theme bindings or alter its measured size.
+        foreach (var previous in (layer.GetAdorners(target) ?? []).OfType<SearchHighlight>())
+            layer.Remove(previous);
+        var highlight = new SearchHighlight(target);
+        layer.Add(highlight);
+        var duration = Motion.Intensity > 0.01 ? 1.2 : 0;
+        var fade = new DoubleAnimation(1, 0, TimeSpan.FromSeconds(duration))
         {
-            case System.Windows.Controls.Panel p: p.Background = brush; break;
-            case System.Windows.Controls.Border b: b.BorderBrush = new SolidColorBrush(((page.TryFindResource("T.Accent") as SolidColorBrush)?.Color) ?? color); b.BorderThickness = new Thickness(2); return;
+            BeginTime = TimeSpan.FromSeconds(duration > 0 ? 0.7 : 1.9)
+        };
+        fade.Completed += (_, _) => layer.Remove(highlight);
+        highlight.BeginAnimation(UIElement.OpacityProperty, fade);
+    }
+
+    private sealed class SearchHighlight : Adorner
+    {
+        internal SearchHighlight(UIElement target) : base(target) => IsHitTestVisible = false;
+        protected override void OnRender(DrawingContext dc)
+        {
+            var bounds = new Rect(AdornedElement.RenderSize);
+            if (bounds.Width < 4 || bounds.Height < 4) return;
+            bounds.Inflate(-1, -1);
+            var accent = ((FrameworkElement)AdornedElement).TryFindResource("T.Accent") as Brush ?? SystemColors.HighlightBrush;
+            dc.DrawRoundedRectangle(null, new Pen(accent, 2), bounds, 12, 12);
         }
-        brush.BeginAnimation(Brush.OpacityProperty, new DoubleAnimation(1, 0, TimeSpan.FromSeconds(1.8)) { BeginTime = TimeSpan.FromSeconds(0.6) });
     }
 }

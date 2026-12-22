@@ -410,7 +410,7 @@ public partial class IslandWindow
     // ------------------------------------------------------------------ audio-reactive bars + album-art colour
     private void UpdateEqualizerDrive()
     {
-        var run = CMedia.Visibility == Visibility.Visible && Hub.Media.IsPlaying && IsVisible && !_expanded && CNormal.Visibility == Visibility.Visible;
+        var run = CMedia.Visibility == Visibility.Visible && Hub.Media.IsPlaying && IsVisible && !_expanded && !_card && CNormal.Visibility == Visibility.Visible;
         var reactive = S.AudioReactive && Motion.Intensity > 0.01;
         if (CEq.External != reactive) { CEq.Set(false); CEq.External = reactive; }
         CEq.Set(run);
@@ -423,7 +423,7 @@ public partial class IslandWindow
         var peak = Hub.Audio.Peak();
         // Perceptual curve: quiet passages still move, loud ones don't pin the bars.
         var energy = Math.Sqrt(peak);
-        double[] gain = { 1.05, 0.85, 1.2 };
+        ReadOnlySpan<double> gain = [1.05, 0.85, 1.2];
         for (var i = 0; i < 3; i++)
         {
             var target = 0.2 + energy * gain[i] * (0.65 + 0.45 * _rng.NextDouble());
