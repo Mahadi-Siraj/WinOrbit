@@ -419,8 +419,8 @@ public partial class App : Application
             return;
         }
         // A recording is finished first, so quitting never leaves a broken video behind.
-        if (Capture.ScreenCapture.Recording)
-            try { await Task.WhenAny(Capture.ScreenCapture.StopAsync(), Task.Delay(TimeSpan.FromSeconds(25))); } catch (Exception ex) { Log.WarnOnce("Finishing recording on exit", ex); }
+        try { await Capture.ScreenCapture.FinishAsync().WaitAsync(TimeSpan.FromSeconds(25)); }
+        catch (Exception ex) { Log.WarnOnce("Finishing capture on exit", ex); }
         // An unavailable device or a failed save must not skip the remaining shutdown steps.
         static void Stop(Action stop)
         {

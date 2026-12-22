@@ -90,7 +90,8 @@ internal sealed class Recorder
                     Usage = Native.D3D11_USAGE_DEFAULT, BindFlags = Native.D3D11_BIND_SHADER_RESOURCE | Native.D3D11_BIND_RENDER_TARGET,
                 };
                 Marshal.ThrowExceptionForHR(_gpu.CreateTexture2D(_gpu.Device, ref desc, IntPtr.Zero, out var tex));
-                _slots[i] = new Slot { Texture = tex, Surface = GpuCapture.SurfaceOf(tex) };
+                _slots[i] = new Slot { Texture = tex };
+                _slots[i].Surface = GpuCapture.SurfaceOf(tex);
             }
             _pool = Direct3D11CaptureFramePool.CreateFreeThreaded(_gpu.WinRt, DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, _item.Size);
             _session = _pool.CreateCaptureSession(_item);
@@ -122,9 +123,20 @@ internal sealed class Recorder
         catch
         {
             await r.StopAsync();
-            try { System.IO.File.Delete(path); } catch { }   // the recording already failed; a leftover partial file is not worth a second error
+            // CreateNew may have failed because another program already owns this name.
+            if (r._file is not null) RemovePartial(path);
             throw;
         }
+    }
+
+    internal static void RemovePartial(string path) =>
+        Cleanup("partial recording", () => System.IO.File.Delete(path));
+
+    // Release each native resource independently, including after a partially constructed capture.
+    private static void Cleanup(string name, Action release)
+    {
+        try { release(); }
+        catch (Exception ex) { Log.WarnOnce("Releasing " + name, ex); }
     }
 
     private async Task BeginAsync(RecordOptions o)
@@ -240,9 +252,9 @@ internal sealed class Recorder
         _stopping = true;
         _clock.Stop();
         var end = Now() - _start;
-        try { _pool.FrameArrived -= OnFrame; } catch { }   // shutting down: nothing useful to do if this fails
-        try { _session.Dispose(); } catch { }   // shutting down: nothing useful to do if this fails
-        _loopback?.Stop();   // flushes the last sound and ends the sound stream
+        Cleanup("capture events", () => _pool.FrameArrived -= OnFrame);
+        Cleanup("capture session", _session.Dispose);
+        if (_loopback is not null) await _loopback.StopAsync();
 
         // A screen that didn't change at the end still lasts until Stop: repeat the last picture there.
         if (_lastSlot is { } last && _frames > 0 && end - _lastVideo > 1_000_000 && TakeSlot() is { } copy)
@@ -255,18 +267,19 @@ internal sealed class Recorder
             }
             catch { lock (_slots) copy.Busy = false; }
         }
-        _video.End();
-        _audio.End();
+        Cleanup("recording video stream", _video.End);
+        Cleanup("recording audio stream", _audio.End);
 
         var finished = false;
         if (_transcode is { } t)
         {
             var done = await Task.WhenAny(t, Task.Delay(TimeSpan.FromSeconds(20)));
             if (done != t) _error ??= "Windows took too long to finish the video.";
+            else if (t.IsCanceled) _error ??= "The encoder cancelled the recording.";
             else if (t.IsFaulted) _error ??= "The encoder failed: " + t.Exception?.InnerException?.Message;
             else finished = true;
         }
-        try { _file?.Dispose(); } catch { }   // the result above is already decided; closing the file is best effort
+        Cleanup("recording stream", () => _file?.Dispose());
         Release();
         if (_frames == 0) _error ??= "Nothing was recorded.";
         var saved = finished && _frames > 0;
@@ -276,14 +289,18 @@ internal sealed class Recorder
 
     private void Release()
     {
-        try { _pool?.Dispose(); } catch { }   // shutting down: nothing useful to do if this fails
+        Cleanup("capture frame pool", () => _pool?.Dispose());
         foreach (var s in _slots)
         {
             if (s is null) continue;
-            try { (s.Surface as IDisposable)?.Dispose(); } catch { }   // shutting down: nothing useful to do if this fails
-            if (s.Texture != IntPtr.Zero) { Marshal.Release(s.Texture); s.Texture = IntPtr.Zero; }
+            Cleanup("capture surface", () => (s.Surface as IDisposable)?.Dispose());
+            if (s.Texture != IntPtr.Zero)
+            {
+                Cleanup("capture texture", () => Marshal.Release(s.Texture));
+                s.Texture = IntPtr.Zero;
+            }
         }
-        _gpu.Dispose();
+        Cleanup("capture device", _gpu.Dispose);
     }
 
     /// <summary>The performance counter in 100 ns units: the clock both capture frames and sound packets are stamped with.</summary>
@@ -370,7 +387,9 @@ internal sealed class Recorder
         private readonly Action<string> _fail;
         private readonly long _start;
         private readonly Thread _thread;
+        private readonly TaskCompletionSource _finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private volatile bool _stop;
+        private bool _started;
         private short[] _pending = new short[48_000];
         private int _pendingFrames;
         private long _written;      // frames handed to the encoder
@@ -413,15 +432,23 @@ internal sealed class Recorder
             Marshal.ThrowExceptionForHR(_client.Start());
             _lastPacket = Recorder.Now();
             _thread.Start();
+            _started = true;
         }
 
-        public void Stop()
+        public async Task StopAsync()
         {
             _stop = true;
-            if (_thread.IsAlive) { _thread.Join(1000); return; }
-            // Never started (the encoder couldn't be set up): let the device go now.
-            try { Marshal.ReleaseComObject(_capture); Marshal.ReleaseComObject(_client); } catch { }   // shutting down: nothing useful to do if this fails
-            _lane.End();
+            if (!_started) { ReleaseAudio(); return; }
+            // A finished worker already released its COM objects. Never release them again on the dispatcher.
+            if (await Task.WhenAny(_finished.Task, Task.Delay(1000)) != _finished.Task)
+                Log.Warn("Recording sound did not finish within one second.");
+        }
+
+        private void ReleaseAudio()
+        {
+            Cleanup("audio capture", () => Marshal.ReleaseComObject(_capture));
+            Cleanup("audio client", () => Marshal.ReleaseComObject(_client));
+            Cleanup("recording sound stream", _lane.End);
         }
 
         private void Run()
@@ -472,9 +499,9 @@ internal sealed class Recorder
             catch (Exception ex) { _fail("the sound stopped: " + ex.Message); }
             finally
             {
-                try { _client.Stop(); } catch { }   // shutting down: nothing useful to do if this fails
-                try { Marshal.ReleaseComObject(_capture); Marshal.ReleaseComObject(_client); } catch { }   // shutting down: nothing useful to do if this fails
-                _lane.End();
+                Cleanup("loopback stream", () => _client.Stop());
+                ReleaseAudio();
+                _finished.TrySetResult();
             }
         }
 
