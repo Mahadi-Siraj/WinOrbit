@@ -91,7 +91,7 @@ internal sealed class GlowBand : Grid
     internal void Draw(double seconds)
     {
         var wave = GlowWave.At(seconds);
-        Opacity = wave.Opacity * Math.Min(1, _peak * 1.5);
+        Opacity = wave.Opacity * _peak * (2 - _peak);
         if (_horizontal) _depth.ScaleY = wave.Depth;
         else _depth.ScaleX = wave.Depth;
         double shift = _travel * (1 - Math.Pow(1 - seconds / GlowWave.Seconds, 2));
