@@ -175,7 +175,7 @@ public partial class IslandWindow
         }, "Screen");
         seg.VerticalAlignment = VerticalAlignment.Center;
         seg.HorizontalAlignment = HorizontalAlignment.Right;
-        if (seg.Child is StackPanel sp)
+        if (seg.Child is SelectionTrack track && track.Children.OfType<StackPanel>().FirstOrDefault() is { } sp)
         {
             var radios = sp.Children.OfType<RadioButton>().ToList();
             for (var i = 0; i < radios.Count; i++)

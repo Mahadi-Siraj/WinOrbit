@@ -175,15 +175,7 @@
                         <Grid.RenderTransform><ScaleTransform x:Name="CardTileScale"/></Grid.RenderTransform>
                         <Border x:Name="CardTileFill" CornerRadius="22"/>
                         <!-- a lit upper edge, like light catching the rim of a glass bead -->
-                        <Border x:Name="CardTileEdge" CornerRadius="22" BorderThickness="1">
-                            <Border.BorderBrush>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                    <GradientStop Color="#55FFFFFF" Offset="0"/>
-                                    <GradientStop Color="#08FFFFFF" Offset="0.5"/>
-                                    <GradientStop Color="#18FFFFFF" Offset="1"/>
-                                </LinearGradientBrush>
-                            </Border.BorderBrush>
-                        </Border>
+                        <Border x:Name="CardTileEdge" CornerRadius="22" BorderThickness="1" BorderBrush="{DynamicResource T.SelectionRim}"/>
                         <TextBlock x:Name="CardGlyph" Style="{StaticResource Icon}" FontSize="19" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         <TextBlock x:Name="CardCap" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
                         <Image x:Name="CardLogo" Width="28" Height="28" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" Visibility="Collapsed"/>
@@ -222,7 +214,7 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <Border x:Name="TabBar" Background="{DynamicResource T.Input}" CornerRadius="10" HorizontalAlignment="Left" VerticalAlignment="Center" Padding="1" ClipToBounds="True">
-                            <StackPanel x:Name="Tabs" Orientation="Horizontal"/>
+                            <d:SelectionTrack Radius="8"><StackPanel x:Name="Tabs" Orientation="Horizontal"/></d:SelectionTrack>
                         </Border>
                         <StackPanel Grid.Column="1" Margin="6,0,0,0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                             <Button x:Name="PinButton" Style="{StaticResource Button.Icon}" Content="&#xE718;" Width="30" Height="30" FontSize="12" ToolTip="Keep open" AutomationProperties.Name="Keep open" Click="OnPin"/>
@@ -352,7 +344,7 @@
                             </Grid>
                             <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
                                 <Border Background="{DynamicResource T.Input}" CornerRadius="10" Padding="1" HorizontalAlignment="Left">
-                                    <StackPanel x:Name="FModes" Orientation="Horizontal"/>
+                                    <d:SelectionTrack Radius="8"><StackPanel x:Name="FModes" Orientation="Horizontal"/></d:SelectionTrack>
                                 </Border>
                                 <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                                     <Button x:Name="FStart" Style="{StaticResource Button.Accent}" Content="Start" MinWidth="86" Click="OnFocusToggle"/>

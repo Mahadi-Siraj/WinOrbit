@@ -145,6 +145,7 @@ public partial class App : Application
         Hub.Wallpaper.LiveCaptureAllowed = () => Hub.Settings.LiveWallpaperCapture;
         Hub.Wallpaper.PauseLiveRefresh = () => Hub.Foreground.IsFullscreen;
         Hub.Wallpaper.Watch(Hub.Shell);
+        SystemParameters.StaticPropertyChanged += OnSystemMotion;
         Hub.Wallpaper.PaletteChanged += () => Hub.Theme.Apply();
         Hub.Shell.SettingChanged += area =>
         {
@@ -419,8 +420,15 @@ public partial class App : Application
         Shutdown();
     }
 
+    private void OnSystemMotion(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(SystemParameters.ClientAreaAnimation) or nameof(SystemParameters.HighContrast))
+            Dispatcher.BeginInvoke(Hub.Theme.Apply);
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
+        SystemParameters.StaticPropertyChanged -= OnSystemMotion;
         try { Hub.Store?.Flush(); } catch (Exception ex) { Log.Warn("Saving settings on exit: " + ex.Message); }
         try { Hub.Shell?.RemoveTray(); } catch { }   // shutting down: nothing useful to do if this fails
         _mutex?.Dispose();

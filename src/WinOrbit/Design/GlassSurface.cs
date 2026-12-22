@@ -83,6 +83,8 @@ public class GlassSurface : ContentControl
         new PropertyMetadata(0.0, (d, _) => ((GlassSurface)d).UpdateLight()));
 
     private Border? _shadow;
+    private Border? _glint;
+    private RadialGradientBrush? _reflection;
     private Border? _backdrop;
     private LiquidGlassEffect? _lens;     // curved edges (every other look, and the fallback)
     private LiquidLensEffect? _liquid;    // the liquid lens (Liquid looks, pixel shader 3.0)
@@ -110,6 +112,8 @@ public class GlassSurface : ContentControl
     public override void OnApplyTemplate()
     {
         base.OnApplyTemplate();
+        _glint = GetTemplateChild("PART_Glint") as Border;
+        _reflection = null;
         _shadow = GetTemplateChild("PART_Shadow") as Border;
         _backdrop = GetTemplateChild("PART_Backdrop") as Border;
         _lens = null;
@@ -182,6 +186,20 @@ public class GlassSurface : ContentControl
     private void UpdateLight()
     {
         var shine = (double)GetValue(ShineProperty);
+        // A local one-pixel reflection also works on the non-shader path. Never blur the text layer.
+        if (_glint is not null)
+        {
+            if (shine > 0 && _reflection is null && TryFindResource("G.Glint") is RadialGradientBrush template)
+                _glint.BorderBrush = _reflection = template.Clone();
+            _glint.Opacity = Motion.Intensity <= 0.01 ? 0 : Math.Clamp(shine * OrnamentOpacity, 0, 1);
+            if (_reflection is not null)
+            {
+                var focus = _pointer is { } p
+                    ? new Point(Math.Clamp(p.X / Math.Max(1, ActualWidth), 0, 1), Math.Clamp(p.Y / Math.Max(1, ActualHeight), 0, 1))
+                    : new Point(0.22, 0);
+                if (_reflection.Center != focus) _reflection.Center = _reflection.GradientOrigin = focus;
+            }
+        }
         if (_liquid is not null)
         {
             // The light rests at the upper left; the pointer, while it is over the glass, pulls it round to its side.
@@ -199,7 +217,7 @@ public class GlassSurface : ContentControl
     protected override void OnMouseMove(System.Windows.Input.MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        if (!HasLens || Motion.Intensity <= 0 || ActualWidth < 1 || ActualHeight < 1) return;
+        if (OrnamentOpacity <= 0 || Motion.Intensity <= 0.01 || ActualWidth < 1 || ActualHeight < 1) return;
         _pointer = e.GetPosition(this);
         if (!_over) { _over = true; Glow(0.8, 220); }
         else UpdateLight();
@@ -220,12 +238,10 @@ public class GlassSurface : ContentControl
     /// </summary>
     public void Flare()
     {
-        if (!HasLens || Motion.Intensity <= 0) return;
-        var rest = _over ? 0.8 : 0;
-        var a = new System.Windows.Media.Animation.DoubleAnimation(1.4, rest, TimeSpan.FromMilliseconds(650 * Motion.TimeScale))
-        { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut }, FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop };
-        a.Completed += (_, _) => SetValue(ShineProperty, rest);
-        BeginAnimation(ShineProperty, a);
+        if (OrnamentOpacity <= 0 || Motion.Intensity <= 0.01) return;
+        Springs.Stop(this, ShineProperty);
+        SetValue(ShineProperty, 1.4);
+        Glow(_over ? 0.8 : 0, 520);
         Sweep(0.7);
     }
 
@@ -235,7 +251,7 @@ public class GlassSurface : ContentControl
     /// </summary>
     public void Press(bool down)
     {
-        if (!HasLens || Motion.Intensity <= 0.01) return;
+        if (OrnamentOpacity <= 0 || Motion.Intensity <= 0.01) return;
         if (down)
         {
             if (_liquid is not null) Springs.To(this, FlexProperty, 0.32, 0.14, 1);
@@ -256,10 +272,7 @@ public class GlassSurface : ContentControl
     {
         if (_liquid is null || Motion.Intensity <= 0.01) return;
         Springs.Kick(this, FlexProperty, 2.6 * strength, 0, 0.42, 0.4);
-        var turn = new System.Windows.Media.Animation.DoubleAnimation(-1.1 * strength, 0, TimeSpan.FromMilliseconds(760 * Motion.TimeScale))
-        { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut }, FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop };
-        turn.Completed += (_, _) => SetValue(TurnProperty, 0.0);
-        BeginAnimation(TurnProperty, turn);
+        Springs.Kick(this, TurnProperty, -18 * strength, 0, 0.72, 0.76);
     }
 
     /// <summary>
@@ -288,12 +301,8 @@ public class GlassSurface : ContentControl
         return Math.Clamp((speed - 150) / 2400, 0, LiquidLensEffect.MaxFlex);
     }
 
-    private void Glow(double to, double ms)
-    {
-        var a = new System.Windows.Media.Animation.DoubleAnimation(to, TimeSpan.FromMilliseconds(ms)) { FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop };
-        a.Completed += (_, _) => SetValue(ShineProperty, to);
-        BeginAnimation(ShineProperty, a);
-    }
+    private void Glow(double to, double ms) =>
+        Springs.To(this, ShineProperty, to, ms / 1000, Springs.Smooth);
 
     private void Hook()
     {
@@ -318,6 +327,12 @@ public class GlassSurface : ContentControl
     {
         if (!_hooked) return;
         _hooked = false;
+        _settle?.Stop();
+        _pointer = null;
+        _over = false;
+        Springs.To(this, ShineProperty, 0, 0);
+        Springs.To(this, FlexProperty, 0, 0);
+        Springs.To(this, TurnProperty, 0, 0);
         if (_window is not null) _window.LocationChanged -= OnMoved;
         if (Hub.Ready)
         {
@@ -328,7 +343,22 @@ public class GlassSurface : ContentControl
     }
 
     private void OnMoved(object? sender, EventArgs e) => UpdateBackdrop();
-    private void OnTheme() { UpdateShadow(); UpdateBackdrop(); UpdateLens(); }
+    private void OnTheme()
+    {
+        _reflection = null;
+        if (Motion.Intensity <= 0.01)
+        {
+            _over = false;
+            _pointer = null;
+            Springs.To(this, ShineProperty, 0, 0);
+            Springs.To(this, FlexProperty, 0, 0);
+            Springs.To(this, TurnProperty, 0, 0);
+        }
+        UpdateShadow();
+        UpdateBackdrop();
+        UpdateLens();
+        UpdateLight();
+    }
     private void OnRenderSwitched(Window w) { if (ReferenceEquals(w, _window)) UpdateLens(); }
 
     private void UpdateShadow()

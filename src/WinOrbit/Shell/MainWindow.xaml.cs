@@ -14,19 +14,20 @@ public partial class MainWindow : Window
 {
     private readonly List<(string Id, string Glyph, string Name, Func<PageBase> Create)> _pages = new()
     {
-        ("home", Glyph.Home, "Home", () => new HomePage()),
-        ("appearance", Glyph.Personalize, "Appearance", () => new AppearancePage()),
-        ("studio", Glyph.Drop, "Liquid Glass Editor", () => new StudioPage()),
-        ("wallpaper", Glyph.Picture, "Wallpaper & Gradients", () => new WallpaperPage()),
-        ("island", Glyph.More, "Dynamic Island", () => new IslandPage()),
-        ("widgets", Glyph.Tiles, "Widgets", () => new WidgetsPage()),
-        ("rainmeter", Glyph.Diagnostic, "Rainmeter", () => new RainmeterPage()),
-        ("tweaks", Glyph.System, "Windows Tweaks", () => new TweaksPage()),
-        ("profiles", Glyph.Profiles, "Profiles", () => new ProfilesPage()),
-        ("settings", Glyph.Settings, "Settings", () => new SettingsPage()),
-        ("about", Glyph.Info, "About & Diagnostics", () => new AboutPage()),
+        ("home", DockIcons.Home, "Home", () => new HomePage()),
+        ("appearance", DockIcons.Appearance, "Appearance", () => new AppearancePage()),
+        ("studio", DockIcons.Lens, "Liquid Glass Editor", () => new StudioPage()),
+        ("wallpaper", DockIcons.Scene, "Wallpaper & Gradients", () => new WallpaperPage()),
+        ("island", DockIcons.Island, "Dynamic Island", () => new IslandPage()),
+        ("widgets", DockIcons.Widgets, "Widgets", () => new WidgetsPage()),
+        ("rainmeter", DockIcons.Meter, "Rainmeter", () => new RainmeterPage()),
+        ("tweaks", DockIcons.Desktop, "Windows Tweaks", () => new TweaksPage()),
+        ("profiles", DockIcons.Profiles, "Profiles", () => new ProfilesPage()),
+        ("settings", DockIcons.Settings, "Settings", () => new SettingsPage()),
+        ("about", DockIcons.About, "About & Diagnostics", () => new AboutPage()),
     };
 
+    private readonly List<TextBlock> _labels = new();
     private PageBase? _current;
     private string _currentId = "";
     private bool _systemBackdrop, _software;
@@ -36,7 +37,8 @@ public partial class MainWindow : Window
         InitializeComponent();
         foreach (var p in _pages)
         {
-            var item = new ListBoxItem { Content = p.Name, Tag = p.Glyph, DataContext = p.Id };
+            var item = new ListBoxItem { Content = DockIcons.Label(p.Glyph, p.Name, out var label), DataContext = p.Id, ToolTip = p.Name };
+            _labels.Add(label);
             System.Windows.Automation.AutomationProperties.SetName(item, p.Name);
             Nav.Items.Add(item);
         }
@@ -58,7 +60,16 @@ public partial class MainWindow : Window
             // A maximised chrome-less window overhangs the screen by the resize border; pad it back in.
             Frame.Margin = WindowState == WindowState.Maximized ? new Thickness(7) : new Thickness(0);
         };
-        SizeChanged += (_, e) => SideColumn.Width = new GridLength(e.NewSize.Width < 1000 ? 212 : 248);
+        SizeChanged += (_, e) =>
+        {
+            var compact = e.NewSize.Width < 1040;
+            var width = compact ? 82 : 248;
+            if (SideColumn.Width.Value == width) return;
+            SideColumn.Width = new GridLength(width);
+            var show = compact ? Visibility.Collapsed : Visibility.Visible;
+            Brand.Visibility = ProfileArrow.Visibility = ProfileLabel.Visibility = show;
+            foreach (var label in _labels) label.Visibility = show;
+        };
         IsVisibleChanged += (_, _) =>
         {
             // Pages with live data stop all work while the window is hidden.
@@ -88,6 +99,7 @@ public partial class MainWindow : Window
 
     private void RenderHits()
     {
+        SearchTrack.Select(null);
         SearchResults.Children.Clear();
         if (SearchBox.Text.Trim().Length < 2) { SearchPopup.IsOpen = false; return; }
         if (_hits.Count == 0)
@@ -97,7 +109,7 @@ public partial class MainWindow : Window
             var hit = _hits[i];
             var index = i;
             var row = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 7, 10, 7), Cursor = Cursors.Hand, Background = Brushes.Transparent };
-            if (i == _hitIndex) row.SetResourceReference(Border.BackgroundProperty, "T.AccentSoft");
+            row.MouseMove += (_, _) => { if (index != _hitIndex) ChooseHit(index); };
             var sp = new StackPanel();
             sp.Children.Add(Ui.Text(hit.Label, "Text.Body", 13, FontWeights.SemiBold).With(t => { t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; }));
             sp.Children.Add(Ui.Text(hit.PageName + (hit.Description.Length > 0 ? " · " + hit.Description : ""), "Text.Caption", 11).With(t => { t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; }));
@@ -106,14 +118,21 @@ public partial class MainWindow : Window
             SearchResults.Children.Add(row);
         }
         SearchPopup.IsOpen = true;
+        if (_hits.Count > 0) ChooseHit(0);
+    }
+
+    private void ChooseHit(int index)
+    {
+        _hitIndex = index;
+        SearchTrack.Select((FrameworkElement)SearchResults.Children[index]);
     }
 
     private void OnSearchKey(object sender, KeyEventArgs e)
     {
         switch (e.Key)
         {
-            case Key.Down when _hits.Count > 0: _hitIndex = (_hitIndex + 1) % _hits.Count; RenderHits(); e.Handled = true; break;
-            case Key.Up when _hits.Count > 0: _hitIndex = (_hitIndex - 1 + _hits.Count) % _hits.Count; RenderHits(); e.Handled = true; break;
+            case Key.Down when _hits.Count > 0: ChooseHit((_hitIndex + 1) % _hits.Count); e.Handled = true; break;
+            case Key.Up when _hits.Count > 0: ChooseHit((_hitIndex - 1 + _hits.Count) % _hits.Count); e.Handled = true; break;
             case Key.Enter: OpenHit(); e.Handled = true; break;
             case Key.Escape: SearchBox.Clear(); SearchPopup.IsOpen = false; Frame.Focus(); e.Handled = true; break;
         }
@@ -232,7 +251,8 @@ public partial class MainWindow : Window
             _current.Enter();
             UpdateOptionalPages();   // an advanced page opened from search or a link stays listed while it's open
             Motion.Enter(Header, 8, 260);
-            Motion.Enter(_current, 16, 340);
+            Motion.Enter(_current, 5, 290);
+            if (!force) Motion.Cascade(_current);
         }
         catch (Exception ex)
         {
@@ -253,11 +273,13 @@ public partial class MainWindow : Window
     {
         var p = Hub.Profiles.Find(Hub.Settings.ActiveProfileId);
         ProfileName.Text = p?.Name ?? "Custom";
+        ProfileChip.ToolTip = "Switch profile · " + ProfileName.Text;
+        System.Windows.Automation.AutomationProperties.SetName(ProfileChip, ProfileChip.ToolTip.ToString());
         ProfileGlyph.Text = p?.Glyph ?? Glyph.Personalize;
         SideSubtitle.Text = Hub.Theme.Current.Name;
     }
 
-    private void OnProfileChip(object sender, MouseButtonEventArgs e)
+    private void OnProfileChip(object sender, RoutedEventArgs e)
     {
         var menu = new ContextMenu();
         foreach (var p in Hub.Profiles.All)

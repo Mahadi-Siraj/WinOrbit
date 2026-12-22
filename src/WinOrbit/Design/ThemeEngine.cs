@@ -206,7 +206,7 @@ public sealed class ThemeEngine
             ? palette.Accent
             : ColorMath.Parse(dark ? t.AccentDark : t.AccentLight, palette.Accent);
         Accent = ColorMath.ForMode(accentBase, dark);
-        var onAccent = ColorMath.Contrast(Accent, Colors.White) >= 3.2 ? Colors.White : Color.FromRgb(0x0B, 0x10, 0x18);
+        var onAccent = SurfaceTokens.OnAccent(Accent);
 
         var ink = dark ? Colors.White : Colors.Black;
 
@@ -226,7 +226,7 @@ public sealed class ThemeEngine
         B("T.Text3", text.Alpha(faintAlpha));
         B("T.Accent", Accent);
         B("T.AccentSoft", Accent.Alpha(dark ? 0.20 : 0.16));
-        B("T.AccentHover", ColorMath.Lerp(Accent, ink, dark ? 0.14 : 0.10));
+        B("T.AccentHover", ColorMath.Lerp(Accent, onAccent == Colors.White ? Colors.Black : Colors.White, 0.09));
         B("T.OnAccent", onAccent);
         B("T.Card", Colors.White.Alpha(CardOpacity(dark)));
         B("T.CardHover", dark ? Colors.White.Alpha(0.095) : Colors.White.Alpha(0.82));
@@ -260,15 +260,7 @@ public sealed class ThemeEngine
         highlight.Freeze();
         r["G.Highlight"] = highlight;
 
-        // Illuminated rim: bright where the light hits, faint on the far edge - the "thin lit border".
-        var bi = g.BorderIntensity;
-        var border = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
-        border.GradientStops.Add(new GradientStop(Colors.White.Alpha((dark ? 0.62 : 0.95) * bi), 0));
-        border.GradientStops.Add(new GradientStop(Colors.White.Alpha((dark ? 0.14 : 0.5) * bi), 0.38));
-        border.GradientStops.Add(new GradientStop(Colors.White.Alpha((dark ? 0.06 : 0.3) * bi), 0.68));
-        border.GradientStops.Add(new GradientStop(Colors.White.Alpha((dark ? 0.32 : 0.75) * bi), 1));
-        border.Freeze();
-        r["G.Border"] = border;
+        SurfaceTokens.Apply(r, dark, tint, Accent, g.BorderIntensity, hi);
 
         // Glow: a breath of accent light pooled at the bottom of the glass.
         var glow = new RadialGradientBrush { Center = new Point(0.5, 1.25), GradientOrigin = new Point(0.5, 1.25), RadiusX = 0.85, RadiusY = 0.95 };
@@ -280,11 +272,6 @@ public sealed class ThemeEngine
         // Glass for the controls themselves (cards, buttons, switches, check boxes, menus), so they read as pieces of
         // the same material instead of flat fills. They follow the look's highlight and border strength, but never fade
         // out completely: a control still needs its edge.
-        var rimK = Math.Clamp(bi, 0.5, 1.4);
-        r["T.Rim"] = Vertical(
-            (Colors.White.Alpha((dark ? 0.2 : 0.95) * rimK), 0),
-            ((dark ? Colors.White.Alpha(0.07) : Colors.Black.Alpha(0.05)), 0.5),
-            ((dark ? Colors.White.Alpha(0.045) : Colors.Black.Alpha(0.11)), 1));
         var sheenK = Math.Clamp(hi, 0.4, 1.4);
         r["T.Sheen"] = Vertical(
             (Colors.White.Alpha((dark ? 0.1 : 0.55) * sheenK), 0),
@@ -331,7 +318,8 @@ public sealed class ThemeEngine
         r["F.Title"] = 22.0 * fs;
         r["F.Display"] = 34.0 * fs;
 
-        Motion.Intensity = _store.Settings.General.ReducedMotion ? 0 : Math.Clamp(t.Animation, 0, 1.6);
+        Motion.Intensity = SurfaceTokens.MotionLevel(t.Animation, _store.Settings.General.ReducedMotion,
+            SystemParameters.ClientAreaAnimation, SystemParameters.HighContrast);
 
         _wallpaper.SetGlass(g.Blur, g.BackdropSaturation);
         Applied?.Invoke();
@@ -622,15 +610,34 @@ public static class Motion
         target.BeginAnimation(property, anim, HandoffBehavior.SnapshotAndReplace);
     }
 
-    /// <summary>Fade and lift an element into place; used when pages and panels appear.</summary>
+    /// <summary>Critical fade, spring lift. A new entrance clears any animation still holding opacity.</summary>
     public static void Enter(FrameworkElement el, double offsetY = 14, int ms = 320)
     {
+        el.BeginAnimation(UIElement.OpacityProperty, null);
+        Springs.Stop(el, UIElement.OpacityProperty);
         if (Intensity <= 0.01) { el.Opacity = 1; el.RenderTransform = Transform.Identity; return; }
         var tt = new TranslateTransform(0, offsetY);
         el.RenderTransform = tt;
         el.Opacity = 0;
-        To(el, UIElement.OpacityProperty, 1, ms);
-        To(tt, TranslateTransform.YProperty, 0, ms + 60, Settle);
+        Springs.To(el, UIElement.OpacityProperty, 1, ms * 0.00074, Springs.Smooth);
+        Springs.To(tt, TranslateTransform.YProperty, 0, (ms + 60) / 1000.0, SurfaceTokens.Reflow.Damping);
+    }
+
+    // Move only elements we own and only the first few visible sections. No timer or opacity override.
+    internal static void Cascade(System.Windows.Controls.Panel panel)
+    {
+        if (Intensity <= 0.01) return;
+        int index = 0;
+        foreach (UIElement item in panel.Children)
+        {
+            if (item.Visibility != Visibility.Visible || item.RenderTransform != Transform.Identity) continue;
+            var tt = new TranslateTransform(0, 9);
+            item.RenderTransform = tt;
+            Springs.To(tt, TranslateTransform.YProperty, 0, SurfaceTokens.Reflow.Period, SurfaceTokens.Reflow.Damping,
+                () => { if (item.RenderTransform == tt) item.ClearValue(UIElement.RenderTransformProperty); },
+                index++ * SurfaceTokens.StaggerMs);
+            if (index == SurfaceTokens.CascadeLimit) break;
+        }
     }
 }
 

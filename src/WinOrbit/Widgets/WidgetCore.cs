@@ -131,7 +131,9 @@ public sealed class WidgetWindow : Window
     public bool Raised { get; set; }
 
     /// <summary>What the pointer grabs: holds the glass card, or (Bare style) the content straight on the wallpaper.</summary>
-    private readonly Grid _frame = new();
+    private readonly Grid _frame = new() { RenderTransformOrigin = new Point(0.5, 0.5) };
+    private readonly ScaleTransform _scale = new();
+    private readonly RotateTransform _tilt = new();
     /// <summary>The widget's content and its resize grip.</summary>
     private readonly Grid _body = new();
     private GlassSurface? _glass;
@@ -176,6 +178,7 @@ public sealed class WidgetWindow : Window
         _body.Children.Add(_view);
         _body.Children.Add(_grip);
         _grip.Template = GripTemplate();
+        _frame.RenderTransform = new TransformGroup { Children = { _scale, _tilt } };
         root.Children.Add(_frame);
         Content = root;
         ApplyStyle();
@@ -193,7 +196,13 @@ public sealed class WidgetWindow : Window
             ApplyAppearance();
             _view.Start();
             if (Hub.Ready) Hub.Wallpaper.BackdropsChanged += UpdateBareInk;
-            if (Motion.Intensity > 0.01) { _frame.Opacity = 0; Motion.To(_frame, OpacityProperty, Math.Clamp(Instance.Opacity, 0.2, 1), 360); }
+            if (Motion.Intensity > 0.01)
+            {
+                _frame.Opacity = 0;
+                Springs.To(_frame, OpacityProperty, Math.Clamp(Instance.Opacity, 0.2, 1), 0.3, Springs.Smooth);
+                _scale.ScaleX = _scale.ScaleY = 0.956;
+                SetLift(false);
+            }
         };
         Closed += (_, _) => { _closing = true; _view.Stop(); if (Hub.Ready) Hub.Wallpaper.BackdropsChanged -= UpdateBareInk; };
         DpiChanged += (_, _) => Dispatcher.BeginInvoke(Place);
@@ -202,6 +211,7 @@ public sealed class WidgetWindow : Window
         _frame.MouseLeftButtonDown += OnDown;
         _frame.MouseMove += OnMove;
         _frame.MouseLeftButtonUp += OnUp;
+        _frame.LostMouseCapture += (_, _) => { if (_pressed) FinishDrag(); };
         _frame.MouseRightButtonUp += (_, e) => { ShowMenu(); e.Handled = true; };
         _frame.MouseEnter += (_, _) => { if (!L.Locked) Motion.To(_grip, OpacityProperty, 0.55, 160); };
         _frame.MouseLeave += (_, _) => Motion.To(_grip, OpacityProperty, 0, 220);
@@ -374,6 +384,7 @@ public sealed class WidgetWindow : Window
 
     public void ApplyAppearance()
     {
+        Springs.Stop(_frame, OpacityProperty);
         _frame.Opacity = Math.Clamp(Instance.Opacity, 0.2, 1);
         ApplyMaterial();
         if (Topmost != Instance.Pinned) Topmost = Instance.Pinned;
@@ -428,7 +439,8 @@ public sealed class WidgetWindow : Window
         _pressed = true; _dragging = false;
         Native.GetCursorPos(out _pressCursor);
         _pressX = Instance.X; _pressY = Instance.Y;
-        _frame.CaptureMouse();
+        _pressed = _frame.CaptureMouse();
+        if (_pressed) _glass?.Press(true);
     }
 
     private void OnMove(object sender, MouseEventArgs e)
@@ -437,7 +449,13 @@ public sealed class WidgetWindow : Window
         Native.GetCursorPos(out var p);
         int dx = p.X - _pressCursor.X, dy = p.Y - _pressCursor.Y;
         if (!_dragging && Math.Abs(dx) + Math.Abs(dy) < 5) return;
-        _dragging = true;
+        if (!_dragging)
+        {
+            _dragging = true;
+            SetLift(true);
+        }
+        if (Motion.Intensity > 0.01)
+            SurfaceTokens.Follow.Move(_tilt, RotateTransform.AngleProperty, Physics.RubberBand(dx / 45.0, 1.1));
 
         // Follow the cursor onto another display if it crosses over.
         var current = Monitors.Find(Instance.Monitor);
@@ -458,8 +476,23 @@ public sealed class WidgetWindow : Window
     {
         if (!_pressed) return;
         if (_dragging) OnMove(sender, e);     // apply the release point: the last move event can be coalesced away
+        FinishDrag();
+    }
+
+    private void SetLift(bool dragging)
+    {
+        var size = dragging ? 1.016 : 1;
+        SurfaceTokens.Lift.Move(_scale, ScaleTransform.ScaleXProperty, size);
+        SurfaceTokens.Lift.Move(_scale, ScaleTransform.ScaleYProperty, size);
+        if (!dragging) SurfaceTokens.Release.Move(_tilt, RotateTransform.AngleProperty, 0);
+    }
+
+    private void FinishDrag()
+    {
         _pressed = false;
-        _frame.ReleaseMouseCapture();
+        if (_frame.IsMouseCaptured) _frame.ReleaseMouseCapture();
+        _glass?.Press(false);
+        SetLift(false);
         if (_dragging) { _dragging = false; Hub.Store.Save(); Hub.Widgets.NotifyChanged(); }
     }
 

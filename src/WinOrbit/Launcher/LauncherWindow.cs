@@ -22,6 +22,9 @@ public sealed class LauncherWindow : Window
     private readonly TextBox _box = new();
     private readonly TextBlock _hint = new();
     private readonly StackPanel _list = new();
+    private readonly SelectionTrack _track = new() { Radius = 14, Inset = 1, Margin = new Thickness(10, 8, 10, 4) };
+    private readonly List<(TextBlock Subtitle, TextBlock Enter)> _labels = [];
+    private int _session;
     private readonly TextBlock _footer = new();
     private List<LauncherItem> _results = new();
     private List<LauncherItem> _snapshot = new();
@@ -69,13 +72,13 @@ public sealed class LauncherWindow : Window
         var divider = new Border { Height = 1, Margin = new Thickness(18, 0, 18, 0) };
         divider.SetResourceReference(Border.BackgroundProperty, "T.Divider");
 
-        _list.Margin = new Thickness(10, 8, 10, 4);
+        _track.Children.Add(_list);
         _footer.FontSize = 11;
         _footer.Margin = new Thickness(22, 2, 22, 12);
         _footer.SetResourceReference(TextBlock.ForegroundProperty, "T.Text3");
-        _footer.Text = "↑ ↓ choose   ·   Enter open   ·   Esc close";
 
-        var stack = new StackPanel { Children = { search, divider, _list, _footer } };
+
+        var stack = new StackPanel { Children = { search, divider, _track, _footer } };
         _glass.Content = stack;
         Content = new Grid { Margin = new Thickness(Pad), Children = { _glass } };
 
@@ -95,7 +98,9 @@ public sealed class LauncherWindow : Window
     public void Open()
     {
         _snapshot = LauncherIndex.Snapshot();
-        _ = LauncherIndex.WarmUp().ContinueWith(_ => Dispatcher.BeginInvoke(Refresh));
+        var session = ++_session;
+        var warming = LauncherIndex.WarmUp();
+        if (!warming.IsCompleted) _ = RefreshAfterIndex(warming, session);
         Native.GetCursorPos(out var cursor);
         var mon = Monitors.All().FirstOrDefault(m => cursor.X >= m.Bounds.Left && cursor.X < m.Bounds.Right && cursor.Y >= m.Bounds.Top && cursor.Y < m.Bounds.Bottom) ?? Monitors.Primary;
         var scale = mon.Scale <= 0 ? 1 : mon.Scale;
@@ -109,6 +114,8 @@ public sealed class LauncherWindow : Window
         Native.SetForegroundWindow(hwnd);
         _box.Focus();
         _box.SelectAll();
+        _glass.BeginAnimation(OpacityProperty, null);
+        _glass.Opacity = 1;
         if (Motion.Intensity > 0.01)
         {
             _glass.Opacity = 0;
@@ -120,6 +127,12 @@ public sealed class LauncherWindow : Window
             Motion.To(st, ScaleTransform.ScaleYProperty, 1, 260, Motion.Spring);
         }
         _glass.UpdateBackdrop();
+    }
+
+    private async Task RefreshAfterIndex(Task warming, int session)
+    {
+        await warming;
+        if (IsVisible && _session == session && _selected == 0 && _armed is null) Refresh();
     }
 
     public void Dismiss()
@@ -151,20 +164,23 @@ public sealed class LauncherWindow : Window
 
     private void Render()
     {
+        _track.Select(null);
+        _labels.Clear();
         _list.Children.Clear();
+        _footer.Text = _box.Text.Length == 0 ? "Try  /task   ·   shelf   ·   glow music" :
+            "↑ ↓  Choose     Enter  Select     Esc  Clear";
         if (_results.Count == 0)
         {
             _list.Children.Add(Ui.Text(_box.Text.Length == 0 ? "Start typing — the apps you open most will show up here." : "No matches.", "Text.Caption", 12.5).With(t => t.Margin = new Thickness(12, 6, 12, 8)));
             return;
         }
         for (var i = 0; i < _results.Count; i++) _list.Children.Add(Row(_results[i], i));
+        SelectRow(_selected, true);
     }
 
     private FrameworkElement Row(LauncherItem item, int index)
     {
-        var selected = index == _selected;
         var row = new Border { CornerRadius = new CornerRadius(14), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 1, 0, 1), Cursor = Cursors.Hand, Background = Brushes.Transparent };
-        if (selected) { row.SetResourceReference(Border.BackgroundProperty, "T.AccentSoft"); }
         var g = new Grid();
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -184,20 +200,42 @@ public sealed class LauncherWindow : Window
 
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(Ui.Text(item.Title, "Text.Body", item.Kind == ItemKind.Calc ? 17 : 14, FontWeights.SemiBold).With(t => { t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; }));
-        var sub = _armed == item.Key ? "Press Enter again to confirm" : item.Subtitle;
-        text.Children.Add(Ui.Text(sub, "Text.Caption", 11.5).With(t => { t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; if (_armed == item.Key) t.SetResourceReference(TextBlock.ForegroundProperty, "T.Warn"); }));
+        var sub = Ui.Text(item.Subtitle, "Text.Caption", 11.5);
+        sub.TextTrimming = TextTrimming.CharacterEllipsis;
+        sub.TextWrapping = TextWrapping.NoWrap;
+        text.Children.Add(sub);
         Grid.SetColumn(text, 1);
         g.Children.Add(text);
-        if (selected)
-        {
-            var enter = Ui.Text("↵", "Text.Caption", 13).With(t => { t.VerticalAlignment = VerticalAlignment.Center; t.Margin = new Thickness(8, 0, 0, 0); });
-            Grid.SetColumn(enter, 2);
-            g.Children.Add(enter);
-        }
+        var enter = Ui.Text("↵", "Text.Caption", 15);
+        enter.Margin = new Thickness(8, 0, 0, 0);
+        enter.VerticalAlignment = VerticalAlignment.Center;
+        enter.Visibility = Visibility.Hidden;
+        Grid.SetColumn(enter, 2);
+        g.Children.Add(enter);
+        _labels.Add((sub, enter));
         row.Child = g;
-        row.MouseEnter += (_, _) => { if (_selected != index) { _selected = index; Render(); } };
-        row.MouseLeftButtonUp += (_, _) => { _selected = index; Run(); };
+        // A stationary pointer must not steal a keyboard selection when results change underneath it.
+        row.MouseMove += (_, _) => { if (_selected != index) SelectRow(index); };
+        row.MouseLeftButtonUp += (_, _) => { if (_selected != index) SelectRow(index); Run(); };
         return row;
+    }
+
+    private void SelectRow(int index, bool initial = false)
+    {
+        if (!initial)
+        {
+            var previous = _labels[_selected];
+            previous.Enter.Visibility = Visibility.Hidden;
+            if (_armed is not null)
+            {
+                previous.Subtitle.Text = _results[_selected].Subtitle;
+                previous.Subtitle.SetResourceReference(TextBlock.ForegroundProperty, "T.Text2");
+            }
+        }
+        _armed = null;
+        _selected = index;
+        _labels[index].Enter.Visibility = Visibility.Visible;
+        _track.Select((FrameworkElement)_list.Children[index], initial);
     }
 
     private void OnKey(object sender, KeyEventArgs e)
@@ -208,10 +246,10 @@ public sealed class LauncherWindow : Window
                 if (_box.Text.Length > 0) _box.Clear(); else Dismiss();
                 e.Handled = true; break;
             case Key.Down:
-                if (_results.Count > 0) { _selected = (_selected + 1) % _results.Count; _armed = null; Render(); }
+                if (_results.Count > 0) { SelectRow((_selected + 1) % _results.Count); }
                 e.Handled = true; break;
             case Key.Up:
-                if (_results.Count > 0) { _selected = (_selected - 1 + _results.Count) % _results.Count; _armed = null; Render(); }
+                if (_results.Count > 0) { SelectRow((_selected - 1 + _results.Count) % _results.Count); }
                 e.Handled = true; break;
             case Key.Enter:
                 Run(); e.Handled = true; break;
@@ -222,7 +260,14 @@ public sealed class LauncherWindow : Window
     {
         if (_selected < 0 || _selected >= _results.Count) return;
         var item = _results[_selected];
-        if (item.Confirm && _armed != item.Key) { _armed = item.Key; Render(); return; }
+        if (item.Confirm && _armed != item.Key)
+        {
+            _armed = item.Key;
+            var label = _labels[_selected].Subtitle;
+            label.Text = "Select again to confirm";
+            label.SetResourceReference(TextBlock.ForegroundProperty, "T.Warn");
+            return;
+        }
         _armed = null;
         Dismiss();
         try

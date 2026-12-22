@@ -100,6 +100,7 @@
                         <Border CornerRadius="{TemplateBinding CornerRadius}" Background="{DynamicResource G.Highlight}" Opacity="{TemplateBinding OrnamentOpacity}" IsHitTestVisible="False"/>
                         <Border CornerRadius="{TemplateBinding CornerRadius}" BorderThickness="1" BorderBrush="{DynamicResource G.Stroke}" Margin="-1" IsHitTestVisible="False" Opacity="0.6"/>
                         <Border CornerRadius="{TemplateBinding CornerRadius}" BorderThickness="1" BorderBrush="{DynamicResource G.Border}" IsHitTestVisible="False"/>
+                        <Border x:Name="PART_Glint" CornerRadius="{TemplateBinding CornerRadius}" BorderThickness="1" IsHitTestVisible="False" Opacity="0"/>
                         <ContentPresenter Margin="{TemplateBinding Padding}"
                                           HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
@@ -124,13 +125,15 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <!-- A pane of glass: tinted fill, a sheen across the top and a lit rim -->
-                    <Grid>
-                        <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource R.Control}" SnapsToDevicePixels="True"/>
-                        <Border x:Name="sheen" CornerRadius="{DynamicResource R.Control}" Background="{DynamicResource T.Sheen}" Margin="1" IsHitTestVisible="False"/>
-                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"/>
-                    </Grid>
+                    <d:ActionSurface Pressed="{TemplateBinding IsPressed}">
+                        <!-- A pane of glass: tinted fill, a sheen across the top and a lit rim -->
+                        <Grid>
+                            <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource R.Control}" SnapsToDevicePixels="True"/>
+                            <Border x:Name="sheen" CornerRadius="{DynamicResource R.Control}" Background="{DynamicResource T.Sheen}" Margin="1" IsHitTestVisible="False"/>
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"/>
+                        </Grid>
+                    </d:ActionSurface>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="bd" Property="Background" Value="{DynamicResource T.CardHover}"/>
@@ -162,21 +165,15 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <!-- Coloured glass: the accent with a gloss across the top and a bright upper rim -->
-                    <Grid>
-                        <Border x:Name="bd" Background="{DynamicResource T.Accent}" CornerRadius="{DynamicResource R.Control}" SnapsToDevicePixels="True"/>
-                        <Border CornerRadius="{DynamicResource R.Control}" Background="{DynamicResource T.Gloss}" IsHitTestVisible="False"/>
-                        <Border CornerRadius="{DynamicResource R.Control}" BorderThickness="1" IsHitTestVisible="False">
-                            <Border.BorderBrush>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                    <GradientStop Color="#66FFFFFF" Offset="0"/>
-                                    <GradientStop Color="#10FFFFFF" Offset="0.5"/>
-                                    <GradientStop Color="#18000000" Offset="1"/>
-                                </LinearGradientBrush>
-                            </Border.BorderBrush>
-                        </Border>
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"/>
-                    </Grid>
+                    <d:ActionSurface Pressed="{TemplateBinding IsPressed}" Primary="True">
+                        <!-- Coloured glass: the accent with a gloss across the top and a bright upper rim -->
+                        <Grid>
+                            <Border x:Name="bd" Background="{DynamicResource T.Accent}" CornerRadius="{DynamicResource R.Control}" SnapsToDevicePixels="True"/>
+                            <Border CornerRadius="{DynamicResource R.Control}" Background="{DynamicResource T.Gloss}" IsHitTestVisible="False"/>
+                            <Border CornerRadius="{DynamicResource R.Control}" BorderThickness="1" BorderBrush="{DynamicResource T.SelectionRim}" IsHitTestVisible="False"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"/>
+                        </Grid>
+                    </d:ActionSurface>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="bd" Property="Background" Value="{DynamicResource T.AccentHover}"/>
@@ -212,9 +209,11 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="17">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
+                    <d:ActionSurface Pressed="{TemplateBinding IsPressed}">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="17">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </d:ActionSurface>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="bd" Property="Background" Value="{DynamicResource T.CardHover}"/>
@@ -236,11 +235,13 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Grid>
-                        <Border x:Name="bd" Background="{DynamicResource T.Accent}" CornerRadius="100"/>
-                        <Border CornerRadius="100" Background="{DynamicResource T.Gloss}" BorderThickness="1" BorderBrush="#40FFFFFF" IsHitTestVisible="False"/>
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Grid>
+                    <d:ActionSurface Pressed="{TemplateBinding IsPressed}" Primary="True">
+                        <Grid>
+                            <Border x:Name="bd" Background="{DynamicResource T.Accent}" CornerRadius="100"/>
+                            <Border CornerRadius="100" Background="{DynamicResource T.Gloss}" BorderThickness="1" BorderBrush="{DynamicResource T.SelectionRim}" IsHitTestVisible="False"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                    </d:ActionSurface>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="bd" Property="Background" Value="{DynamicResource T.AccentHover}"/>
@@ -368,18 +369,19 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Grid Margin="2">
-                        <Border x:Name="bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="{DynamicResource R.Small}"/>
-                        <Border x:Name="sheen" CornerRadius="{DynamicResource R.Small}" Background="{DynamicResource T.Sheen}" Margin="1" Visibility="Collapsed" IsHitTestVisible="False"/>
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
-                    </Grid>
+                    <d:ActionSurface Pressed="{TemplateBinding IsPressed}">
+                        <Grid Margin="2">
+                            <Border x:Name="bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="{DynamicResource R.Small}"/>
+                            <Border x:Name="sheen" CornerRadius="{DynamicResource R.Small}" Background="{DynamicResource T.Sheen}" Margin="1" Visibility="Collapsed" IsHitTestVisible="False"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
+                        </Grid>
+                    </d:ActionSurface>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="bd" Property="Background" Value="{DynamicResource T.Card}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="bd" Property="Background" Value="{DynamicResource T.AccentSoft}"/>
-                            <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource T.Rim}"/>
+                            <Setter TargetName="bd" Property="Background" Value="Transparent"/>
                             <Setter TargetName="sheen" Property="Visibility" Value="Visible"/>
                             <Setter Property="Foreground" Value="{DynamicResource T.Text}"/>
                             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -710,14 +712,11 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ListBoxItem">
-                    <Grid Height="40" Margin="0,1" Background="Transparent">
-                        <Border x:Name="bd" CornerRadius="{DynamicResource R.Control}" Background="Transparent"/>
-                        <Border x:Name="pill" Width="3" Height="16" CornerRadius="2" Background="{DynamicResource T.Accent}" HorizontalAlignment="Left" Opacity="0"/>
-                        <StackPanel Orientation="Horizontal" Margin="14,0,10,0" VerticalAlignment="Center">
-                            <TextBlock x:Name="glyph" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="{StaticResource F.Icons}" FontSize="16"
-                                       Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" Width="22"/>
-                            <ContentPresenter Margin="12,0,0,0" VerticalAlignment="Center"/>
-                        </StackPanel>
+                    <Grid Height="44" Background="Transparent">
+                        <Border x:Name="bd" Margin="1" CornerRadius="15" Background="Transparent"/>
+                        <ContentPresenter VerticalAlignment="Center" Margin="0,0,4,0"/>
+                        <Border x:Name="pill" Width="3" Height="14" CornerRadius="2" Margin="2,0,0,0"
+                                Background="{DynamicResource T.Accent}" HorizontalAlignment="Left" Opacity="0"/>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -725,9 +724,8 @@
                             <Setter Property="Foreground" Value="{DynamicResource T.Text}"/>
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="bd" Property="Background" Value="{DynamicResource T.CardHover}"/>
+                            <Setter TargetName="bd" Property="Background" Value="Transparent"/>
                             <Setter TargetName="pill" Property="Opacity" Value="1"/>
-                            <Setter TargetName="glyph" Property="Foreground" Value="{DynamicResource T.Accent}"/>
                             <Setter Property="Foreground" Value="{DynamicResource T.Text}"/>
                             <Setter Property="FontWeight" Value="SemiBold"/>
                         </Trigger>

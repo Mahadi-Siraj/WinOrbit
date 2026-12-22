@@ -101,6 +101,7 @@ public partial class IslandWindow
         {
             if (fresh)
             {
+                Pill.Flare();
                 // Calm: the card comes into focus a beat after the glass starts to grow.
                 if (feel.IsCalm) { FadeIn(Card, 200, 50); if (blur) BlurPass(Card, 6, 0, 260, 50); }
                 else { Card.Opacity = 0; Motion.To(Card, OpacityProperty, 1, 180); }
@@ -114,7 +115,14 @@ public partial class IslandWindow
             Springs.To(CardTitleShift, TranslateTransform.XProperty, 0, 0.42, feel.IsCalm ? 0.95 : 0.85);
             Springs.To(CardSubShift, TranslateTransform.XProperty, 0, 0.52, feel.IsCalm ? 0.95 : 0.85);
         }
-        else Card.Opacity = 1;
+        else
+        {
+            Motion.To(Card, OpacityProperty, 1, 0);
+            Springs.To(CardTileScale, ScaleTransform.ScaleXProperty, 1, 0);
+            Springs.To(CardTileScale, ScaleTransform.ScaleYProperty, 1, 0);
+            Springs.To(CardTitleShift, TranslateTransform.XProperty, 0, 0);
+            Springs.To(CardSubShift, TranslateTransform.XProperty, 0, 0);
+        }
 
         if (toggle is { } on) FlipSwitch(on, switchColor ?? color);
 

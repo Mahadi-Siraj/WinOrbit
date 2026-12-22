@@ -22,67 +22,50 @@
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- ================= Sidebar ================= -->
-            <Grid Margin="14,14,4,14">
+            <!-- The dock shrinks to a single column of icons on narrow windows. -->
+            <Grid Margin="14,14,0,14">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
-                <StackPanel Orientation="Horizontal" Margin="10,4,0,18" WindowChrome.IsHitTestVisibleInChrome="False">
-                    <Image Source="/Assets/winorbit.ico" Width="30" Height="30" RenderOptions.BitmapScalingMode="HighQuality"/>
-                    <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="WinOrbit" FontSize="16.5" FontWeight="SemiBold"/>
-                        <TextBlock x:Name="SideSubtitle" Text="Liquid Glass desktop" FontSize="11.5" Foreground="{DynamicResource T.Text3}"/>
+                <Grid Margin="10,4,10,20">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="46"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Image Source="/Assets/winorbit.ico" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <StackPanel x:Name="Brand" Grid.Column="1" Margin="6,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="WinOrbit" FontSize="17" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="SideSubtitle" TextTrimming="CharacterEllipsis" FontSize="12" Foreground="{DynamicResource T.Text2}"/>
                     </StackPanel>
-                </StackPanel>
-
-                <!-- Settings search -->
-                <Grid Grid.Row="1" Margin="0,0,0,12" WindowChrome.IsHitTestVisibleInChrome="True">
-                    <Border CornerRadius="10" Background="{DynamicResource T.Input}" BorderBrush="{DynamicResource T.Stroke}" BorderThickness="1" Padding="10,0,8,0" Height="34">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource T.Text3}" Margin="0,0,8,0"/>
-                            <TextBlock x:Name="SearchHint" Grid.Column="1" Text="Search settings" FontSize="12.5" Foreground="{DynamicResource T.Text3}" VerticalAlignment="Center" IsHitTestVisible="False"/>
-                            <TextBox x:Name="SearchBox" Grid.Column="1" Style="{StaticResource TextBox.Bare}" FontSize="12.5" VerticalAlignment="Center"
-                                     AutomationProperties.Name="Search settings" TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKey" LostKeyboardFocus="OnSearchLostFocus"/>
-                        </Grid>
-                    </Border>
-                    <Popup x:Name="SearchPopup" PlacementTarget="{Binding ElementName=SearchBox}" Placement="Bottom" VerticalOffset="10" HorizontalOffset="-30" AllowsTransparency="True" StaysOpen="True">
-                        <Border Width="340" CornerRadius="14" Padding="6" Background="{DynamicResource T.Popup}" BorderBrush="{DynamicResource T.StrokeStrong}" BorderThickness="1" Margin="0,0,14,14">
-                            <Border.Effect>
-                                <DropShadowEffect BlurRadius="24" ShadowDepth="6" Direction="270" Opacity="0.35"/>
-                            </Border.Effect>
-                            <StackPanel x:Name="SearchResults"/>
-                        </Border>
-                    </Popup>
                 </Grid>
-
-                <ListBox x:Name="Nav" Grid.Row="2" ItemContainerStyle="{StaticResource NavItem}" SelectionChanged="OnNav"
-                         AutomationProperties.Name="Sections" KeyboardNavigation.TabNavigation="Once"/>
-
-                <Border Grid.Row="3" Style="{StaticResource Card}" Padding="12,10" Margin="0,10,0,0" Cursor="Hand" MouseLeftButtonUp="OnProfileChip"
-                        ToolTip="Switch profile">
+                <Border Grid.Row="1" VerticalAlignment="Top" CornerRadius="23" Padding="8" BorderThickness="1"
+                        BorderBrush="{DynamicResource T.Rim}" Background="{DynamicResource T.Dock}">
+                    <d:SelectionTrack Radius="15" Inset="1">
+                        <ListBox x:Name="Nav" ItemContainerStyle="{StaticResource NavItem}" SelectionChanged="OnNav"
+                                 ScrollViewer.VerticalScrollBarVisibility="Hidden" ScrollViewer.CanContentScroll="False"
+                                 AutomationProperties.Name="Sections" KeyboardNavigation.TabNavigation="Once"/>
+                    </d:SelectionTrack>
+                </Border>
+                <Button Grid.Row="2" x:Name="ProfileChip" Padding="8,9" Margin="0,12,0,0" Click="OnProfileChip"
+                        HorizontalContentAlignment="Stretch" AutomationProperties.Name="Switch profile" ToolTip="Switch profile">
                     <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="46"/>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <Border Width="32" Height="32" CornerRadius="10" Background="{DynamicResource T.AccentSoft}">
-                            <TextBlock x:Name="ProfileGlyph" Style="{StaticResource Icon}" Foreground="{DynamicResource T.Accent}" FontSize="14"/>
+                        <Border Width="34" Height="34" CornerRadius="17" Background="{DynamicResource T.Selection}">
+                            <TextBlock x:Name="ProfileGlyph" Style="{StaticResource Icon}" Foreground="{DynamicResource T.Accent}" FontSize="15"/>
                         </Border>
-                        <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                        <StackPanel x:Name="ProfileLabel" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
                             <TextBlock Text="PROFILE" Style="{StaticResource Text.Label}" FontSize="10"/>
                             <TextBlock x:Name="ProfileName" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
-                        <TextBlock Grid.Column="2" Text="&#xE70D;" Style="{StaticResource Icon}" FontSize="10" Foreground="{DynamicResource T.Text3}"/>
+                        <TextBlock x:Name="ProfileArrow" Grid.Column="2" Text="&#xE70D;" Style="{StaticResource Icon}" FontSize="10" Margin="7,0" Foreground="{DynamicResource T.Text3}"/>
                     </Grid>
-                </Border>
+                </Button>
             </Grid>
 
             <!-- ================= Content ================= -->
@@ -92,7 +75,34 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <Grid Height="44">
+                <Grid Height="48">
+                    <!-- Settings search -->
+                    <Grid Width="308" HorizontalAlignment="Left" Margin="22,6,0,0" WindowChrome.IsHitTestVisibleInChrome="True">
+                        <Border CornerRadius="17" Background="{DynamicResource T.Input}" BorderBrush="{DynamicResource T.Rim}" BorderThickness="1" Padding="10,0,8,0" Height="34">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource T.Text3}" Margin="0,0,8,0"/>
+                                <TextBlock x:Name="SearchHint" Grid.Column="1" Text="Search settings" FontSize="12.5" Foreground="{DynamicResource T.Text3}" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                                <TextBlock Grid.Column="2" Text="Ctrl K" FontSize="11" Foreground="{DynamicResource T.Text3}" VerticalAlignment="Center" Margin="6,0,6,0" IsHitTestVisible="False"/>
+                                <TextBox x:Name="SearchBox" Grid.Column="1" Style="{StaticResource TextBox.Bare}" FontSize="12.5" VerticalAlignment="Center"
+                                         AutomationProperties.Name="Search settings" TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKey" LostKeyboardFocus="OnSearchLostFocus"/>
+                            </Grid>
+                        </Border>
+                        <Popup x:Name="SearchPopup" PlacementTarget="{Binding ElementName=SearchBox}" Placement="Bottom" VerticalOffset="10" HorizontalOffset="-30" AllowsTransparency="True" StaysOpen="True">
+                            <Border Width="340" CornerRadius="14" Padding="6" Background="{DynamicResource T.Popup}" BorderBrush="{DynamicResource T.StrokeStrong}" BorderThickness="1" Margin="0,0,14,14">
+                                <Border.Effect>
+                                    <DropShadowEffect BlurRadius="24" ShadowDepth="6" Direction="270" Opacity="0.35"/>
+                                </Border.Effect>
+                                <d:SelectionTrack x:Name="SearchTrack" Radius="9" Inset="0"><StackPanel x:Name="SearchResults"/></d:SelectionTrack>
+                            </Border>
+                        </Popup>
+                    </Grid>
+
+
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" WindowChrome.IsHitTestVisibleInChrome="True">
                         <Button Style="{StaticResource Button.Caption}" Content="&#xE921;" Click="OnMinimize" AutomationProperties.Name="Minimise"/>
                         <Button x:Name="MaxButton" Style="{StaticResource Button.Caption}" Content="&#xE922;" Click="OnMaximize" AutomationProperties.Name="Maximise"/>
@@ -100,13 +110,13 @@
                     </StackPanel>
                 </Grid>
 
-                <Grid Grid.Row="1" Margin="22,0,8,0">
+                <Grid Grid.Row="1" Margin="22,10,8,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
                     <StackPanel x:Name="Header" Margin="2,0,24,18">
-                        <TextBlock x:Name="PageTitle" Style="{StaticResource Text.Display}" FontSize="30"/>
+                        <TextBlock x:Name="PageTitle" Style="{StaticResource Text.Display}" FontSize="32"/>
                         <TextBlock x:Name="PageSubtitle" Style="{StaticResource Text.Muted}" Margin="0,4,0,0" MaxWidth="760" HorizontalAlignment="Left"/>
                     </StackPanel>
                     <ScrollViewer x:Name="Scroller" Grid.Row="1" Style="{StaticResource PageScroll}">

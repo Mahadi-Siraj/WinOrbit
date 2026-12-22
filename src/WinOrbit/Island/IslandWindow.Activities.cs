@@ -25,7 +25,6 @@ public partial class IslandWindow
 
     private int ActivityCount => Hub.Island?.Activities.Items.Count(ActivityAllowed) ?? 0;
 
-    /// <summary>The colour an activity asked for, from the closed set; while it needs you it turns orange.</summary>
     /// <summary>A colour deepened (same hue) until it reads as text on light glass: 4.5:1 against white.</summary>
     internal static Color ReadableOnLight(Color c)
     {
@@ -78,21 +77,26 @@ public partial class IslandWindow
         {
             var key = a.Sender + "/" + a.Id;
             if ((!_appShown || key != _appShownKey) && CNormal.Visibility == Visibility.Visible && !_expanded) { Pop(CApp); if (!_appShown) Droplet(0.8); }
+            DrawAppActivity(a, !_appShown || key != _appShownKey);
             _appShownKey = key;
-            DrawAppActivity(a);
         }
         _appShown = a is not null;
         UpdateAppClock(a);
     }
 
-    private void DrawAppActivity(AppActivity a)
+    private void DrawAppActivity(AppActivity a, bool changed = false)
     {
         var now = DateTime.UtcNow;
         var ink = ActivityInk(a);
         var ringed = a.Look is ActivityLook.Progress or ActivityLook.Countdown;
         CAppRing.Visibility = ringed ? Visibility.Visible : Visibility.Collapsed;
         CAppRing.Ink = ink;
-        CAppRing.Value = a.Ring(now);
+        // Do not inherit the previous app's progress or continuously animate a countdown.
+        var value = a.Ring(now);
+        if (changed || a.Look != ActivityLook.Progress || !CAppRing.IsVisible)
+            Springs.To(CAppRing, Ring.ValueProperty, value, 0);
+        else if (Springs.TargetOf(CAppRing, Ring.ValueProperty) != value)
+            Springs.To(CAppRing, Ring.ValueProperty, value, SurfaceTokens.Selection.Period, Springs.Smooth);
         CAppDisc.Background = ringed ? null : Soft(ink, 0x38);
         CAppGlyph.Text = a.Glyph;
         CAppGlyph.Foreground = ink;
