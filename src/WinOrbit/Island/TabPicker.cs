@@ -34,7 +34,7 @@ internal static class TabChoice
             case "agents": S.CodingAgents = on; break;
             case "usage": S.AiUsage = on; break;
             case "notifications": S.Notifications = on; break;
-            case "ai": if (!on) Hub.Settings.Ai.Enabled = false; break;   // turning it on happens in its own section
+            case "ai": if (!on) { Hub.Settings.Ai.Enabled = false; Hub.AiChat.Clear(); } break;   // turning it on happens in its own section
             default:
                 if (on && !S.Modules.Contains(id)) S.Modules.Add(id);
                 if (!on) S.Modules.Remove(id);

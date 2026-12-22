@@ -29,7 +29,12 @@ public partial class IslandWindow
         if (!_chatHooked)
         {
             _chatHooked = true;
-            Action changed = () => { if (_expanded && _tab == "ai") UpdateChat(); };
+            Action changed = () =>
+            {
+                if (Hub.AiChat.Turns.Count == 0) _chatInput?.Clear();
+                if (_expanded && _tab == "ai") UpdateChat();
+                else if (Hub.AiChat.Turns.Count == 0) { _chatList?.Children.Clear(); TabAi.Children.Clear(); _chatRows.Clear(); }
+            };
             Hub.AiChat.Changed += changed;
             Closed += (_, _) => Hub.AiChat.Changed -= changed;
         }
@@ -112,7 +117,6 @@ public partial class IslandWindow
         var busy = Hub.AiChat.Busy;
         _chatSend.Content = Ui.Icon(busy ? GlyphStop : GlyphSend, busy ? 11 : 13, "T.OnAccent");
         _chatSend.ToolTip = busy ? "Stop" : "Send (Enter)";
-        System.Windows.Automation.AutomationProperties.SetName(_chatSend, busy ? "Stop" : "Send");
         System.Windows.Automation.AutomationProperties.SetName(_chatSend, busy ? "Stop the answer" : "Send");
         _chatSend.Opacity = busy || _chatInput.Text.Trim().Length > 0 ? 1 : 0.45;
     }
