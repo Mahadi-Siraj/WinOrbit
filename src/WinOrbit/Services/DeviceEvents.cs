@@ -53,11 +53,11 @@ public sealed class DeviceEvents : IDisposable
     private (NetKind Kind, string Name) _net = (NetKind.None, "");
     private bool _netKnown;
     private DeviceWatcher? _bt, _ble, _usb;
-    private readonly Dictionary<string, (string Name, bool Connected, string Kind)> _btDevices = new();
-    private readonly Dictionary<string, Guid> _btContainers = new();
+    private BluetoothSession? _bluetooth;
+    private bool _disposed;
     private readonly Dictionary<string, string> _usbDevices = new();
     private readonly Dictionary<string, DateTime> _recent = new();
-    private bool _btReady, _bleReady, _usbReady;
+    private volatile bool _usbReady;
 
     private const int VkCapital = 0x14, VkNumLock = 0x90, VkScroll = 0x91;
 
@@ -66,6 +66,7 @@ public sealed class DeviceEvents : IDisposable
     /// <summary>Start or stop each source to match the island settings (called on start-up and on every change).</summary>
     public void Apply()
     {
+        if (_disposed) return;
         var s = _settings();
         var on = s.Enabled;
         try { SetKeys(on && s.LockKeyAlerts); } catch (Exception ex) { Log.Warn("Lock-key alerts unavailable: " + ex.Message); }
@@ -118,6 +119,7 @@ public sealed class DeviceEvents : IDisposable
         {
             NetworkInformation.NetworkStatusChanged -= OnNetworkStatus;
             _netDebounce?.Stop();
+            _netDebounce = null;
             _netKnown = false;
         }
     }
@@ -210,6 +212,7 @@ public sealed class DeviceEvents : IDisposable
         {
             _wifiRadio = await QuickControls.FindRadio(RadioKind.WiFi);
             _btRadio = await QuickControls.FindRadio(RadioKind.Bluetooth);
+            if (_disposed) return;
             foreach (var r in new[] { _wifiRadio, _btRadio })
             {
                 if (r is null) continue;
@@ -222,19 +225,23 @@ public sealed class DeviceEvents : IDisposable
 
     private void OnRadioState(Radio r, object _)
     {
+        var kind = r.Kind;
+        bool Wanted() => !_disposed && (kind == RadioKind.WiFi ? _wifiRadioWanted : _btRadioWanted);
         var on = r.State == RadioState.On;
         lock (_radioOn)
         {
-            if (_radioOn.TryGetValue(r.Kind, out var was) && was == on) return;   // Windows repeats the same state
-            _radioOn[r.Kind] = on;
+            if (_radioOn.TryGetValue(kind, out var was) && was == on) return;   // Windows repeats the same state
+            _radioOn[kind] = on;
         }
-        if (r.Kind == RadioKind.WiFi ? !_wifiRadioWanted : !_btRadioWanted) return;
+        if (!Wanted()) return;
         _ui.BeginInvoke(async () =>
         {
             // Airplane mode switches every radio at once; its own card says it, so the radios stay quiet.
             await Task.Delay(600);
+            if (!Wanted()) return;
+            lock (_radioOn) if (_radioOn.GetValueOrDefault(kind) != on) return;
             if ((DateTime.UtcNow - _airplaneAt).TotalSeconds < 3) return;
-            RadioChanged?.Invoke(r.Kind, on);
+            RadioChanged?.Invoke(kind, on);
         });
     }
 
@@ -258,8 +265,16 @@ public sealed class DeviceEvents : IDisposable
 
     private void SetModes(bool on)
     {
-        if (on == (_modeWatchers.Count > 0)) return;
-        if (!on) { foreach (var w in _modeWatchers) w.Dispose(); _modeWatchers.Clear(); return; }
+        if (!on)
+        {
+            foreach (var w in _modeWatchers) w.Dispose();
+            _modeWatchers.Clear();
+            foreach (var timer in _modeSettle.Values) timer.Stop();
+            _modeSettle.Clear();
+            _modes.Clear();
+            return;
+        }
+        if (_modeWatchers.Count > 0) return;
         Watch("dark", Microsoft.Win32.Registry.CurrentUser, PersonalizeKey, ReadDark);
         Watch("night", Microsoft.Win32.Registry.CurrentUser, NightKey, () => QuickControls.NightLightOn);
         Watch("airplane", Microsoft.Win32.Registry.LocalMachine, AirplaneKey, ReadAirplane);
@@ -285,6 +300,7 @@ public sealed class DeviceEvents : IDisposable
     // for the writes to finish, then compare with what we saw last.
     private void Settle(string mode, Func<bool?> read)
     {
+        if (!_modes.ContainsKey(mode)) return;
         if (!_modeSettle.TryGetValue(mode, out var t))
         {
             t = new DispatcherTimer(DispatcherPriority.Normal, _ui) { Interval = TimeSpan.FromMilliseconds(200) };
@@ -331,71 +347,69 @@ public sealed class DeviceEvents : IDisposable
 
     private void SetBluetooth(bool on)
     {
-        if (on == (_bt is not null)) return;
+        if (on == (_bluetooth is not null)) return;
         if (!on)
         {
-            foreach (var w in new[] { _bt, _ble }) StopWatcher(w);
-            _bt = _ble = null; _btReady = _bleReady = false;
-            lock (_btDevices) { _btDevices.Clear(); _btContainers.Clear(); }
-            lock (_btLinks) { foreach (var d in _btLinks.Values) try { d.Dispose(); } catch { } _btLinks.Clear(); }   // shutting down: nothing useful to do if this fails
+            _bluetooth?.Dispose();
+            _bluetooth = null;
+            StopWatcher(_bt);
+            StopWatcher(_ble);
+            _bt = _ble = null;
             return;
         }
-        _btOn = true;
-        _bt = BtWatcher(ClassicBt, false, () => _btReady = true);
-        _ble = BtWatcher(LowEnergyBt, true, () => _bleReady = true);
+        var session = _bluetooth = new BluetoothSession();
+        try
+        {
+            _bt = BtWatcher(ClassicBt, false, session);
+            _ble = BtWatcher(LowEnergyBt, true, session);
+        }
+        catch
+        {
+            SetBluetooth(false);
+            throw;
+        }
     }
 
-    private DeviceWatcher BtWatcher(string protocol, bool lowEnergy, Action ready)
+    private DeviceWatcher BtWatcher(string protocol, bool lowEnergy, BluetoothSession session)
     {
         var aqs = $"System.Devices.Aep.ProtocolId:=\"{protocol}\" AND System.Devices.Aep.IsPaired:=System.StructuredQueryType.Boolean#True";
         var w = DeviceInformation.CreateWatcher(aqs, BtProps, DeviceInformationKind.AssociationEndpoint);
         w.Added += (sender, d) =>
         {
-            lock (_btDevices)
-            {
-                _btDevices[d.Id] = (d.Name, IsConnected(d.Properties), BtKind(d.Name, d.Properties));
-                if (d.Properties.TryGetValue("System.Devices.Aep.ContainerId", out var c) && c is Guid g) _btContainers[d.Id] = g;
-            }
-            _ = Link(d.Id, lowEnergy);
+            var container = d.Properties.TryGetValue("System.Devices.Aep.ContainerId", out var c) && c is Guid g ? g : Guid.Empty;
+            var device = new BluetoothSession.Device(d.Id, d.Name, BtKind(d.Name, d.Properties), container, IsConnected(d.Properties));
+            if (session.Add(device)) _ = Link(session, device, lowEnergy);
         };
-        w.Updated += (_, u) => { if (u.Properties.TryGetValue("System.Devices.Aep.IsConnected", out var v) && v is bool c) BtSet(u.Id, c); };
-        w.Removed += (_, u) =>
+        w.Updated += (_, u) =>
         {
-            lock (_btDevices) { _btDevices.Remove(u.Id); _btContainers.Remove(u.Id); }
-            lock (_btLinks) if (_btLinks.Remove(u.Id, out var l)) try { l.Dispose(); } catch { }   // the device has gone; its link may already be closed
+            if (u.Properties.TryGetValue("System.Devices.Aep.IsConnected", out var v) && v is bool c)
+                BtSet(session, u.Id, c);
         };
-        w.EnumerationCompleted += (_, _) => ready();
+        w.Removed += (_, u) => session.Remove(u.Id);
+        w.EnumerationCompleted += (_, _) => session.Ready(lowEnergy);
         w.Start();
         return w;
     }
 
     // The fast path: the Bluetooth stack raises ConnectionStatusChanged as soon as the link comes up or drops,
     // a few seconds before the device watcher's property update. Holding the object does not connect anything.
-    private readonly Dictionary<string, IDisposable> _btLinks = new();
-    private volatile bool _btOn;
-
-    private async Task Link(string id, bool lowEnergy)
+    private async Task Link(BluetoothSession session, BluetoothSession.Device device, bool lowEnergy)
     {
+        var id = device.Id;
         try
         {
             IDisposable? link = null;
             if (lowEnergy)
             {
                 var d = await BluetoothLEDevice.FromIdAsync(id);
-                if (d is not null) { d.ConnectionStatusChanged += (s, _) => BtSet(id, s.ConnectionStatus == BluetoothConnectionStatus.Connected); link = d; }
+                if (d is not null) { d.ConnectionStatusChanged += (s, _) => BtSet(session, id, s.ConnectionStatus == BluetoothConnectionStatus.Connected, device); link = d; }
             }
             else
             {
                 var d = await BluetoothDevice.FromIdAsync(id);
-                if (d is not null) { d.ConnectionStatusChanged += (s, _) => BtSet(id, s.ConnectionStatus == BluetoothConnectionStatus.Connected); link = d; }
+                if (d is not null) { d.ConnectionStatusChanged += (s, _) => BtSet(session, id, s.ConnectionStatus == BluetoothConnectionStatus.Connected, device); link = d; }
             }
-            if (link is null) return;
-            lock (_btLinks)
-            {
-                if (!_btOn) { link.Dispose(); return; }   // switched off meanwhile
-                if (_btLinks.Remove(id, out var old)) try { old.Dispose(); } catch { }   // replacing an old link that may already be closed
-                _btLinks[id] = link;
-            }
+            if (link is not null) session.Attach(device, link);
         }
         catch { /* the watcher's updates still cover this device */ }
     }
@@ -404,51 +418,41 @@ public sealed class DeviceEvents : IDisposable
         => props.TryGetValue("System.Devices.Aep.IsConnected", out var v) && v is bool b && b;
 
     /// <summary>Both Bluetooth sources end here; the stored state makes the second one to arrive a no-op.</summary>
-    private void BtSet(string id, bool connected)
+    private void BtSet(BluetoothSession session, string id, bool connected, BluetoothSession.Device? sender = null)
     {
-        string name, kind;
-        bool was;
-        Guid container;
-        lock (_btDevices)
-        {
-            if (!_btDevices.TryGetValue(id, out var known)) return;
-            (name, was, kind) = known;
-            _btDevices[id] = (name, connected, kind);
-            _btContainers.TryGetValue(id, out container);
-        }
-        if (was == connected || !(_btReady && _bleReady) || string.IsNullOrWhiteSpace(name)) return;
-        // Some devices drop and reconnect within a second (headsets switching profiles): announce once.
-        if (Bounce("bt|" + name + connected, 4)) return;
+        if (session.Transition(id, connected, sender) is not { } change) return;
+        var d = change.Device;
         _ui.BeginInvoke(async () =>
         {
             if (!connected)
             {
-                // Bluetooth switched off drops every device at once; "Bluetooth off" says it all.
+                // Bluetooth switched off drops every device at once. Let the radio announce it.
                 await Task.Delay(450);
                 if (_btRadio is { } r && r.State != RadioState.On) return;
-                lock (_btDevices)
-                    if (_btDevices.TryGetValue(id, out var current) && current.Item2) return;
             }
-            BluetoothChanged?.Invoke(name, kind, connected);
+            if (!session.Current(change) || Bounce("bt|" + d.Name + connected, 4)) return;
+            BluetoothChanged?.Invoke(d.Name, d.Kind, connected);
+            if (connected && d.Container != Guid.Empty) await ReportBattery(session, change);
         });
-        if (connected && container != Guid.Empty) _ = ReportBattery(name, container);
     }
 
     /// <summary>
     /// The headset's battery, read once or twice in the seconds after it connects (Windows fills it in when the
     /// device first reports it). Only the Bluetooth stack's own property is read; nothing is sent to the device.
     /// </summary>
-    private async Task ReportBattery(string name, Guid container)
+    private async Task ReportBattery(BluetoothSession session, BluetoothSession.Change change)
     {
+        var container = change.Device.Container;
         foreach (var wait in new[] { 1500, 3000 })
         {
             await Task.Delay(wait);
-            if (!_btOn) return;
+            if (!session.Current(change)) return;
             try
             {
                 var nodes = await DeviceInformation.FindAllAsync($"System.Devices.ContainerId:=\"{{{container}}}\"", new[] { BatteryKey }, DeviceInformationKind.Device);
                 var level = Battery(nodes.Select(n => n.Properties.TryGetValue(BatteryKey, out var v) ? v : null));
-                if (level is { } percent) { _ = _ui.BeginInvoke(() => BluetoothBattery?.Invoke(name, percent)); return; }
+                if (!session.Current(change)) return;
+                if (level is { } percent) { BluetoothBattery?.Invoke(change.Device.Name, percent); return; }
             }
             catch (Exception ex) { Log.Warn("Bluetooth battery unavailable: " + ex.GetType().Name); return; }
         }
@@ -563,12 +567,14 @@ public sealed class DeviceEvents : IDisposable
 
     public void Dispose()
     {
-        _keys?.Stop();
-        if (_netOn) NetworkInformation.NetworkStatusChanged -= OnNetworkStatus;
-        try { SetWlan(false); } catch { }   // shutting down: nothing useful to do if this fails
-        try { SetModes(false); } catch { }   // shutting down: nothing useful to do if this fails
+        if (_disposed) return;
+        _disposed = true;
+        SetKeys(false);
+        SetBluetooth(false);
+        SetUsb(false);
+        SetModes(false);
+        SetNetwork(false);
+        SetWlan(false);
         foreach (var r in new[] { _wifiRadio, _btRadio }) if (r is not null) r.StateChanged -= OnRadioState;
-        foreach (var w in new[] { _bt, _ble, _usb }) StopWatcher(w);
-        lock (_btLinks) { foreach (var d in _btLinks.Values) try { d.Dispose(); } catch { } _btLinks.Clear(); }   // shutting down: nothing useful to do if this fails
     }
 }
