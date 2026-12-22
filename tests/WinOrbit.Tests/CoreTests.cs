@@ -317,7 +317,7 @@ public class RainmeterTests
 /// test classes in parallel, so these share one collection and take turns; otherwise one test could load or save the
 /// other's temp folder.
 /// </summary>
-[CollectionDefinition(Name)]
+[CollectionDefinition(Name, DisableParallelization = true)]
 public sealed class DataFolderTests { public const string Name = "Data folder"; }
 
 [Collection(DataFolderTests.Name)]

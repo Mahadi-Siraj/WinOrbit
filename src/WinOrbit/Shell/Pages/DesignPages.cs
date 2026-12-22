@@ -838,7 +838,7 @@ public static class ThemeIO
         if (dlg.ShowDialog() != true) return;
         var copy = t.Clone();
         copy.BuiltIn = false;
-        Json.Write(dlg.FileName, copy);
+        Json.WriteRequired(dlg.FileName, copy);
     }
 
     public static Theme? Import()

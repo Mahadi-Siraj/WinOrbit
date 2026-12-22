@@ -8,7 +8,6 @@ namespace WinOrbit.Core;
 /// <summary>Only portable application data belongs in a ZIP. Windows recovery files stay on this PC.</summary>
 internal static class DataBackup
 {
-    private static readonly JsonSerializerOptions ImportOptions = new(Json.Options) { RespectNullableAnnotations = true };
     private static readonly string[] Folders = ["themes", "profiles", "sets"];
 
     internal static bool Includes(string name)
@@ -113,7 +112,7 @@ internal static class DataBackup
         // Validate the entire archive before replacing any file. Keep this PC's access choices.
         if (name.Equals("settings.json", StringComparison.OrdinalIgnoreCase))
         {
-            var settings = JsonSerializer.Deserialize<AppSettings>(input, ImportOptions);
+            var settings = JsonSerializer.Deserialize<AppSettings>(input, Json.ReadOptions);
             if (settings?.Island is null || settings.General is null) throw new InvalidDataException("Invalid settings.");
             settings.Island = ProfileService.ForDesktop(settings.Island, current.Island);
             settings.General.LiveGlass = current.General.LiveGlass;
@@ -135,6 +134,6 @@ internal static class DataBackup
             "sets" => typeof(DesktopSet),
             _ => typeof(UserData)
         };
-        if (JsonSerializer.Deserialize(staged, type, ImportOptions) is null) throw new InvalidDataException("Empty backup entry.");
+        if (JsonSerializer.Deserialize(staged, type, Json.ReadOptions) is null) throw new InvalidDataException("Empty backup entry.");
     }
 }

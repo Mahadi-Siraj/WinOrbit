@@ -227,8 +227,8 @@ public static class DesktopSets
     public static DesktopSet SaveCurrentAs(string name)
     {
         var set = Capture(name);
+        Json.WriteRequired(FileOf(set), set);
         UserSets.Add(set);
-        Json.Write(FileOf(set), set);
         Hub.Settings.ActiveSetId = set.Id;
         Hub.Store.Save();
         Changed?.Invoke();
@@ -238,8 +238,13 @@ public static class DesktopSets
     public static void Delete(DesktopSet set)
     {
         if (set.BuiltIn) return;
+        Json.DeleteRequired(FileOf(set));
         UserSets.RemoveAll(s => s.Id == set.Id);
-        try { if (File.Exists(FileOf(set))) File.Delete(FileOf(set)); } catch (Exception ex) { Log.Error("Delete set failed", ex); }
+        if (Hub.Settings.ActiveSetId == set.Id)
+        {
+            Hub.Settings.ActiveSetId = "";
+            Hub.Store.Save();
+        }
         Changed?.Invoke();
     }
 
@@ -249,7 +254,7 @@ public static class DesktopSets
         var copy = Json.Clone(set);
         foreach (var w in copy.Widgets) foreach (var key in PrivateOptions) w.Options.Remove(key);
         var theme = Hub.Theme.Find(copy.ThemeId);
-        Json.Write(path, new DesktopSetFile { Set = copy, Theme = theme is { BuiltIn: false } ? theme : null });
+        Json.WriteRequired(path, new DesktopSetFile { Set = copy, Theme = theme is { BuiltIn: false } ? theme : null });
     }
 
     /// <summary>Read a shared set file, keep it with your sets and return it; null when the file isn't a usable set.</summary>
@@ -262,8 +267,8 @@ public static class DesktopSets
         if (set is null) return null;
         if (file.Theme is not null) { var t = Hub.Theme.SaveAsNew(file.Theme, Trim(file.Theme.Name, 60)); set.ThemeId = t.Id; }
         else if (set.ThemeId.Length > 0 && Hub.Theme.Find(set.ThemeId) is null) set.ThemeId = "";
+        Json.WriteRequired(FileOf(set), set);
         UserSets.Add(set);
-        Json.Write(FileOf(set), set);
         Changed?.Invoke();
         return set;
     }

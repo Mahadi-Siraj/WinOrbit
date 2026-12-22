@@ -64,20 +64,6 @@ public class SpatialSurfaceTests
         Assert.InRange(Math.Abs(v), 0, 0.001);
     }
 
-    private static void OnSta(Action check)
-    {
-        Exception? error = null;
-        var thread = new Thread(() =>
-        {
-            try { check(); }
-            catch (Exception e) { error = e; }
-        }) { IsBackground = true };
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromSeconds(30)), "WPF layout did not settle.");
-        if (error is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();
-    }
-
     private static void Layout(FrameworkElement root, double width)
     {
         root.Measure(new Size(width, double.PositiveInfinity));
@@ -86,7 +72,7 @@ public class SpatialSurfaceTests
     }
 
     [Fact]
-    public void Highlight_follows_unequal_segments_and_replacement_without_changing_measurement() => OnSta(() =>
+    public void Highlight_follows_unequal_segments_and_replacement_without_changing_measurement() => WpfTest.Run(() =>
     {
         var strip = new StackPanel { Orientation = Orientation.Horizontal };
         var track = new SelectionTrack { Children = { strip } };
@@ -121,7 +107,7 @@ public class SpatialSurfaceTests
     }
 
     [Fact]
-    public void Showing_or_hiding_the_page_twice_does_not_duplicate_subscriptions() => OnSta(() =>
+    public void Showing_or_hiding_the_page_twice_does_not_duplicate_subscriptions() => WpfTest.Run(() =>
     {
         var page = new TestPage();
         page.EnsureBuilt();
@@ -140,7 +126,7 @@ public class SpatialSurfaceTests
     });
 
     [Fact]
-    public void Offscreen_equalizer_never_starts_its_own_animation() => OnSta(() =>
+    public void Offscreen_equalizer_never_starts_its_own_animation() => WpfTest.Run(() =>
     {
         var equalizer = new Equalizer();
         equalizer.Set(true);
@@ -150,7 +136,7 @@ public class SpatialSurfaceTests
     });
 
     [Fact]
-    public void Search_reveal_does_not_replace_the_sections_theme_or_change_its_size() => OnSta(() =>
+    public void Search_reveal_does_not_replace_the_sections_theme_or_change_its_size() => WpfTest.Run(() =>
     {
         var page = new StackPanel();
         var section = new Border { BorderThickness = new Thickness(1), BorderBrush = Brushes.Orange, Tag = new Kit.SearchTag("Motion","") };
@@ -166,7 +152,7 @@ public class SpatialSurfaceTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void Compiled_templates_render_and_the_dock_icons_parse(bool dark) => OnSta(() =>
+    public void Compiled_templates_render_and_the_dock_icons_parse(bool dark) => WpfTest.Run(() =>
     {
         var resources = new ResourceDictionary
         {

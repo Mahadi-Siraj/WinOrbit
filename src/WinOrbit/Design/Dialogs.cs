@@ -64,7 +64,7 @@ public static class Dialogs
         }
     }
 
-    public static bool Confirm(string title, string message, string ok = "Continue", string cancel = "Cancel", string? detail = null)
+    public static bool Confirm(string title, string message, string ok = "Continue", string cancel = "Cancel", string? detail = null, bool defaultCancel = false)
     {
         var d = new DialogWindow(title, 440);
         d.Body.Children.Add(Ui.Text(message, "Text.Muted"));
@@ -75,8 +75,8 @@ public static class Dialogs
             box.Child = Ui.Text(detail, "Text.Caption");
             d.Body.Children.Add(box);
         }
-        d.AddButton(cancel, false);
-        d.AddButton(ok, true, "Button.Accent", true);
+        d.AddButton(cancel, false, isDefault: defaultCancel);
+        d.AddButton(ok, true, "Button.Accent", !defaultCancel);
         return d.ShowDialog() == true;
     }
 

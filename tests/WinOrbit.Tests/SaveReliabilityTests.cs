@@ -1,0 +1,130 @@
+using System.IO;
+using System.Windows.Threading;
+using WinOrbit.Core;
+using WinOrbit.Design;
+using WinOrbit.Services;
+using WinOrbit.Wallpaper;
+using Xunit;
+
+namespace WinOrbit.Tests;
+
+[Collection(DataFolderTests.Name)]
+public sealed class SaveReliabilityTests : IDisposable
+{
+    private readonly string _original = Paths.Root;
+    private readonly string _root = Directory.CreateTempSubdirectory("winorbit-save-").FullName;
+    private readonly Store _store = new();
+
+    public SaveReliabilityTests()
+    {
+        Paths.OverrideRoot(_root);
+        _store.Load();
+    }
+
+    public void Dispose()
+    {
+        Paths.OverrideRoot(_original);
+        Directory.Delete(_root, true);
+    }
+
+    [Fact]
+    public void Rapid_edit_switch_undo_and_flush_preserve_both_themes() => WpfTest.Run(() =>
+    {
+        var intensity = Motion.Intensity;
+        try
+        {
+            var engine = new ThemeEngine(_store, new WallpaperEngine(Dispatcher.CurrentDispatcher), new());
+            engine.Load();
+            var second = engine.SaveAsNew(engine.Current, "Second");
+            engine.Edit(t => t.CornerRadius = 11);
+            var first = engine.Current.Id;
+            engine.Edit(t => t.CornerRadius = 12);
+            Assert.Equal(12, engine.Find(first)!.CornerRadius);
+            engine.Use(second.Id);
+            engine.Edit(t => t.CornerRadius = 20);
+            engine.Undo();
+            Assert.Equal(second.Id, engine.Current.Id);
+            engine.Redo();
+            engine.Use(first);
+            Assert.Equal(12, engine.Current.CornerRadius);
+            Assert.True(_store.TryFlush());
+            engine.Load();
+            Assert.Equal(12, engine.Current.CornerRadius);
+            Assert.Equal(20, engine.Find(second.Id)!.CornerRadius);
+            Assert.False(engine.CanUndo);
+        }
+        finally { Motion.Intensity = intensity; }
+    });
+
+    [Fact]
+    public void Pending_snapshots_coalesce_and_deleting_one_cancels_its_write() => WpfTest.Run(() =>
+    {
+        _ = Dispatcher.CurrentDispatcher;
+        var theme = new Theme { Id = "one", Name = "A" };
+        _store.QueueTheme(theme);
+        theme.Name = "B";
+        _store.QueueTheme(theme);
+        theme.Name = "C";
+        var other = new Theme { Id = "two" };
+        _store.QueueTheme(other);
+        Assert.Empty(_store.LoadUserThemes());
+        _store.DeleteTheme(other);
+        Assert.True(_store.TryFlush());
+        Assert.Equal("B", Assert.Single(_store.LoadUserThemes()).Name);
+    });
+
+    [Fact]
+    public void A_blocked_theme_keeps_its_pointer_pending_while_notes_save_and_retry_works() => WpfTest.Run(() =>
+    {
+        _ = Dispatcher.CurrentDispatcher;
+        var blocked = Directory.CreateDirectory(Path.Combine(Paths.Themes, "locked.json"));
+        _store.Settings.ActiveThemeId = "locked";
+        _store.QueueTheme(new Theme { Id = "locked" });
+        _store.Save();
+        _store.Data.Notes["note"] = "keep";
+        _store.SaveData();
+        Assert.False(_store.TryFlush());
+        Assert.False(File.Exists(Paths.Settings));
+        Assert.Equal("keep", Json.Read<UserData>(Paths.Data)!.Notes["note"]);
+        blocked.Delete();
+        Assert.True(_store.TryFlush());
+        Assert.Equal("locked", Assert.Single(_store.LoadUserThemes()).Id);
+        Assert.Equal("locked", Json.Read<AppSettings>(Paths.Settings)!.ActiveThemeId);
+    });
+
+    [Fact]
+    public void Failed_explicit_profile_changes_leave_the_collection_intact() => WpfTest.Run(() =>
+    {
+        var old = Hub.Store;
+        Hub.Store = _store;
+        try
+        {
+            var profiles = new ProfileService();
+            var p = new Profile { Id = "profile", Name = "Original" };
+            profiles.UserProfiles.Add(p);
+            Directory.CreateDirectory(Path.Combine(Paths.Profiles, "profile.json"));
+            Assert.Throws<StorageException>(() => profiles.Rename(p, "New name"));
+            Assert.Equal("Original", p.Name);
+            Assert.Throws<StorageException>(() => profiles.Delete(p));
+            Assert.Same(p, Assert.Single(profiles.UserProfiles));
+        }
+        finally { Hub.Store = old; }
+    });
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{")]
+    [InlineData("""{"General":null}""")]
+    public void Recovery_repairs_the_primary_and_keeps_the_valid_previous_copy(string damaged)
+    {
+        Assert.True(Json.Write(Paths.Settings + Json.BackupSuffix, new AppSettings { ActiveThemeId = "previous" }));
+        File.WriteAllText(Paths.Settings, damaged);
+        _store.Load();
+        Assert.Equal("previous", _store.Settings.ActiveThemeId);
+        Assert.False(_store.IsFirstRun);
+        Assert.True(_store.TryFlush());
+        Assert.Equal(damaged, File.ReadAllText(Paths.Settings + ".corrupt"));
+        Assert.Equal("previous", Json.Read<AppSettings>(Paths.Settings)!.ActiveThemeId);
+        Assert.Equal("previous", Json.Read<AppSettings>(Paths.Settings + Json.BackupSuffix)!.ActiveThemeId);
+    }
+}
