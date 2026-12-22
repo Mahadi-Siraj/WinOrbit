@@ -127,6 +127,9 @@ begin
   end;
 end;
 
+var
+  KeepRecoveryData: Boolean;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   DataDir: String;
@@ -138,12 +141,19 @@ begin
     if FileExists(DataDir + '\backups\windows-settings-backup.json') then
       if SuppressibleMsgBox('WinOrbit changed some Windows appearance settings (for example accent colour or taskbar options).' + #13#10#13#10 +
                 'Restore them to how they were before WinOrbit?', mbConfirmation, MB_YESNO, IDNO) = IDYES then
-        Exec(ExpandConstant('{app}\WinOrbit.exe'), '--revert-tweaks', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+      begin
+        // Not started, or a non-zero exit code: some original values are still only in the backup, so it has to stay.
+        KeepRecoveryData := not Exec(ExpandConstant('{app}\WinOrbit.exe'), '--revert-tweaks', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+        if not KeepRecoveryData then KeepRecoveryData := ResultCode <> 0;
+        if KeepRecoveryData then
+          SuppressibleMsgBox('Not every Windows setting could be restored. Your WinOrbit data, with the original values, is kept.' + #13#10#13#10 +
+                    'To try again, reinstall WinOrbit and use Windows Tweaks > Revert all.', mbError, MB_OK, IDOK);
+      end;
   end;
   if CurUninstallStep = usPostUninstall then
   begin
     DataDir := ExpandConstant('{userappdata}\WinOrbit');
-    if DirExists(DataDir) then
+    if (not KeepRecoveryData) and DirExists(DataDir) then
       if SuppressibleMsgBox('Also delete your WinOrbit settings, themes, profiles, notes and tasks?' + #13#10#13#10 +
                 'Choose No to keep them for a future reinstall. Rainmeter and its skins are never touched.',
                 mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then

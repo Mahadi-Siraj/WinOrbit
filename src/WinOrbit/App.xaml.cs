@@ -53,8 +53,8 @@ public partial class App : Application
             {
                 Paths.Ensure();
                 var restored = WindowsIntegration.Tweaks.RevertAll();
-                Log.Info($"Windows settings restored: {restored.Restored}, pending: {restored.Pending}");
-                result = restored.Pending == 0 ? 0 : 1;
+                Log.Info($"Windows settings restored: {restored.Restored}, pending: {restored.Pending}, no longer possible: {restored.Lost}");
+                result = restored.ExitCode;
             }
             catch (Exception ex) { Log.Error("Revert", ex); result = 1; }
             Shutdown(result);

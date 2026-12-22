@@ -88,6 +88,8 @@ public static class WallpaperControl
     /// <summary>The synchronous core: the shell interface, then the old system call (all screens only) if the interface can't be made.</summary>
     internal static bool Set(string path, string? screenId)
     {
+        // No picture, just the background colour: the system call documents "" for that, the shell interface doesn't.
+        if (path.Length == 0) return screenId is null && Native.SystemParametersInfo(Native.SPI_SETDESKWALLPAPER, 0, "", Native.SPIF_UPDATEINIFILE | Native.SPIF_SENDCHANGE);
         try
         {
             var dw = (IDesktopWallpaper)new DesktopWallpaperCom();

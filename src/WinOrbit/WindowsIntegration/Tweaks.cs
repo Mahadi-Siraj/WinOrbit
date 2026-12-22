@@ -183,6 +183,7 @@ public static class Tweaks
     public sealed class Backup
     {
         public DateTime Taken { get; set; }
+        [System.Text.Json.Serialization.JsonRequired]   // every record has it; without it the file is damaged, not empty
         public Dictionary<string, int> Values { get; set; } = new();   // tweak id → original option
         public string? AccentColor { get; set; }
         public string? Wallpaper { get; set; }
@@ -215,7 +216,7 @@ public static class Tweaks
         if (hex.Length != 7 || hex[0] != '#' || !hex.Skip(1).All(Uri.IsHexDigit))
             throw new InvalidDataException("Invalid saved accent.");
         WriteAccent(ColorMath.Parse(hex));
-    }, path => (path.Length == 0 || File.Exists(path)) && WallpaperEngine.SetWallpaper(path));
+    }, path => (path.Length == 0 || File.Exists(path)) && WallpaperEngine.SetWallpaper(path), WindowsRecovery.Gone);
 
     // ----- system accent colour -----
     public static Color CurrentSystemAccent()

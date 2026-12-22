@@ -8,7 +8,34 @@ namespace WinOrbit.WindowsIntegration;
 /// Only the small recovery record is persisted. The callbacks can be exercised without touching Windows.</summary>
 internal sealed class WindowsRecovery(string path)
 {
-    internal readonly record struct Result(int Restored, int Pending);
+    /// <param name="Lost">Originals that no longer exist (a deleted wallpaper picture). Reported once, then forgotten.</param>
+    internal readonly record struct Result(int Restored, int Pending, int Lost = 0)
+    {
+        /// <summary>For <c>--revert-tweaks</c>: the uninstaller keeps the recovery file unless this is 0.</summary>
+        internal int ExitCode => Pending == 0 ? 0 : 1;
+
+        internal string Title => Pending > 0 ? "Some settings still need attention" : Lost > 0 ? "Restored, except the wallpaper" : "Settings restored";
+
+        internal string Message => $"{Restored} setting(s) were restored."
+            + (Lost > 0 ? " Your original wallpaper picture no longer exists, so it can’t be put back. Choose a wallpaper in Windows Settings › Personalisation › Background." : "")
+            + (Pending > 0 ? $" {Pending} remain in the backup. Check access, connect the drive that holds the original wallpaper, then retry." : "");
+    }
+
+    /// <summary>
+    /// A picture is gone only when Windows says so while its drive or share is there. On an unplugged drive, or behind a
+    /// permission problem, it can still come back.
+    /// </summary>
+    internal static bool Gone(string image)
+    {
+        if (image.Length == 0) return false;   // a plain colour, no picture to lose
+        try { File.GetAttributes(image); return false; }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            var root = Path.GetPathRoot(image);
+            return string.IsNullOrEmpty(root) || Directory.Exists(root);
+        }
+        catch (Exception ex) { Log.WarnOnce("Checking the original wallpaper", ex); return false; }
+    }
 
     // The command-line recovery mode runs before the normal single-instance check.
     private FileStream Acquire()
@@ -76,8 +103,9 @@ internal sealed class WindowsRecovery(string path)
             throw new IOException("Couldn’t save the Windows recovery file. Check free space and write access to the backups folder.");
     }
 
-    internal Result Restore(IReadOnlyList<Tweak> settings, Action<string> accent, Func<string, bool> wallpaper)
+    internal Result Restore(IReadOnlyList<Tweak> settings, Action<string> accent, Func<string, bool> wallpaper, Func<string, bool>? gone = null)
     {
+        var lost = 0;
         using var lease = Acquire();
         var pending = Read();
         int count = pending.Count;
@@ -96,14 +124,17 @@ internal sealed class WindowsRecovery(string path)
         }
         if (pending.Wallpaper is { } image)
         {
-            try { if (wallpaper(image)) pending.Wallpaper = null; }
-            catch (Exception ex) { Log.WarnOnce("Restoring wallpaper", ex); }
+            // Nothing can bring a deleted picture back. Let it go, or no later wallpaper would ever be remembered.
+            if (gone?.Invoke(image) == true) { lost = 1; pending.Wallpaper = null; Log.Warn("The original wallpaper no longer exists"); }
+            else
+                try { if (wallpaper(image)) pending.Wallpaper = null; }
+                catch (Exception ex) { Log.WarnOnce("Restoring wallpaper", ex); }
         }
 
         if (pending.Count == 0)
             File.Move(path, path + $".restored-{DateTime.Now:yyyyMMdd-HHmmss-fffffff}");
         else if (pending.Count < count)
             Save(pending);
-        return new(count - pending.Count, pending.Count);
+        return new(count - pending.Count - lost, pending.Count, lost);
     }
 }

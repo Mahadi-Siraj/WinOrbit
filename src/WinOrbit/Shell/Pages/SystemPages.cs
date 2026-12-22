@@ -366,8 +366,12 @@ public sealed class TweaksPage : PageBase
             Kit.Row("Use WinOrbit accent for Windows", "Title bars, Start, taskbar highlights and Settings use this colour.",
                 Kit.Buttons(sw, Kit.Btn("Set accent", () =>
                 {
-                    if (!Dialogs.Confirm("Change the Windows accent colour?", $"Windows will use {ColorMath.Hex(accent)} as its accent. Your current accent ({ColorMath.Hex(Tweaks.CurrentSystemAccent())}) is backed up.", "Change")) return;
-                    try { Tweaks.SetSystemAccent(ColorMath.ForMode(accent, false)); }
+                    try
+                    {
+                        // Reading the current accent can fail too, so it belongs inside the try.
+                        if (!Dialogs.Confirm("Change the Windows accent colour?", $"Windows will use {ColorMath.Hex(accent)} as its accent. Your current accent ({ColorMath.Hex(Tweaks.CurrentSystemAccent())}) is backed up.", "Change")) return;
+                        Tweaks.SetSystemAccent(ColorMath.ForMode(accent, false));
+                    }
                     catch (Exception ex) { Dialogs.Message("Couldn’t change accent", ex.Message); }
                     Rebuild();
                 })))));
@@ -401,8 +405,7 @@ public sealed class TweaksPage : PageBase
                     try
                     {
                         var result = Tweaks.RevertAll();
-                        if (result.Pending == 0) Dialogs.Message("Settings restored", $"{result.Restored} setting(s) were restored.");
-                        else Dialogs.Message("Some settings still need attention", $"{result.Restored} restored. {result.Pending} remain in the backup. Check access and the original wallpaper, then retry.");
+                        Dialogs.Message(result.Title, result.Message);
                     }
                     catch (Exception ex) { Dialogs.Message("Couldn’t finish restoring settings", ex.Message); }
                     Rebuild();

@@ -47,6 +47,7 @@ public sealed class WindowsRecoveryTests : IDisposable
     [Theory]
     [InlineData("null")]
     [InlineData("{")]
+    [InlineData("{}")]
     [InlineData("{\"Values\":null}")]
     public void A_damaged_recovery_record_is_never_replaced(string contents)
     {
@@ -98,5 +99,65 @@ public sealed class WindowsRecoveryTests : IDisposable
         Recovery.Apply([(new Tweak { Id = "not-installed" }, 1)]);
         Assert.Equal(new WindowsRecovery.Result(0, 1), Recovery.Restore([], _ => { }, _ => true));
         Assert.True(File.Exists(FileName));
+    }
+
+    [Fact]
+    public void A_deleted_original_wallpaper_is_reported_once_and_then_makes_room_for_a_new_original()
+    {
+        var gone = Path.Combine(_root, "deleted.png");
+        Recovery.ApplyWallpaper(() => gone, () => { });
+        var result = Recovery.Restore([], _ => { }, File.Exists, WindowsRecovery.Gone);
+        Assert.Equal(new WindowsRecovery.Result(0, 0, 1), result);
+        Assert.Equal(0, result.ExitCode);
+        Assert.Contains("no longer exists", result.Message);
+        Assert.False(File.Exists(FileName));
+        Assert.Equal(default, Recovery.Restore([], _ => { }, File.Exists, WindowsRecovery.Gone));
+        Recovery.ApplyWallpaper(() => "later.png", () => { });
+        Assert.Equal("later.png", Recovery.Read().Wallpaper);
+    }
+
+    [Fact]
+    public void A_deleted_wallpaper_does_not_drop_another_setting_that_failed()
+    {
+        Recovery.Apply([(new Tweak { Id = "one", Write = _ => { } }, 1)]);
+        Recovery.ApplyWallpaper(() => Path.Combine(_root, "deleted.png"), () => { });
+        var tweak = new Tweak { Id = "one", Write = _ => throw new IOException() };
+        var result = Recovery.Restore([tweak], _ => { }, _ => false, WindowsRecovery.Gone);
+        Assert.Equal(new WindowsRecovery.Result(0, 1, 1), result);
+        Assert.Equal(1, result.ExitCode);
+        Assert.Equal("one", Assert.Single(Recovery.Read().Values).Key);
+        Assert.Null(Recovery.Read().Wallpaper);
+    }
+
+    [Fact]
+    public void A_wallpaper_Windows_refuses_stays_pending()
+    {
+        var image = Path.Combine(_root, "here.png");
+        File.WriteAllText(image, "");
+        Recovery.ApplyWallpaper(() => image, () => { });
+        var result = Recovery.Restore([], _ => { }, _ => false, WindowsRecovery.Gone);
+        Assert.Equal(new WindowsRecovery.Result(0, 1), result);
+        Assert.Equal(1, result.ExitCode);
+        Assert.Equal(image, Recovery.Read().Wallpaper);
+    }
+
+    [Fact]
+    public void A_plain_colour_desktop_is_an_original_that_restores()
+    {
+        Recovery.ApplyWallpaper(() => "", () => { });
+        string? set = null;
+        Assert.Equal(new WindowsRecovery.Result(1, 0), Recovery.Restore([], _ => { }, path => { set = path; return true; }, WindowsRecovery.Gone));
+        Assert.Equal("", set);
+        Assert.False(File.Exists(FileName));
+    }
+
+    [Fact]
+    public void Only_a_picture_missing_from_a_connected_drive_counts_as_gone()
+    {
+        Assert.True(WindowsRecovery.Gone(Path.Combine(_root, "no-folder", "a.png")));
+        Assert.False(WindowsRecovery.Gone(""));
+        var used = DriveInfo.GetDrives().Select(d => char.ToUpperInvariant(d.Name[0])).ToHashSet();
+        var free = Enumerable.Range('D', 23).Select(c => (char)c).First(c => !used.Contains(c));
+        Assert.False(WindowsRecovery.Gone($@"{free}:\wallpapers\a.png"));
     }
 }
