@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Services;
@@ -111,6 +112,10 @@ internal sealed class NotesWidget : WidgetView
 // =====================================================================================
 internal sealed class TasksWidget : WidgetView
 {
+    /// <summary>How long "Undo deletion" stays in the list; the right-click menu keeps undo after that.</summary>
+    internal static readonly TimeSpan UndoTime = TimeSpan.FromSeconds(10);
+    private readonly DispatcherTimer _undoOffer = new() { Interval = UndoTime };
+    private Button? _undoButton;
     private readonly TaskUndo _undo = new();
     private readonly StackPanel _list = new();
     private readonly TextBox _input = new() { FontSize = 13 };
@@ -144,11 +149,25 @@ internal sealed class TasksWidget : WidgetView
             e.Handled = true;
         };
         Children.Add(_input.At(2, 0));
+        _undoOffer.Tick += (_, _) => EndUndoOffer();
     }
 
-    private void Remove(TaskItem? task)
+    internal bool UndoOffered => _undoOffer.IsEnabled;
+
+    /// <summary>Takes the button away and leaves the rest of the list alone.</summary>
+    internal void EndUndoOffer()
+    {
+        _undoOffer.Stop();
+        if (_undoButton is null) return;
+        _list.Children.Remove(_undoButton);
+        _undoButton = null;
+    }
+
+    internal void Remove(TaskItem? task)
     {
         if (!_undo.Remove(Items, task)) return;
+        _undoOffer.Stop();
+        _undoOffer.Start();
         Hub.Store.SaveData();
         Render();
     }
@@ -156,6 +175,7 @@ internal sealed class TasksWidget : WidgetView
     private void Undo()
     {
         if (!_undo.Restore(Items)) return;
+        EndUndoOffer();
         Hub.Store.SaveData();
         Render();
     }
@@ -182,22 +202,23 @@ internal sealed class TasksWidget : WidgetView
             row.Children.Add(del);
             _list.Children.Add(row);
         }
-        if (_undo.Count > 0)
+        _undoButton = null;
+        if (_undoOffer.IsEnabled)
         {
-            var undo = new Button
+            _undoButton = new Button
             {
                 Content = _undo.Count == 1 ? "Undo deletion" : $"Restore {_undo.Count} tasks",
                 HorizontalAlignment = HorizontalAlignment.Left, FontSize = 12, Padding = new Thickness(9, 4, 9, 4)
             };
-            undo.Click += (_, _) => Undo();
-            _list.Children.Insert(0, undo);
+            _undoButton.Click += (_, _) => Undo();
+            _list.Children.Insert(0, _undoButton);
         }
         if (items.Count == 0) _list.Children.Add(Ui.Text("Nothing here yet. Add your first item below.", "Text.Caption", 12, null, "T.Text3"));
         _count.Text = items.Count == 0 ? "" : $"{items.Count(t => t.Done)}/{items.Count}";
     }
 
     protected override void OnStart() => Render();
-    protected override void OnStop() { }
+    protected override void OnStop() => EndUndoOffer();
 
     public override void BuildMenu(ItemCollection items)
     {

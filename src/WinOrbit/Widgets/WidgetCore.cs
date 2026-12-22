@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -154,6 +155,11 @@ public sealed class WidgetWindow : Window
     private bool _pressed, _dragging, _interactive, _closing;
     private Native.POINT _pressCursor;
     private double _pressX, _pressY;
+    // The card leans with the pointer's speed, so it stands straight again as soon as the pointer pauses.
+    private double _dragSpeed;
+    private int _lastX;
+    private long _lastMove;
+    private readonly DispatcherTimer _pause = new() { Interval = TimeSpan.FromMilliseconds(80) };
     private static LayoutSettings L => Hub.Settings.Layout;
 
     public WidgetWindow(WidgetInstance instance, WidgetKind kind)
@@ -204,7 +210,8 @@ public sealed class WidgetWindow : Window
                 SetLift(false);
             }
         };
-        Closed += (_, _) => { _closing = true; _view.Stop(); if (Hub.Ready) Hub.Wallpaper.BackdropsChanged -= UpdateBareInk; };
+        _pause.Tick += (_, _) => { _pause.Stop(); _dragSpeed = 0; Tilt(0); };
+        Closed += (_, _) => { _closing = true; _pause.Stop(); _view.Stop(); if (Hub.Ready) Hub.Wallpaper.BackdropsChanged -= UpdateBareInk; };
         DpiChanged += (_, _) => Dispatcher.BeginInvoke(Place);
         Deactivated += (_, _) => SetInteractive(false);
 
@@ -452,10 +459,20 @@ public sealed class WidgetWindow : Window
         if (!_dragging)
         {
             _dragging = true;
+            _dragSpeed = 0;
+            _lastX = p.X;
+            _lastMove = Stopwatch.GetTimestamp();
             SetLift(true);
         }
-        if (Motion.Intensity > 0.01)
-            SurfaceTokens.Follow.Move(_tilt, RotateTransform.AngleProperty, Physics.RubberBand(dx / 45.0, 1.1));
+        else
+        {
+            _dragSpeed = DragSpeed(_dragSpeed, p.X - _lastX, Stopwatch.GetElapsedTime(_lastMove).TotalSeconds);
+            _lastX = p.X;
+            _lastMove = Stopwatch.GetTimestamp();
+            Tilt(DragTilt(_dragSpeed));
+            _pause.Stop();
+            _pause.Start();
+        }
 
         // Follow the cursor onto another display if it crosses over.
         var current = Monitors.Find(Instance.Monitor);
@@ -479,17 +496,37 @@ public sealed class WidgetWindow : Window
         FinishDrag();
     }
 
+    /// <summary>The pointer's sideways speed in pixels a second, smoothed over the last few moves. A gap means it had paused.</summary>
+    internal static double DragSpeed(double previous, double moved, double seconds)
+    {
+        if (seconds > 0.08) previous = 0;
+        return previous + (moved / Math.Max(seconds, 0.008) - previous) * 0.35;
+    }
+
+    /// <summary>How far a dragged card leans, in degrees: into the movement, never past 1.1.</summary>
+    internal static double DragTilt(double speed) => Motion.Intensity > 0.01 ? Physics.RubberBand(speed / 400, 1.1) : 0;
+
+    /// <summary>A lifted card is slightly larger; with Reduced Motion it keeps its size.</summary>
+    internal static double LiftScale(bool dragging) => dragging && Motion.Intensity > 0.01 ? 1.016 : 1;
+
+    private void Tilt(double angle) => SurfaceTokens.Follow.Move(_tilt, RotateTransform.AngleProperty, angle);
+
     private void SetLift(bool dragging)
     {
-        var size = dragging ? 1.016 : 1;
-        SurfaceTokens.Lift.Move(_scale, ScaleTransform.ScaleXProperty, size);
+        var size = LiftScale(dragging);
         SurfaceTokens.Lift.Move(_scale, ScaleTransform.ScaleYProperty, size);
-        if (!dragging) SurfaceTokens.Release.Move(_tilt, RotateTransform.AngleProperty, 0);
+        if (dragging) { SurfaceTokens.Lift.Move(_scale, ScaleTransform.ScaleXProperty, size); return; }
+        // The glass samples what is under the card as drawn, so it looks again once the card is level and full size.
+        Springs.To(_scale, ScaleTransform.ScaleXProperty, 1, SurfaceTokens.Lift.Period, SurfaceTokens.Lift.Damping, Settled);
+        Springs.To(_tilt, RotateTransform.AngleProperty, 0, SurfaceTokens.Release.Period, SurfaceTokens.Release.Damping, Settled);
     }
+
+    private void Settled() { if (!_closing) _glass?.UpdateBackdrop(); }
 
     private void FinishDrag()
     {
         _pressed = false;
+        _pause.Stop();
         if (_frame.IsMouseCaptured) _frame.ReleaseMouseCapture();
         _glass?.Press(false);
         SetLift(false);
