@@ -88,7 +88,7 @@ internal sealed class RecordFrame : Window
         _layer.Corners(true);
         if (!stopButton) return;
         var a = AreaDip();
-        _stop = new StopPill(_mon, new Point(Left + a.X + a.Width / 2, Top + Math.Max(8, a.Y - 44)));
+        _stop = new StopPill(new Point(Left + a.X + a.Width / 2, Top + Math.Max(8, a.Y - 44)));
         _stop.Show();
     }
 
@@ -208,7 +208,7 @@ internal sealed class RecordFrame : Window
         private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(0.5) };
         private readonly TextBlock _time;
 
-        public StopPill(MonitorInfo mon, Point centreTop)
+        public StopPill(Point centreTop)
         {
             Title = "Stop recording";
             WindowStyle = WindowStyle.None;

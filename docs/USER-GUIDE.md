@@ -122,7 +122,7 @@ In **Dynamic Island → Island greetings**, enable startup and wake separately. 
   | Night light | On/off | Experimental: Windows has no public API; WinOrbit flips the same stored state Windows' own toggle does, after checking its format (unknown format → opens Settings instead). The original is saved in `backups\nightlight-state.bin`. |
   | Dark mode | Windows apps + taskbar dark/light; WinOrbit follows when its mode is Auto | Same backed-up setting as Windows Tweaks › Revert all |
   | Power mode | Balanced → Best performance → Best power efficiency | Windows' power-mode slider (only with the Balanced plan; otherwise opens Settings) |
-  | Keep awake | Stops sleep and screen-off until switched off or WinOrbit quits | Documented power request |
+  | Keep awake | Stops sleep and screen-off until switched off or WinOrbit quits. A rejected request leaves the previous state in place. | Documented power request |
   | Focus | Starts/stops a focus block (WinOrbit's timer, not Windows "Do not disturb", which has no public API) | |
   | Widgets | Shows/hides all WinOrbit widgets | |
   | Microphone | Mutes/unmutes your default microphone | Windows audio API (supported) |

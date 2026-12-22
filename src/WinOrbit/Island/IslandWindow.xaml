@@ -171,7 +171,7 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <Grid x:Name="CardTile" Width="44" Height="44" RenderTransformOrigin="0.5,0.5">
+                    <Grid Width="44" Height="44" RenderTransformOrigin="0.5,0.5">
                         <Grid.RenderTransform><ScaleTransform x:Name="CardTileScale"/></Grid.RenderTransform>
                         <Border x:Name="CardTileFill" CornerRadius="22"/>
                         <!-- a lit upper edge, like light catching the rim of a glass bead -->

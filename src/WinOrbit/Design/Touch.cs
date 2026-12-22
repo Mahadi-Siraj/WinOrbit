@@ -190,7 +190,7 @@ public static class Touch
         private readonly Track _track;
         private readonly Thumb _thumb;
         private readonly ScaleTransform _stretch = new(1, 1);
-        private ScaleTransform? _bead;
+        private readonly ScaleTransform? _bead;
         private double _grab, _speed, _last;
         private Point _trackAt;
         private bool _dragging;

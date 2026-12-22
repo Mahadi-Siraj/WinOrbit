@@ -294,7 +294,7 @@ internal sealed class TabPicker : UniformGrid
         var on = chip.IsChecked == true;
         if (on && TabChoice.NeedsSetup(chip.Id)) { chip.IsChecked = false; NeedsSetup?.Invoke(chip.Id); return; }
         // The island always keeps at least one tab.
-        if (!on && Children.OfType<TabChip>().Count(c => c.IsChecked == true) == 0)
+        if (!on && !Children.OfType<TabChip>().Any(c => c.IsChecked == true))
         {
             chip.IsChecked = true;
             Hub.Island.Peek(Glyph.Info, "The island needs at least one tab");

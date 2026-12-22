@@ -263,7 +263,7 @@ public partial class IslandWindow
         }, () => OpenUri("ms-settings:sound"));
         Add("awake", LineIcons.Cup, "Keep awake", () =>
         {
-            QuickControls.SetKeepAwake(!QuickControls.KeepAwake);
+            if (!QuickControls.SetKeepAwake(!QuickControls.KeepAwake)) Peek(Glyph.Warning, "Windows could not change Keep awake");
             RefreshQuick();
         }, () => OpenUri("ms-settings:powersleep"));
         Add("focus", LineIcons.Target, "Focus", () =>

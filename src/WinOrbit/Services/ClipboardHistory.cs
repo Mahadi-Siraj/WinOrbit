@@ -47,6 +47,7 @@ public sealed class ClipboardHistory
     private readonly List<ClipItem> _items = new();
     private HwndSource? _window;
     private bool _selfWrite;
+    private long _revision;
     private static readonly uint ExcludeFormat = RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing");
     private static readonly uint HistoryFormat = RegisterClipboardFormat("CanIncludeInClipboardHistory");
     private static readonly uint IgnoreFormat = RegisterClipboardFormat("Clipboard Viewer Ignore");
@@ -71,27 +72,42 @@ public sealed class ClipboardHistory
         {
             _window = new HwndSource(new HwndSourceParameters("WinOrbit clipboard") { ParentWindow = new IntPtr(-3), Width = 0, Height = 0, WindowStyle = 0 });   // message-only window
             _window.AddHook(Hook);
-            AddClipboardFormatListener(_window.Handle);
+            if (!AddClipboardFormatListener(_window.Handle))
+            {
+                _window.Dispose();
+                _window = null;
+                Log.Warn("Could not start clipboard history");
+                return;
+            }
             Log.Info("Clipboard history on");
         }
         else if (!want && _window is not null)
         {
-            RemoveClipboardFormatListener(_window.Handle);
-            _window.Dispose();
-            _window = null;
+            Stop();
             _items.RemoveAll(i => !i.Pinned);   // turning it off forgets everything that wasn't pinned
             Changed?.Invoke();
             Log.Info("Clipboard history off; unpinned items cleared");
         }
     }
 
+    internal void Stop()
+    {
+        _revision++;
+        _selfWrite = false;
+        if (_window is null) return;
+        RemoveClipboardFormatListener(_window.Handle);
+        _window.Dispose();
+        _window = null;
+    }
+
     private IntPtr Hook(IntPtr hwnd, int msg, IntPtr w, IntPtr l, ref bool handled)
     {
         if (msg == WmClipboardUpdate)
         {
+            long revision = ++_revision;
             if (_selfWrite) { _selfWrite = false; return IntPtr.Zero; }
             // Read slightly later: the copying app may still hold the clipboard open.
-            Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Background, Capture);
+            Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => _ = CaptureAsync(revision)));
         }
         return IntPtr.Zero;
     }
@@ -103,24 +119,24 @@ public sealed class ClipboardHistory
         {
             try
             {
-                if (Clipboard.GetData("CanIncludeInClipboardHistory") is MemoryStream ms && ms.Length >= 4)
-                {
-                    var b = ms.ToArray();
-                    if (BitConverter.ToInt32(b, 0) == 0) return true;
-                }
+                if (Clipboard.GetData("CanIncludeInClipboardHistory") is not MemoryStream ms || ms.Length < 4) return true;
+                return BitConverter.ToInt32(ms.ToArray(), 0) == 0;
             }
             catch { return true; }   // can't tell → treat as private
         }
         return false;
     }
 
-    private void Capture()
+    internal static bool CanRead(bool enabled, bool listening, long pending, long current) =>
+        enabled && listening && pending == current;
+
+    private async Task CaptureAsync(long revision)
     {
         for (var attempt = 0; attempt < 3; attempt++)
         {
             try
             {
-                if (IsPrivate()) return;
+                if (!CanRead(_settings().ClipboardHistory, Listening, revision, _revision) || IsPrivate()) return;
                 ClipItem? item = null;
                 if (Clipboard.ContainsFileDropList())
                 {
@@ -138,10 +154,10 @@ public sealed class ClipboardHistory
                     if (!string.IsNullOrWhiteSpace(text) && text.Length <= 100_000)
                         item = new ClipItem { Kind = IsLink(text) ? ClipKind.Link : ClipKind.Text, Text = text };
                 }
-                if (item is not null) Add(item);
+                if (item is not null && CanRead(_settings().ClipboardHistory, Listening, revision, _revision)) Add(item);
                 return;
             }
-            catch (COMException) { Thread.Sleep(60); }   // clipboard busy
+            catch (COMException) { if (attempt < 2) await Task.Delay(60); }   // clipboard busy
             catch (Exception ex) { Log.Warn("Clipboard read: " + ex.Message); return; }
         }
     }

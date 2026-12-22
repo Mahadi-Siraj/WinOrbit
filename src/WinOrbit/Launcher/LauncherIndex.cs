@@ -116,7 +116,10 @@ public static class LauncherIndex
         yield return Act("dark", dark ? "Switch to light mode" : "Switch to dark mode", "Windows and WinOrbit", "dark mode light mode theme", Design.Glyph.Color, () => { if (!QuickControls.SetWindowsDark(!dark)) Island.IslandWindow.OpenUri("ms-settings:colors"); });
         var night = QuickControls.NightLightOn;
         if (night is not null) yield return Act("night", night.Value ? "Turn night light off" : "Turn night light on", "Display", "night light blue warm", Design.Glyph.Moon, () => { if (!QuickControls.SetNightLight(!night.Value)) Island.IslandWindow.OpenUri("ms-settings:nightlight"); });
-        yield return Act("awake", QuickControls.KeepAwake ? "Stop keeping the PC awake" : "Keep the PC awake", "Until switched off or WinOrbit quits", "awake caffeine sleep screen on", Design.Glyph.Clock, () => QuickControls.SetKeepAwake(!QuickControls.KeepAwake));
+        yield return Act("awake", QuickControls.KeepAwake ? "Stop keeping the PC awake" : "Keep the PC awake", "Until switched off or WinOrbit quits", "awake caffeine sleep screen on", Design.Glyph.Clock, () =>
+        {
+            if (!QuickControls.SetKeepAwake(!QuickControls.KeepAwake)) Hub.Island.Peek(Design.Glyph.Warning, "Windows could not change Keep awake");
+        });
         var t = Hub.Timers;
         if (t.Running) yield return Act("timer-stop", $"Stop the {t.ModeLabel.ToLowerInvariant()} ({t.Display} left)", "Timer", "stop timer focus pause", Design.Glyph.Stopwatch, () => t.Stop());
         else yield return Act("focus", $"Start a {t.FocusMinutes}-minute focus", "Focus timer", "focus pomodoro timer start work", Design.Glyph.Stopwatch, () => { t.SetMode(Services.TimerMode.Focus); t.Start(); });

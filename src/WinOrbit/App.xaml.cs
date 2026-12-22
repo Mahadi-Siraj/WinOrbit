@@ -40,7 +40,6 @@ public partial class App : Application
         var link = Array.FindIndex(e.Args, a => a.Equals("--wmp-link", StringComparison.OrdinalIgnoreCase));
         if (link >= 0)
         {
-            ShutdownMode = ShutdownMode.OnExplicitShutdown;
             if (link + 1 < e.Args.Length && int.TryParse(e.Args[link + 1], out var playerPid)) ClassicMediaPlayer.RunHelper(playerPid, () => Shutdown());
             else Shutdown();
             return;
@@ -384,24 +383,38 @@ public partial class App : Application
         Quit();
     }
 
+    private bool _quitting;
+
     public async void Quit()
     {
+        if (_quitting) return;
+        _quitting = true;
         // A recording is finished first, so quitting never leaves a broken video behind.
         if (Capture.ScreenCapture.Recording)
             try { await Task.WhenAny(Capture.ScreenCapture.StopAsync(), Task.Delay(TimeSpan.FromSeconds(25))); } catch { }   // quitting anyway; the wait above is best effort
-        try
+        // An unavailable device or a failed save must not skip the remaining shutdown steps.
+        static void Stop(Action stop)
         {
-            Hub.Store.Flush();
-            Hub.Island?.CloseAll();
-            Hub.Widgets?.CloseAll();
-            Hub.GameBarIfMade?.Stop();
-            Hub.Monitor?.Dispose();
-            Hub.Power?.Dispose();
-            Hub.Foreground?.Dispose();
-            Hub.Island?.Downloads.Dispose();
-            Hub.Shell?.Dispose();
+            try { stop(); } catch (Exception ex) { Log.Error("Shutdown", ex); }
         }
-        catch (Exception ex) { Log.Error("Shutdown", ex); }
+        Stop(() => Hub.Store.Flush());
+        Stop(() => Hub.Island?.CloseAll());
+        Stop(() => Hub.Widgets?.CloseAll());
+        Stop(() => Hub.GameBarIfMade?.Stop());
+        Stop(() => Hub.Clipboard?.Stop());
+        Stop(() => Hub.Devices?.Dispose());
+        Stop(() => Hub.Audio?.Dispose());
+        Stop(() => Hub.Privacy?.Dispose());
+        Stop(() => Hub.AiUsage?.Dispose());
+        Stop(() => Hub.Monitor?.Dispose());
+        Stop(() => Hub.Power?.Dispose());
+        Stop(() => Hub.Foreground?.Dispose());
+        Stop(() => Hub.Island?.Downloads.Dispose());
+        Stop(() => Hub.Island?.Screenshots.Dispose());
+        Stop(() => Hub.Island?.Language.Dispose());
+        Stop(() => Hub.Island?.Notes.Dispose());
+        Stop(() => Hub.Island?.Rain.SetEnabled(false));
+        Stop(() => Hub.Shell?.Dispose());
         Log.Info("WinOrbit stopped");
         Shutdown();
     }
