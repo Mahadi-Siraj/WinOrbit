@@ -551,6 +551,7 @@ public sealed class UserData
 public sealed class FeedbackSettings
 {
     public bool Glow { get; set; }
+    public string Origin { get; set; } = "Bottom";
     public int Strength { get; set; } = 55;
     public bool Power { get; set; } = true;
     public bool Connections { get; set; } = true;

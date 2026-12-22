@@ -201,7 +201,6 @@ internal sealed class IslandFeedback
         if (!Available() || !preview && !_limiter.Accept(cue, now)) return false;
         var targets = _island.Windows.Where(w => w.IsVisible).Select(w => Monitors.Find(w.Device)).DistinctBy(m => m.Device);
         Color? album = cue == GlowCue.Music ? _island.Windows.FirstOrDefault()?.AlbumAccent : null;
-        (_light ??= new EdgeLight()).Play(targets, cue, F.Strength, album);
-        return true;
+        return (_light ??= new EdgeLight()).Play(targets, cue, F.Strength, album, GlowWave.Origin(F.Origin, S.Edge));
     }
 }

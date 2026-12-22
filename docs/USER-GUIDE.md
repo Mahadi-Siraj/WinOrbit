@@ -77,6 +77,8 @@ New installs start with **simple settings**: each page shows the settings most p
 
 Open **Dynamic Island → Screen glow**. Try a colour before switching it on. These previews draw light on the display with your visible island. They leave your hardware, music and alarms alone. Enabling the switch plays one charging preview. The switch is also available in the last step of first-run setup.
 
+The light starts at the bottom centre. Two bright tips follow the edges, meet at the top, then swell and spring back. Use **Start from** for a different direction. **Island edge** uses the midpoint of whichever edge the island occupies. If the light stays still, check **Reduce motion** in Appearance, your theme’s animation intensity and the Windows animation setting.
+
 Set **Intensity** from 10% to 100%. **Choose events and checklist time** controls each group. Glow is off by default. Music and the daily checklist each need their own switch too. An event source you turned off stays off.
 
 | Moment | What you see |
