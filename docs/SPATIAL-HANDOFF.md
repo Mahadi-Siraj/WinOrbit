@@ -50,6 +50,8 @@ dotnet test tests/WinOrbit.Tests -c Release --no-build
 
 ## Code health assessment
 
+The [follow-up engineering review](HEALTH-HANDOFF.md) records the updated score, new tests and remaining manual checks. The figures below describe the previous revision.
+
 **7.8/10** is the mean of five engineering judgments. It is a review score, not a coverage or performance statistic.
 
 | Area | /10 | Basis |
