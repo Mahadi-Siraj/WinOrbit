@@ -98,6 +98,37 @@ public sealed class WelcomeFlow : Border
     private UIElement LookStep()
     {
         var root = new StackPanel();
+        var stage = CreateGallery(DesktopSets.Starters.Append(_starter).ToList(), _chosen, set =>
+        {
+            foreach (var previous in _previews) previous.Stop();
+            _previews.Clear();
+            _chosen = set.Id;
+            var view = WidgetsPage.SetPreview(set, 760, _previews);
+            if (IsLoaded) foreach (var widget in _previews) widget.Start();
+            return view;
+        });
+        root.Children.Add(stage);
+
+        if (Hub.Island.Showing)
+        {
+            var row = Ui.Grid("auto,*,auto");
+            row.Margin = new Thickness(2, 16, 2, 0);
+            var cover = new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(11),
+                Background = new ImageBrush(Island.IslandWindow.SampleCover().Art), Child = Ui.Icon(Glyph.Music, 17, "T.OnAccent") };
+            row.Children.Add(cover);
+            var song = new StackPanel { Margin = new Thickness(12, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+            song.Children.Add(Ui.Text("Golden Hour", "Text.Body", 14, FontWeights.SemiBold));
+            song.Children.Add(Ui.Text("Preview a song on your island. No sound plays.", "Text.Caption", 12).With(t => t.TextWrapping = TextWrapping.Wrap));
+            row.Children.Add(song.At(0, 1));
+            row.Children.Add(Kit.Btn("Try the island", () => Hub.Island.Demo("welcome-song"), Glyph.Music).At(0, 2));
+            root.Children.Add(row);
+        }
+        return root;
+    }
+
+    // The same control can be arranged with synthetic previews without opening the desktop.
+    internal static Grid CreateGallery(IReadOnlyList<DesktopSet> sets, string initial, Func<DesktopSet, UIElement> makePreview)
+    {
         var stage = Ui.Grid("*,224", "auto,auto");
         var choices = new System.Windows.Controls.Primitives.UniformGrid { Columns = 1 };
         var preview = new Viewbox { Stretch = Stretch.Uniform, MaxHeight = 328, IsHitTestVisible = false };
@@ -121,20 +152,18 @@ public sealed class WelcomeFlow : Border
             choices.Margin = stacked ? new Thickness(-4, 8, -4, 0) : new Thickness(12, -4, -4, -4);
             preview.MaxHeight = stacked ? 224 : 328;
         }
-        ArrangeLooks(ActualWidth);
+        ArrangeLooks(0);
         stage.SizeChanged += (_, e) => { if (e.WidthChanged) ArrangeLooks(e.NewSize.Width); };
 
         var buttons = new List<(string Id, Button Button, UIElement Tick, string Name)>();
+        var current = initial;
         void Preview(DesktopSet set)
         {
-            foreach (var previous in _previews) previous.Stop();
-            _previews.Clear();
-            _chosen = set.Id;
-            preview.Child = WidgetsPage.SetPreview(set, 760, _previews);
-            if (IsLoaded) foreach (var view in _previews) view.Start();
+            current = set.Id;
+            preview.Child = makePreview(set);
             foreach (var (id, button, tick, name) in buttons)
             {
-                var selected = _chosen == id;
+                var selected = current == id;
                 tick.Visibility = selected ? Visibility.Visible : Visibility.Hidden;
                 button.SetResourceReference(BorderBrushProperty, selected ? "T.Accent" : "T.Rim");
                 button.SetResourceReference(BackgroundProperty, selected ? "T.WashStrong" : "T.CardGlass");
@@ -142,7 +171,7 @@ public sealed class WelcomeFlow : Border
             }
         }
 
-        foreach (var set in DesktopSets.Starters.Append(_starter))
+        foreach (var set in sets)
         {
             var (icon, caption) = set.Id switch
             {
@@ -161,28 +190,12 @@ public sealed class WelcomeFlow : Border
             line.Children.Add(tick.At(0, 2));
             var button = new Button { Content = line, HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Padding = new Thickness(12, 9, 12, 9), Margin = new Thickness(4), BorderThickness = new Thickness(1.5) };
-            button.Click += (_, _) => { if (_chosen != set.Id) Preview(set); };
+            button.Click += (_, _) => { if (current != set.Id) Preview(set); };
             buttons.Add((set.Id, button, tick, $"{set.Name}, {caption}"));
             choices.Children.Add(button);
         }
-        Preview(DesktopSets.Starters.FirstOrDefault(s => s.Id == _chosen) ?? _starter);
-        root.Children.Add(stage);
-
-        if (Hub.Island.Showing)
-        {
-            var row = Ui.Grid("auto,*,auto");
-            row.Margin = new Thickness(2, 16, 2, 0);
-            var cover = new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(11),
-                Background = new ImageBrush(Island.IslandWindow.SampleCover().Art), Child = Ui.Icon(Glyph.Music, 17, "T.OnAccent") };
-            row.Children.Add(cover);
-            var song = new StackPanel { Margin = new Thickness(12, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-            song.Children.Add(Ui.Text("Golden Hour", "Text.Body", 14, FontWeights.SemiBold));
-            song.Children.Add(Ui.Text("Preview a song on your island. No sound plays.", "Text.Caption", 12).With(t => t.TextWrapping = TextWrapping.Wrap));
-            row.Children.Add(song.At(0, 1));
-            row.Children.Add(Kit.Btn("Try the island", () => Hub.Island.Demo("welcome-song"), Glyph.Music).At(0, 2));
-            root.Children.Add(row);
-        }
-        return root;
+        Preview(sets.FirstOrDefault(s => s.Id == initial) ?? sets[^1]);
+        return stage;
     }
 
     private void ApplyLook()
