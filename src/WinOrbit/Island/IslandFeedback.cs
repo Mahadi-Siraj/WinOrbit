@@ -194,13 +194,13 @@ internal sealed class IslandFeedback
         Pulse(GlowCue.Attention);
     }
 
-    internal bool Pulse(GlowCue cue, bool preview = false)
+    internal bool Pulse(GlowCue cue, bool preview = false, GlowEdge? origin = null)
     {
         var now = Environment.TickCount64;
         if (!preview && (!F.Glow || now < _quietUntil)) return false;
         if (!Available() || !preview && !_limiter.Accept(cue, now)) return false;
         var targets = _island.Windows.Where(w => w.IsVisible).Select(w => Monitors.Find(w.Device)).DistinctBy(m => m.Device);
         Color? album = cue == GlowCue.Music ? _island.Windows.FirstOrDefault()?.AlbumAccent : null;
-        return (_light ??= new EdgeLight()).Play(targets, cue, F.Strength, album, GlowWave.Origin(F.Origin, S.Edge));
+        return (_light ??= new EdgeLight()).Play(targets, cue, F.Strength, album, origin ?? GlowWave.Origin(F.Origin, S.Edge));
     }
 }
