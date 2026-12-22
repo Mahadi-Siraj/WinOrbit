@@ -12,6 +12,8 @@ namespace WinOrbit.Services;
 public sealed class RainAlerts
 {
     private readonly DispatcherTimer _timer;
+    private DispatcherTimer? _first;
+    private int _generation;
     private DateTime _alertedFor = DateTime.MinValue;
 
     /// <summary>(minutes until it starts, chance in % or -1, what: "Rain", "Showers", "Snow"…). On the UI thread.</summary>
@@ -26,10 +28,12 @@ public sealed class RainAlerts
     public void SetEnabled(bool on)
     {
         if (on == _timer.IsEnabled) return;
+        ++_generation;
+        _first?.Stop();
         if (!on) { _timer.Stop(); return; }
         _timer.Start();
         // First look a minute after start-up (or after switching it on), not in the middle of it.
-        var first = new DispatcherTimer(DispatcherPriority.Background, _timer.Dispatcher) { Interval = TimeSpan.FromMinutes(1) };
+        var first = _first = new DispatcherTimer(DispatcherPriority.Background, _timer.Dispatcher) { Interval = TimeSpan.FromMinutes(1) };
         first.Tick += async (_, _) => { first.Stop(); if (_timer.IsEnabled) await CheckAsync(); };
         first.Start();
     }
@@ -39,7 +43,9 @@ public sealed class RainAlerts
         if (!Hub.Weather.Enabled) return;
         try
         {
+            var generation = _generation;
             var report = await Hub.Weather.GetAsync();
+            if (!_timer.IsEnabled || generation != _generation) return;
             if (report is null || Soon(report, DateTime.Now.Minute) is not { } soon) return;
             // One alert per spell of rain: the hour it starts, not again for three hours after that.
             var starts = DateTime.Now.AddMinutes(soon.Minutes);

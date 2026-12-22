@@ -151,6 +151,9 @@ public sealed class ProfilesPage : PageBase
 // =================================================================================================
 public sealed class SettingsPage : PageBase
 {
+    private CancellationTokenSource? _placeSearch;
+    protected override void OnLeave() => _placeSearch?.Cancel();
+
     public override string Title => "Settings";
     public override string Subtitle => "Start-up, shortcuts, privacy and your data.";
     private static GeneralSettings G => Hub.Settings.General;
@@ -220,16 +223,26 @@ public sealed class SettingsPage : PageBase
         {
             var q = Dialogs.Prompt("Weather place", "Type a city or town. This search is sent to Open-Meteo's geocoding service.", P.WeatherPlace, "Search");
             if (string.IsNullOrWhiteSpace(q)) return;
+            _placeSearch?.Cancel();
+            using var search = _placeSearch = new CancellationTokenSource();
+            Hub.Weather.Invalidated += search.Cancel;
             try
             {
-                var results = await Hub.Weather.SearchAsync(q);
+                var results = await Hub.Weather.SearchAsync(q, search.Token);
+                if (search.IsCancellationRequested || !P.NetworkAllowed) return;
                 if (results.Count == 0) { Dialogs.Message("No match", "No places matched that search."); return; }
                 var i = Dialogs.Choose("Choose a place", "Select the right match.", results.Select(r => r.ToString()).ToList());
-                if (i < 0) return;
+                if (i < 0 || search.IsCancellationRequested || !P.NetworkAllowed) return;
                 P.WeatherPlace = results[i].Name; P.WeatherLat = results[i].Lat; P.WeatherLon = results[i].Lon; P.WeatherEnabled = true;
                 Hub.Store.Save(); Hub.Weather.Invalidate(); Hub.Widgets.Apply(); Rebuild();
             }
+            catch (OperationCanceledException) when (search.IsCancellationRequested || !P.NetworkAllowed) { }
             catch (Exception ex) { Dialogs.Message("Search failed", ex.Message); }
+            finally
+            {
+                Hub.Weather.Invalidated -= search.Cancel;
+                if (_placeSearch == search) _placeSearch = null;
+            }
         }))));
         weatherBody.Children.Add(Kit.Row("Temperature unit", null, Kit.Segmented(new[] { "°C", "°F" }, P.WeatherFahrenheit ? 1 : 0, i => { P.WeatherFahrenheit = i == 1; Hub.Store.Save(); Hub.Weather.Invalidate(); Hub.Widgets.Apply(); })));
         weatherBody.Children.Add(Kit.ToggleRow("Synced lyrics", "Shows the line being sung in the island. Uses LRCLIB (free, open, no account). Sends only the song's title, artist, album and length when a new song starts; results stay in memory.",
@@ -239,6 +252,7 @@ public sealed class SettingsPage : PageBase
             Kit.ToggleRow("Allow optional internet features", "Off by default. While off, only an enabled AI model on this PC can connect locally.", P.NetworkAllowed, v =>
             {
                 P.NetworkAllowed = v;
+                if (!v) Hub.Net.Revoke();
                 if (!v && (!Uri.TryCreate(AiChat.BaseUrl, UriKind.Absolute, out var address) || !NetworkGate.IsLoopback(address)))
                     Hub.AiChat.CancelRequests();
                 Hub.Store.Save(); Hub.Weather.Invalidate(); Hub.Widgets.Apply(); Updates.Apply();
@@ -357,6 +371,9 @@ public sealed class SettingsPage : PageBase
             DataBackup.Restore(Paths.Root, dlg.FileName, Hub.Settings);
             Hub.AiChat.Clear();
             Hub.Store.Load();
+            Hub.Net.Revoke();
+            Hub.Weather.Invalidate();
+            Updates.Apply();
             Hub.Clipboard.Reload();
             Hub.Theme.Load();
             Hub.Profiles.Load();
@@ -380,6 +397,9 @@ public sealed class SettingsPage : PageBase
         }
         Hub.AiChat.Clear();
         Hub.Store.Load();
+        Hub.Net.Revoke();
+        Hub.Weather.Invalidate();
+        Updates.Apply();
         Hub.Clipboard.Reload();
         Hub.ApplyAll();
         Owner?.Reload();
