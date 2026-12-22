@@ -116,7 +116,7 @@ public partial class App : Application
             {
                 ex.Handled = true;
                 Log.Error("Saving changes", failure);
-                Dialogs.Message("Changes couldn’t be saved", failure.Message);
+                Dialogs.Message("File operation failed", failure.Message);
                 return;
             }
             Log.Error("Unhandled UI exception", ex.Exception);

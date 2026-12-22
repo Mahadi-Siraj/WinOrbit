@@ -77,6 +77,11 @@ public sealed class DataBackupTests : IDisposable
     [Theory]
     [InlineData("data.json", """{"ClipPins":null}""")]
     [InlineData("settings.json", """{"Feedback":null}""")]
+    [InlineData("settings.json", """{"Widgets":[null]}""")]
+    [InlineData("settings.json", """{"Island":{"PerMonitorOffset":{"screen":null}}}""")]
+    [InlineData("data.json", """{"Tasks":{"one":[null]}}""")]
+    [InlineData("data.json", """{"Tasks":{"one":null}}""")]
+    [InlineData("data.json", """{"Shelf":[null]}""")]
     public void Explicit_null_for_a_required_object_keeps_the_current_file(string name, string invalid)
     {
         var original = Path.Combine(_root, name);

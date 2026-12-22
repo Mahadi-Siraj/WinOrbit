@@ -845,7 +845,7 @@ public static class ThemeIO
     {
         var dlg = new OpenFileDialog { Title = "Import theme", Filter = "WinOrbit theme|*.glasstheme;*.json" };
         if (dlg.ShowDialog() != true) return null;
-        var t = Json.Read<Theme>(dlg.FileName);
+        var t = Json.Import<Theme>(dlg.FileName);
         if (t is null || t.Dark is null || t.Light is null) { Dialogs.Message("Not a theme", "That file is not a valid WinOrbit theme."); return null; }
         // Sanitise: clamp every number, never trust imported values blindly.
         foreach (var g in new[] { t.Dark, t.Light })

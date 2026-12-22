@@ -136,7 +136,7 @@ public sealed class ProfilesPage : PageBase
     {
         var dlg = new OpenFileDialog { Filter = "WinOrbit profile|*.glassprofile;*.json" };
         if (dlg.ShowDialog() != true) return;
-        var b = Json.Read<ProfileBundle>(dlg.FileName);
+        var b = Json.Import<ProfileBundle>(dlg.FileName);
         if (b?.Profile is null) { Dialogs.Message("Not a profile", "That file is not a WinOrbit profile."); return; }
         if (b.Theme is not null) { var t = Hub.Theme.SaveAsNew(b.Theme, b.Theme.Name); b.Profile.ThemeId = t.Id; }
         else if (Hub.Theme.Find(b.Profile.ThemeId) is null) b.Profile.ThemeId = Presets.All[0].Id;
