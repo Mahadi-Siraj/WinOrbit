@@ -48,8 +48,16 @@ public partial class App : Application
         // ---- headless commands used by the installer/uninstaller ----
         if (e.Args.Contains("--revert-tweaks", StringComparer.OrdinalIgnoreCase))
         {
-            try { Paths.Ensure(); var n = WindowsIntegration.Tweaks.RevertAll(); Log.Info($"Reverted {n} Windows setting(s) from the command line"); } catch (Exception ex) { Log.Error("Revert", ex); }
-            Shutdown();
+            int result;
+            try
+            {
+                Paths.Ensure();
+                var restored = WindowsIntegration.Tweaks.RevertAll();
+                Log.Info($"Windows settings restored: {restored.Restored}, pending: {restored.Pending}");
+                result = restored.Pending == 0 ? 0 : 1;
+            }
+            catch (Exception ex) { Log.Error("Revert", ex); result = 1; }
+            Shutdown(result);
             return;
         }
 

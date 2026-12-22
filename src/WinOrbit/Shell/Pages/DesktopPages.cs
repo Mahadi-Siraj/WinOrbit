@@ -157,8 +157,8 @@ public sealed class WallpaperPage : PageBase
         var g = Hub.Theme.Current.Gradient;
         var stops = g.FromWallpaper || g.Stops.Count < 2 ? Hub.Wallpaper.Palette.ToGradientStops() : g.Stops;
         var mon = Monitors.Primary;
-        var file = Tweaks.ApplyGradientWallpaper(ThemeEngine.BuildGradient(g, stops, 1), mon.Bounds.Width, mon.Bounds.Height);
-        Log.Info("Gradient wallpaper written to " + file);
+        try { Tweaks.ApplyGradientWallpaper(ThemeEngine.BuildGradient(g, stops, 1), mon.Bounds.Width, mon.Bounds.Height); }
+        catch (Exception ex) { Dialogs.Message("Couldn’t change wallpaper", ex.Message); }
     }
 }
 

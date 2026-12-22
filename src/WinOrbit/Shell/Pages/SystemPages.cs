@@ -367,7 +367,8 @@ public sealed class TweaksPage : PageBase
                 Kit.Buttons(sw, Kit.Btn("Set accent", () =>
                 {
                     if (!Dialogs.Confirm("Change the Windows accent colour?", $"Windows will use {ColorMath.Hex(accent)} as its accent. Your current accent ({ColorMath.Hex(Tweaks.CurrentSystemAccent())}) is backed up.", "Change")) return;
-                    Tweaks.SetSystemAccent(ColorMath.ForMode(accent, false));
+                    try { Tweaks.SetSystemAccent(ColorMath.ForMode(accent, false)); }
+                    catch (Exception ex) { Dialogs.Message("Couldn’t change accent", ex.Message); }
                     Rebuild();
                 })))));
 
@@ -388,15 +389,22 @@ public sealed class TweaksPage : PageBase
                 tier == TweakTier.Supported ? "The same switches as the Settings app, gathered in one place." : "Per-user Explorer options that Windows reads on the fly. Safe and reversible, but not exposed by every Windows version.", rows.ToArray()));
         }
 
-        var backup = Tweaks.LoadBackup();
-        var changed = backup.Values.Count + (backup.AccentColor is null ? 0 : 1) + (backup.Wallpaper is null ? 0 : 1);
+        Tweaks.Backup? backup = null;
+        try { backup = Tweaks.LoadBackup(); }
+        catch (Exception ex) { Children.Add(Kit.Notice(Glyph.Warning, "Windows backup unavailable", ex.Message, "T.Warn")); }
+        var changed = backup?.Count ?? 0;
         Children.Add(Kit.Section("Backup & revert", null,
-            Kit.Row("Revert all Windows changes", changed == 0 ? "WinOrbit hasn't changed any Windows settings yet." : $"Restores {changed} setting(s) to how they were on {backup.Taken:d MMM yyyy, HH:mm}.",
+            Kit.Row("Revert all Windows changes", backup is null ? "Check the backup file below." : changed == 0 ? "No Windows changes are waiting to be restored." : $"Restores {changed} setting(s) to how they were on {backup.Taken:d MMM yyyy, HH:mm}.",
                 Kit.Btn("Revert all", () =>
                 {
                     if (!Dialogs.Confirm("Revert Windows settings?", "Every Windows setting WinOrbit changed (including accent colour and wallpaper) goes back to its original value.", "Revert")) return;
-                    var n = Tweaks.RevertAll();
-                    Dialogs.Message("Settings restored", $"{n} setting(s) were restored.");
+                    try
+                    {
+                        var result = Tweaks.RevertAll();
+                        if (result.Pending == 0) Dialogs.Message("Settings restored", $"{result.Restored} setting(s) were restored.");
+                        else Dialogs.Message("Some settings still need attention", $"{result.Restored} restored. {result.Pending} remain in the backup. Check access and the original wallpaper, then retry.");
+                    }
+                    catch (Exception ex) { Dialogs.Message("Couldn’t finish restoring settings", ex.Message); }
                     Rebuild();
                 }, Glyph.Undo).With(b => b.IsEnabled = changed > 0), false),
             Kit.Row("Backup file", Tweaks.BackupFile, Kit.Btn("Show", () => { if (File.Exists(Tweaks.BackupFile)) Process.Start("explorer.exe", $"/select,\"{Tweaks.BackupFile}\""); }))));
@@ -422,7 +430,8 @@ public sealed class TweaksPage : PageBase
     {
         if (t.Disruptive && !Dialogs.Confirm($"Change “{t.Name}”?", t.Description + "\n\n" + t.SideEffects, "Change")) { Rebuild(); return; }
         try { Tweaks.Apply(t, value); }
-        catch (Exception ex) { Dialogs.Message("Couldn't change setting", ex.Message); Rebuild(); }
+        catch (Exception ex) { Dialogs.Message("Couldn't change setting", ex.Message); }
+        Rebuild();
     }
 
     private void ApplyLook()
@@ -431,9 +440,8 @@ public sealed class TweaksPage : PageBase
         var accent = ColorMath.ForMode(Hub.Theme.Accent, false);
         if (!Dialogs.Confirm("Apply the WinOrbit look to Windows?", "These Windows settings will change. Every original value is backed up and “Revert all” restores them.", "Apply",
                 detail: $"• App mode → {(dark ? "Dark" : "Light")}\n• Windows mode → {(dark ? "Dark" : "Light")}\n• Transparency effects → On\n• Accent colour → {ColorMath.Hex(accent)}\n• Accent on title bars → On")) return;
-        foreach (var (id, v) in new[] { ("apps-theme", dark ? 0 : 1), ("system-theme", dark ? 0 : 1), ("transparency", 1), ("accent-titlebars", 1) })
-            Tweaks.Apply(Tweaks.All.First(t => t.Id == id), v);
-        Tweaks.SetSystemAccent(accent);
+        try { Tweaks.ApplyLook(dark, accent); }
+        catch (Exception ex) { Dialogs.Message("Couldn’t finish applying the look", ex.Message + "\nCheck Backup & revert for any changes already made."); }
         Rebuild();
     }
 }

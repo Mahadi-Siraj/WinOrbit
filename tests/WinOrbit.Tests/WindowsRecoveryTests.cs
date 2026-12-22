@@ -1,0 +1,101 @@
+using System.IO;
+using WinOrbit.WindowsIntegration;
+using Xunit;
+
+namespace WinOrbit.Tests;
+
+public sealed class WindowsRecoveryTests : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("winorbit-recovery-").FullName;
+    private string FileName => Path.Combine(_root, "originals.json");
+    private WindowsRecovery Recovery => new(FileName);
+    public void Dispose() => Directory.Delete(_root, true);
+
+    [Fact]
+    public void Durably_records_every_original_before_the_first_change_and_keeps_it()
+    {
+        int a = 1, b = 0;
+        var first = new Tweak { Id = "first", Read = () => a, Write = v =>
+        {
+            var before = Recovery.Read();
+            Assert.Equal(1, before.Values["first"]);
+            Assert.Equal(0, before.Values["second"]);
+            Assert.Equal("#438EF1", before.AccentColor);
+            a = v;
+        } };
+        var second = new Tweak { Id = "second", Read = () => b, Write = v => b = v };
+        Recovery.Apply([(first, 0), (second, 1)], () => "#438EF1", () => { });
+        Recovery.Apply([(first, 0)]);
+        Assert.Equal(0, a);
+        Assert.Equal(1, b);
+        Assert.Equal(1, Recovery.Read().Values["first"]);
+    }
+
+    [Fact]
+    public void No_windows_call_if_saving_fails()
+    {
+        // A directory in place of the destination reliably blocks the write even for privileged test runners.
+        Directory.CreateDirectory(FileName + ".tmp");
+        bool changed = false;
+        var tweak = new Tweak { Id = "mode", Write = _ => changed = true };
+        Assert.Throws<IOException>(() => Recovery.Apply([(tweak, 1)]));
+        Assert.Throws<IOException>(() => Recovery.ApplyWallpaper(() => "old", () => changed = true));
+        Assert.False(changed);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{")]
+    [InlineData("{\"Values\":null}")]
+    public void A_damaged_recovery_record_is_never_replaced(string contents)
+    {
+        File.WriteAllText(FileName, contents);
+        bool called = false;
+        var tweak = new Tweak { Id = "mode", Write = _ => called = true };
+        Assert.Throws<InvalidDataException>(() => Recovery.Apply([(tweak, 1)]));
+        Assert.False(called);
+        Assert.Equal(contents, File.ReadAllText(FileName));
+    }
+
+    [Fact]
+    public void Failed_or_unrecognised_original_read_aborts_the_entire_batch()
+    {
+        var first = new Tweak { Id = "one", Write = _ => throw new Exception("Should not write") };
+        var second = new Tweak { Id = "two", Read = () => -1 };
+        Assert.Throws<InvalidDataException>(() => Recovery.Apply([(first, 1), (second, 0)]));
+        Assert.False(File.Exists(FileName));
+    }
+
+    [Fact]
+    public void Retry_restores_only_failed_settings_and_archives_after_success()
+    {
+        bool reject = false;
+        int attempts = 0;
+        var a = new Tweak { Id = "one", Write = _ => attempts++ };
+        var b = new Tweak { Id = "two", Write = _ => { if (reject) throw new IOException(); } };
+        Recovery.Apply([(a, 1), (b, 1)], () => "#162233", () => { });
+        Recovery.ApplyWallpaper(() => "saved.png", () => { });
+        reject = true;
+        var first = Recovery.Restore([a, b], _ => { }, _ => false);
+        Assert.Equal(new WindowsRecovery.Result(2, 2), first);
+        var pending = Recovery.Read();
+        Assert.Equal("two", Assert.Single(pending.Values).Key);
+        Assert.Null(pending.AccentColor);
+        Assert.Equal("saved.png", pending.Wallpaper);
+        Assert.Empty(Directory.GetFiles(_root, "*.restored-*"));
+        reject = false;
+        var retry = Recovery.Restore([a, b], _ => throw new Exception(), path => path == "saved.png");
+        Assert.Equal(new WindowsRecovery.Result(2, 0), retry);
+        Assert.Equal(2, attempts);
+        Assert.False(File.Exists(FileName));
+        Assert.Single(Directory.GetFiles(_root, "*.restored-*"));
+    }
+
+    [Fact]
+    public void Unavailable_tweaks_remain_pending_after_restart()
+    {
+        Recovery.Apply([(new Tweak { Id = "not-installed" }, 1)]);
+        Assert.Equal(new WindowsRecovery.Result(0, 1), Recovery.Restore([], _ => { }, _ => true));
+        Assert.True(File.Exists(FileName));
+    }
+}
