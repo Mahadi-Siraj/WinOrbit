@@ -6,17 +6,16 @@ using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Services;
 using WinOrbit.Widgets;
+using static WinOrbit.Shell.Pages.WelcomeLayout;
 
 namespace WinOrbit.Shell.Pages;
 
 /// <summary>
 /// The first start, in three short steps: pick a look (a desktop set, or keep the starter widgets), choose liquid or
-/// classic glass and the colour mode on a live sample, then simple or all settings. Each choice shows on the desktop
-/// as soon as it's made, so what people pick is what they see. Skip leaves everything as it is.
+/// classic glass and the colour mode, then simple or all settings. Compare looks in the preview before applying one.
 /// </summary>
 public sealed class WelcomeFlow : Border
 {
-    internal const int Steps = 3;
     private const string Keep = "";
 
     private readonly Func<MainWindow?> _owner;
@@ -24,10 +23,8 @@ public sealed class WelcomeFlow : Border
     private readonly StackPanel _body = new();
     private readonly List<WidgetView> _previews = new();
 
-    // What the desktop was before the flow, for "Keep the starter widgets" after trying a set.
-    private readonly List<WidgetInstance> _startWidgets;
-    private readonly string _startTheme, _startGlance;
-    private readonly bool _startLiquid;
+    private readonly Original _original;
+    private readonly DesktopSet _starter;
 
     private int _step;
     private string _chosen = Keep, _applied = Keep;
@@ -38,10 +35,9 @@ public sealed class WelcomeFlow : Border
         _owner = owner;
         _done = done;
         var s = Hub.Settings;
-        _startWidgets = s.Widgets.Select(w => w.Clone()).ToList();
-        _startTheme = s.ActiveThemeId;
-        _startGlance = s.Island.Glance;
-        _startLiquid = s.General.LiquidGlass;
+        _original = new Original(s);
+        _starter = DesktopSets.Capture("Keep it simple");
+        _starter.Id = Keep;
         _simple = !s.General.Advanced;
         SetResourceReference(StyleProperty, "Card");
         Padding = new Thickness(28, 22, 28, 18);
@@ -51,9 +47,6 @@ public sealed class WelcomeFlow : Border
         Unloaded += (_, _) => { foreach (var p in _previews) p.Stop(); };
         Render();
     }
-
-    /// <summary>The step after a Next (true) or Back (false) press, kept within the flow.</summary>
-    internal static int Move(int step, bool forward) => Math.Clamp(step + (forward ? 1 : -1), 0, Steps - 1);
 
     private void Render()
     {
@@ -75,9 +68,9 @@ public sealed class WelcomeFlow : Border
 
         var (title, text) = _step switch
         {
-            0 => ("Pick a look", "Each look is a desktop set: a clock with the pieces made for it, a theme and the island's glance. Tap one to see it on your desktop; you can change it any time in Widgets › Desktop sets."),
-            1 => ("Glass and colour", "The sample below is live: it changes the moment you switch. Liquid glass bends the wallpaper like a lens (drawn by your graphics card); classic glass is plain frosted glass. Rather have no glass at all? Pick another surface below."),
-            _ => ("How many settings?", "Simple shows the settings most people change. Everything else stays one click away (Settings › Settings mode), and search always finds every setting."),
+            0 => ("Make this desktop yours", "Try a layout on your wallpaper. Your desktop stays as it is until you choose Apply and continue."),
+            1 => ("Find your light", "Try the lens effect of Liquid glass, a softer frost or a solid surface. Changes appear on your desktop right away."),
+            _ => ("Make it work for you", "Start with the essentials or show every setting. You can switch anytime in Settings."),
         };
         _body.Children.Add(Ui.Text(title, "Text.Title", 24).With(t => t.Margin = new Thickness(0, 10, 0, 4)));
         _body.Children.Add(Ui.Text(text, "Text.Muted").With(t => { t.TextWrapping = TextWrapping.Wrap; t.Margin = new Thickness(0, 0, 0, 16); t.MaxWidth = 760; t.HorizontalAlignment = HorizontalAlignment.Left; }));
@@ -89,9 +82,10 @@ public sealed class WelcomeFlow : Border
         nav.Children.Add(Kit.Btn("Skip setup", Finish).With(b => b.ToolTip = "Keep everything as it is now"));
         if (_step > 0) nav.Children.Add(Kit.Btn("Back", () => { _step = Move(_step, false); Render(); }, Glyph.Left).At(0, 2).With(b => b.Margin = new Thickness(0, 0, 8, 0)));
         var last = _step == Steps - 1;
-        nav.Children.Add(Kit.Btn(last ? "Finish" : "Next", () =>
+        nav.Children.Add(Kit.Btn(last ? "Finish" : _step == 0 ? "Apply and continue" : "Next", () =>
         {
             if (last) { Finish(); return; }
+            if (_step == 0) ApplyLook();
             _step = Move(_step, true);
             Render();
         }, last ? Glyph.Check : Glyph.Right, true).At(0, 3));
@@ -103,53 +97,106 @@ public sealed class WelcomeFlow : Border
 
     private UIElement LookStep()
     {
-        var wrap = new WrapPanel { Margin = new Thickness(-6, 0, -6, 0) };
-        const double width = 368;
-        foreach (var set in DesktopSets.Starters)
+        var root = new StackPanel();
+        var stage = Ui.Grid("*,224", "auto,auto");
+        var choices = new System.Windows.Controls.Primitives.UniformGrid { Columns = 1 };
+        var preview = new Viewbox { Stretch = Stretch.Uniform, MaxHeight = 328, IsHitTestVisible = false };
+        var frame = new Border
         {
-            var sp = new StackPanel();
-            sp.Children.Add(WidgetsPage.SetPreview(set, width, _previews));
-            sp.Children.Add(Ui.Text(set.Name, "Text.Body", 14, FontWeights.SemiBold).With(t => t.Margin = new Thickness(2, 10, 0, 2)));
-            sp.Children.Add(Ui.Text(set.Description, "Text.Caption", 11.5).With(t => { t.Margin = new Thickness(2, 0, 0, 0); t.Height = 46; t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.Wrap; }));
-            wrap.Children.Add(Choice(sp, _chosen == set.Id, $"Use the {set.Name} look", () => PickLook(set.Id), width));
+            CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1), Padding = new Thickness(6),
+            VerticalAlignment = VerticalAlignment.Center, Child = preview
+        };
+        frame.SetResourceReference(BackgroundProperty, "T.CardGlass");
+        frame.SetResourceReference(BorderBrushProperty, "T.Rim");
+        stage.Children.Add(frame);
+        stage.Children.Add(choices);
+
+        void ArrangeLooks(double width)
+        {
+            var stacked = WelcomeLayout.Stacked(width);
+            stage.ColumnDefinitions[1].Width = new GridLength(stacked ? 0 : 224);
+            Grid.SetColumn(choices, stacked ? 0 : 1);
+            Grid.SetRow(choices, stacked ? 1 : 0);
+            choices.Columns = stacked ? 2 : 1;
+            choices.Margin = stacked ? new Thickness(-4, 8, -4, 0) : new Thickness(12, -4, -4, -4);
+            preview.MaxHeight = stacked ? 224 : 328;
         }
-        // The starter widgets WinOrbit put on the desktop, for people who'd rather build their own.
-        var keep = new StackPanel();
-        var mon = Monitors.Primary;
-        var h = Math.Round(width * Math.Max(1, mon.Bounds.Bottom - mon.Bounds.Top) / Math.Max(1, mon.Bounds.Right - mon.Bounds.Left));
-        var plain = new Border { Width = width, Height = h, CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1) };
-        plain.SetResourceReference(BackgroundProperty, "T.WashStrong");
-        plain.SetResourceReference(BorderBrushProperty, "T.Stroke");
-        plain.Child = Ui.Icon(Glyph.Tiles, 30, "T.Text3");
-        keep.Children.Add(plain);
-        keep.Children.Add(Ui.Text("Keep it simple", "Text.Body", 14, FontWeights.SemiBold).With(t => t.Margin = new Thickness(2, 10, 0, 2)));
-        keep.Children.Add(Ui.Text("A clock, your music and a system card on glass: what's on your desktop now. Build your own from there.", "Text.Caption", 11.5).With(t => { t.Margin = new Thickness(2, 0, 0, 0); t.Height = 46; t.TextWrapping = TextWrapping.Wrap; }));
-        wrap.Children.Add(Choice(keep, _chosen == Keep, "Keep the starter widgets", () => PickLook(Keep), width));
-        return wrap;
+        ArrangeLooks(ActualWidth);
+        stage.SizeChanged += (_, e) => { if (e.WidthChanged) ArrangeLooks(e.NewSize.Width); };
+
+        var buttons = new List<(string Id, Button Button, UIElement Tick, string Name)>();
+        void Preview(DesktopSet set)
+        {
+            foreach (var previous in _previews) previous.Stop();
+            _previews.Clear();
+            _chosen = set.Id;
+            preview.Child = WidgetsPage.SetPreview(set, 760, _previews);
+            if (IsLoaded) foreach (var view in _previews) view.Start();
+            foreach (var (id, button, tick, name) in buttons)
+            {
+                var selected = _chosen == id;
+                tick.Visibility = selected ? Visibility.Visible : Visibility.Hidden;
+                button.SetResourceReference(BorderBrushProperty, selected ? "T.Accent" : "T.Rim");
+                button.SetResourceReference(BackgroundProperty, selected ? "T.WashStrong" : "T.CardGlass");
+                System.Windows.Automation.AutomationProperties.SetName(button, name + (selected ? ", selected" : ""));
+            }
+        }
+
+        foreach (var set in DesktopSets.Starters.Append(_starter))
+        {
+            var (icon, caption) = set.Id switch
+            {
+                "set-orbit" => (Glyph.Music, "Music and motion"),
+                "set-poster" => (Glyph.Calendar, "Bold type and quotes"),
+                "set-terminal" => (Glyph.System, "Live system stats"),
+                _ => (Glyph.Tiles, "Your starting layout")
+            };
+            var line = Ui.Grid("auto,*,auto");
+            line.Children.Add(Ui.Icon(icon, 16, "T.Accent").With(t => t.Margin = new Thickness(0, 0, 10, 0)));
+            var labels = new StackPanel();
+            labels.Children.Add(Ui.Text(set.Name, "Text.Body", 14, FontWeights.SemiBold));
+            labels.Children.Add(Ui.Text(caption, "Text.Caption", 11.5).With(t => { t.Margin = new Thickness(0, 2, 0, 0); t.TextWrapping = TextWrapping.Wrap; }));
+            line.Children.Add(labels.At(0, 1));
+            var tick = Ui.Icon(Glyph.Check, 13, "T.Accent");
+            line.Children.Add(tick.At(0, 2));
+            var button = new Button { Content = line, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Padding = new Thickness(12, 9, 12, 9), Margin = new Thickness(4), BorderThickness = new Thickness(1.5) };
+            button.Click += (_, _) => { if (_chosen != set.Id) Preview(set); };
+            buttons.Add((set.Id, button, tick, $"{set.Name}, {caption}"));
+            choices.Children.Add(button);
+        }
+        Preview(DesktopSets.Starters.FirstOrDefault(s => s.Id == _chosen) ?? _starter);
+        root.Children.Add(stage);
+
+        if (Hub.Island.Showing)
+        {
+            var row = Ui.Grid("auto,*,auto");
+            row.Margin = new Thickness(2, 16, 2, 0);
+            var cover = new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(11),
+                Background = new ImageBrush(Island.IslandWindow.SampleCover().Art), Child = Ui.Icon(Glyph.Music, 17, "T.OnAccent") };
+            row.Children.Add(cover);
+            var song = new StackPanel { Margin = new Thickness(12, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+            song.Children.Add(Ui.Text("Golden Hour", "Text.Body", 14, FontWeights.SemiBold));
+            song.Children.Add(Ui.Text("Preview a song on your island. No sound plays.", "Text.Caption", 12).With(t => t.TextWrapping = TextWrapping.Wrap));
+            row.Children.Add(song.At(0, 1));
+            row.Children.Add(Kit.Btn("Try the island", () => Hub.Island.Demo("welcome-song"), Glyph.Music).At(0, 2));
+            root.Children.Add(row);
+        }
+        return root;
     }
 
-    private void PickLook(string id)
+    private void ApplyLook()
     {
-        _chosen = id;
-        if (id != _applied)
+        if (_chosen == _applied) return;
+        if (_chosen != Keep && DesktopSets.Find(_chosen) is { } set) DesktopSets.Apply(set);
+        else
         {
-            if (id.Length > 0 && DesktopSets.Find(id) is { } set) DesktopSets.Apply(set);
-            else RestoreStart();
-            _applied = id;
+            _original.Restore(Hub.Settings);
+            Hub.Store.Save();
+            Hub.ApplyAll();
+            Hub.Profiles.NotifyChanged();
         }
-        Render();
-    }
-
-    private void RestoreStart()
-    {
-        var s = Hub.Settings;
-        s.Widgets = _startWidgets.Select(w => w.Clone()).ToList();
-        s.ActiveThemeId = _startTheme;
-        s.Island.Glance = _startGlance;
-        s.General.LiquidGlass = _startLiquid;
-        s.ActiveSetId = "";
-        Hub.Store.Save();
-        Hub.ApplyAll();
+        _applied = _chosen;
     }
 
     // ----- step 2: glass and colour -----
