@@ -31,12 +31,7 @@ internal static class FeedbackSection
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
         var samples = new StackPanel();
         var tray = Kit.WrapButtons();
-        foreach (var (cue, label) in new[]
-        {
-            (GlowCue.Charging, "Charging"), (GlowCue.Full, "100%"), (GlowCue.Connected, "Connected"),
-            (GlowCue.Disconnected, "Disconnected"), (GlowCue.Low, "Low battery"), (GlowCue.Music, "Music"),
-            (GlowCue.Success, "Done"), (GlowCue.Attention, "Reminder"), (GlowCue.Failure, "Failed")
-        })
+        foreach (var (cue, label, _) in Launcher.GlowCommand.Choices)
         {
             var (hue, spread) = EdgeLight.Hues(cue, null);
             var fill = new LinearGradientBrush(ColorMath.FromHsl(hue - spread, 0.95, 0.58), ColorMath.FromHsl(hue + spread, 0.95, 0.68), 35);
@@ -87,7 +82,7 @@ internal static class FeedbackSection
                 }, 145)),
             Kit.SliderRow("Intensity", null, 10, 100, Math.Clamp(f.Strength, 10, 100), v => { f.Strength = (int)Math.Round(v); Hub.Store.Save(); },
                 v => $"{v:0}%", step: 5),
-            Kit.WideRow("Try a colour", "Previews work with screen glow off and leave your devices alone.", samples),
+            Kit.WideRow("Try a colour", "Previews work with screen glow off. In the launcher, try “glow music left”.", samples),
             new Expander { Header = "Choose events and checklist time", Content = groups, Padding = new Thickness(0, 8, 0, 8) }
                 .With(e => e.SetResourceReference(Control.ForegroundProperty, "T.Text")));
     }
