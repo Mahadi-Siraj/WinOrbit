@@ -12,10 +12,11 @@ namespace WinOrbit.Tests;
 public class EdgeLightTests
 {
     [Theory]
-    [InlineData(0, 0, 1920, 1080, 1)]
-    [InlineData(-3840, -840, 3840, 2160, 2)]
-    [InlineData(1920, -120, 1080, 1920, 1.5)]
-    public void Bands_hug_all_four_physical_edges_and_never_cover_the_middle(int x, int y, int w, int h, double scale)
+    [InlineData(0, 0, 1920, 1080, 1, 62)]
+    [InlineData(-3840, -840, 3840, 2160, 2, 124)]
+    [InlineData(1920, -120, 1080, 1920, 1.5, 90)] // Depth is capped at 1/12 of the shorter side.
+    [InlineData(-800, 0, 800, 600, 1, 50)]
+    public void Bands_hug_all_four_physical_edges_and_never_cover_the_middle(int x, int y, int w, int h, double scale, int expectedDepth)
     {
         var bands = EdgeLight.Bounds(x, y, w, h, scale).ToList();
         Assert.Equal(4, bands.Count);
@@ -27,7 +28,7 @@ public class EdgeLightTests
             Assert.False(new Rect(box.X, box.Y, box.Width, box.Height).Contains(x + w / 2d, y + h / 2d));
             if (side is EdgeLight.Side.Top or EdgeLight.Side.Bottom) Assert.Equal(w, box.Width);
             else Assert.Equal(h, box.Height);
-            Assert.Equal((int)(62 * scale), Math.Min(box.Width, box.Height));
+            Assert.Equal(expectedDepth, Math.Min(box.Width, box.Height));
         }
     }
 
