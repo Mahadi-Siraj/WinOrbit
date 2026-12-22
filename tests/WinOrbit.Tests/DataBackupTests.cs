@@ -74,6 +74,36 @@ public sealed class DataBackupTests : IDisposable
         Assert.Equal("original", File.ReadAllText(data));
     }
 
+    [Theory]
+    [InlineData("data.json", """{"ClipPins":null}""")]
+    [InlineData("settings.json", """{"Feedback":null}""")]
+    public void Explicit_null_for_a_required_object_keeps_the_current_file(string name, string invalid)
+    {
+        var original = Path.Combine(_root, name);
+        File.WriteAllText(original, "original");
+        var zip = Path.Combine(_root, "null.zip");
+        using (var archive = ZipFile.Open(zip, ZipArchiveMode.Create))
+        using (var writer = new StreamWriter(archive.CreateEntry(name).Open())) writer.Write(invalid);
+        Assert.ThrowsAny<JsonException>(() => DataBackup.Restore(_root, zip, new()));
+        Assert.Equal("original", File.ReadAllText(original));
+    }
+
+    [Fact]
+    public void Duplicate_entries_are_rejected_before_any_file_is_swapped()
+    {
+        var original = Path.Combine(_root, "data.json");
+        File.WriteAllText(original, "original");
+        var zip = Path.Combine(_root, "duplicate.zip");
+        using (var archive = ZipFile.Open(zip, ZipArchiveMode.Create))
+            foreach (var name in new[] { "data.json", "DATA.JSON" })
+            {
+                using var writer = new StreamWriter(archive.CreateEntry(name).Open());
+                writer.Write("{}");
+            }
+        Assert.Throws<InvalidDataException>(() => DataBackup.Restore(_root, zip, new()));
+        Assert.Equal("original", File.ReadAllText(original));
+    }
+
     [Fact]
     public void Later_move_failure_rolls_back_overwritten_and_new_files()
     {

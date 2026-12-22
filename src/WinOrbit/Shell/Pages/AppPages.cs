@@ -258,7 +258,7 @@ public sealed class SettingsPage : PageBase
         Children.Add(Kit.Section("Your data", $"Everything is stored in {Paths.Root}" + (Paths.Portable ? " (portable mode)." : AppPackage.Packaged ? ". Windows deletes this folder when you uninstall the Microsoft Store version, so export a backup first if you might come back." : "."),
             Kit.Row("Back up everything", "One .zip with your settings, themes, profiles, desktop sets, notes and tasks.", Kit.Btn("Export backup…", ExportBackup, Glyph.Export), false),
             Kit.Adv(Kit.Row("Open data folder", "Settings, themes, profiles, desktop sets, notes, logs and backups as plain JSON files.", Kit.Btn("Open", () => Process.Start("explorer.exe", $"\"{Paths.Root}\""), Glyph.Folder))),
-            Kit.Row("Restore a backup", "Replaces current settings with a backup (your current files are saved first).", Kit.Btn("Restore…", RestoreBackup, Glyph.Import)),
+            Kit.Row("Restore a backup", "Checks files first and keeps this PC’s access choices. A recovery copy is saved before replacement.", Kit.Btn("Restore…", RestoreBackup, Glyph.Import)),
             Kit.Row("Reset WinOrbit", "Back to first-run defaults. Notes, tasks and Windows settings are kept.", Kit.Btn("Reset…", Reset, Glyph.Refresh))));
     }
 
@@ -373,7 +373,11 @@ public sealed class SettingsPage : PageBase
         if (!Dialogs.Confirm("Reset WinOrbit?", "Settings, widget layout and island configuration return to defaults. Your themes, profiles, notes and tasks are kept. Windows settings are not touched.", "Reset")) return;
         var keepRain = Hub.Settings.Rainmeter;
         var fresh = new AppSettings { Rainmeter = keepRain };
-        Json.Write(Paths.Settings, fresh, keepPrevious: true);   // the settings before the reset stay as settings.json.bak
+        if (!Hub.Store.TryFlush() || !Json.Write(Paths.Settings, fresh, keepPrevious: true))
+        {
+            Dialogs.Message("Couldn’t reset WinOrbit", "Check free space and write access. Your current session is still open.");
+            return;
+        }
         Hub.AiChat.Clear();
         Hub.Store.Load();
         Hub.Clipboard.Reload();
