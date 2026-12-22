@@ -184,9 +184,9 @@ public sealed class IslandController
     /// <summary>One of WinOrbit's own cards (an update is out, say); clicking it runs <paramref name="onClick"/>.</summary>
     public void Card(string glyph, string title, string subtitle, Color color, double seconds, Action onClick) { foreach (var w in _windows) w.ShowCard(glyph, title, subtitle, color, seconds, onClick: onClick); }
     /// <summary>A screenshot or recording WinOrbit made: its card on every island. False when no island is showing.</summary>
-    public bool Captured(string? path, ImageSource? thumb, bool video, string detail)
+    public bool Captured(string? path, ImageSource? thumb, bool video, string detail, bool copied = false)
     {
-        foreach (var w in _windows) w.ShowCaptured(path, thumb, video, detail);
+        foreach (var w in _windows) w.ShowCaptured(path, thumb, video, detail, copied);
         return _windows.Count > 0;
     }
     /// <summary>Where the island on <paramref name="device"/> is (screen pixels), or null when that display has none showing.</summary>

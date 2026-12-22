@@ -24,6 +24,7 @@ internal sealed record CaptureWindow(IntPtr Handle, Int32Rect Bounds, bool Maxim
 public static class ScreenCapture
 {
     private static readonly List<CaptureOverlay> Open = new();
+    private static readonly CaptureJobs Jobs = new();
     private static Recorder? _rec;
     private static RecordFrame? _frame;
     private static BitmapSource? _still;
@@ -46,6 +47,7 @@ public static class ScreenCapture
     /// </summary>
     public static void Start(string? mode = null)
     {
+        if (Jobs.Closing) return;
         if (_rec is not null) { StopRecording(); return; }
         if (_busy) { _cancelCountdown = true; return; }
         if (Active) { CloseAll(); return; }
@@ -119,7 +121,9 @@ public static class ScreenCapture
     // ------------------------------------------------------------------ photos
 
     /// <summary>Copy the picture, keep it in the Screenshots folder (unless turned off) and show it on the island.</summary>
-    internal static async void FinishPhoto(BitmapSource picture)
+    internal static void FinishPhoto(BitmapSource picture) => Jobs.Run(() => FinishPhotoAsync(picture));
+
+    private static async Task FinishPhotoAsync(BitmapSource picture)
     {
         try
         {
@@ -132,16 +136,47 @@ public static class ScreenCapture
                     var dir = PhotosFolder();
                     path = Unique(dir, PhotoName(DateTime.Now), File.Exists);
                     Hub.Island?.Screenshots.Expect(path);
-                    await File.WriteAllBytesAsync(path, png);
+                    await SaveNewPhotoAsync(path, png);
                 }
                 catch (Exception ex) { Log.Warn("Screenshot: couldn't save — " + ex.Message); path = null; }
             }
-            var copied = CopyImage(picture, png);
-            var detail = $"{picture.PixelWidth} × {picture.PixelHeight}" + (copied ? "" : " · the clipboard was busy");
+            var copied = await CopyImageAsync(picture, png);
+            var detail = $"{picture.PixelWidth} × {picture.PixelHeight}" + (copied ? "" : " · clipboard unavailable")
+                + (Options.SavePhotos && path is null ? " · save failed" : "");
             Log.Info($"Screenshot: {picture.PixelWidth}×{picture.PixelHeight}, {(copied ? "copied" : "not copied")}{(path is null ? "" : ", saved")}");
-            Hub.Island?.Captured(path, Thumb(picture), false, detail);
+            if (!Jobs.Closing && !(Hub.Island?.Captured(path, Thumb(picture), false, detail, copied) ?? false)
+                && (!copied || (Options.SavePhotos && path is null)))
+                Dialogs.Message(PhotoTitle(copied, path is not null), detail);
         }
-        catch (Exception ex) { Log.Error("Screenshot", ex); }
+        catch (Exception ex)
+        {
+            Log.Error("Screenshot", ex);
+            if (!Jobs.Closing) Dialogs.Message("Couldn’t finish the screenshot", ex.Message);
+        }
+    }
+
+    internal static string PhotoTitle(bool copied, bool saved) => (copied, saved) switch
+    {
+        (true, true) => "Screenshot copied and saved",
+        (true, false) => "Screenshot copied",
+        (false, true) => "Screenshot saved",
+        _ => "Screenshot couldn’t be kept"
+    };
+
+    internal static async Task SaveNewPhotoAsync(string path, byte[] png)
+    {
+        // Publish only a complete PNG. A name taken between selection and publication belongs to someone else.
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            await File.WriteAllBytesAsync(temp, png);
+            File.Move(temp, path);
+        }
+        finally
+        {
+            try { File.Delete(temp); }
+            catch (Exception ex) { Log.WarnOnce("Removing temporary screenshot", ex); }
+        }
     }
 
     private static byte[] Png(BitmapSource picture)
@@ -154,7 +189,7 @@ public static class ScreenCapture
     }
 
     /// <summary>As a picture (for most apps) and as PNG (keeps see-through corners, for chat apps and browsers).</summary>
-    private static bool CopyImage(BitmapSource picture, byte[] png)
+    private static async Task<bool> CopyImageAsync(BitmapSource picture, byte[] png)
     {
         for (var i = 0; i < 5; i++)
         {
@@ -166,7 +201,11 @@ public static class ScreenCapture
                 Clipboard.SetDataObject(data, true);
                 return true;
             }
-            catch { Thread.Sleep(40); }
+            catch (ExternalException ex)
+            {
+                if (i == 4) { Log.WarnOnce("Copying screenshot", ex); break; }
+                await Task.Delay(40);
+            }
         }
         return false;
     }
@@ -197,7 +236,10 @@ public static class ScreenCapture
     /// Record <paramref name="area"/> (the screen's own pixels, from its top-left) of <paramref name="mon"/>, after a
     /// 3-2-1 countdown when that's on. <paramref name="still"/> is the frozen picture of the area, for the card.
     /// </summary>
-    internal static async void Record(MonitorInfo mon, Int32Rect area, BitmapSource? still)
+    internal static void Record(MonitorInfo mon, Int32Rect area, BitmapSource? still) =>
+        Jobs.Run(() => RecordAsync(mon, area, still));
+
+    private static async Task RecordAsync(MonitorInfo mon, Int32Rect area, BitmapSource? still)
     {
         CloseAll();
         if (_busy || _rec is not null) return;
@@ -238,9 +280,20 @@ public static class ScreenCapture
     }
 
     /// <summary>Stop the recording and finish the file; the island shows it when it's ready.</summary>
-    public static async void StopRecording()
+    public static void StopRecording() => Jobs.Run(StopAndReportAsync);
+
+    internal static Task FinishAsync()
+    {
+        _cancelCountdown = true;
+        return Jobs.FinishAsync(StopAndReportAsync);
+    }
+
+    private static async Task StopAndReportAsync()
     {
         if (await StopAsync() is not { } done) return;
+        var still = _still;
+        _still = null;
+        if (Jobs.Closing) return;
         var (path, saved, problem, length) = done;
         if (!saved)
         {
@@ -249,12 +302,12 @@ public static class ScreenCapture
         }
         var size = File.Exists(path) ? Size(new FileInfo(path).Length) : "";
         var detail = $"{Clock(length)} · {size}" + (problem is null ? "" : " · " + problem);
-        var thumb = Launcher.AppIcons.Thumbnail(path, 160) ?? _still;
-        _still = null;
+        var thumb = Launcher.AppIcons.Thumbnail(path, 160) ?? still;
         if (!(Hub.Island?.Captured(path, thumb, true, detail) ?? false))
         {
             // No island to show it on: show the file in its folder instead.
-            try { System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\""); } catch { }
+            try { System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\""); }
+            catch (Exception ex) { Log.WarnOnce("Showing saved recording", ex); Dialogs.Message("Recording saved", path); }
         }
     }
 
@@ -265,13 +318,14 @@ public static class ScreenCapture
         if (rec is null || _busy) return null;
         _busy = true;
         _rec = null;
-        _frame?.Close();
-        _frame = null;
-        RecordingChanged?.Invoke();
         try
         {
+            // A broken overlay or observer must never prevent the encoder from closing the file.
+            try { _frame?.Close(); } catch (Exception ex) { Log.WarnOnce("Closing recording frame", ex); }
+            _frame = null;
+            try { RecordingChanged?.Invoke(); } catch (Exception ex) { Log.WarnOnce("Recording status", ex); }
             var (saved, problem) = await rec.StopAsync();
-            if (!saved) try { File.Delete(rec.Path); } catch { }
+            if (!saved) Recorder.RemovePartial(rec.Path);
             return (rec.Path, saved, problem, rec.Elapsed);
         }
         finally { _busy = false; }
@@ -327,7 +381,11 @@ public static class ScreenCapture
         var path = Path.Combine(dir, name);
         var stem = Path.GetFileNameWithoutExtension(name);
         var ext = Path.GetExtension(name);
-        for (var i = 2; exists(path) && i < 1000; i++) path = Path.Combine(dir, $"{stem} ({i}){ext}");
+        for (var i = 2; exists(path); i++)
+        {
+            if (i >= 1000) throw new IOException("No available capture file name. Try again in a moment.");
+            path = Path.Combine(dir, $"{stem} ({i}){ext}");
+        }
         return path;
     }
 
