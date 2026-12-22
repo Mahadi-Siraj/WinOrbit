@@ -991,6 +991,7 @@ internal sealed class NotesWidget : WidgetView
 // =====================================================================================
 internal sealed class TasksWidget : WidgetView
 {
+    private readonly TaskUndo _undo = new();
     private readonly StackPanel _list = new();
     private readonly TextBox _input = new() { FontSize = 13 };
     private readonly TextBlock _count = WidgetLook.Data("", 10.5, "T.Text3");
@@ -1008,7 +1009,7 @@ internal sealed class TasksWidget : WidgetView
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var head = WidgetLook.Head(Instance.Variant == "objectives" ? "Today's objectives" : Instance.Opt("title", "Tasks"), _count);
+        var head = WidgetLook.Head(TaskLists.Title(Instance), _count);
         head.Margin = new Thickness(0, 0, 4, 8);
         Children.Add(head);
         Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _list, Focusable = false }.At(1, 0));
@@ -1018,15 +1019,28 @@ internal sealed class TasksWidget : WidgetView
         _input.KeyDown += (_, e) =>
         {
             if (e.Key != Key.Enter || string.IsNullOrWhiteSpace(_input.Text)) return;
-            Items.Add(new TaskItem { Text = _input.Text.Trim() });
+            TaskLists.Add(Instance, _input.Text);
             _input.Clear();
-            Hub.Store.SaveData();
-            Render();
+            e.Handled = true;
         };
         Children.Add(_input.At(2, 0));
     }
 
-    private void Render()
+    private void Remove(TaskItem? task)
+    {
+        if (!_undo.Remove(Items, task)) return;
+        Hub.Store.SaveData();
+        Render();
+    }
+
+    private void Undo()
+    {
+        if (!_undo.Restore(Items)) return;
+        Hub.Store.SaveData();
+        Render();
+    }
+
+    internal void Render()
     {
         _list.Children.Clear();
         var items = Items;
@@ -1036,15 +1050,27 @@ internal sealed class TasksWidget : WidgetView
             row.Margin = new Thickness(0, 3, 0, 3);
             var text = new TextBlock { Text = task.Text, TextWrapping = TextWrapping.Wrap, FontSize = 13, Opacity = task.Done ? 0.5 : 1, TextDecorations = task.Done ? TextDecorations.Strikethrough : null };
             var check = new CheckBox { IsChecked = task.Done, Content = text };
-            check.Click += (_, _) => { task.Done = check.IsChecked == true; Hub.Store.SaveData(); Render(); };
+            System.Windows.Automation.AutomationProperties.SetName(check, task.Text);
+            check.Click += (_, _) => TaskLists.Change(Instance, task, check.IsChecked == true);
             row.Children.Add(check);
-            var del = Ui.IconButton(Glyph.Cancel, "Delete task", () => { items.Remove(task); Hub.Store.SaveData(); Render(); }, 24).At(0, 1);
+            var del = Ui.IconButton(Glyph.Cancel, "Delete task", () => Remove(task), 24).At(0, 1);
             del.Opacity = 0;
             row.MouseEnter += (_, _) => del.Opacity = 0.8;
-            row.MouseLeave += (_, _) => del.Opacity = 0;
+            row.MouseLeave += (_, _) => del.Opacity = del.IsKeyboardFocusWithin ? 1 : 0;
+            del.IsKeyboardFocusWithinChanged += (_, _) => del.Opacity = del.IsKeyboardFocusWithin || row.IsMouseOver ? 1 : 0;
             row.Background = Brushes.Transparent;
             row.Children.Add(del);
             _list.Children.Add(row);
+        }
+        if (_undo.Count > 0)
+        {
+            var undo = new Button
+            {
+                Content = _undo.Count == 1 ? "Undo deletion" : $"Restore {_undo.Count} tasks",
+                HorizontalAlignment = HorizontalAlignment.Left, FontSize = 12, Padding = new Thickness(9, 4, 9, 4)
+            };
+            undo.Click += (_, _) => Undo();
+            _list.Children.Insert(0, undo);
         }
         if (items.Count == 0) _list.Children.Add(Ui.Text("Nothing here yet. Add your first item below.", "Text.Caption", 12, null, "T.Text3"));
         _count.Text = items.Count == 0 ? "" : $"{items.Count(t => t.Done)}/{items.Count}";
@@ -1056,7 +1082,8 @@ internal sealed class TasksWidget : WidgetView
     public override void BuildMenu(ItemCollection items)
     {
         items.Add(Choice("Kind", "variant", ("Tasks", ""), ("Daily objectives", "objectives")));
-        items.Add(Item("Clear completed", () => { Items.RemoveAll(t => t.Done); Hub.Store.SaveData(); Render(); }));
+        if (Items.Any(t => t.Done)) items.Add(Item("Clear completed", () => Remove(null)));
+        if (_undo.Count > 0) items.Add(Item("Undo task removal", Undo));
     }
 }
 

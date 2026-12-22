@@ -183,6 +183,12 @@ internal sealed class IslandFeedback
 
     internal void Reminder() { if (F.Glow && F.Reminders && S.EventReminders) Pulse(GlowCue.Attention); }
 
+    internal void ListFinished(int count)
+    {
+        if (!F.Glow || !F.Work || count < 1) return;
+        if (Pulse(GlowCue.Success)) _island.Peek(Glyph.Check, count == 1 ? "Task complete" : $"All {count} tasks complete");
+    }
+
     internal void CheckTasks(DateTime now)
     {
         if (!FeedbackRules.CheckDue(F, now, _checkedOn)) return;

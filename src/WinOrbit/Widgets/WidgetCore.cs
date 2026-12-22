@@ -137,6 +137,10 @@ public sealed class WidgetWindow : Window
     private GlassSurface? _glass;
     private readonly Thumb _grip = new() { Width = 18, Height = 18, Cursor = Cursors.SizeNWSE, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Opacity = 0 };
     private WidgetView _view;
+    internal void RefreshTasks()
+    {
+        if (_view is TasksWidget tasks) tasks.Render();
+    }
 
     /// <summary>"Bare" widgets have no card: their text sits on the wallpaper with a soft shadow, like a clock painted on it.</summary>
     internal static bool IsBare(WidgetInstance i) => i.Opt("style") == "bare";

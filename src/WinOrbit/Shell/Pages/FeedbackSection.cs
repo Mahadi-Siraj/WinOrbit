@@ -57,7 +57,7 @@ internal static class FeedbackSection
             f.Connections, v => { f.Connections = v; Save(); }, true, Glyph.Wifi));
         groups.Children.Add(Kit.ToggleRow("Music", "A brief sweep when the playing track changes, using the cover colours when available.",
             f.Music, v => { f.Music = v; Save(); }, true, Glyph.Music));
-        groups.Children.Add(Kit.ToggleRow("Tasks and AI", "Green for completed activities, amber when an agent needs you, rose for a reported error or a failed AI request.",
+        groups.Children.Add(Kit.ToggleRow("Tasks and AI", "Green for a finished task list or activity, amber when an agent needs you, rose for a reported error or a failed AI request.",
             f.Work, v => { f.Work = v; Save(); }, true, Glyph.Work));
         groups.Children.Add(Kit.ToggleRow("Reminders and timers", "Amber when a calendar reminder is due or a countdown ends. Green when a focus session or break ends.",
             f.Reminders, v => { f.Reminders = v; Save(); }, true, Glyph.Clock));
