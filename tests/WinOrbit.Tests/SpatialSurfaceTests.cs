@@ -9,7 +9,7 @@ using Xunit;
 
 namespace WinOrbit.Tests;
 
-public class SurfaceTests
+public class SpatialSurfaceTests
 {
     [Fact]
     public void Motion_requires_both_app_and_Windows_permission()
