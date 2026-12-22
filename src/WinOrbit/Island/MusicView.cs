@@ -61,7 +61,9 @@ public sealed class MusicView : Window
     private readonly DispatcherTimer _hintTimer = new() { Interval = TimeSpan.FromSeconds(3) };
 
     private List<LyricLine>? _lyrics;
-    private string _lyricsKey = "", _artKey = "";
+    private LyricsService.Recording? _lyricsKey;
+    private int _lyricsVersion;
+    private string _artKey = "";
     private int _active = -2;
     private DateTime _userScrolledUntil;
     private bool _drifting;
@@ -239,12 +241,15 @@ public sealed class MusicView : Window
         _lineTimer.Tick += (_, _) => { _lineTimer.Stop(); UpdateLine(); };
 
         _m.Changed += OnMedia;
+        if (_m is not SamplePlayer) Hub.Lyrics.AccessChanged += ReloadLyrics;
         Hub.Theme.Applied += OnMotionChanged;
         StateChanged += (_, _) => Wake();
         IsVisibleChanged += (_, _) => Wake();
         Closed += (_, _) =>
         {
             _m.Changed -= OnMedia;
+            if (_m is not SamplePlayer) Hub.Lyrics.AccessChanged -= ReloadLyrics;
+            ++_lyricsVersion;
             Hub.Theme.Applied -= OnMotionChanged;
             _tick.Stop(); _lineTimer.Stop(); _hintTimer.Stop();
             Drift(false);
@@ -408,12 +413,21 @@ public sealed class MusicView : Window
 
     // ------------------------------------------------------------------ lyrics
 
+    private void ReloadLyrics()
+    {
+        _lyricsKey = null;
+        _ = LoadLyricsAsync();
+    }
+
     private async Task LoadLyricsAsync()
     {
         var m = _m;
-        var key = m.HasTrack ? m.Title + "|" + m.Artist : "";
+        var key = m.HasTrack ? LyricsService.Recording.From(m.Title, m.Artist, m.Album, m.Duration) : default;
         if (key == _lyricsKey) return;
         _lyricsKey = key;
+        var version = ++_lyricsVersion;
+        if (!m.HasTrack && m is not SamplePlayer) Hub.Lyrics.StopLookup();
+        _lineTimer.Stop();
         _lyrics = null;
         _active = -2;
         _lines.Children.Clear();
@@ -429,7 +443,7 @@ public sealed class MusicView : Window
         if (!Hub.Lyrics.Enabled) { Note("Lyrics are off.\nTurn on Lyrics in Settings › Privacy to see the words here, in time with the song.", true); return; }
         Note("Looking for the lyrics…");
         var lines = await Hub.Lyrics.GetAsync(m.Title, m.Artist, m.Album, m.Duration);
-        if (key != _lyricsKey) return;
+        if (version != _lyricsVersion) return;
         if (lines is { Count: > 0 })
         {
             _lyrics = lines;
@@ -438,7 +452,7 @@ public sealed class MusicView : Window
             _ = Dispatcher.BeginInvoke(() => { _active = -2; UpdateLine(instant: true); }, DispatcherPriority.Loaded);
             return;
         }
-        if (Hub.Lyrics.PlainFor(m.Title, m.Artist, m.Duration) is { } plain)
+        if (Hub.Lyrics.PlainFor(m.Title, m.Artist, m.Album, m.Duration) is { } plain)
         {
             Note(null);
             _lines.Children.Add(Label("Not time-synced", 12, FontWeights.SemiBold, 0.55).With(t => t.Margin = new Thickness(0, 40, 0, 14)));
