@@ -36,7 +36,7 @@ Read `Services/AiEndpoint.cs`, `Services/AiChat.cs`, `Services/Network.cs` and t
 
 ### Notification boundaries
 
-See `Services/WinNotifications.cs` and `Island/IslandWindow.Notifications.cs`. Dismiss shown captures the listed records and the service session before asking. It rechecks access and fetches each ID again, comparing app, app ID, title, body and creation time. Missing or changed records are skipped. A single failure does not abort the rest. There is no global clear call. Windows still exposes lookup and removal as separate operations, so the tiny interval between them is not atomic. The tests use synthetic notifications and invoke no real dismissal.
+See `Services/WinNotifications.cs` and `Island/IslandWindow.Notifications.cs`. Clear all captures every listed record (not only the 30 shown) and the service session before asking once. It rechecks access and fetches each ID again, comparing app, app ID, title, body and creation time. Missing or changed records are skipped. A single failure does not abort the rest. There is no global clear call. Windows still exposes lookup and removal as separate operations, so the tiny interval between them is not atomic. The tests use synthetic notifications and invoke no real dismissal.
 
 ## Evidence and reproduction
 
