@@ -6,6 +6,29 @@ namespace WinOrbit.Tests;
 
 public class CaptureReliabilityTests
 {
+    [Fact]
+    public async Task Clipboard_retries_transient_contention_and_stops_after_success()
+    {
+        int tries = 0;
+        Assert.True(await CaptureClipboard.CopyAsync(() =>
+        {
+            if (++tries == 1) throw new System.Runtime.InteropServices.COMException();
+        }));
+        Assert.Equal(2, tries);
+    }
+
+    [Fact]
+    public async Task Dismissing_text_capture_during_contention_cancels_the_next_copy()
+    {
+        int tries = 0;
+        Assert.False(await CaptureClipboard.CopyAsync(() =>
+        {
+            tries++;
+            throw new System.Runtime.InteropServices.COMException();
+        }, () => tries == 0));
+        Assert.Equal(1, tries);
+    }
+
     [Theory]
     [InlineData(true, true, "Screenshot copied and saved")]
     [InlineData(true, false, "Screenshot copied")]

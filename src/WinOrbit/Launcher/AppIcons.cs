@@ -8,8 +8,7 @@ namespace WinOrbit.Launcher;
 /// <summary>App icons from the Windows shell (what Start shows), fetched lazily for visible rows and cached.</summary>
 public static class AppIcons
 {
-    private static readonly Dictionary<string, ImageSource?> Cache = new();
-
+    private static readonly ShellImageCache Cache = new(maxEntries: 400, maxBytes: 16 * 1024 * 1024);
 
     /// <summary>Icon for an AppsFolder id, or null. Call on the UI thread.</summary>
     public static ImageSource? Get(string appId, int size = 32) => Shell("shell:AppsFolder\\" + appId, size, 0x5);   // SIIGBF_ICONONLY | BIGGERSIZEOK
@@ -26,35 +25,44 @@ public static class AppIcons
     private static ImageSource? Shell(string parsingName, int size, int flags)
     {
         var cacheKey = parsingName + "|" + size + "|" + flags;
-        if (Cache.TryGetValue(cacheKey, out var cached)) return cached;
-        ImageSource? result = null;
+        if (Cache.TryGet(cacheKey, Environment.TickCount64, out var cached)) return cached;
+        BitmapSource? result = null;
         try
         {
-            var factory = Native.ShellImageFactory(parsingName);
-            if (factory is not null && factory.GetImage(new Native.SIZE { cx = size, cy = size }, flags, out var hbmp) == 0 && hbmp != IntPtr.Zero)
-            {
-                try
-                {
-                    var bmp = new Native.BITMAP();
-                    Native.GetObject(hbmp, Marshal.SizeOf<Native.BITMAP>(), ref bmp);
-                    if (bmp.bmBits != IntPtr.Zero && bmp.bmBitsPixel == 32)
-                    {
-                        // Copy the DIB with its alpha (CreateBitmapSourceFromHBitmap would drop transparency).
-                        var src = BitmapSource.Create(bmp.bmWidth, bmp.bmHeight, 96, 96, PixelFormats.Pbgra32, null, bmp.bmBits, bmp.bmWidthBytes * bmp.bmHeight, bmp.bmWidthBytes);
-                        // Shell bitmaps are bottom-up DIBs: flip vertically.
-                        var flipped = new TransformedBitmap(src, new ScaleTransform(1, -1));
-                        var final = new WriteableBitmap(flipped);
-                        final.Freeze();
-                        result = final;
-                    }
-                }
-                finally { Native.DeleteObject(hbmp); }
-            }
-            if (factory is not null) Marshal.ReleaseComObject(factory);
+            result = ReadShellImage(parsingName, size, flags);
         }
-        catch { result = null; }
-        if (Cache.Count > 400) Cache.Clear();
-        Cache[cacheKey] = result;
+        catch (Exception ex)
+        {
+            // A missing icon falls back to the launcher glyph. Do not log the path.
+            if (Core.Log.FirstTime("Loading a shell image")) Core.Log.Warn($"Shell image unavailable ({ex.GetType().Name})");
+        }
+        Cache.Put(cacheKey, result, Environment.TickCount64);
         return result;
+    }
+
+    private static BitmapSource? ReadShellImage(string parsingName, int size, int flags)
+    {
+        var factory = Native.ShellImageFactory(parsingName);
+        if (factory is null) return null;
+        var bitmap = IntPtr.Zero;
+        try
+        {
+            if (factory.GetImage(new Native.SIZE { cx = size, cy = size }, flags, out bitmap) != 0 || bitmap == IntPtr.Zero)
+                return null;
+            var bmp = new Native.BITMAP();
+            Native.GetObject(bitmap, Marshal.SizeOf<Native.BITMAP>(), ref bmp);
+            if (bmp.bmBits == IntPtr.Zero || bmp.bmBitsPixel != 32) return null;
+            // Copy the bottom-up DIB and retain the alpha that CreateBitmapSourceFromHBitmap drops.
+            var src = BitmapSource.Create(bmp.bmWidth, bmp.bmHeight, 96, 96, PixelFormats.Pbgra32, null,
+                bmp.bmBits, checked(bmp.bmWidthBytes * bmp.bmHeight), bmp.bmWidthBytes);
+            var image = new WriteableBitmap(new TransformedBitmap(src, new ScaleTransform(1, -1)));
+            image.Freeze();
+            return image;
+        }
+        finally
+        {
+            if (bitmap != IntPtr.Zero) Native.DeleteObject(bitmap);
+            Marshal.ReleaseComObject(factory);
+        }
     }
 }
