@@ -82,6 +82,7 @@ internal static class WidgetLook
         var t = new TextBlock { FontSize = size, FontWeight = Current.CapsWeight, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.NoWrap };
         if (Current.Text is { } family) t.FontFamily = family;
         SetCaps(t, text);
+        System.Windows.Documents.Typography.SetNumeralAlignment(t, FontNumeralAlignment.Tabular);
         t.SetResourceReference(TextBlock.ForegroundProperty, brush);
         return t;
     }
@@ -92,6 +93,7 @@ internal static class WidgetLook
     public static TextBlock Data(string text, double size = 11.5, string brush = "T.Text2")
     {
         var t = new TextBlock { Text = text, FontSize = size, FontFamily = Current.Data, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis };
+        System.Windows.Documents.Typography.SetNumeralAlignment(t, FontNumeralAlignment.Tabular);
         t.SetResourceReference(TextBlock.ForegroundProperty, brush);
         return t;
     }
@@ -101,6 +103,7 @@ internal static class WidgetLook
     {
         var t = new TextBlock { FontSize = size, FontWeight = Current.FigureWeight, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, LineHeight = size * 1.02 };
         if (Current.Figures is { } family) t.FontFamily = family;
+        System.Windows.Documents.Typography.SetNumeralAlignment(t, FontNumeralAlignment.Tabular);
         t.SetResourceReference(TextBlock.ForegroundProperty, brush);
         return t;
     }

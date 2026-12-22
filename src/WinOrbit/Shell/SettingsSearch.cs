@@ -26,15 +26,16 @@ public static class SettingsSearch
         foreach (var (id, name, create) in pages)
         {
             if (id == "home") continue;
+            PageBase? page = null;
             try
             {
-                var page = create();
+                page = create();
                 page.Enter();
                 foreach (var tag in Walk(page).Select(e => e.Tag).OfType<Kit.SearchTag>())
                     if (!string.IsNullOrWhiteSpace(tag.Label)) list.Add((id, name, tag.Label, tag.Description));
-                page.Leave();
             }
             catch (Exception ex) { Log.Warn($"Settings index: page {id}: {ex.Message}"); }
+            finally { page?.Leave(); }
         }
         return _index = list.Distinct().ToList();
     }

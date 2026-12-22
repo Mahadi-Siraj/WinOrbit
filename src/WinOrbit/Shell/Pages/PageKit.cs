@@ -18,12 +18,14 @@ public abstract class PageBase : StackPanel
     public MainWindow? Owner { get; set; }
     private readonly List<IDisposable> _live = new();
     private readonly List<Action> _unsubscribe = new();
-    private bool _built;
+    private bool _built, _entered;
 
     protected PageBase() { }
 
     public void Enter()
     {
+        if (_entered) return;
+        _entered = true;
         if (!_built) { _built = true; BuildAll(); }
         OnEnter();
     }
@@ -40,6 +42,8 @@ public abstract class PageBase : StackPanel
 
     public void Leave()
     {
+        if (!_entered) return;
+        _entered = false;
         foreach (var d in _live) d.Dispose();
         _live.Clear();
         foreach (var u in _unsubscribe) u();
@@ -157,7 +161,7 @@ public static class Kit
         }
         if (divider)
         {
-            var line = new Border { Height = 1, VerticalAlignment = VerticalAlignment.Top };
+            var line = new Border { Height = 1, Opacity = 0.48, Margin = new Thickness(glyph is null ? 0 : 34, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
             line.SetResourceReference(Border.BackgroundProperty, "T.Divider");
             Grid.SetColumnSpan(line, 3);
             g.Children.Add(line);
@@ -232,7 +236,7 @@ public static class Kit
             sp.Children.Add(rb);
         }
         if (name is not null) System.Windows.Automation.AutomationProperties.SetName(sp, name);
-        host.Child = sp;
+        host.Child = new SelectionTrack { Radius = 8, Children = { sp } };
         return host;
     }
 
@@ -261,7 +265,7 @@ public static class Kit
         g.Children.Add(sp);
         if (divider)
         {
-            var line = new Border { Height = 1, VerticalAlignment = VerticalAlignment.Top };
+            var line = new Border { Height = 1, Opacity = 0.48, VerticalAlignment = VerticalAlignment.Top };
             line.SetResourceReference(Border.BackgroundProperty, "T.Divider");
             g.Children.Add(line);
         }

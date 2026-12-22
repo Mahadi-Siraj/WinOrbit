@@ -75,9 +75,30 @@ public sealed class PreviewStage : Grid
 public sealed class HomePage : PageBase
 {
     public override string Title => Greeting();
-    public override string Subtitle => "Your desktop at a glance. Everything here runs locally — nothing leaves this PC.";
+    public override string Subtitle => DateTime.Now.ToString("dddd, d MMMM", CultureInfo.CurrentCulture);
     private readonly Dictionary<string, TextBlock> _stats = new();
     private Sparkline? _cpuSpark;
+    private readonly Dictionary<string, ProgressBar> _meters = new();
+    private TextBlock? _time, _day, _pillText;
+    private Button? _play;
+    private DateTime _minute;
+
+    private void UpdateTime()
+    {
+        var now = DateTime.Now;
+        if (_time is null || _day is null || _minute.Date == now.Date && _minute.Hour == now.Hour && _minute.Minute == now.Minute) return;
+        _minute = now;
+        _time.Text = now.ToString("HH:mm");
+        _day.Text = now.ToString("ddd, d MMM", CultureInfo.CurrentCulture);
+    }
+
+    private void RefreshHome()
+    {
+        Leave();
+        Rebuild();
+        Enter();
+    }
+
     private TextBlock? _mediaTitle, _mediaArtist;
 
     private static string Greeting() => DateTime.Now.Hour switch { < 5 => "Good night", < 12 => "Good morning", < 18 => "Good afternoon", _ => "Good evening" };
@@ -91,7 +112,7 @@ public sealed class HomePage : PageBase
         _welcome = !Hub.Settings.General.WelcomeDone;
         if (_welcome)
         {
-            Children.Add(new WelcomeFlow(() => Owner, () => { Rebuild(); OnEnter(); }));
+            Children.Add(new WelcomeFlow(() => Owner, RefreshHome));
             return;
         }
 
@@ -105,27 +126,38 @@ public sealed class HomePage : PageBase
         hero.ColumnDefinitions[2].MinWidth = 236;   // narrow windows: the preview gives way, so labels don't break mid-word
 
         var stage = new PreviewStage { MinHeight = 300 };
-        var pill = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        pill.Children.Add(Ui.Icon(Glyph.Music, 10, "T.Accent").With(t => t.Margin = new Thickness(0, 0, 6, 0)));
-        pill.Children.Add(Ui.Text(DateTime.Now.ToString("HH:mm"), "Text.Body", 10.5, FontWeights.SemiBold));
-        stage.AddGlass(0.39, 0.035, 0.22, 0.08, pill, 13);
-        var clock = new StackPanel { Margin = new Thickness(14, 10, 14, 10) };
-        clock.Children.Add(Ui.Text(DateTime.Now.ToString("HH:mm"), "Text.Display", 30));
-        clock.Children.Add(Ui.Text(DateTime.Now.ToString("dddd d MMMM", CultureInfo.CurrentCulture), "Text.Caption", 11));
-        stage.AddGlass(0.66, 0.2, 0.3, 0.25, clock, 14);
-        var bars = new StackPanel { Margin = new Thickness(14, 12, 14, 10) };
-        foreach (var (l, v) in new[] { ("CPU", 34.0), ("RAM", 58.0), ("GPU", 21.0) })
+        var pill = Ui.Grid("auto,*");
+        pill.Margin = new Thickness(10, 0, 10, 0);
+        pill.VerticalAlignment = VerticalAlignment.Center;
+        pill.Children.Add(Ui.Icon(Glyph.Music, 11, "T.Accent").With(t => t.Margin = new Thickness(0, 0, 6, 0)));
+        _pillText = Ui.Text("", "Text.Body", 11, FontWeights.SemiBold);
+        _pillText.TextWrapping = TextWrapping.NoWrap;
+        _pillText.TextTrimming = TextTrimming.CharacterEllipsis;
+        pill.Children.Add(_pillText.At(0, 1));
+        stage.AddGlass(0.31, 0.04, 0.38, 0.095, pill, 20);
+
+        var clock = new StackPanel { Margin = new Thickness(18, 8, 18, 8), VerticalAlignment = VerticalAlignment.Center };
+        _time = Ui.Text("", "Text.Display", 44, FontWeights.Light);
+        System.Windows.Documents.Typography.SetNumeralAlignment(_time, FontNumeralAlignment.Tabular);
+        _day = Ui.Text("", "Text.Caption", 13);
+        _minute = default;
+        UpdateTime();
+        clock.Children.Add(_time);
+        clock.Children.Add(_day);
+        stage.AddGlass(0.055, 0.59, 0.4, 0.34, new Viewbox { Child = clock, StretchDirection = System.Windows.Controls.StretchDirection.DownOnly }, 22);
+
+        var bars = new StackPanel { Margin = new Thickness(14, 10, 14, 6), VerticalAlignment = VerticalAlignment.Center };
+        foreach (var (id, label) in new[] { ("cpu", "CPU"), ("ram", "RAM"), ("gpu", "GPU") })
         {
-            bars.Children.Add(Ui.Text(l, "Text.Caption", 9.5));
-            bars.Children.Add(new ProgressBar { Value = v, Margin = new Thickness(0, 3, 0, 6), Height = 3 });
+            bars.Children.Add(Ui.Text(label, "Text.Caption", 10));
+            _meters[id] = new ProgressBar { Margin = new Thickness(0, 3, 0, 6), Height = 4 };
+            System.Windows.Automation.AutomationProperties.SetName(_meters[id], label);
+            bars.Children.Add(_meters[id]);
         }
-        stage.AddGlass(0.66, 0.5, 0.3, 0.32, bars, 14);
-        var heroCard = new Border { CornerRadius = new CornerRadius(20), ClipToBounds = true, Child = stage, BorderThickness = new Thickness(1) };
-        heroCard.SetResourceReference(Border.BorderBrushProperty, "T.Stroke");
-        heroCard.Clip = null;
-        var clip = new Border { CornerRadius = new CornerRadius(20) };
-        heroCard.Loaded += (_, _) => heroCard.Clip = new RectangleGeometry(new Rect(0, 0, heroCard.ActualWidth, heroCard.ActualHeight), 20, 20);
-        heroCard.SizeChanged += (_, _) => heroCard.Clip = new RectangleGeometry(new Rect(0, 0, heroCard.ActualWidth, heroCard.ActualHeight), 20, 20);
+        stage.AddGlass(0.65, 0.21, 0.29, 0.38, bars, 20);
+        var heroCard = new Border { CornerRadius = new CornerRadius(22), Child = stage, BorderThickness = new Thickness(1) };
+        heroCard.SetResourceReference(Border.BorderBrushProperty, "T.Rim");
+        heroCard.SizeChanged += (_, e) => heroCard.Clip = new RectangleGeometry(new Rect(e.NewSize), 22, 22);
         hero.Children.Add(heroCard);
 
         // quick controls
@@ -155,6 +187,7 @@ public sealed class HomePage : PageBase
             var sp = new StackPanel();
             sp.Children.Add(Ui.Text(label, "Text.Label", 10));
             var v = Ui.Text("—", "Text.Title", 22);
+            System.Windows.Documents.Typography.SetNumeralAlignment(v, FontNumeralAlignment.Tabular);
             _stats[id] = v;
             sp.Children.Add(v);
             sg.Children.Add(sp.At(0, col++));
@@ -172,7 +205,7 @@ public sealed class HomePage : PageBase
         media.Children.Add(_mediaArtist);
         var controls = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-6, 10, 0, 0) };
         controls.Children.Add(Ui.IconButton(Glyph.Previous, "Previous", () => Hub.Media.Previous()));
-        controls.Children.Add(Ui.IconButton(Glyph.Play, "Play or pause", () => Hub.Media.PlayPause(), 36, "Button.IconAccent").With(b => b.Margin = new Thickness(4, 0, 4, 0)));
+        controls.Children.Add(_play = Ui.IconButton(Glyph.Play, "Play or pause", () => Hub.Media.PlayPause(), 36, "Button.IconAccent").With(b => b.Margin = new Thickness(4, 0, 4, 0)));
         controls.Children.Add(Ui.IconButton(Glyph.Next, "Next", () => Hub.Media.Next()));
         media.Children.Add(controls);
         row.Children.Add(Kit.Card(media, new Thickness(20, 16, 20, 16)).At(0, 2));
@@ -194,7 +227,8 @@ public sealed class HomePage : PageBase
             third.Children.Add(Header(Glyph.Stopwatch, "Focus", () => Owner?.Navigate("island")));
             var headline = Ui.Text("", "Text.Sub", 15);
             var detail = Ui.Text("", "Text.Caption", 12.5);
-            var button = Kit.Btn("", () => { }, Glyph.Play, true).With(b => { b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 10, 0, 0); });
+            var button = new Button().With(b => { b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 10, 0, 0); });
+            button.SetResourceReference(StyleProperty, "Button.Accent");
             void Refresh()
             {
                 var focusing = timers.Running && timers.Mode == TimerMode.Focus;
@@ -232,7 +266,7 @@ public sealed class HomePage : PageBase
             sp.Children.Add(new TextBlock { Text = p.Name, VerticalAlignment = VerticalAlignment.Center });
             b.Content = sp;
             b.ToolTip = p.Description;
-            b.Click += (_, _) => { Hub.Profiles.Apply(p); Rebuild(); OnEnter(); };
+            b.Click += (_, _) => { Hub.Profiles.Apply(p); RefreshHome(); };
             profiles.Children.Add(b);
         }
         Children.Add(Kit.Section("Profiles", "Switch your whole desktop — theme, island, widgets and motion — in one click.", profiles));
@@ -305,6 +339,11 @@ public sealed class HomePage : PageBase
         if (_welcome) return;
         Live(Hub.Monitor.Subscribe(s =>
         {
+            UpdateTime();
+            _meters["cpu"].Value = s.Cpu;
+            _meters["ram"].Value = s.Ram;
+            _meters["gpu"].Value = s.Gpu ?? 0;
+            _meters["gpu"].Opacity = s.Gpu.HasValue ? 1 : 0.35;
             _stats["cpu"].Text = $"{s.Cpu:0}%";
             _stats["ram"].Text = $"{s.Ram:0}%";
             _stats["gpu"].Text = s.Gpu is { } g ? $"{g:0}%" : "n/a";
@@ -315,6 +354,8 @@ public sealed class HomePage : PageBase
             var m = Hub.Media;
             var has = m.HasTrack;
             if (_mediaTitle is null || _mediaArtist is null) return;
+            if (_pillText is not null) _pillText.Text = has ? m.DisplayTitle : "Now playing";
+            if (_play is not null) _play.Content = m.IsPlaying ? Glyph.Pause : Glyph.Play;
             _mediaTitle.Text = has ? m.DisplayTitle : "Nothing playing";
             _mediaArtist.Text = has ? $"{m.Artist}{(m.Source.Length > 0 ? " · " + m.Source : "")}" : "Media from any app appears here";
         }

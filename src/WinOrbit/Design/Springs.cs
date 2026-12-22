@@ -22,16 +22,16 @@ public static class Springs
     {
         public required DependencyObject Target;
         public required DependencyProperty Property;
-        public double X, V, To, Omega, Zeta, Rest;
+        public double X, V, To, Omega, Zeta, Rest, Delay;
         public Action? Done;
     }
 
-    private sealed class RefKey : IEquatable<RefKey>
+    private readonly struct RefKey : IEquatable<RefKey>
     {
         public readonly DependencyObject Target; public readonly DependencyProperty Property;
         public RefKey(DependencyObject t, DependencyProperty p) { Target = t; Property = p; }
-        public bool Equals(RefKey? o) => o is not null && ReferenceEquals(o.Target, Target) && o.Property == Property;
-        public override bool Equals(object? obj) => Equals(obj as RefKey);
+        public bool Equals(RefKey o) => ReferenceEquals(o.Target, Target) && o.Property == Property;
+        public override bool Equals(object? obj) => obj is RefKey other && Equals(other);
         public override int GetHashCode() => HashCode.Combine(RuntimeHelpers.GetHashCode(Target), Property.GlobalIndex);
     }
 
@@ -50,7 +50,7 @@ public static class Springs
     public const double Bouncy = 0.58;
 
     /// <summary>Spring <paramref name="property"/> towards <paramref name="to"/>, keeping any velocity it already has.</summary>
-    public static void To(DependencyObject target, DependencyProperty property, double to, double response = 0.42, double damping = Snappy, Action? done = null)
+    public static void To(DependencyObject target, DependencyProperty property, double to, double response = 0.42, double damping = Snappy, Action? done = null, int delayMs = 0)
     {
         var key = new RefKey(target, property);
         if (Motion.Intensity <= 0.01 || response <= 0)
@@ -61,7 +61,10 @@ public static class Springs
             done?.Invoke();
             return;
         }
+        if (!Active.ContainsKey(key) && target.GetValue(property) is double current && current == to &&
+            done is null && target is not IAnimatable { HasAnimatedProperties: true }) return;
         var s = Begin(key);
+        s.Delay = Math.Max(0, delayMs) * Motion.TimeScale / 1000;
         s.To = to;
         Tune(s, response, damping);
         s.Done = done;
@@ -73,6 +76,7 @@ public static class Springs
     {
         if (Motion.Intensity <= 0.01) return;
         var s = Begin(new RefKey(target, property));
+        s.Delay = 0;
         s.To = rest;
         s.V += velocity * Math.Clamp(Motion.Intensity, 0.4, 1.6);   // a livelier theme wobbles further (the pace is set in Tune)
         Tune(s, response, damping);
@@ -165,7 +169,6 @@ public static class Springs
         _frame = Math.Clamp(_frame, 1 / 240.0, 1 / 30.0);
         var dt = Math.Min(gap, _frame);
 
-        List<RefKey>? finished = null;
         List<Action>? callbacks = null;
         // A snapshot: setting a value can raise property callbacks that start or retarget other springs.
         // (AddRange copies a dictionary through its ICollection CopyTo, without an enumerator allocation.)
@@ -173,17 +176,20 @@ public static class Springs
         ThisFrame.AddRange(Active);
         foreach (var (key, s) in ThisFrame)
         {
-            Step(s, dt);
-            if (Math.Abs(s.X - s.To) < s.Rest && Math.Abs(s.V) < s.Rest * 12)
+            if (!Active.TryGetValue(key, out var current) || current != s) continue;
+            var snap = Motion.Intensity <= 0.01;
+            if (!snap && s.Delay > 0 && (s.Delay -= dt) > 0) continue;
+            if (!snap) Step(s, dt);
+            if (snap || (Math.Abs(s.X - s.To) < s.Rest && Math.Abs(s.V) < s.Rest * 12))
             {
                 s.X = s.To; s.V = 0;
-                (finished ??= new()).Add(key);
+                // Property callbacks can immediately start another spring on this exact key.
+                Active.Remove(key);
                 if (s.Done is not null) (callbacks ??= new()).Add(s.Done);
             }
             s.Target.SetValue(s.Property, s.X);
         }
         ThisFrame.Clear();   // don't keep finished windows' elements alive until the next frame
-        if (finished is not null) foreach (var k in finished) Active.Remove(k);
         if (Active.Count == 0) Unhook();
         if (callbacks is not null) foreach (var c in callbacks) c();
     }
