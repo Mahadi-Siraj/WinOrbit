@@ -287,7 +287,7 @@ public sealed class WelcomeFlow : Border
         root.Children.Add(Kit.ToggleRow("Clipboard history", "Recent copies in the island. Memory only; private copies are skipped.", s.Island.ClipboardHistory,
             v => { s.Island.ClipboardHistory = v; Hub.Store.Save(); Hub.Clipboard.Apply(); }, false, Glyph.Copy));
         root.Children.Add(Kit.ToggleRow("Synced lyrics", "Uses the internet (LRCLIB) to fetch lyrics for the song that's playing. Turns on the network switch.", s.Privacy.LyricsEnabled && s.Privacy.NetworkAllowed,
-            v => { s.Privacy.LyricsEnabled = v; if (v) s.Privacy.NetworkAllowed = true; Hub.Store.Save(); }, true, Glyph.Music));
+            v => { s.Privacy.LyricsEnabled = v; if (v) s.Privacy.NetworkAllowed = true; Hub.Store.Save(); Hub.Lyrics.RefreshAccess(); }, true, Glyph.Music));
         root.Children.Add(Kit.ToggleRow("Tell me about updates", Updates.FromStore
                 ? "5 minutes after it starts and every 48 hours, WinOrbit asks the Microsoft Store whether there's a newer version, and a card lets you update through the Store. Turns on the network switch."
                 : "Every 48 hours WinOrbit asks GitHub for the latest version number, and a card links you straight to the download when there's a new one. Nothing is installed by itself. Turns on the network switch.",

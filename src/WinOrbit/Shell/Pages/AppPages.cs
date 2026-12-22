@@ -246,13 +246,14 @@ public sealed class SettingsPage : PageBase
         }))));
         weatherBody.Children.Add(Kit.Row("Temperature unit", null, Kit.Segmented(new[] { "°C", "°F" }, P.WeatherFahrenheit ? 1 : 0, i => { P.WeatherFahrenheit = i == 1; Hub.Store.Save(); Hub.Weather.Invalidate(); Hub.Widgets.Apply(); })));
         weatherBody.Children.Add(Kit.ToggleRow("Synced lyrics", "Shows the line being sung in the island. Uses LRCLIB (free, open, no account). Sends only the song's title, artist, album and length when a new song starts; results stay in memory.",
-            P.LyricsEnabled, v => { P.LyricsEnabled = v; Hub.Store.Save(); }, true, Glyph.Music));
+            P.LyricsEnabled, v => { P.LyricsEnabled = v; Hub.Store.Save(); Hub.Lyrics.RefreshAccess(); }, true, Glyph.Music));
         var privacy = new List<UIElement>
         {
             Kit.ToggleRow("Allow optional internet features", "Off by default. While off, only an enabled AI model on this PC can connect locally.", P.NetworkAllowed, v =>
             {
                 P.NetworkAllowed = v;
                 if (!v) Hub.Net.Revoke();
+                Hub.Lyrics.RefreshAccess();
                 if (!v && (!Uri.TryCreate(AiChat.BaseUrl, UriKind.Absolute, out var address) || !NetworkGate.IsLoopback(address)))
                     Hub.AiChat.CancelRequests();
                 Hub.Store.Save(); Hub.Weather.Invalidate(); Hub.Widgets.Apply(); Updates.Apply();
@@ -372,6 +373,7 @@ public sealed class SettingsPage : PageBase
             Hub.AiChat.Clear();
             Hub.Store.Load();
             Hub.Net.Revoke();
+            Hub.Lyrics.RefreshAccess(reset: true);
             Hub.Weather.Invalidate();
             Updates.Apply();
             Hub.Clipboard.Reload();
@@ -398,6 +400,7 @@ public sealed class SettingsPage : PageBase
         Hub.AiChat.Clear();
         Hub.Store.Load();
         Hub.Net.Revoke();
+        Hub.Lyrics.RefreshAccess(reset: true);
         Hub.Weather.Invalidate();
         Updates.Apply();
         Hub.Clipboard.Reload();

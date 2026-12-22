@@ -25,7 +25,9 @@ public partial class IslandWindow
     private readonly double[] _levels = { 0.3, 0.3, 0.3 };
     private readonly Random _rng = new();
     private List<LyricLine>? _lyrics;
-    private string _lyricKey = "", _artKey = "";
+    private LyricsService.Recording? _lyricKey;
+    private int _lyricsVersion;
+    private string _artKey = "";
     private int _lyricIndex = -1;
     private bool _privShown;
 
@@ -42,6 +44,7 @@ public partial class IslandWindow
         Hub.Privacy.Changed += UpdatePrivacyDot;
         Hub.Clipboard.Changed += OnClipboardChanged;
         Hub.Media.Changed += OnMediaForLive;
+        Hub.Lyrics.AccessChanged += ReloadLyrics;
         Hub.Shelf.Changed += OnShelfChanged;
         Hub.Power.PowerSourceChanged += OnPowerSource;
         Hub.Power.BatteryChanged += OnBattery;
@@ -85,6 +88,8 @@ public partial class IslandWindow
         Hub.Privacy.Changed -= UpdatePrivacyDot;
         Hub.Clipboard.Changed -= OnClipboardChanged;
         Hub.Media.Changed -= OnMediaForLive;
+        Hub.Lyrics.AccessChanged -= ReloadLyrics;
+        ++_lyricsVersion;
         Hub.Shelf.Changed -= OnShelfChanged;
         Hub.Power.PowerSourceChanged -= OnPowerSource;
         Hub.Power.BatteryChanged -= OnBattery;
@@ -562,16 +567,25 @@ public partial class IslandWindow
     }
 
     // ------------------------------------------------------------------ synced lyrics
+    private void ReloadLyrics()
+    {
+        _lyricKey = null;
+        _ = LoadLyricsAsync();
+    }
+
     private async Task LoadLyricsAsync()
     {
         var m = Hub.Media;
-        var key = m.Title + "|" + m.Artist;
+        var key = m.HasTrack ? LyricsService.Recording.From(m.Title, m.Artist, m.Album, m.Duration) : default;
         if (key == _lyricKey) return;
         _lyricKey = key;
+        var version = ++_lyricsVersion;
+        if (!m.HasTrack) Hub.Lyrics.StopLookup();
         _lyrics = null; _lyricIndex = -1;
-        if (!Hub.Lyrics.Enabled || !m.HasTrack) { UpdateLyric(); return; }
+        UpdateLyric();
+        if (!Hub.Lyrics.Enabled || !m.HasTrack) return;
         var lines = await Hub.Lyrics.GetAsync(m.Title, m.Artist, m.Album, m.Duration);
-        if (key != _lyricKey) return;
+        if (version != _lyricsVersion) return;
         _lyrics = lines;
         UpdateLyric();
     }
