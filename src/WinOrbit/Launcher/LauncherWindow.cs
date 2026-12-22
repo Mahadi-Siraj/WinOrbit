@@ -80,7 +80,12 @@ public sealed class LauncherWindow : Window
         Content = new Grid { Margin = new Thickness(Pad), Children = { _glass } };
 
         Hub.Clipboard.Changed += RefreshClipboard;
-        Closed += (_, _) => Hub.Clipboard.Changed -= RefreshClipboard;
+        Hub.Shelf.Changed += RefreshShelf;
+        Closed += (_, _) =>
+        {
+            Hub.Clipboard.Changed -= RefreshClipboard;
+            Hub.Shelf.Changed -= RefreshShelf;
+        };
         Deactivated += (_, _) => Dismiss();
         LocationChanged += (_, _) => _glass.UpdateBackdrop();
         SizeChanged += (_, _) => _glass.UpdateBackdrop();
@@ -121,8 +126,14 @@ public sealed class LauncherWindow : Window
     {
         if (!IsVisible) return;
         Hide();
-        if (ClipSearch.Term(_box.Text) is not null || TaskCommand.Matches(_box.Text.TrimStart())) _box.Clear();
+        if (ClipSearch.Term(_box.Text) is not null || ShelfSearch.Term(_box.Text) is not null ||
+            TaskCommand.Matches(_box.Text.TrimStart())) _box.Clear();
         _armed = null;
+    }
+
+    private void RefreshShelf()
+    {
+        if (ShelfSearch.Term(_box.Text) is not null) Refresh();
     }
 
     private void RefreshClipboard()
@@ -222,7 +233,12 @@ public sealed class LauncherWindow : Window
         }
         catch (Exception ex)
         {
-            if (item.Kind is ItemKind.Clip or ItemKind.Checklist) { Log.Warn("Local launcher action failed"); return; }
+            if (item.Kind is ItemKind.Clip or ItemKind.Checklist or ItemKind.Shelf)
+            {
+                Log.Warn("Local launcher action failed: " + ex.GetType().Name);
+                Hub.Island.Peek(Glyph.Warning, "Item unavailable");
+                return;
+            }
             Log.Warn($"Launcher could not open {item.Title}: {ex.Message}");
             Dialogs.Message("Couldn't open that", ex.Message);
         }

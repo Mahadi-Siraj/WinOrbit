@@ -6,7 +6,7 @@ using WinOrbit.WindowsIntegration;
 
 namespace WinOrbit.Launcher;
 
-public enum ItemKind { App, Setting, WinOrbit, Action, Recent, Calc, Web, Clip, Checklist }
+public enum ItemKind { App, Setting, WinOrbit, Action, Recent, Calc, Web, Clip, Checklist, Shelf }
 
 public sealed class LauncherItem
 {
@@ -179,7 +179,12 @@ public static class LauncherIndex
     public static List<LauncherItem> Search(string query, IReadOnlyList<LauncherItem> snapshot, int max = 8)
     {
         var q = query.Trim();
-        // Never offer a web search for text typed into a local clipboard query.
+        // Local collections are never offered as web searches, even with no matches.
+        if (ShelfSearch.Term(q) is { } term)
+        {
+            bool enabled = ShelfSearch.Enabled;
+            return ShelfSearch.Items(enabled ? Hub.Shelf.FilePaths.ToList() : [], term, enabled, max);
+        }
         if (TaskCommand.Matches(q)) return TaskCommand.Items(q, Hub.Settings, Hub.Store.Data, max);
         if (ClipSearch.Term(q) is not null) return ClipSearch.Items(q).Take(max).ToList();
         var results = new List<LauncherItem>();
@@ -279,7 +284,7 @@ public static class LauncherIndex
 
     public static void Used(LauncherItem item)
     {
-        if (item.Kind is ItemKind.Calc or ItemKind.Web or ItemKind.Clip or ItemKind.Checklist) return;
+        if (item.Kind is ItemKind.Calc or ItemKind.Web or ItemKind.Clip or ItemKind.Checklist or ItemKind.Shelf) return;
         var data = Hub.Store.Data;
         var counts = data.LaunchCounts;
         counts[item.Key] = counts.TryGetValue(item.Key, out var n) ? n + 1 : 1;
