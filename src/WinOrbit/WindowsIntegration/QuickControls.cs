@@ -67,9 +67,8 @@ public static class QuickControls
     public static bool SetWindowsDark(bool dark)
     {
         if (!AppPackage.CanChangeWindowsSettings) return false;
-        foreach (var id in new[] { "apps-theme", "system-theme" })
-            if (Tweaks.All.FirstOrDefault(t => t.Id == id) is { } t) Tweaks.Apply(t, dark ? 0 : 1);
-        return true;
+        try { Tweaks.ApplyLook(dark); return true; }
+        catch (Exception ex) { Log.WarnOnce("Quick dark mode", ex); return false; }
     }
 
     // ----------------------------------------------------------------- Night light (undocumented, experimental)
