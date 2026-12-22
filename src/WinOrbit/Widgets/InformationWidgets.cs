@@ -1,0 +1,205 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using Shapes = System.Windows.Shapes;
+using System.Windows.Threading;
+using WinOrbit.Core;
+using WinOrbit.Design;
+using WinOrbit.Services;
+
+namespace WinOrbit.Widgets;
+
+internal sealed class TextWidget : WidgetView
+{
+    public TextWidget(WidgetInstance i) : base(i)
+    {
+        var text = Instance.Opt("text", "Make it simple, but significant.");
+        var size = double.TryParse(Instance.Opt("size", "20"), NumberStyles.Float, CultureInfo.InvariantCulture, out var s) ? s : 20;
+        var t = new TextBlock
+        {
+            Text = text, FontSize = size, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
+            FontWeight = Instance.Variant == "bold" ? FontWeights.Bold : Instance.Variant == "light" ? FontWeights.Light : FontWeights.SemiBold,
+            TextAlignment = Instance.Opt("align") switch { "center" => TextAlignment.Center, "right" => TextAlignment.Right, _ => TextAlignment.Left },
+            LineHeight = size * 1.3
+        };
+        t.SetResourceReference(TextBlock.ForegroundProperty, Instance.Opt("accent") == "1" ? "T.Accent" : "T.Text");
+        Children.Add(t);
+        Background = Brushes.Transparent;
+        MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2) { Edit(); e.Handled = true; } };
+    }
+
+    private void Edit()
+    {
+        if (Dialogs.Prompt("Edit text", "What should this widget say?", Instance.Opt("text", "Make it simple, but significant.")) is { Length: > 0 } t)
+        {
+            Instance.Options["text"] = t; Save(); Host?.Rebuild();
+        }
+    }
+
+    protected override void OnStart() { }
+    protected override void OnStop() { }
+
+    public override void BuildMenu(ItemCollection items)
+    {
+        items.Add(Item("Edit text…", Edit));
+        items.Add(Choice("Size", "size", ("Small", "14"), ("Medium", "20"), ("Large", "28"), ("Display", "40")));
+        items.Add(Choice("Weight", "variant", ("Light", "light"), ("Semibold", ""), ("Bold", "bold")));
+        items.Add(Choice("Align", "align", ("Left", ""), ("Centre", "center"), ("Right", "right")));
+        items.Add(Item("Use accent colour", () => { Instance.Options["accent"] = Instance.Opt("accent") == "1" ? "0" : "1"; Save(); Host?.Rebuild(); }, Instance.Opt("accent") == "1"));
+    }
+}
+
+// =====================================================================================
+internal sealed class AmbientWidget : WidgetView
+{
+    private readonly DispatcherTimer _timer = new(DispatcherPriority.Background);
+    private readonly TextBlock _greeting = new() { FontSize = 24, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White };
+    private readonly TextBlock _date = new() { FontSize = 13.5, Foreground = Brushes.White, Opacity = 0.86, Margin = new Thickness(0, 4, 0, 0) };
+
+    public AmbientWidget(WidgetInstance i) : base(i)
+    {
+        // The wallpaper gradient at full strength, softened by a dark veil so white text always reads.
+        Margin = new Thickness(0);   // the card fills the glass; its text keeps the common inset below
+        var wash = new Border { Margin = new Thickness(6) };
+        wash.SetResourceReference(Border.BackgroundProperty, "T.WashStrong");
+        wash.SetResourceReference(Border.CornerRadiusProperty, "R.Control");
+        var veil = new Border { Margin = new Thickness(6), Background = new LinearGradientBrush(Color.FromArgb(40, 0, 0, 0), Color.FromArgb(120, 0, 0, 0), 90) };
+        veil.SetResourceReference(Border.CornerRadiusProperty, "R.Control");
+        Children.Add(wash); Children.Add(veil);
+        var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(Inset + 6, 0, Inset + 6, Inset + 4) };
+        sp.Children.Add(_greeting); sp.Children.Add(_date);
+        Children.Add(sp);
+        _timer.Tick += (_, _) => Tick();
+    }
+
+    private void Tick()
+    {
+        var now = DateTime.Now;
+        var name = Instance.Opt("name");
+        var hello = ClockWidget.Greeting(now);
+        _greeting.Text = string.IsNullOrWhiteSpace(name) ? hello : $"{hello}, {name}";
+        _date.Text = now.ToString("dddd, d MMMM", CultureInfo.CurrentCulture);
+        _timer.Interval = TimeSpan.FromMinutes(60 - now.Minute);
+    }
+
+    protected override void OnStart() { Tick(); _timer.Start(); }
+    protected override void OnStop() => _timer.Stop();
+
+    public override void BuildMenu(ItemCollection items) => items.Add(Item("Set name…", () =>
+    {
+        if (Dialogs.Prompt("Greeting name", "Name to greet (leave empty for none). Stored only on this PC.", Instance.Opt("name")) is { } n) { Instance.Options["name"] = n; Save(); Tick(); }
+    }));
+}
+
+// =====================================================================================
+internal sealed class WeatherWidget : WidgetView
+{
+    private readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(31) };
+    private readonly StackPanel _body = new() { VerticalAlignment = VerticalAlignment.Center };
+    private const double ForecastHeight = 200;
+
+    public WeatherWidget(WidgetInstance i) : base(i)
+    {
+        Children.Add(_body);
+        _timer.Tick += async (_, _) => await Refresh(false);
+        if (Line)
+        {
+            Background = Brushes.Transparent;   // the whole line answers the pointer, not only its letters
+            MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2 && !Hub.Weather.Enabled) { App.Current.ShowMain("settings"); e.Handled = true; } };
+        }
+    }
+
+    private async Task Refresh(bool force)
+    {
+        _body.Children.Clear();
+        var p = Hub.Settings.Privacy;
+        if (!Hub.Weather.Enabled)
+        {
+            if (Line)
+            {
+                // Still one quiet line on the wallpaper while weather is off, not a paragraph; a double-click leads to the switch.
+                _body.Children.Add(LineRow(LineIcons.Cloud, "Weather", "Off · double-click to turn on", "T.Text3"));
+                return;
+            }
+            _body.Children.Add(WidgetLook.Head("Weather", WidgetLook.Data("off", 10.5, "T.Text3")));
+            _body.Children.Add(Ui.Text("It needs the internet, so it waits until you turn it on and choose a place.", "Text.Caption", 12.5));
+            _body.Children.Add(Ui.Button("Turn on in Privacy ›", () => App.Current.ShowMain("settings"), "Button.Ghost").With(b => { b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(-8, 6, 0, 0); b.FontSize = 12; b.Padding = new Thickness(8, 4, 8, 4); }));
+            return;
+        }
+        try
+        {
+            var r = await Hub.Weather.GetAsync(force);
+            if (r is null || !Running) return;
+            _body.Children.Clear();
+            var unit = p.WeatherFahrenheit ? "°F" : "°C";
+            var (text, icon) = WeatherService.Describe(r.Code);
+            var place = string.IsNullOrWhiteSpace(p.WeatherPlace) ? "Weather" : p.WeatherPlace;
+            if (Line)
+            {
+                // The line look, for desktop skins: the sky as a line icon, the place and "Cloudy · 24°C" in spaced capitals.
+                _body.Children.Add(LineRow(icon, place, $"{text} · {r.Temperature:0}{unit}", "T.Accent"));
+                return;
+            }
+            _body.Children.Add(WidgetLook.Head(place));
+            var top = Ui.Grid("auto,*");
+            top.Children.Add(Ui.LineIcon(icon, 38, "T.Accent", 1.5).With(v => v.VerticalAlignment = VerticalAlignment.Center));
+            var sp = new StackPanel { Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            sp.Children.Add(WidgetLook.Big(40).With(t => t.Text = $"{r.Temperature:0}°"));
+            sp.Children.Add(Ui.Text($"{text} · feels {r.Feels:0}{unit}", "Text.Caption", 12).With(t => t.Margin = new Thickness(0, 3, 0, 0)));
+            top.Children.Add(sp.At(0, 1));
+            _body.Children.Add(top);
+            if (Instance.Height < ForecastHeight) return;   // Medium: the place and now; the next days need a taller widget
+            _body.Children.Add(new Shapes.Rectangle { Height = 1, Opacity = 0.7, Margin = new Thickness(0, 14, 0, 12) }.With(x => x.SetResourceReference(Shapes.Shape.FillProperty, "T.Track")));
+            var days = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1 };
+            foreach (var d in r.Days.Skip(1).Take(3))
+            {
+                var cell = new StackPanel();
+                cell.Children.Add(WidgetLook.Caps(d.Date.ToString("ddd", CultureInfo.CurrentCulture), 10).With(t => t.HorizontalAlignment = HorizontalAlignment.Left));
+                cell.Children.Add(Ui.LineIcon(WeatherService.Describe(d.Code).Icon, 17, "T.Text").With(t => { t.HorizontalAlignment = HorizontalAlignment.Left; t.Margin = new Thickness(0, 6, 0, 6); }));
+                cell.Children.Add(WidgetLook.Data($"{d.Max:0}° {d.Min:0}°", 11.5, "T.Text"));
+                days.Children.Add(cell);
+            }
+            _body.Children.Add(days);
+        }
+        catch (Exception ex)
+        {
+            _body.Children.Clear();
+            if (Line) { _body.Children.Add(LineRow(LineIcons.Cloud, "Weather", "Unavailable right now", "T.Text3").With(r => r.ToolTip = ex.Message)); return; }
+            _body.Children.Add(Ui.Text("Weather unavailable", "Text.Sub", 15));
+            _body.Children.Add(Ui.Text(ex.Message, "Text.Caption", 12));
+        }
+    }
+
+    private bool Line => Instance.Variant == "line";
+
+    /// <summary>The line look: a line icon, then a title and a detail in spaced capitals.</summary>
+    private static Grid LineRow(string icon, string title, string detail, string iconBrush)
+    {
+        var row = Ui.Grid("auto,*");
+        row.Children.Add(Ui.LineIcon(icon, 36, iconBrush, 1.5).With(v => v.VerticalAlignment = VerticalAlignment.Center));
+        var lines = new StackPanel { Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        lines.Children.Add(WidgetLook.Caps(title, 13, "T.Text"));
+        lines.Children.Add(WidgetLook.Caps(detail, 10.5, "T.Text2").With(t => t.Margin = new Thickness(0, 4, 0, 0)));
+        row.Children.Add(lines.At(0, 1));
+        return row;
+    }
+
+    private void OnWeatherChanged() => _ = Refresh(false);
+    protected override void OnStart()
+    {
+        Hub.Weather.Invalidated += OnWeatherChanged;
+        _timer.Start();
+        OnWeatherChanged();
+    }
+    protected override void OnStop()
+    {
+        Hub.Weather.Invalidated -= OnWeatherChanged;
+        _timer.Stop();
+    }
+    public override void BuildMenu(ItemCollection items)
+    {
+        items.Add(Choice("Style", "variant", ("Card", ""), ("Line", "line")));
+        items.Add(Item("Refresh now", async () => await Refresh(true)));
+    }
+}
