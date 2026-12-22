@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -24,11 +26,12 @@ public sealed class LauncherWindow : Window
     private readonly StackPanel _list = new();
     private readonly SelectionTrack _track = new() { Radius = 14, Inset = 1, Margin = new Thickness(10, 8, 10, 4) };
     private readonly List<(TextBlock Subtitle, TextBlock Enter)> _labels = [];
-    private int _session;
+    private CancellationTokenSource? _session;
     private readonly TextBlock _footer = new();
     private List<LauncherItem> _results = new();
     private List<LauncherItem> _snapshot = new();
     private int _selected;
+    private bool _navigated;
     private string? _armed;
 
     public LauncherWindow()
@@ -56,7 +59,8 @@ public sealed class LauncherWindow : Window
         _box.FontSize = 21;
         _box.VerticalContentAlignment = VerticalAlignment.Center;
         _box.VerticalAlignment = VerticalAlignment.Center;
-        System.Windows.Automation.AutomationProperties.SetName(_box, "Search apps, settings and actions");
+        AutomationProperties.SetName(_box, "Search apps, settings and actions");
+        AutomationProperties.SetHelpText(_box, "Use Up and Down to choose a result, Enter to select, Escape to clear or close.");
         _box.TextChanged += (_, _) => { _armed = null; Refresh(); };
         _box.PreviewKeyDown += OnKey;
         _hint.Text = "Search apps, settings, files — or type a sum";
@@ -86,6 +90,7 @@ public sealed class LauncherWindow : Window
         Hub.Shelf.Changed += RefreshShelf;
         Closed += (_, _) =>
         {
+            EndSession();
             Hub.Clipboard.Changed -= RefreshClipboard;
             Hub.Shelf.Changed -= RefreshShelf;
         };
@@ -98,9 +103,10 @@ public sealed class LauncherWindow : Window
     public void Open()
     {
         _snapshot = LauncherIndex.Snapshot();
-        var session = ++_session;
-        var warming = LauncherIndex.WarmUp();
-        if (!warming.IsCompleted) _ = RefreshAfterIndex(warming, session);
+        EndSession();
+        _session = new();
+        _ = RefreshAfterIndex(LauncherIndex.RefreshApps(), _session.Token);
+        _ = RefreshAfterIndex(LauncherIndex.RefreshRecent(), _session.Token);
         Native.GetCursorPos(out var cursor);
         var mon = Monitors.All().FirstOrDefault(m => cursor.X >= m.Bounds.Left && cursor.X < m.Bounds.Right && cursor.Y >= m.Bounds.Top && cursor.Y < m.Bounds.Bottom) ?? Monitors.Primary;
         var scale = mon.Scale <= 0 ? 1 : mon.Scale;
@@ -129,18 +135,35 @@ public sealed class LauncherWindow : Window
         _glass.UpdateBackdrop();
     }
 
-    private async Task RefreshAfterIndex(Task warming, int session)
+    private void EndSession()
     {
-        await warming;
-        if (IsVisible && _session == session && _selected == 0 && _armed is null) Refresh();
+        _session?.Cancel();
+        _session?.Dispose();
+        _session = null;
     }
+
+    private async Task RefreshAfterIndex(Task warming, CancellationToken session)
+    {
+        if (warming.IsCompleted) return;
+        try
+        {
+            await warming.WaitAsync(session);
+            if (!session.IsCancellationRequested && IsVisible && !_navigated && _armed is null && !LocalQuery(_box.Text))
+                Refresh();
+        }
+        catch (OperationCanceledException) when (session.IsCancellationRequested) { return; }
+        catch (Exception ex) { Log.WarnOnce("Refreshing launcher results", ex); }
+    }
+
+    internal static bool LocalQuery(string text) =>
+        ClipSearch.Term(text) is not null || ShelfSearch.Term(text) is not null || TaskCommand.Matches(text.TrimStart());
 
     public void Dismiss()
     {
         if (!IsVisible) return;
+        EndSession();
         Hide();
-        if (ClipSearch.Term(_box.Text) is not null || ShelfSearch.Term(_box.Text) is not null ||
-            TaskCommand.Matches(_box.Text.TrimStart())) _box.Clear();
+        if (LocalQuery(_box.Text)) _box.Clear();
         _armed = null;
     }
 
@@ -159,6 +182,8 @@ public sealed class LauncherWindow : Window
         _hint.Visibility = _box.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         _results = LauncherIndex.Search(_box.Text, _snapshot);
         _selected = 0;
+        _navigated = false;
+        _armed = null;
         Render();
     }
 
@@ -224,6 +249,7 @@ public sealed class LauncherWindow : Window
     {
         if (!initial)
         {
+            _navigated = true;
             var previous = _labels[_selected];
             previous.Enter.Visibility = Visibility.Hidden;
             if (_armed is not null)
@@ -238,6 +264,33 @@ public sealed class LauncherWindow : Window
         _track.Select((FrameworkElement)_list.Children[index], initial);
     }
 
+    internal static string Announcement(LauncherItem item, int index, int count, bool confirm)
+    {
+        var name = item.Kind switch
+        {
+            ItemKind.Clip => "Clipboard result",
+            ItemKind.Checklist => "Task result",
+            ItemKind.Shelf => "Shelf result",
+            _ => item.Title
+        };
+        return confirm ? $"{name}. Select again to confirm." : $"{name}, {index + 1} of {count}.";
+    }
+
+    private void AnnounceSelection()
+    {
+        if (!AutomationPeer.ListenerExists(AutomationEvents.Notification)) return;
+        var peer = UIElementAutomationPeer.CreatePeerForElement(_box);
+        peer?.RaiseNotificationEvent(AutomationNotificationKind.Other, AutomationNotificationProcessing.MostRecent,
+            Announcement(_results[_selected], _selected, _results.Count, _armed is not null), "WinOrbit.Launcher.Selection");
+    }
+
+    private void MoveSelection(int delta)
+    {
+        if (_results.Count == 0) return;
+        SelectRow((_selected + delta + _results.Count) % _results.Count);
+        AnnounceSelection();
+    }
+
     private void OnKey(object sender, KeyEventArgs e)
     {
         switch (e.Key)
@@ -246,10 +299,10 @@ public sealed class LauncherWindow : Window
                 if (_box.Text.Length > 0) _box.Clear(); else Dismiss();
                 e.Handled = true; break;
             case Key.Down:
-                if (_results.Count > 0) { SelectRow((_selected + 1) % _results.Count); }
+                MoveSelection(1);
                 e.Handled = true; break;
             case Key.Up:
-                if (_results.Count > 0) { SelectRow((_selected - 1 + _results.Count) % _results.Count); }
+                MoveSelection(-1);
                 e.Handled = true; break;
             case Key.Enter:
                 Run(); e.Handled = true; break;
@@ -266,6 +319,7 @@ public sealed class LauncherWindow : Window
             var label = _labels[_selected].Subtitle;
             label.Text = "Select again to confirm";
             label.SetResourceReference(TextBlock.ForegroundProperty, "T.Warn");
+            AnnounceSelection();
             return;
         }
         _armed = null;
