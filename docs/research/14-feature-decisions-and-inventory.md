@@ -122,7 +122,7 @@ Verdicts: **Keep** (as is), **Refine** (same idea, better execution), **Grow** (
 
 ## 72. Extracting features from every reel and post
 
-**Status (16 Dec 2026).** The owner's private collection of inspiration clips is analysed in a separate read-only session ([method](#how-the-reel-research-is-done)), each clip with a record and a verdict. What it changes is summarised in [ROADMAP › What the research says](../ROADMAP.md#what-the-research-says); the full summary follows after 22 Dec 2026. Results stay on the owner's PC (other people's videos are never published).
+**Status (22 Dec 2026).** The owner's private collection of inspiration clips is analysed in a separate read-only session ([method](#how-the-reel-research-is-done)): 359 clips and posts, every one with a record (three are no longer available and are marked unreadable). What it changes is summarised in [ROADMAP › What the research says](../ROADMAP.md#what-the-research-says); the full summary was written on 22 Dec 2026 and stays local. Results stay on the owner's PC (other people's videos are never published).
 
 ### How the reel research is done
 
@@ -149,7 +149,7 @@ For each reel, the 30 questions in topic 72 reduce to one record:
 * **Large clocks, compact art (73.03–73.04).** The clock is the anchor that makes it read as a "setup" rather than a player; compact art keeps the composition airy and lets the lyrics be the moving part.
 * **Why constellations attract (73.05–73.06).** Lines between words create *structure*; the eye follows connections, and the growing shape rewards watching. Ordinary lyrics have no memory; constellations do.
 * **Sparse vs dense (73.07).** Sparse layouts look premium and work for slow songs; dense layouts look busy and only work for short, punchy lyrics.
-* **Most refined, best type, colour, movement, paused (73.08–73.12).** Answering these per reel is the job of that local analysis (results stay local). The emerging pattern so far: thin lines, few words on screen, one bright word, a single accent colour taken from the art, slow drift, and a composition that still looks good when frozen.
+* **Most refined, best type, colour, movement, paused (73.08–73.12).** Answering these per reel is the job of that local analysis (results stay local). The emerging pattern so far: thin lines, few words on screen, one bright word, a single accent colour taken from the art, slow drift, and a composition that still looks good when frozen. The final pass over the collection confirms it and adds: lyric styles change with the song (one huge word, a stacked karaoke block, a ring of words, a quiet serif look), fast passages stack words instead of speeding the animation up, an edge glow tinted by the album art is the most repeated companion effect, and viewers' first question is always whether it is free and which systems it runs on.
 * **Wallpaper dependence (73.13–73.14).** Many references depend on a hand-picked anime or night-city wallpaper; with a busy or bright user wallpaper they fall apart. That's why Music Mode's default background is the album art, not the wallpaper.
 * **Genres (73.15–73.16).** Line view and Album Glow work for every genre; constellations and Ink suit slow and atmospheric songs; fast rap needs whole-line reveal.
 * **Repeated vs rare effects (73.17–73.19).** Repeated: blurred art backgrounds, big clocks, glowing current word, thin connecting lines. These become standard options. Rare and worth owning: liquid colour reacting to words, words orbiting art, lyrics condensing on glass.

@@ -68,7 +68,11 @@ Two bodies of research feed this plan. The details and sources are in [research/
 * **Music Mode as one engine:** album-derived atmosphere + liquid colour + constellation or line lyrics + glass, with presets. Lyrics seen *through* the island's refractive lens is something no rival has ([14 §73](research/14-feature-decisions-and-inventory.md#73-the-music-reference-collection)).
 * **Existing features to keep, redesign, merge or remove** are reviewed in [14 §68](research/14-feature-decisions-and-inventory.md#68-existing-features-keep-redesign-merge-or-remove).
 
-**From the owner's saved design inspiration (first pass, 16 Dec 2026; full summary after 22 Dec)**
+**From the owner's saved design inspiration (final summary, 22 Dec 2026)**
+
+* **Coverage:** 359 saved clips and posts, every one with a record (three are no longer available and could not be read). Nothing was set aside as unusable: edits and mock-ups count as targets for motion, glass and launch-video style.
+* **Strongest pattern (every group of clips):** "is it free?" and "is it safe / how much RAM?" are the first questions under rival apps. Lyrics and music looks are the hottest area, ahead of plain widgets. A coding-agent island and measured, honest performance numbers are still open niches.
+* **Look and motion targets:** dot-matrix and tick-mark meters, thick bright glass rims with a soft inner shadow, one accent per theme, the island opening as one continuous move, and toasts that leave faster than they arrive. Promo edits: show the island in the first second, burn in short captions that work muted, real captures, one calm sound bed.
 
 * **What keeps coming up** (most often first): theme and colour, glass and refraction, motion and springs, live activities and notifications, measured RAM and CPU shown openly, lyrics, music views, wallpaper-aware looks, screenshots and recording, trust and signing, sound, widgets, clipboard and shelf, glow.
 * **What viewers ask rivals most:** where to download it, is it free, how to set it up, does it work on Windows 10, Mac or Linux versions, source code, RAM use, is it safe or signed. WinOrbit's pages and videos should answer all of these on the first screen.
