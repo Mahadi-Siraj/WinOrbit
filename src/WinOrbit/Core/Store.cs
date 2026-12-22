@@ -1,6 +1,4 @@
 using System.IO;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Windows.Threading;
 
 namespace WinOrbit.Core;
@@ -55,108 +53,6 @@ public static class Paths
     {
         foreach (var d in new[] { Root, Themes, Profiles, Sets, Backups, Logs }) Directory.CreateDirectory(d);
     }
-}
-
-internal sealed class StorageException(string message, Exception? inner = null) : IOException(message, inner);
-
-public static class Json
-{
-    public static readonly JsonSerializerOptions Options = new()
-    {
-        WriteIndented = true,
-        PropertyNameCaseInsensitive = true,
-        ReadCommentHandling = JsonCommentHandling.Skip,
-        AllowTrailingCommas = true,
-        Converters = { new JsonStringEnumConverter() }
-    };
-
-    public static T? Read<T>(string path) where T : class => Read<T>(path, out _);
-
-    internal static T? Read<T>(string path, out bool recovered) where T : class
-    {
-        recovered = false;
-        if (!File.Exists(path)) return null;
-        try
-        {
-            return JsonSerializer.Deserialize<T>(File.ReadAllText(path), ReadOptions)
-                ?? throw new JsonException("Expected a saved object.");
-        }
-        catch (Exception ex)
-        {
-            Log.Warn($"Could not read {Path.GetFileName(path)}: {ex.Message}");
-            // Keep the unreadable file so nothing is lost silently.
-            try { File.Copy(path, path + ".corrupt", true); } catch { }   // best effort: the warning above is already logged
-            var previous = FromBackup<T>(path);
-            recovered = previous is not null;
-            return previous;
-        }
-    }
-
-    /// <summary>The previous save (<c>.bak</c>, kept by <see cref="Write"/> with keepPrevious), when the file itself is unreadable.</summary>
-    private static T? FromBackup<T>(string path) where T : class
-    {
-        var bak = path + BackupSuffix;
-        try
-        {
-            if (File.Exists(bak) && JsonSerializer.Deserialize<T>(File.ReadAllText(bak), ReadOptions) is { } value)
-            {
-                Log.Warn($"Used the previous save of {Path.GetFileName(path)} instead");
-                return value;
-            }
-        }
-        catch (Exception ex) { Log.Warn($"The previous save of {Path.GetFileName(path)} is unreadable too: {ex.Message}"); }
-        return null;
-    }
-
-    internal static readonly JsonSerializerOptions ReadOptions = new(Options) { RespectNullableAnnotations = true };
-
-    internal static void WriteRequired<T>(string path, T value)
-    {
-        if (!Write(path, value))
-            throw new StorageException($"Couldn’t save {Path.GetFileName(path)}. Check free space and write access, then try again.");
-    }
-
-    internal static void DeleteRequired(string path)
-    {
-        try { File.Delete(path); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            throw new StorageException($"Couldn’t remove {Path.GetFileName(path)}. Check file permissions, then try again.", ex);
-        }
-    }
-
-    /// <summary>The previous save of an important file sits next to it with this ending.</summary>
-    public const string BackupSuffix = ".bak";
-
-    /// <summary>
-    /// Atomic write: a crash mid-save can never leave a half-written file. The new content is written to a temporary
-    /// file and forced onto the disk (not just into Windows' cache) before it replaces the old one, so a power cut can't
-    /// leave an empty file either. With <paramref name="keepPrevious"/> the old file is kept as <c>.bak</c>, which
-    /// <see cref="Read"/> falls back to if the file is ever unreadable.
-    /// </summary>
-    public static bool Write<T>(string path, T value, bool keepPrevious = false)
-    {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            var tmp = path + ".tmp";
-            using (var file = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
-            {
-                JsonSerializer.Serialize(file, value, Options);
-                file.Flush(flushToDisk: true);
-            }
-            if (keepPrevious && File.Exists(path))
-            {
-                try { File.Replace(tmp, path, path + BackupSuffix, ignoreMetadataErrors: true); return true; }
-                catch (IOException ex) { Log.WarnOnce("Keeping the previous save", ex); }   // falls back to a plain swap below
-            }
-            File.Move(tmp, path, true);
-            return true;
-        }
-        catch (Exception ex) { Log.Error($"Could not write {Path.GetFileName(path)}", ex); return false; }
-    }
-
-    public static T Clone<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value, Options), Options)!;
 }
 
 /// <summary>Minimal local log file. Never uploaded anywhere; rotates at 512 KB.</summary>

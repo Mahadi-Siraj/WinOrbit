@@ -111,8 +111,30 @@ public sealed class SaveReliabilityTests : IDisposable
         finally { Hub.Store = old; }
     });
 
+    [Fact]
+    public void Failed_serialisation_leaves_the_last_save_and_unrelated_temp_files_alone()
+    {
+        File.WriteAllText(Paths.Data, "original");
+        File.WriteAllText(Paths.Data + ".tmp", "unrelated");
+        Assert.False(Json.Write(Paths.Data, new { Number = double.NaN }));
+        Assert.Equal("original", File.ReadAllText(Paths.Data));
+        Assert.Equal("unrelated", File.ReadAllText(Paths.Data + ".tmp"));
+        Assert.Single(Directory.GetFiles(_root, "*.tmp"));
+    }
+
+    [Fact]
+    public void Selecting_a_broken_import_cannot_silently_load_a_neighbour_or_create_files()
+    {
+        var path = Path.Combine(_root, "choice.glasstheme");
+        File.WriteAllText(path, "{");
+        Assert.True(Json.Write(path + Json.BackupSuffix, new Theme()));
+        Assert.Null(Json.Import<Theme>(path));
+        Assert.False(File.Exists(path + ".corrupt"));
+    }
+
     [Theory]
     [InlineData("null")]
+    [InlineData("""{"Widgets":[null]}""")]
     [InlineData("{")]
     [InlineData("""{"General":null}""")]
     public void Recovery_repairs_the_primary_and_keeps_the_valid_previous_copy(string damaged)

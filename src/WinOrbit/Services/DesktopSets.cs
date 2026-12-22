@@ -261,7 +261,7 @@ public static class DesktopSets
     public static DesktopSet? Import(string path)
     {
         if (new FileInfo(path).Length > 512 * 1024) return null;
-        var file = Json.Read<DesktopSetFile>(path);
+        var file = Json.Import<DesktopSetFile>(path);
         if (file is null || file.Format != FileFormat) return null;
         var set = Clean(file.Set, k => Widgets.WidgetCatalog.Find(k) is not null, Island.IslandWindow.Glances.Select(g => g.Id).ToList());
         if (set is null) return null;

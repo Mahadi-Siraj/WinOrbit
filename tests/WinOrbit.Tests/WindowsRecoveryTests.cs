@@ -35,11 +35,12 @@ public sealed class WindowsRecoveryTests : IDisposable
     public void No_windows_call_if_saving_fails()
     {
         // A directory in place of the destination reliably blocks the write even for privileged test runners.
-        Directory.CreateDirectory(FileName + ".tmp");
         bool changed = false;
-        var tweak = new Tweak { Id = "mode", Write = _ => changed = true };
+        var tweak = new Tweak { Id = "mode", Read = () => { Directory.CreateDirectory(FileName); return 0; }, Write = _ => changed = true };
         Assert.Throws<IOException>(() => Recovery.Apply([(tweak, 1)]));
-        Assert.Throws<IOException>(() => Recovery.ApplyWallpaper(() => "old", () => changed = true));
+        Directory.Delete(FileName);
+        Assert.Throws<IOException>(() => Recovery.ApplyWallpaper(() => { Directory.CreateDirectory(FileName); return "old"; }, () => changed = true));
+        Assert.Empty(Directory.GetFiles(_root, "*.tmp"));
         Assert.False(changed);
     }
 
