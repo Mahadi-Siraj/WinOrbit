@@ -3,8 +3,10 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using WinOrbit.Interop;
 using WinOrbit.Island;
+using WinOrbit.Services;
 using Xunit;
 
 namespace WinOrbit.Tests;
@@ -81,6 +83,52 @@ public class EdgeLightTests
                 Assert.False(window.IsVisible || window.IsHitTestVisible || window.ShowActivated || window.ShowInTaskbar);
             }
             finally { window.Close(); }
+        });
+    }
+
+    [Fact]
+    public void Playing_again_replaces_all_four_windows_and_expiry_releases_them()
+    {
+        RunSta(() =>
+        {
+            // Exercise real HWNDs without putting a test effect over a contributor's desktop.
+            int x = Monitors.All().Min(m => m.Bounds.Left) - 400;
+            var rect = new Native.RECT { Left = x, Top = 0, Right = x + 320, Bottom = 180 };
+            var screen = new MonitorInfo(IntPtr.Zero, "test", rect, rect, false, 1);
+            var dispatcher = Dispatcher.CurrentDispatcher;
+            Window[] Strips() => PresentationSource.CurrentSources.OfType<HwndSource>()
+                .Where(s => s.Dispatcher == dispatcher).Select(s => s.RootVisual).OfType<Window>().ToArray();
+            var light = new EdgeLight();
+            var frame = new DispatcherFrame();
+            var timeout = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+            timeout.Tick += (_, _) => frame.Continue = false;
+            try
+            {
+                light.Play([screen], GlowCue.Charging, 55, null);
+                var initial = Strips();
+                Assert.Equal(4, initial.Length);
+                Assert.All(initial, w =>
+                {
+                    Assert.True(w.IsVisible);
+                    Assert.False(w.IsActive);
+                });
+                light.Play([screen], GlowCue.Full, 55, null);
+                Assert.All(initial, w => Assert.False(w.IsVisible));
+                var replacement = Strips();
+                Assert.Equal(4, replacement.Length);
+                int closed = 0;
+                foreach (var w in replacement)
+                    w.Closed += (_, _) => { if (++closed == 4) frame.Continue = false; };
+                timeout.Start();
+                Dispatcher.PushFrame(frame);
+                Assert.Equal(4, closed);
+                Assert.Empty(Strips());
+            }
+            finally
+            {
+                timeout.Stop();
+                light.Clear();
+            }
         });
     }
 
