@@ -110,7 +110,7 @@ public static class Json
     /// leave an empty file either. With <paramref name="keepPrevious"/> the old file is kept as <c>.bak</c>, which
     /// <see cref="Read"/> falls back to if the file is ever unreadable.
     /// </summary>
-    public static void Write<T>(string path, T value, bool keepPrevious = false)
+    public static bool Write<T>(string path, T value, bool keepPrevious = false)
     {
         try
         {
@@ -123,12 +123,13 @@ public static class Json
             }
             if (keepPrevious && File.Exists(path))
             {
-                try { File.Replace(tmp, path, path + BackupSuffix, ignoreMetadataErrors: true); return; }
+                try { File.Replace(tmp, path, path + BackupSuffix, ignoreMetadataErrors: true); return true; }
                 catch (IOException ex) { Log.WarnOnce("Keeping the previous save", ex); }   // falls back to a plain swap below
             }
             File.Move(tmp, path, true);
+            return true;
         }
-        catch (Exception ex) { Log.Error($"Could not write {Path.GetFileName(path)}", ex); }
+        catch (Exception ex) { Log.Error($"Could not write {Path.GetFileName(path)}", ex); return false; }
     }
 
     public static T Clone<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value, Options), Options)!;
@@ -215,11 +216,14 @@ public sealed class Store
         _timer.Start();
     }
 
-    public void Flush()
+    public void Flush() => TryFlush();
+
+    internal bool TryFlush()
     {
         _timer?.Stop();
-        if (_dirtySettings) { Json.Write(Paths.Settings, Settings, keepPrevious: true); _dirtySettings = false; }
-        if (_dirtyData) { Json.Write(Paths.Data, Data, keepPrevious: true); _dirtyData = false; }
+        if (_dirtySettings) _dirtySettings = !Json.Write(Paths.Settings, Settings, keepPrevious: true);
+        if (_dirtyData) _dirtyData = !Json.Write(Paths.Data, Data, keepPrevious: true);
+        return !_dirtySettings && !_dirtyData;
     }
 
     // ----- themes & profiles on disk (one file each, so they are easy to share) -----
