@@ -57,6 +57,7 @@ public partial class MainWindow : Window
         StateChanged += (_, _) =>
         {
             MaxButton.Content = WindowState == WindowState.Maximized ? "" : "";
+            System.Windows.Automation.AutomationProperties.SetName(MaxButton, WindowState == WindowState.Maximized ? "Restore down" : "Maximise");
             // A maximised chrome-less window overhangs the screen by the resize border; pad it back in.
             Frame.Margin = WindowState == WindowState.Maximized ? new Thickness(7) : new Thickness(0);
         };
@@ -119,23 +120,30 @@ public partial class MainWindow : Window
             SearchResults.Children.Add(row);
         }
         SearchPopup.IsOpen = true;
-        if (_hits.Count > 0) ChooseHit(0);
+        if (_hits.Count > 0) ChooseHit(0, announce: true);
+        else SearchFeedback.Announce(SearchBox, "WinOrbit.Settings.Selection", "No settings match.");
     }
 
-    private void ChooseHit(int index)
+    private void ChooseHit(int index, bool announce = false)
     {
         _hitIndex = index;
         SearchTrack.Select((FrameworkElement)SearchResults.Children[index]);
+        if (announce)
+        {
+            var hit = _hits[index];
+            SearchFeedback.Announce(SearchBox, "WinOrbit.Settings.Selection",
+                $"{hit.Label}, {hit.PageName}, {index + 1} of {_hits.Count}.");
+        }
     }
 
     private void OnSearchKey(object sender, KeyEventArgs e)
     {
         switch (e.Key)
         {
-            case Key.Down when _hits.Count > 0: ChooseHit((_hitIndex + 1) % _hits.Count); e.Handled = true; break;
-            case Key.Up when _hits.Count > 0: ChooseHit((_hitIndex - 1 + _hits.Count) % _hits.Count); e.Handled = true; break;
-            case Key.Enter: OpenHit(); e.Handled = true; break;
-            case Key.Escape: SearchBox.Clear(); SearchPopup.IsOpen = false; Frame.Focus(); e.Handled = true; break;
+            case Key.Down when _hits.Count > 0: ChooseHit((_hitIndex + 1) % _hits.Count, announce: true); e.Handled = true; break;
+            case Key.Up when _hits.Count > 0: ChooseHit((_hitIndex - 1 + _hits.Count) % _hits.Count, announce: true); e.Handled = true; break;
+            case Key.Enter: OpenHit(focus: true); e.Handled = true; break;
+            case Key.Escape: SearchBox.Clear(); SearchPopup.IsOpen = false; FocusSection(); e.Handled = true; break;
         }
     }
 
@@ -145,19 +153,32 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () => { if (!SearchBox.IsKeyboardFocusWithin && !SearchPopup.IsMouseOver) SearchPopup.IsOpen = false; });
     }
 
-    private void OpenHit()
+    private void FocusSection()
+    {
+        if (Nav.SelectedItem is ListBoxItem selected) selected.Focus();
+        else Nav.Focus();
+    }
+
+    private void OpenHit(bool focus = false)
     {
         if (_hitIndex < 0 || _hitIndex >= _hits.Count) return;
         var hit = _hits[_hitIndex];
         SearchPopup.IsOpen = false;
-        OpenSetting(hit.PageId, hit.Label);
+        SearchBox.Clear();
+        OpenSetting(hit.PageId, hit.Label, focus);
     }
 
     /// <summary>Open a page and reveal one setting on it (used by search and the launcher).</summary>
-    public void OpenSetting(string pageId, string label)
+    public void OpenSetting(string pageId, string label, bool focus = false)
     {
         Navigate(pageId);
-        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => { if (_current is not null) SettingsSearch.Reveal(_current, label); });
+        var page = _current;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
+        {
+            if (page is null || page != _current || !IsVisible) return;
+            SettingsSearch.Reveal(page, label, focus);
+            if (focus && SearchBox.IsKeyboardFocusWithin) FocusSection();
+        });
     }
 
     /// <summary>Pages that only show with Settings › Show advanced settings on.</summary>

@@ -83,6 +83,15 @@ public sealed class LauncherHealthTests
         Assert.Contains("2 of 4", text);
     }
 
+    [Theory]
+    [InlineData(ItemKind.Recent)]
+    [InlineData(ItemKind.Web)]
+    public void Announcements_avoid_reading_queries_or_file_names_aloud(ItemKind kind)
+    {
+        var result = new LauncherItem { Kind = kind, Title = "private" };
+        Assert.DoesNotContain("private", LauncherWindow.Announcement(result, 0, 1, false));
+    }
+
     [Fact]
     public void Ordinary_results_and_confirmation_have_distinct_accessible_messages()
     {

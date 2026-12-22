@@ -89,7 +89,9 @@
                                 <TextBlock x:Name="SearchHint" Grid.Column="1" Text="Search settings" FontSize="12.5" Foreground="{DynamicResource T.Text3}" VerticalAlignment="Center" IsHitTestVisible="False"/>
                                 <TextBlock Grid.Column="2" Text="Ctrl K" FontSize="11" Foreground="{DynamicResource T.Text3}" VerticalAlignment="Center" Margin="6,0,6,0" IsHitTestVisible="False"/>
                                 <TextBox x:Name="SearchBox" Grid.Column="1" Style="{StaticResource TextBox.Bare}" FontSize="12.5" VerticalAlignment="Center"
-                                         AutomationProperties.Name="Search settings" TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKey" LostKeyboardFocus="OnSearchLostFocus"/>
+                                         AutomationProperties.Name="Search settings" AutomationProperties.AcceleratorKey="Ctrl+K"
+                                         AutomationProperties.HelpText="Use Up and Down to choose a result. Enter moves to the setting."
+                                         TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKey" LostKeyboardFocus="OnSearchLostFocus"/>
                             </Grid>
                         </Border>
                         <Popup x:Name="SearchPopup" PlacementTarget="{Binding ElementName=SearchBox}" Placement="Bottom" VerticalOffset="10" HorizontalOffset="-30" AllowsTransparency="True" StaysOpen="True">

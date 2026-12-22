@@ -16,7 +16,6 @@ public abstract class PageBase : StackPanel
     public abstract string Title { get; }
     public virtual string Subtitle => "";
     public MainWindow? Owner { get; set; }
-    private readonly List<IDisposable> _live = new();
     private readonly List<Action> _unsubscribe = new();
     private bool _built, _entered;
 
@@ -53,11 +52,13 @@ public abstract class PageBase : StackPanel
     {
         if (!_entered) return;
         _entered = false;
-        foreach (var d in _live) d.Dispose();
-        _live.Clear();
-        foreach (var u in _unsubscribe) u();
+        // One failed subscription must not leave the rest of the page running in the background.
+        foreach (var release in _unsubscribe)
+            try { release(); }
+            catch (Exception ex) { Core.Log.WarnOnce($"Releasing {GetType().Name} subscription", ex); }
         _unsubscribe.Clear();
-        OnLeave();
+        try { OnLeave(); }
+        catch (Exception ex) { Core.Log.WarnOnce($"Leaving {GetType().Name}", ex); }
     }
 
     protected abstract void Build();
@@ -66,7 +67,7 @@ public abstract class PageBase : StackPanel
     public virtual void OnKey(KeyEventArgs e) { }
 
     /// <summary>Keep a subscription only while the page is visible.</summary>
-    protected void Live(IDisposable d) => _live.Add(d);
+    protected void Live(IDisposable d) => _unsubscribe.Add(d.Dispose);
     protected void Live(Action subscribe, Action unsubscribe) { subscribe(); _unsubscribe.Add(unsubscribe); }
 
     protected void Rebuild() { Children.Clear(); BuildAll(); }
