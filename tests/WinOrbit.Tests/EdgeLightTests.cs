@@ -4,6 +4,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using WinOrbit.Design;
 using WinOrbit.Interop;
 using WinOrbit.Island;
 using WinOrbit.Services;
@@ -152,11 +153,13 @@ public class EdgeLightTests
         });
     }
 
-    [Fact]
-    public void Playing_again_replaces_all_four_windows_and_expiry_releases_them()
+    [Theory, InlineData(false), InlineData(true)]
+    public void Playing_again_replaces_every_window_and_expiry_releases_them(bool ripple)
     {
         WpfTest.Run(() =>
         {
+            // Without a GPU there is no ripple, only the light.
+            int count = ripple && GlowEffect.Available ? 5 : 4;
             // Exercise real HWNDs without putting a test effect over a contributor's desktop.
             int x = Monitors.All().Min(m => m.Bounds.Left) - 400;
             var rect = new Native.RECT { Left = x, Top = 0, Right = x + 320, Bottom = 180 };
@@ -170,24 +173,24 @@ public class EdgeLightTests
             timeout.Tick += (_, _) => frame.Continue = false;
             try
             {
-                light.Play([screen], GlowCue.Charging, 55, null, GlowEdge.Bottom);
+                light.Play([screen], GlowCue.Charging, 55, null, GlowEdge.Bottom, ripple);
                 var initial = Strips();
-                Assert.Equal(4, initial.Length);
+                Assert.Equal(count, initial.Length);
                 Assert.All(initial, w =>
                 {
                     Assert.True(w.IsVisible);
                     Assert.False(w.IsActive);
                 });
-                light.Play([screen], GlowCue.Full, 55, null, GlowEdge.Bottom);
+                light.Play([screen], GlowCue.Full, 55, null, GlowEdge.Bottom, ripple);
                 Assert.All(initial, w => Assert.False(w.IsVisible));
                 var replacement = Strips();
-                Assert.Equal(4, replacement.Length);
+                Assert.Equal(count, replacement.Length);
                 int closed = 0;
                 foreach (var w in replacement)
-                    w.Closed += (_, _) => { if (++closed == 4) frame.Continue = false; };
+                    w.Closed += (_, _) => { if (++closed == count) frame.Continue = false; };
                 timeout.Start();
                 Dispatcher.PushFrame(frame);
-                Assert.Equal(4, closed);
+                Assert.Equal(count, closed);
                 Assert.Empty(Strips());
             }
             finally
@@ -198,4 +201,22 @@ public class EdgeLightTests
         });
     }
 
+    [Fact]
+    public void Pulling_the_charger_stops_its_animation_and_leaves_other_light_alone() => WpfTest.Run(() =>
+    {
+        if (!GlowEffect.Available) return;   // no animation without a GPU
+        int x = Monitors.All().Min(m => m.Bounds.Left) - 400;
+        var rect = new Native.RECT { Left = x, Top = 0, Right = x + 320, Bottom = 180 };
+        var screen = new MonitorInfo(IntPtr.Zero, "test", rect, rect, false, 1);
+        var light = new EdgeLight();
+        try
+        {
+            Assert.True(light.Play([screen], GlowCue.Charging, 55, null, GlowEdge.Bottom, false, scene: new ChargeScene(64, ChargeStyle.Tide), edges: false));
+            Assert.True(light.EndCharging());
+            Assert.False(light.EndCharging());
+            Assert.True(light.Play([screen], GlowCue.Connected, 55, null, GlowEdge.Bottom, false));
+            Assert.False(light.EndCharging());
+        }
+        finally { light.Clear(); }
+    });
 }

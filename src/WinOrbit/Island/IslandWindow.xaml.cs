@@ -34,7 +34,7 @@ public partial class IslandWindow : Window
     internal static (double Width, double Height) WindowSize(double panelWidth, double panelHeight) =>
         (Math.Max(560, panelWidth + 100), Math.Max(420, panelHeight + 76 + 54));
     /// <summary>Capsule thickness (Island › Shape).</summary>
-    private static double CollapsedHeight => S.Thickness switch { "Slim" => 32, "Tall" => 46, _ => 38 };
+    private static double CollapsedHeight => IslandTuning.Get(S, "height");
     private static double CollapsedRadius => CollapsedHeight / 2;
 
     public static readonly string[] Shapes = { "Capsule", "Rounded", "Square", "Notch", "Drop" };
@@ -52,6 +52,14 @@ public partial class IslandWindow : Window
         "Drop" => new CornerRadius(r * 0.36, r * 0.36, r, r),     // hangs like a drop: tighter at the edge, full round away from it
         _ => new CornerRadius(r),
     }, edge);
+
+    /// <summary>The corners with Master mode's roundness, when that was moved.</summary>
+    internal static CornerRadius CornersFor(IslandSettings s, double r, string edge)
+    {
+        if (!IslandTuning.Changed(s, "round")) return ShapeCorners(s.Shape, r, edge);
+        r *= IslandTuning.Get(s, "round") / 100;
+        return s.Shape is "Notch" or "Drop" ? ShapeCorners(s.Shape, r, edge) : new CornerRadius(r);
+    }
 
     /// <summary>Corners are described for the top edge; turn them so the "edge side" faces the island's actual edge.</summary>
     internal static CornerRadius Orient(CornerRadius c, string edge) => edge switch
@@ -115,18 +123,19 @@ public partial class IslandWindow : Window
 
     private void ApplyCorners()
     {
-        var c = ShapeCorners(S.Shape, Math.Max(0, Radius), Edge);
+        var c = CornersFor(S, Math.Max(0, Radius), Edge);
         Pill.CornerRadius = c; PillRim.CornerRadius = c; PillGlow.CornerRadius = c;
         ArtWashA.CornerRadius = c; ArtWashB.CornerRadius = c;
     }
     /// <summary>The motion chosen in settings (Calm or Lively); read fresh so a change applies to the next movement.</summary>
-    private static IslandFeel Feel => IslandFeel.For(S.Feel);
+    private static IslandFeel Feel => IslandTuning.Feel(S);
+    private static double Lift => 1 + IslandTuning.Get(S, "lift") / 100;
 
     /// <summary>
     /// A short blur on content that is coming or going is worth it on the graphics card; drawn on the CPU (Low memory
     /// mode, Remote Desktop, old cards) a blur over the whole panel costs more than it gives, so content only fades.
     /// </summary>
-    private bool BlurAffordable => RenderCapability.Tier >> 16 >= 2 && !LiquidGlassEffect.SoftwareRendered(this);
+    private bool BlurAffordable => PcFit.Level != Effort.Light && RenderCapability.Tier >> 16 >= 2 && !LiquidGlassEffect.SoftwareRendered(this);
 
     /// <summary>
     /// The capsule's own motion, shared by every change of size so the island always moves the same way: grows
@@ -213,7 +222,7 @@ public partial class IslandWindow : Window
         // Liquid response to touch: the capsule lifts a little under the pointer, sinks a few pixels when pressed
         // (while the light under the finger tightens and brightens) and springs back past its size on release.
         // Only the compact pill reacts; the open panel stays still to be worked in.
-        Pill.MouseEnter += (_, _) => { if (!_expanded) SetPillScale(1.035, 0.32, 0.62); };
+        Pill.MouseEnter += (_, _) => { if (!_expanded) SetPillScale(Lift, 0.32, 0.62); };
         Pill.MouseLeave += (_, _) => { if (!_expanded) SetPillScale(1, 0.4, 0.6); };
         Pill.PreviewMouseLeftButtonDown += (_, _) =>
         {
@@ -226,7 +235,7 @@ public partial class IslandWindow : Window
         {
             if (_glassPressed) Pill.Press(_glassPressed = false);
             PillSheenBrush.RadiusX = _expanded ? 0.42 : 0.3; PillSheenBrush.RadiusY = _expanded ? 0.5 : 1.2;
-            if (!_expanded) SetPillScale(Pill.IsMouseOver ? 1.035 : 1, 0.36, Feel.TapDamping);
+            if (!_expanded) SetPillScale(Pill.IsMouseOver ? Lift : 1, 0.36, Feel.TapDamping);
         };
         Pill.LostMouseCapture += (_, _) => { if (_glassPressed) Pill.Press(_glassPressed = false); if (!_expanded && !Pill.IsMouseOver) SetPillScale(1); };
         Pill.PreviewMouseDown += (_, _) => Poke();
@@ -311,6 +320,8 @@ public partial class IslandWindow : Window
     private void OnClosed(object? sender, EventArgs e)
     {
         _closing = true;
+        _expanded = false;
+        UpdateUsageLife();
         foreach (var t in new[] { _clock, _collapseTimer, _mediaTick, _hoverPoll, _peekTimer, _hoverIntent }) t.Stop();
         _monitorSub?.Dispose();
         ReleaseWallpaperThumbs();
@@ -383,6 +394,7 @@ public partial class IslandWindow : Window
     {
         Springs.To(Pill, OpacityProperty, Math.Clamp(S.Opacity, 0.3, 1), 0);
         Pill.UseMaterial(S.Material);
+        Pill.ShadowSize = IslandTuning.Get(S, "shadow");
         MatchLook(Pill);
         ApplyRim();
     }
@@ -437,6 +449,7 @@ public partial class IslandWindow : Window
 
     private void ApplyRim()
     {
+        BreatheRim(AgentsWaiting);
         if (AgentsWaiting || _agentDoneFlash)
         {
             // A coding session is waiting for your answer: an orange rim and glow until it moves on, whatever rim is
@@ -444,6 +457,7 @@ public partial class IslandWindow : Window
             var wait = new SolidColorBrush(AgentsWaiting ? AgentWaiting : AgentOk);
             wait.Freeze();
             PillRim.BorderBrush = PillGlow.BorderBrush = wait;
+            PillGlow.Opacity = WaitGlow;   // whatever brightness the chosen rim's halo has
             PillRim.Visibility = PillGlow.Visibility = Visibility.Visible;
             return;
         }
@@ -462,7 +476,10 @@ public partial class IslandWindow : Window
         for (var i = 0; i < colors.Length; i++) brush.GradientStops.Add(new GradientStop(colors[i], colors.Length == 1 ? 0 : (double)i / (colors.Length - 1)));
         brush.Freeze();
         PillRim.BorderBrush = brush;
+        PillRim.BorderThickness = new Thickness(IslandTuning.Get(S, "rim"));
         PillRim.Visibility = Visibility.Visible;
+        if (PillGlow.Effect is System.Windows.Media.Effects.BlurEffect halo) halo.Radius = IslandTuning.Get(S, "halo");
+        PillGlow.Opacity = IslandTuning.Get(S, "haloLight") / 100;
         PillGlow.BorderBrush = brush;
         PillGlow.Visibility = S.RimGlow ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -588,7 +605,7 @@ public partial class IslandWindow : Window
         CDownload.Visibility = showDownload ? Visibility.Visible : Visibility.Collapsed;
         UpdateAppActivity(showApp);
         CMedia.Visibility = showMedia && !showTimer && !showDownload && !showApp && !showCall && !showRec ? Visibility.Visible : Visibility.Collapsed;
-        if (showTimer) CTimerText.Text = $"{timers.Display}";
+        if (showTimer) { CTimerText.Rolls = FinalSeconds(timers.Mode, timers.Remaining); CTimerText.Text = timers.Display; }
         if (showDownload) CDownloadText.Text = _downloads.Active!.Value.Name;
         if (CMedia.Visibility == Visibility.Visible)
         {
@@ -634,7 +651,7 @@ public partial class IslandWindow : Window
     {
         if (_card) return;   // a card owns the capsule's size until it ends
         Compact.Measure(new Size(double.PositiveInfinity, CollapsedHeight));
-        var target = EvenWidth(Compact.DesiredSize.Width + 4, 96, 500);
+        var target = EvenWidth(Compact.DesiredSize.Width + 4, IslandTuning.Get(S, "width"), 500);
         // Morph the width on a lively spring; retargeting mid-flight keeps the motion continuous.
         var heading = Springs.TargetOf(Pill, WidthProperty) ?? Pill.Width;
         if (Math.Abs(target - heading) > 1.5) Springs.To(Pill, WidthProperty, target, Feel.FitResponse, Feel.FitDamping);
@@ -652,7 +669,7 @@ public partial class IslandWindow : Window
         CPeekGlyph.Visibility = Visibility.Visible;
         CPeekGlyph.Text = glyph;
         if (color is { } c) CPeekGlyph.Foreground = new SolidColorBrush(c);
-        else CPeekGlyph.SetResourceReference(TextBlock.ForegroundProperty, "T.Accent");
+        else CPeekGlyph.SetResourceReference(TextBlock.ForegroundProperty, SubjectColours.KeyFor(glyph));
         ShowPeek(text, seconds, fresh);
     }
 
@@ -675,7 +692,7 @@ public partial class IslandWindow : Window
         FitCompact();
         if (fresh) { Pop(CPeek); Droplet(1); } else Droplet(0.45);
         _peekTimer.Stop();
-        _peekTimer.Interval = TimeSpan.FromSeconds(seconds);
+        _peekTimer.Interval = TimeSpan.FromSeconds(IslandTuning.Time(S, "noteTime", seconds));
         _peekTimer.Start();
     }
 
@@ -692,9 +709,15 @@ public partial class IslandWindow : Window
     private void OnTimerCompleted(TimerMode mode)
     {
         var (title, sub) = TimerDoneText(mode, Hub.Timers.Total, Hub.Timers.BreakMinutes);
-        if (_expanded || !IsVisible) Peek(Glyph.Check, $"{title} — {sub}", 7);
-        else ShowCard(Glyph.Check, title, sub, Color.FromRgb(0x30, 0xD1, 0x58), 8);
+        if (_expanded && _tab == "focus") return;   // you are looking at it: the timer itself shows that it ended
+        ShowOrOwe(() => ShowCard(Glyph.Stopwatch, title, sub, Done, 8, finishFrom: OwnColour("timer")));
     }
+
+    /// <summary>The closed island's countdown rolls its digits only for the last ten seconds, where it is worth a look.</summary>
+    internal static bool FinalSeconds(TimerMode mode, TimeSpan remaining) => mode != TimerMode.Stopwatch && remaining <= TimeSpan.FromSeconds(10.5);
+
+    /// <summary>What a subject's own colour is right now.</summary>
+    private Color OwnColour(string id) => (TryFindResource("T.Own." + id) as SolidColorBrush)?.Color ?? AccentColor();
 
     /// <summary>The "done" card's words. <paramref name="total"/> is the countdown's length (focus/break use their own).</summary>
     internal static (string Title, string Subtitle) TimerDoneText(TimerMode mode, TimeSpan total, int breakMinutes) => mode switch
@@ -706,7 +729,7 @@ public partial class IslandWindow : Window
     private void OnDownloadsChanged()
     {
         if (!S.WatchDownloads) return;
-        if (_downloads.JustCompletedPath is { } path) ShowDownloadCard(path);
+        if (_downloads.JustCompletedPath is { } path) ShowOrOwe(() => ShowDownloadCard(path));
         RefreshCompact();
     }
 }

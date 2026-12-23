@@ -43,6 +43,19 @@ internal static class SurfaceTokens
         return brush;
     }
 
+    /// <summary>The sliding pane behind the chosen item.</summary>
+    internal static void ApplySelection(ResourceDictionary r, bool dark, Color accent)
+    {
+        var reflection = ColorMath.Lerp(accent, Colors.White, 0.58);
+        r["T.Selection"] = Diagonal(
+            (accent.Alpha(dark ? 0.25 : 0.18), 0),
+            (accent.Alpha(dark ? 0.12 : 0.08), 0.65),
+            (reflection.Alpha(dark ? 0.16 : 0.32), 1));
+        r["T.SelectionRim"] = Diagonal(
+            (Colors.White.Alpha(dark ? 0.56 : 0.96), 0), (reflection.Alpha(0.44), 0.18),
+            (accent.Alpha(0.18), 0.46), (Colors.Black.Alpha(0.12), 0.74), (reflection.Alpha(0.55), 1));
+    }
+
     // Build once per theme. The two reflections follow the current accent, even on custom looks.
     internal static void Apply(ResourceDictionary r, bool dark, Color tint, Color accent, double border, double highlight)
     {
@@ -60,13 +73,7 @@ internal static class SurfaceTokens
             (ColorMath.Lerp(tint, white, dark ? 0.075 : 0.54).Alpha(dark ? 0.76 : 0.84), 0),
             (tint.Alpha(dark ? 0.54 : 0.64), 0.52),
             (ColorMath.Lerp(tint, accent, 0.075).Alpha(0.74), 1));
-        r["T.Selection"] = Diagonal(
-            (accent.Alpha(dark ? 0.25 : 0.18), 0),
-            (accent.Alpha(dark ? 0.12 : 0.08), 0.65),
-            (reflection.Alpha(dark ? 0.16 : 0.32), 1));
-        r["T.SelectionRim"] = Diagonal(
-            (white.Alpha(dark ? 0.56 : 0.96), 0), (reflection.Alpha(0.44), 0.18),
-            (accent.Alpha(0.18), 0.46), (black.Alpha(0.12), 0.74), (reflection.Alpha(0.55), 1));
+        ApplySelection(r, dark, accent);
         r["G.Border"] = Diagonal(
             (white.Alpha((dark ? 0.78 : 1) * border), 0),
             (reflection.Alpha((dark ? 0.26 : 0.58) * border), 0.27),

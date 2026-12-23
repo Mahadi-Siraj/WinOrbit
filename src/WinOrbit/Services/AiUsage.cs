@@ -24,7 +24,6 @@ public sealed class UsageSummary
     /// <summary>The largest finished 5-hour window in the last 30 days (0 when there is none yet).</summary>
     public long Busiest { get; init; }
     public long Today { get; init; }
-    public long TodayFresh { get; init; }
     public int TodayReplies { get; init; }
     /// <summary>Tokens per day for the last seven days, oldest first; the last one is today.</summary>
     public long[] Days { get; init; } = new long[7];
@@ -272,7 +271,6 @@ public sealed class AiUsage : IDisposable
             Current = current,
             Busiest = busiest,
             Today = todays.Sum(e => e.Total),
-            TodayFresh = todays.Sum(e => e.Fresh),
             TodayReplies = todays.Count,
             Days = days,
             Models = todays.GroupBy(e => Family(e.Model)).Select(g => (g.Key, g.Sum(e => e.Total))).OrderByDescending(x => x.Item2).ToList(),

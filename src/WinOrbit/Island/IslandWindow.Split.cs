@@ -74,7 +74,7 @@ public partial class IslandWindow
         MatchLook(Satellite);
         var h = CollapsedHeight;
         Satellite.Height = h;
-        Satellite.CornerRadius = ShapeCorners(S.Shape, h / 2, Edge);
+        Satellite.CornerRadius = CornersFor(S, h / 2, Edge);
     }
 
     /// <summary>
@@ -99,7 +99,7 @@ public partial class IslandWindow
         {
             SatGlyph.Text = glyph ?? Glyph.Info;
             if (color is { } c) SatGlyph.Foreground = new SolidColorBrush(c);
-            else SatGlyph.SetResourceReference(TextBlock.ForegroundProperty, "T.Accent");
+            else SatGlyph.SetResourceReference(TextBlock.ForegroundProperty, SubjectColours.KeyFor(glyph ?? ""));
         }
         Satellite.ToolTip = text;
         System.Windows.Automation.AutomationProperties.SetName(Satellite, text);
@@ -351,8 +351,9 @@ public partial class IslandWindow
         SatGlyph.Visibility = Visibility.Collapsed;
         SatText.Visibility = Visibility.Collapsed;
         SatActivity.Visibility = Visibility.Visible;
-        SatRing.Visibility = id is "timer" or "download" ? Visibility.Visible : Visibility.Collapsed;
-        SatRing.Ink = null;
+        SatRing.Visibility = id is "timer" ?   // a download's full size is not known, so it gets no ring
+            Visibility.Visible : Visibility.Collapsed;
+        SatRing.SetResourceReference(Ring.InkProperty, "T.Own.timer");
         string tip;
         switch (id)
         {
@@ -371,7 +372,6 @@ public partial class IslandWindow
                 break;
             case "download":
                 SatArt.Background = null;
-                SatRing.Value = 0.66;
                 SatActGlyph.Text = Glyph.Download;
                 SatActGlyph.Visibility = Visibility.Visible;
                 tip = $"Downloading · {_downloads.Active?.Name}";
@@ -386,7 +386,7 @@ public partial class IslandWindow
                 tip = "Microphone in use";
                 break;
         }
-        if (id is not ("app" or "app2")) SatActGlyph.SetResourceReference(TextBlock.ForegroundProperty, id == "call" ? "T.Text" : "T.Accent");
+        if (id is not ("app" or "app2")) SatActGlyph.SetResourceReference(TextBlock.ForegroundProperty, id == "call" ? "T.Text" : SubjectColours.KeyFor(SatActGlyph.Text));
         Satellite.ToolTip = tip;
         System.Windows.Automation.AutomationProperties.SetName(Satellite, tip);
 

@@ -20,15 +20,12 @@ public sealed class RmSkin
     public int? Y { get; set; }
     public int AlwaysOnTop { get; set; }
     public int Alpha { get; set; } = 255;
-    public bool ClickThrough { get; set; }
-    public bool Draggable { get; set; } = true;
 
     // [Metadata]
     public string Name { get; set; } = "";
     public string Author { get; set; } = "";
     public string Information { get; set; } = "";
     public string Version { get; set; } = "";
-    public string License { get; set; } = "";
     public string? Preview { get; set; }
     /// <summary>Plugins that do not ship with Rainmeter (third-party native DLLs).</summary>
     public List<string> ThirdPartyPlugins { get; } = new();
@@ -45,7 +42,7 @@ public sealed class RmSkin
 public sealed class RmPackageInfo
 {
     public string Path = "";
-    public string Name = "", Author = "", Version = "", MinimumRainmeter = "", LoadType = "", Load = "";
+    public string Name = "", Author = "", Version = "", MinimumRainmeter = "";
     public List<string> Skins = new();
     public List<string> Plugins = new();
     public List<string> Layouts = new();
@@ -159,8 +156,6 @@ public sealed class RainmeterService
             skin.Y = ini.TryInt(rel, "WindowY");
             skin.AlwaysOnTop = ini.GetInt(rel, "AlwaysOnTop", 0);
             skin.Alpha = ini.GetInt(rel, "AlphaValue", 255);
-            skin.ClickThrough = ini.GetInt(rel, "ClickThrough", 0) == 1;
-            skin.Draggable = ini.GetInt(rel, "Draggable", 1) == 1;
 
             ReadMetadata(skin, Path.Combine(dir, skin.Active ? skin.ActiveVariant : skin.Variants[0]));
             skin.Preview = FindPreview(dir);
@@ -195,7 +190,6 @@ public sealed class RainmeterService
             skin.Author = ini.Get("Metadata", "Author");
             skin.Information = ini.Get("Metadata", "Information").Replace("|", "\n");
             skin.Version = ini.Get("Metadata", "Version");
-            skin.License = ini.Get("Metadata", "License");
             foreach (var section in ini.Sections)
             {
                 var plugin = PluginName(ini.Get(section, "Plugin"));
@@ -361,8 +355,6 @@ public sealed class RainmeterService
                 info.Author = ini.Get("rmskin", "Author");
                 info.Version = ini.Get("rmskin", "Version");
                 info.MinimumRainmeter = ini.Get("rmskin", "MinimumRainmeter");
-                info.LoadType = ini.Get("rmskin", "LoadType");
-                info.Load = ini.Get("rmskin", "Load");
             }
             info.Skins = entries.Where(e => e.StartsWith("Skins\\", StringComparison.OrdinalIgnoreCase)).Select(e => e.Split('\\')).Where(p => p.Length > 2).Select(p => p[1]).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             info.Plugins = entries.Where(e => e.StartsWith("Plugins\\", StringComparison.OrdinalIgnoreCase) && e.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)).Select(Path.GetFileName).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();

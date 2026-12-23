@@ -12,10 +12,7 @@ internal readonly record struct VlcReading(double Value, double Maximum, string 
 /// <summary>Where the song is. <paramref name="At"/> is the moment it was at <paramref name="Position"/>, in the reader's own seconds.</summary>
 /// <param name="Playing">Null until VLC has been watched long enough to tell.</param>
 /// <param name="Rate">How fast it plays: 2 is double speed.</param>
-internal sealed record VlcTimeline(double Position, double At, double Length, bool? Playing, double Rate = 1)
-{
-    internal double PositionAt(double now) => Math.Clamp(Playing == true ? Position + (now - At) * Rate : Position, 0, Length);
-}
+internal sealed record VlcTimeline(double Position, double At, double Length, bool? Playing, double Rate = 1);
 
 /// <summary>
 /// Works out the exact place in the song from what VLC shows. The slider has fine steps but no length, and the labels are

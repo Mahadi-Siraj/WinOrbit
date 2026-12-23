@@ -38,6 +38,15 @@
     <None Include="Design\Shaders\LiquidGlass.fx" />
     <Resource Include="Design\Shaders\LiquidLens.ps" />
     <None Include="Design\Shaders\LiquidLens.fx" />
+    <Resource Include="Design\Shaders\GlowRipple.ps" />
+    <Resource Include="Design\Shaders\GlowCharge.ps" />
+    <Resource Include="Design\Shaders\GlowTide.ps" />
+    <Resource Include="Design\Shaders\GlowStars.ps" />
+    <Resource Include="Design\Shaders\GlowStrings.ps" />
+    <Resource Include="Design\Shaders\GlowEclipse.ps" />
+    <None Include="Design\Shaders\GlowRipple.fx" />
+    <None Include="Design\Shaders\GlowCharge.fx" />
+    <None Include="Design\Shaders\GlowScenes.fx" />
     <InternalsVisibleTo Include="WinOrbit.Tests" />
     <!-- Wallpaper and glass pictures are large arrays, which .NET keeps on a heap it never compacts by default: the gaps
          they leave stay committed. Conserve-memory compacts that heap once it gets fragmented (measured: about 28 MB

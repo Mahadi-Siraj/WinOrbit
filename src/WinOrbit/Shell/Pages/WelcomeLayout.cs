@@ -5,7 +5,7 @@ namespace WinOrbit.Shell.Pages;
 // Pure layout and navigation decisions, independent of the WPF window.
 internal static class WelcomeLayout
 {
-    internal const int Steps = 3;
+    internal const int Steps = 4;
     internal static int Move(int step, bool forward) => Math.Clamp(step + (forward ? 1 : -1), 0, Steps - 1);
     internal static bool Stacked(double width) => width < 640;
 

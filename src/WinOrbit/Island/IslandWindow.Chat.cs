@@ -46,7 +46,7 @@ public partial class IslandWindow
         // Header: what you're talking to, and New chat.
         var head = new Grid { Margin = new Thickness(2, 0, 0, 8) };
         var title = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        title.Children.Add(Ui.Icon(GlyphAi, 13, "T.Accent").With(t => { t.Margin = new Thickness(0, 0, 8, 0); t.VerticalAlignment = VerticalAlignment.Center; }));
+        title.Children.Add(Ui.Icon(GlyphAi, 13, "T.Own.ai").With(t => { t.Margin = new Thickness(0, 0, 8, 0); t.VerticalAlignment = VerticalAlignment.Center; }));
         _chatHead = Ui.Text("", "Text.Caption", 12).With(t => { t.VerticalAlignment = VerticalAlignment.Center; t.TextTrimming = TextTrimming.CharacterEllipsis; t.MaxWidth = 300; });
         title.Children.Add(_chatHead);
         head.Children.Add(title);
@@ -159,7 +159,7 @@ public partial class IslandWindow
         var panel = new StackPanel { Margin = new Thickness(6, 18, 6, 0), HorizontalAlignment = HorizontalAlignment.Center };
         var glow = new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(22), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 10) };
         glow.SetResourceReference(Border.BackgroundProperty, "T.AccentSoft");
-        glow.Child = Ui.Icon(GlyphAi, 20, "T.Accent").With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.VerticalAlignment = VerticalAlignment.Center; });
+        glow.Child = Ui.Icon(GlyphAi, 20, "T.Own.ai").With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.VerticalAlignment = VerticalAlignment.Center; });
         panel.Children.Add(glow);
         if (AiChat.NotReady() is { } why)
         {

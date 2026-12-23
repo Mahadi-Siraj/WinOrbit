@@ -22,9 +22,9 @@ namespace WinOrbit.Services;
 /// picture — 240 × 135 for a 1080p screen — comes back to the CPU, where it gets the theme's blur and saturation. Each
 /// glass window keeps its own copy of it, and a new picture is written only into the part that window's glass reads,
 /// and only if that part changed: every write makes WPF redraw the whole window, which costs far more than the
-/// capture. At most 20 updates a second (10 on battery); nothing at all while the screen is still. Nearly clear
-/// looks (little blur, such as Liquid Clear) take a quarter-size picture instead (480 × 270) up to 30 times a second (20 on battery),
-/// so what moves behind the glass stays sharp and smooth. Nothing is saved or sent anywhere.
+/// capture. At most 20 updates a second (10 when saving power); nothing at all while the screen is still. Nearly clear
+/// looks (little blur, such as Liquid Clear) take a quarter-size picture instead (480 × 270) up to 30 times a second (20 when saving power),
+/// so what moves behind the glass stays sharp. A strong PC gets every picture its screen shows, up to 60 a second, with any look. Nothing is saved or sent anywhere.
 ///
 /// WinOrbit's own glass windows are kept out of captures (<c>WDA_EXCLUDEFROMCAPTURE</c>), or the glass would see
 /// itself. That also leaves them out of screenshots, recordings and screen sharing while this is on — the setting says
@@ -48,7 +48,12 @@ public sealed class LiveGlass
     internal static int GapFor(double themeBlur, bool battery = false) => themeBlur < WallpaperEngine.SharpBelowBlur
         ? battery ? SharpBatteryGapMs : SharpGapMs
         : battery ? BatteryGapMs : MinGapMs;
-    private static int Gap => GapFor(Hub.Wallpaper.Blur, Hub.Power.OnAc == false);
+    /// <summary>
+    /// On a strong PC that isn't saving power: a little under a sixtieth of a second, so that no picture of a 60 Hz screen
+    /// is let go for having come a moment early.
+    /// </summary>
+    internal const int SmoothGapMs = 14;
+    private static int Gap => PcFit.Saving ? GapFor(Hub.Wallpaper.Blur, true) : PcFit.Level == Effort.Full ? SmoothGapMs : GapFor(Hub.Wallpaper.Blur);
 
     private readonly Dispatcher _ui;
     private readonly Dictionary<string, Feed> _feeds = new(StringComparer.OrdinalIgnoreCase);
@@ -131,7 +136,8 @@ public sealed class LiveGlass
         }
     }
 
-    public bool Running => _on;
+    /// <summary>Whether it is taking pictures of this screen now: it is on, and glass that shows them is there.</summary>
+    internal bool Capturing(string device) => _on && _feeds.ContainsKey(device);
     /// <summary>Why it is off although the setting is on (shown in Settings), or null.</summary>
     public string? Problem { get; private set; }
 
@@ -368,36 +374,23 @@ public sealed class LiveGlass
     internal const int CalmGapMs = 300;
     /// <summary>A picture is shown when some 8 × 8 patch of it changed by at least this much on average (0–255 per colour).</summary>
     internal const double ChangeThreshold = 3;
+    /// <summary>The same when the glass follows the screen at its own rate: looks come so close together that each differs only a little.</summary>
+    internal const double SmoothThreshold = 0.75;
+    /// <summary>How long the screen has to stay as good as still before the looks come further apart.</summary>
+    internal const int StillAfterMs = 1500;
+
+    /// <summary>
+    /// Whether to look less often: only once nothing worth showing has come for a while. One look that differs little says
+    /// nothing, since a wallpaper that drifts slowly gives many of those in a row, and the glass would follow it in steps.
+    /// </summary>
+    internal static bool IsCalm(long lastShown, long now) => now - lastShown >= StillAfterMs;
 
     /// <summary>How long until the next frame may be taken.</summary>
     internal static long Due(long lastTaken, long now, bool calm, int gap = MinGapMs) => Math.Max(0, (calm ? CalmGapMs : gap) - (now - lastTaken));
 
     /// <summary>
-    /// How much two pictures differ where they differ most: the largest average colour change over any 8 × 8 patch.
+    /// Whether some 8 × 8 patch changed by at least <paramref name="threshold"/> on average; it stops looking at the first such patch.
     /// A whole-picture average would hide a window moving behind a small island.
-    /// </summary>
-    internal static double Change(byte[] a, byte[] b, int w, int h, int block = 8)
-    {
-        if (a.Length != b.Length || a.Length < w * h * 4) return 255;
-        double worst = 0;
-        for (var by = 0; by < h; by += block)
-            for (var bx = 0; bx < w; bx += block)
-            {
-                long sum = 0; var n = 0;
-                for (var y = by; y < Math.Min(by + block, h); y++)
-                    for (int x = bx, i = (y * w + bx) * 4; x < Math.Min(bx + block, w); x++, i += 4)
-                    {
-                        sum += Math.Abs(a[i] - b[i]) + Math.Abs(a[i + 1] - b[i + 1]) + Math.Abs(a[i + 2] - b[i + 2]);
-                        n += 3;
-                    }
-                if (n > 0) worst = Math.Max(worst, (double)sum / n);
-            }
-        return worst;
-    }
-
-    /// <summary>
-    /// Whether some 8 × 8 patch changed by at least <paramref name="threshold"/> on average: the same answer as
-    /// <c>Change(a, b, w, h) >= threshold</c>, but it stops looking at the first such patch.
     /// </summary>
     internal static bool Changed(byte[] a, byte[] b, int w, int h, double threshold, int block = 8)
     {
@@ -554,7 +547,7 @@ public sealed class LiveGlass
         private const int Buffers = 1;   // one waiting frame at most: Windows holds the next until it is taken
         private bool _scheduled, _reading, _closed, _calm, _first = true;
         private byte[] _shown = Array.Empty<byte>();
-        private long _lastTaken;
+        private long _lastTaken, _lastShown;
         private readonly byte[][] _buffers = new byte[2][];
         private readonly byte[][] _scratch = new byte[2][];   // the blur's working space, one per buffer, kept between pictures
         private readonly bool[] _busy = new bool[2];
@@ -619,7 +612,7 @@ public sealed class LiveGlass
             if (px.Length != _raw.Length) { _rawValid = false; return false; }
             if (_rawValid && _deciding == 0 && saturation == _rawSaturation && radius == _rawRadius && px.AsSpan().SequenceEqual(_raw))
             {
-                _calm = true;
+                _calm = IsCalm(_lastShown, PreciseDelay.Now);
                 return true;
             }
             Buffer.BlockCopy(px, 0, _raw, 0, px.Length);
@@ -738,9 +731,11 @@ public sealed class LiveGlass
                 lock (_gpu.Gate)
                 {
                     _deciding--; deciding = false;
-                    var show = _first || Changed(px, _shown, w, h, ChangeThreshold);
-                    _calm = !show;
+                    var show = _first || Changed(px, _shown, w, h, Gap == SmoothGapMs ? SmoothThreshold : ChangeThreshold);
+                    var now = PreciseDelay.Now;
+                    _calm = !show && IsCalm(_lastShown, now);
                     if (!show) return;   // finally hands the buffer back
+                    _lastShown = now;
                     Buffer.BlockCopy(px, 0, _shown, 0, px.Length);
                     _first = false;
                 }

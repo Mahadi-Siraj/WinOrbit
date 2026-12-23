@@ -65,6 +65,64 @@ public class FeedbackRulesTests
     }
 
     [Fact]
+    public void A_glow_is_only_cut_short_by_something_more_important()
+    {
+        var gate = new GlowLimiter();
+        Assert.True(gate.Accept(GlowCue.Connected, 0, 2800));
+        Assert.False(gate.Accept(GlowCue.Connected, 2790));
+        Assert.True(gate.Accept(GlowCue.Low, 2795));
+        Assert.True(gate.Accept(GlowCue.Connected, 2795 + GlowLimiter.Pause));
+    }
+
+    [Fact]
+    public void Plugging_back_in_after_a_stopped_animation_shows_it_again()
+    {
+        var gate = new GlowLimiter();
+        Assert.True(gate.Accept(GlowCue.Charging, 0, 3700));
+        Assert.False(gate.Accept(GlowCue.Charging, 900));
+        gate.Ended();
+        Assert.True(gate.Accept(GlowCue.Charging, 900));
+    }
+
+    [Fact]
+    public void Plugging_back_in_replaces_the_unplugged_light_but_a_loose_plug_does_not_flicker()
+    {
+        var gate = new GlowLimiter();
+        Assert.True(gate.Accept(GlowCue.Disconnected, 1000));
+        Assert.False(gate.Accept(GlowCue.Charging, 1000 + GlowLimiter.Settle - 1));
+        Assert.False(gate.Accept(GlowCue.Connected, 1000 + GlowLimiter.Settle));   // only the charger undoes it
+        Assert.True(gate.Accept(GlowCue.Charging, 1000 + GlowLimiter.Settle, 3700));
+        Assert.False(gate.Accept(GlowCue.Charging, 3000));
+    }
+
+    [Theory]
+    [InlineData("Charging", 37, false, 37)]
+    [InlineData("Charging", null, false, null)]   // no battery: nothing to show
+    [InlineData("Charging", null, true, 64)]
+    [InlineData("Full", 99, false, 100)]
+    [InlineData("Low", 9, false, null)]
+    [InlineData("Music", 50, true, null)]
+    public void Only_charging_shows_a_level(string cue, int? battery, bool preview, int? level) =>
+        Assert.Equal(level, FeedbackRules.Level(Enum.Parse<GlowCue>(cue), battery, preview));
+
+    [Fact]
+    public void The_island_outlasts_the_screen()
+    {
+        Assert.Equal(3.2, FeedbackRules.ChargeAlert(null));
+        Assert.True(FeedbackRules.ChargeAlert(ChargeWave.Seconds) >= ChargeWave.Seconds + 1);
+    }
+
+    [Fact]
+    public void A_run_of_events_shows_one_ripple()
+    {
+        var gate = new GlowLimiter();
+        Assert.True(gate.Ripple(100));
+        Assert.False(gate.Ripple(3000));
+        Assert.False(gate.Ripple(100 + GlowLimiter.RipplePause - 1));
+        Assert.True(gate.Ripple(100 + GlowLimiter.RipplePause));
+    }
+
+    [Fact]
     public void Daily_check_only_counts_active_task_widgets_without_inventing_deadlines()
     {
         var now = new DateTime(2026, 3, 31, 18, 0, 12);

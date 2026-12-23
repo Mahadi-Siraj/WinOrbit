@@ -192,6 +192,9 @@ public sealed class ProfileService
         next.WatchDownloads = current.WatchDownloads;
         next.ScreenshotCards = current.ScreenshotCards;
         next.CodingAgents = current.CodingAgents;
+        next.UsbAlerts = current.UsbAlerts;
+        next.LanguageAlerts = current.LanguageAlerts;
+        next.Looks = [.. current.Looks];   // looks belong to the person, not to one desktop
         return next;
     }
 
@@ -254,7 +257,7 @@ public sealed class ProfileService
         {
             Id = "study", Name = "Study", BuiltIn = true, Glyph = Glyph.Education, ThemeId = "study",
             Description = "Clean desktop, a calm clock, focus timer and calendar. Notifications-free island.",
-            Island = new IslandSettings { ShowMedia = false, PeekOnMediaChange = false, Modules = new() { "focus", "calendar", "notes", "media" } },
+            Island = new IslandSettings { ShowMedia = false, PeekOnMediaChange = false, ModulesVersion = IslandSettings.LatestTabs, Modules = new() { "focus", "calendar", "notes", "media" } },
             Widgets = new() { W("clock", 260, 128, "stacked"), W("focus", 256, 264), W("calendar", 272, 268) },
             Layout = new LayoutSettings { Margin = 36, Spacing = 18 }
         },
@@ -262,7 +265,7 @@ public sealed class ProfileService
         {
             Id = "gaming", Name = "Gaming", BuiltIn = true, Glyph = Glyph.Game, ThemeId = "gaming",
             Description = "Island tucked away and hidden in fullscreen, a compact monitor, minimal motion.",
-            Island = new IslandSettings { AutoHide = true, HideInFullscreen = true, ShowDate = false, ShowSystem = true, PeekOnMediaChange = false, Modules = new() { "system", "media", "controls" } },
+            Island = new IslandSettings { AutoHide = true, HideInFullscreen = true, ShowDate = false, ShowSystem = true, PeekOnMediaChange = false, ModulesVersion = IslandSettings.LatestTabs, Modules = new() { "system", "media", "controls" } },
             Widgets = new() { W("system", 272, 250, "rings") },
             Layout = new LayoutSettings(), ReducedMotion = true
         },
@@ -270,7 +273,7 @@ public sealed class ProfileService
         {
             Id = "productivity", Name = "Productivity", BuiltIn = true, Glyph = Glyph.Work, ThemeId = "productivity",
             Description = "Calendar, tasks, notes, media controls and a system monitor.",
-            Island = new IslandSettings { Modules = new() { "media", "calendar", "focus", "notes", "system", "controls" } },
+            Island = new IslandSettings { ModulesVersion = IslandSettings.LatestTabs, Modules = new() { "media", "calendar", "focus", "notes", "system", "controls" } },
             Widgets = new() { W("calendar", 272, 268), W("tasks", 272, 250), W("media", 336, 128), W("system", 272, 250) },
             Layout = new LayoutSettings { Margin = 24, Spacing = 14 }
         },
@@ -278,7 +281,7 @@ public sealed class ProfileService
         {
             Id = "lofi", Name = "Lo-fi", BuiltIn = true, Glyph = Glyph.Music, ThemeId = "neon",
             Description = "Music up front: a big clock, a visualiser and now playing in Neon glass. New songs pop up on the island.",
-            Island = new IslandSettings { ShowMedia = true, PeekOnMediaChange = true, Modules = new() { "media", "calendar", "controls" } },
+            Island = new IslandSettings { ShowMedia = true, PeekOnMediaChange = true, ModulesVersion = IslandSettings.LatestTabs, Modules = new() { "media", "calendar", "controls" } },
             Widgets = new() { W("clock", 336, 160, "heavy", ("place", "center")), W("visualiser", 512, 96, "", ("place", "center")), W("media", 336, 128, "", ("place", "center")) },
             Layout = new LayoutSettings { Margin = 32, Spacing = 16 }
         },
@@ -286,7 +289,7 @@ public sealed class ProfileService
         {
             Id = "minimal", Name = "Minimal", BuiltIn = true, Glyph = Glyph.Personalize, ThemeId = "pure-liquid-glass",
             Description = "Just your wallpaper, one elegant clock and a quiet island.",
-            Island = new IslandSettings { ShowDate = false, ShowMedia = true, Modules = new() { "media", "calendar", "controls" } },
+            Island = new IslandSettings { ShowDate = false, ShowMedia = true, ModulesVersion = IslandSettings.LatestTabs, Modules = new() { "media", "calendar", "controls" } },
             Widgets = new() { W("clock", 360, 150, "", ("place", "center")) },
             Layout = new LayoutSettings()
         },
@@ -294,7 +297,7 @@ public sealed class ProfileService
         {
             Id = "night", Name = "Night", BuiltIn = true, Glyph = Glyph.Moon, ThemeId = "midnight",
             Description = "Dark Midnight glass, reduced motion, dimmer display where supported.",
-            Island = new IslandSettings { Opacity = 0.9, PeekOnMediaChange = false },
+            Island = new IslandSettings { Opacity = 0.9, PeekOnMediaChange = false, ModulesVersion = IslandSettings.LatestTabs, Modules = new() { "media", "calendar", "controls" } },
             Widgets = new() { W("clock", 260, 128, "date") },
             Layout = new LayoutSettings(), ReducedMotion = true, Brightness = 35
         },

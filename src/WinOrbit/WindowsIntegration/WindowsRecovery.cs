@@ -64,7 +64,7 @@ internal sealed class WindowsRecovery(string path)
 
     // Snapshot the entire batch before the first system call. Never replace a saved original on a later edit.
     internal void Apply(IReadOnlyList<(Tweak Setting, int Value)> changes,
-        Func<string>? readAccent = null, Action? writeAccent = null)
+        Func<string>? readAccent = null, Action? writeAccent = null, Func<string?>? readAutomatic = null)
     {
         using var lease = Acquire();
         var backup = Read();
@@ -78,7 +78,11 @@ internal sealed class WindowsRecovery(string path)
                 throw new InvalidDataException("The original Windows value is outside the supported range.");
             backup.Values.Add(setting.Id, original);
         }
-        if (readAccent is not null) backup.AccentColor ??= readAccent();
+        if (readAccent is not null && backup.AccentColor is null)
+        {
+            backup.AccentColor = readAccent();
+            backup.AccentAutomatic = readAutomatic?.Invoke();
+        }
         if (backup.Count != before) Save(backup);
         foreach (var (setting, value) in changes) setting.Write(value);
         writeAccent?.Invoke();
@@ -103,7 +107,7 @@ internal sealed class WindowsRecovery(string path)
             throw new IOException("Couldn’t save the Windows recovery file. Check free space and write access to the backups folder.");
     }
 
-    internal Result Restore(IReadOnlyList<Tweak> settings, Action<string> accent, Func<string, bool> wallpaper, Func<string, bool>? gone = null)
+    internal Result Restore(IReadOnlyList<Tweak> settings, Action<string> accent, Func<string, bool> wallpaper, Func<string, bool>? gone = null, Action<string>? automatic = null)
     {
         var lost = 0;
         using var lease = Acquire();
@@ -119,7 +123,12 @@ internal sealed class WindowsRecovery(string path)
         }
         if (pending.AccentColor is { } colour)
         {
-            try { accent(colour); pending.AccentColor = null; }
+            try
+            {
+                accent(colour);
+                if (pending.AccentAutomatic is { } auto) automatic?.Invoke(auto);   // after the colour, which switches it off
+                pending.AccentColor = pending.AccentAutomatic = null;
+            }
             catch (Exception ex) { Log.WarnOnce("Restoring accent", ex); }
         }
         if (pending.Wallpaper is { } image)

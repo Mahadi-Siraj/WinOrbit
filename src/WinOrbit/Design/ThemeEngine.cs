@@ -27,6 +27,14 @@ public sealed class ThemeEngine
     /// <summary>Resources were rebuilt.</summary>
     public event Action? Applied;
 
+    /// <summary>
+    /// The settings window's accent, merged into its resources: only filled while the chosen accent has no colour
+    /// (see <see cref="SettingsColours"/>). Previews of widgets and the island in there merge <see cref="ChosenAccent"/>
+    /// instead, so they show the colours the real ones have.
+    /// </summary>
+    internal ResourceDictionary SettingsAccent { get; } = new();
+    internal ResourceDictionary ChosenAccent { get; } = new();
+
     private readonly ResourceDictionary _resources;
     private readonly Store _store;
     private readonly WallpaperEngine _wallpaper;
@@ -56,6 +64,8 @@ public sealed class ThemeEngine
 
     /// <summary>The look liquid glass switches to when it's turned on with a look that has no liquid lens.</summary>
     public const string LiquidFallback = "liquid-frosted";
+    /// <summary>What a new install wears: solid black, which suits any wallpaper and costs the least to draw.</summary>
+    public const string FirstLook = "amoled-black";
 
     /// <summary>
     /// Liquid glass on or off, for every look. Turning it on with a look that has no lens of its own switches to
@@ -134,20 +144,33 @@ public sealed class ThemeEngine
     /// <summary>Danger, good and warning colours, nudged towards white (dark) or black (light) until they reach the target on the look's backgrounds.</summary>
     internal static (Color Danger, Color Good, Color Warn) StatusColours(bool dark, Color tint)
     {
+        Color R(byte r, byte g, byte b) => Readable(Color.FromRgb(r, g, b), dark, tint);
+        return dark
+            ? (R(0xFF, 0x7B, 0x72), R(0x6F, 0xDB, 0x9A), R(0xFF, 0xC8, 0x6B))
+            : (R(0xC4, 0x2B, 0x1C), R(0x10, 0x7C, 0x41), R(0x9A, 0x5B, 0x00));
+    }
+
+    /// <summary>The colour itself, or nudged towards white (dark) or black (light) until it reads on the look's backgrounds.</summary>
+    internal static Color Readable(Color c, bool dark, Color tint)
+    {
         var backgrounds = TextBackgrounds(tint, dark);
         var ink = dark ? Colors.White : Colors.Black;
-        Color Readable(Color c)
+        for (var t = 0.0; t < 1; t += 0.05)
         {
-            for (var t = 0.0; t < 1; t += 0.05)
-            {
-                var candidate = ColorMath.Lerp(c, ink, t);
-                if (backgrounds.All(bg => ColorMath.Contrast(candidate, bg) >= TextContrastTarget)) return candidate;
-            }
-            return ink;
+            var candidate = ColorMath.Lerp(c, ink, t);
+            if (backgrounds.All(bg => ColorMath.Contrast(candidate, bg) >= TextContrastTarget)) return candidate;
         }
-        return dark
-            ? (Readable(Color.FromRgb(0xFF, 0x7B, 0x72)), Readable(Color.FromRgb(0x6F, 0xDB, 0x9A)), Readable(Color.FromRgb(0xFF, 0xC8, 0x6B)))
-            : (Readable(Color.FromRgb(0xC4, 0x2B, 0x1C)), Readable(Color.FromRgb(0x10, 0x7C, 0x41)), Readable(Color.FromRgb(0x9A, 0x5B, 0x00)));
+        return ink;
+    }
+
+    private static void SetAccent(ResourceDictionary r, Color accent, bool dark)
+    {
+        void B(string key, Color c) { var b = new SolidColorBrush(c); b.Freeze(); r[key] = b; }
+        var on = SurfaceTokens.OnAccent(accent);
+        B("T.Accent", accent);
+        B("T.AccentSoft", accent.Alpha(dark ? 0.20 : 0.16));
+        B("T.AccentHover", ColorMath.Lerp(accent, on == Colors.White ? Colors.Black : Colors.White, 0.09));
+        B("T.OnAccent", on);
     }
 
     internal static Color TextColour(string hex, bool dark, Color tint, out bool own)
@@ -204,7 +227,6 @@ public sealed class ThemeEngine
             ? palette.Accent
             : ColorMath.Parse(dark ? t.AccentDark : t.AccentLight, palette.Accent);
         Accent = ColorMath.ForMode(accentBase, dark);
-        var onAccent = SurfaceTokens.OnAccent(Accent);
 
         var ink = dark ? Colors.White : Colors.Black;
 
@@ -222,10 +244,21 @@ public sealed class ThemeEngine
         var (secondaryAlpha, faintAlpha) = TextAlphas(text, tint, dark);
         B("T.Text2", text.Alpha(secondaryAlpha));
         B("T.Text3", text.Alpha(faintAlpha));
-        B("T.Accent", Accent);
-        B("T.AccentSoft", Accent.Alpha(dark ? 0.20 : 0.16));
-        B("T.AccentHover", ColorMath.Lerp(Accent, onAccent == Colors.White ? Colors.Black : Colors.White, 0.09));
-        B("T.OnAccent", onAccent);
+        SetAccent(r, Accent, dark);
+        SettingsAccent.Clear();
+        ChosenAccent.Clear();
+        if (SettingsColours.Accent(Accent, dark, tint) is { } own)
+        {
+            foreach (var (set, colour) in new[] { (SettingsAccent, own), (ChosenAccent, Accent) })
+            {
+                SetAccent(set, colour, dark);
+                SurfaceTokens.ApplySelection(set, dark, colour);
+            }
+        }
+        foreach (var (key, colour) in SettingsColours.Icons) B(key, Readable(colour, dark, tint));
+        var chosen = _store.Settings.General.SubjectColours;
+        foreach (var s in SubjectColours.All)
+            B(s.Key, Readable(SubjectColours.Pick(chosen.GetValueOrDefault(s.Id), s.Colour, Accent, _store.Settings.Island.ColourfulControls), dark, tint));
         B("T.Card", Colors.White.Alpha(CardOpacity(dark)));
         B("T.CardHover", dark ? Colors.White.Alpha(0.095) : Colors.White.Alpha(0.82));
         B("T.CardPressed", dark ? Colors.White.Alpha(0.04) : Colors.White.Alpha(0.5));
@@ -303,7 +336,6 @@ public sealed class ThemeEngine
         r["R.Card"] = new CornerRadius(radius);
         r["R.Control"] = new CornerRadius(Math.Clamp(radius * 0.48, 2, 14));
         r["R.Small"] = new CornerRadius(Math.Clamp(radius * 0.3, 2, 8));
-        r["R.CardValue"] = radius;
 
         FontFamily family;
         try { family = new FontFamily(string.IsNullOrWhiteSpace(t.FontFamily) ? "Segoe UI Variable Display" : t.FontFamily + ", Segoe UI Variable Display, Segoe UI"); }
@@ -715,8 +747,9 @@ public static class Presets
             t.Gradient.Stops = new() { new("#FFB7D5", 0), new("#C86B98", 0.5), new("#3A1F35", 1) };
             t.CornerRadius = 24; t.Animation = 0.9;
         }),
-        T("amoled-black", "AMOLED Black", "True black, zero translucency. The lowest-cost, highest-contrast option.", ThemeMode.Dark, t =>
+        T("amoled-black", "AMOLED Black", "True black, or plain white in light mode. Nothing see-through, so it costs the least to draw.", ThemeMode.Dark, t =>
         {
+            t.Light = new GlassParams { Tint = "#FFFFFF", TintOpacity = 1.0, Blur = 0, BackdropSaturation = 1, BorderIntensity = 0.5, HighlightIntensity = 0.2, Glow = 0.06, ShadowIntensity = 0.2, Refraction = 0 };
             t.Dark = new GlassParams { Tint = "#000000", TintOpacity = 1.0, Blur = 0, BackdropSaturation = 1, BorderIntensity = 0.28, HighlightIntensity = 0.08, Glow = 0.12, ShadowIntensity = 0.2, Refraction = 0 };
             t.Gradient.Opacity = 0.12; t.CornerRadius = 18; t.Animation = 0.7;
         }),

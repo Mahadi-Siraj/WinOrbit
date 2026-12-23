@@ -182,14 +182,12 @@ public class LyricTimingTests
     // ---------------------------------------------------------------- finding the moment, maps, nudges
 
     [Fact]
-    public void The_line_and_word_at_a_moment()
+    public void The_line_at_a_moment()
     {
         var lines = Build("[00:10.00]one two\n[00:14.00]three four");
         Assert.Equal(-1, LyricTiming.LineAt(lines, 9.9));
         Assert.Equal(0, LyricTiming.LineAt(lines, 10));
         Assert.Equal(1, LyricTiming.LineAt(lines, 500));
-        Assert.Equal(-1, LyricTiming.WordAt(lines[1], 13));
-        Assert.Equal(1, LyricTiming.WordAt(lines[1], 100));
     }
 
     [Fact]

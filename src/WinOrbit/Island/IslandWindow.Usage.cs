@@ -96,7 +96,7 @@ public partial class IslandWindow
     private static FrameworkElement UsageEmpty(string title, string body)
     {
         var s = new StackPanel { Margin = new Thickness(6, 10, 6, 0) };
-        s.Children.Add(Ui.Icon(GlyphUsage, 22, "T.Accent").With(t => t.HorizontalAlignment = HorizontalAlignment.Left));
+        s.Children.Add(Ui.Icon(GlyphUsage, 22, "T.Own.ai").With(t => t.HorizontalAlignment = HorizontalAlignment.Left));
         s.Children.Add(Ui.Text(title, "Text.Sub", 14).With(t => t.Margin = new Thickness(0, 10, 0, 0)));
         s.Children.Add(Ui.Text(body, "Text.Caption", 11.5).With(t => { t.TextWrapping = TextWrapping.Wrap; t.Margin = new Thickness(0, 6, 0, 12); }));
         s.Children.Add(Kit.Btn("Turn off", () => { S.AiUsage = false; Hub.Store.Save(); Hub.Island.Apply(); }).With(b => b.HorizontalAlignment = HorizontalAlignment.Left));
@@ -146,7 +146,7 @@ public partial class IslandWindow
             resets.SetResourceReference(TextBlock.ForegroundProperty, "T.Text");
             resets.Inlines.Add(new System.Windows.Documents.Run("Resets in "));
             var left = new System.Windows.Documents.Run(AiUsage.Left(block.End - now)) { FontWeight = FontWeights.SemiBold };
-            left.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "T.Accent");
+            left.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "T.Own.ai");
             resets.Inlines.Add(left);
             info.Children.Add(resets);
             var from = block.Start.ToLocalTime();
@@ -195,7 +195,7 @@ public partial class IslandWindow
             col.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             col.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var bar = new Rectangle { RadiusX = 5, RadiusY = 5, VerticalAlignment = VerticalAlignment.Bottom, RenderTransformOrigin = new Point(0.5, 1) };
-            bar.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "T.Accent");
+            bar.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "T.Own.ai");
             if (!isToday) bar.Opacity = 0.38;
             var track = new Border { CornerRadius = new CornerRadius(5), Opacity = 0.55 };
             track.SetResourceReference(Border.BackgroundProperty, "T.Input");

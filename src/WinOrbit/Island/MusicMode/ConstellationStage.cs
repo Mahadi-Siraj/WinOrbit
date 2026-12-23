@@ -15,24 +15,21 @@ internal sealed class ConstellationStage : LyricStage
 
     private IReadOnlyList<SungLine> _maps = [];
     private readonly Dictionary<int, Map> _shown = new();
+    private readonly List<int> _old = new();
     private Rect _card;
 
-    /// <param name="card">The song card, which words keep clear of.</param>
-    internal void Show(IReadOnlyList<SungLine> lines, Rect card)
-    {
-        _maps = LyricTiming.Maps(lines);
-        _card = card;
-        Relayout();
-    }
+    protected override void Load() => _maps = LyricTiming.Maps(Lines);
 
-    internal Rect Card { set { if (_card == value) return; _card = value; Relayout(); } }
+    internal override Rect Card { get => _card; set { if (_card == value) return; _card = value; Relayout(); } }
 
     internal override void Relayout() { _shown.Clear(); Visuals.Clear(); }
 
     protected override void Draw(double at)
     {
         var now = LyricTiming.LineAt(_maps, at);
-        foreach (var old in _shown.Keys.Where(k => k != now && k != now - 1).ToList()) { Visuals.Remove(_shown[old].Root); _shown.Remove(old); }
+        _old.Clear();
+        foreach (var k in _shown.Keys) if (k != now && k != now - 1) _old.Add(k);
+        foreach (var old in _old) if (_shown.Remove(old, out var map)) Visuals.Remove(map.Root);
         if (now > 0) Draw(now - 1, at);
         if (now >= 0) Draw(now, at);
         if (now + 1 < _maps.Count) Phase(at, _maps[now + 1].At, 0);
@@ -66,7 +63,7 @@ internal sealed class ConstellationStage : LyricStage
             var arrived = Phase(at, word.At, Pop);
             var ghost = Phase(at, settled, Settle);
             var gone = ghost * ghost * (3 - 2 * ghost);
-            here.Set(at >= word.At, ink * Phase(at, word.At, 0.09), Back(arrived), Out(Phase(at, word.At, Tie)), gone, Unit);
+            here.Set(at >= word.At, ink * Phase(at, word.At, 0.09), Back(arrived), Out(Phase(at, word.At, Tie)), gone);
         }
     }
 
@@ -159,7 +156,7 @@ internal sealed class ConstellationStage : LyricStage
         /// <param name="pop">The pop of the word, a little over 1 on the way.</param>
         /// <param name="tie">How much of the line to it is drawn.</param>
         /// <param name="gone">0 while it is sung, 1 once it is a label.</param>
-        internal void Set(bool on, double ink, double pop, double tie, double gone, double unit)
+        internal void Set(bool on, double ink, double pop, double tie, double gone)
         {
             if (!on && !_on) return;
             _on = on;

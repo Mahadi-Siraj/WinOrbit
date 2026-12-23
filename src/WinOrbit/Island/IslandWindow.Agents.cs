@@ -41,13 +41,42 @@ public partial class IslandWindow
         if (_expanded) { if (_tab == "agents") RenderAgents(); return; }
         var line = s.Text.Length > 0 ? s.Text : "Waiting for your answer";
         ShowCard(GlyphBell, $"{s.AgentName} needs you", s.Folder.Length > 0 ? $"{line} · {s.Folder}" : line, AgentWaiting, 6,
-            onClick: () => { Expand(false); ShowTab("agents"); });
+            onClick: () => { Expand(false); ShowTab("agents"); }, actions: BackTo(s));
+    }
+
+    /// <summary>The card's button to the agent's window; none when that window is unknown, closed or already in front.</summary>
+    private static (string, string, Action)[]? BackTo(AgentSession s) =>
+        AgentWindow.Exists(s.Window) && !AgentWindow.InFront(s.Window) ? [(Glyph.Launch, AgentWindow.Label(s.Window), () => AgentWindow.Show(s.Window))] : null;
+
+    private const double WaitGlow = 0.85;
+    private bool _breathing;
+
+    /// <summary>While a session waits the rim's light breathes, for the first twenty seconds; after that it stays lit without costing anything.</summary>
+    private void BreatheRim(bool waiting)
+    {
+        if (waiting == _breathing) return;
+        _breathing = waiting;
+        PillGlow.BeginAnimation(OpacityProperty, null);
+        if (!waiting || Motion.Intensity <= 0.01) return;
+        var breath = new System.Windows.Media.Animation.DoubleAnimation(WaitGlow, 0.25, TimeSpan.FromSeconds(1.25))
+        {
+            AutoReverse = true, RepeatBehavior = new System.Windows.Media.Animation.RepeatBehavior(8), FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop,
+            EasingFunction = new System.Windows.Media.Animation.SineEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseInOut },
+        };
+        System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(breath, 30);
+        PillGlow.BeginAnimation(OpacityProperty, breath);
     }
 
     public void AgentFinished(AgentSession s)
     {
-        if (!S.CodingAgents || _expanded) return;
-        Peek(GlyphDone, s.Folder.Length > 0 ? $"{s.AgentName} finished · {s.Folder}" : $"{s.AgentName} finished", 3, AgentOk);
+        if (!S.CodingAgents || _expanded && _tab == "agents") return;
+        if (!AgentWindow.InFront(s.Window))   // in front of you, its own window has just told you
+        {
+            var sub = $"{s.Heading} · {AgentBoard.Took(DateTime.Now - s.Started)}";
+            ShowOrOwe(() => ShowCard(GlyphAgents, $"{s.AgentName} finished", sub, AgentOk, 5, finishFrom: AgentBusy,
+                onClick: () => { if (AgentWindow.Exists(s.Window)) { EndCard(); AgentWindow.Show(s.Window); } else { Expand(false); ShowTab("agents"); } }));
+        }
+        if (_expanded) return;
         // A green rim for as long as the note shows (unless another session is still waiting: that stays orange).
         _agentDoneFlash = true;
         ApplyRim();
@@ -101,7 +130,8 @@ public partial class IslandWindow
             buttons.Children.Add(Kit.Btn("Turn off", () => { S.CodingAgents = false; Hub.Store.Save(); Hub.Island.Apply(); }).With(b => b.Margin = new Thickness(8, 0, 0, 0)));
             list.Children.Add(buttons);
         }
-        foreach (var s in board.Sessions) list.Children.Add(AgentRow(s));
+        for (var i = 0; i < board.Sessions.Count; i++)
+            list.Children.Add(i == 0 && board.Sessions[i].State != AgentState.Done ? AgentCard(board.Sessions[i]) : AgentRow(board.Sessions[i]));
         root.Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = list }.At(1, 0));
         TabAgents.Children.Add(root);
 
@@ -111,6 +141,77 @@ public partial class IslandWindow
             if (_expanded && _tab == "agents") RenderAgents(); else _agentClock!.Stop();
         }, Dispatcher);
         if (board.Sessions.Count > 0) _agentClock.Start(); else _agentClock.Stop();
+    }
+
+    /// <summary>The session that matters most, in full: its stage, its last steps and the way back to its window.</summary>
+    private FrameworkElement AgentCard(AgentSession s)
+    {
+        var (_, color, label) = AgentLook(s.State);
+        var ink = new SolidColorBrush(color);
+        var card = new Border { Margin = new Thickness(0, 0, 4, 8), Padding = new Thickness(14, 11, 8, 12), CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1) };
+        card.SetResourceReference(Border.BackgroundProperty, "T.Input");
+        card.BorderBrush = s.State == AgentState.NeedsYou ? new SolidColorBrush(Color.FromArgb(0x90, color.R, color.G, color.B)) : Brushes.Transparent;
+        var all = new StackPanel();
+
+        var head = Ui.Grid("*,auto,auto");
+        head.Children.Add(Ui.Text(s.Heading, "Text.Sub", 14).With(t => { t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; t.VerticalAlignment = VerticalAlignment.Center; }));
+        head.Children.Add(Ui.Text((s.Folder.Length > 0 && s.Folder != s.Heading ? $"{s.AgentName} · {s.Folder} · " : s.AgentName + " · ") + AgentBoard.Ago(DateTime.Now - s.Since), "Text.Caption", 11)
+            .With(t => { t.Margin = new Thickness(10, 0, 4, 0); t.VerticalAlignment = VerticalAlignment.Center; t.MaxWidth = 210; t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; }).At(0, 1));
+        head.Children.Add(Ui.IconButton(Glyph.Cancel, "Remove from the list", () => Hub.Island.Agents.Remove(s), 24).At(0, 2));
+        all.Children.Add(head);
+        all.Children.Add(AgentTrack(s, color).With(t => t.Margin = new Thickness(0, 9, 0, 10)));
+
+        // What it wants, or what it is on, in the state's colour; the steps before it fade.
+        var now = s.State == AgentState.NeedsYou ? s.Text.Length > 0 ? s.Text : "Waiting for your answer" : s.Text.Length > 0 ? s.Text : label;
+        var before = s.Steps.AsEnumerable().Reverse().SkipWhile(x => x == now).Take(2).ToList();
+        for (var i = before.Count - 1; i >= 0; i--)
+        {
+            var opacity = i == 0 ? 0.85 : 0.6;
+            all.Children.Add(Ui.Text(before[i], "Text.Caption", 11.5).With(t => { t.Opacity = opacity; t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; t.Margin = new Thickness(0, 0, 6, 2); }));
+        }
+        var last = Ui.Grid("*,auto");
+        last.Children.Add(Ui.Text(now, "Text.Body", 13).With(t => { t.Foreground = ink; t.VerticalAlignment = VerticalAlignment.Center; t.TextTrimming = TextTrimming.CharacterEllipsis; t.MaxHeight = 36; }));
+        if (AgentWindow.Exists(s.Window))
+            last.Children.Add(Kit.Btn(AgentWindow.Label(s.Window), () => { Collapse(); AgentWindow.Show(s.Window); }, Glyph.Launch, s.State == AgentState.NeedsYou)
+                .With(b => { b.Margin = new Thickness(10, 0, 4, 0); b.VerticalAlignment = VerticalAlignment.Center; if (s.State == AgentState.NeedsYou) { b.Background = ink; b.Foreground = Brushes.Black; } }).At(0, 1));
+        all.Children.Add(last);
+        card.Child = all;
+        return card;
+    }
+
+    /// <summary>Read, edit, test, done: a dot for each, joined by a line that fills as it goes. The stage it is at opens into a pill with its name.</summary>
+    private static StackPanel AgentTrack(AgentSession s, Color color)
+    {
+        var track = new StackPanel { Orientation = Orientation.Horizontal, Height = 20 };
+        var ink = new SolidColorBrush(color);
+        var soft = new SolidColorBrush(Color.FromArgb(0x40, color.R, color.G, color.B));
+        var phases = new[] { (AgentPhase.Read, "Read"), (AgentPhase.Edit, "Edit"), (AgentPhase.Test, "Test"), (AgentPhase.Done, "Done") };
+        foreach (var (phase, name) in phases)
+        {
+            var here = s.Phase == phase;
+            var been = here || s.Visited.Contains(phase);
+            if (track.Children.Count > 0)
+            {
+                var line = new Border { Width = 26, Height = 2, CornerRadius = new CornerRadius(1), Margin = new Thickness(5, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center };
+                if (been) line.Background = soft; else line.SetResourceReference(Border.BackgroundProperty, "T.Track");
+                track.Children.Add(line);
+            }
+            var stop = new Border { VerticalAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(10) };
+            if (here)
+            {
+                stop.Height = 20; stop.Padding = new Thickness(9, 0, 9, 0); stop.Background = soft;
+                stop.Child = Ui.Text(name, "Text.Caption", 11.5).With(t => { t.Foreground = ink; t.FontWeight = FontWeights.SemiBold; t.VerticalAlignment = VerticalAlignment.Center; });
+            }
+            else
+            {
+                stop.Width = stop.Height = 8;
+                stop.ToolTip = name;
+                if (been) stop.Background = ink; else stop.SetResourceReference(Border.BackgroundProperty, "T.Track");
+            }
+            track.Children.Add(stop);
+        }
+        System.Windows.Automation.AutomationProperties.SetName(track, "Stage: " + (s.Phase == AgentPhase.None ? "starting" : s.Phase.ToString().ToLowerInvariant()));
+        return track;
     }
 
     private FrameworkElement AgentRow(AgentSession s)
@@ -146,5 +247,5 @@ public partial class IslandWindow
 
     /// <summary>Preview (Island settings › Preview): the card a session shows when it needs you. Leaves the real list alone.</summary>
     private void DemoAgents() =>
-        ShowCard(GlyphBell, "Claude Code needs you", "Claude needs your permission to use Bash · storefront", AgentWaiting, 5);
+        ShowCard(GlyphBell, "Claude Code needs you", "Claude needs your permission to use Bash · storefront", AgentWaiting, 5, actions: [(Glyph.Launch, "Back to terminal", () => { })]);
 }

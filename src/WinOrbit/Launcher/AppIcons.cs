@@ -22,6 +22,26 @@ public static class AppIcons
     /// </summary>
     public static ImageSource? Thumbnail(string path, int size = 256) => Shell(path, size, 0x8 | 0x1);              // SIIGBF_THUMBNAILONLY | BIGGERSIZEOK
 
+    /// <summary>The same without holding up the caller, which has to be the UI thread (the cache belongs to it).</summary>
+    public static async Task<ImageSource?> ThumbnailAsync(string path, int size = 256)
+    {
+        const int flags = 0x8 | 0x1;
+        var key = path + "|" + size + "|" + flags;
+        if (Cache.TryGet(key, Environment.TickCount64, out var cached)) return cached;
+        var done = new TaskCompletionSource<BitmapSource?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        // Thumbnail handlers are shell extensions and expect a single-threaded apartment.
+        var reader = new Thread(() =>
+        {
+            try { done.SetResult(ReadShellImage(path, size, flags)); }
+            catch (Exception) { done.SetResult(null); }   // no cover is an answer too
+        }) { IsBackground = true, Name = "Cover" };
+        reader.SetApartmentState(ApartmentState.STA);
+        reader.Start();
+        var image = await done.Task;
+        Cache.Put(key, image, Environment.TickCount64);
+        return image;
+    }
+
     private static ImageSource? Shell(string parsingName, int size, int flags)
     {
         var cacheKey = parsingName + "|" + size + "|" + flags;

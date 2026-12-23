@@ -65,6 +65,21 @@ public partial class IslandWindow
             }
         }
         _dragging = true;
+        (_carry ??= new FrameLoop(_ => Carry())).Run(true);
+    }
+
+    private FrameLoop? _carry;
+
+    /// <summary>
+    /// Takes the island to the pointer, once for every frame the screen shows. Windows holds the program up for as long as
+    /// a frame whenever this window moves, and a mouse reports hundreds of times a second: moved on every report, the
+    /// island fell further and further behind the hand.
+    /// </summary>
+    private void Carry()
+    {
+        if (!_dragging || _closing) { _carry?.Run(false); return; }
+        if (!Native.GetCursorPos(out var p)) return;
+        double dx = p.X - _pressPoint.X, dy = p.Y - _pressPoint.Y;
         var mon = Monitors.Find(Device);
         var scale = mon.Scale;
 
@@ -101,6 +116,7 @@ public partial class IslandWindow
         // Away from the edge it moves freely from 0 to 120 px and stretches past either end with rubber-band
         // resistance (into the edge, or too far out); it springs back when let go.
         var away = S.Shape == "Notch" ? Math.Clamp(_pressOffsetY + dAway / scale, 0, 120) : Physics.Resist(_pressOffsetY + dAway / scale, 0, MaxAway, PullBand);
+        if (Offset() == (x, away)) return;   // the hand is still
         SetOffset(x, away);
         Place();
     }
@@ -173,7 +189,8 @@ public partial class IslandWindow
     private void OnPillUp(object sender, MouseButtonEventArgs e)
     {
         if (!_pressed) return;
-        if (_dragging) OnPillMove(sender, e);
+        if (_dragging) Carry();
+        _carry?.Run(false);
         _pressed = false;
         Pill.ReleaseMouseCapture();
         if (_dragging)

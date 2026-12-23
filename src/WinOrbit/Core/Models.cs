@@ -128,6 +128,10 @@ public sealed class IslandSettings
     public string Shape { get; set; } = "Capsule";
     /// <summary>How the island moves: "Calm" (no bounce; content blurs out and comes into focus) or "Lively" (springy, the 2.0 feel).</summary>
     public string Feel { get; set; } = "Calm";
+    /// <summary>Master mode: the controls someone moved (Island/IslandTuning.cs). Missing: automatic.</summary>
+    public Dictionary<string, double> Tune { get; set; } = new();
+    /// <summary>Master mode: looks someone saved.</summary>
+    public List<WinOrbit.Island.IslandLook> Looks { get; set; } = new();
     /// <summary>Which screen edge the island sits on: "Top", "Bottom" (just above the taskbar), "Left" or "Right".
     /// OffsetX is then the distance along that edge from its centre, OffsetY the distance from the edge.</summary>
     public string Edge { get; set; } = "Top";
@@ -191,6 +195,8 @@ public sealed class IslandSettings
     public int HoverDelayMs { get; set; } = 260;
     /// <summary>One-time migrations of the module list for tabs added in later versions.</summary>
     public int ModulesVersion { get; set; }
+    /// <summary>The version the tabs were last extended in (IslandWindow.ActiveTabs): a list made on purpose starts here, so nothing is added to it.</summary>
+    internal const int LatestTabs = 3;
     /// <summary>Per-display offsets, keyed by device name, used when Monitor is "all".</summary>
     public Dictionary<string, double[]> PerMonitorOffset { get; set; } = new();
     public double Scale { get; set; } = 1.0;
@@ -224,6 +230,8 @@ public sealed class IslandSettings
     {
         var c = (IslandSettings)MemberwiseClone();
         c.Modules = new List<string>(Modules);
+        c.Tune = new(Tune);
+        c.Looks = [.. Looks];   // a saved look is never changed, only added or deleted
         c.PerMonitorOffset = PerMonitorOffset.ToDictionary(k => k.Key, v => (double[])v.Value.Clone());
         return c;
     }
@@ -405,6 +413,8 @@ public sealed class GeneralSettings
     /// 80 MB less on the test PC). The glass shaders (curved edges, liquid lens) are left out. Read at start-up. Off by default.
     /// </summary>
     public bool LowMemoryMode { get; set; }
+    /// <summary>How much WinOrbit asks of the PC: "Auto" (what suits it), "Light", "Balanced" or "Full" (see Services/PcFit.cs).</summary>
+    public string Effort { get; set; } = "Auto";
     /// <summary>Glass bends the wallpaper round its edges (a pixel shader on the GPU; off by itself under software rendering).</summary>
     public bool CurvedGlass { get; set; } = true;
     /// <summary>Glass shows the windows behind it (screen capture, Windows 11). Off by default.</summary>
@@ -420,6 +430,8 @@ public sealed class GeneralSettings
     /// </summary>
     public bool? ShowAdvanced { get; set; }
     [JsonIgnore] public bool Advanced => ShowAdvanced ?? true;
+    /// <summary>A colour chosen for one subject on the island (Design/SubjectColours.cs): "#RRGGBB" or "accent". Missing: automatic.</summary>
+    public Dictionary<string, string> SubjectColours { get; set; } = new();
     public bool FirstRunDone { get; set; }
 }
 
@@ -465,7 +477,7 @@ public sealed class MusicModeSettings
 {
     /// <summary>Off hides its button on the island, its launcher entry and its shortcut.</summary>
     public bool Enabled { get; set; } = true;
-    /// <summary>"constellation" (a star map of each line), "word" (one big word at a time) or "lines" (scrolling lyrics).</summary>
+    /// <summary>The look: one of the names in MusicLook.All.</summary>
     public string Style { get; set; } = "constellation";
     /// <summary>"aura" (the cover's colours, drifting), "cover" (blurred) or "black".</summary>
     public string Background { get; set; } = "aura";
@@ -629,7 +641,14 @@ public sealed class FeedbackSettings
     public bool Glow { get; set; }
     public string Origin { get; set; } = "Bottom";
     public int Strength { get; set; } = 55;
+    /// <summary>A ripple runs out from the middle of the screen while the light runs round it.</summary>
+    public bool Ripple { get; set; } = true;
     public bool Power { get; set; } = true;
+    /// <summary>The battery's level in the middle of the screen when the charger goes in. Not chosen yet: with the screen glow.</summary>
+    public bool? ChargeScreen { get; set; }
+    /// <summary>Liquid, Tide, Stars, Strings or Eclipse.</summary>
+    public string ChargeStyle { get; set; } = "Liquid";
+    [System.Text.Json.Serialization.JsonIgnore] public bool ChargeOnScreen => ChargeScreen ?? (Glow && Power);
     public bool Connections { get; set; } = true;
     public bool Work { get; set; } = true;
     public bool Reminders { get; set; } = true;

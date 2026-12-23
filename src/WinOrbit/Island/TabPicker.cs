@@ -373,6 +373,7 @@ internal sealed class TabBarPreview : StackPanel
 
     public TabBarPreview()
     {
+        if (Hub.Ready) Resources.MergedDictionaries.Add(Hub.Theme.ChosenAccent);   // as on the island, not as in Settings
         var bar = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(4), HorizontalAlignment = HorizontalAlignment.Left, Child = _icons };
         bar.SetResourceReference(Border.BackgroundProperty, "T.Input");
         AutomationProperties.SetName(bar, "Tab bar preview");

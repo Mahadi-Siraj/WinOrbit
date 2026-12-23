@@ -69,7 +69,7 @@ public sealed class ProfilesPage : PageBase
             Hub.Store.Save(); Rebuild();
         }, Glyph.Add).With(b => { b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 6, 0, 0); }));
 
-        Children.Add(Kit.Adv(Kit.Section("Automation", "Off by default. Rules only read which window is in front and the time; nothing is logged or sent anywhere.",
+        Children.Add(Kit.Adv(Kit.Fold(Glyph.Refresh, "Automation", "Switch profiles by app or time of day.", "Off by default. Rules only read which window is in front and the time; nothing is logged or sent anywhere.", Kit.FoldState.None,
             Kit.ToggleRow("Switch profiles automatically", null, a.Enabled, v =>
             {
                 a.Enabled = v; Hub.Store.Save(); Hub.Profiles.ArmTimeRules();
@@ -157,6 +157,21 @@ public sealed class SettingsPage : PageBase
     public override string Title => "Settings";
     public override string Subtitle => "Start-up, shortcuts, privacy and your data.";
     private static GeneralSettings G => Hub.Settings.General;
+
+    /// <summary>How much WinOrbit may ask of the PC, with what it found and what that means. Used by the first start too.</summary>
+    internal static FrameworkElement EffortRow()
+    {
+        var says = Ui.Text("", "Text.Caption", 12).With(t => { t.TextWrapping = TextWrapping.Wrap; t.Margin = new Thickness(44, 0, 0, 8); });
+        void Say() => says.Text = (G.Effort == "Auto" ? $"Auto picked {PcFit.Level} for this PC. " : "") + PcFit.Explain(PcFit.Level);
+        Say();
+        var row = new StackPanel();
+        row.Children.Add(Kit.Row("Fit to this PC", $"Found: {PcFit.Facts.Words}.", Kit.Segmented(PcFit.Names, Math.Max(0, Array.IndexOf(PcFit.Names, G.Effort)), i =>
+        {
+            G.Effort = PcFit.Names[i]; Hub.Store.Save(); Say();
+        }, "Fit to this PC"), true, Glyph.Chip));
+        row.Children.Add(says);
+        return row;
+    }
     private static PrivacySettings P => Hub.Settings.Privacy;
 
     protected override void Build()
@@ -164,12 +179,14 @@ public sealed class SettingsPage : PageBase
         Children.Add(Kit.Section("Settings mode", "Simple shows the settings most people use. Advanced adds the glass editor, wallpaper gradients, Windows tweaks and the fine-tuning rows on every page. Search always finds everything.",
             Kit.Row("Show", null, Kit.Segmented(new[] { "Simple", "Advanced" }, G.Advanced ? 1 : 0, i => Kit.SetAdvanced(i == 1, Owner), "Settings mode"), false)));
 
-        Children.Add(Kit.Section("General", null,
+        Children.Add(Kit.Open(Kit.Fold(Glyph.Settings, "General", "Starting with Windows, clock and memory.", null, Kit.FoldState.None,
             Kit.ToggleRow("Start with Windows", AppPackage.Packaged ? "Adds WinOrbit to Windows' Startup apps (Settings › Apps › Startup). Starts quietly in the tray." : "Adds WinOrbit to your sign-in apps (per-user, no admin). Starts quietly in the tray.",
                 Startup.Enabled, SetStartup, false),
             Kit.ToggleRow("Keep running when the window is closed", "The island and widgets stay on your desktop; reopen from the tray icon.", G.CloseToTray, v => { G.CloseToTray = v; Hub.Store.Save(); }),
             Kit.ToggleRow("24-hour clock", null, G.Use24Hour, v => { G.Use24Hour = v; Hub.Store.Save(); Hub.Island.Apply(); Hub.Widgets.Apply(); foreach (var w in Hub.Widgets.Windows) w.Rebuild(); }),
             Kit.Adv(Kit.ToggleRow("Pause during fullscreen apps", "Stops widget updates and system sampling while a game or fullscreen video is in front.", G.PauseInFullscreen, v => { G.PauseInFullscreen = v; Hub.Store.Save(); })),
+            Kit.Row("Show me around", "A one-minute tour of the island, the launcher, widgets and search.", Kit.Btn("Start", () => Owner?.ShowAround(), Glyph.Play)),
+            EffortRow(),
             Kit.ToggleRow("Low memory mode", "Draws WinOrbit on the CPU instead of the graphics card: about 80 MB less memory on the test PC. The glass keeps its blur and colour but loses its curved edges and liquid lens, and animations use a little more CPU. Needs a restart.",
                 G.LowMemoryMode, v =>
                 {
@@ -185,10 +202,10 @@ public sealed class SettingsPage : PageBase
                     Hub.Settings.Rainmeter.PageVisibility = new[] { "auto", "always", "never" }[i];
                     Hub.Store.Save();
                     (Owner as Shell.MainWindow)?.UpdateOptionalPages();
-                }, 170)))));
+                }, 170))))));
 
         var failures = App.Current.HotkeyFailures;
-        Children.Add(Kit.Section("Keyboard shortcuts", failures.Count > 0 ? $"Already used by another app: {string.Join(", ", failures)}. Choose a different combination." : "Global shortcuts. Use Ctrl, Alt, Shift or Win plus a key, for example Ctrl+Alt+Space.",
+        Children.Add(Kit.Fold(Glyph.Keyboard, "Keyboard shortcuts", failures.Count > 0 ? $"Already used by another app: {string.Join(", ", failures)}. Choose a different one." : "Open the island, search, copy text and capture.", "Use Ctrl, Alt, Shift or Win plus a key, for example Ctrl+Alt+Space. They work in every app.", Kit.FoldState.None,
             HotkeyRow("Open the Dynamic Island", G.HotkeyIsland, v => G.HotkeyIsland = v, false),
             HotkeyRow("Search apps, settings and actions", G.HotkeyLauncher, v => G.HotkeyLauncher = v),
             HotkeyRow("Copy text from screen", G.HotkeyText, v => G.HotkeyText = v),
@@ -200,9 +217,9 @@ public sealed class SettingsPage : PageBase
             Kit.Adv(HotkeyRow("Open WinOrbit", G.HotkeyMain, v => G.HotkeyMain = v))));
 
         var C = Hub.Settings.Capture;
-        Children.Add(Kit.Section("Screenshots & screen recording",
+        Children.Add(Kit.Fold(Glyph.Photo, "Screenshots & screen recording", "What the capture bar saves and shows.",
             (string.IsNullOrWhiteSpace(G.HotkeyCapture) ? "Search \"screenshot\" or \"record\" in the launcher" : $"Press {G.HotkeyCapture} (or search \"screenshot\" or \"record\" in the launcher)")
-            + " for the capture bar: Photo or Video, then an area, a window or the whole screen. Everything stays on this PC.",
+            + " for the capture bar: Photo or Video, then an area, a window or the whole screen. Everything stays on this PC.", Kit.FoldState.None,
             Kit.ToggleRow("Keep screenshots", "Saves each screenshot in Pictures › Screenshots as well as copying it. Off: it's only copied.", C.SavePhotos, v => { C.SavePhotos = v; Hub.Store.Save(); }, false, Glyph.Photo),
             Kit.ToggleRow("Record sound", "Records what your speakers play along with the video (never the microphone).", C.SystemSound, v => { C.SystemSound = v; Hub.Store.Save(); }, true, Glyph.Volume),
             Kit.ToggleRow("Show the pointer in recordings", null, C.ShowPointer, v => { C.ShowPointer = v; Hub.Store.Save(); }),
@@ -270,7 +287,7 @@ public sealed class SettingsPage : PageBase
             privacy.ToArray()));
 
         // ---- data ----
-        Children.Add(Kit.Section("Your data", $"Everything is stored in {Paths.Root}" + (Paths.Portable ? " (portable mode)." : AppPackage.Packaged ? ". Windows deletes this folder when you uninstall the Microsoft Store version, so export a backup first if you might come back." : "."),
+        Children.Add(Kit.Fold(Glyph.Folder, "Your data", "Back up, restore or reset.", $"Everything is stored in {Paths.Root}" + (Paths.Portable ? " (portable mode)." : AppPackage.Packaged ? ". Windows deletes this folder when you uninstall the Microsoft Store version, so export a backup first if you might come back." : "."), Kit.FoldState.None,
             Kit.Row("Back up everything", "One .zip with your settings, themes, profiles, desktop sets, notes and tasks.", Kit.Btn("Export backup…", ExportBackup, Glyph.Export), false),
             Kit.Adv(Kit.Row("Open data folder", "Settings, themes, profiles, desktop sets, notes, logs and backups as plain JSON files.", Kit.Btn("Open", () => Process.Start("explorer.exe", $"\"{Paths.Root}\""), Glyph.Folder))),
             Kit.Row("Restore a backup", "Brings back your setup and content. What WinOrbit may use, and whether automation and AI chat are on, stays as it is on this PC. A recovery copy is saved first.", Kit.Btn("Restore…", RestoreBackup, Glyph.Import)),
@@ -347,12 +364,6 @@ public sealed class SettingsPage : PageBase
         return Kit.Row(label, about, box, divider);
     }
 
-    /// <summary>
-    /// What a backup carries: the JSON files (settings, data, themes, profiles), never the logs or the
-    /// <c>backups</c> folder. That folder holds this PC's original Windows values for Revert all; restoring an
-    /// older copy (or another PC's) over it would make Revert all put back the wrong values.
-    /// </summary>
-    internal static bool BackupIncludes(string relativePath) => DataBackup.Includes(relativePath);
 
     private static void ExportBackup()
     {
@@ -399,9 +410,11 @@ public sealed class SettingsPage : PageBase
 
     private void Reset()
     {
-        if (!Dialogs.Confirm("Reset WinOrbit?", "Settings, widget layout and island configuration return to defaults. Your themes, profiles, notes and tasks are kept. Windows settings are not touched.", "Reset")) return;
+        if (!Dialogs.Confirm("Reset WinOrbit?", "Settings, widgets and the island go back to how a new install starts. Your themes, profiles, saved looks, notes and tasks are kept. Windows settings are not touched.", "Reset")) return;
         var keepRain = Hub.Settings.Rainmeter;
         var fresh = new AppSettings { Rainmeter = keepRain };
+        App.FreshSettings(fresh);
+        fresh.Island.Looks = [.. Hub.Settings.Island.Looks];
         if (!Hub.Store.TryFlush() || !Json.Write(Paths.Settings, fresh, keepPrevious: true))
         {
             Dialogs.Message("Couldn’t reset WinOrbit", "Check free space and write access. Your current session is still open.");
@@ -461,7 +474,7 @@ public sealed class AboutPage : PageBase
         _ram =Ui.Text("—", "Text.Body", 14, FontWeights.SemiBold); _cpu = Ui.Text("—", "Text.Body", 14, FontWeights.SemiBold);
         _threads = Ui.Text("—", "Text.Body", 14, FontWeights.SemiBold); _rm = Ui.Text("—", "Text.Body", 14, FontWeights.SemiBold);
         _uptime = Ui.Text("—", "Text.Body", 14, FontWeights.SemiBold);
-        Children.Add(Kit.Section("Resource use (live)", "Measured from Windows' own process counters every 2 seconds while this page is open.",
+        Children.Add(Kit.Open(Kit.Fold(Glyph.Chip, "Resource use (live)", "Memory and processor use right now.", "Measured from Windows' own process counters every 2 seconds while this page is open.", Kit.FoldState.None,
             Kit.Row("WinOrbit memory", "Private bytes (memory committed by this process) and working set (physical RAM in use right now). Closing this window frees most of the UI.", _ram, false),
             Kit.Row("WinOrbit CPU", "Average over the last interval, as a share of all cores.", _cpu),
             Kit.Row("Windows", "Island, widgets and this window.", _threads),
@@ -472,7 +485,7 @@ public sealed class AboutPage : PageBase
                     : RenderGuard.FellBack ? "The graphics driver did not present this window, so WinOrbit switched it to software rendering for this session. Restarting the PC or updating the GPU driver usually restores hardware rendering."
                     : Hub.Settings.General.ForceSoftwareRendering ? "Software rendering is forced in Settings." : "GPU-accelerated (DirectX).",
                 Kit.Chip(LowMemoryRunning ? "Low memory" : RenderGuard.FellBack || Hub.Settings.General.ForceSoftwareRendering ? "Software" : "Hardware", RenderGuard.FellBack && !LowMemoryRunning ? "T.Warn" : "T.Good")),
-            Kit.Row("Sensors", $"GPU: {(Hub.Monitor.GpuAvailable ? Hub.Monitor.GpuSource : "not available until a monitor is shown")}{(Hub.Monitor.GpuTempAvailable ? " (with temperature)" : "")}. CPU temperature is not shown: Windows has no reliable, admin-free source for it.", Kit.Btn("Trim memory", App.TrimMemory))));
+            Kit.Row("Sensors", $"GPU: {(Hub.Monitor.GpuAvailable ? Hub.Monitor.GpuSource : "not available until a monitor is shown")}{(Hub.Monitor.GpuTempAvailable ? " (with temperature)" : "")}. CPU temperature is not shown: Windows has no reliable, admin-free source for it.", Kit.Btn("Trim memory", App.TrimMemory)))));
 
         var stores = new[]
         {
@@ -483,7 +496,7 @@ public sealed class AboutPage : PageBase
             ("logs\\winorbit.log", "Local diagnostic log (max ~1 MB). Never uploaded."),
         };
         var storeRows = stores.Select((s, i) => (UIElement)Kit.Row(s.Item1, s.Item2, new Border(), i > 0)).ToArray();
-        Children.Add(Kit.Section("What WinOrbit stores", $"All in {Paths.Root}. Nothing is stored anywhere else, except the per-user Windows settings you explicitly change.", storeRows));
+        Children.Add(Kit.Fold(Glyph.Folder, "What WinOrbit stores", "Every file it keeps, all on this PC.", $"All in {Paths.Root}. Nothing is stored anywhere else, except the per-user Windows settings you explicitly change.", Kit.FoldState.None, storeRows));
 
         var ledger = Hub.Net.Ledger;
         var net = new StackPanel();
@@ -492,11 +505,11 @@ public sealed class AboutPage : PageBase
         net.Children.Add(Kit.Row("Requests this session", ledger.Count == 0 ? "None." : "Each request WinOrbit made, newest first.", Ui.Text(ledger.Count.ToString(), "Text.Body", 14, FontWeights.SemiBold)));
         foreach (var e in ledger.Reverse().Take(12))
             net.Children.Add(Kit.Row($"{e.When:HH:mm:ss}  {e.Host}", e.Purpose, Kit.Chip(e.Result, e.Result == "OK" ? "T.Good" : "T.Warn")));
-        Children.Add(Kit.Section("Network ledger", "There is no telemetry, analytics or crash reporting in WinOrbit. Opening a link sends you to your own browser.", net));
+        Children.Add(Kit.Fold(Glyph.Globe, "Network ledger", "Every time it went online, and why.", "There is no telemetry, analytics or crash reporting in WinOrbit. Opening a link sends you to your own browser.", Kit.FoldState.None, net));
 
         var log = new TextBox { Text = Log.Tail(40), IsReadOnly = true, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 11.5, Height = 220, TextWrapping = TextWrapping.NoWrap, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalContentAlignment = VerticalAlignment.Top };
         System.Windows.Automation.AutomationProperties.SetName(log, "Diagnostics log");
-        Children.Add(Kit.Section("Diagnostics log", null, log,
+        Children.Add(Kit.Fold(Glyph.Diagnostic, "Diagnostics log", "For a bug report.", null, Kit.FoldState.None, log,
             Kit.Buttons(Kit.Btn("Refresh", () => log.Text = Log.Tail(40), Glyph.Refresh), Kit.Btn("Open log folder", () => Process.Start("explorer.exe", $"\"{Paths.Logs}\""), Glyph.Folder),
                 CopyButton()).With(b => b.Margin = new Thickness(0, 12, 0, 8))));
         Children.Add(Ui.Text("“Copy for a bug report” copies versions, displays and how the island is set up — no names of networks, devices, files or places, and no log lines. Read it before you post it anywhere.", "Text.Caption", 12, brush: "T.Text3").With(x => { x.TextWrapping = TextWrapping.Wrap; x.Margin = new Thickness(4, -4, 4, 12); }));

@@ -1,7 +1,9 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
@@ -16,6 +18,8 @@ public abstract class PageBase : StackPanel
     public abstract string Title { get; }
     public virtual string Subtitle => "";
     public MainWindow? Owner { get; set; }
+    /// <summary>Stays in view above the page while it scrolls (a live preview). Empty on most pages.</summary>
+    internal ContentControl Pinned { get; } = new() { Focusable = false };
     private readonly List<Action> _unsubscribe = new();
     private bool _built, _entered;
 
@@ -127,6 +131,139 @@ public static class Kit
         return card;
     }
 
+    private static readonly Regex SentenceEnd = new(@"(?<!e\.g)(?<!i\.e)[.!?][""”)]* +(?=[A-Z“\\(""])", RegexOptions.Compiled);
+    private static readonly Regex GoesOnline = new(@"\b(internet|online|network|sends?|sent|nothing leaves|effect)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    internal const int ShortEnough = 110;
+
+    /// <summary>
+    /// What a long explanation shows before "More": its first sentence, and every sentence about what goes online, which
+    /// is never tucked away. Null when all of it should show.
+    /// </summary>
+    internal static string? Shortened(string text)
+    {
+        if (text.Length <= ShortEnough) return null;
+        var parts = new List<string>();
+        var from = 0;
+        foreach (Match m in SentenceEnd.Matches(text))
+        {
+            parts.Add(text[from..(m.Index + m.Length)].TrimEnd());
+            from = m.Index + m.Length;
+        }
+        parts.Add(text[from..]);
+        var shown = string.Join(" ", parts.Where((p, i) => i == 0 || GoesOnline.IsMatch(p)));
+        return text.Length - shown.Length < 25 ? null : shown;
+    }
+
+    /// <summary>An explanation in one line, with the rest a click away. <paramref name="what"/> names it for a screen reader.</summary>
+    internal static TextBlock About(string what, string text)
+    {
+        if (Shortened(text) is not { } brief) return Ui.Text(text, "Text.Caption", 12);
+        var block = Ui.Text("", "Text.Caption", 12);
+        var words = new Run(brief + " ");
+        var say = new Run("More");
+        var link = new Hyperlink(say) { Focusable = true };
+        link.SetResourceReference(TextElement.ForegroundProperty, "T.Text");
+        System.Windows.Automation.AutomationProperties.SetName(link, "More about " + what);
+        var open = false;
+        link.Click += (_, _) =>
+        {
+            open = !open;
+            words.Text = (open ? text : brief) + " ";
+            say.Text = open ? "Less" : "More";
+            System.Windows.Automation.AutomationProperties.SetName(link, say.Text + " about " + what);
+        };
+        block.Inlines.Clear();
+        block.Inlines.Add(words);
+        block.Inlines.Add(link);
+        return block;
+    }
+
+    /// <summary>A fold that is open the first time its page is seen.</summary>
+    internal static Border Open(Border fold)
+    {
+        if (fold.Child is Expander e && fold.Tag is SearchTag tag && !Opened.ContainsKey(tag.Label)) e.IsExpanded = true;
+        return fold;
+    }
+
+    /// <summary>What the header of a <see cref="Fold"/> says about the switches inside: nothing, how many are on, or whether the first one is.</summary>
+    internal enum FoldState { None, Count, First }
+
+    /// <summary>The groups the user opened or closed, until WinOrbit closes: a page that is drawn again looks the same.</summary>
+    internal static readonly Dictionary<string, bool> Opened = [];
+
+    /// <summary>
+    /// A section that is one line until it is opened, so a long page reads like a table of contents. Search opens it too.
+    /// </summary>
+    /// <param name="about">One short line, always visible.</param>
+    /// <param name="details">Anything longer, inside.</param>
+    internal static Border Fold(string glyph, string title, string about, string? details, FoldState state, params UIElement[] content)
+    {
+        var head = Ui.Grid("auto,*,auto");
+        head.Margin = new Thickness(0, 9, 0, 9);
+        head.Children.Add(Ui.Icon(glyph, 18, SettingsColours.Icon(glyph)).With(t => { t.Width = 22; t.Margin = new Thickness(2, 0, 14, 0); }));
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        words.Children.Add(Ui.Text(title, "Text.Body", 14.5, FontWeights.SemiBold));
+        words.Children.Add(Ui.Text(about, "Text.Caption", 12).With(t => t.Margin = new Thickness(0, 1, 0, 0)));
+        head.Children.Add(words.At(0, 1));
+
+        var stack = new StackPanel();
+        if (!string.IsNullOrEmpty(details)) stack.Children.Add(About(title, details).With(t => t.Margin = new Thickness(0, 2, 0, 10)));
+        foreach (var c in content)
+        {
+            stack.Children.Add(c);
+            // Most folds end with a row called Preview. Search has to tell them apart.
+            if (c is FrameworkElement { Tag: SearchTag { Label: "Preview" } tag } row) row.Tag = tag with { Label = "Preview: " + title };
+        }
+        var fold = new Expander { Header = head, Content = stack };
+        System.Windows.Automation.AutomationProperties.SetName(fold, title);
+        System.Windows.Automation.AutomationProperties.SetHelpText(fold, about);
+        Remember(fold, title);
+
+        (Grid Row, ToggleButton Switch)[] switches = state == FoldState.None ? [] : [.. content.OfType<Grid>()
+            .SelectMany(row => row.Children.OfType<ToggleButton>().Select(s => (row, s))).Take(state == FoldState.First ? 1 : int.MaxValue)];
+        if (switches.Length > 0)
+        {
+            var now = Ui.Text("", "Text.Caption", 12).With(t => { t.VerticalAlignment = VerticalAlignment.Center; t.Margin = new Thickness(14, 0, 2, 0); });
+            void Say()
+            {
+                // Simple settings hides some rows, and search can show one of them later.
+                var shown = switches.Where(s => state == FoldState.First || s.Row.Visibility == Visibility.Visible).ToList();
+                now.Text = FoldText(shown.Count(s => s.Switch.IsChecked == true), shown.Count);
+            }
+            Say();
+            foreach (var (row, s) in switches)
+            {
+                s.Checked += (_, _) => Say();
+                s.Unchecked += (_, _) => Say();
+                row.IsVisibleChanged += (_, _) => Say();
+            }
+            head.Children.Add(now.At(0, 2));
+        }
+
+        var card = Card(fold, new Thickness(18, 2, 20, 2));
+        card.Margin = new Thickness(0, 0, 0, 8);
+        card.Tag = new SearchTag(title, about + " " + details);
+        return card;
+    }
+
+    internal static string FoldText(int on, int all) => all == 0 ? "" : all == 1 ? on == 1 ? "On" : "Off" : on == 0 ? "All off" : $"{on} of {all} on";
+
+    /// <summary>The name over several folds.</summary>
+    internal static TextBlock Heading(string text)
+    {
+        var t = Ui.Text(text, "Text.Sub").With(t => t.Margin = new Thickness(4, 18, 0, 10));
+        System.Windows.Automation.AutomationProperties.SetHeadingLevel(t, System.Windows.Automation.AutomationHeadingLevel.Level2);
+        return t;
+    }
+
+    private static void Remember(Expander group, string key)
+    {
+        group.IsExpanded = Opened.GetValueOrDefault(key);
+        // Both events also come up from groups inside this one.
+        group.Expanded += (_, e) => { if (e.OriginalSource == group) Opened[key] = true; };
+        group.Collapsed += (_, e) => { if (e.OriginalSource == group) Opened[key] = false; };
+    }
+
     public static Border Card(UIElement content, Thickness? padding = null)
     {
         var card = new Border { Child = content };
@@ -142,10 +279,10 @@ public static class Kit
         g.MinHeight = 52;
         g.Tag = new SearchTag(label, description ?? "");
         var col = 0;
-        if (glyph is not null) { g.Children.Add(Ui.Icon(glyph, 17, "T.Text2").With(t => { t.Margin = new Thickness(0, 0, 14, 0); t.Width = 20; })); col = 1; }
+        if (glyph is not null) { g.Children.Add(Ui.Icon(glyph, 17, SettingsColours.Icon(glyph)).With(t => { t.Margin = new Thickness(0, 0, 14, 0); t.Width = 20; })); col = 1; }
         var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 10, 18, 10) };
         left.Children.Add(Ui.Text(label, "Text.Body", 14));
-        if (!string.IsNullOrEmpty(description)) left.Children.Add(Ui.Text(description, "Text.Caption", 12).With(t => t.Margin = new Thickness(0, 2, 0, 0)));
+        if (!string.IsNullOrEmpty(description)) left.Children.Add(About(label, description).With(t => t.Margin = new Thickness(0, 2, 0, 0)));
         g.Children.Add(left.At(0, col));
         if (control is FrameworkElement fe) fe.VerticalAlignment = VerticalAlignment.Center;
         NameFromLabel(control, label, description);
@@ -215,19 +352,24 @@ public static class Kit
     internal static ToggleButton SwitchOf(Grid row) => row.Children.OfType<ToggleButton>().First();
 
     /// <summary>
-    /// A compact card for one feature: its master switch, and everything else behind "Options", which opens while the
-    /// switch is on. Search opens it too.
+    /// A compact card for one feature: its master switch, and everything else behind "Options", which opens when the
+    /// switch is turned on. Search opens it too.
     /// </summary>
     internal static Border Group(Grid master, params UIElement[] details)
     {
         var toggle = SwitchOf(master);
         var stack = new StackPanel();
         foreach (var d in details) stack.Children.Add(d);
-        var options = new Expander { Header = "Options", Content = stack, IsExpanded = toggle.IsChecked == true };
-        System.Windows.Automation.AutomationProperties.SetName(options, ((SearchTag)master.Tag).Label + " options");
+        var options = new Expander { Header = "Options", Content = stack };
+        var name = ((SearchTag)master.Tag).Label + " options";
+        System.Windows.Automation.AutomationProperties.SetName(options, name);
+        Remember(options, name);
         toggle.Checked += (_, _) => options.IsExpanded = true;
         toggle.Unchecked += (_, _) => options.IsExpanded = false;
-        return Section("", null, master, options);
+        var card = Section("", null, master, options);
+        card.Padding = new Thickness(18, 4, 20, 4);
+        card.Margin = new Thickness(0, 0, 0, 8);
+        return card;
     }
 
     /// <summary>Slider with a live value read-out.</summary>
@@ -286,7 +428,7 @@ public static class Kit
         var g = new Grid { MinHeight = 52, Tag = new SearchTag(label, description ?? "") };
         var sp = new StackPanel { Margin = new Thickness(0, 12, 0, 10) };
         sp.Children.Add(Ui.Text(label, "Text.Body", 14));
-        if (!string.IsNullOrEmpty(description)) sp.Children.Add(Ui.Text(description, "Text.Caption", 12).With(t => t.Margin = new Thickness(0, 2, 0, 0)));
+        if (!string.IsNullOrEmpty(description)) sp.Children.Add(About(label, description).With(t => t.Margin = new Thickness(0, 2, 0, 0)));
         if (content is FrameworkElement fe) fe.Margin = new Thickness(0, 10, 0, 0);
         NameFromLabel(content, label, description);
         sp.Children.Add(content);
@@ -331,7 +473,9 @@ public static class Kit
         else
         {
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
-            sp.Children.Add(new TextBlock { Text = glyph, FontFamily = (FontFamily)Application.Current.FindResource("F.Icons"), FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+            var icon = new TextBlock { Text = glyph, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+            icon.SetResourceReference(TextBlock.FontFamilyProperty, "F.Icons");
+            sp.Children.Add(icon);
             sp.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
             b.Content = sp;
         }

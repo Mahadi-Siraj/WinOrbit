@@ -86,13 +86,20 @@ public static class ColorMath
         return d > 180 ? 360 - d : d;
     }
 
+    /// <summary>White, silver, graphite: a colour nobody would name as one.</summary>
+    internal static bool IsColourless(Color c)
+    {
+        var (_, s, l) = ToHsl(c);
+        return s < 0.12 || l > 0.94 && s < 0.5 || l < 0.2 && s < 0.2;
+    }
+
     /// <summary>Re-light an accent so it reads well on a dark or light surface while keeping its hue.</summary>
     public static Color ForMode(Color accent, bool dark)
     {
         var (h, s, l) = ToHsl(accent);
         // A colourless accent (white, silver, graphite) stays colourless: near-white on dark glass, like the
         // clean white controls of a phone, and deep graphite on light glass. Tinting it would invent a colour.
-        if (s < 0.12 || l > 0.94 && s < 0.5)
+        if (IsColourless(accent))
             return dark ? FromHsl(h, Math.Min(s, 0.08), 0.93) : FromHsl(h, Math.Min(s, 0.1), 0.16);
         s = Math.Clamp(s, 0.3, 0.95);
         l = dark ? Math.Clamp(l, 0.64, 0.78) : Math.Clamp(l, 0.36, 0.48);

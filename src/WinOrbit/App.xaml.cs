@@ -131,6 +131,7 @@ public partial class App : Application
         store.Load();
         Hub.Store = store;
         // Before any window exists: once WPF has set up the graphics card, drawing on the CPU saves nothing.
+        if (store.IsFirstRun) store.Settings.General.LowMemoryMode = PcFit.ShortOfMemory(PcFit.MemoryGb());
         if (store.Settings.General.LowMemoryMode) { System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly; Log.Info("Low memory mode: drawing on the CPU"); }
         Log.Info($"WinOrbit {typeof(App).Assembly.GetName().Version} starting ({AppPackage.Kind})");
         if (!Paths.Portable && !AppPackage.Packaged) WindowsIntegration.Startup.MigrateLegacy();
@@ -154,6 +155,7 @@ public partial class App : Application
         Hub.Devices = new DeviceEvents(Dispatcher, () => Hub.Settings.Island);
         Hub.LiveGlass = new LiveGlass(Dispatcher);
         Hub.Ready = true;
+        Log.Info($"This PC: {PcFit.Facts.Words}; level {PcFit.Level}");   // asked here once: live glass reads it from other threads
 
         Hub.Theme.Load();
         Hub.Theme.Apply();                                    // resources exist before any window is created
@@ -265,10 +267,32 @@ public partial class App : Application
         try { Interop.Native.SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, -1, -1); } catch { }   // trimming memory is optional
     }
 
+    /// <summary>
+    /// A new install's island: five tabs that fit without squeezing, and no cards for things most people plug in all day.
+    /// The rest is one switch away. Only for new installs; nobody's own choices change.
+    /// </summary>
+    internal static void FreshIsland(IslandSettings s)
+    {
+        s.Modules = ["media", "controls", "focus", "calendar", "shelf"];
+        s.ModulesVersion = IslandSettings.LatestTabs;
+        s.UsbAlerts = false;
+        s.LanguageAlerts = false;
+    }
+
     private static void SeedFirstRun()
     {
-        var s = Hub.Settings;
+        FreshSettings(Hub.Settings);
+        Hub.Theme.Use(ThemeEngine.FirstLook);
+        Hub.Store.Save();
+    }
+
+    /// <summary>How a new install starts; Reset goes back to the same.</summary>
+    internal static void FreshSettings(AppSettings s)
+    {
         s.General.FirstRunDone = true;
+        s.General.ShowAdvanced = false;
+        FreshIsland(s.Island);
+        s.ActiveThemeId = ThemeEngine.FirstLook;
         var mon = Monitors.Primary;
         double scale = mon.Scale, margin = s.Layout.Margin * scale;
         var right = mon.Work.Right - mon.Bounds.Left - margin;
@@ -276,7 +300,7 @@ public partial class App : Application
         s.Widgets.Add(new WidgetInstance { Kind = "clock", Monitor = mon.Device, Width = 288, Height = 136, Variant = "stacked", X = Math.Round(right - 288 * scale), Y = Math.Round(top) });
         s.Widgets.Add(new WidgetInstance { Kind = "media", Monitor = mon.Device, Width = 336, Height = 128, X = Math.Round(right - 336 * scale), Y = Math.Round(top + (136 + 16) * scale) });
         s.Widgets.Add(new WidgetInstance { Kind = "system", Monitor = mon.Device, Width = 288, Height = 250, X = Math.Round(right - 288 * scale), Y = Math.Round(top + (136 + 128 + 32) * scale) });
-        Hub.Store.Save();
+        PcFit.Fresh(s, PcFit.Facts);
     }
 
     public void RegisterHotkeys()
@@ -380,7 +404,7 @@ public partial class App : Application
         m.Items.Add(themes);
         m.Items.Add(new Separator());
         m.Items.Add(Item(string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyText) ? "Copy text from screen" : $"Copy text from screen   {Hub.Settings.General.HotkeyText}", () => Capture.TextGrab.StartSoon(350)));
-        if (Capture.ScreenCapture.Recording) m.Items.Add(Item($"Stop recording ({Capture.ScreenCapture.Clock(Capture.ScreenCapture.Elapsed)})", Capture.ScreenCapture.StopRecording));
+        if (Capture.ScreenCapture.Recording) m.Items.Add(Item($"Stop recording ({Fmt.Clock(Capture.ScreenCapture.Elapsed)})", Capture.ScreenCapture.StopRecording));
         else m.Items.Add(Item(string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyCapture) ? "Screenshot or record…" : $"Screenshot or record…   {Hub.Settings.General.HotkeyCapture}", () => Capture.ScreenCapture.StartSoon(null, 350)));
         m.Items.Add(Item("Screenshot with WinOrbit", TakeSnapshot));
         m.Items.Add(Item("Report a bug or idea…", () => ShowMain("about")));
@@ -457,6 +481,27 @@ public partial class App : Application
     {
         if (e.PropertyName is nameof(SystemParameters.ClientAreaAnimation) or nameof(SystemParameters.HighContrast))
             Dispatcher.BeginInvoke(Hub.Theme.Apply);
+    }
+
+    /// <summary>
+    /// Signing out or shutting down: Windows waits about five seconds, so a running recording gets four to write the end of
+    /// its file. Without it the video can't be played.
+    /// </summary>
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        base.OnSessionEnding(e);
+        if (e.Cancel) return;
+        try { if (Capture.ScreenCapture.Recording) WaitOnScreen(Capture.ScreenCapture.FinishAsync(), TimeSpan.FromSeconds(4)); }
+        catch (Exception ex) { Log.WarnOnce("Finishing capture at sign-out", ex); }
+    }
+
+    /// <summary>Waits for work that needs this thread itself, so blocking on it would never end.</summary>
+    internal static bool WaitOnScreen(Task work, TimeSpan longest)
+    {
+        var frame = new System.Windows.Threading.DispatcherFrame();
+        Task.WhenAny(work, Task.Delay(longest)).ContinueWith(_ => frame.Continue = false, TaskScheduler.Default);
+        System.Windows.Threading.Dispatcher.PushFrame(frame);
+        return work.IsCompleted;
     }
 
     protected override void OnExit(ExitEventArgs e)

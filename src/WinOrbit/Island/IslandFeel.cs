@@ -52,7 +52,9 @@ internal sealed record IslandFeel(
     /// How a pressed tile or the capsule springs back when let go. Touch always answers with a small bounce, so a
     /// tap feels physical even in Calm, where nothing else bounces; Lively answers with a bigger one.
     /// </summary>
-    public double TapDamping => IsCalm ? 0.66 : 0.46;
+    public double TapDamping => Tap ?? (IsCalm ? 0.66 : 0.46);
+    /// <summary>A tap bounce chosen in Master mode.</summary>
+    internal double? Tap { get; init; }
 
     /// <summary>The scale content starts at when it appears, from the scale a caller would use for a full pop.</summary>
     public double PopFrom(double full) => 1 - (1 - full) * PopShrink;

@@ -6,7 +6,7 @@ This page is the exact format, taken from the code (`Services/IslandPipe.cs`, `S
 
 ## Turning it on
 
-Everything is **off by default**. While it's off the pipe doesn't exist. In WinOrbit: **Settings › Dynamic Island › Live activities**, then switch on **Cards from your scripts and apps**, **Live activities from your scripts and apps**, or both.
+Everything is **off by default**. While it's off the pipe doesn't exist. In WinOrbit: **Settings › Dynamic Island › From your scripts and apps**, then switch on **Cards from your scripts and apps**, **Live activities from your scripts and apps**, or both.
 
 ## The connection
 
@@ -30,7 +30,7 @@ Everything is **off by default**. While it's off the pipe doesn't exist. In WinO
 
 ### How a line is sorted
 
-1. It has an `"agent"` field → a coding-agent update (sent by `WinOrbit.exe --agent`; see the user guide's *Coding agents*).
+1. It has an `"agent"` field → a coding-agent update (sent by `WinOrbit.exe --agent`; see the user guide's *Coding agents*). Its optional `"window"` number is the window the agent runs in; `--agent` fills it in.
 2. Else it has an `"activity"` field → a live activity.
 3. Else → a card.
 
@@ -144,4 +144,4 @@ Check the reply: `busy` means wait a moment, and `error` tells you what to fix. 
 
 ## Try it without code
 
-**Dynamic Island › Live activities › Preview › App activity** plays a sample activity under the name `Preview`. It shows even while the switch is off.
+**Dynamic Island › From your scripts and apps › Preview › App activity** plays a sample activity under the name `Preview`. It shows even while the switch is off.

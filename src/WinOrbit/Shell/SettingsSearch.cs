@@ -26,8 +26,6 @@ public static class SettingsSearch
 
     private static List<Entry>? _index;
 
-    public static void Invalidate() => _index = null;
-
     private static List<Entry> Index(IEnumerable<(string Id, string Name, Func<PageBase> Create)> pages)
     {
         if (_index is not null) return _index;
@@ -92,6 +90,7 @@ public static class SettingsSearch
             if (d is UIElement u && Kit.GetAdvanced(u) && u.Visibility != Visibility.Visible) u.Visibility = Visibility.Visible;
             if (d is Expander { IsExpanded: false } group) group.IsExpanded = true;
         }
+        if (target is Border { Child: Expander own }) own.IsExpanded = true;
         target.UpdateLayout();
         if (focus) FocusTarget(target)?.Focus();
         target.BringIntoView(new Rect(0, -40, target.ActualWidth, target.ActualHeight + 80));

@@ -34,6 +34,8 @@ Set by `ThemeEngine` on every theme change. Values are `dark / light`; *alpha* m
 | `T.Rim`, `T.Sheen`, `T.Inset`, `T.CardGlass`, `T.Gloss`, `T.Wash`, `T.WashStrong` | Glass on controls: lit rim, top sheen, groove, card fill, gloss over accent, washes | Frozen gradients built per theme |
 | `G.Tint`, `G.TintSmoked`, `G.TintSolid`, `G.Stroke` | Glass surfaces (island, widgets) | The glass tint at the readable opacity, at least 0.86 for Smoked, opaque for Solid |
 
+**Subject colours** (`Design/SubjectColours.cs`): what the island says about a thing is drawn in that thing's colour, `T.Own.sound`, `.brightness`, `.music`, `.timer`, `.download`, `.files`, `.calendar` and `.ai`. Use these, not `T.Accent`, for bars, rings and icons on the island: an accent taken from the wallpaper can be white. The user can change each one in Master mode.
+
 Every text colour keeps at least 4.5:1 on the window tint and on a card, in every built-in look, light and dark (`ThemeEngine.TextAlphas` and `StatusColours`; checked by `TextContrastTests`).
 
 **Readability guard.** If the wallpaper is too bright for dark glass (or too dark for light glass), `ThemeEngine` quietly thickens the tint until text contrast is safe. Don't fight it with your own opacity.
@@ -106,7 +108,18 @@ The island's motion comes from its **feel** (Settings › Dynamic Island › Mot
 * **Reduced Motion** (`Motion.Intensity` = 0) snaps everything to its end: no springs, no lens flex, no light sweeps, no drifting backgrounds.
 * **Control Centre:** controls enter as a cascade (`QuickIntro`: fade plus a scale from 0.86, 22 ms apart, capped at 14 steps). A tile switched by hand fills with a circle that grows from the click point (460 ms, Settle) and shrinks back when switched off (320 ms); its text colour waits until the fill has mostly spread (70 ms on, 200 ms off) so it never disappears into the fill. A round switch's colour blooms out from the centre instead.
 * The blur only runs on a GPU (`BlurAffordable`); in software rendering it becomes a fade.
+* **Finish:** the ring closes in 0.74 s in the thing's own colour, turns green, and the tick is drawn. Only for things that end by themselves.
+* **Waiting for you:** the rim's light breathes (2.5 s a breath, 1 to 0.3) for eight breaths, then stays lit. Never a flash.
+* **Something held over the island:** the glass grows at most 3 % towards it and never moves away. The drop is drawn in on a curve in 0.3 s and the glass gulps once.
 * Never animate the layout size of anything big. A switch knob's width is fine; a panel's is not.
+
+## The screen glow's ripple
+
+* Rings, and nothing before them: they open in the middle at once (0.12 s), a fainter second one follows 0.17 s later, and both are past the corners when the light on the edges ends (2.1 s).
+* Three colours: the event's own, a neighbour, and one from the other side of the wheel for depth. They melt into each other in the centre, never meeting in a point. News that asks for care (low battery, disconnect, attention, failure) stays warm all round.
+* Charging has scenes of its own (3.7 s), and the user picks one. All share one clock: everything has arrived by 1.75 s, the figure stands still until 2.6 s, then it leaves in its own way. Each must be a different picture, not a recolour of another, and show the level by itself (a height, a count, a length, an arc) so that the figure only confirms it.
+* The liquid ball: the ripple's second ring stays as a glass ball, liquid runs in to the battery's level by 1.4 s, the figure stands still for a second, and the ball boils away in separate bubbles that rise into the island. Small round bubbles, never one shapeless blob.
+* A thin white edge keeps all of it readable on white and on black. White figures sit on dark smoke or deep liquid, and bubbles fade where they pass behind them. At most one at a time per screen.
 
 ## Touch
 

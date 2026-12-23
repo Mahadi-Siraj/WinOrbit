@@ -43,7 +43,7 @@ internal sealed class IslandFeedback
     {
         if (_closed) return;
         _light?.Clear();
-        Listen(S.Enabled && F.Glow);
+        Listen(S.Enabled && (F.Glow || F.ChargeOnScreen));
         if (!S.Enabled || (!F.OnStart && !F.OnWake)) { _hello.Stop(); _greetings.Clear(); }
     }
 
@@ -133,12 +133,14 @@ internal sealed class IslandFeedback
 
     private void Source(bool connected)
     {
-        if (F.Power && S.BatteryAlerts && FeedbackRules.PowerSource(connected, Hub.Power.Battery) is { } cue) Pulse(cue);
+        // Never go on showing a charge after the charger is out, and let it start again when it is back in.
+        if (!connected && _light?.EndCharging() == true) _limiter.Ended();
+        if (FeedbackRules.PowerSource(connected, Hub.Power.Battery) is { } cue) Pulse(cue, edges: F.Glow && F.Power);
     }
 
     private void Charge(int before, int after)
     {
-        if (F.Power && S.BatteryAlerts && FeedbackRules.Charge(before, after, Hub.Power.OnAc) is { } cue) Pulse(cue);
+        if (FeedbackRules.Charge(before, after, Hub.Power.OnAc) is { } cue) Pulse(cue, edges: F.Glow && F.Power);
     }
 
     private void Network(DeviceEvents.NetKind kind, string name, bool connected)
@@ -205,13 +207,27 @@ internal sealed class IslandFeedback
         Hub.Store.SaveData();
     }
 
-    internal bool Pulse(GlowCue cue, bool preview = false, GlowEdge? origin = null)
+    /// <param name="edges">Whether light runs along the edges; not given: when the screen glow is on, and in every preview.</param>
+    internal bool Pulse(GlowCue cue, bool preview = false, GlowEdge? origin = null, bool? edges = null)
     {
         var now = Environment.TickCount64;
-        if (!preview && (!F.Glow || now < _quietUntil)) return false;
-        if (!Available() || !preview && !_limiter.Accept(cue, now)) return false;
+        bool light = edges ?? (preview || F.Glow);
+        ChargeScene? scene = F.ChargeOnScreen && GlowEffect.Available && FeedbackRules.Level(cue, Hub.Power.Battery, preview) is int level
+            ? new(level, ChargeScene.Named(F.ChargeStyle)) : null;
+        if (!light && scene is null || !preview && now < _quietUntil) return false;
+        if (!Available()) return false;
+        if (!preview && !_limiter.Accept(cue, now, (long)EdgeLight.Length(scene is not null).TotalMilliseconds)) return false;
+        bool ripple = F.Ripple && (preview || _limiter.Ripple(now));
         var targets = _island.Windows.Where(w => w.IsVisible).Select(w => Monitors.Find(w.Device)).DistinctBy(m => m.Device);
         Color? album = cue == GlowCue.Music ? _island.Windows.FirstOrDefault()?.AlbumAccent : null;
-        return (_light ??= new EdgeLight()).Play(targets, cue, F.Strength, album, origin ?? GlowWave.Origin(F.Origin, S.Edge));
+        return (_light ??= new EdgeLight()).Play(targets, cue, F.Strength, album, origin ?? GlowWave.Origin(F.Origin, S.Edge), ripple,
+            device => _island.Windows.FirstOrDefault(w => w.IsVisible && w.Device == device), scene, light);
+    }
+
+    /// <summary>Plugging in, as it is set up now: on the island, on the screen or both.</summary>
+    internal bool PreviewCharging()
+    {
+        if (S.BatteryAlerts || !F.ChargeOnScreen) _island.Demo("charging");
+        return !F.ChargeOnScreen || Pulse(GlowCue.Charging, preview: true, edges: F.Glow && F.Power);
     }
 }

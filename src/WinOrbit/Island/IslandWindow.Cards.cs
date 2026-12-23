@@ -39,9 +39,10 @@ public partial class IslandWindow
     /// <param name="onClick">Clicking the card does this (and closes it) instead of opening the island.</param>
     /// <param name="file">Dragging the card drags this file into another app.</param>
     /// <param name="actions">Small icon buttons on the right of the card.</param>
+    /// <param name="finishFrom">Something finished: its ring, in this colour, closes and becomes a green check mark.</param>
     /// <param name="logo">An app's logo, shown whole in the middle of a neutral glass tile (notifications).</param>
     public void ShowCard(string glyph, string title, string subtitle, Color color, double seconds = 3, bool? toggle = null, string? cap = null, Color? switchColor = null, ImageSource? art = null,
-        Action? onClick = null, string? file = null, IReadOnlyList<(string Glyph, string Name, Action Do)>? actions = null, ImageSource? logo = null)
+        Action? onClick = null, string? file = null, IReadOnlyList<(string Glyph, string Name, Action Do)>? actions = null, ImageSource? logo = null, Color? finishFrom = null)
     {
         if (_expanded || !IsVisible) return;
         EndSatellite(true);   // a card takes over the whole island
@@ -59,11 +60,10 @@ public partial class IslandWindow
         CardCap.Visibility = cap is null ? Visibility.Collapsed : Visibility.Visible;
         CardGlyph.Text = glyph; CardCap.Text = cap ?? "";
         CardGlyph.Foreground = ink; CardCap.Foreground = ink;
-        var fill = new LinearGradientBrush(Color.FromArgb(0x50, color.R, color.G, color.B), Color.FromArgb(0x24, color.R, color.G, color.B), 90);
-        fill.Freeze();
-        CardTileFill.Background = fill;
+        CardTileFill.Background = TileFill(finishFrom ?? color);
+        PlayFinish(finishFrom);
         // Concentric with the card whatever the island's shape: each tile corner is the card's corner minus the margin.
-        var outer = ShapeCorners(S.Shape, CardHeight / 2, Edge);
+        var outer = CornersFor(S, CardHeight / 2, Edge);
         static double Inset(double v) => Math.Max(5, v - 10);
         var tile = new CornerRadius(Inset(outer.TopLeft), Inset(outer.TopRight), Inset(outer.BottomRight), Inset(outer.BottomLeft));
         CardTileFill.CornerRadius = tile; CardTileEdge.CornerRadius = tile;
@@ -133,7 +133,7 @@ public partial class IslandWindow
 
         _cardTimer ??= new DispatcherTimer();
         _cardTimer.Stop();
-        _cardTimer.Interval = TimeSpan.FromSeconds(seconds);
+        _cardTimer.Interval = TimeSpan.FromSeconds(IslandTuning.Time(S, "cardTime", seconds));
         _cardTimer.Tick -= OnCardTimer;
         _cardTimer.Tick += OnCardTimer;
         _cardTimer.Start();
@@ -249,9 +249,10 @@ public partial class IslandWindow
         if (feel.IsCalm) { FadeIn(Compact, 220, 90); if (blur) BlurPass(Compact, 6, 0, 260, 90); }
         else Motion.To(Compact, OpacityProperty, 1, 240);
         // Back to the capsule without dipping below its size (a dip reads as a wobble, and squeezes the text).
-        Springs.To(Pill, HeightProperty, CollapsedHeight, feel.CloseResponse, feel.CloseDamping);
-        Springs.To(this, RadiusProperty, CollapsedRadius, feel.CloseResponse, feel.CloseDamping);
+        CloseTo(Pill, HeightProperty, CollapsedHeight, feel.CloseResponse, feel);
+        CloseTo(this, RadiusProperty, CollapsedRadius, feel.CloseResponse, feel);
         Pop(CNormal, 0.94);
         RefreshCompact();   // springs the width back to the capsule's content
+        PayOwedSoon();
     }
 }

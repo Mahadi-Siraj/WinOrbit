@@ -69,6 +69,18 @@ public sealed class WindowsRecoveryTests : IDisposable
     }
 
     [Fact]
+    public void Windows_picks_the_accent_itself_again_if_it_did_before()
+    {
+        var auto = "1";
+        Recovery.Apply([], () => "#162233", () => auto = "0", () => auto);
+        Recovery.Apply([], () => "#445566", () => auto = "0", () => auto);   // a second change keeps the first original
+        var said = new List<string>();
+        Assert.Equal(1, Recovery.Restore([], hex => { said.Add(hex); auto = "0"; }, _ => true, null, v => { said.Add(v); auto = v; }).Restored);
+        Assert.Equal(["#162233", "1"], said);
+        Assert.Equal("1", auto);
+    }
+
+    [Fact]
     public void Retry_restores_only_failed_settings_and_archives_after_success()
     {
         bool reject = false;

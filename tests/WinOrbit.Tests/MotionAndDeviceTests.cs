@@ -337,7 +337,7 @@ public class MotionAndDeviceTests
     [InlineData(@"logs\winorbit.json", false)]
     [InlineData("readme.txt", false)]
     public void Backups_never_carry_the_windows_tweak_originals(string path, bool included)
-        => Assert.Equal(included, WinOrbit.Shell.Pages.SettingsPage.BackupIncludes(path));
+        => Assert.Equal(included, WinOrbit.Core.DataBackup.Includes(path));
 
     [Theory]
     [InlineData(0x04090409L, "00000409")]   // English (US), US keys

@@ -1,0 +1,20 @@
+namespace WinOrbit.Island;
+
+/// <summary>One way Music Mode can show the words. A new look needs a stage and a line in <see cref="All"/>, nothing else.</summary>
+internal sealed record MusicLook(string Id, string Name, string About, Func<LyricStage> Make)
+{
+    internal static readonly MusicLook[] All =
+    [
+        new("constellation", "Constellation", "Each line is a map of stars", () => new ConstellationStage()),
+        new("word", "Big Word", "One word at a time", () => new BigWordStage()),
+        new("lines", "Lines", "The words scroll by", () => new LinesStage()),
+        new("ember", "Ember", "Words heat up as they are sung", () => new EmberStage()),
+        new("page", "Front Page", "Every line set like a magazine", () => new FrontPageStage()),
+        new("slam", "Slam", "Words thrown on like stickers", () => new SlamStage()),
+        new("terminal", "Terminal", "The song types itself", () => new TerminalStage()),
+        new("departures", "Departures", "Letters flip on a station board", () => new DeparturesStage()),
+    ];
+
+    /// <summary>The look with this name, or the first one when a newer or edited settings file names another.</summary>
+    internal static MusicLook Find(string? id) => Array.Find(All, l => l.Id == id) ?? All[0];
+}

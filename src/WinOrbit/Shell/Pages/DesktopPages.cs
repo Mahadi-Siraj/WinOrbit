@@ -46,7 +46,7 @@ public sealed class WallpaperPage : PageBase
         top.Children.Add(Kit.Card(info, new Thickness(20, 16, 20, 18)).At(0, 2));
         Children.Add(top);
 
-        Children.Add(Kit.Section("Wallpaper awareness", null,
+        Children.Add(Kit.Open(Kit.Fold(Glyph.Picture, "Wallpaper awareness", "Colours that follow your wallpaper.", null, Kit.FoldState.None,
             Kit.ToggleRow("Extract colours from my wallpaper", "When off, WinOrbit uses a neutral built-in palette and never reads the wallpaper's pixels.", Hub.Settings.WallpaperAutoExtract, v =>
             {
                 Hub.Settings.WallpaperAutoExtract = v; Hub.Store.Save(); Hub.Theme.Apply();
@@ -55,7 +55,7 @@ public sealed class WallpaperPage : PageBase
                     ? $"{app} is drawing your desktop. WinOrbit takes an in-memory snapshot of just the wallpaper layer every few minutes (paused during fullscreen apps) so the glass matches what you see. Nothing is saved to disk."
                     : "For Wallpaper Engine and Lively Wallpaper. Takes an in-memory snapshot of just the wallpaper layer every few minutes; never captures other windows.",
                 Hub.Settings.LiveWallpaperCapture, async v => { Hub.Settings.LiveWallpaperCapture = v; Hub.Store.Save(); await Hub.Wallpaper.RefreshAsync(true); Rebuild(); }),
-            Kit.Row("Updates", "Changes are detected the moment Windows reports a new wallpaper or slideshow image — no polling.", Kit.Chip("Automatic", "T.Good", Glyph.Check))));
+            Kit.Row("Updates", "Changes are detected the moment Windows reports a new wallpaper or slideshow image — no polling.", Kit.Chip("Automatic", "T.Good", Glyph.Check)))));
 
         // ---------------- gradient editor ----------------
         var g = Hub.Theme.Current.Gradient;
@@ -98,9 +98,9 @@ public sealed class WallpaperPage : PageBase
             };
             presets.Children.Add(b);
         }
-        Children.Add(Kit.Section("Gradient presets", "Hand-picked starting points. Click to use one; tweak it above.", presets));
+        Children.Add(Kit.Fold(Glyph.Star, "Gradient presets", "Starting points. Click to use one.", null, Kit.FoldState.None, presets));
 
-        Children.Add(Kit.Section("Gradient wallpaper", null,
+        Children.Add(Kit.Fold(Glyph.Photo, "Gradient wallpaper", "Make a wallpaper from the gradient.", null, Kit.FoldState.None,
             Kit.Row("Use this gradient as my wallpaper", "Renders the gradient at your screen resolution and sets it as the desktop background. Your current wallpaper is remembered and restored by “Revert all” on Windows Tweaks.",
                 Kit.Btn("Apply as wallpaper", ApplyAsWallpaper, Glyph.Picture), false)));
         RenderStops();
@@ -166,7 +166,7 @@ public sealed class WallpaperPage : PageBase
 public sealed class IslandPage : PageBase
 {
     public override string Title => "Dynamic Island";
-    public override string Subtitle => "A living capsule at the top of your screen. Click it to expand; scroll on it for volume; drag it to move. Press " + Hub.Settings.General.HotkeyIsland + " to open it with the keyboard.";
+    public override string Subtitle => "Click it to open, scroll on it for volume, drag it to move. " + Hub.Settings.General.HotkeyIsland + " opens it from the keyboard.";
     private static IslandSettings S => Hub.Settings.Island;
     /// <summary>What a tab is for, shown under its name in Island layout.</summary>
     private static string TabBlurb(string id) => id switch
@@ -246,7 +246,7 @@ public sealed class IslandPage : PageBase
                 }, tooltip: "Choose the Wallpaper tab folder"),
                 Kit.Btn("Automatic", () => { S.WallpaperFolder = ""; FolderNote(); Save(); }, tooltip: "Let the Wallpaper tab pick the folder")));
         System.Windows.Automation.AutomationProperties.SetName(folder, "Wallpaper tab folder");
-        return Kit.Section("Island layout", "Keep only what you use, in the order you like, at the size you like. On the island, ←/→ or the number keys switch between tabs.",
+        return Kit.Fold(Glyph.Tiles, "Island layout", "Which tabs it has, in which order, and how big it opens.", "Keep only what you use, in the order you like, at the size you like. On the island, ←/→ or the number keys switch between tabs.", Kit.FoldState.None,
             size, tabs, wallpaperRow,
             Kit.Row("Reset", "Standard size, every tab back in its usual order.", Kit.Btn("Reset layout", () => { S.TabOrder.Clear(); Resize(460, 290); Rebuild(); }), false));
     }
@@ -257,7 +257,7 @@ public sealed class IslandPage : PageBase
     {
         var o = Hub.Settings.MusicMode;
         void Keep() { Hub.Store.Save(); WinOrbit.Island.MusicMode.SettingsChanged(); }
-        var looks = WinOrbit.Island.MusicPicker.Looks;
+        var looks = WinOrbit.Island.MusicLook.All;
         var grounds = new[] { "aura", "cover", "black" };
         return Kit.Group(
             Kit.ToggleRow("Music Mode", "The song fills the screen: its words as they are sung, over the cover's own colours. Open it from the island's media tab or the launcher.",
@@ -270,7 +270,7 @@ public sealed class IslandPage : PageBase
                     App.Current.RegisterHotkeys();
                     if (v) SettingsPage.WarnIfTaken(Hub.Settings.General.HotkeyMusic);
                 }, false, Glyph.Music),
-            Kit.Row("Look", "See all three playing your song before you choose.", Kit.Buttons(
+            Kit.Row("Look", "See them all with your song before you choose.", Kit.Buttons(
                 Kit.Combo(looks.Select(l => l.Name), Math.Max(0, Array.FindIndex(looks, l => l.Id == o.Style)), i => { o.Style = looks[i].Id; Keep(); }, 150),
                 Kit.Btn("Compare", () => WinOrbit.Island.MusicMode.Preview(looks: true)))),
             Kit.Row("Background", "Aura drifts in the cover's colours. Cover is the picture itself, blurred.",
@@ -377,7 +377,7 @@ public sealed class IslandPage : PageBase
         Status();
 
         var index = Math.Max(0, Array.FindIndex(AiChat.Providers, x => x.Id == a.Provider));
-        return Kit.Section("AI chat", "Chat with an AI from the island: a model running on this PC (free; nothing leaves your computer) or a service like Claude or OpenAI with your own key (you pay that service). Off by default. Answers are plain text; nothing in them is opened or run, and the chat is forgotten when WinOrbit closes.",
+        return Kit.Fold(GlyphChatRow, "AI chat", "Ask an AI from the island.", "Chat with an AI from the island: a model running on this PC (free; nothing leaves your computer) or a service like Claude or OpenAI with your own key (you pay that service). Off by default. Answers are plain text; nothing in them is opened or run, and the chat is forgotten when WinOrbit closes.", Kit.FoldState.First,
             Kit.ToggleRow("AI chat", "Adds an AI tab to the island. Messages are sent only when you press Enter, and only to the service below. A model on this PC needs only this switch; an online service also needs network access (Settings › Privacy & network) and its address must use https. Each request shows in the network ledger (the service's name, never what you wrote).",
                 a.Enabled, v => { a.Enabled = v; if (!v) Hub.AiChat.Clear(); Save(); Status(); }, true, ""),
             Kit.Row("Model service", null, Kit.Combo(AiChat.Providers.Select(x => x.Name), index, i =>
@@ -411,6 +411,7 @@ public sealed class IslandPage : PageBase
         }, Glyph.Copy);
         return b;
     }
+    private const string GlyphChatRow = "\uE99A", GlyphBellRow = "\uEA8F";
     private const string GlyphMicRow = "";
 
     private void ImportCalendar()
@@ -437,6 +438,11 @@ public sealed class IslandPage : PageBase
         catch (Exception ex) { Dialogs.Message("Import failed", ex.Message); }
     }
     private static bool Side => S.Edge is "Left" or "Right";
+    /// <summary>Brings the plain controls up to date after undo or a ready look; the pictures follow on their own.</summary>
+    private Action? _follow;
+
+    protected override void OnEnter() => Live(() => { LookDesk.Changed += Follow; Follow(); }, () => LookDesk.Changed -= Follow);
+    private void Follow() => _follow?.Invoke();
 
     /// <summary>A list of apps (process names) as removable chips, plus "Add app…" which lists the apps open right now.</summary>
     private static WrapPanel AppPicker(List<string> list)
@@ -465,105 +471,123 @@ public sealed class IslandPage : PageBase
         return panel;
     }
 
+    /// <summary>Shows each of these on the island, with pretend news.</summary>
+    private static UIElement Try(params (string Name, string Demo)[] demos) => Kit.WideRow("Preview", null,
+        Kit.WrapButtons([.. demos.Select(d => Kit.Btn(d.Name, () => Hub.Island.Demo(d.Demo)))]));
+
     protected override void Build()
     {
-        Children.Add(Kit.Notice(Glyph.More, S.Enabled ? "The island is running" : "The island is off", S.Enabled ? "Try it now — the island will expand on your screen." : "Turn it on to get time, media, timers and quick controls at the top of your screen.", S.Enabled ? "T.Good" : "T.Warn",
-            S.Enabled ? Kit.Btn("Expand now", () => Hub.Island.Expand()) : Kit.Btn("Turn on", () => { S.Enabled = true; Save(); Rebuild(); }, null, true)));
+        Pinned.Content = LookDesk.Stage(out var stage);
+        if (!S.Enabled)
+            Children.Add(Kit.Notice(Glyph.More, "The island is off", "Turn it on to get time, media, timers and quick controls at the edge of your screen.", "T.Warn",
+                Kit.Btn("Turn on", () => { S.Enabled = true; Save(); Rebuild(); }, null, true)));
 
         var monitors = Monitors.All();
         var monitorOptions = new List<string> { "Primary display", "Every display" };
         monitorOptions.AddRange(monitors.Select(m => m.Label));
         var selected = S.Monitor == "primary" ? 0 : S.Monitor == "all" ? 1 : 2 + Math.Max(0, monitors.FindIndex(m => m.Device == S.Monitor));
-        Children.Add(IslandLayout());
+        var size = Kit.Slider(0.8, 1.4, S.Scale, v => { if (Math.Abs(v - S.Scale) > 0.004) LookDesk.Change("direct:Size", () => S.Scale = Math.Round(v, 2)); }, v => $"{v * 100:0}%");
+        _follow = () => { if (size.Tag is Slider { IsMouseCaptureWithin: false } s && Math.Abs(s.Value - S.Scale) > 0.004) s.Value = S.Scale; };
+        Children.Add(Kit.Heading("Look and place"));
+        Children.Add(Kit.Open(Kit.Fold(Glyph.Drop, "Appearance", "Pick a picture. The preview and your island change at once.", null, Kit.FoldState.None,
+            LookPictures.Row("Shape", null, LookPictures.Shapes, false, () => stage.Show(IslandStage.Pose.Closed)),
+            LookPictures.Row("Material", null, LookPictures.Materials),
+            LookPictures.Row("Motion", "Point at one to see it move. Reduce motion in Appearance switches both off.", LookPictures.Motions, chosen: stage.Play),
+            Kit.Adv(LookPictures.Row("Thickness", null, LookPictures.Thicknesses, chosen: () => stage.Show(IslandStage.Pose.Closed))),
+            Kit.Row("Size", null, size),
+            Kit.Adv(Kit.Row("Every detail by hand", "Opacity, rim, glow, springs, timing and colours.", Kit.Buttons(
+                Kit.Btn("Master mode", () => Owner?.Navigate("master"), Glyph.Color), Kit.Btn("Edit glass", () => Owner?.Navigate("studio"), Glyph.Drop)))))));
 
-        Children.Add(Kit.Section("Placement", null,
+        // Which rows there are, and what they are called, depends on the edge.
+        var place = new StackPanel();
+        void Place()
+        {
+            place.Children.Clear();
+            place.Children.Add(Kit.Adv(Kit.SliderRow(Side ? "Vertical offset" : "Horizontal offset", "Distance from the middle of the edge. You can also drag the island.", -900, 900, S.OffsetX, v => { S.OffsetX = Math.Round(v); Save(); }, v => $"{v:0}")));
+            place.Children.Add(Kit.Adv(Kit.SliderRow($"Distance from {(S.Edge == "Top" ? "top" : S.Edge == "Bottom" ? "the taskbar" : "the edge")}", null, 0, 120, S.OffsetY, v => { S.OffsetY = Math.Round(v); Save(); }, v => $"{v:0} px")));
+            place.Children.Add(Kit.Row("Centre the island", S.OffsetX == 0 ? "It's exactly centred now." : $"It's {Math.Abs(S.OffsetX):0} px {(S.OffsetX < 0 ? (Side ? "above" : "left") : (Side ? "below" : "right"))} of centre.",
+                Kit.Btn("Centre now", () => { Hub.Island.Centre(); Place(); }, Glyph.Check, true)));
+        }
+        Place();
+        Children.Add(Kit.Fold(Glyph.Monitor, "Placement", "On or off, which display and which edge.", null, Kit.FoldState.First,
             Kit.ToggleRow("Show the Dynamic Island", null, S.Enabled, v => { S.Enabled = v; Save(); }, false),
+            LookPictures.EdgeRow(Place),
             Kit.Row("Display", monitors.Count > 1 ? "With several displays each island can be dragged to its own position." : "Only one display is connected.",
                 Kit.Combo(monitorOptions, selected, i => { S.Monitor = i == 0 ? "primary" : i == 1 ? "all" : monitors[i - 2].Device; Save(); })),
-            Kit.Row("Screen edge", "Top, just above the taskbar, or against either side; it opens away from the edge. You can also drag the island right up to another edge.",
-                Kit.Segmented(WinOrbit.Island.IslandWindow.Edges, Math.Max(0, Array.IndexOf(WinOrbit.Island.IslandWindow.Edges, S.Edge)), i => { S.Edge = WinOrbit.Island.IslandWindow.Edges[i]; S.OffsetX = 0; S.PerMonitorOffset.Clear(); Save(); Rebuild(); })),
-            Kit.Adv(Kit.SliderRow(Side ? "Vertical offset" : "Horizontal offset", "Distance from the middle of the edge. You can also drag the island.", -900, 900, S.OffsetX, v => { S.OffsetX = Math.Round(v); Save(); }, v => $"{v:0}")),
-            Kit.Adv(Kit.SliderRow($"Distance from {(S.Edge == "Top" ? "top" : S.Edge == "Bottom" ? "the taskbar" : "the edge")}", null, 0, 120, S.OffsetY, v => { S.OffsetY = Math.Round(v); Save(); }, v => $"{v:0} px")),
-            Kit.Row("Centre the island", S.OffsetX == 0 ? "It's exactly centred now." : $"It's {Math.Abs(S.OffsetX):0} px {(S.OffsetX < 0 ? (Side ? "above" : "left") : (Side ? "below" : "right"))} of centre.",
-                Kit.Btn("Centre now", () => { Hub.Island.Centre(); Rebuild(); }, Glyph.Check, true)),
+            place,
             Kit.Adv(Kit.ToggleRow("Snap to centre while dragging", "The island clicks into the exact centre when you drag it close.", S.SnapToCentre, v => { S.SnapToCentre = v; Save(); })),
-            Kit.Adv(Kit.ToggleRow("Keep centred", "Dragging only changes the distance from the edge.", S.KeepCentred, v => { S.KeepCentred = v; if (v) Hub.Island.Centre(); Save(); Rebuild(); })),
-            Kit.Row("Reset position", "Back to the top centre on every display.", Kit.Btn("Reset", () => { S.Edge = "Top"; S.OffsetX = 0; S.OffsetY = 10; S.PerMonitorOffset.Clear(); Save(); Rebuild(); }, Glyph.Refresh))));
-
-        var materials = GlassSurface.Materials;
-        Children.Add(Kit.Section("Appearance", null,
-            Kit.Row("Material", "Glass frosts your wallpaper, Gradient fades from your accent colour into your wallpaper's colours (opaque), Smoked is a deep tint, Solid is fully opaque in the theme's colour, Black is plain true black with a fine edge (the cleanest and cheapest to draw).", Kit.Segmented(materials, Math.Max(0, Array.IndexOf(materials, GlassSurface.Material(S.Material))), i => { S.Material = materials[i]; Save(); }), false),
-            Kit.SliderRow("Size", null, 0.8, 1.4, S.Scale, v => { S.Scale = Math.Round(v, 2); Save(); }, v => $"{v * 100:0}%"),
-            Kit.Adv(Kit.SliderRow("Opacity", null, 0.3, 1, S.Opacity, v => { S.Opacity = Math.Round(v, 2); Save(); }, v => $"{v * 100:0}%")),
-            Kit.Adv(Kit.Row("Rim", "A coloured edge around the island. Glass keeps the material's own light rim.",
-                Kit.Segmented(WinOrbit.Island.IslandWindow.Rims.Select(r => r.Name).ToArray(), Math.Max(0, Array.FindIndex(WinOrbit.Island.IslandWindow.Rims, r => r.Id == S.Rim)), i => { S.Rim = WinOrbit.Island.IslandWindow.Rims[i].Id; Save(); }), false)),
-            Kit.Adv(Kit.ToggleRow("Rim glow", "A soft halo in the rim's colours around the island.", S.RimGlow, v => { S.RimGlow = v; Save(); }, true)),
-            Kit.WideRow("Shape", "Capsule is fully round; Rounded and Square are soft and crisp rectangles; Notch sits flush against its screen edge like a camera notch; Drop is tighter at the edge and round away from it.",
-                Kit.Segmented(WinOrbit.Island.IslandWindow.Shapes, Math.Max(0, Array.IndexOf(WinOrbit.Island.IslandWindow.Shapes, S.Shape)), i => { S.Shape = WinOrbit.Island.IslandWindow.Shapes[i]; Save(); })),
-            Kit.Row("Motion", "Calm opens and closes without a bounce: old content blurs away and the new comes into focus, easy to watch all day. Lively is springier, with a little overshoot and content that pops in. Reduce motion in Settings switches both off.",
-                Kit.Segmented(WinOrbit.Island.IslandFeel.Names, WinOrbit.Island.IslandFeel.For(S.Feel).IsCalm ? 0 : 1, i => { S.Feel = WinOrbit.Island.IslandFeel.Names[i]; Save(); Hub.Island.Demo("wifi"); }), false),
-            Kit.Adv(Kit.Row("Thickness", "How tall the collapsed island is.",
-                Kit.Segmented(WinOrbit.Island.IslandWindow.Thicknesses, Math.Max(0, Array.IndexOf(WinOrbit.Island.IslandWindow.Thicknesses, S.Thickness)), i => { S.Thickness = WinOrbit.Island.IslandWindow.Thicknesses[i]; Save(); }))),
-            Kit.Adv(Kit.Row("Colours", "The island uses the active theme's glass, accent and wallpaper gradient.", Kit.Btn("Edit glass", () => Owner?.Navigate("studio"), Glyph.Drop)))));
+            Kit.Adv(Kit.ToggleRow("Keep centred", "Dragging only changes the distance from the edge.", S.KeepCentred, v => { S.KeepCentred = v; if (v) Hub.Island.Centre(); Save(); Place(); })),
+            Kit.Row("Reset position", "Back to the top centre on every display.", Kit.Btn("Reset", () => { S.Edge = "Top"; S.OffsetX = 0; S.OffsetY = 10; S.PerMonitorOffset.Clear(); LookDesk.Moved(); Place(); }, Glyph.Refresh))));
+        Children.Add(IslandLayout());
 
         var glances = WinOrbit.Island.IslandWindow.Glances;
-        Children.Add(Kit.Section("Collapsed capsule", "What the compact pill shows. Live activity (a timer, a download, or media) takes the left side.",
+        Children.Add(Kit.Fold(Glyph.Clock, "Collapsed capsule", "What the small island shows when it is closed.", "Live activity (a timer, a download, or media) takes the left side.", Kit.FoldState.None,
             Kit.WideRow("When nothing is happening", "Clock shows the time and date (switch them below). Rather have a clock widget on the desktop? Pick System for CPU and memory, Status for Wi-Fi, Bluetooth and battery, Eyes for a pair of eyes that follow your pointer and blink (they nod off when the pointer rests for a minute), or Quiet for just the glass.",
                 Kit.Segmented(glances.Select(g => g.Name).ToArray(), Math.Max(0, Array.FindIndex(glances, g => g.Id == WinOrbit.Island.IslandWindow.GlanceOf(S.Glance))), i => { S.Glance = glances[i].Id; Save(); Rebuild(); })),
             Kit.ToggleRow("Time", "With Clock.", S.ShowTime, v => { S.ShowTime = v; Save(); }, true, Glyph.Clock),
             Kit.ToggleRow("Date", "With Clock.", S.ShowDate, v => { S.ShowDate = v; Save(); }, true, Glyph.Calendar),
             Kit.ToggleRow("Now playing", null, S.ShowMedia, v => { S.ShowMedia = v; Save(); }, true, Glyph.Music),
             Kit.ToggleRow("Active timer", null, S.ShowTimer, v => { S.ShowTimer = v; Save(); }, true, Glyph.Stopwatch),
-            Kit.Adv(Kit.ToggleRow("CPU and memory", "Beside the clock. Samples system load only while visible.", S.ShowSystem, v => { S.ShowSystem = v; Save(); }, true, Glyph.Chip)),
-            Kit.ToggleRow("Download activity","Watches your Downloads folder for files that browsers are still downloading, and shows a card when one finishes — click it to open the file, or drag it into any app. Only file names are read, locally.", S.WatchDownloads, v => { S.WatchDownloads = v; Save(); }, true, Glyph.Download)));
+            Kit.Adv(Kit.ToggleRow("CPU and memory", "Beside the clock. Samples system load only while visible.", S.ShowSystem, v => { S.ShowSystem = v; Save(); }, true, Glyph.Chip))));
 
-        Children.Add(MusicModeSection());
-        Children.Add(FeedbackSection.Light());
+        Children.Add(Kit.Heading("Effects"));
+        Children.Add(FeedbackSection.Charging(out var refresh));
+        Children.Add(FeedbackSection.Light(refresh));
         Children.Add(FeedbackSection.Greetings());
+        Children.Add(MusicModeSection());
 
-        Children.Add(Kit.Section("Live activities", "Things the island shows on its own, the moment they happen. Windows pushes these events; the lock-key check is the one exception, noted below.",
+        Children.Add(Kit.Heading("Live activities"));
+        // What the island shows on its own, the moment it happens. Windows pushes these events; the lock keys and the keyboard
+        // language are the exceptions, and their rows say so.
+        Children.Add(Kit.Fold(Glyph.Volume, "Sound and keys", "The volume meter, lock keys and keyboard language.", null, Kit.FoldState.Count,
             Kit.ToggleRow("Volume and brightness meter", "Changing the volume — keyboard keys, the taskbar, scrolling on the island — or a laptop's brightness shows a glass meter in the capsule.", S.VolumeHud, v => { S.VolumeHud = v; Save(); }, false, Glyph.Volume),
-            Kit.ToggleRow("Charging and battery", "On laptops: a moment in the capsule when you plug in or unplug, and a warning at 20 % and 10 %.", S.BatteryAlerts, v => { S.BatteryAlerts = v; Save(); }, true, Glyph.Battery),
             Kit.ToggleRow("Caps Lock, Num Lock and Scroll Lock", "A key cap with its light when you switch one. WinOrbit asks Windows whether the three lock lights are on about eight times a second; it never sees what you type.", S.LockKeyAlerts, v => { S.LockKeyAlerts = v; Save(); }, true, Glyph.Keyboard),
             Kit.Adv(Kit.ToggleRow("Keyboard language", "A key cap with the language (EN, BN, FR…) when you switch keyboards with Win+Space, Alt+Shift or the taskbar. Only runs when you have more than one keyboard: WinOrbit then asks Windows which keyboard the app in front uses, four times a second. It never sees what you type.", S.LanguageAlerts, v => { S.LanguageAlerts = v; Save(); }, true, Glyph.Globe)),
+            Try(("Volume", "volume"), ("Microphone", "mic"), ("Caps Lock", "caps"), ("Keyboard language", "language"))));
+        Children.Add(Kit.Fold(Glyph.Bluetooth, "Devices and connections", "Wi-Fi, headphones, drives and Windows switching modes.", null, Kit.FoldState.Count,
             Kit.ToggleRow("Wi-Fi and Ethernet", "Connected (with the network's name) and disconnected. Read locally from Windows; nothing is sent anywhere.", S.NetworkAlerts, v => { S.NetworkAlerts = v; Save(); }, true, Glyph.Wifi),
             Kit.ToggleRow("Bluetooth devices", "Your paired headphones, keyboards, mice and phones connecting and disconnecting.", S.BluetoothAlerts, v => { S.BluetoothAlerts = v; Save(); }, true, Glyph.Bluetooth),
             Kit.Adv(Kit.ToggleRow("USB devices", "Drives, mice, controllers and other USB devices plugged in or removed, by name.", S.UsbAlerts, v => { S.UsbAlerts = v; Save(); }, true, Glyph.Usb)),
+            Kit.Adv(Kit.ToggleRow("Display and system modes", "Dark or light mode, night light and airplane mode switching on or off. Windows signals each change; nothing is checked on a timer.", S.SystemAlerts, v => { S.SystemAlerts = v; Save(); }, true, Glyph.Moon)),
+            Try(("Wi-Fi", "wifi"), ("Bluetooth", "bluetooth"), ("USB", "usb"), ("Wi-Fi off", "wifi-radio"), ("Bluetooth on", "bt-radio"), ("Dark mode", "dark"), ("Night light", "night"), ("Airplane mode", "airplane"))));
+        Children.Add(Kit.Fold(Glyph.Photo, "Files and copies", "Screenshots, downloads and what you copied.", null, Kit.FoldState.Count,
             Kit.ToggleRow("Screenshots", "A card with a thumbnail when a screenshot lands in your Screenshots folder (Win+PrtScn, Snipping Tool). Click it to open the picture, drag it straight into a chat or email, or show it in its folder.", S.ScreenshotCards, v => { S.ScreenshotCards = v; Save(); }, true, Glyph.Photo),
+            Kit.ToggleRow("Download activity","Watches your Downloads folder for files that browsers are still downloading, and shows a card when one finishes — click it to open the file, or drag it into any app. Only file names are read, locally.", S.WatchDownloads, v => { S.WatchDownloads = v; Save(); }, true, Glyph.Download),
+            Kit.ToggleRow("Clipboard history", "Keeps the last 40 copied items in memory for the Clipboard tab. Pinned text is saved; everything else is forgotten when WinOrbit quits. Private copies (password managers) are skipped.", S.ClipboardHistory, v => { S.ClipboardHistory = v; Save(); Hub.Clipboard.Apply(); }, true, Glyph.Copy),
+            Try(("Screenshot", "screenshot"), ("Recording", "record"), ("Download", "download"), ("Timer done", "timer-done"), ("File drop", "shelf-drop"))));
+        Children.Add(Kit.Fold(Glyph.Calendar, "Reminders", "Events that are about to start, and rain.", null, Kit.FoldState.Count,
+            Kit.ToggleRow("Event reminders", "A card ten minutes before, and when, an event you added in the island's calendar starts.", S.EventReminders, v => { S.EventReminders = v; Save(); }, true, Glyph.Calendar),
             Kit.Adv(Kit.ToggleRow("Rain soon", Hub.Weather.Enabled
                     ? "A card when rain or snow is likely within two hours while it's dry now, once per spell. Checks the forecast for your place every 30 minutes, even when no weather is on screen; each check shows in the network ledger."
                     : "Turn on Weather (with your place) in Settings › Privacy & network first. Then it checks the forecast every 30 minutes and shows a card when rain is likely within two hours.",
                 S.RainAlerts, v => { S.RainAlerts = v; Save(); }, true, Glyph.Cloud)),
-            Kit.Adv(Kit.ToggleRow("Display and system modes", "Dark or light mode, night light and airplane mode switching on or off. Windows signals each change; nothing is checked on a timer.", S.SystemAlerts, v => { S.SystemAlerts = v; Save(); }, true, Glyph.Moon)),
-            Kit.ToggleRow("Event reminders", "A card ten minutes before, and when, an event you added in the island's calendar starts.", S.EventReminders, v => { S.EventReminders = v; Save(); }, true, Glyph.Calendar),
-            Kit.Adv(Kit.ToggleRow("Album colours", "While a song plays, the glass glows with the colours of its artwork and cross-fades when the track changes. The Album rim uses them too. Worked out on this PC from the artwork Windows already has.", S.AlbumTint, v => { S.AlbumTint = v; Save(); }, true, Glyph.Color)),
-            Kit.Adv(Kit.ToggleRow("Bars follow the music", "The equaliser in the capsule moves with what's actually playing, tinted by the album art. Reads Windows' output level 20 times a second, only while music plays.", S.AudioReactive, v => { S.AudioReactive = v; Save(); }, true, Glyph.Music)),
+            Try(("Event reminder", "event"), ("Rain soon", "rain"))));
+        Children.Add(Kit.Fold(Glyph.Shield, "Calls and privacy", "Which app is using your microphone, camera or location.", null, Kit.FoldState.Count,
             Kit.ToggleRow("Privacy dots", "Orange while any app uses your microphone, green for the camera, blue for your location — hover to see which app. Read locally from Windows' own privacy records.", S.PrivacyDot, v => { S.PrivacyDot = v; Save(); }, true, Glyph.Shield),
             Kit.Adv(Kit.ToggleRow("Microphone pill", "During a call (or whenever an app uses your microphone) the capsule shows the app, bars that follow your voice and a mute button. Mute is Windows' own microphone mute, so it works in every app. The level is read from Windows' meter; WinOrbit never records or opens the microphone itself.", S.CallPill, v => { S.CallPill = v; Save(); }, true, GlyphMicRow)),
-            Kit.Adv(Kit.ToggleRow("Side bubble for short alerts", "While the capsule shows music, a call, a timer or a download, short alerts (Caps Lock, keyboard language, \"copied\", microphone muted…) split off into a small bubble beside it instead of replacing it, then flow back in.", S.SplitAlerts, v => { S.SplitAlerts = v; Save(); }, true, Glyph.Info)),
+            Try(("Microphone pill", "call"))));
+        Children.Add(Kit.Fold(Glyph.Music, "Music on the island", "Album colours, lyrics, moving bars and new songs.", null, Kit.FoldState.Count,
+            Kit.ToggleRow("Announce track changes", "Briefly shows the new song in the capsule.", S.PeekOnMediaChange, v => { S.PeekOnMediaChange = v; Save(); }),
+            Kit.ToggleRow("Album colours", "While a song plays, the glass glows with the colours of its artwork and cross-fades when the track changes. The Album rim uses them too. Worked out on this PC from the artwork Windows already has.", S.AlbumTint, v => { S.AlbumTint = v; Save(); }, true, Glyph.Color),
+            Kit.ToggleRow("Bars follow the music", "The equaliser in the capsule moves with what's actually playing, tinted by the album art. Reads Windows' output level 20 times a second, only while music plays.", S.AudioReactive, v => { S.AudioReactive = v; Save(); }, true, Glyph.Music),
+            Kit.ToggleRow("Lyrics in the capsule", Hub.Settings.Privacy.LyricsEnabled ? "Shows the line being sung instead of the song title." : "Turn on Synced lyrics in Settings › Privacy & network first.", S.LyricsInCapsule, v => { S.LyricsInCapsule = v; Save(); }, true, Glyph.Note),
+            Kit.ToggleRow("Swipe to skip tracks", "Swipe sideways on the island with two fingers on a touchpad, or tilt the mouse wheel, to go to the next or previous track.", S.SwipeToSkip, v => { S.SwipeToSkip = v; Save(); }, true, Glyph.Music),
+            Try(("New song", "song"), ("Music Mode", "music"))));
+        Children.Add(Kit.Fold(Glyph.Tiles, "Two things at once", "What happens when a second activity or alert arrives.", null, Kit.FoldState.Count,
             Kit.ToggleRow("Two live activities", "When two things run at once (a timer and music, a download and a call), the capsule shows the more important one and the other waits in a round bubble beside it: the album art, or a ring that empties as the timer runs. Click the bubble to open its tab. Off: the capsule shows one at a time.", S.TwoActivities, v => { S.TwoActivities = v; Save(); }, true, ""),
-            Kit.Adv(Kit.ToggleRow("Cards from your scripts and apps", @"Lets programs you run on this PC show a short card on the island — ""Build finished"", ""Backup done"" — by writing one line of JSON to the local pipe \\.\pipe\WinOrbit.Island. Only programs running as you can connect; it is never reachable from the network. Each card names the program that sent it, shows plain text only (no links or buttons), and each program gets a few cards at a time. The user guide has a one-line example. Off by default.",
-                S.AppCards, v => { S.AppCards = v; Save(); }, true, Glyph.Info)),
-            Kit.Adv(Kit.ToggleRow("Live activities from your scripts and apps", @"Lets programs you run on this PC keep a live activity in the capsule, like the island's own timer: a backup's progress ring, a build's step, a game server's player count or a countdown. They write lines of JSON to the same local pipe (\\.\pipe\WinOrbit.Island); only programs running as you can connect, and never over the network. Looks, icons and colours come from a fixed set, everything shows the program's name, and nothing can open, run or link to anything. At most two per program and four in all; one that stops updating for ten minutes ends by itself. Nothing is saved. The user guide has examples. Off by default.",
-                S.AppActivities, v => { S.AppActivities = v; Save(); }, true, "")),
-            Kit.Adv(Kit.ToggleRow("Swipe to skip tracks", "Swipe sideways on the island with two fingers on a touchpad, or tilt the mouse wheel, to go to the next or previous track.", S.SwipeToSkip, v => { S.SwipeToSkip = v; Save(); }, true, Glyph.Music)),
-            Kit.Adv(Kit.ToggleRow("Lyrics in the capsule", Hub.Settings.Privacy.LyricsEnabled ? "Shows the line being sung instead of the song title." : "Turn on Synced lyrics in Settings › Privacy & network first.", S.LyricsInCapsule, v => { S.LyricsInCapsule = v; Save(); }, true, Glyph.Note)),
-            Kit.ToggleRow("Clipboard history", "Keeps the last 40 copied items in memory for the Clipboard tab. Pinned text is saved; everything else is forgotten when WinOrbit quits. Private copies (password managers) are skipped.", S.ClipboardHistory, v => { S.ClipboardHistory = v; Save(); Hub.Clipboard.Apply(); }, true, Glyph.Copy),
-            Kit.WideRow("Preview", "See what each live activity looks like on your island.", Kit.WrapButtons(
-                Kit.Btn("Charging", () => Hub.Island.Demo("charging")), Kit.Btn("Low battery", () => Hub.Island.Demo("low")),
-                Kit.Btn("Volume", () => Hub.Island.Demo("volume")), Kit.Btn("Microphone", () => Hub.Island.Demo("mic")), Kit.Btn("Microphone pill", () => Hub.Island.Demo("call")), Kit.Btn("Side bubble", () => Hub.Island.Demo("split")),
-                Kit.Btn("Caps Lock", () => Hub.Island.Demo("caps")), Kit.Btn("Wi-Fi", () => Hub.Island.Demo("wifi")),
-                Kit.Btn("Bluetooth", () => Hub.Island.Demo("bluetooth")), Kit.Btn("USB", () => Hub.Island.Demo("usb")),
-                Kit.Btn("Wi-Fi off", () => Hub.Island.Demo("wifi-radio")), Kit.Btn("Bluetooth on", () => Hub.Island.Demo("bt-radio")),
-                Kit.Btn("Dark mode", () => Hub.Island.Demo("dark")), Kit.Btn("Night light", () => Hub.Island.Demo("night")),
-                Kit.Btn("Airplane mode", () => Hub.Island.Demo("airplane")), Kit.Btn("Energy saver", () => Hub.Island.Demo("saver")),
-                Kit.Btn("New song", () => Hub.Island.Demo("song")), Kit.Btn("Music Mode", () => Hub.Island.Demo("music")), Kit.Btn("Event reminder", () => Hub.Island.Demo("event")),
-                Kit.Btn("Screenshot", () => Hub.Island.Demo("screenshot")), Kit.Btn("Recording", () => Hub.Island.Demo("record")), Kit.Btn("Download", () => Hub.Island.Demo("download")), Kit.Btn("App activity", () => Hub.Island.Demo("activity")),
-                Kit.Btn("Rain soon", () => Hub.Island.Demo("rain")), Kit.Btn("Two activities", () => Hub.Island.Demo("two")), Kit.Btn("Keyboard language", () => Hub.Island.Demo("language"))))));
+            Kit.Adv(Kit.ToggleRow("Side bubble for short alerts", "While the capsule shows music, a call, a timer or a download, short alerts (Caps Lock, keyboard language, \"copied\", microphone muted…) split off into a small bubble beside it instead of replacing it, then flow back in.", S.SplitAlerts, v => { S.SplitAlerts = v; Save(); }, true, Glyph.Info)),
+            Try(("Two activities", "two"), ("Side bubble", "split"))));
+        Children.Add(Kit.Adv(Kit.Fold(Glyph.Launch, "From your scripts and apps", "Let programs on this PC show cards and activities.", null, Kit.FoldState.Count,
+            Kit.ToggleRow("Cards from your scripts and apps", @"Lets programs you run on this PC show a short card on the island — ""Build finished"", ""Backup done"" — by writing one line of JSON to the local pipe \\.\pipe\WinOrbit.Island. Only programs running as you can connect; it is never reachable from the network. Each card names the program that sent it, shows plain text only (no links or buttons), and each program gets a few cards at a time. The user guide has a one-line example. Off by default.",
+                S.AppCards, v => { S.AppCards = v; Save(); }, true, Glyph.Info),
+            Kit.ToggleRow("Live activities from your scripts and apps", @"Lets programs you run on this PC keep a live activity in the capsule, like the island's own timer: a backup's progress ring, a build's step, a game server's player count or a countdown. They write lines of JSON to the same local pipe (\\.\pipe\WinOrbit.Island); only programs running as you can connect, and never over the network. Looks, icons and colours come from a fixed set, everything shows the program's name, and nothing can open, run or link to anything. At most two per program and four in all; one that stops updating for ten minutes ends by itself. Nothing is saved. The user guide has examples. Off by default.",
+                S.AppActivities, v => { S.AppActivities = v; Save(); }, true, ""),
+            Try(("App activity", "activity")))));
 
+        Children.Add(Kit.Heading("Tabs with their own setup"));
         var exe = AgentSetup.ExePath();
-        Children.Add(Kit.Adv(Kit.Section("Coding agents", "See what AI coding tools on this PC are doing — Claude Code, Codex or your own scripts — in an Agents tab on the island, with a card when one needs your OK and a short note when it's done. Off by default. WinOrbit doesn't change those tools' settings: copy the setup for each tool you use.",
-            Kit.ToggleRow("Coding agents", @"Adds the Agents tab and listens for the tools' updates on the local pipe \\.\pipe\WinOrbit.Island (programs running as you only; never reachable from the network). Each session shows a short title (its first request), its folder's name and a few words like ""Editing app.cs"". Nothing is saved: the list is in memory, sessions drop off after three hours of silence, and turning this off clears it.",
+        Children.Add(Kit.Adv(Kit.Fold(GlyphAgentsRow, "Coding agents", "See what your AI coding tools are doing.", "See what AI coding tools on this PC are doing — Claude Code, Codex or your own scripts — in an Agents tab on the island, with a card when one needs your OK and a short note when it's done. Off by default. WinOrbit doesn't change those tools' settings: copy the setup for each tool you use.", Kit.FoldState.First,
+            Kit.ToggleRow("Coding agents", @"Adds the Agents tab and listens for the tools' updates on the local pipe \\.\pipe\WinOrbit.Island (programs running as you only; never reachable from the network). Each session shows a short title (its first request), its folder's name and a few words like ""Editing app.cs"". Nothing is saved: the list is in memory, sessions drop off after three hours of silence or when their window is closed, and turning this off clears it.",
                 S.CodingAgents, v => { S.CodingAgents = v; Save(); }, false, GlyphAgentsRow),
             Kit.Row("Claude Code", @"Copy, then paste into %USERPROFILE%\.claude\settings.json (merge it with any hooks you already have) — or paste it into Claude Code and ask it to add these hooks. Claude never waits for WinOrbit: every hook runs in the background.",
                 CopyButton("Copy setup", () => AgentSetup.ClaudeCode(exe))),
@@ -573,7 +597,7 @@ public sealed class IslandPage : PageBase
                 CopyButton("Copy example", () => AgentSetup.Own(exe))),
             Kit.Row("Preview", "The card a session shows when it needs you.", Kit.Btn("Needs you", () => Hub.Island.Demo("agent"))))));
 
-        Children.Add(Kit.Section("AI usage", "How much Claude Code has used: the current 5-hour window and when it resets, the last seven days, and today by model and project. Read from the files Claude Code already keeps on this PC, so nothing goes online and no account is needed. Off by default.",
+        Children.Add(Kit.Fold("\uEC4A", "AI usage", "How much Claude Code has used, and when it resets.", "How much Claude Code has used: the current 5-hour window and when it resets, the last seven days, and today by model and project. Read from the files Claude Code already keeps on this PC, so nothing goes online and no account is needed. Off by default.", Kit.FoldState.First,
             Kit.ToggleRow("Usage tab", @"Adds a Usage tab to the island. It reads only times, model names, token counts and project folder names from %USERPROFILE%\.claude\projects (never the conversations), keeps them in memory, and follows new writes only while the tab is open.",
                 S.AiUsage, v => { S.AiUsage = v; Save(); }, false, "\uEC4A"),
             Kit.Row("Preview", "Opens the Usage tab on the island.", Kit.Btn("Open Usage", () => Hub.Island.Demo("usage")))));
@@ -597,7 +621,7 @@ public sealed class IslandPage : PageBase
                 muted.Children.Add(Kit.Row(app, "Doesn't pop up on the island (still listed in the tab).", Kit.Btn("Pop up again", () => { S.NotificationMuted.Remove(app); Hub.Store.Save(); ShowMuted(); })));
         }
         ShowMuted();
-        Children.Add(Kit.Section("Notifications", "Your Windows notifications on the island: a card with the app's logo when one arrives (click it to open the app), and a Notifications tab with everything in Windows' notification centre to open, dismiss or clear. Read on this PC through Windows' own notification access; nothing is saved or sent. Off by default.",
+        Children.Add(Kit.Fold(GlyphBellRow, "Notifications", "Your Windows notifications, on the island.", "Your Windows notifications on the island: a card with the app's logo when one arrives (click it to open the app), and a Notifications tab with everything in Windows' notification centre to open, dismiss or clear. Read on this PC through Windows' own notification access; nothing is saved or sent. Off by default.", Kit.FoldState.First,
             Kit.ToggleRow("Notifications on the island", "Pops up new notifications and adds the Notifications tab. Nothing pops up while Windows is in Do not disturb, a fullscreen game or a presentation. Right-click a notification in the tab to stop one app popping up.",
                 S.Notifications, async v =>
                 {
@@ -614,13 +638,13 @@ public sealed class IslandPage : PageBase
             Kit.Row("Preview", "A sample notification card.", Kit.Btn("Notification", () => Hub.Island.Demo("notification")), false)));
 
 
-        Children.Add(Kit.Section("File shelf", "Drop files, folders, text or links on the island to park them, then drag them out into any app. The shelf keeps paths, never copies, and remembers them after a restart. Pasted pictures and zips you make are kept in WinOrbit's own folder and deleted once they leave the shelf.",
+        Children.Add(Kit.Fold(Glyph.Folder, "File shelf", "Park files on the island and drag them out later.", "Drop files, folders, text or links on the island to park them, then drag them out into any app. The shelf keeps paths, never copies, and remembers them after a restart. Pasted pictures and zips you make are kept in WinOrbit's own folder and deleted once they leave the shelf.", Kit.FoldState.None,
             Kit.ToggleRow("Use once", "An item leaves the shelf as soon as you drag it out somewhere. Off: items stay until you remove them.", S.ShelfUseOnce, v => { S.ShelfUseOnce = v; Save(); }, false, ""),
             Kit.ToggleRow("Send to › WinOrbit shelf", "Adds \"WinOrbit shelf\" to File Explorer's Send to menu (right-click › Show more options › Send to), so you can shelve files without dragging. It's one shortcut in your own SendTo folder; turning this off removes it.",
                 S.ShelfSendTo, v => { S.ShelfSendTo = v; Save(); if (!ShelfSendTo.Apply(v) && v) Dialogs.Message("Couldn't add it", "Windows didn't let WinOrbit create the shortcut. The log has the details."); }, true, Glyph.Share)));
 
         var imported = Hub.Store.Data.Events.Count(e => e.Source is not null);
-        Children.Add(Kit.Adv(Kit.Section("Calendar events", "Bring in events from Outlook, Google Calendar or Apple Calendar: export the calendar as an .ics file, then import it here. It is a one-time copy onto this PC — nothing syncs and nothing goes online.",
+        Children.Add(Kit.Adv(Kit.Fold(Glyph.Calendar, "Calendar events", "Bring in events from another calendar.", "Bring in events from Outlook, Google Calendar or Apple Calendar: export the calendar as an .ics file, then import it here. It is a one-time copy onto this PC — nothing syncs and nothing goes online.", Kit.FoldState.None,
             Kit.Row("Import an .ics file", "Repeating events are filled in from 30 days ago to a year ahead. Importing the same calendar again updates its events instead of doubling them.", Kit.Btn("Import…", ImportCalendar, Glyph.Import), false),
             Kit.Row("Remove imported events", imported == 0 ? "No imported events." : $"{imported} imported event{(imported == 1 ? "" : "s")}. Events you typed in the island stay.",
                 Kit.Btn("Remove", () =>
@@ -632,17 +656,17 @@ public sealed class IslandPage : PageBase
                     Rebuild();
                 }, Glyph.Delete).With(b => b.IsEnabled = imported > 0)))));
 
-        Children.Add(Kit.Section("Behaviour", null,
+        Children.Add(Kit.Heading("How it behaves"));
+        Children.Add(Kit.Fold(Glyph.View, "Behaviour", "When it hides, opens and closes.", null, Kit.FoldState.None,
             Kit.ToggleRow("Hide during fullscreen apps and games", "Gets out of the way the moment a game, video or presentation goes fullscreen on the island's screen, and drops back in when it ends.", S.HideInFullscreen, v => { S.HideInFullscreen = v; Save(); }, false),
             Kit.Adv(Kit.WideRow("Keep showing over", "Fullscreen apps the island stays visible over — say, slides you time with the focus timer.", AppPicker(S.ShowOverFullscreenApps))),
             Kit.Adv(Kit.WideRow("Always hide for", "Apps the island hides for whenever they're in front on its screen, fullscreen or not — a game in a window, a video editor, a screen recorder.", AppPicker(S.HideForApps))),
             Kit.ToggleRow("Auto-hide", "Slides up out of view; touch the top edge of the screen to bring it back.", S.AutoHide, v => { S.AutoHide = v; Save(); }),
             Kit.ToggleRow("Expand on hover", "Opens after resting the pointer on it briefly.", S.ExpandOnHover, v => { S.ExpandOnHover = v; Save(); }),
             Kit.Adv(Kit.SliderRow("Hover delay", "How long the pointer must rest before it opens, so sweeping past the top of the screen doesn't open it.", 0, 1200, S.HoverDelayMs, v => { S.HoverDelayMs = (int)Math.Round(v / 20) * 20; Save(); }, v => $"{v:0} ms", true, 20)),
-            Kit.Adv(Kit.ToggleRow("Announce track changes", "Briefly shows the new song in the capsule.", S.PeekOnMediaChange, v => { S.PeekOnMediaChange = v; Save(); })),
             Kit.Adv(Kit.SliderRow("Shrink after", "Seconds without any interaction before the open island shrinks back (2.5 s after the pointer leaves). 0 keeps it open until you click away.", 0, 30, S.AutoCollapseSeconds, v => { S.AutoCollapseSeconds = (int)v; Save(); }, v => v < 1 ? "Never" : $"{v:0} s", true, 1))));
 
-        Children.Add(Kit.Section("Accessibility", null,
+        Children.Add(Kit.Fold(Glyph.Keyboard, "Accessibility", "Using it with the keyboard, and less motion.", null, Kit.FoldState.None,
             Kit.Row("Keyboard", $"{Hub.Settings.General.HotkeyIsland} opens the island and gives it keyboard focus. Tab moves between controls, Esc closes. The island never steals focus when clicked with the mouse.", Kit.Btn("Change shortcut", () => Owner?.Navigate("settings")), false),
             Kit.Row("Motion", "Reduce motion in Appearance turns off all island animation.", Kit.Btn("Appearance", () => Owner?.Navigate("appearance")))));
     }
@@ -667,7 +691,7 @@ public sealed class WidgetsPage : PageBase
         // Desktop sets: a whole look (clock skin, matching pieces, theme, island glance, liquid glass) in one click.
         var sets = Kit.Gallery();
         foreach (var set in DesktopSets.All) sets.Children.Add(SetCard(set, _previews));
-        Children.Add(Kit.Section("Desktop sets", "A whole look in one click: a clock skin with the pieces made for it, a theme, the island's glance and liquid glass on or off. Using a set replaces the widgets on your desktop; Profiles › Restore previous desktop brings yours back.",
+        Children.Add(Kit.Open(Kit.Fold(Glyph.Profiles, "Desktop sets", "A whole look in one click.", "Each brings a clock skin with the pieces made for it, a theme, the island's glance and liquid glass on or off. Using a set replaces the widgets on your desktop; Profiles › Restore previous desktop brings yours back.", Kit.FoldState.None,
             sets,
             Kit.Buttons(
                 Kit.Btn("Save my desktop as a set…", () =>
@@ -675,7 +699,7 @@ public sealed class WidgetsPage : PageBase
                     if (!Hub.Settings.Widgets.Any(w => w.Visible)) { Dialogs.Message("Nothing to save", "Put a few widgets on your desktop first; a set is made from the ones that are showing."); return; }
                     if (Dialogs.Prompt("Save as a set", "Name", "My desktop") is { Length: > 0 } name) DesktopSets.SaveCurrentAs(name.Trim());
                 }, Glyph.Save),
-                Kit.Btn("Import a set…", ImportSet, Glyph.Import))));
+                Kit.Btn("Import a set…", ImportSet, Glyph.Import)))));
 
         var clocks = Kit.Gallery();
         foreach (var (id, name, size) in ClockWidget.Styles)
@@ -698,7 +722,7 @@ public sealed class WidgetsPage : PageBase
             card.Click += (_, _) => { Hub.Widgets.Add("clock", id, new Dictionary<string, string> { ["style"] = "bare" }, null, size); RenderPlaced(); };
             clocks.Children.Add(card);
         }
-        Children.Add(Kit.Section("Clocks", "Date and time as part of your wallpaper. Each one sits straight on the desktop with a soft shadow; right-click it to change the style or size, or to put it on a glass card.", clocks));
+        Children.Add(Kit.Fold(Glyph.Clock, "Clocks", "Straight on your wallpaper, or on a glass card.", "Date and time as part of your wallpaper. Each one sits straight on the desktop with a soft shadow; right-click it to change the style or size, or to put it on a glass card.", Kit.FoldState.None, clocks));
 
         // Text-only pieces that go with the clock skins, so the whole desktop reads as one design.
         var matching = Kit.Gallery();
@@ -718,7 +742,7 @@ public sealed class WidgetsPage : PageBase
             card.Click += (_, _) => { Hub.Widgets.Add(kindId, variant, new Dictionary<string, string> { ["style"] = "bare" }, null, size); RenderPlaced(); };
             matching.Children.Add(card);
         }
-        Children.Add(Kit.Section("Matching pieces", "Text-only widgets made for the clock skins: no card, straight on the wallpaper. With Match the clock's lettering on (below), every widget takes the clock's letters: mono, condensed or airy.", matching));
+        Children.Add(Kit.Fold(Glyph.Edit, "Matching pieces", "Text-only widgets that go with the clocks.", "Text-only widgets made for the clock skins: no card, straight on the wallpaper. With Match the clock's lettering on (below), every widget takes the clock's letters: mono, condensed or airy.", Kit.FoldState.None, matching));
 
         var gallery = Kit.Gallery();
         foreach (var group in WidgetCatalog.All.GroupBy(k => k.Category))
@@ -740,12 +764,12 @@ public sealed class WidgetsPage : PageBase
             card.Click += (_, _) => { Hub.Widgets.Add(kind.Id); RenderPlaced(); };
             gallery.Children.Add(card);
         }
-        Children.Add(Kit.Section("Add a widget", "Each widget is its own lightweight window and does no work while hidden.", gallery));
+        Children.Add(Kit.Open(Kit.Fold(Glyph.Add, "Add a widget", "Weather, music, system, notes and more.", "Each widget is its own lightweight window and does no work while hidden.", Kit.FoldState.None, gallery)));
 
         _placed = new StackPanel();
-        Children.Add(Kit.Section("On your desktop", null, _placed));
+        Children.Add(Kit.Fold(Glyph.Monitor, "On your desktop", "Show, change or remove what is there now.", null, Kit.FoldState.None, _placed));
 
-        Children.Add(Kit.Section("Layout", null,
+        Children.Add(Kit.Fold(Glyph.Tiles, "Layout", "Material, grid and how they sit.", null, Kit.FoldState.None,
             Kit.ToggleRow("Show widgets", $"Shortcut: {Hub.Settings.General.HotkeyWidgets}", L.WidgetsVisible, v => { L.WidgetsVisible = v; Hub.Store.Save(); Hub.Widgets.Apply(); }, false),
             Kit.Row("Material", "What widget cards are made of. Glass frosts your wallpaper, Gradient fades from your accent colour into your wallpaper's colours, Smoked is a deep tint, Solid is the theme's colour, Black is true black. Bare widgets stay straight on the wallpaper.",
                 Kit.Segmented(GlassSurface.Materials, Math.Max(0, Array.IndexOf(GlassSurface.Materials, GlassSurface.Material(L.WidgetMaterial))), i => { L.WidgetMaterial = GlassSurface.Materials[i]; Hub.Store.Save(); Hub.Widgets.Apply(); }, "Widget material")),
@@ -772,7 +796,7 @@ public sealed class WidgetsPage : PageBase
         void Save() { Hub.Store.Save(); Hub.GameBar.Apply(); }
         var corners = new[] { "Top left", "Top right", "Bottom left", "Bottom right" };
         var shortcut = string.IsNullOrWhiteSpace(g.HotkeyGameBar) ? "Set a shortcut in Settings › Keyboard shortcuts." : $"Press {g.HotkeyGameBar} to show or hide it any time, in a game or on the desktop.";
-        return Kit.Section("Game bar", "CPU, GPU and RAM load in a corner of the screen while you play, with the graphics card's temperature when its driver reports it. Clicks go straight through to the game, and it measures only while it's showing.",
+        return Kit.Fold(Glyph.Game, "Game bar", "CPU, GPU and RAM in a corner while you play.", "CPU, GPU and RAM load in a corner of the screen while you play, with the graphics card's temperature when its driver reports it. Clicks go straight through to the game, and it measures only while it's showing.", Kit.FoldState.None,
             Kit.ToggleRow("Show in full-screen games", "Appears when a game fills the screen and goes when it closes. Browsers, video players and slide shows don't count. Hide it in a game with the shortcut; the next game shows it again.",
                 o.AutoInGames, v => { o.AutoInGames = v; Save(); }, false, ""),
             Kit.Row("Show it now", shortcut, Kit.Btn("Show or hide", () => Hub.GameBar.Toggle())),
@@ -887,12 +911,19 @@ public sealed class WidgetsPage : PageBase
         var work = DesktopSets.WorkArea(mon);
         var workDip = new Rect(work.X / scale, work.Y / scale, work.Width / scale, work.Height / scale);
         var canvas = new Canvas { Width = dw, Height = dh, ClipToBounds = true, IsHitTestVisible = false };
-        if (Hub.Wallpaper.Preview(mon.Device) is { } wall)
-            canvas.Children.Add(new Image { Source = wall, Stretch = Stretch.UniformToFill, Width = dw, Height = dh });
-        else
-            canvas.SetResourceReference(Panel.BackgroundProperty, "T.WashStrong");
-        // Bare pieces take light or dark ink from the picture, as they do on the desktop.
-        WidgetWindow.PutInk(canvas.Resources, WidgetWindow.LightInk(Hub.Wallpaper.Palette.AverageLuminance));
+        canvas.SetResourceReference(Panel.BackgroundProperty, "T.WashStrong");
+        var wall = new Image { Stretch = Stretch.UniformToFill, Width = dw, Height = dh };
+        canvas.Children.Add(wall);
+        // The first start can draw this before the wallpaper has been read, so it follows. Bare pieces take light or dark
+        // ink from the picture, as they do on the desktop.
+        void Paint()
+        {
+            wall.Source = Hub.Wallpaper.Preview(mon.Device);
+            WidgetWindow.PutInk(canvas.Resources, WidgetWindow.LightInk(Hub.Wallpaper.Palette.AverageLuminance));
+        }
+        Paint();
+        wall.Loaded += (_, _) => { Hub.Wallpaper.BackdropsChanged += Paint; Paint(); };
+        wall.Unloaded += (_, _) => Hub.Wallpaper.BackdropsChanged -= Paint;
 
         var keep = WidgetLook.Current;
         WidgetLook.Current = WidgetLook.LetteringFor(WidgetLook.LeadClock(set.Widgets.Select(w => new WidgetInstance { Kind = w.Kind, Variant = w.Variant, Visible = true })));

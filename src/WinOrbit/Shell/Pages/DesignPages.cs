@@ -379,8 +379,8 @@ public sealed class AppearancePage : PageBase
 
     protected override void Build()
     {
-        Children.Add(Kit.Section("Themes", "Built-in themes are tuned for both dark and light. Editing one makes your own copy, so the originals are always available.", ThemeGallery(palettes: false)));
-        Children.Add(Kit.Section("Colour palettes", "The palettes people know from their code editor and terminal, with their own background, text and accent. Most switch to their light flavour with Windows.", ThemeGallery(palettes: true)));
+        Children.Add(Kit.Open(Kit.Fold(Glyph.Color, "Themes", "The whole look in one click.", "Built-in themes are tuned for both dark and light. Editing one makes your own copy, so the originals are always available.", Kit.FoldState.None, ThemeGallery(palettes: false))));
+        Children.Add(Kit.Fold(Glyph.Education, "Colour palettes", "The ones people know from code editors.", "Each has its own background, text and accent. Most switch to their light flavour with Windows.", Kit.FoldState.None, ThemeGallery(palettes: true)));
 
         var t = Hub.Theme.Current;
         var modes = new[] { ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Light, ThemeMode.Scheduled };
@@ -391,14 +391,14 @@ public sealed class AppearancePage : PageBase
             TimeBox(t.DarkAt, v => Hub.Theme.Edit(x => x.DarkAt = v)));
         var scheduleRow = Kit.Row("Schedule", "Switch at fixed times each day.", schedule);
         scheduleRow.Visibility = t.Mode == ThemeMode.Scheduled ? Visibility.Visible : Visibility.Collapsed;
-        Children.Add(Kit.Section("Mode", null,
+        Children.Add(Kit.Open(Kit.Fold(Glyph.Moon, "Mode", "Dark, light or by the clock.", null, Kit.FoldState.None,
             Kit.Row("Colour mode", "Auto follows Windows' app mode and updates the moment you change it.",
                 Kit.Segmented(new[] { "Auto", "Dark", "Light", "Scheduled" }, Math.Max(0, Array.IndexOf(modes, t.Mode)), i =>
                 {
                     Hub.Theme.Edit(x => x.Mode = modes[i]);
                     scheduleRow.Visibility = modes[i] == ThemeMode.Scheduled ? Visibility.Visible : Visibility.Collapsed;
                 }, "Colour mode"), false),
-            scheduleRow));
+            scheduleRow)));
 
         var darkAccent = new ColorField(ColorMath.Parse(t.AccentDark), "Dark mode accent");
         darkAccent.Changed += c => Hub.Theme.Edit(x => { x.AccentDark = ColorMath.Hex(c); x.AccentFromWallpaper = false; });
@@ -423,9 +423,9 @@ public sealed class AppearancePage : PageBase
             });
             presets.Children.Add(pick);
         }
-        Children.Add(Kit.Section("Accent colour", "The accent appears on controls, progress, selections and the glow inside glass.",
-            Kit.Row("Colour", "One click. White gives clean white controls, like a phone's liquid glass.", presets),
-            Kit.ToggleRow("Colourful Control Centre", "Switches light up in their own colour when on, like a phone: blue Wi-Fi and Bluetooth, orange Airplane; with White, the tiles' icons and the brightness sun get theirs too. Off uses your accent everywhere.", Hub.Settings.Island.ColourfulControls, v =>
+        Children.Add(Kit.Open(Kit.Fold(Glyph.Personalize, "Accent colour", "Controls, progress and the glow in glass.", null, Kit.FoldState.None,
+            Kit.Row("Colour", "White gives a clean white island and Control Centre, like a phone's liquid glass; this window then keeps its green switches.", presets),
+            Kit.ToggleRow("Things in their own colour", "Sound is green, a timer orange, a download blue, and Control Centre switches light up like a phone's. Off uses your accent. Master mode changes each colour.", Hub.Settings.Island.ColourfulControls, v =>
             {
                 Hub.Settings.Island.ColourfulControls = v; Hub.Store.Save(); Hub.Theme.Apply();
             }, false),
@@ -443,17 +443,17 @@ public sealed class AppearancePage : PageBase
             {
                 x.AccentFromWallpaper = false; x.AccentDark = ColorMath.Hex(ColorMath.ForMode(c, true)); x.AccentLight = ColorMath.Hex(ColorMath.ForMode(c, false));
                 darkAccent.Color = ColorMath.Parse(x.AccentDark); lightAccent.Color = ColorMath.Parse(x.AccentLight); custom.Visibility = Visibility.Visible;
-            })))));
+            }))))));
 
         var fontIndex = Math.Max(0, Array.FindIndex(Fonts, f => f == t.FontFamily));
         var installed = new HashSet<string>(System.Windows.Media.Fonts.SystemFontFamilies.Select(f => f.Source), StringComparer.OrdinalIgnoreCase);
         var available = Fonts.Where(f => installed.Contains(f) || f.StartsWith("Segoe UI")).ToList();
-        Children.Add(Kit.Adv(Kit.Section("Typography & shape", null,
+        Children.Add(Kit.Adv(Kit.Fold(Glyph.Edit, "Typography & shape", "Font, text size and roundness.", null, Kit.FoldState.None,
             Kit.Row("Typeface", "Fonts installed on this PC.", Kit.Combo(available, Math.Max(0, available.IndexOf(t.FontFamily)), i => Hub.Theme.Edit(x => x.FontFamily = available[i])), false),
             Kit.SliderRow("Text size", null, 0.85, 1.3, t.FontScale, v => Hub.Theme.Edit(x => x.FontScale = v), v => $"{v * 100:0}%"),
             Kit.SliderRow("Corner radius", "Roundness of cards, widgets and panels.", 0, 36, t.CornerRadius, v => Hub.Theme.Edit(x => x.CornerRadius = Math.Round(v)), v => $"{v:0} px"))));
 
-        Children.Add(Kit.Section("Motion", null,
+        Children.Add(Kit.Fold(Glyph.Play, "Motion", "Less movement, or none.", null, Kit.FoldState.None,
             Kit.ToggleRow("Reduce motion", "Removes movement everywhere in WinOrbit (the island, widgets and this window) without changing the look.", Hub.Settings.General.ReducedMotion, v =>
             {
                 Hub.Settings.General.ReducedMotion = v; Hub.Store.Save(); Hub.Theme.Apply();
@@ -462,7 +462,7 @@ public sealed class AppearancePage : PageBase
 
         var materials = new[] { "acrylic", "mica", "glass" };
         var lens = HasLiquidLook(t);
-        Children.Add(Kit.Section("Glass", null,
+        Children.Add(Kit.Fold(Glyph.Drop, "Glass", "How clear, how curved, and what shows through.", null, Kit.FoldState.None,
             Kit.ToggleRow("Liquid glass", !Hub.Settings.General.CurvedGlass
                     ? "Off because Curved glass edges is off. Turning liquid glass on turns curved edges back on."
                     : lens ?"A thick, rounded rim that bends your wallpaper round the edges of the island, widgets and launcher, and moves when the glass does. Off keeps a thin, calm frosted edge."
@@ -473,7 +473,7 @@ public sealed class AppearancePage : PageBase
             Kit.Row("Surface", "What the island and widgets are made of. Gradient fades your accent into the wallpaper's colours; Smoked, Solid and Black are calmer. Set them apart under Dynamic Island and Widgets.",
                 SurfacePicker(), true, Glyph.Color),
             LiveGlassRow()));
-        Children.Add(Kit.Adv(Kit.Section("Window material", "The material behind this settings window.",
+        Children.Add(Kit.Adv(Kit.Fold(Glyph.Tiles, "Window material", "What is behind this settings window.", null, Kit.FoldState.None,
             Kit.Row("Backdrop", "Acrylic blurs what is behind the window, Mica tints from the wallpaper, Glass uses WinOrbit's own frosted wallpaper.",
                 Kit.Segmented(new[] { "Acrylic", "Mica", "Glass" }, Math.Max(0, Array.IndexOf(materials, Hub.Settings.General.WindowMaterial)), i =>
                 {
@@ -503,7 +503,7 @@ public sealed class AppearancePage : PageBase
     /// <summary>The Live glass switch, here and on the first start.</summary>
     internal static FrameworkElement LiveGlassRow(bool divider = true) =>
         Kit.ToggleRow("Live glass", LiveGlass.Supported
-                ? "Glass shows the windows behind it, not just your wallpaper. Uses Windows' screen capture only while glass is showing and something changes; the small blurred picture stays in memory, never saved or sent. "
+                ? "Glass shows the windows behind it, not just your wallpaper. Uses Windows' screen capture only while glass is showing and something changes; the small blurred picture stays in memory, never saved or sent. The Screen glow's ripple uses it too, with one sharp picture each time. "
                   + "While it's on, normal screenshots and screen sharing leave WinOrbit out (or the glass would capture itself): use Screenshot with WinOrbit in the tray menu to include it. Glass surface only. Off by default."
                   + (Hub.LiveGlass?.Problem is { } problem ? " Currently off: " + problem : "")
                 : "Needs Windows 11: earlier versions mark a captured screen with a yellow frame.",

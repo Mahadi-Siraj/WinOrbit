@@ -11,8 +11,8 @@ using static WinOrbit.Shell.Pages.WelcomeLayout;
 namespace WinOrbit.Shell.Pages;
 
 /// <summary>
-/// The first start, in three short steps: pick a look (a desktop set, or keep the starter widgets), choose liquid or
-/// classic glass and the colour mode, then simple or all settings. Compare looks in the preview before applying one.
+/// The first start, in four short steps: pick a look (a desktop set, or keep the starter widgets), choose black
+/// or glass, dark or light and how much WinOrbit may ask of the PC, dress the island, then a few switches. Compare looks in the preview before applying one.
 /// </summary>
 public sealed class WelcomeFlow : Border
 {
@@ -28,7 +28,7 @@ public sealed class WelcomeFlow : Border
 
     private int _step;
     private string _chosen = Keep, _applied = Keep;
-    private bool _simple;
+    private bool _startup;
 
     public WelcomeFlow(Func<MainWindow?> owner, Action done)
     {
@@ -38,7 +38,7 @@ public sealed class WelcomeFlow : Border
         _original = new Original(s);
         _starter = DesktopSets.Capture("Keep it simple");
         _starter.Id = Keep;
-        _simple = !s.General.Advanced;
+        _startup = WindowsIntegration.Startup.Enabled;
         SetResourceReference(StyleProperty, "Card");
         Padding = new Thickness(28, 22, 28, 18);
         Margin = new Thickness(0, 0, 0, 16);
@@ -69,18 +69,19 @@ public sealed class WelcomeFlow : Border
         var (title, text) = _step switch
         {
             0 => ("Make this desktop yours", "Try a layout on your wallpaper. Your desktop stays as it is until you choose Apply and continue."),
-            1 => ("Find your light", "Try the lens effect of Liquid glass, a softer frost or a solid surface. Changes appear on your desktop right away."),
-            _ => ("Make it work for you", "Start with the essentials or show every setting. You can switch anytime in Settings."),
+            1 => ("Pick your colours", "Solid black is the lightest and suits any wallpaper. Glass shows the wallpaper through it. Changes appear on your desktop right away."),
+            2 => ("Meet your island", "It sits at the edge of your screen and grows when something happens. Pick a look; the real one follows."),
+            _ => ("Last few switches", "Each one can be changed later in Settings."),
         };
         _body.Children.Add(Ui.Text(title, "Text.Title", 24).With(t => t.Margin = new Thickness(0, 10, 0, 4)));
         _body.Children.Add(Ui.Text(text, "Text.Muted").With(t => { t.TextWrapping = TextWrapping.Wrap; t.Margin = new Thickness(0, 0, 0, 16); t.MaxWidth = 760; t.HorizontalAlignment = HorizontalAlignment.Left; }));
 
-        _body.Children.Add(_step switch { 0 => LookStep(), 1 => GlassStep(), _ => SettingsStep() });
+        _body.Children.Add(_step switch { 0 => LookStep(), 1 => GlassStep(), 2 => IslandStep(), _ => SettingsStep() });
 
         var nav = Ui.Grid("auto,*,auto,auto");
         nav.Margin = new Thickness(0, 18, 0, 2);
-        nav.Children.Add(Kit.Btn("Skip setup", Finish).With(b => b.ToolTip = "Keep everything as it is now"));
-        if (_step > 0) nav.Children.Add(Kit.Btn("Back", () => { _step = Move(_step, false); Render(); }, Glyph.Left).At(0, 2).With(b => b.Margin = new Thickness(0, 0, 8, 0)));
+        nav.Children.Add(Kit.Btn("Skip setup", Leave).With(b => b.ToolTip = "Keep everything as it is now"));
+        if (_step > 0) nav.Children.Add(Kit.Btn("Back", () => { _step = Move(_step, false); Render(); _owner()?.ToTop(); }, Glyph.Left).At(0, 2).With(b => b.Margin = new Thickness(0, 0, 8, 0)));
         var last = _step == Steps - 1;
         nav.Children.Add(Kit.Btn(last ? "Finish" : _step == 0 ? "Apply and continue" : "Next", () =>
         {
@@ -88,6 +89,7 @@ public sealed class WelcomeFlow : Border
             if (_step == 0) ApplyLook();
             _step = Move(_step, true);
             Render();
+            _owner()?.ToTop();
         }, last ? Glyph.Check : Glyph.Right, true).At(0, 3));
         _body.Children.Add(nav);
         if (IsLoaded) foreach (var p in _previews) p.Start();
@@ -245,21 +247,35 @@ public sealed class WelcomeFlow : Border
         root.Children.Add(noGpu);
 
         var liquid = Hub.Theme.LiquidShowing;
-        var choices = Ui.Grid("*,12,*");
-        choices.Children.Add(Choice(Option(Glyph.Drop, "Liquid glass", "Edges bend and magnify the wallpaper like a real lens. Looks without a lens switch to Liquid Frosted."),
-            liquid, "Turn liquid glass on", () => { Hub.Theme.SetLiquidGlass(true); Render(); }));
-        choices.Children.Add(Choice(Option(Glyph.Picture, "Classic glass", "Frosted glass with a gentle curve at the rim and no lens. Lighter work for older graphics cards."),
-            !liquid, "Turn liquid glass off", () => { Hub.Theme.SetLiquidGlass(false); Render(); }).At(0, 2));
+        var solid = Hub.Theme.Glass.TintOpacity >= 1;
+        var choices = Ui.Grid("*,8,*,8,*");
+        choices.Children.Add(Choice(Option(Glyph.Moon, Hub.Theme.IsDark ? "Black" : "White", "One solid colour. Easy to read, and the lightest on your PC."),
+            solid, "Solid black or white", () => Wear(() => Hub.Theme.Use(ThemeEngine.FirstLook))));
+        choices.Children.Add(Choice(Option(Glyph.Drop, "Liquid glass", "Edges bend and magnify your wallpaper like a real lens."),
+            liquid, "Liquid glass", () => Wear(() => Hub.Theme.SetLiquidGlass(true))).At(0, 2));
+        choices.Children.Add(Choice(Option(Glyph.Picture, "Frosted glass", "Soft and see-through, with no lens."),
+            !liquid && !solid, "Frosted glass", () => Wear(() =>
+            {
+                if (Hub.Theme.Glass.TintOpacity >= 1) Hub.Theme.Use(ThemeEngine.LiquidFallback);
+                Hub.Theme.SetLiquidGlass(false);
+            })).At(0, 4));
         root.Children.Add(choices.With(g => g.Margin = new Thickness(0, 0, 0, 6)));
 
-        var m = GlassSurface.Materials;
-        root.Children.Add(Kit.Row("Surface", "Not a glass person? Gradient fades from your accent colour into your wallpaper's colours, Smoked is a deep tint, Solid is one plain colour and Black is true black. For the island and widgets.",
-            Kit.Segmented(m, Math.Max(0, Array.IndexOf(m, GlassSurface.Material(Hub.Settings.Island.Material))), i => { AppearancePage.SetSurface(m[i]); Render(); }, "Surface"), false, Glyph.Color));
-        var modes = new[] { ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Light };
-        root.Children.Add(Kit.Row("Colour mode", "Auto follows Windows' own light or dark setting.",
-            Kit.Segmented(new[] { "Auto", "Dark", "Light" }, Math.Max(0, Array.IndexOf(modes, Hub.Theme.Current.Mode)), i => Hub.Theme.Edit(t => t.Mode = modes[i]), "Colour mode"), true, Glyph.Moon));
-        root.Children.Add(AppearancePage.LiveGlassRow());
+        var modes = new[] { ThemeMode.Dark, ThemeMode.Light, ThemeMode.Auto };
+        root.Children.Add(Kit.Row("Dark or light", "Auto follows Windows.",
+            Kit.Segmented(new[] { "Dark", "Light", "Auto" }, Math.Max(0, Array.IndexOf(modes, Hub.Theme.Current.Mode)), i => { Hub.Theme.Edit(t => t.Mode = modes[i]); Render(); }, "Dark or light"), false, Glyph.Moon));
+        root.Children.Add(SettingsPage.EffortRow());
+        if (!solid && PcFit.Level != Effort.Light) root.Children.Add(AppearancePage.LiveGlassRow());
         return root;
+    }
+
+    /// <summary>Puts a look on and keeps dark or light as it was.</summary>
+    private void Wear(Action change)
+    {
+        var mode = Hub.Theme.Current.Mode;
+        change();
+        if (Hub.Theme.Current.Mode != mode) Hub.Theme.Edit(t => t.Mode = mode);
+        Render();
     }
 
     /// <summary>Show the sample in the surface picked (Glass keeps the stage's own wallpaper slice).</summary>
@@ -271,18 +287,29 @@ public sealed class WelcomeFlow : Border
         if (m == "Black") WidgetWindow.PutInk(g.Resources, true);
     }
 
-    // ----- step 3: settings -----
+    // ----- step 3: the island -----
+
+    private static UIElement IslandStep()
+    {
+        var root = new StackPanel();
+        root.Children.Add(LookDesk.Stage(out _));
+        root.Children.Add(MasterPage.ReadyLooks());
+        root.Children.Add(Kit.Row("Screen edge", "You can also drag the island to any edge.", Kit.Segmented(Island.IslandWindow.Edges, Math.Max(0, Array.IndexOf(Island.IslandWindow.Edges, Hub.Settings.Island.Edge)), i =>
+        {
+            var island = Hub.Settings.Island;
+            island.Edge = Island.IslandWindow.Edges[i]; island.OffsetX = 0; island.PerMonitorOffset.Clear();
+            LookDesk.Moved();
+        }, "Screen edge"), false, Glyph.Monitor));
+        return root;
+    }
+
+    // ----- step 4: a few switches -----
 
     private UIElement SettingsStep()
     {
         var root = new StackPanel();
-        var choices = Ui.Grid("*,12,*");
-        choices.Children.Add(Choice(Option(Glyph.Home, "Simple settings", "The settings most people change, and nothing to get lost in. Recommended."),
-            _simple, "Use simple settings", () => { _simple = true; Render(); }));
-        choices.Children.Add(Choice(Option(Glyph.Settings, "All settings", "Every option on every page, with the theme studio, wallpaper, tweaks and fine-tuning."),
-            !_simple, "Show all settings", () => { _simple = false; Render(); }).At(0, 2));
-        root.Children.Add(choices.With(g => g.Margin = new Thickness(0, 0, 0, 12)));
         var s = Hub.Settings;
+        root.Children.Add(Kit.ToggleRow("Start with Windows", "WinOrbit is there when you sign in, quietly, without opening this window.", _startup, v => _startup = v, false, Glyph.Launch));
         root.Children.Add(FeedbackSection.Switch());
         root.Children.Add(Kit.ToggleRow("Clipboard history", "Recent copies in the island. Memory only; private copies are skipped.", s.Island.ClipboardHistory,
             v => { s.Island.ClipboardHistory = v; Hub.Store.Save(); Hub.Clipboard.Apply(); }, false, Glyph.Copy));
@@ -298,11 +325,29 @@ public sealed class WelcomeFlow : Border
 
     private void Finish()
     {
-        var s = Hub.Settings;
-        s.General.WelcomeDone = true;
+        if (_startup != WindowsIntegration.Startup.Enabled) SetStartup(_startup);
+        var window = _owner();
+        Leave();
+        window?.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle, window.ShowAround);
+    }
+
+    /// <summary>The Store build asks Windows, which can say no; the switch in Settings shows how it ended.</summary>
+    private static async void SetStartup(bool on)
+    {
+        string? problem;
+        try { problem = await WindowsIntegration.Startup.SetAsync(on); }
+        catch (Exception ex) { problem = ex.Message; }
+        Hub.Settings.General.RunAtStartup = WindowsIntegration.Startup.Enabled;
         Hub.Store.Save();
-        if (_owner() is { } window) Kit.SetAdvanced(!_simple, window);   // saves, relists the pages and redraws Home
-        else { s.General.ShowAdvanced = !_simple; Hub.Store.Save(); _done(); }
+        if (problem is not null) Dialogs.Message("Start with Windows", problem);
+    }
+
+    private void Leave()
+    {
+        Hub.Settings.General.WelcomeDone = true;
+        Hub.Store.Save();
+        if (_owner() is { } window) Kit.SetAdvanced(Hub.Settings.General.Advanced, window);   // relists the pages and redraws Home
+        else _done();
     }
 
     // ----- pieces -----

@@ -1,8 +1,8 @@
 # Compiles an HLSL pixel shader for WPF (ShaderEffect) into its .ps bytecode.
 # Uses D3DCompiler_47.dll, which ships with Windows 10 and 11 — no SDK or package needed.
 #   .\tools\compile-shader.ps1 src\WinOrbit\Design\Shaders\LiquidGlass.fx
-# writes LiquidGlass.ps next to it. Commit both: the app embeds the .ps; the .fx is the source.
-param([Parameter(Mandatory)][string]$Source, [string]$Profile = "ps_2_0", [string]$Entry = "main")
+# writes LiquidGlass.ps next to it, or the file named with -Out when one source holds several shaders (-Entry). Commit both: the app embeds the .ps; the .fx is the source.
+param([Parameter(Mandatory)][string]$Source, [string]$Profile = "ps_2_0", [string]$Entry = "main", [string]$Out = "")
 Add-Type @'
 using System; using System.Runtime.InteropServices;
 [ComImport, Guid("8BA5FB08-5195-40e2-AC58-0D989C3A0102"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -25,6 +25,6 @@ $log = ""
 $bytes = [Hlsl]::Compile([IO.File]::ReadAllBytes($full), [IO.Path]::GetFileName($full), $Entry, $Profile, [ref]$log)
 if ($log) { Write-Output $log }
 if ($null -eq $bytes) { throw "Shader did not compile." }
-$out = [IO.Path]::ChangeExtension($full, ".ps")
-[IO.File]::WriteAllBytes($out, $bytes)
-Write-Output "Wrote $out ($($bytes.Length) bytes, $Profile)"
+$file = if ($Out) { Join-Path (Split-Path $full) $Out } else { [IO.Path]::ChangeExtension($full, ".ps") }
+[IO.File]::WriteAllBytes($file, $bytes)
+Write-Output "Wrote $file ($($bytes.Length) bytes, $Profile)"

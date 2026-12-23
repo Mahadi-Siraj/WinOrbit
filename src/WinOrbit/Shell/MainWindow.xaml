@@ -114,13 +114,15 @@
                 <Grid Grid.Row="1" Margin="22,10,8,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
                     <StackPanel x:Name="Header" Margin="2,0,24,18">
                         <TextBlock x:Name="PageTitle" Style="{StaticResource Text.Display}" FontSize="32"/>
                         <TextBlock x:Name="PageSubtitle" Style="{StaticResource Text.Muted}" Margin="0,4,0,0" MaxWidth="760" HorizontalAlignment="Left"/>
                     </StackPanel>
-                    <ScrollViewer x:Name="Scroller" Grid.Row="1" Style="{StaticResource PageScroll}" PanningMode="VerticalOnly"
+                    <ContentControl x:Name="PinnedSlot" Grid.Row="1" Margin="0,0,22,0" Focusable="False"/>
+                    <ScrollViewer x:Name="Scroller" Grid.Row="2" Style="{StaticResource PageScroll}" PanningMode="VerticalOnly"
                                   ManipulationBoundaryFeedback="OnPageBoundary">
                         <ContentControl x:Name="PageHost" Margin="0,0,14,28" Focusable="False">
                             <ContentControl.RenderTransform><TranslateTransform x:Name="PagePull"/></ContentControl.RenderTransform>
@@ -129,5 +131,6 @@
                 </Grid>
             </Grid>
         </Grid>
+        <ContentControl x:Name="TourHost" Focusable="False" Visibility="Collapsed" WindowChrome.IsHitTestVisibleInChrome="True"/>
     </Grid>
 </Window>

@@ -22,10 +22,8 @@ using static WinOrbit.Island.MusicParts;
 namespace WinOrbit.Island;
 
 /// <summary>
-/// Music Mode: the song fills the screen. Its words are drawn as they are sung, as star maps
-/// (<see cref="ConstellationStage"/>), one big word at a time (<see cref="BigWordStage"/>) or as lines
-/// (<see cref="LinesStage"/>), over the cover's own light
-/// (<see cref="MusicBackdrop"/>). Opened from the island's media tab, the launcher ("now playing") or
+/// Music Mode: the song fills the screen. Its words are drawn as they are sung, in the look the
+/// user chose (<see cref="MusicLook"/>), over the cover's own light (<see cref="MusicBackdrop"/>). Opened from the island's media tab, the launcher ("now playing") or
 /// <c>--demo music</c>. One at a time.
 /// </summary>
 public sealed class MusicMode : Window
@@ -85,9 +83,9 @@ public sealed class MusicMode : Window
     private readonly MusicEdge _edge;
     private readonly MusicOpening _opening = new();
     private readonly Grid _stageHost = new(), _root = new(), _scene = new() { Background = Brushes.Black }, _hud = new(), _controls = new();
-    private readonly ConstellationStage _constellation = new();
+    /// <summary>The looks used so far; the scrolling one is always here, because words without times need it.</summary>
+    private readonly Dictionary<string, LyricStage> _stages = new();
     private readonly LinesStage _column = new();
-    private readonly BigWordStage _word = new();
     private readonly StackPanel _clockBox, _quiet, _transport, _corner;
     private readonly TextBlock _time, _date, _title, _artist, _times, _note, _bigTitle, _bigArtist, _hint;
     private readonly Border _cover, _bigCover, _hintBox, _panel;
@@ -114,10 +112,25 @@ public sealed class MusicMode : Window
     private Task<List<LyricLine>?>? _lyricsWords;
     private int _lyricsVersion;
     private string _artKey = "\0", _songKey = "";
-    private Color _glow = Colors.White;
+    private Color _glow = Colors.White, _accent = Color.FromRgb(0x9C, 0xAD, 0xFF);
 
     private static MusicModeSettings S => Hub.Settings.MusicMode;
-    private LyricStage Stage => _plain is not null ? _column : S.Style switch { "lines" => _column, "word" => _word, _ => _constellation };
+    private LyricStage Stage
+    {
+        get
+        {
+            if (_plain is not null) return _column;
+            var look = MusicLook.Find(S.Style);
+            if (_stages.TryGetValue(look.Id, out var stage)) return stage;
+            _stages[look.Id] = stage = look.Make();
+            stage.Redraw += Frame;
+            stage.Card = _cardSpace;
+            Dress(stage);
+            return stage;
+        }
+    }
+
+    private void Dress(LyricStage s) { s.Still = Still; s.Lite = Lite; s.Glow = _glow; s.Accent = _accent; }
     private double Scale => Math.Clamp(ConstellationMap.Unit(ActualWidth, ActualHeight), 0.8, 2.2);
 
     private MusicMode(IPlayer source)
@@ -249,9 +262,8 @@ public sealed class MusicMode : Window
         AutomationProperties.SetLiveSetting(_hint, AutomationLiveSetting.Polite);
         _hud.Children.Add(_hintBox);
 
-        _constellation.Redraw += Frame;
+        _stages["lines"] = _column;
         _column.Redraw += Frame;
-        _word.Redraw += Frame;
         _column.Picked += at => { if (_m.CanSeek) Seek(at + Shift); else Hint($"{_m.Source} doesn't let other apps jump to a line"); };
 
         _wake.Tick += (_, _) => { _wake.Stop(); Frame(); };
@@ -411,11 +423,12 @@ public sealed class MusicMode : Window
         _time.FontSize = Math.Clamp(w * 0.063, 44, 92);
         _time.LineHeight = _time.FontSize * 1.05;
         _clockBox.Margin = new Thickness(0, h * 0.075, 0, 0);
-        _picker.Fit(w - 2 * side);
         _picker.Margin = new Thickness(0, 0, 0, narrow ? 168 : 90);
+        _picker.Fit(w - 2 * side, h - 20 - bottom - _picker.Margin.Bottom - 20);
         var big = Math.Clamp(h * 0.34, 120, 300);
         _bigCover.Width = _bigCover.Height = big;
-        _constellation.Card = _cardSpace = new Rect(0, ActualHeight - (bottom + 74 + 14) * scale, (side + 74 + 14 + 250) * scale, (bottom + 74 + 14) * scale);
+        _cardSpace = new Rect(0, ActualHeight - (bottom + 74 + 14) * scale, (side + 74 + 14 + 250) * scale, (bottom + 74 + 14) * scale);
+        foreach (var s in _stages.Values) s.Card = _cardSpace;
         Frame();
     }
 
@@ -463,12 +476,12 @@ public sealed class MusicMode : Window
     }
 
     private static bool Still => Motion.Intensity <= 0.01;
-    private static bool Lite => S.Lite || Hub.Power.OnAc == false || Hub.Foreground.IsFullscreen || RenderCapability.Tier >> 16 < 2 || RenderOptions.ProcessRenderMode == RenderMode.SoftwareOnly;
+    private static bool Lite => S.Lite || PcFit.Saving || Hub.Foreground.IsFullscreen || RenderCapability.Tier >> 16 < 2 || RenderOptions.ProcessRenderMode == RenderMode.SoftwareOnly;
 
     /// <summary>The theme, the motion setting or the power source changed.</summary>
     private void Refresh()
     {
-        foreach (var s in new LyricStage[] { _constellation, _word, _column }) { s.Still = Still; s.Lite = Lite; s.Glow = _glow; s.Relayout(); }
+        foreach (var s in _stages.Values) { Dress(s); s.Relayout(); }
         ShowPicker();
         Wake();
     }
@@ -538,13 +551,7 @@ public sealed class MusicMode : Window
         ShowTimes(_m.Position);
     }
 
-    private void ShowTimes(TimeSpan at) => _times.Text = $"{Clock(at)} / {Clock(_m.Duration)}";
-
-    internal static string Clock(TimeSpan t)
-    {
-        if (t < TimeSpan.Zero) t = TimeSpan.Zero;
-        return t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes}:{t.Seconds:00}";
-    }
+    private void ShowTimes(TimeSpan at) => _times.Text = $"{Fmt.Clock(at)} / {Fmt.Clock(_m.Duration)}";
 
     private async void Seek(double seconds)
     {
@@ -603,7 +610,8 @@ public sealed class MusicMode : Window
             box.Background = _m.Art is BitmapSource art ? Frozen(new ImageBrush(art) { Stretch = Stretch.UniformToFill }) : Veil;
             box.Child = _m.Art is BitmapSource ? null : Icon(Glyph.Music, size, 0.7);
         }
-        _glow = GlowFrom(_m.Art as BitmapSource);
+        _accent = AccentFrom(_m.Art as BitmapSource);
+        _glow = ColorMath.Lerp(_accent, Colors.White, 0.45);
         _edge.Colour = _glow;
         ShowBackdrop();
         Refresh();
@@ -611,17 +619,17 @@ public sealed class MusicMode : Window
 
     private static Brush Frozen(ImageBrush b) { if (b.CanFreeze) b.Freeze(); return b; }
 
-    /// <summary>The cover's main colour, light enough to glow.</summary>
-    private static Color GlowFrom(BitmapSource? art)
+    /// <summary>The cover's main colour.</summary>
+    private static Color AccentFrom(BitmapSource? art)
     {
-        if (art is null) return Color.FromRgb(0xC9, 0xD2, 0xFF);
+        if (art is null) return Color.FromRgb(0x9C, 0xAD, 0xFF);
         try
         {
             var scale = Math.Min(1, 64.0 / Math.Max(art.PixelWidth, art.PixelHeight));
             var small = new FormatConvertedBitmap(new TransformedBitmap(art, new ScaleTransform(scale, scale)), PixelFormats.Bgra32, null, 0);
             var px = new byte[small.PixelWidth * small.PixelHeight * 4];
             small.CopyPixels(px, small.PixelWidth * 4, 0);
-            return ColorMath.Lerp(Palette.FromPixels(px, small.PixelWidth, small.PixelHeight).Accent, Colors.White, 0.45);
+            return Palette.FromPixels(px, small.PixelWidth, small.PixelHeight).Accent;
         }
         catch (Exception ex) { Log.WarnOnce("Music glow", ex); return Colors.White; }
     }
@@ -682,11 +690,10 @@ public sealed class MusicMode : Window
     {
         var stage = Stage;
         _spokenLine = -2;   // say it again: another song or look
-        _constellation.Show(ReferenceEquals(stage, _constellation) ? _lines : [], _cardSpace);
-        _word.Show(ReferenceEquals(stage, _word) ? _lines : []);
-        if (_plain is not null) _column.ShowPlain(_plain); else _column.Show(ReferenceEquals(stage, _column) ? _lines : []);
+        foreach (var s in _stages.Values) if (!ReferenceEquals(s, stage)) s.Show([]);
+        if (_plain is not null) _column.ShowPlain(_plain); else stage.Show(_lines);
         if (_stageHost.Children.Count == 0 || !ReferenceEquals(_stageHost.Children[0], stage)) { _stageHost.Children.Clear(); _stageHost.Children.Add(stage); }
-        _look.Text = Array.Find(MusicPicker.Looks, l => l.Id == S.Style).Name ?? MusicPicker.Looks[0].Name;
+        _look.Text = MusicLook.Find(S.Style).Name;
         _picker.Pick(S.Style);
         ShowPicker();
         ShowIntro(_quietOnly);
@@ -820,7 +827,7 @@ public sealed class MusicMode : Window
     /// <summary>Paused, the words stay and step back a little; behind the looks to choose from they step back further.</summary>
     private void Dim() => Motion.To(_stageHost, OpacityProperty, _picker.IsVisible ? 0.25 : _m.IsPlaying ? 1 : 0.72, 300);
 
-    private void ShowPicker() { if (_picker.IsVisible) _picker.Show(_lines, _glow, Still, _lyricsWords is { IsCompleted: false }); }
+    private void ShowPicker() { if (_picker.IsVisible) _picker.Show(_lines, _glow, _accent, Still, _lyricsWords is { IsCompleted: false }); }
 
     private void TogglePicker(bool open)
     {
@@ -872,7 +879,7 @@ public sealed class MusicMode : Window
             return;
         }
         // Reached with Tab, a button is pressed with Space like anywhere else.
-        if (_picker.IsKeyboardFocusWithin && e.Key is (Key.Left or Key.Right)) { _picker.FocusNext(e.Key == Key.Left ? -1 : 1); Stir(); e.Handled = true; return; }
+        if (_picker.IsKeyboardFocusWithin && e.Key is (Key.Left or Key.Right or Key.Up or Key.Down)) { _picker.FocusNext(e.Key is Key.Left or Key.Up ? -1 : 1, e.Key is Key.Up or Key.Down); Stir(); e.Handled = true; return; }
         if (e.Key == Key.Space && (_showedByKey || _picker.IsKeyboardFocusWithin) && Keyboard.FocusedElement is ButtonBase) { Stir(); return; }
         // Held down, these would switch back and forth many times a second.
         if (e.IsRepeat && e.Key is (Key.Escape or Key.Space or Key.S or Key.R or Key.F)) { e.Handled = true; return; }

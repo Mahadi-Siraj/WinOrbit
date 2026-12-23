@@ -244,7 +244,7 @@ internal sealed class RecordFrame : Window
                 if (!Visible) Native.SetWindowDisplayAffinity(hwnd, Native.WDA_EXCLUDEFROMCAPTURE);
             };
             MouseLeftButtonUp += (_, _) => ScreenCapture.StopRecording();
-            _timer.Tick += (_, _) => _time.Text = ScreenCapture.Clock(ScreenCapture.Elapsed);
+            _timer.Tick += (_, _) => _time.Text = Fmt.Clock(ScreenCapture.Elapsed);
             _timer.Start();
             Closed += (_, _) => _timer.Stop();
         }

@@ -22,7 +22,6 @@ public sealed class MediaService : IPlayer
     public bool IsPlaying { get; private set; }
     public ImageSource? Art { get; private set; }
     public TimeSpan Duration { get; private set; }
-    public bool Available { get; private set; }
     /// <summary>Shuffle is on in the player; null when the player doesn't say.</summary>
     public bool? Shuffle { get; private set; }
     /// <summary>The player's repeat mode; null when the player doesn't say.</summary>
@@ -96,7 +95,6 @@ public sealed class MediaService : IPlayer
             _manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
             _manager.CurrentSessionChanged += (_, _) => _ui.BeginInvoke(Rebind);
             _manager.SessionsChanged += (_, _) => _ui.BeginInvoke(Rebind);
-            Available = true;
             Rebind();
         }
         catch (Exception ex) { Log.Warn("Media session API unavailable: " + ex.Message); }
@@ -198,6 +196,25 @@ public sealed class MediaService : IPlayer
     private void OnPlayback(GlobalSystemMediaTransportControlsSession s, PlaybackInfoChangedEventArgs e) => _ui.BeginInvoke(() => Choose(false));
     private void OnTimeline(GlobalSystemMediaTransportControlsSession s, TimelinePropertiesChangedEventArgs e) => _ui.BeginInvoke(() => { if (IsCurrent(s)) _ = RefreshAsync(false); });
 
+    private string? _coverFor;
+
+    /// <summary>Reads the cover of the file a window player has open. Away from the screen's thread: the file may be on a sleeping drive.</summary>
+    private async Task FindCoverAsync(WindowPlayer wp)
+    {
+        string title = wp.Title, artist = wp.Artist;
+        _coverFor = title;
+        try
+        {
+            var file = wp.File ?? (wp.App == "VLC" ? await Task.Run(() => WindowPlayers.VlcFile(title)) : null);
+            if (file is null || await Launcher.AppIcons.ThumbnailAsync(file) is not { } art) return;
+            if (!_usingWindow || Title != title || Artist != artist) return;   // the next song is on
+            Art = art;
+            Changed?.Invoke();
+        }
+        catch (Exception ex) { Log.WarnOnce("Reading a player's cover", ex); }
+        finally { if (_coverFor == title) _coverFor = null; }
+    }
+
     private async Task RefreshAsync(bool properties)
     {
         var session = _session;
@@ -214,12 +231,8 @@ public sealed class MediaService : IPlayer
                 Shuffle = null; Repeat = null; CanShuffle = CanRepeat = false;
                 // These players don't share artwork; take the embedded cover from the file being played (what Explorer shows).
                 // The file may be known a little late, so a missing cover is looked for a few times.
-                if (!sameTrack) _coverTries = 0;
-                if (!sameTrack || Art is null && _coverTries++ < 4)
-                {
-                    var file = wp.File ?? (wp.App == "VLC" ? WindowPlayers.VlcFile(wp.Title) : null);
-                    Art = file is not null ? Launcher.AppIcons.Thumbnail(file) : null;
-                }
+                if (!sameTrack) { _coverTries = 0; Art = null; }
+                if (Art is null && _coverFor != wp.Title && _coverTries++ < 5) _ = FindCoverAsync(wp);
                 Duration = wp.Duration; _position = wp.Position; _rate = wp.Rate;
                 _positionAt = wp.Playing && wp.Duration > TimeSpan.Zero ? wp.At : default;
                 HasSession = true;

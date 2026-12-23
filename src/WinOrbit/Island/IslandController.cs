@@ -25,8 +25,7 @@ public sealed class DownloadWatcher : IDisposable
     private readonly DispatcherTimer _stale;
 
     public (string Name, long Bytes)? Active { get; private set; }
-    public string? JustCompleted { get; private set; }
-    /// <summary>The finished file's full path, alongside <see cref="JustCompleted"/>.</summary>
+    /// <summary>The full path of the file that has just finished, while <see cref="Changed"/> runs.</summary>
     public string? JustCompletedPath { get; private set; }
     public event Action? Changed;
 
@@ -60,31 +59,48 @@ public sealed class DownloadWatcher : IDisposable
     {
         if (!IsTemp(path)) return;
         _active[path] = DateTime.UtcNow;
+        var changed = Name(path);
+        _stale.Start();
+        if (changed) Changed?.Invoke();
+    }
+
+    /// <summary>Makes this the download on show. Returns whether its name changed.</summary>
+    private bool Name(string path)
+    {
         long size = 0;
         try { size = new FileInfo(path).Length; } catch { }
         var name = Path.GetFileNameWithoutExtension(path);
         var newActive = (name.StartsWith("Unconfirmed", StringComparison.OrdinalIgnoreCase) ? "Downloading…" : name, size);
         var changed = Active?.Name != newActive.Item1;
         Active = newActive;
-        JustCompleted = null;
-        _stale.Start();
-        if (changed) Changed?.Invoke();
+        return changed;
     }
 
     private void Finish(string oldPath, string? newPath)
     {
-        if (!_active.Remove(oldPath)) return;
-        JustCompletedPath = newPath is not null && !IsTemp(newPath) ? newPath : null;
-        JustCompleted = JustCompletedPath is null ? null : Path.GetFileName(JustCompletedPath);
+        var known = _active.Remove(oldPath);
+        var (moved, completed) = Renamed(oldPath, newPath);
+        if (moved is not null) { Touch(moved); return; }
+        if (!known && completed is null) return;
+        JustCompletedPath = completed;
         if (_active.Count == 0) { Active = null; _stale.Stop(); }
+        else Name(_active.MaxBy(x => x.Value).Key);
         Changed?.Invoke();
-        JustCompleted = null; JustCompletedPath = null;
+        JustCompletedPath = null;
     }
+
+    /// <summary>
+    /// What a rename (or, with no new path, a removal) of a file means: a browser giving its unfinished file another name, or
+    /// a finished download. A finished one counts even after it was quiet for so long that it had been given up on.
+    /// </summary>
+    internal static (string? Moved, string? Completed) Renamed(string oldPath, string? newPath) =>
+        newPath is null || !IsTemp(oldPath) ? (null, null) : IsTemp(newPath) ? (newPath, null) : (null, newPath);
 
     private void Sweep()
     {
         foreach (var key in _active.Where(kv => (DateTime.UtcNow - kv.Value).TotalSeconds > 20 || !File.Exists(kv.Key)).Select(kv => kv.Key).ToList()) _active.Remove(key);
         if (_active.Count == 0) { Active = null; _stale.Stop(); Changed?.Invoke(); }
+        else if (Name(_active.MaxBy(x => x.Value).Key)) Changed?.Invoke();
     }
 
     public void Dispose() { _watcher?.Dispose(); _stale.Stop(); }
@@ -104,7 +120,7 @@ public sealed class IslandController
     public AgentBoard Agents { get; } = new();
     /// <summary>Live activities scripts and apps run through the pipe (in memory only).</summary>
     public ActivityBoard Activities { get; } = new();
-    private DispatcherTimer? _activityPrune;
+    private DispatcherTimer? _activityPrune, _agentPrune;
     /// <summary>Windows notifications (opt-in), read through Windows' notification listener.</summary>
     public WinNotifications Notes { get; }
     public IReadOnlyList<IslandWindow> Windows => _windows;
@@ -126,7 +142,13 @@ public sealed class IslandController
         Pipe.AgentReceived += e => { if (Hub.Settings.Island.CodingAgents) Agents.Apply(e); };
         Agents.NeedsYou += s => { foreach (var w in _windows) w.AgentNeedsYou(s); };
         Agents.Finished += s => { foreach (var w in _windows) w.AgentFinished(s); };
-        Agents.Changed += () => { foreach (var w in _windows) w.OnAgentsChanged(); };
+        Agents.Changed += () =>
+        {
+            // One check a minute for sessions whose window was closed, only while there are some.
+            _agentPrune ??= new DispatcherTimer(TimeSpan.FromMinutes(1), DispatcherPriority.Background, (_, _) => Agents.Prune(), ui);
+            if (Agents.Sessions.Count > 0) _agentPrune.Start(); else _agentPrune.Stop();
+            foreach (var w in _windows) w.OnAgentsChanged();
+        };
         Pipe.ActivityHandler = (sender, u) => Hub.Settings.Island.AppActivities ? Activities.Apply(sender, u, DateTime.UtcNow) : "error: live activities from scripts and apps are turned off in WinOrbit";
         Activities.Changed += () =>
         {

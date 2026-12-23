@@ -156,7 +156,7 @@ public partial class IslandWindow
         SetPillScale(1, 0.4, feel.IsCalm ? 0.9 : 0.7);
         Springs.To(Pill, WidthProperty, ExpandedWidth, feel.MorphResponse, feel.MorphDamping);
         Springs.To(Pill, HeightProperty, HeightFor(_tab), feel.MorphResponse, feel.MorphDamping);
-        Springs.To(this, RadiusProperty, 30, feel.MorphResponse, feel.MorphDamping);
+        Springs.To(this, RadiusProperty, IslandTuning.PanelRadius(S), feel.MorphResponse, feel.MorphDamping);
         // The content grows out of the capsule as it opens (Calm: it comes into focus a beat after the glass moves).
         Pop(Expanded, 0.94, EdgeOrigin.Y, cache: true, response: feel.MorphResponse, damping: feel.MorphDamping, originX: EdgeOrigin.X, delayMs: feel.ContentDelayMs);
         if (Pill.IsLiquid)
@@ -165,6 +165,7 @@ public partial class IslandWindow
             Pill.Sweep();
             if (!feel.IsCalm && blur) BlurPass(Expanded, 9, 0, 280);   // Calm's Pop already focuses it
         }
+        FlyCover(true);
         if (keyboard) SetInteractive(true);
         ArmCollapse();   // the short count applies only once the pointer has been inside and left
     }
@@ -189,8 +190,8 @@ public partial class IslandWindow
         if (!immediate && BlurAffordable && (Pill.IsLiquid || feel.IsCalm))
             BlurPass(Expanded, 0, feel.IsCalm ? 8 : 6, feel.IsCalm ? 110 : 120);   // the content melts into the glass as it draws back
         if (Pill.IsLiquid && !immediate) Pill.Sweep(0.6);
-        Springs.To(Pill, HeightProperty, CollapsedHeight, response, feel.CloseDamping);
-        Springs.To(this, RadiusProperty, CollapsedRadius, response, feel.CloseDamping);
+        CloseTo(Pill, HeightProperty, CollapsedHeight, response, feel);
+        CloseTo(this, RadiusProperty, CollapsedRadius, response, feel);
         if (immediate || !feel.IsCalm) Motion.To(Compact, OpacityProperty, 1, immediate ? 0 : 260);
         else
         {
@@ -200,9 +201,15 @@ public partial class IslandWindow
         }
         RefreshCompact();
         Compact.Measure(new Size(double.PositiveInfinity, CollapsedHeight));
-        Springs.To(Pill, WidthProperty, EvenWidth(Compact.DesiredSize.Width + 4, 96, 500), response, feel.CloseDamping);
+        CloseTo(Pill, WidthProperty, EvenWidth(Compact.DesiredSize.Width + 4, IslandTuning.Get(S, "width"), 500), response, feel);
+        if (immediate) LandCover(); else FlyCover(false);
+        PayOwedSoon();
         if (!immediate && !Pill.IsMouseOver) SetPillScale(1);
     }
+
+    /// <summary>Draws one size back in, with the chosen bounce but never dipping by more than a sixth of where it ends.</summary>
+    private static void CloseTo(FrameworkElement target, DependencyProperty property, double to, double response, IslandFeel feel) =>
+        Springs.To(target, property, to, response, Springs.Within(feel.CloseDamping, (double)target.GetValue(property) - to, to / 6));
 
     /// <summary>
     /// Shrink back after a few seconds without interaction (default 6 s), or 2.5 s after the pointer leaves.

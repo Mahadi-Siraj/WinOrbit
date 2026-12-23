@@ -5,6 +5,29 @@ namespace WinOrbit.Tests;
 
 public class PhysicsTests
 {
+    [Theory]
+    [InlineData(596, 28, 0.5)]      // the tallest panel into the slimmest capsule at the strongest bounce
+    [InlineData(300, 19, 0.5)]
+    [InlineData(64, 38, 0.5)]
+    [InlineData(596, 38, 0.92)]
+    public void A_closing_island_never_dips_far_below_the_size_it_ends_at(double from, double to, double chosen)
+    {
+        double x = from, v = 0, lowest = from;
+        var damping = Springs.Within(chosen, from - to, to / 6);
+        Assert.InRange(damping, chosen, 1);
+        for (var i = 0; i < 240; i++) { Springs.Advance(ref x, ref v, to, 2 * Math.PI / 0.36, damping, 1 / 60.0); lowest = Math.Min(lowest, x); }
+        Assert.InRange(lowest, to - to / 6 - 0.01, to);
+        Assert.InRange(x, to - 0.5, to + 0.5);
+    }
+
+    [Fact]
+    public void A_short_way_keeps_the_chosen_bounce()
+    {
+        Assert.Equal(0.5, Springs.Within(0.5, 5, 6));
+        Assert.Equal(0.5, Springs.Within(0.5, 0, 6));
+        Assert.Equal(1, Springs.Within(0.5, 5, 0));
+    }
+
     [Fact]
     public void Rubber_band_follows_at_first_then_resists_and_never_passes_its_limit()
     {

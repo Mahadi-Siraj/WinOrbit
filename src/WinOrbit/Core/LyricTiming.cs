@@ -58,6 +58,17 @@ internal static class LyricTiming
         return built;
     }
 
+    /// <summary>A silence at least this long between two lines gets a count-in.</summary>
+    internal const double Silence = 5;
+
+    /// <summary>The long pause after a line, from when its last word has faded to the next one, or null when there is none.</summary>
+    internal static (double From, double Next)? Pause(IReadOnlyList<SungLine> lines, int line)
+    {
+        if (line < 0 || line + 1 >= lines.Count || lines[line].Words.Count == 0) return null;
+        double from = lines[line].Words[^1].End + 1, next = lines[line + 1].At;
+        return next - from >= Silence ? (from, next) : null;
+    }
+
     /// <summary>The words of a line. Languages written without spaces are cut into short pieces; notes and dashes alone are not words.</summary>
     internal static List<string> Split(string text)
     {
@@ -211,14 +222,6 @@ internal static class LyricTiming
             if (lines[mid].At <= at) { found = mid; lo = mid + 1; } else hi = mid - 1;
         }
         return found;
-    }
-
-    /// <summary>The word of a line being sung at a moment, or -1 before its first.</summary>
-    internal static int WordAt(SungLine line, double at)
-    {
-        var i = line.Words.Count - 1;
-        while (i >= 0 && line.Words[i].At > at) i--;
-        return i;
     }
 
     /// <summary>The lines as star maps: a line of more than <see cref="MostStars"/> words is cut where it breathes, near the even split.</summary>

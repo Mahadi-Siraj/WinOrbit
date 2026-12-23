@@ -8,6 +8,8 @@ public class VlcWindowTests
 {
     private const double Song = 161.73;
 
+    private static double PositionAt(VlcTimeline t, double now) => Math.Clamp(t.Playing == true ? t.Position + (now - t.At) * t.Rate : t.Position, 0, t.Length);
+
     /// <summary>What VLC's window shows at a moment: it redraws about three times a second and cuts times to whole seconds.</summary>
     private static VlcReading Shown(double at, double length = Song, bool remaining = false)
     {
@@ -40,7 +42,7 @@ public class VlcWindowTests
             t = clock.Read(Shown(at, length, remaining), at + 1000);
             if (at < 25) continue;
             Assert.True(t!.Playing);
-            Assert.InRange(t.PositionAt(at + 1000), at - 0.2, at + 0.2);
+            Assert.InRange(PositionAt(t, at + 1000), at - 0.2, at + 0.2);
         }
         Assert.InRange(t!.Length, length - 1.1, length + 1.1);
     }
@@ -62,12 +64,12 @@ public class VlcWindowTests
         VlcTimeline? t = null;
         for (var now = 30.0; now < 32; now += 0.5) t = clock.Read(Shown(29.6), now);
         Assert.False(t!.Playing);
-        Assert.InRange(t.PositionAt(40), 29.2, 29.7);          // stands still
+        Assert.InRange(PositionAt(t, 40), 29.2, 29.7);          // stands still
         for (var i = 0; i < 3; i++) t = clock.Read(Shown(90 + i * 0.5), 32 + i * 0.5);
         Assert.True(t!.Playing);
-        Assert.InRange(t.PositionAt(33), 90.6, 91.1);          // forward at once
+        Assert.InRange(PositionAt(t, 33), 90.6, 91.1);          // forward at once
         t = clock.Read(Shown(10), 33.5);
-        Assert.InRange(t!.PositionAt(33.5), 9.6, 10.1);        // and back
+        Assert.InRange(PositionAt(t!, 33.5), 9.6, 10.1);        // and back
     }
 
     [Fact]
@@ -125,7 +127,7 @@ public class VlcWindowTests
             if (now < 10) continue;
             Assert.True(t.Playing);
             Assert.Equal(speed, t.Rate, 1);
-            Assert.InRange(t.PositionAt(now + 0.25), 10 + (now + 0.25) * speed - 0.25, 10 + (now + 0.25) * speed + 0.25);
+            Assert.InRange(PositionAt(t, now + 0.25), 10 + (now + 0.25) * speed - 0.25, 10 + (now + 0.25) * speed + 0.25);
         }
     }
 

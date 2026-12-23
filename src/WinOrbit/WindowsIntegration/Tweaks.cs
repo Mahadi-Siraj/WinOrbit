@@ -186,6 +186,8 @@ public static class Tweaks
         [System.Text.Json.Serialization.JsonRequired]   // every record has it; without it the file is damaged, not empty
         public Dictionary<string, int> Values { get; set; } = new();   // tweak id → original option
         public string? AccentColor { get; set; }
+        /// <summary>Whether Windows picked the accent from the wallpaper itself, as its own setting stores it ("1" or "0").</summary>
+        public string? AccentAutomatic { get; set; }
         public string? Wallpaper { get; set; }
         [System.Text.Json.Serialization.JsonIgnore]
         public int Count => Values.Count + (AccentColor is null ? 0 : 1) + (Wallpaper is null ? 0 : 1);
@@ -204,7 +206,7 @@ public static class Tweaks
         {
             batch.Add((Find("transparency"), 1));
             batch.Add((Find("accent-titlebars"), 1));
-            Recovery.Apply(batch, () => ColorMath.Hex(CurrentSystemAccent()), () => WriteAccent(colour));
+            Recovery.Apply(batch, () => ColorMath.Hex(CurrentSystemAccent()), () => WriteAccent(colour), ReadAutomatic);
         }
         else Recovery.Apply(batch);
 
@@ -216,7 +218,7 @@ public static class Tweaks
         if (hex.Length != 7 || hex[0] != '#' || !hex.Skip(1).All(Uri.IsHexDigit))
             throw new InvalidDataException("Invalid saved accent.");
         WriteAccent(ColorMath.Parse(hex));
-    }, path => (path.Length == 0 || File.Exists(path)) && WallpaperEngine.SetWallpaper(path), WindowsRecovery.Gone);
+    }, path => (path.Length == 0 || File.Exists(path)) && WallpaperEngine.SetWallpaper(path), WindowsRecovery.Gone, WriteAutomatic);
 
     // ----- system accent colour -----
     public static Color CurrentSystemAccent()
@@ -231,7 +233,21 @@ public static class Tweaks
     /// Title bars update at once; Start and the taskbar pick it up on the colour-set broadcast.
     /// </summary>
     public static void SetSystemAccent(Color c) =>
-        Recovery.Apply([], () => ColorMath.Hex(CurrentSystemAccent()), () => WriteAccent(c));
+        Recovery.Apply([], () => ColorMath.Hex(CurrentSystemAccent()), () => WriteAccent(c), ReadAutomatic);
+
+    private static string? ReadAutomatic()
+    {
+        using var d = Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop");
+        return d?.GetValue("AutoColorization")?.ToString();
+    }
+
+    private static void WriteAutomatic(string value)
+    {
+        using var d = Registry.CurrentUser.CreateSubKey(@"Control Panel\Desktop");
+        // Windows keeps it as text or as a number, depending on what last wrote it.
+        if (d.GetValue("AutoColorization") is int && int.TryParse(value, out var n)) d.SetValue("AutoColorization", n, RegistryValueKind.DWord);
+        else d.SetValue("AutoColorization", value);
+    }
 
     private static void WriteAccent(Color c)
     {
@@ -258,7 +274,7 @@ public static class Tweaks
             k.SetValue("AccentColorMenu", abgr, RegistryValueKind.DWord);
             k.SetValue("StartColorMenu", unchecked((int)(0xFF000000u | ((uint)dark[2] << 16) | ((uint)dark[1] << 8) | dark[0])), RegistryValueKind.DWord);
         }
-        using (var d = Registry.CurrentUser.CreateSubKey(@"Control Panel\Desktop")) d.SetValue("AutoColorization", "0");
+        WriteAutomatic("0");
         Native.BroadcastSettingChange("ImmersiveColorSet");
         Log.Info("System accent set to " + ColorMath.Hex(c));
     }

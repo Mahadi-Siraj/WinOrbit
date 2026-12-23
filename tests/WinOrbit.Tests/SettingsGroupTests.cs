@@ -16,7 +16,11 @@ public sealed class SettingsGroupTests : IDisposable
     private readonly string _original = Paths.Root;
     private readonly string _root = Directory.CreateTempSubdirectory("winorbit-test-").FullName;
 
-    public SettingsGroupTests() => Paths.OverrideRoot(_root);
+    public SettingsGroupTests()
+    {
+        Paths.OverrideRoot(_root);
+        Kit.Opened.Clear();
+    }
 
     public void Dispose()
     {
@@ -84,7 +88,109 @@ public sealed class SettingsGroupTests : IDisposable
         Assert.Equal(closed, card.ActualHeight);
 
         var on = Kit.Group(Kit.ToggleRow("On", "", true, _ => { }), new Border());
-        Assert.True(SettingsSearch.Walk(on).OfType<Expander>().Single().IsExpanded);
+        Assert.False(SettingsSearch.Walk(on).OfType<Expander>().Single().IsExpanded);   // a long page starts short
+    });
+
+    [Fact]
+    public void A_fold_is_one_line_counts_its_switches_and_stays_as_it_was_left() => WpfTest.Run(() =>
+    {
+        static (Border Card, Expander Group, Grid Row) Make()
+        {
+            var row = Kit.ToggleRow("Bluetooth devices", "", true, _ => { });
+            var inner = new Expander { Header = "More", Content = new Border() };
+            var card = Kit.Fold(Glyph.Wifi, "Devices", "Wi-Fi and headphones.", "Longer text.", Kit.FoldState.Count, row, Kit.ToggleRow("USB", "", false, _ => { }), inner);
+            card.Resources = Styles();
+            Layout(card, 600);
+            return (card, (Expander)card.Child, row);
+        }
+        static string[] Texts(Expander group) => SettingsSearch.Walk((Grid)group.Header).OfType<TextBlock>().Select(t => t.Text).ToArray();
+
+        var (card, group, row) = Make();
+        Assert.False(group.IsExpanded);
+        Assert.InRange(card.ActualHeight, 40, 80);
+        Assert.Contains("1 of 2 on", Texts(group));
+        Kit.SwitchOf(row).IsChecked = false;
+        Assert.Contains("All off", Texts(group));
+
+        SettingsSearch.Reveal(card, "Bluetooth devices");
+        Assert.True(group.IsExpanded);
+        SettingsSearch.Walk(group).OfType<Expander>().Single().IsExpanded = true;
+        SettingsSearch.Walk(group).OfType<Expander>().Single().IsExpanded = false;   // closing a group inside is not closing this one
+        Assert.True(Make().Group.IsExpanded);
+        group.IsExpanded = false;
+        Assert.False(Make().Group.IsExpanded);
+    });
+
+    [Fact]
+    public void Search_opens_a_fold_found_by_its_own_name() => WpfTest.Run(() =>
+    {
+        var card = Kit.Fold(Glyph.Wifi, "Devices", "", null, Kit.FoldState.None, new Border());
+        SettingsSearch.Reveal(new StackPanel { Children = { card } }, "Devices");
+        Assert.True(((Expander)card.Child).IsExpanded);
+    });
+
+    [Theory]
+    [InlineData(0, 3, "All off")]
+    [InlineData(2, 3, "2 of 3 on")]
+    [InlineData(1, 1, "On")]
+    [InlineData(0, 1, "Off")]
+    [InlineData(0, 0, "")]
+    public void A_fold_says_how_much_is_on(int on, int all, string text) => Assert.Equal(text, Kit.FoldText(on, all));
+
+    [Fact]
+    public void Charging_offers_both_places_and_five_animations() => WpfTest.Run(() => WithSettings(f =>
+    {
+        f.ChargeStyle = "Stars";
+        var card = FeedbackSection.Charging(out var refresh);
+        var island = Kit.SwitchOf(Row("Charging on the island"));
+        var screen = Kit.SwitchOf(Row("Charging on the screen"));
+        var tiles = SettingsSearch.Walk(card).OfType<ChargeTile>().ToArray();
+        Assert.Equal(5, tiles.Length);
+        Assert.Equal("Stars", System.Windows.Automation.AutomationProperties.GetName(Assert.Single(tiles, t => t.IsChecked == true)));
+        Assert.True(island.IsChecked);
+        Assert.False(screen.IsChecked);   // follows the screen glow, which is off
+        Assert.True(tiles[0].IsEnabled);  // to look at and choose from before it is on
+
+        f.Glow = true;
+        refresh();
+        Assert.True(screen.IsChecked);
+        Assert.Null(f.ChargeScreen);      // still following
+
+        Grid Row(string label) => SettingsSearch.Walk(card).OfType<Grid>().Single(g => g.Tag is Kit.SearchTag t && t.Label == label);
+    }));
+
+    [Fact]
+    public void An_animation_chosen_without_a_click_is_kept() => WpfTest.Run(() =>
+    {
+        int chosen = 0, previews = 0;
+        var tile = new ChargeTile(WinOrbit.Island.ChargeStyle.Tide, "Tide", "", false, () => chosen++, () => previews++);
+        Assert.Equal(0, chosen);
+        ((System.Windows.Automation.Provider.ISelectionItemProvider)new System.Windows.Automation.Peers.RadioButtonAutomationPeer(tile)).Select();   // as a screen reader does
+        Assert.Equal((1, 0), (chosen, previews));
+    });
+
+    [Fact]
+    public void A_fold_counts_a_row_that_search_shows_and_names_its_preview() => WpfTest.Run(() =>
+    {
+        var hidden = Kit.ToggleRow("USB", null, true, _ => { });
+        hidden.Visibility = Visibility.Collapsed;   // as in Simple settings
+        hidden.SetValue(Kit.AdvancedProperty, true);
+        var card = Kit.Fold(Glyph.Wifi, "Devices", "", null, Kit.FoldState.Count, Kit.ToggleRow("Wi-Fi", null, true, _ => { }),
+            Kit.ToggleRow("Bluetooth", null, false, _ => { }), hidden, Kit.WideRow("Preview", null, new Border()));
+        card.Resources = Styles();
+        var page = new StackPanel { Children = { card } };
+        // Rows only say they came into view inside a window; this one is never shown.
+        using var source = new System.Windows.Interop.HwndSource(new("test") { Width = 600, Height = 900, WindowStyle = 0 }) { RootVisual = page };
+        Layout(page, 600);
+        Assert.Contains("1 of 2 on", Texts());
+        SettingsSearch.Reveal(page, "USB");
+        Layout(page, 600);
+        Assert.Contains("2 of 3 on", Texts());
+        Kit.SwitchOf(hidden).IsChecked = false;
+        Assert.Contains("1 of 3 on", Texts());
+        Assert.Contains(SettingsSearch.Walk(page), e => e.Tag is Kit.SearchTag { Label: "Preview: Devices" });
+
+        IEnumerable<string> Texts() => SettingsSearch.Walk(page).OfType<TextBlock>().Select(t => t.Text);
     });
 
     [Fact]
@@ -92,7 +198,7 @@ public sealed class SettingsGroupTests : IDisposable
     {
         foreach (var (card, rows) in new[]
         {
-            (FeedbackSection.Light(), new[] { "Screen glow", "Start from", "Intensity", "Try a colour", "Charging and battery", "Wi-Fi and Bluetooth",
+            (FeedbackSection.Light(), new[] { "Screen glow", "Start from", "Ripple", "Intensity", "Try a colour", "Charging and battery", "Wi-Fi and Bluetooth",
                 "Music", "Tasks and AI", "Reminders and timers", "Daily checklist", "Check at" }),
             (FeedbackSection.Greetings(), new[] { "Island greetings", "When WinOrbit starts", "Startup message", "After sleep or hibernation", "Welcome back" })
         })
@@ -162,5 +268,37 @@ public sealed class SettingsGroupTests : IDisposable
         nav.Arrange(new Rect(0, 0, width, 100));
         nav.UpdateLayout();
         Assert.Equal(Visibility.Visible, scroll.ComputedVerticalScrollBarVisibility);
+    });
+
+    [Theory]
+    [InlineData("Short enough. Even with two sentences.", null)]
+    [InlineData("Keeps the last items you copied in memory for the Clipboard tab. Pinned text is saved; everything else is forgotten when it quits.", "Keeps the last items you copied in memory for the Clipboard tab.")]
+    [InlineData("Shows the line being sung in the island as it is sung. Uses a free service. Sends only the title, artist and length of the song when it starts. Results stay in memory.", "Shows the line being sung in the island as it is sung. Sends only the title, artist and length of the song when it starts.")]
+    [InlineData("Restarts the taskbar so that the change shows straight away on this PC. It has been safe on every version so far.  Effect: open folders close.", "Restarts the taskbar so that the change shows straight away on this PC. Effect: open folders close.")]
+    public void A_long_explanation_keeps_its_first_line_and_everything_about_going_online(string text, string? shown) => Assert.Equal(shown, Kit.Shortened(text));
+
+    [Fact]
+    public void More_shows_the_whole_explanation_and_less_takes_it_back() => WpfTest.Run(() =>
+    {
+        const string text = "Keeps the last items you copied in memory for the Clipboard tab. Pinned text is saved; everything else is forgotten when it quits.";
+        var about = Kit.About("Clipboard history", text);
+        var words = about.Inlines.OfType<System.Windows.Documents.Run>().Single();
+        var link = about.Inlines.OfType<System.Windows.Documents.Hyperlink>().Single();
+        Assert.DoesNotContain("Pinned", words.Text);
+        Assert.Equal("More about Clipboard history", System.Windows.Automation.AutomationProperties.GetName(link));
+        link.DoClick();
+        Assert.Equal(text, words.Text.Trim());
+        link.DoClick();
+        Assert.DoesNotContain("Pinned", words.Text);
+    });
+
+    [Fact]
+    public void A_fold_that_starts_open_stays_closed_once_closed() => WpfTest.Run(() =>
+    {
+        Border Card() => Kit.Open(Kit.Fold(Glyph.Wifi, "Devices", "", null, Kit.FoldState.None, new Border()));
+        var fold = (Expander)Card().Child;
+        Assert.True(fold.IsExpanded);
+        fold.IsExpanded = false;
+        Assert.False(((Expander)Card().Child).IsExpanded);
     });
 }

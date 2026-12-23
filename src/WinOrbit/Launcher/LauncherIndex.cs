@@ -83,7 +83,7 @@ public static class LauncherIndex
     private static readonly (string Id, string Title, string Keywords)[] WinOrbitPages =
     {
         ("home", "Home", "overview"), ("appearance", "Appearance", "theme dark light mode accent"), ("studio", "Liquid Glass Editor", "glass blur tint studio"),
-        ("wallpaper", "Wallpaper & Gradients", "wallpaper engine colours gradient"), ("island", "Dynamic Island", "notch capsule pill"), ("widgets", "Widgets", "clock calendar weather desktop"),
+        ("wallpaper", "Wallpaper & Gradients", "wallpaper engine colours gradient"), ("island", "Dynamic Island", "notch capsule pill"), ("master", "Master mode", "customise fine tune corners bounce colours look code"), ("widgets", "Widgets", "clock calendar weather desktop"),
         ("rainmeter", "Rainmeter", "skins rmskin"), ("tweaks", "Windows Tweaks", "taskbar animations transparency"), ("profiles", "Profiles", "gaming study automation"),
         ("settings", "Settings", "shortcuts privacy network startup"), ("about", "About & Diagnostics", "memory cpu log ledger")
     };
@@ -114,7 +114,7 @@ public static class LauncherIndex
             "copy text screen ocr extract read recognise recognize grab", "", () => Capture.TextGrab.StartSoon());
         var capture = string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyCapture) ? "" : " · " + Hub.Settings.General.HotkeyCapture;
         if (Capture.ScreenCapture.Recording)
-            yield return Act("record-stop", $"Stop recording ({Capture.ScreenCapture.Clock(Capture.ScreenCapture.Elapsed)})", "Screen recording", "stop recording record screen video capture",
+            yield return Act("record-stop", $"Stop recording ({Services.Fmt.Clock(Capture.ScreenCapture.Elapsed)})", "Screen recording", "stop recording record screen video capture",
                 Design.Glyph.Cancel, () => Capture.ScreenCapture.StopRecording());
         else
         {
@@ -127,7 +127,7 @@ public static class LauncherIndex
             Design.Glyph.Music, () => Island.MusicMode.Preview());
         yield return Act("widgets", Hub.Settings.Layout.WidgetsVisible ? "Hide widgets" : "Show widgets", "WinOrbit", "widgets desktop toggle", Design.Glyph.Tiles, () => Hub.Widgets.ToggleAll());
         yield return Act("centre", "Centre the island", "Dynamic Island", "center centre island notch middle", Design.Glyph.More, () => Hub.Island.Centre());
-        yield return Act("preview-charging", "Preview: charging animation", "Dynamic Island", "preview demo charging battery", Design.Glyph.Battery, () => Hub.Island.Demo("charging"));
+        yield return Act("preview-charging", "Preview: charging animation", "Dynamic Island", "preview demo charging battery", Design.Glyph.Battery, () => Hub.Island.Feedback.PreviewCharging());
         yield return Act("preview-low", "Preview: low battery", "Dynamic Island", "preview demo battery low", Design.Glyph.Warning, () => Hub.Island.Demo("low"));
         var micMuted = Services.Audio.GetMicMute();
         if (micMuted is not null) yield return Act("mic", micMuted.Value ? "Unmute microphone" : "Mute microphone", "Default microphone", "microphone mic mute unmute", "", () => Services.Audio.SetMicMute(!micMuted.Value));

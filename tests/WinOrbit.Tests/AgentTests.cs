@@ -191,4 +191,105 @@ public class AgentTests
         Assert.Equal("Claude Code", AgentBoard.DisplayName("claude"));
         Assert.Equal("Build", AgentBoard.DisplayName("build"));
     }
+
+    [Theory]
+    [InlineData("dotnet test tests/App.Tests", "Running the tests")]
+    [InlineData("cd app && npm run test -- --watch", "Running the tests")]
+    [InlineData("python -m pytest -q", "Running the tests")]
+    [InlineData("cargo build --release", "Building")]
+    [InlineData("git commit -m \"add test\"", "Running a command")]
+    [InlineData("cat latest.txt", "Running a command")]
+    [InlineData("", "Running a command")]
+    public void A_command_is_told_apart_without_passing_it_on(string command, string text) => Assert.Equal(text, AgentHook.CommandAction(command));
+
+    [Theory]
+    [InlineData("Reading notes.md", AgentPhase.Read)]
+    [InlineData("Searching", AgentPhase.Read)]
+    [InlineData("Editing Island.cs", AgentPhase.Edit)]
+    [InlineData("Running the tests", AgentPhase.Test)]
+    [InlineData("Building", AgentPhase.Test)]
+    [InlineData("Running a command", AgentPhase.None)]
+    [InlineData("", AgentPhase.None)]
+    public void A_step_belongs_to_a_stage(string text, AgentPhase phase) => Assert.Equal(phase, AgentHook.PhaseOf(text));
+
+    [Fact]
+    public void Stages_and_steps_build_up_and_start_over_with_a_new_request()
+    {
+        var list = new List<AgentSession>();
+        var t = new DateTime(2026, 1, 1, 12, 0, 0);
+        AgentSession Say(AgentState state, string text, int second) => AgentBoard.Update(list, new AgentEvent("claude", "s", state, "", text, "", second) { Window = second == 1 ? 77 : 0 }, t.AddSeconds(second))!;
+        Say(AgentState.Working, "", 1);
+        Say(AgentState.Working, "Reading a.cs", 2);
+        Say(AgentState.Working, "Reading a.cs", 3);
+        var s = Say(AgentState.Working, "Editing a.cs", 4);
+        Assert.Equal(["Reading a.cs", "Editing a.cs"], s.Steps);
+        Assert.Equal((AgentPhase.Edit, 77L), (s.Phase, s.Window));
+        Say(AgentState.Working, "Running a command", 5);
+        Assert.Equal(AgentPhase.Edit, s.Phase);   // an unclear step leaves the stage as it was
+        Say(AgentState.Done, "Finished", 6);
+        Assert.Equal(AgentPhase.Done, s.Phase);
+        Assert.Contains(AgentPhase.Read, s.Visited);
+        for (var i = 0; i < 20; i++) Say(AgentState.Working, "Editing " + i, 10 + i);
+        Assert.Equal(AgentBoard.MaxSteps, s.Steps.Count);
+        Say(AgentState.Working, "", 60);
+        Assert.Empty(s.Steps); Assert.Empty(s.Visited);
+        Assert.Equal(t.AddSeconds(60), s.Started);
+    }
+
+    [Fact]
+    public void A_session_goes_when_its_window_is_closed()
+    {
+        var board = new AgentBoard();
+        board.Apply(new AgentEvent("claude", "a", AgentState.NeedsYou, "", "", "", 1) { Window = 5 });
+        board.Apply(new AgentEvent("claude", "b", AgentState.NeedsYou, "", "", "", 1));
+        board.Prune(w => true, p => false);
+        Assert.Equal(2, board.Sessions.Count);
+        board.Prune(w => false, p => false);
+        Assert.Equal("b", Assert.Single(board.Sessions).Session);   // one without a known window is only dropped by age
+    }
+
+    [Fact]
+    public void A_session_keeps_the_window_it_was_asked_in_and_lives_on_when_its_tab_moves()
+    {
+        var list = new List<AgentSession>();
+        var t = new DateTime(2026, 12, 23, 12, 0, 0);
+        AgentSession Say(AgentState state, string text, long window, bool open = true) =>
+            AgentBoard.Update(list, new AgentEvent("claude", "a", state, "", text, "", 0) { Window = window }, t, w => open)!;
+        Say(AgentState.Working, "", 5);
+        Assert.Equal(5, Say(AgentState.Done, "Finished", 6).Window);      // another window of the same terminal is in front
+        Assert.Equal(6, Say(AgentState.Working, "", 6).Window);           // asked again from there
+        Assert.Equal(7, Say(AgentState.Working, "Editing", 7, open: false).Window);
+
+        var board = new AgentBoard();
+        board.Apply(new AgentEvent("claude", "a", AgentState.NeedsYou, "", "", "", 1) { Window = 5 });
+        board.Prune(w => false, p => true);
+        Assert.Equal(0, Assert.Single(board.Sessions).Window);
+    }
+
+    [Fact]
+    public void The_window_is_looked_for_above_the_hook_and_never_beyond_the_desktop()
+    {
+        var all = new Dictionary<uint, (uint, string)> { [9] = (8, "WinOrbit"), [8] = (7, "powershell"), [7] = (6, "claude"), [6] = (2, "WindowsTerminal"), [2] = (1, "explorer"), [1] = (0, "userinit") };
+        Assert.Equal([8u, 7u, 6u], AgentWindow.Above(all, 9));
+        Assert.Empty(AgentWindow.Above(all, 1234));
+        Assert.Equal([4u], AgentWindow.Above(new Dictionary<uint, (uint, string)> { [3] = (4, "a"), [4] = (3, "b") }, 3));   // a reused number that points back
+        Assert.True(WinOrbit.Interop.Native.Processes().ContainsKey((uint)Environment.ProcessId));
+        Assert.Equal(("Back to terminal", "Back to its window"), (AgentWindow.Label("windowsterminal"), AgentWindow.Label("Code")));
+    }
+
+    [Fact]
+    public void The_window_travels_with_an_update()
+    {
+        var e = new AgentEvent("claude", "s", AgentState.Working, "", "", "", 5) { Window = 123456 };
+        Assert.Equal(123456, AgentEvent.Parse(e.ToJson(), out _, out _)!.Window);
+        Assert.Equal(0, AgentEvent.Parse("{\"agent\":\"a\",\"session\":\"s\",\"state\":\"done\",\"window\":\"x\"}", out _, out _)!.Window);
+    }
+
+    [Fact]
+    public void How_long_a_request_took_reads_naturally()
+    {
+        Assert.Equal("in 32 s", AgentBoard.Took(TimeSpan.FromSeconds(32)));
+        Assert.Equal("in 1 s", AgentBoard.Took(TimeSpan.Zero));
+        Assert.Equal("in 4 min", AgentBoard.Took(TimeSpan.FromMinutes(4)));
+    }
 }

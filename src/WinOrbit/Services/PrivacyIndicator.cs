@@ -31,7 +31,6 @@ public sealed class PrivacyIndicator : IDisposable
     public IReadOnlyList<string> Microphone { get; private set; } = Array.Empty<string>();
     public IReadOnlyList<string> Camera { get; private set; } = Array.Empty<string>();
     public IReadOnlyList<string> Location { get; private set; } = Array.Empty<string>();
-    public bool Active => Microphone.Count > 0 || Camera.Count > 0 || Location.Count > 0;
 
     /// <summary>Raised on the UI thread when the set of apps changes.</summary>
     public event Action? Changed;

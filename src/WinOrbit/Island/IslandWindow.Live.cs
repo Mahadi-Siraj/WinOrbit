@@ -66,6 +66,7 @@ public partial class IslandWindow
         InitFiles();
         InitCall();
         InitRecord();
+        InitFinish();
         InitActivities();
         InitSplit();
         Hub.Island.Rain.RainSoon += OnRainSoon;
@@ -91,6 +92,8 @@ public partial class IslandWindow
     private void CleanupLive()
     {
         Hub.Power.ScreenChanged -= OnScreenForLive;
+        WindowsIntegration.QuickControls.RadiosChanged -= OnRadios;
+        Hub.Timers.Changed -= OnFocusTile;
         foreach (var t in new[] { _hudTimer, _lyricTimer, _callTimer, _eyesTimer }) t?.Stop();
         foreach (var l in new[] { _levelLoop, _callLoop, _eyesLoop }) l?.Run(false);
         Hub.Audio.VolumeChanged -= OnVolumeEvent;
@@ -255,9 +258,12 @@ public partial class IslandWindow
     {
         if (!S.BatteryAlerts || _expanded || !IsVisible) return;
         var pct = Hub.Power.Battery ?? 100;
-        if (onAc) ShowHud(GlyphCharging, pct / 100.0, $"Charging · {pct}%", Charging, 3.2, fillFromEmpty: true);
+        if (onAc) ShowCharging(pct);
         else ShowHud(Glyph.Battery, pct / 100.0, $"On battery · {pct}%", null, 2.2);
     }
+
+    private void ShowCharging(int percent) => ShowHud(GlyphCharging, percent / 100.0, $"Charging · {percent}%", Charging,
+        FeedbackRules.ChargeAlert(Hub.Settings.Feedback.ChargeOnScreen && GlowEffect.Available ? EdgeLight.Length(true).TotalSeconds : null), fillFromEmpty: true);
 
     public void OnBattery(int percent)
     {
@@ -282,7 +288,7 @@ public partial class IslandWindow
         if (_expanded) Collapse(true);
         switch (what)
         {
-            case "charging": ShowHud(GlyphCharging, 0.64, "Charging · 64%", Charging, 3.2, fillFromEmpty: true); break;
+            case "charging": ShowCharging(Hub.Power.Battery ?? FeedbackRules.PreviewLevel); break;
             case "low": ShowHud(Glyph.Warning, 0.18, "Battery low · 18%", Low, 4); break;
             case "volume": ShowHud(Glyph.Volume, 0.42, "42"); break;
             case "mic": Peek(GlyphMic, "Teams is using your microphone", 3); break;
@@ -326,7 +332,9 @@ public partial class IslandWindow
             case { } page when page.StartsWith("open:", StringComparison.Ordinal)
                 && page[5..] is "media" or "system" or "controls" or "focus" or "calendar" or "weather" or "notes" or "clipboard" or "shelf" or "agents" or "usage" or "notifications" or "ai" or "wallpaper":
                 Expand(false); ShowTab(page[5..]); break;   // "open:controls": the panel on that page
-            case "download": ShowCard(Glyph.Download, "report.pdf", "Downloaded · click to open", Connected, 4,
+            case "timer-done": ShowCard(Glyph.Stopwatch, "Timer done", "10 minutes finished", Done, 4, finishFrom: OwnColour("timer")); break;
+            case "shelf-drop": DemoSwallow(); break;
+            case "download": ShowCard(Glyph.Download, "report.pdf", "Downloaded · click to open", Connected, 4, finishFrom: OwnColour("download"),
                 actions: new (string, string, Action)[] { (Glyph.Folder, "Show in folder", () => { }) }); break;
         }
     }
@@ -344,7 +352,7 @@ public partial class IslandWindow
         ShowHud(muted || level < 0.005 ? Glyph.Mute : Glyph.Volume, muted ? 0 : level, muted ? "Muted" : $"{level * 100:0}");
     }
 
-    private void ShowHud(string glyph, double fraction, string text, Color? color = null, double seconds = 1.6, bool fillFromEmpty = false)
+    private void ShowHud(string glyph, double fraction, string text, Color? color = null, double? seconds = null, bool fillFromEmpty = false)
     {
         EndCard();
         var first = CHud.Visibility != Visibility.Visible;
@@ -358,11 +366,12 @@ public partial class IslandWindow
         }
         else
         {
-            CHudFill.SetResourceReference(Border.BackgroundProperty, "T.Accent");
-            CHudGlyph.SetResourceReference(TextBlock.ForegroundProperty, "T.Accent");
+            var key = SubjectColours.KeyFor(glyph);
+            CHudFill.SetResourceReference(Border.BackgroundProperty, key);
+            CHudGlyph.SetResourceReference(TextBlock.ForegroundProperty, key);
         }
         if (fillFromEmpty) { CHudFill.BeginAnimation(WidthProperty, null); CHudFill.Width = 0; first = false; }
-        _hudTimer!.Interval = TimeSpan.FromSeconds(seconds);
+        _hudTimer!.Interval = TimeSpan.FromSeconds(seconds ?? IslandTuning.Get(S, "soundTime"));
         CHud.Visibility = Visibility.Visible;
         CNormal.Visibility = Visibility.Collapsed;
         CPeek.Visibility = Visibility.Collapsed;
@@ -381,7 +390,7 @@ public partial class IslandWindow
 
     private void EndHud()
     {
-        _hudTimer!.Interval = TimeSpan.FromSeconds(1.6);
+        _hudTimer!.Interval = TimeSpan.FromSeconds(IslandTuning.Get(S, "soundTime"));
         if (CHud.Visibility != Visibility.Visible) return;
         CHud.Visibility = Visibility.Collapsed;
         CNormal.Visibility = Visibility.Visible;

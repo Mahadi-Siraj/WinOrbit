@@ -177,10 +177,10 @@ public class LiveGlassCostTests
                     b[(py * w + px) * 4 + rnd.Next(3)] ^= 0xFF;
                 }
                 foreach (var threshold in new[] { -1.0, 0, 0.5, 1, 2, 3, LiveGlass.ChangeThreshold, 4.5, 30, 300 })
-                    Assert.Equal(LiveGlass.Change(a, b, w, h) >= threshold, LiveGlass.Changed(a, b, w, h, threshold));
+                    Assert.Equal(LiveGlassTests.Change(a, b, w, h) >= threshold, LiveGlass.Changed(a, b, w, h, threshold));
             }
         // Pictures of different sizes always count as changed, as before.
-        Assert.Equal(LiveGlass.Change(new byte[16], new byte[20], 2, 2) >= LiveGlass.ChangeThreshold, LiveGlass.Changed(new byte[16], new byte[20], 2, 2, LiveGlass.ChangeThreshold));
+        Assert.Equal(LiveGlassTests.Change(new byte[16], new byte[20], 2, 2) >= LiveGlass.ChangeThreshold, LiveGlass.Changed(new byte[16], new byte[20], 2, 2, LiveGlass.ChangeThreshold));
     }
 
     // ---- each window's copy: only the part its glass reads ----

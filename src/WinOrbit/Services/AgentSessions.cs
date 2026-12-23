@@ -7,12 +7,18 @@ namespace WinOrbit.Services;
 
 public enum AgentState { Working, NeedsYou, Done, Ended }
 
+/// <summary>How far a request has come, read from what the agent says it is doing.</summary>
+public enum AgentPhase { None, Read, Edit, Test, Done }
+
 /// <summary>
 /// One status update from a coding agent (Claude Code, Codex…) running on this PC, in the small format the local pipe
 /// accepts: <c>{"agent":"claude","session":"…","state":"working","title":"…","text":"…","folder":"…","at":…}</c>.
 /// </summary>
 public sealed record AgentEvent(string Agent, string Session, AgentState State, string Title, string Text, string Folder, long At)
 {
+    /// <summary>The window the agent runs in (see <see cref="AgentWindow"/>); 0 when unknown.</summary>
+    public long Window { get; init; }
+
     internal const int MaxAgent = 24, MaxSession = 80, MaxTitle = 60, MaxText = 80, MaxFolder = 40;
 
     internal static readonly (AgentState State, string Name)[] States =
@@ -21,7 +27,7 @@ public sealed record AgentEvent(string Agent, string Session, AgentState State, 
     public string ToJson() => JsonSerializer.Serialize(new Dictionary<string, object>
     {
         ["agent"] = Agent, ["session"] = Session, ["state"] = States.First(s => s.State == State).Name,
-        ["title"] = Title, ["text"] = Text, ["folder"] = Folder, ["at"] = At,
+        ["title"] = Title, ["text"] = Text, ["folder"] = Folder, ["at"] = At, ["window"] = Window,
     });
 
     /// <summary>
@@ -50,7 +56,8 @@ public sealed record AgentEvent(string Agent, string Session, AgentState State, 
             if (!States.Any(s => s.Name == stateName)) { error = "\"state\" must be working, needs-you, done or ended"; return null; }
             var at = root.TryGetProperty("at", out var a) && a.ValueKind == JsonValueKind.Number && a.TryGetInt64(out var t) ? t : 0;
             return new AgentEvent(agent, session, States.First(s => s.Name == stateName).State,
-                IslandPipe.Clean(Str("title"), MaxTitle), IslandPipe.Clean(Str("text"), MaxText), IslandPipe.Clean(Str("folder"), MaxFolder), at);
+                IslandPipe.Clean(Str("title"), MaxTitle), IslandPipe.Clean(Str("text"), MaxText), IslandPipe.Clean(Str("folder"), MaxFolder), at)
+                { Window = root.TryGetProperty("window", out var w) && w.ValueKind == JsonValueKind.Number && w.TryGetInt64(out var h) ? h : 0 };
         }
     }
 }
@@ -63,7 +70,7 @@ public sealed record AgentEvent(string Agent, string Session, AgentState State, 
 /// Only a short title (the session's first request), the project folder's name and a few words of status are kept;
 /// prompts, answers and file contents never leave the hook.
 /// </summary>
-internal static class AgentHook
+internal static partial class AgentHook
 {
     internal static AgentEvent? Translate(string agent, string json, long at)
     {
@@ -157,7 +164,7 @@ internal static class AgentHook
             "Edit" or "MultiEdit" or "Write" or "NotebookEdit" or "write_file" or "replace" or "apply_patch" => "Editing",
             "" when file.Length > 0 => "Editing",
             "Read" or "read_file" => "Reading",
-            "Bash" or "PowerShell" or "shell" or "run_shell_command" => "Running a command",
+            "Bash" or "PowerShell" or "shell" or "run_shell_command" => CommandAction(input.ValueKind == JsonValueKind.Object && input.TryGetProperty("command", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString()! : ""),
             "Grep" or "Glob" or "search_file_content" or "glob" => "Searching",
             "WebFetch" or "WebSearch" or "web_fetch" or "google_web_search" => "Looking something up",
             "Task" or "Agent" => "Working with a helper",
@@ -166,6 +173,25 @@ internal static class AgentHook
         };
         return verb is "Editing" or "Reading" && file.Length > 0 ? $"{verb} {file}" : verb;
     }
+
+    /// <summary>What sort of command it is. The command itself never leaves the hook.</summary>
+    internal static string CommandAction(string command) =>
+        TestCommand().IsMatch(command) ? "Running the tests" : BuildCommand().IsMatch(command) ? "Building" : "Running a command";
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"(^|[\s;&|/\\])((dotnet|npm|pnpm|yarn|bun|cargo|go|mvn|deno|make|swift|flutter)( run)? test\b|npx (jest|vitest|playwright)|(pytest|jest|vitest|ctest|rspec|phpunit|tox)\b|gradlew? test\b)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex TestCommand();
+    [System.Text.RegularExpressions.GeneratedRegex(@"(^|[\s;&|/\\])((dotnet|npm|pnpm|yarn|bun|cargo|go|deno|swift|flutter)( run)? build\b|msbuild\b|cmake --build|tsc\b|make( all)?\s*$|gradlew? (build|assemble)\b)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex BuildCommand();
+
+    /// <summary>The stage a step belongs to; None for one that says nothing about it.</summary>
+    internal static AgentPhase PhaseOf(string text) => text.Split(' ', 2)[0] switch
+    {
+        "Reading" or "Searching" or "Looking" => AgentPhase.Read,
+        "Editing" or "Writing" => AgentPhase.Edit,
+        "Building" or "Compiling" or "Testing" => AgentPhase.Test,
+        "Running" when text.Contains("test", StringComparison.OrdinalIgnoreCase) => AgentPhase.Test,
+        _ => AgentPhase.None,
+    };
 }
 
 /// <summary>
@@ -187,6 +213,7 @@ internal static class AgentClient
             var at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var json = args.Length > 0 && args[^1].TrimStart().StartsWith('{') ? args[^1] : ReadInput();
             if (string.IsNullOrWhiteSpace(json) || AgentHook.Translate(agent, json, at) is not { } ev) return;
+            ev = ev with { Window = AgentWindow.Find() };
             using var pipe = new NamedPipeClientStream(".", IslandPipe.PipeName, PipeDirection.InOut);
             pipe.Connect(400);   // WinOrbit not running, or coding agents off: give up quietly
             var line = Encoding.UTF8.GetBytes(ev.ToJson() + "\n");
@@ -304,6 +331,16 @@ public sealed class AgentSession
     public DateTime Since { get; set; }
     public DateTime Seen { get; set; }
     public long LastAt { get; set; }
+    /// <summary>When the request it is on began (for "in 4 min").</summary>
+    public DateTime Started { get; set; }
+    public long Window { get; set; }
+    /// <summary>The program that window belongs to.</summary>
+    public uint Program { get; set; }
+    /// <summary>The stage it is at, and the ones it has been through since you last asked for something.</summary>
+    public AgentPhase Phase { get; set; }
+    public HashSet<AgentPhase> Visited { get; } = [];
+    /// <summary>The last few things it did, oldest first.</summary>
+    public List<string> Steps { get; } = [];
 
     public string AgentName => AgentBoard.DisplayName(Agent);
     public string Heading => Title.Length > 0 ? Title : Folder.Length > 0 ? Folder : AgentName;
@@ -315,7 +352,7 @@ public sealed class AgentSession
 /// </summary>
 public sealed class AgentBoard
 {
-    internal const int MaxSessions = 8;
+    internal const int MaxSessions = 8, MaxSteps = 6;
     internal static readonly TimeSpan Forget = TimeSpan.FromHours(3);
 
     private readonly List<AgentSession> _sessions = new();
@@ -340,7 +377,14 @@ public sealed class AgentBoard
     public void ClearFinished() { _sessions.RemoveAll(s => s.State == AgentState.Done); Changed?.Invoke(); }
     public void Remove(AgentSession s) { _sessions.Remove(s); Changed?.Invoke(); }
     public void Clear() { if (_sessions.Count == 0) return; _sessions.Clear(); Changed?.Invoke(); }
-    public void Prune() { if (_sessions.RemoveAll(s => DateTime.Now - s.Seen > Forget) > 0) Changed?.Invoke(); }
+    /// <summary>Drops what went quiet for hours, and what ran in a window that has been closed (it can no longer say so itself).</summary>
+    public void Prune() => Prune(AgentWindow.Open, AgentWindow.HasWindow);
+    internal void Prune(Func<long, bool> open, Func<uint, bool> hasWindow)
+    {
+        // A tab dragged to another window goes on there, so only where it was is forgotten.
+        foreach (var s in _sessions.Where(s => s.Window != 0 && !open(s.Window) && hasWindow(s.Program))) s.Window = 0;
+        if (_sessions.RemoveAll(s => DateTime.Now - s.Seen > Forget || s.Window != 0 && !open(s.Window)) > 0) Changed?.Invoke();
+    }
 
     private static AgentSession? Find(List<AgentSession> list, AgentEvent e) =>
         list.FirstOrDefault(s => s.Agent == e.Agent && s.Session == e.Session);
@@ -349,7 +393,7 @@ public sealed class AgentBoard
     /// Applies one update and returns the session it touched (null when it was dropped). Updates that arrive late — hooks
     /// run side by side, so a "working" can land after the "done" that followed it — are ignored.
     /// </summary>
-    internal static AgentSession? Update(List<AgentSession> list, AgentEvent e, DateTime now)
+    internal static AgentSession? Update(List<AgentSession> list, AgentEvent e, DateTime now, Func<long, bool>? open = null)
     {
         list.RemoveAll(x => now - x.Seen > Forget);
         var s = Find(list, e);
@@ -357,11 +401,32 @@ public sealed class AgentBoard
         if (e.State == AgentState.Ended) { if (s is not null) list.Remove(s); return null; }
         if (s is null)
         {
-            s = new AgentSession { Agent = e.Agent, Session = e.Session, State = e.State, Since = now };
+            s = new AgentSession { Agent = e.Agent, Session = e.Session, State = e.State, Since = now, Started = now };
             list.Add(s);
             while (list.Count > MaxSessions) list.Remove(list.OrderBy(x => x.State == AgentState.NeedsYou).ThenBy(x => x.Seen).First());
         }
         else if (s.State != e.State) s.Since = now;
+        if (e.State == AgentState.Working && e.Text.Length == 0)
+        {
+            // You asked for something new: its stages start over.
+            s.Started = now; s.Phase = AgentPhase.None; s.Visited.Clear(); s.Steps.Clear();
+        }
+        var phase = e.State == AgentState.Done ? AgentPhase.Done : AgentHook.PhaseOf(e.Text);
+        if (phase != AgentPhase.None) { s.Phase = phase; s.Visited.Add(phase); }
+        else if (s.Phase == AgentPhase.Done) s.Phase = AgentPhase.None;
+        if (e.State == AgentState.Working && e.Text.Length > 0 && s.Steps.LastOrDefault() != e.Text)
+        {
+            s.Steps.Add(e.Text);
+            if (s.Steps.Count > MaxSteps) s.Steps.RemoveAt(0);
+        }
+        // One terminal can have several windows, and an update only sees the front one. The one you typed your request in is
+        // the right one, so later updates leave it alone while it is open.
+        var asked = e.State == AgentState.Working && e.Text.Length == 0;
+        if (e.Window != 0 && (s.Window == 0 || asked || !(open ?? AgentWindow.Open)(s.Window)))
+        {
+            s.Window = e.Window;
+            s.Program = AgentWindow.ProgramOf(e.Window);
+        }
         s.State = e.State;
         s.Seen = now;
         if (e.At > 0) s.LastAt = e.At;
@@ -389,6 +454,9 @@ public sealed class AgentBoard
         "copilot" => "Copilot",
         _ => agent.Length > 0 ? char.ToUpperInvariant(agent[0]) + agent[1..] : "Agent",
     };
+
+    /// <summary>"in 32 s", "in 4 min": how long a request took.</summary>
+    internal static string Took(TimeSpan t) => t.TotalSeconds < 60 ? $"in {Math.Max(1, (int)t.TotalSeconds)} s" : "in " + Ago(t);
 
     /// <summary>"just now", "4 min", "2 h".</summary>
     internal static string Ago(TimeSpan t) =>

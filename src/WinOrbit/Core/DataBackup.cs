@@ -5,7 +5,10 @@ using WinOrbit.Services;
 
 namespace WinOrbit.Core;
 
-/// <summary>Only portable application data belongs in a ZIP. Windows recovery files stay on this PC.</summary>
+/// <summary>
+/// Only portable application data belongs in a ZIP. The <c>backups</c> folder stays on this PC: it holds this PC's original
+/// Windows values for Revert all, and another copy over it would make Revert all put back the wrong ones.
+/// </summary>
 internal static class DataBackup
 {
     private static readonly string[] Folders = ["themes", "profiles", "sets", "lyrics"];
@@ -153,7 +156,9 @@ internal static class DataBackup
     /// </summary>
     internal static bool KeepAccess(AppSettings settings, AppSettings current)
     {
+        var looks = settings.Island.Looks;
         settings.Island = ProfileService.ForDesktop(settings.Island, current.Island);
+        settings.Island.Looks = [.. looks.Take(Island.IslandLook.MostSaved).Select(l => l.Clean())];
         settings.General.LiveGlass = current.General.LiveGlass;
         settings.LiveWallpaperCapture = current.LiveWallpaperCapture;
         settings.Rainmeter.CustomExePath = current.Rainmeter.CustomExePath;   // a program to start on this PC

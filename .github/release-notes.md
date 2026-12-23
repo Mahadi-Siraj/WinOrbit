@@ -16,7 +16,16 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 ### New in 2.1
 - ✂️ **Copy text from screen** (Ctrl+Alt+T): the screens freeze, the text on them lights up, drag over what you want and it's copied. Windows' own text recognition, on this PC
 - 📸 **Screenshots and screen recording** (Ctrl+Alt+S): an area, a window or the whole screen. Photos are copied and fly into the island; videos are MP4 with your speakers' sound (never the microphone), with a stop button on the island
-- 🎵 **Music Mode**: the words of the song, full screen. In Constellation each word lands on its own star as it is sung and joins the line's constellation; Big Word shows one huge word at a time; Lines scrolls the whole song. Compare all three playing your song, with a light in the cover's colours round the edge. Nudge the timing per song, or drop in your own `.lrc` file
+- 🎵 **Music Mode**: the words of the song, full screen. In Constellation each word lands on its own star as it is sung and joins the line's constellation; Big Word shows one huge word at a time; Lines scrolls the whole song. Ember heats the words up, Front Page sets every line like a magazine, Slam throws them on like stickers, Terminal types them and Departures flips them on a station board. Compare all eight with your own song, with a light in the cover's colours round the edge. Nudge the timing per song, or drop in your own `.lrc` file
+- 🫧 **A ripple in the Screen glow** (off by default, with the glow): plug in, connect or finish something and rings of light run out from the middle of the screen. With Live glass on, they bend what is behind them
+- 🔋 **Five charging animations** for the whole screen: a glass ball that fills and bubbles away into the island, a tide, a hundred stars, plucked strings and an eclipse. Choose one from live pictures, and choose whether charging shows on the island, on the screen, on both or on neither
+- 🎚️ **Master mode**: every part of the island's look on one page, with your own island on your own wallpaper reacting at the top. Six ready looks, a colour for each thing (sound is green), 22 sliders for shape, motion, timing and light, undo, hold to compare, and a short code to share your look
+- 👋 **A better first start**: you now meet your island and pick its look, and a new install begins in solid black with five tabs instead of a crowded bar. It looks at your PC and picks Light, Balanced or Full by itself, asks for dark or light, and ends with a short tour of what is where
+- 🖼️ **Pick the look from pictures**: shape, material, motion and screen edge are shown on your own island, change it at once, and can be undone or compared
+- ✅ **A proper finish**: when a timer, download, activity or coding agent is done, its ring closes into a green tick. Changing numbers roll, and a song's cover grows from the island into the player
+- 🤖 **Coding agents in full**: a track from Read to Done, the last steps, an orange rim that breathes when one needs you, and a button back to its terminal
+- 📥 **The file shelf swallows**: hold a file over the island and the glass reaches for it, lights up and says what letting go will do
+- 🗂️ **A calmer Dynamic Island page**: every part is one line that opens, with a count of what is on. A white accent no longer turns the whole Settings window white
 - 🧩 **Live activities from your scripts and apps** (off by default): one line of JSON through WinOrbit's local pipe puts a progress ring, countdown or value on the island, with a card when it needs you and when it's done
 - 💬 **AI chat on the island** (off by default): a model on your PC (Ollama, LM Studio) with nothing going online, or Claude or OpenAI with your own key, kept in Windows Credential Manager
 - 📊 **AI usage**: how much of Claude Code's 5-hour window you've used and when it resets, read from its own files, offline
@@ -25,7 +34,8 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 - 🎮 **Game bar** (Ctrl+Alt+P): CPU, GPU (with temperature on NVIDIA) and RAM in a corner while you play. Clicks go through, it's left out of recordings, and it can show itself in full-screen games. No FPS counter: that needs code inside the game, which WinOrbit never runs
 - 🎛️ **Control Centre tab** laid out like a phone's, volume by app, a file shelf you drag files on and off, two live activities at once, and your choice of tabs and open size
 - 🫧 **Feel**: switches and sliders you can flick, glass on every control, a calmer open and close, and the island clicks into the centre when you drag it
-- 🏎️ **Smoother**: the equaliser, call meter and music line now move at your screen's own rate instead of about 16 pictures a second, and Live glass updates up to 30 times a second with the clear looks (20 with the others), so it uses more of the processor while things move behind it
+- 🧲 **The island and widgets stay under your hand** while you drag them, also with a fast gaming mouse, and Live glass follows a slowly moving wallpaper smoothly instead of in steps
+- 🏎️ **Smoother**: the equaliser, call meter and music line now move at your screen's own rate instead of about 16 pictures a second, and Live glass updates up to 60 times a second on a strong PC, up to 30 on others with the clear looks (20 with the rest), so it uses more of the processor while things move behind it
 - 🐛 The window's minimise, maximise and close buttons no longer show twice
 
 ### New in 2.0

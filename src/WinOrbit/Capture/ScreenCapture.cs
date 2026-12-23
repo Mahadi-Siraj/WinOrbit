@@ -237,7 +237,7 @@ public static class ScreenCapture
         {
             var dir = VideosFolder();
             var free = FreeBytes(dir);
-            if (free is { } f && f < 1L << 30) throw new IOException($"Only {Size(f)} free on that drive; a recording needs at least 1 GB.");
+            if (free is { } f && f < 1L << 30) throw new IOException($"Only {Fmt.Size(f)} free on that drive; a recording needs at least 1 GB.");
             var path = Unique(dir, VideoName(DateTime.Now), File.Exists);
             _frame = new RecordFrame(mon, even);
             _frame.Show();
@@ -287,8 +287,8 @@ public static class ScreenCapture
             Hub.Island?.Card(Glyph.Warning, "The recording couldn't be saved", problem ?? "Something went wrong.", Red, 6, () => { });
             return;
         }
-        var size = File.Exists(path) ? Size(new FileInfo(path).Length) : "";
-        var detail = $"{Clock(length)} · {size}" + (problem is null ? "" : " · " + problem);
+        var size = File.Exists(path) ? Fmt.Size(new FileInfo(path).Length) : "";
+        var detail = $"{Fmt.Clock(length)} · {size}" + (problem is null ? "" : " · " + problem);
         var thumb = Launcher.AppIcons.Thumbnail(path, 160) ?? still;
         if (!(Hub.Island?.Captured(path, thumb, true, detail) ?? false))
         {
@@ -402,17 +402,4 @@ public static class ScreenCapture
     /// <summary>Bits per second: generous for crisp text (0.12 bits a pixel a frame), between 2 and 50 Mbit/s.</summary>
     internal static uint Bitrate(int w, int h, int fps) => (uint)Math.Clamp((long)w * h * fps * 12 / 100, 2_000_000, 50_000_000);
 
-    /// <summary>"0:05", "12:34", "1:02:03".</summary>
-    internal static string Clock(TimeSpan t)
-    {
-        if (t < TimeSpan.Zero) t = TimeSpan.Zero;
-        return t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes}:{t.Seconds:00}";
-    }
-
-    internal static string Size(long bytes) => bytes switch
-    {
-        >= 1L << 30 => $"{bytes / (double)(1L << 30):0.0} GB",
-        >= 1L << 20 => $"{bytes / (double)(1L << 20):0.0} MB",
-        _ => $"{Math.Max(1, bytes / 1024)} KB",
-    };
 }

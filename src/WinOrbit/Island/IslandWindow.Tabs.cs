@@ -289,13 +289,16 @@ public partial class IslandWindow
         if (!_quickHooked)
         {
             _quickHooked = true;
-            QuickControls.RadiosChanged += () => Dispatcher.BeginInvoke(RefreshQuick);
-            Hub.Timers.Changed += () => { if (_expanded && _tab == "controls") UpdateFocusTile(); };
+            QuickControls.RadiosChanged += OnRadios;
+            Hub.Timers.Changed += OnFocusTile;
         }
     }
 
+    private void OnRadios() => Dispatcher.BeginInvoke(RefreshQuick);
+    private void OnFocusTile() { if (_expanded && _tab == "controls") UpdateFocusTile(); }
+
     /// <summary>
-    /// Phone-style colours (Settings › Appearance › Accent colour › Colourful Control Centre): round buttons fill with
+    /// Phone-style colours (Settings › Appearance › Accent colour › Things in their own colour): round buttons fill with
     /// their own colour, and on a white accent the tiles' icons and the brightness sun take theirs. Runs again whenever
     /// the theme changes, since the accent decides whether coloured icons fit.
     /// </summary>
@@ -305,7 +308,12 @@ public partial class IslandWindow
         var icons = ControlTint.TintIcons(Hub.Theme.Accent, colourful);
         foreach (var (id, t) in _quick)
             t.Tint = t is RoundToggle ? (colourful ? ControlTint.Fill(id) : null) : (icons ? ControlTint.Icon(id) : null);
-        if (_brightPill is not null) _brightPill.CoveredTint = icons ? ControlTint.Sun : null;
+        var general = Hub.Settings.General;
+        _volPill?.Fill(SubjectColours.ControlKey(general, "sound"));
+        if (_brightPill is null) return;
+        var sun = SubjectColours.ControlKey(general, "brightness");
+        _brightPill.CoveredTint = icons && sun == "T.Accent" ? ControlTint.Sun : null;
+        _brightPill.Fill(sun);
     }
 
     /// <summary>A Control Centre block: a frosted rounded panel with a lit rim, the size its grid cell gives it.</summary>

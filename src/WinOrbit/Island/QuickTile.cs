@@ -378,7 +378,7 @@ public sealed class QuickTile : Grid, IQuickToggle
     /// <summary>Let go: it springs back past its size and settles, a bigger bounce in the Lively island feel.</summary>
     private void Release()
     {
-        var damping = IslandFeel.For(Hub.Settings.Island.Feel).TapDamping;
+        var damping = IslandTuning.Feel(Hub.Settings.Island).TapDamping;
         Springs.To(_scale, ScaleTransform.ScaleXProperty, 1, 0.36, damping);
         Springs.To(_scale, ScaleTransform.ScaleYProperty, 1, 0.36, damping);
         _lightBrush.RadiusX = 0.75; _lightBrush.RadiusY = 1.1;

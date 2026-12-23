@@ -34,7 +34,9 @@ public partial class IslandWindow
         if (!_expanded) Expand(false);
         if (_tab != "shelf") ShowTab("shelf");
         _pinned = true;   // stay open while the user aims for the shelf
-        ShelfZone.SetResourceReference(Border.BorderBrushProperty, "T.Accent");
+        if (ShelfMouth.Visibility != Visibility.Visible)
+            OpenMouth(ReleaseLabel(e.Data.GetData(DataFormats.FileDrop) as string[], e.Data.GetData(DataFormats.UnicodeText) as string));
+        LeanTo(e.GetPosition(Pill));
         e.Effects = DropEffect(e);
         e.Handled = true;
     }
@@ -44,6 +46,7 @@ public partial class IslandWindow
     private void OnDragOver(object sender, DragEventArgs e)
     {
         _dragVisit.Over();
+        if (ShelfMouth.Visibility == Visibility.Visible) LeanTo(e.GetPosition(Pill));
         e.Effects = _dragOut || !HasShelfData(e) ? DragDropEffects.None : DropEffect(e);
         e.Handled = true;
     }
@@ -59,7 +62,8 @@ public partial class IslandWindow
     private void EndDragVisit()
     {
         if (_closing || _dragVisit.Left() is not { } before) return;
-        ShelfZone.SetResourceReference(Border.BorderBrushProperty, "T.Stroke");
+        CloseMouth();
+        if (_expanded && _tab == "shelf") RenderShelf();   // its own heading again
         SetPinned(_expanded && before.Pinned);
         if (!_expanded) _tab = before.Tab;
         else if (_tab == "shelf" && before.Tab != "shelf") ShowTab(before.Tab);
@@ -74,11 +78,17 @@ public partial class IslandWindow
     {
         e.Handled = true;
         if (_dragOut) return;
-        ShelfZone.SetResourceReference(Border.BorderBrushProperty, "T.Stroke");
+        CloseMouth();
         SetPinned(_expanded && _dragVisit.Take() is { Pinned: true });   // the shelf stays in view; the pin is the user's
-        var added = 0;
-        if (e.Data.GetData(DataFormats.FileDrop) is string[] files) added = Hub.Shelf.AddPaths(files);
-        else if (e.Data.GetData(DataFormats.UnicodeText) is string text && Hub.Shelf.AddText(text)) added = 1;
+        var (added, dropped) = (0, 0);
+        if (e.Data.GetData(DataFormats.FileDrop) is string[] files)
+        {
+            added = Hub.Shelf.AddPaths(files);
+            dropped = Hub.Shelf.Items.TakeWhile(i => files.Contains(i.Path, StringComparer.OrdinalIgnoreCase)).Count();   // also what was there already: it moved to the front
+        }
+        else if (e.Data.GetData(DataFormats.UnicodeText) is string text && Hub.Shelf.AddText(text)) added = dropped = 1;
+        if (_expanded && _tab == "shelf") RenderShelf();
+        Swallow(dropped, e.GetPosition(Pill));
         AnnounceShelf(added);
         ArmCollapse();
     }
@@ -125,6 +135,7 @@ public partial class IslandWindow
 
     private void RenderShelf()
     {
+        EndSwallow();
         Hub.Shelf.Prune();
         var items = Hub.Shelf.Items;
         ShelfList.Children.Clear();
@@ -179,7 +190,7 @@ public partial class IslandWindow
         var g = new Grid();
         var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         sp.Children.Add(text
-            ? Ui.Icon(link ? Glyph.Link : Glyph.Note, 22, "T.Accent").With(t => t.HorizontalAlignment = HorizontalAlignment.Center)
+            ? Ui.Icon(link ? Glyph.Link : Glyph.Note, 22, "T.Own.files").With(t => t.HorizontalAlignment = HorizontalAlignment.Center)
             : ChipImage(item));
         sp.Children.Add(Ui.Text(name, "Text.Caption", 11).With(t =>
         {
@@ -229,7 +240,7 @@ public partial class IslandWindow
             ShelfIcons[item.Path] = src;
         }
         if (src is null)
-            return Ui.Icon(item.Kind == ShelfKind.Folder ? Glyph.Folder : Glyph.Page, 22, "T.Accent").With(t => t.HorizontalAlignment = HorizontalAlignment.Center);
+            return Ui.Icon(item.Kind == ShelfKind.Folder ? Glyph.Folder : Glyph.Page, 22, "T.Own.files").With(t => t.HorizontalAlignment = HorizontalAlignment.Center);
         var photo = FileShelf.IsImage(item.Path);
         var img = new Image { Source = src, Height = photo ? 40 : 32, MaxWidth = 80, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center };
         RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);

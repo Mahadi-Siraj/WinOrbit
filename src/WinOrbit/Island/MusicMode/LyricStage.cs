@@ -26,8 +26,8 @@ internal abstract class LyricStage : FrameworkElement
     }
 
     protected VisualCollection Visuals => _visuals;
-    protected override int VisualChildrenCount => _visuals.Count;
-    protected override Visual GetVisualChild(int index) => _visuals[index];
+    protected override int VisualChildrenCount => _visuals.Count + (_count is null ? 0 : 1);
+    protected override Visual GetVisualChild(int index) => index < _visuals.Count ? _visuals[index] : _count!;
     protected override HitTestResult HitTestCore(PointHitTestParameters p) => new PointHitTestResult(this, p.HitPoint);
 
     /// <summary>Everything snaps into place: Reduced Motion.</summary>
@@ -36,6 +36,10 @@ internal abstract class LyricStage : FrameworkElement
     internal bool Lite { get; set; }
     /// <summary>The colour the word being sung glows in.</summary>
     internal Color Glow { get; set; } = Colors.White;
+    /// <summary>The cover's main colour as it is, for looks that paint with it.</summary>
+    internal Color Accent { get; set; } = Color.FromRgb(0x8F, 0xA2, 0xFF);
+    /// <summary>Where the song card stands, for looks that need to keep clear of it.</summary>
+    internal virtual Rect Card { get; set; }
     /// <summary>Asks the window to draw the current moment again.</summary>
     internal event Action? Redraw;
     protected void Ask() => Redraw?.Invoke();
@@ -69,6 +73,12 @@ internal abstract class LyricStage : FrameworkElement
         protected override bool IsContentElementCore() => true;
     }
 
+    /// <summary>The song's words.</summary>
+    protected IReadOnlyList<SungLine> Lines { get; private set; } = [];
+    internal void Show(IReadOnlyList<SungLine> lines) { Lines = lines; Load(); Relayout(); }
+    /// <summary>New words: plan when things happen.</summary>
+    protected virtual void Load() { }
+
     /// <summary>Forget what was laid out (another size, song or font).</summary>
     internal abstract void Relayout();
     protected abstract void Draw(double at);
@@ -77,9 +87,54 @@ internal abstract class LyricStage : FrameworkElement
     internal double Update(double at)
     {
         _wait = double.PositiveInfinity;
-        if (ActualWidth > 0 && ActualHeight > 0) Draw(at);
+        if (ActualWidth > 0 && ActualHeight > 0) { Draw(at); CountIn(at); }
         return _wait;
     }
+
+    /// <summary>Something moves on its own: draw the next frame too.</summary>
+    protected void Moving() => _wait = 0;
+
+    // ----- the count-in -----
+
+    private ContainerVisual? _count;
+    private readonly ScaleTransform[] _dots = [new(), new(), new()];
+    /// <summary>Whether this look shows the usual three dots in a long pause.</summary>
+    protected virtual bool Counts => true;
+    protected virtual Color CountInk => Colors.White;
+
+    /// <summary>In a long pause between lines three dots wait, and light up one a second before the singing starts again.</summary>
+    private void CountIn(double at)
+    {
+        var line = Counts ? LyricTiming.LineAt(Lines, at) : -1;
+        if (line < 0 || LyricTiming.Pause(Lines, line) is not { } pause) { if (_count is not null) _count.Opacity = 0; return; }
+        var shown = Phase(at, pause.From, 0.4) * (1 - Phase(at, pause.Next - 0.15, 0.15));
+        if (shown <= 0 && _count is null) return;
+        if (_count is null)
+        {
+            _count = new ContainerVisual();
+            foreach (var _ in _dots) _count.Children.Add(new DrawingVisual());
+            AddVisualChild(_count);
+        }
+        _count.Opacity = shown;
+        double r = Unit * 7, gap = Unit * 34;
+        if (_countAt != (ActualWidth, ActualHeight))
+        {
+            _countAt = (ActualWidth, ActualHeight);
+            for (var i = 0; i < _dots.Length; i++)
+            {
+                var dot = (DrawingVisual)_count.Children[i];
+                using (var dc = dot.RenderOpen()) dc.DrawEllipse(Frozen(new SolidColorBrush(CountInk)), null, default, r, r);
+                dot.Transform = new TransformGroup { Children = { _dots[i], new TranslateTransform(ActualWidth / 2 + (i - 1) * gap, ActualHeight * 0.87) } };
+            }
+        }
+        for (var i = 0; i < _dots.Length; i++)
+        {
+            var lit = Phase(at, pause.Next - _dots.Length + i, 0.22);
+            ((DrawingVisual)_count.Children[i]).Opacity = Mix(0.3, 1, lit);
+            _dots[i].ScaleX = _dots[i].ScaleY = Mix(0.7, 1.1, lit <= 0 ? 0 : Back(lit));
+        }
+    }
+    private (double, double) _countAt;
 
     /// <summary>How far a movement is (0 to 1), remembering when it next needs drawing.</summary>
     protected double Phase(double at, double start, double seconds)
@@ -96,6 +151,14 @@ internal abstract class LyricStage : FrameworkElement
     protected static double Back(double x) { const double c = 1.4; x -= 1; return 1 + (c + 1) * x * x * x + c * x * x; }
 
     protected static T Frozen<T>(T f) where T : Freezable { if (!f.IsFrozen) f.Freeze(); return f; }
+
+    /// <summary>The same number for the same words every time, so a chorus looks the same each time it comes.</summary>
+    internal static uint Hash(string text)
+    {
+        var h = 2166136261u;
+        foreach (var c in text) h = (h ^ char.ToLowerInvariant(c)) * 16777619u;
+        return h ^ (h >> 15);
+    }
 
     /// <summary>Four points, pinched at the waist.</summary>
     internal static Geometry Star(double r)
@@ -131,10 +194,10 @@ internal sealed class StageWord
     internal double Width { get; }
     internal double Size { get; }
 
-    internal StageWord(string text, FontFamily family, FontWeight weight, double size, double dpi, double tracking = -0.035, FontStyle style = default)
+    internal StageWord(string text, FontFamily family, FontWeight weight, double size, double dpi, double tracking = -0.035, FontStyle style = default, FontStretch? stretch = null)
     {
         Size = size = Math.Max(1, size);
-        var face = new Typeface(family, style, weight, FontStretches.Normal);
+        var face = new Typeface(family, style, weight, stretch ?? FontStretches.Normal);
         if (Simple(text) && face.TryGetGlyphTypeface(out var glyphs))
         {
             var indices = new ushort[text.Length];

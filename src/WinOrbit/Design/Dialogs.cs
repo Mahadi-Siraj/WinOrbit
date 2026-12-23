@@ -25,6 +25,7 @@ public static class Dialogs
             Title = title;
             SetResourceReference(FontFamilyProperty, "F.Family");
             SetResourceReference(ForegroundProperty, "T.Text");
+            Resources.MergedDictionaries.Add(Hub.Theme.SettingsAccent);
             var owner = Application.Current.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive && w.IsVisible && w is not DialogWindow && w.ShowInTaskbar);
             if (owner is not null) { Owner = owner; WindowStartupLocation = WindowStartupLocation.CenterOwner; }
             else { WindowStartupLocation = WindowStartupLocation.CenterScreen; Topmost = true; }

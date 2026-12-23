@@ -83,8 +83,9 @@ internal sealed class BigWordStage : LyricStage
 
     private WordBeat[] _beats = [];
     private readonly Dictionary<int, Word> _shown = new();
+    private readonly List<int> _old = new();
 
-    internal void Show(IReadOnlyList<SungLine> lines) { _beats = WordBeat.Plan(lines); Relayout(); }
+    protected override void Load() => _beats = WordBeat.Plan(Lines);
 
     internal override void Relayout() { _shown.Clear(); Visuals.Clear(); }
 
@@ -96,7 +97,9 @@ internal sealed class BigWordStage : LyricStage
         var now = WordBeat.Current(_beats, at);
         // Sung quickly, a word may still be fading out when the third after it begins.
         int first = Math.Max(0, now - 3), last = Math.Min(_beats.Length - 1, now + 1);
-        foreach (var old in _shown.Keys.Where(k => k < first || k > last).ToList()) { Visuals.Remove(_shown[old].Root); _shown.Remove(old); }
+        _old.Clear();
+        foreach (var k in _shown.Keys) if (k < first || k > last) _old.Add(k);
+        foreach (var old in _old) if (_shown.Remove(old, out var word)) Visuals.Remove(word.Root);
         for (var i = first; i <= last; i++)
         {
             var beat = _beats[i];

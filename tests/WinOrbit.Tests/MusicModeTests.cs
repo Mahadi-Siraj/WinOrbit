@@ -49,9 +49,9 @@ public class MusicModeTests
     [Fact]
     public void Times_read_like_a_player()
     {
-        Assert.Equal("3:07", MusicMode.Clock(TimeSpan.FromSeconds(187.9)));
-        Assert.Equal("1:00:00", MusicMode.Clock(TimeSpan.FromHours(1)));
-        Assert.Equal("0:00", MusicMode.Clock(TimeSpan.FromSeconds(-2)));
+        Assert.Equal("3:07", Fmt.Clock(TimeSpan.FromSeconds(187.9)));
+        Assert.Equal("1:00:00", Fmt.Clock(TimeSpan.FromHours(1)));
+        Assert.Equal("0:00", Fmt.Clock(TimeSpan.FromSeconds(-2)));
     }
 
     [Fact]

@@ -64,7 +64,7 @@ public static class Monitors
 public sealed class SystemSample
 {
     public double Cpu, Ram, RamUsedGb, RamTotalGb, DiskActive, DiskBytes, NetDown, NetUp;
-    public double? Gpu, GpuTemp, VramUsedGb, VramTotalGb;
+    public double? Gpu, GpuTemp;
     public int? Battery;
     public bool OnAc = true;
     public TimeSpan Uptime;
@@ -218,11 +218,6 @@ public sealed class SystemMonitor : IDisposable
                 {
                     if (Native.nvmlDeviceGetUtilizationRates(_nvml, out var u) == 0) s.Gpu = u.Gpu;
                     if (Native.nvmlDeviceGetTemperature(_nvml, 0, out var t) == 0) s.GpuTemp = t;
-                    if (Native.nvmlDeviceGetMemoryInfo(_nvml, out var m) == 0)
-                    {
-                        s.VramUsedGb = m.Used / 1073741824.0;
-                        s.VramTotalGb = m.Total / 1073741824.0;
-                    }
                 }
                 catch (Exception ex) { Log.WarnOnce("NVIDIA GPU reading", ex); }
             }
@@ -713,6 +708,13 @@ public static class Fmt
         if (bytes >= 1048576) return $"{bytes / 1048576.0:0.0} MB";
         if (bytes >= 1024) return $"{bytes / 1024.0:0} KB";
         return $"{bytes} B";
+    }
+
+    /// <summary>"0:05", "12:34", "1:02:03".</summary>
+    public static string Clock(TimeSpan t)
+    {
+        if (t < TimeSpan.Zero) t = TimeSpan.Zero;
+        return t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes}:{t.Seconds:00}";
     }
 
     public static string Uptime(TimeSpan t) => t.TotalDays >= 1 ? $"{(int)t.TotalDays}d {t.Hours}h" : $"{t.Hours}h {t.Minutes}m";

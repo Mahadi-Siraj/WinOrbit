@@ -24,6 +24,21 @@ internal static class FeedbackRules
         return null;
     }
 
+    /// <summary>The battery's level, on the events that show it. A preview on a PC without a battery makes one up.</summary>
+    internal static int? Level(GlowCue cue, int? battery, bool preview) => cue switch
+    {
+        GlowCue.Full => 100,
+        GlowCue.Charging => battery ?? (preview ? PreviewLevel : null),
+        _ => null
+    };
+    internal const int PreviewLevel = 64;
+
+    /// <summary>
+    /// How long the island shows that the charger is in. With the scene on the screen the island has the last word: the
+    /// eye ends there, and the bubbles go into it.
+    /// </summary>
+    internal static double ChargeAlert(double? scene) => scene is double seconds ? seconds + 1.2 : 3.2;
+
     // Daily check-in, not a deadline inferred from the contents of a task.
     internal static int OpenTasks(AppSettings settings, UserData data)
     {
@@ -64,7 +79,9 @@ internal sealed class GlowLimiter
 {
     private long? _last;
     private GlowCue _previous;
-    private long? _track;
+    private long? _track, _ripple;
+    private long _lasts = Pause;
+    internal const int Pause = 2200, RipplePause = 8000, Settle = 700;
 
     private static int Priority(GlowCue cue) => cue switch
     {
@@ -74,13 +91,28 @@ internal sealed class GlowLimiter
         _ => 1
     };
 
-    internal bool Accept(GlowCue cue, long now)
+    /// <param name="lasts">How long this glow shows, in ms: only something more important may cut it short.</param>
+    internal bool Accept(GlowCue cue, long now, long lasts = Pause)
     {
         if (cue == GlowCue.Music && _track is long track && now - track < 8000) return false;
-        if (_last is long last && now - last < 2200 && Priority(cue) <= Priority(_previous)) return false;
+        // Plugged back in: the light for the plug coming out is no longer true. A loose plug still can't make it flicker.
+        bool back = cue == GlowCue.Charging && _previous == GlowCue.Disconnected;
+        if (_last is long last && now - last < (back ? Settle : _lasts) && Priority(cue) <= Priority(_previous)) return false;
         if (cue == GlowCue.Music) _track = now;
         _last = now;
         _previous = cue;
+        _lasts = Math.Max(Pause, lasts);
+        return true;
+    }
+
+    /// <summary>The last glow was stopped early, so nothing is showing.</summary>
+    internal void Ended() => _last = null;
+
+    /// <summary>A run of events shows one ripple; the ones that follow soon after only light the edges.</summary>
+    internal bool Ripple(long now)
+    {
+        if (_ripple is long last && now - last < RipplePause) return false;
+        _ripple = now;
         return true;
     }
 }

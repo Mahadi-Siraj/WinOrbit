@@ -360,7 +360,7 @@ public sealed class TweaksPage : PageBase
         // ---- one-click coordination ----
         var accent = Hub.Theme.Accent;
         var sw = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(7), Background = new SolidColorBrush(accent), Margin = new Thickness(0, 0, 10, 0) };
-        if (writable) Children.Add(Kit.Section("Match Windows to WinOrbit", null,
+        if (writable) Children.Add(Kit.Open(Kit.Fold(Glyph.Color, "Match Windows to WinOrbit", "Accent colour and wallpaper.", null, Kit.FoldState.None,
             Kit.Row("Apply the WinOrbit look", $"Sets Windows to {(Hub.Theme.IsDark ? "dark" : "light")} mode, turns on transparency, and uses your WinOrbit accent for Windows. You'll be asked to confirm.",
                 Kit.Btn("Apply", ApplyLook, Glyph.Personalize, true), false),
             Kit.Row("Use WinOrbit accent for Windows", "Title bars, Start, taskbar highlights and Settings use this colour.",
@@ -374,7 +374,7 @@ public sealed class TweaksPage : PageBase
                     }
                     catch (Exception ex) { Dialogs.Message("Couldn’t change accent", ex.Message); }
                     Rebuild();
-                })))));
+                }))))));
 
         foreach (var tier in new[] { TweakTier.Supported, TweakTier.Tweak })
         {
@@ -389,15 +389,16 @@ public sealed class TweaksPage : PageBase
                 if (!writable && Tweaks.WritesRegistry(t)) { control.IsEnabled = false; control.Opacity = 0.5; }
                 rows.Add(Kit.Row(t.Name, t.Description + (t.SideEffects.Length > 0 ? "  Effect: " + t.SideEffects : ""), control, rows.Count > 0));
             }
-            Children.Add(Kit.Section(tier == TweakTier.Supported ? "Supported settings" : "Taskbar tweaks",
-                tier == TweakTier.Supported ? "The same switches as the Settings app, gathered in one place." : "Per-user Explorer options that Windows reads on the fly. Safe and reversible, but not exposed by every Windows version.", rows.ToArray()));
+            Children.Add(Kit.Fold(tier == TweakTier.Supported ? Glyph.Settings : Glyph.List, tier == TweakTier.Supported ? "Supported settings" : "Taskbar tweaks",
+                tier == TweakTier.Supported ? "The same switches as the Settings app." : "Taskbar and Explorer options with no switch of their own.",
+                tier == TweakTier.Supported ? "The same switches as the Settings app, gathered in one place." : "Per-user Explorer options that Windows reads on the fly. Safe and reversible, but not exposed by every Windows version.", Kit.FoldState.None, rows.ToArray()));
         }
 
         Tweaks.Backup? backup = null;
         try { backup = Tweaks.LoadBackup(); }
         catch (Exception ex) { Children.Add(Kit.Notice(Glyph.Warning, "Windows backup unavailable", ex.Message, "T.Warn")); }
         var changed = backup?.Count ?? 0;
-        Children.Add(Kit.Section("Backup & revert", null,
+        Children.Add(Kit.Open(Kit.Fold(Glyph.Undo, "Backup & revert", "Put Windows back as it was.", null, Kit.FoldState.None,
             Kit.Row("Revert all Windows changes", backup is null ? "Check the backup file below." : changed == 0 ? "No Windows changes are waiting to be restored." : $"Restores {changed} setting(s) to how they were on {backup.Taken:d MMM yyyy, HH:mm}.",
                 Kit.Btn("Revert all", () =>
                 {
@@ -410,20 +411,20 @@ public sealed class TweaksPage : PageBase
                     catch (Exception ex) { Dialogs.Message("Couldn’t finish restoring settings", ex.Message); }
                     Rebuild();
                 }, Glyph.Undo).With(b => b.IsEnabled = changed > 0), false),
-            Kit.Row("Backup file", Tweaks.BackupFile, Kit.Btn("Show", () => { if (File.Exists(Tweaks.BackupFile)) Process.Start("explorer.exe", $"/select,\"{Tweaks.BackupFile}\""); }))));
+            Kit.Row("Backup file", Tweaks.BackupFile, Kit.Btn("Show", () => { if (File.Exists(Tweaks.BackupFile)) Process.Start("explorer.exe", $"/select,\"{Tweaks.BackupFile}\""); })))));
 
         var shortcuts = new WrapPanel();
         foreach (var (label, uri) in new[] { ("Colours", "ms-settings:colors"), ("Background", "ms-settings:personalization-background"), ("Themes", "ms-settings:themes"), ("Taskbar", "ms-settings:taskbar"),
                      ("Start", "ms-settings:personalization-start"), ("Display", "ms-settings:display"), ("Night light", "ms-settings:nightlight"), ("Visual effects", "ms-settings:easeofaccess-visualeffects") })
             shortcuts.Children.Add(Kit.Btn(label, () => Island.IslandWindow.OpenUri(uri), Glyph.Launch).With(b => b.Margin = new Thickness(0, 0, 8, 8)));
-        Children.Add(Kit.Section("Windows Settings shortcuts", null, shortcuts));
+        Children.Add(Kit.Fold(Glyph.Launch, "Windows Settings shortcuts", "Straight to Windows' own pages.", null, Kit.FoldState.None, shortcuts));
 
         var third = new List<UIElement>();
         foreach (var tool in ThirdParty.Tools)
             third.Add(Kit.Row(tool.Name, tool.What + " " + tool.Note, Kit.Btn("Website", () => ThirdParty.Open(tool.Url), Glyph.Globe), third.Count > 0));
-        Children.Add(Kit.Section("Optional third-party tools", "For surfaces no supported setting can reach — taskbar blur, Mica for every app, Explorer styling. WinOrbit never installs these; links open in your browser.", third.ToArray()));
+        Children.Add(Kit.Fold(Glyph.Link, "Optional third-party tools", "For what no Windows setting can reach.", "For surfaces no supported setting can reach — taskbar blur, Mica for every app, Explorer styling. WinOrbit never installs these; links open in your browser.", Kit.FoldState.None, third.ToArray()));
 
-        Children.Add(Kit.Section("Deliberately not included", null,
+        Children.Add(Kit.Fold(Glyph.Shield, "Deliberately not included", "What WinOrbit will not do to your PC.", null, Kit.FoldState.None,
             Kit.Row("Explorer / DWM code injection", "Hooking or injecting DLLs into Explorer, DWM or other processes can crash the shell, break with updates and is flagged by security software.", Kit.Chip("Excluded", "T.Danger"), false),
             Kit.Row("Patching system files", "Replacing uxtheme, msstyles signatures or system binaries weakens Windows security and is undone by updates.", Kit.Chip("Excluded", "T.Danger")),
             Kit.Row("Disabling protections", "Nothing in WinOrbit turns off Defender, UAC, SmartScreen or driver signing.", Kit.Chip("Excluded", "T.Danger"))));

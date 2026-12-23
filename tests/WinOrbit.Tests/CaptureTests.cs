@@ -73,13 +73,13 @@ public class ScreenCaptureTests
     [Fact]
     public void Times_and_sizes_read_short()
     {
-        Assert.Equal("0:05", ScreenCapture.Clock(TimeSpan.FromSeconds(5.9)));
-        Assert.Equal("12:34", ScreenCapture.Clock(new TimeSpan(0, 12, 34)));
-        Assert.Equal("1:02:03", ScreenCapture.Clock(new TimeSpan(1, 2, 3)));
-        Assert.Equal("0:00", ScreenCapture.Clock(TimeSpan.FromSeconds(-3)));
-        Assert.Equal("1 KB", ScreenCapture.Size(10));
-        Assert.Equal("12.5 MB", ScreenCapture.Size(13_107_200));
-        Assert.Equal("2.0 GB", ScreenCapture.Size(2L << 30));
+        Assert.Equal("0:05", Services.Fmt.Clock(TimeSpan.FromSeconds(5.9)));
+        Assert.Equal("12:34", Services.Fmt.Clock(new TimeSpan(0, 12, 34)));
+        Assert.Equal("1:02:03", Services.Fmt.Clock(new TimeSpan(1, 2, 3)));
+        Assert.Equal("0:00", Services.Fmt.Clock(TimeSpan.FromSeconds(-3)));
+        Assert.Equal("1 KB", Services.Fmt.Size(1100));
+        Assert.Equal("12.5 MB", Services.Fmt.Size(13_107_200));
+        Assert.Equal("2.0 GB", Services.Fmt.Size(2L << 30));
     }
 }
 

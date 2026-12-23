@@ -12,7 +12,7 @@ public static class Calculator
     {
         result = 0;
         var s = input.Trim().TrimStart('=').Replace('×', '*').Replace('÷', '/').Replace(',', '.').Replace(" ", "");
-        if (s.Length == 0) return false;
+        if (s.Length is 0 or > 200) return false;   // a pasted page of brackets would run the parser out of stack
         // Needs at least one operator or function so a plain number or word isn't treated as a sum.
         if (!s.Any(c => "+-*/^%()".Contains(c)) && !s.Contains("sqrt") && !s.Contains("pi")) return false;
         try

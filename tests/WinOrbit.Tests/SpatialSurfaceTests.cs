@@ -232,7 +232,7 @@ public class SpatialSurfaceTests
         foreach (var field in typeof(DockIcons).GetFields(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static))
             if (field.IsLiteral && field.GetRawConstantValue() is string path)
                 nav.Items.Add(new ListBoxItem { Content = DockIcons.Label(path, field.Name) });
-        Assert.Equal(11, nav.Items.Count);
+        Assert.Equal(12, nav.Items.Count);
         var rail = new SelectionTrack { Children = { nav } };
         root.Children.Add(rail);
         nav.SelectedIndex = 2;

@@ -52,7 +52,7 @@ public partial class IslandWindow
         CRec.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         if (show && !_recShown && CNormal.Visibility == Visibility.Visible && !_expanded) { Pop(CRec); Droplet(1); }
         _recShown = show;
-        if (show) CRecText.Text = ScreenCapture.Clock(RecElapsed);
+        if (show) CRecText.Text = Services.Fmt.Clock(RecElapsed);
         UpdateRecDrive();
     }
 
@@ -68,7 +68,7 @@ public partial class IslandWindow
     private void TickRec()
     {
         if (!RecActive) { RefreshCompact(); return; }
-        var text = ScreenCapture.Clock(RecElapsed);
+        var text = Services.Fmt.Clock(RecElapsed);
         if (CRecText.Text != text)
         {
             var wider = text.Length != CRecText.Text.Length;

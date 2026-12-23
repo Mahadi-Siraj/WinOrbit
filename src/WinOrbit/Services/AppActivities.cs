@@ -227,7 +227,5 @@ public sealed class ActivityBoard
         return n > 0;
     }
 
-    public void Remove(AppActivity a) { if (_items.Remove(a)) Changed?.Invoke(); }
-
     public void Clear() { if (_items.Count == 0) return; _items.Clear(); Changed?.Invoke(); }
 }

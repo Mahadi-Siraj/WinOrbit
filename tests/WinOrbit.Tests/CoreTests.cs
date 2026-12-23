@@ -764,6 +764,10 @@ public class LauncherTests
     [InlineData("e-mail")]
     public void Calculator_ignores_non_sums(string input) => Assert.False(WinOrbit.Launcher.Calculator.TryEvaluate(input, out _));
 
+    [Fact]
+    public void Calculator_survives_a_page_of_brackets() => Refused(new string('(', 500_000) + "1");
+    private static void Refused(string input) => Assert.False(WinOrbit.Launcher.Calculator.TryEvaluate(input, out _));
+
     [Theory]
     [InlineData("10 km to mi", "6.213712 mi")]
     [InlineData("10km to mi", "6.213712 mi")]

@@ -19,6 +19,7 @@ public partial class MainWindow : Window
         ("studio", DockIcons.Lens, "Liquid Glass Editor", () => new StudioPage()),
         ("wallpaper", DockIcons.Scene, "Wallpaper & Gradients", () => new WallpaperPage()),
         ("island", DockIcons.Island, "Dynamic Island", () => new IslandPage()),
+        ("master", DockIcons.Master, "Master mode", () => new MasterPage()),
         ("widgets", DockIcons.Widgets, "Widgets", () => new WidgetsPage()),
         ("rainmeter", DockIcons.Meter, "Rainmeter", () => new RainmeterPage()),
         ("tweaks", DockIcons.Desktop, "Windows Tweaks", () => new TweaksPage()),
@@ -34,6 +35,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Resources.MergedDictionaries.Add(Hub.Theme.SettingsAccent);
         foreach (var p in _pages)
         {
             var item = new ListBoxItem { Content = DockIcons.Label(p.Glyph, p.Name), DataContext = p.Id, ToolTip = p.Name };
@@ -174,7 +176,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Pages that only show with Settings › Show advanced settings on.</summary>
-    internal static readonly string[] AdvancedPages = { "studio", "wallpaper", "tweaks", "rainmeter" };
+    internal static readonly string[] AdvancedPages = { "studio", "master", "wallpaper", "tweaks", "rainmeter" };
 
     /// <summary>
     /// Whether a page is listed in the sidebar: advanced pages only with advanced settings on, the Rainmeter page only when
@@ -196,8 +198,22 @@ public partial class MainWindow : Window
                 item.Visibility = Listed(_pages[i].Id, advanced, wanted, Hub.Settings.Rainmeter.PageVisibility, _pages[i].Id == _currentId) ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// <summary>Starts the tour of what is where (Shell/Tour.cs), over the page that is open.</summary>
+    internal void ShowAround()
+    {
+        SearchPopup.IsOpen = false;
+        TourHost.Content = new Tour(Tour.Places(Hub.Settings, id => Nav.Items[_pages.FindIndex(p => p.Id == id)] as FrameworkElement, (FrameworkElement)SearchPopup.Parent), () =>
+        {
+            TourHost.Content = null;
+            TourHost.Visibility = Visibility.Collapsed;
+            FocusSection();
+        });
+        TourHost.Visibility = Visibility.Visible;
+    }
+
     private void OnKeys(object sender, KeyEventArgs e)
     {
+        if (TourHost.Visibility == Visibility.Visible) return;   // the tour has the keyboard
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key is >= Key.D1 and <= Key.D9)
         {
             // Ctrl+N picks the Nth page that is actually listed.
@@ -274,6 +290,7 @@ public partial class MainWindow : Window
             PageSubtitle.Text = _current.Subtitle;
             PageSubtitle.Visibility = string.IsNullOrEmpty(_current.Subtitle) ? Visibility.Collapsed : Visibility.Visible;
             PageHost.Content = _current;
+            PinnedSlot.Content = _current.Pinned;
             Springs.To(PagePull, TranslateTransform.YProperty, 0, 0);
             Scroller.ScrollToTop();
             _current.Enter();
@@ -285,11 +302,15 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             Log.Error($"Page {p.Id} failed", ex);
+            PinnedSlot.Content = null;
             PageHost.Content = Ui.Text("This page could not be shown. Details are in the log (About & Diagnostics).\n\n" + ex.Message, "Text.Muted");
         }
     }
 
     /// <summary>Rebuild the current page (after an import or a profile switch changed what it shows).</summary>
+    /// <summary>Back to the start of the page, for a flow that shows its next step in the same place.</summary>
+    internal void ToTop() => Scroller.ScrollToTop();
+
     public void Reload()
     {
         var offset = Scroller.VerticalOffset;

@@ -219,7 +219,7 @@ public sealed class RoundToggle : StackPanel, IQuickToggle
 
     private void Release()
     {
-        var damping = IslandFeel.For(Hub.Settings.Island.Feel).TapDamping;
+        var damping = IslandTuning.Feel(Hub.Settings.Island).TapDamping;
         Springs.To(_scale, ScaleTransform.ScaleXProperty, 1, 0.36, damping);
         Springs.To(_scale, ScaleTransform.ScaleYProperty, 1, 0.36, damping);
     }
@@ -266,6 +266,16 @@ public sealed class PillSlider : Grid
     private readonly FrameworkElement _icon;
     private bool? _covered;
     private Color? _paintedTint, _coveredTint;
+
+    /// <summary>The brush of the fill: the accent, or a colour chosen for this subject in Master mode.</summary>
+    internal void Fill(string key)
+    {
+        _fillKey = key;
+        _fill.SetResourceReference(Border.BackgroundProperty, key);
+        _covered = null;
+        Layout();
+    }
+    private string _fillKey = "T.Accent";
 
     /// <summary>The icon's colour once the fill covers it (the brightness sun turns golden on a white fill); null reads on the accent.</summary>
     public Color? CoveredTint { get => _coveredTint; set { _coveredTint = value; Layout(); } }
@@ -356,7 +366,7 @@ public sealed class PillSlider : Grid
             if (!_dragging) return;
             _dragging = false;
             ReleaseMouseCapture();
-            var damping = IslandFeel.For(Hub.Settings.Island.Feel).TapDamping;
+            var damping = IslandTuning.Feel(Hub.Settings.Island).TapDamping;
             Springs.To(_scale, ScaleTransform.ScaleXProperty, 1, 0.34, damping);
             Springs.To(_scale, ScaleTransform.ScaleYProperty, 1, 0.34, damping);
             if (!_moved) Tapped?.Invoke();
@@ -430,6 +440,7 @@ public sealed class PillSlider : Grid
         if (covered == _covered && _paintedTint == CoveredTint) { ToolTip = $"{_name} {_level:0}%"; return; }
         _covered = covered; _paintedTint = CoveredTint;
         if (covered && CoveredTint is { } tint) RoundToggle.Paint(_icon, Frozen(new SolidColorBrush(tint)));
+        else if (covered && _fillKey != "T.Accent" && TryFindResource(_fillKey) is SolidColorBrush fill) RoundToggle.Paint(_icon, Frozen(new SolidColorBrush(ControlTint.GlyphOn(fill.Color))));
         else RoundToggle.Recolour(_icon, covered ? "T.OnAccent" : "T.Text");
         ToolTip = $"{_name} {_level:0}%";
     }

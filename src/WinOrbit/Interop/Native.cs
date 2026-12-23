@@ -146,9 +146,6 @@ public static partial class Native
     public struct NvmlUtilization { public uint Gpu, Memory; }
 
     [StructLayout(LayoutKind.Sequential)]
-    public struct NvmlMemory { public ulong Total, Free, Used; }
-
-    [StructLayout(LayoutKind.Sequential)]
     public struct MSLLHOOKSTRUCT { public POINT Pt; public int MouseData; public int Flags; public int Time; public IntPtr ExtraInfo; }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -212,35 +209,34 @@ public static partial class Native
     public const int GWL_STYLE = -16, GWL_EXSTYLE = -20;
     public const int WS_SYSMENU = 0x00080000;
     public const int WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000, WS_EX_TRANSPARENT = 0x20, WS_EX_LAYERED = 0x80000;
-    public const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40, SWP_NOOWNERZORDER = 0x200, SWP_NOSENDCHANGING = 0x400;
-    public static readonly IntPtr HWND_TOPMOST = new(-1), HWND_NOTOPMOST = new(-2), HWND_BOTTOM = new(1), HWND_TOP = IntPtr.Zero, HWND_BROADCAST = new(0xffff);
+    public const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
+    public static readonly IntPtr HWND_TOPMOST = new(-1), HWND_NOTOPMOST = new(-2), HWND_BOTTOM = new(1), HWND_BROADCAST = new(0xffff);
 
-    public const int WM_HOTKEY = 0x0312, WM_SETTINGCHANGE = 0x001A, WM_DISPLAYCHANGE = 0x007E, WM_DPICHANGED = 0x02E0,
+    public const int WM_HOTKEY = 0x0312, WM_SETTINGCHANGE = 0x001A, WM_DISPLAYCHANGE = 0x007E,
         WM_WINDOWPOSCHANGING = 0x0046, WM_MOUSEACTIVATE = 0x0021, WM_APP = 0x8000, WM_LBUTTONUP = 0x0202, WM_LBUTTONDBLCLK = 0x0203,
-        WM_RBUTTONUP = 0x0205, WM_CONTEXTMENU = 0x007B, WM_NCHITTEST = 0x0084, WM_GETMINMAXINFO = 0x0024,
+        WM_RBUTTONUP = 0x0205, WM_CONTEXTMENU = 0x007B,
         WM_MOUSEHWHEEL = 0x020E;   // sideways scroll: a tilting mouse wheel or a two-finger swipe on a touchpad
     public const int MA_NOACTIVATE = 3;
 
-    public const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20, DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWA_BORDER_COLOR = 34,
-        DWMWA_CAPTION_COLOR = 35, DWMWA_SYSTEMBACKDROP_TYPE = 38;
-    public const int DWMSBT_NONE = 1, DWMSBT_MAINWINDOW = 2, DWMSBT_TRANSIENTWINDOW = 3, DWMSBT_TABBEDWINDOW = 4;
+    public const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20, DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWA_SYSTEMBACKDROP_TYPE = 38;
+    public const int DWMSBT_MAINWINDOW = 2, DWMSBT_TRANSIENTWINDOW = 3;
     public const int DWMWCP_ROUND = 2;
 
-    public const uint EVENT_SYSTEM_FOREGROUND = 0x0003, EVENT_OBJECT_LOCATIONCHANGE = 0x800B, WINEVENT_OUTOFCONTEXT = 0, WINEVENT_SKIPOWNPROCESS = 2;
+    public const uint EVENT_SYSTEM_FOREGROUND = 0x0003, EVENT_OBJECT_LOCATIONCHANGE = 0x800B, WINEVENT_OUTOFCONTEXT = 0;
 
     public const uint SPI_SETDESKWALLPAPER = 0x0014, SPI_GETCLIENTAREAANIMATION = 0x1042, SPI_SETCLIENTAREAANIMATION = 0x1043,
         SPIF_UPDATEINIFILE = 1, SPIF_SENDCHANGE = 2;
 
-    public const uint NIM_ADD = 0, NIM_MODIFY = 1, NIM_DELETE = 2, NIM_SETVERSION = 4;
-    public const uint NIF_MESSAGE = 1, NIF_ICON = 2, NIF_TIP = 4, NIF_SHOWTIP = 0x80;
+    public const uint NIM_ADD = 0, NIM_DELETE = 2;
+    public const uint NIF_MESSAGE = 1, NIF_ICON = 2, NIF_TIP = 4;
 
     public const uint MOD_ALT = 1, MOD_CONTROL = 2, MOD_SHIFT = 4, MOD_WIN = 8, MOD_NOREPEAT = 0x4000;
 
     public const uint ABM_GETSTATE = 4, ABM_SETSTATE = 10;
     public const int ABS_AUTOHIDE = 1, ABS_ALWAYSONTOP = 2;
 
-    public const uint SHGFI_ICON = 0x100, SHGFI_LARGEICON = 0x0, SHGFI_DISPLAYNAME = 0x200;
-    public const uint SHERB_NOCONFIRMATION = 1, SHERB_NOPROGRESSUI = 2, SHERB_NOSOUND = 4;
+    public const uint SHGFI_ICON = 0x100, SHGFI_LARGEICON = 0x0;
+    public const uint SHERB_NOCONFIRMATION = 1;
 
     public const uint PDH_FMT_DOUBLE = 0x200, PDH_MORE_DATA = 0x800007D2;
 
@@ -275,7 +271,6 @@ public static partial class Native
     public const int AUDCLNT_SHAREMODE_SHARED = 0, AUDCLNT_STREAMFLAGS_LOOPBACK = 0x00020000, AUDCLNT_BUFFERFLAGS_SILENT = 0x2, CLSCTX_ALL = 23;
 
     public const uint GW_HWNDPREV = 3;
-    public const uint GA_ROOTOWNER = 3;
     public const int DISPLAY_DEVICE_ACTIVE = 0x1, DISPLAY_DEVICE_ATTACHED_TO_DESKTOP = 0x1;
     public const uint QDC_ONLY_ACTIVE_PATHS = 0x2, DISPLAYCONFIG_PATH_ACTIVE = 0x1;
     private const int ERROR_INSUFFICIENT_BUFFER = 122;
@@ -324,6 +319,8 @@ public static partial class Native
     [LibraryImport(User32)] public static partial IntPtr GetShellWindow();
     [LibraryImport(User32)] public static partial IntPtr GetWindow(IntPtr hWnd, uint cmd);
     [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool IsIconic(IntPtr hWnd);
+    [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool IsWindow(IntPtr hWnd);
+    [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool ShowWindowAsync(IntPtr hWnd, int command);
     [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool ScreenToClient(IntPtr hWnd, ref POINT point);
     [LibraryImport(User32, EntryPoint = "PostMessageW", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
     [LibraryImport(User32)] public static partial IntPtr GetAncestor(IntPtr hWnd, uint flags);
@@ -616,6 +613,37 @@ public static partial class Native
     [LibraryImport(Kernel32, SetLastError = true)] private static partial IntPtr OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint pid);
     [LibraryImport(Kernel32)] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool CloseHandle(IntPtr handle);
 
+    [StructLayout(LayoutKind.Sequential)]
+    private unsafe struct PROCESSENTRY32W
+    {
+        public uint dwSize, cntUsage, th32ProcessID;
+        public nuint th32DefaultHeapID;
+        public uint th32ModuleID, cntThreads, th32ParentProcessID;
+        public int pcPriClassBase;
+        public uint dwFlags;
+        public fixed char szExeFile[260];
+    }
+
+    [LibraryImport(Kernel32)] private static partial IntPtr CreateToolhelp32Snapshot(uint flags, uint processId);
+    [LibraryImport(Kernel32)] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool Process32FirstW(IntPtr snapshot, ref PROCESSENTRY32W entry);
+    [LibraryImport(Kernel32)] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool Process32NextW(IntPtr snapshot, ref PROCESSENTRY32W entry);
+
+    /// <summary>Every running program: its number, the one that started it and its name without ".exe". Empty when Windows refuses.</summary>
+    public static unsafe Dictionary<uint, (uint Parent, string Name)> Processes()
+    {
+        var all = new Dictionary<uint, (uint, string)>();
+        var snapshot = CreateToolhelp32Snapshot(2 /* TH32CS_SNAPPROCESS */, 0);
+        if (snapshot == new IntPtr(-1)) return all;
+        try
+        {
+            var e = new PROCESSENTRY32W { dwSize = (uint)sizeof(PROCESSENTRY32W) };
+            for (var ok = Process32FirstW(snapshot, ref e); ok; ok = Process32NextW(snapshot, ref e))
+                all[e.th32ProcessID] = (e.th32ParentProcessID, System.IO.Path.GetFileNameWithoutExtension(new string(e.szExeFile)));
+        }
+        finally { CloseHandle(snapshot); }
+        return all;
+    }
+
     [LibraryImport(Kernel32)] private static partial IntPtr CreateWaitableTimerExW(IntPtr attributes, IntPtr name, uint flags, uint access);
     [LibraryImport(Kernel32)] [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool SetWaitableTimer(IntPtr timer, in long due, int period, IntPtr completion, IntPtr argument, [MarshalAs(UnmanagedType.Bool)] bool resume);
@@ -777,7 +805,6 @@ public static partial class Native
     [LibraryImport("nvml.dll")] [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] public static partial int nvmlDeviceGetHandleByIndex_v2(uint index, out IntPtr device);
     [LibraryImport("nvml.dll")] [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] public static partial int nvmlDeviceGetTemperature(IntPtr device, int sensor, out uint temp);
     [LibraryImport("nvml.dll")] [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] public static partial int nvmlDeviceGetUtilizationRates(IntPtr device, out NvmlUtilization util);
-    [LibraryImport("nvml.dll")] [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] public static partial int nvmlDeviceGetMemoryInfo(IntPtr device, out NvmlMemory mem);
 
     // ======================================================================================== dxva2 (DDC/CI monitor brightness, documented Monitor Configuration API)
 
@@ -815,7 +842,7 @@ internal interface IMMDeviceEnumerator
     [PreserveSig] int UnregisterEndpointNotificationCallback(IMMNotificationClient client);
 }
 
-[StructLayout(LayoutKind.Sequential)]
+    [StructLayout(LayoutKind.Sequential)]
 internal struct PropertyKey { public Guid fmtid; public int pid; }
 
 /// <summary>Default output device changes (headphones plugged in, etc.).</summary>

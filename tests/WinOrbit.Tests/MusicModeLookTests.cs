@@ -109,14 +109,21 @@ public class MusicPickerTests
     public void No_lines_is_no_problem() => Assert.Equal(0, MusicPicker.Moment([], 5, true, 5));
 
     [Theory]
-    [InlineData(752)]
-    [InlineData(1300)]
-    [InlineData(2600)]
-    public void All_three_fit_next_to_each_other(double room)
+    [InlineData(752, 420, true)]     // the smallest window
+    [InlineData(1300, 600, true)]
+    [InlineData(2600, 1200, true)]
+    [InlineData(460, 900, true)]     // tall
+    [InlineData(400, 200, false)]    // no room: they scroll
+    public void The_cards_fit(double room, double height, bool all)
     {
-        Assert.True(3 * (MusicPicker.CardWidth(room) + 16) + 30 <= room);
-        Assert.InRange(MusicPicker.CardWidth(room), 130, 264);
+        var (columns, width) = MusicPicker.Grid(room, height, 8);
+        Assert.InRange(width, 130, 264);
+        Assert.True(columns * (width + 16) + 30 <= room + 0.01);
+        if (all) Assert.True((8 + columns - 1) / columns * (width * 9 / 16 + 66) + 60 <= height + 0.01);
     }
+
+    [Fact]
+    public void A_still_card_shows_a_line_with_words() => Assert.InRange(MusicPicker.Picture(Lines), Lines[0].At, Lines[^1].End);
 }
 
 public class MusicModeSettingsTests

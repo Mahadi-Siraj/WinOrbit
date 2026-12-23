@@ -85,6 +85,9 @@
                     </Border.Background>
                 </Border>
 
+                <!-- The album cover on its way between the capsule and the player -->
+                <Border x:Name="CoverFlight" Panel.ZIndex="5" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed"/>
+
                 <!-- ============ Collapsed ============ -->
                 <StackPanel x:Name="Compact" UseLayoutRounding="True" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="14,0,14,0" Height="38">
                     <!-- Volume HUD: replaces the capsule content for a moment when the volume changes -->
@@ -95,7 +98,7 @@
                             <Border x:Name="CHudFill" CornerRadius="3" Background="{DynamicResource T.Accent}" HorizontalAlignment="Left" Width="0"/>
                             <Border CornerRadius="3" Margin="0,0,0,3" Background="#33FFFFFF" IsHitTestVisible="False"/>
                         </Grid>
-                        <TextBlock x:Name="CHudText" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0" MinWidth="30" TextAlignment="Right"/>
+                        <d:RollingText x:Name="CHudText" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0" MinWidth="30"/>
                     </StackPanel>
                     <StackPanel x:Name="CPeek" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
                         <TextBlock x:Name="CPeekGlyph" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource T.Accent}" Margin="0,0,8,0"/>
@@ -128,17 +131,17 @@
                         </StackPanel>
                         <StackPanel x:Name="CMedia" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
                             <Border x:Name="CArt" Width="22" Height="22" CornerRadius="6" Background="{DynamicResource T.AccentSoft}" Margin="0,0,8,0">
-                                <TextBlock x:Name="CArtGlyph" Text="&#xE8D6;" Style="{StaticResource Icon}" FontSize="11" Foreground="{DynamicResource T.Accent}"/>
+                                <TextBlock x:Name="CArtGlyph" Text="&#xE8D6;" Style="{StaticResource Icon}" FontSize="11" Foreground="{DynamicResource T.Own.music}"/>
                             </Border>
                             <TextBlock x:Name="CTitle" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" MaxWidth="170" TextTrimming="CharacterEllipsis"/>
                             <d:Equalizer x:Name="CEq" Margin="9,0,0,0"/>
                         </StackPanel>
                         <StackPanel x:Name="CTimer" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
-                            <TextBlock Text="&#xE916;" Style="{StaticResource Icon}" FontSize="13" Foreground="{DynamicResource T.Accent}" Margin="0,0,7,0"/>
-                            <TextBlock x:Name="CTimerText" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource T.Accent}"/>
+                            <TextBlock Text="&#xE916;" Style="{StaticResource Icon}" FontSize="13" Foreground="{DynamicResource T.Own.timer}" Margin="0,0,7,0"/>
+                            <d:RollingText x:Name="CTimerText" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource T.Own.timer}"/>
                         </StackPanel>
                         <StackPanel x:Name="CDownload" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
-                            <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="13" Foreground="{DynamicResource T.Accent}" Margin="0,0,7,0"/>
+                            <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="13" Foreground="{DynamicResource T.Own.download}" Margin="0,0,7,0"/>
                             <TextBlock x:Name="CDownloadText" FontSize="12.5" VerticalAlignment="Center" MaxWidth="150" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
                         <!-- A live activity from a script or app (IslandWindow.Activities.cs): its icon in a ring or a tinted disc,
@@ -179,6 +182,9 @@
                         <TextBlock x:Name="CardGlyph" Style="{StaticResource Icon}" FontSize="19" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         <TextBlock x:Name="CardCap" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
                         <Image x:Name="CardLogo" Width="28" Height="28" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" Visibility="Collapsed"/>
+                        <!-- Something finished: the ring closes and the check mark draws itself -->
+                        <d:Ring x:Name="CardRing" Thickness="3" Visibility="Collapsed"/>
+                        <Path x:Name="CardCheck" Data="M14,22.8 L19.6,28.2 L30.2,16.6" Stroke="#30D158" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" StrokeDashArray="8 8" Visibility="Collapsed"/>
                     </Grid>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,14,0">
                         <TextBlock x:Name="CardTitle" FontSize="14.5" FontWeight="SemiBold" MaxWidth="300" TextTrimming="CharacterEllipsis">
@@ -249,13 +255,13 @@
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
                                     <Border x:Name="MArt" Width="96" Height="96" CornerRadius="16" Background="{DynamicResource T.AccentSoft}" HorizontalAlignment="Left" Cursor="Hand" ToolTip="Open Music Mode" MouseLeftButtonUp="OnMusicView">
-                                        <TextBlock x:Name="MArtGlyph" Text="&#xE8D6;" Style="{StaticResource Icon}" FontSize="30" Foreground="{DynamicResource T.Accent}"/>
+                                        <TextBlock x:Name="MArtGlyph" Text="&#xE8D6;" Style="{StaticResource Icon}" FontSize="30" Foreground="{DynamicResource T.Own.music}"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" Margin="14,0,34,0" VerticalAlignment="Center">
                                         <TextBlock x:Name="MSource" Style="{StaticResource Text.Label}" Margin="0,0,0,4" Cursor="Hand" ToolTip="Choose which app to control" MouseLeftButtonUp="OnMediaSource"/>
                                         <TextBlock x:Name="MTitle" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxHeight="46" TextWrapping="Wrap"/>
                                         <TextBlock x:Name="MArtist" Style="{StaticResource Text.Caption}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
-                                        <TextBlock x:Name="MLyric" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource T.Accent}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,6,0,0" Visibility="Collapsed" Cursor="Hand" MouseLeftButtonUp="OnMusicView"/>
+                                        <TextBlock x:Name="MLyric" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource T.Own.music}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,6,0,0" Visibility="Collapsed" Cursor="Hand" MouseLeftButtonUp="OnMusicView"/>
                                     </StackPanel>
                                     <Button x:Name="MMusicMode" Grid.Column="1" Style="{StaticResource Button.Icon}" Content="&#xE740;" Width="30" Height="30" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Top"
                                             ToolTip="Music Mode: the words, full screen" AutomationProperties.Name="Open Music Mode" Click="OnMusicView"/>
@@ -336,9 +342,9 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Grid x:Name="FRingBox" Width="140" Height="140" HorizontalAlignment="Left">
-                                <d:Ring x:Name="FRing" Thickness="7"/>
+                                <d:Ring x:Name="FRing" Thickness="7" Ink="{DynamicResource T.Own.timer}"/>
                                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                    <TextBlock x:Name="FTime" Text="25:00" FontSize="30" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                    <d:RollingText x:Name="FTime" Text="25:00" FontSize="30" FontWeight="SemiBold" Foreground="{DynamicResource T.Text}" HorizontalAlignment="Center"/>
                                     <TextBlock x:Name="FMode" Text="Focus" Style="{StaticResource Text.Caption}" HorizontalAlignment="Center"/>
                                 </StackPanel>
                             </Grid>
@@ -370,7 +376,7 @@
                                     <RowDefinition Height="*"/>
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
-                                <TextBlock x:Name="CalDay" Style="{StaticResource Text.Label}" Foreground="{DynamicResource T.Accent}" FontSize="11.5"/>
+                                <TextBlock x:Name="CalDay" Style="{StaticResource Text.Label}" Foreground="{DynamicResource T.Own.calendar}" FontSize="11.5"/>
                                 <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,6">
                                     <TextBlock x:Name="CalNumber" FontSize="40" FontWeight="SemiBold" Margin="-2,-5,10,-5" VerticalAlignment="Center"/>
                                     <StackPanel VerticalAlignment="Center">
@@ -440,16 +446,20 @@
                             </Grid>
                             <Border Grid.Row="1" x:Name="ShelfZone" CornerRadius="14" BorderThickness="1.5" BorderBrush="{DynamicResource T.Stroke}" Background="{DynamicResource T.Input}">
                                 <Grid>
+                                    <!-- The light under something held over the shelf -->
+                                    <Border x:Name="ShelfMouth" IsHitTestVisible="False" CornerRadius="12.5" Visibility="Collapsed"/>
                                     <StackPanel x:Name="ShelfEmpty" VerticalAlignment="Center" HorizontalAlignment="Center">
                                         <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="26" Foreground="{DynamicResource T.Text3}"/>
                                         <TextBlock Text="Drop files, folders, text or links here" Style="{StaticResource Text.Sub}" FontSize="13" HorizontalAlignment="Center" Margin="0,8,0,2"/>
-                                        <TextBlock Text="Drag them out into any app later. Files stay where they are; the shelf remembers them." Style="{StaticResource Text.Caption}" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="Drag them out into any app later. Files stay where they are; the shelf remembers them." Style="{StaticResource Text.Caption}" HorizontalAlignment="Center" TextAlignment="Center" Margin="12,0"/>
                                     </StackPanel>
                                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="6">
                                         <WrapPanel x:Name="ShelfList"/>
                                     </ScrollViewer>
                                 </Grid>
                             </Border>
+                            <!-- What was just dropped, on its way to its place -->
+                            <Border x:Name="ShelfGhost" Grid.RowSpan="2" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top" RenderTransformOrigin="0.5,0.5" Visibility="Collapsed"/>
                         </Grid>
                     </Grid>
                 </Grid>

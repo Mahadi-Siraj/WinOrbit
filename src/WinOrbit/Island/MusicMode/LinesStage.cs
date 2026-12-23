@@ -48,16 +48,17 @@ internal sealed class LinesStage : LyricStage
         Unloaded += (_, _) => _back.Stop();
     }
 
-    internal void Show(IReadOnlyList<SungLine> lines)
+    protected override void Load()
     {
-        _lines = lines;
+        _lines = Lines;
         _timed = true;
-        _rows = lines.Select(l => new Row { Text = l.Text, Also = l.Also, Line = l }).ToList();
+        _rows = Lines.Select(l => new Row { Text = l.Text, Also = l.Also, Line = l }).ToList();
         Reset();
     }
 
     internal void ShowPlain(string text)
     {
+        Show([]);
         _lines = [];
         _timed = false;
         _rows = text.Split('\n').Select(l => new Row { Text = l.Trim() }).ToList();

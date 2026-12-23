@@ -11,21 +11,73 @@ namespace WinOrbit.Shell.Pages;
 
 internal static class FeedbackSection
 {
+    private const string NotNow = "Show the island and leave full screen, quiet mode, high contrast or capture to preview.";
+    private const string NoGpu = "The animations need a graphics card and are off in low memory mode.";
+
     private static void Save()
     {
         Hub.Store.Save();
         Hub.Island.Feedback.Apply();
     }
 
-    internal static Grid Switch() => Kit.ToggleRow("Screen glow", "Light sweeps around your display and springs back as the two sides meet. Reduced Motion keeps the light still.",
+    internal static Grid Switch(Action? changed = null) => Kit.ToggleRow("Screen glow", "Light sweeps around your display and springs back as the two sides meet. Reduced Motion keeps the light still.",
         Hub.Settings.Feedback.Glow, on =>
         {
             Hub.Settings.Feedback.Glow = on;
             Save();
+            changed?.Invoke();
             if (on) Hub.Island.Feedback.Pulse(GlowCue.Charging, preview: true);
         }, false, Glyph.Brightness);
 
-    internal static Border Light()
+    /// <summary>Everything about charging: on the island, on the screen, both or neither, and what the screen shows.</summary>
+    /// <param name="refresh">To call when the screen glow changes: until it is chosen here, the screen follows that.</param>
+    internal static Border Charging(out Action refresh)
+    {
+        var f = Hub.Settings.Feedback;
+        var island = Hub.Settings.Island;
+        var status = Ui.Text("", "Text.Caption", 12).With(t => t.TextWrapping = TextWrapping.Wrap);
+        AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
+        void Try()
+        {
+            var shown = Hub.Island.Feedback.PreviewCharging();
+            status.Text = f.ChargeOnScreen && !GlowEffect.Available ? NoGpu : shown ? "" : NotNow;
+        }
+
+        var tiles = new WrapPanel();
+        var chosen = ChargeScene.Named(f.ChargeStyle);
+        foreach (var (style, name, about) in ChargeScene.Styles)
+            tiles.Children.Add(new ChargeTile(style, name, about, style == chosen, () =>
+            {
+                f.ChargeStyle = name;
+                Hub.Store.Save();
+            }, () => { if (f.ChargeOnScreen) Try(); }));
+
+        Button preview = null!;
+        void Enable() => preview.IsEnabled = f.ChargeOnScreen || island.BatteryAlerts;
+        var onIsland = Kit.ToggleRow("Charging on the island", "The level on the Dynamic Island when you plug in or unplug, energy saver, and a warning at 20% and 10%.",
+            island.BatteryAlerts, v => { island.BatteryAlerts = v; Hub.Store.Save(); Hub.Island.Apply(); Enable(); }, true, Glyph.Battery);
+        var onScreen = Kit.ToggleRow("Charging on the screen", "An animation across the whole screen when you plug in and at 100%. With both on, the island stays a moment longer so you can still read the level.",
+            f.ChargeOnScreen, v =>
+            {
+                if (v != f.ChargeOnScreen) { f.ChargeScreen = v; Save(); }
+                Enable();
+            }, true, Glyph.Monitor);
+        preview = Kit.Btn("Plug in", Try, Glyph.Play, true);
+        AutomationProperties.SetName(preview, "Preview plugging in");
+        Enable();
+        refresh = () => Kit.SwitchOf(onScreen).IsChecked = f.ChargeOnScreen;
+
+        var tries = new StackPanel();
+        tries.Children.Add(Kit.WrapButtons(preview, Kit.Btn("Low battery", () => Hub.Island.Demo("low")), Kit.Btn("Energy saver", () => Hub.Island.Demo("saver"))));
+        tries.Children.Add(status);
+        return Kit.Fold(Glyph.Battery, "Charging", "On the island, across the screen, or both. Five animations to choose from.", null, Kit.FoldState.Count,
+            onIsland, onScreen,
+            Kit.WideRow("Charging animation", "Point at one to see it move, click it to use it. They need a graphics card.", tiles),
+            Kit.WideRow("Preview", null, tries));
+    }
+
+    /// <param name="changed">Called when the glow, or its light for charging, is switched.</param>
+    internal static Border Light(Action? changed = null)
     {
         var f = Hub.Settings.Feedback;
         var status = Ui.Text("", "Text.Caption", 12).With(t => t.TextWrapping = TextWrapping.Wrap);
@@ -41,8 +93,7 @@ internal static class FeedbackSection
             row.Children.Add(new TextBlock { Text = label });
             var button = Kit.Btn("Preview " + label, () =>
             {
-                status.Text = Hub.Island.Feedback.Pulse(cue, preview: true) ? "" :
-                    "Show the island and leave full screen, quiet mode, high contrast or capture to preview.";
+                status.Text = Hub.Island.Feedback.Pulse(cue, preview: true) ? "" : NotNow;
             });
             button.Content = row;
             button.Margin = new Thickness(0, 0, 7, 7);
@@ -52,8 +103,8 @@ internal static class FeedbackSection
         samples.Children.Add(status);
 
         var groups = new StackPanel();
-        groups.Children.Add(Kit.ToggleRow("Charging and battery", "Green at 100%. Warm light when unplugged below full, or when the battery drops through 20% or 10%.",
-            f.Power, v => { f.Power = v; Save(); }, true, Glyph.Battery));
+        groups.Children.Add(Kit.ToggleRow("Charging and battery", "Light round the edges when you plug in and at 100%, and a warm one when you unplug or drop to 20% or 10%.",
+            f.Power, v => { f.Power = v; Save(); changed?.Invoke(); }, true, Glyph.Battery));
         groups.Children.Add(Kit.ToggleRow("Wi-Fi and Bluetooth", "Cool light on connection, warm on disconnect. Uses the island’s existing device alerts.",
             f.Connections, v => { f.Connections = v; Save(); }, true, Glyph.Wifi));
         groups.Children.Add(Kit.ToggleRow("Music", "A brief sweep when the playing track changes, using the cover colours when available.",
@@ -72,7 +123,7 @@ internal static class FeedbackSection
             f.Checklist, v => { f.Checklist = v; hour.IsEnabled = v; Save(); }, true, Glyph.List));
         groups.Children.Add(Kit.Row("Check at", "If the PC is busy, locked or asleep then, the check waits for the first free moment that day.", hour));
 
-        return Kit.Group(Switch(),
+        return Kit.Group(Switch(changed),
             Kit.Row("Start from", "Choose the edge where the light begins. Island edge follows the island’s placement.",
                 Kit.Combo(GlowWave.Origins, Math.Max(0, Array.IndexOf(GlowWave.Origins, f.Origin)), i =>
                 {
@@ -80,6 +131,13 @@ internal static class FeedbackSection
                     Hub.Store.Save();
                     if (f.Glow) Hub.Island.Feedback.Pulse(GlowCue.Charging, preview: true);
                 }, 145)),
+            Kit.ToggleRow("Ripple", "Rings of light run out from the middle of the screen, like a drop hitting water. While Live glass shows the screen, it also bends what is behind it: that takes one full-size picture of the screen each time, kept in memory only until the ripple is gone.",
+                f.Ripple, v =>
+                {
+                    f.Ripple = v;
+                    Hub.Store.Save();
+                    if (f.Glow) Hub.Island.Feedback.Pulse(GlowCue.Charging, preview: true);
+                }),
             Kit.SliderRow("Intensity", null, 10, 100, Math.Clamp(f.Strength, 10, 100), v => { f.Strength = (int)Math.Round(v); Hub.Store.Save(); },
                 v => $"{v:0}%", step: 5),
             Kit.WideRow("Try a colour", "Previews work with screen glow off. In the launcher, try “glow music left”.", samples),

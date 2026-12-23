@@ -10,26 +10,21 @@ using static WinOrbit.Island.MusicParts;
 namespace WinOrbit.Island;
 
 /// <summary>
-/// The looks of Music Mode side by side, each one playing the current song in small. It draws only while it is open.
+/// The looks of Music Mode side by side, each showing the current song in small. The chosen one plays, and so does the one
+/// the pointer or the keyboard is on; the others hold still, so many looks cost no more than two.
 /// </summary>
 internal sealed class MusicPicker : Border
 {
-    internal static readonly (string Id, string Name, string About)[] Looks =
-    [
-        ("constellation", "Constellation", "Each line is a map of stars"),
-        ("word", "Big Word", "One word at a time"),
-        ("lines", "Lines", "The words scroll by"),
-    ];
-
     /// <summary>The size each look is laid out at, before it is made small.</summary>
     private const double StageWidth = 600, StageHeight = 337.5;
     /// <summary>Silence longer than this shows other lines of the song, so a card is never empty.</summary>
     private const double Gap = 1.5;
 
-    private readonly ConstellationStage _constellation = new();
-    private readonly BigWordStage _word = new();
-    private readonly LinesStage _column = new();
+    private const double Least = 130, Most = 264, Words = 66;
     private readonly List<(string Id, Button Button, Border Frame, LyricStage Stage, ScaleTransform Small, TextBlock Tick)> _cards = new();
+    private readonly WrapPanel _row = new();
+    private readonly ScrollViewer _scroll;
+    private string _chosen = "";
     private readonly TextBlock _note;
     private readonly FrameLoop _loop;
     private readonly Stopwatch _watch = Stopwatch.StartNew();
@@ -47,10 +42,9 @@ internal sealed class MusicPicker : Border
         CornerRadius = new CornerRadius(24);
         Padding = new Thickness(14);
         AutomationProperties.SetName(this, "Looks");
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
-        foreach (var (id, name, about) in Looks)
+        foreach (var (id, name, about, make) in MusicLook.All)
         {
-            LyricStage stage = id switch { "lines" => _column, "word" => _word, _ => _constellation };
+            var stage = make();
             var small = new ScaleTransform();
             stage.Width = StageWidth;
             stage.Height = StageHeight;
@@ -65,58 +59,91 @@ internal sealed class MusicPicker : Border
                 {
                     frame,
                     new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 9, 0, 0), Children = { Label(name, 14, FontWeights.SemiBold), tick.With(t => t.Margin = new Thickness(7, 1, 0, 0)) } },
-                    Label(about, 12, FontWeights.Normal, 0.78).With(t => t.Margin = new Thickness(4, 1, 0, 0)),
+                    Label(about, 12, FontWeights.Normal, 0.78).With(t => { t.Margin = new Thickness(4, 1, 0, 0); t.TextTrimming = TextTrimming.CharacterEllipsis; }),
                 },
             };
             var button = MusicParts.Button(content, name, () => { Pick(id); picked(id); }, double.NaN, tip: about, radius: 18);
             button.Padding = new Thickness(6, 6, 6, 8);
+            stage.Redraw += () => { if (!_lively.Contains(id)) stage.Update(_picture); };   // it has only now got its size
             _cards.Add((id, button, frame, stage, small, tick));
-            row.Children.Add(button);
+            _row.Children.Add(button);
         }
         _note = Label("", 12, FontWeights.Normal, 0.78).With(t => { t.Margin = new Thickness(10, 8, 10, 0); t.TextWrapping = TextWrapping.Wrap; });
-        Child = new StackPanel { Children = { row, _note } };
+        _scroll = new ScrollViewer { Content = _row, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
+        Child = new StackPanel { Children = { _scroll, _note } };
         _loop = new FrameLoop(_ => Draw());
     }
 
-    /// <summary>How wide one card's picture is, so all three fit next to each other.</summary>
-    internal static double CardWidth(double room) => Math.Clamp((room - 30 - Looks.Length * 16) / Looks.Length, 130, 264);
-
-    internal void Fit(double room)
+    /// <summary>How many cards go next to each other and how wide a card's picture is: as large as fits both ways.</summary>
+    internal static (int Columns, double Width) Grid(double room, double height, int cards)
     {
-        var w = CardWidth(room);
+        var best = (Columns: 1, Width: 0.0);
+        for (var columns = 1; columns <= cards; columns++)
+        {
+            var rows = (cards + columns - 1) / columns;
+            var width = Math.Min((room - 30) / columns - 16, ((height - 60) / rows - Words) * StageWidth / StageHeight);
+            if (width > best.Width + 0.5) best = (columns, width);
+        }
+        // Too small for all of them at a readable size: they keep it, and scroll.
+        if (best.Width < Least) best = (Math.Max(1, (int)((room - 30) / (Least + 16))), Least);
+        return (best.Columns, Math.Min(best.Width, Most));
+    }
+
+    internal void Fit(double room, double height)
+    {
+        (_columns, var w) = Grid(room, height, _cards.Count);
+        _row.Width = _columns * (w + 16);
+        _scroll.MaxHeight = Math.Max(120, height - 60);
         foreach (var c in _cards)
         {
             c.Small.ScaleX = c.Small.ScaleY = (w - 4) / StageWidth;
             (c.Frame.Width, c.Frame.Height) = (w, (w - 4) * StageHeight / StageWidth + 4);
         }
-        _note.MaxWidth = Looks.Length * (w + 16) - 24;
+        _note.MaxWidth = _row.Width - 24;
     }
+    private int _columns = 1;
 
     /// <summary>The song's words, or the sample's when it has none with times.</summary>
     /// <param name="looking">The words are still being looked up.</param>
-    internal void Show(IReadOnlyList<SungLine> lines, Color glow, bool still, bool looking)
+    internal void Show(IReadOnlyList<SungLine> lines, Color glow, Color accent, bool still, bool looking)
     {
-        if (ReferenceEquals(lines, _shown) && glow == _glow && still == _still && looking == _looking) return;   // only another look was chosen
-        (_shown, _glow, _still, _looking) = (lines, glow, still, looking);
+        if (ReferenceEquals(lines, _shown) && glow == _glow && accent == _accent && still == _still && looking == _looking) return;   // only another look was chosen
+        (_shown, _glow, _accent, _still, _looking) = (lines, glow, accent, still, looking);
         var own = lines.Count > 0;
         if (!own) lines = LyricTiming.Build(SamplePlayer.SampleLyrics(), 120);
         _note.Text = own ? "" : looking ? "Looking for this song’s words. Until they are here, a made-up song shows the looks." : "No timed words for this song, so these show a made-up one.";
         _note.Visibility = own ? Visibility.Collapsed : Visibility.Visible;
         _clock = new SongClock();
         _lines = lines;
-        foreach (var c in _cards) (c.Stage.Glow, c.Stage.Still) = (glow, still);
-        _constellation.Show(lines, default);
-        _word.Show(lines);
-        _column.Show(lines);
         _own = own;
+        _picture = Picture(lines);
+        _lively.Clear();
+        foreach (var c in _cards)
+        {
+            (c.Stage.Glow, c.Stage.Accent, c.Stage.Still) = (glow, accent, still);
+            c.Stage.Show(lines);
+            c.Stage.Update(_picture);
+        }
         Draw();
     }
     private IReadOnlyList<SungLine>? _shown;
-    private Color _glow;
+    private Color _glow, _accent;
     private bool _own, _still, _looking;
+    private double _picture;   // the moment the resting cards show
+    private readonly HashSet<string> _lively = [];   // the ones that play
+
+    /// <summary>A moment that shows a look well: near the end of the first line with a few words in it.</summary>
+    internal static double Picture(IReadOnlyList<SungLine> lines)
+    {
+        if (lines.Count == 0) return 0;
+        var line = lines.FirstOrDefault(l => l.Words.Count >= 4) ?? lines[0];
+        if (line.Words.Count == 0) return line.At;
+        return line.Words[^1].At + 0.6 * (line.Words[^1].End - line.Words[^1].At);
+    }
 
     internal void Pick(string id)
     {
+        _chosen = id = MusicLook.Find(id).Id;
         foreach (var c in _cards)
         {
             var on = c.Id == id;
@@ -127,9 +154,13 @@ internal sealed class MusicPicker : Border
     }
 
     internal void Run(bool on) => _loop.Run(on);
-    /// <summary>The arrow keys go from one look to the next.</summary>
-    internal void FocusNext(int by) => _cards[Math.Clamp(_cards.FindIndex(c => c.Button.IsKeyboardFocused) + by, 0, _cards.Count - 1)].Button.Focus();
-    internal void FocusOn(string id) => _cards.Find(c => c.Id == id).Button?.Focus();
+    /// <summary>The arrow keys go from one look to the next, and up and down by a row.</summary>
+    internal void FocusNext(int by, bool row = false)
+    {
+        var to = _cards.FindIndex(c => c.Button.IsKeyboardFocused) + by * (row ? _columns : 1);
+        if (to >= 0 && to < _cards.Count) _cards[to].Button.Focus();
+    }
+    internal void FocusOn(string id) => _cards.Find(c => c.Id == MusicLook.Find(id).Id).Button?.Focus();
 
     /// <summary>
     /// The moment to show: where the song is, or, before it starts, between verses and while it is paused, its first lines
@@ -154,6 +185,10 @@ internal sealed class MusicPicker : Border
         var seconds = _watch.Elapsed.TotalSeconds;
         at = _clock.Tick(at, seconds, playing, rate);
         at = Moment(_lines, at, playing && _own, seconds);
-        foreach (var c in _cards) c.Stage.Update(at);
+        foreach (var c in _cards)
+        {
+            if (c.Id == _chosen || c.Button.IsMouseOver || c.Button.IsKeyboardFocused) { _lively.Add(c.Id); c.Stage.Update(at); }
+            else if (_lively.Remove(c.Id)) c.Stage.Update(_picture);
+        }
     }
 }

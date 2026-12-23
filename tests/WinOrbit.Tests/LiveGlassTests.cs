@@ -6,6 +6,29 @@ namespace WinOrbit.Tests;
 
 public class LiveGlassTests
 {
+    /// <summary>
+    /// How much two pictures differ where they differ most: the largest average colour change over any 8 × 8 patch.
+    /// A whole-picture average would hide a window moving behind a small island.
+    /// </summary>
+    internal static double Change(byte[] a, byte[] b, int w, int h, int block = 8)
+    {
+        if (a.Length != b.Length || a.Length < w * h * 4) return 255;
+        double worst = 0;
+        for (var by = 0; by < h; by += block)
+            for (var bx = 0; bx < w; bx += block)
+            {
+                long sum = 0; var n = 0;
+                for (var y = by; y < Math.Min(by + block, h); y++)
+                    for (int x = bx, i = (y * w + bx) * 4; x < Math.Min(bx + block, w); x++, i += 4)
+                    {
+                        sum += Math.Abs(a[i] - b[i]) + Math.Abs(a[i + 1] - b[i + 1]) + Math.Abs(a[i + 2] - b[i + 2]);
+                        n += 3;
+                    }
+                if (n > 0) worst = Math.Max(worst, (double)sum / n);
+            }
+        return worst;
+    }
+
     private static MonitorInfo Mon(int handle, string device, int left) =>
         new((IntPtr)handle, device, new Native.RECT { Left = left, Right = left + 1920, Bottom = 1080 }, new Native.RECT { Left = left, Right = left + 1920, Bottom = 1040 }, left == 0, 1);
 
@@ -47,6 +70,9 @@ public class LiveGlassTests
     [Fact]
     public void Updates_are_spaced_out_more_while_changes_are_small()
     {
+        // A slowly drifting wallpaper gives many looks in a row that differ little: that alone must not slow the glass down.
+        Assert.False(LiveGlass.IsCalm(lastShown: 1000, now: 1000 + LiveGlass.SmoothGapMs * 10));
+        Assert.True(LiveGlass.IsCalm(lastShown: 1000, now: 1000 + LiveGlass.StillAfterMs));
         Assert.Equal(LiveGlass.MinGapMs, LiveGlass.Due(1000, 1000, calm: false));
         Assert.Equal(0, LiveGlass.Due(1000, 1000 + LiveGlass.MinGapMs + 5, calm: false));
         Assert.Equal(LiveGlass.CalmGapMs - LiveGlass.MinGapMs, LiveGlass.Due(1000, 1000 + LiveGlass.MinGapMs, calm: true));
@@ -58,16 +84,16 @@ public class LiveGlassTests
         const int w = 64, h = 32;
         var a = new byte[w * h * 4];
         var b = (byte[])a.Clone();
-        Assert.Equal(0, LiveGlass.Change(a, b, w, h));
+        Assert.Equal(0, Change(a, b, w, h));
         // A window moving behind a small island: one 8 × 8 patch changes a lot.
         for (var y = 8; y < 16; y++)
             for (var x = 16; x < 24; x++)
                 b[(y * w + x) * 4 + 2] = 200;
-        Assert.True(LiveGlass.Change(a, b, w, h) >= LiveGlass.ChangeThreshold);
+        Assert.True(Change(a, b, w, h) >= LiveGlass.ChangeThreshold);
         // A gentle shimmer over everything stays below the bar.
         var c = (byte[])a.Clone();
         for (var i = 0; i < c.Length; i += 4) c[i] = 2;
-        Assert.True(LiveGlass.Change(a, c, w, h) < LiveGlass.ChangeThreshold);
+        Assert.True(Change(a, c, w, h) < LiveGlass.ChangeThreshold);
     }
 
     [Fact]

@@ -188,7 +188,4 @@ internal sealed class OrbitText : Grid
             }
         }
     }
-
-    /// <summary>The weight in units this text was made with (for tests and layouts that align to the stroke).</summary>
-    public double Weight => _weight;
 }

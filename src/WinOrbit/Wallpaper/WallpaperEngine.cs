@@ -45,7 +45,6 @@ public sealed class WallpaperEngine
     public WallpaperFit Fit { get; private set; } = WallpaperFit.Fill;
     public Color BackgroundColor { get; private set; } = Colors.Black;
     public Palette Palette { get; private set; } = Palette.Default;
-    public bool HasImage { get; private set; }
     /// <summary>Live-wallpaper app currently drawing the desktop (Wallpaper Engine, Lively), if any.</summary>
     public string? LiveApp { get; private set; }
     /// <summary>True when glass is sampling a snapshot of a live wallpaper rather than the Windows wallpaper file.</summary>
@@ -180,7 +179,6 @@ public sealed class WallpaperEngine
             var paths = _monitorPath.Values.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             _frames.Clear();
             foreach (var kv in frames) _frames[kv.Key] = kv.Value;
-            HasImage = _frames.Count > 0;
 
             var primaryPath = _monitorPath.TryGetValue(Monitors.Primary.Device, out var pp) ? pp : paths.FirstOrDefault() ?? "";
             CurrentPath = primaryPath;

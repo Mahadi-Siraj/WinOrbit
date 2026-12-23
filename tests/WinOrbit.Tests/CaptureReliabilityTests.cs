@@ -7,6 +7,17 @@ namespace WinOrbit.Tests;
 public class CaptureReliabilityTests
 {
     [Fact]
+    public void Signing_out_waits_for_work_that_needs_this_thread_but_not_for_ever() => WpfTest.Run(() =>
+    {
+        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
+        var steps = 0;
+        async Task Finish() { for (var i = 0; i < 3; i++) { await Task.Delay(10); steps++; } }
+        Assert.True(App.WaitOnScreen(Finish(), TimeSpan.FromSeconds(20)));
+        Assert.Equal(3, steps);
+        Assert.False(App.WaitOnScreen(new TaskCompletionSource().Task, TimeSpan.FromMilliseconds(50)));
+    });
+
+    [Fact]
     public async Task Clipboard_retries_transient_contention_and_stops_after_success()
     {
         int tries = 0;

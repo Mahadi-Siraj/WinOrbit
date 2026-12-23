@@ -17,13 +17,12 @@ public static class Glyph
         Drop = "", System = "", Profiles = "", Settings = "", Info = "", Play = "", Pause = "",
         Next = "", Previous = "", Volume = "", Mute = "", Clock = "", Calendar = "", Stopwatch = "",
         Add = "", Delete = "", Edit = "", Save = "", Copy = "", Refresh = "", Cancel = "",
-        Check = "", Right = "", Left = "", Down = "", Up = "", Pin = "", Lock = "", Unlock = "",
-        Folder = "", OpenFile = "", Download = "", Import = "", Export = "", Search = "", Star = "",
-        StarFill = "", Undo = "", Redo = "", View = "", Hide = "", Wifi = "", Bluetooth = "",
+        Check = "", Right = "", Left = "", Down = "", Up = "", Lock = "", Folder = "", Download = "", Import = "", Export = "", Search = "", Star = "",
+        StarFill = "", Undo = "", Redo = "", View = "", Wifi = "", Bluetooth = "",
         Brightness = "", Moon = "", Note = "", Game = "", Education = "", Work = "", Globe = "",
         Shield = "", Warning = "", Error = "", Link = "", Music = "", List = "", Launch = "",
-        Chip = "", Diagnostic = "", Monitor = "", Cloud = "", Filter = "", Remove = "", Page = "",
-        Share = "", Photo = "", Ethernet = "", Zoom = "", Battery = "", Sound = "", Keyboard = "";
+        Chip = "", Diagnostic = "", Monitor = "", Cloud = "", Page = "",
+        Share = "", Photo = "", Ethernet = "", Battery = "", Sound = "", Keyboard = "";
 }
 
 /// <summary>A tiny filled line chart. Redraws only when <see cref="Update"/> is called.</summary>
@@ -192,7 +191,7 @@ public sealed class Equalizer : StackPanel
             if (playing && Motion.Intensity > 0.01)
             {
                 var a = new DoubleAnimation(0.3, 1, TimeSpan.FromMilliseconds(durations[i] * Motion.TimeScale)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = Motion.EaseInOut };
-                Timeline.SetDesiredFrameRate(a, Hub.Ready && Hub.Power.OnAc == false ? 30 : 60);
+                Timeline.SetDesiredFrameRate(a, Services.PcFit.Saving ? 30 : 60);
                 _scales[i].BeginAnimation(ScaleTransform.ScaleYProperty, a);
             }
             else

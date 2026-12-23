@@ -68,6 +68,7 @@ public static class Hub
         if (Theme.Find(id) is null) Settings.ActiveThemeId = id = Presets.All[0].Id;
         Theme.Use(id);
         Island.Apply();
+        WinOrbit.Shell.Pages.LookDesk.Forget();
         Widgets.Apply();
         App.Current.RegisterHotkeys();
     }

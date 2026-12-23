@@ -170,6 +170,6 @@ public partial class IslandWindow
     {
         if (!ActivityAllowed(a)) return;
         var line = a.Text.Length > 0 ? $"{a.Sender} · {a.Text}" : a.Sender;
-        ShowCard(a.Icon is "info" ? Glyph.Check : a.Glyph, a.Title, line, ActivityDone, 4);
+        ShowCard(a.Icon is "info" ? Glyph.Check : a.Glyph, a.Title, line, ActivityDone, 4, finishFrom: AccentColor());
     }
 }

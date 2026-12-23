@@ -42,7 +42,7 @@ Can't be done within the rules (say so in the guide): other apps' tray icons and
 - [x] Now playing with album art, an equaliser that follows the audio, seek bar and ±10 s
 - [x] Classic players: VLC, foobar2000, Winamp, PotPlayer, MPC, mpv
 - [x] Synced lyrics (opt-in)
-- [x] Music Mode: the words full screen or in a window, three looks (Constellation, Big Word, Lines) compared live in small, edge light, opening from the island, seek, shuffle, repeat, choice of player *(2.1)*
+- [x] Music Mode: the words full screen or in a window, eight looks (Constellation, Big Word, Lines, Ember, Front Page, Slam, Terminal, Departures) to compare with your own song, dots that count you in after a pause, edge light, opening from the island, seek, shuffle, repeat, choice of player *(2.1)*
 - [x] Album colours on the glass, and an Album rim
 - [x] Liquid spring motion; Calm (default) and Lively feels *(Calm in 2.1)*
 - [x] Shapes: Capsule, Rounded, Square, Notch, Drop; sizes Slim, Regular, Tall
@@ -58,6 +58,9 @@ Can't be done within the rules (say so in the guide): other apps' tray icons and
 - [x] Weather and "rain soon" (opt-in)
 - [x] Focus timer, quick notes, system monitor
 - [x] Clipboard history (opt-in, memory only)
+- [x] Master mode: 22 sliders, a colour for each thing, saved looks and look codes
+- [x] Look chosen from live pictures of your own island, with undo and compare
+- [x] Finish animation, rolling numbers, and the cover growing into the player
 - [x] File shelf: drop, drag out, zip, picture tools, copy text from pictures
 - [x] Coding agents tab for Claude Code, Codex and your own tools (opt-in)
 - [x] AI chat with a local model or your own key (opt-in) *(2.1)*
@@ -174,8 +177,9 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] No-wallpaper fallback (flat black/white desktops still look like glass)
 - [ ] Matte material (frosted, no refraction)
 - [ ] Activity categories with their own motion and colour (media, system, alert, progress, agent)
-- [ ] Agent "working": a dot circling the rim; agent "waiting": an attention pulse
-- [ ] Drag-near swell when a file approaches the shelf
+- [ ] Agent "working": a dot circling the rim
+- [x] Agent "waiting": the orange rim breathes
+- [x] Drag swell: the shelf reaches for a file held over it and swallows it
 - [ ] Rain shimmer on the glass while it's raining (opt-in, very subtle)
 - [ ] Seasonal accents (snow on the island in winter), opt-in
 - [ ] A "day ring" on the rim showing how much of the day has passed (idea)
@@ -331,7 +335,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Profile triggers: app, schedule, power, monitor count, headphones
 
 ### Agents, AI and extensions — [13 §58–60](research/13-modes-ai-devices-edge-cases.md#58-coding-agents)
-- [ ] Click an agent to bring its terminal to the front
+- [x] A button on an agent brings its window to the front
 - [ ] Distinct done/failed build cards with the failing step
 - [ ] Agents widget mirroring the tab
 - [ ] AI usage warning card at 80 %, labelled as an estimate for plan limits

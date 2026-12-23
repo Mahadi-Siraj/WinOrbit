@@ -28,6 +28,7 @@ public abstract class WidgetView : Grid
     {
         Instance = instance;
         Margin = new Thickness(Inset);
+        if (Hub.Ready) Resources.MergedDictionaries.Add(Hub.Theme.ChosenAccent);   // the settings' previews look like the desktop
         // Every widget but the clock takes its text font from the clock's lettering (the clock sets the style).
         if (instance.Kind != "clock" && WidgetLook.Current.Text is { } family) System.Windows.Documents.TextElement.SetFontFamily(this, family);
     }
@@ -464,9 +465,25 @@ public sealed class WidgetWindow : Window
             _dragSpeed = 0;
             _lastX = p.X;
             _lastMove = Stopwatch.GetTimestamp();
+            _carried = default;
             SetLift(true);
+            (_carry ??= new FrameLoop(_ => Carry())).Run(true);
         }
-        else
+    }
+
+    private FrameLoop? _carry;
+    private Native.POINT _carried;
+
+    /// <summary>
+    /// Takes the card to the pointer, once for every frame the screen shows: moving a window holds the program up for as
+    /// long as a frame, so moving it on each of a mouse's hundreds of reports a second leaves the card behind the hand.
+    /// </summary>
+    private void Carry()
+    {
+        if (!_dragging || _closing) { _carry?.Run(false); return; }
+        if (!Native.GetCursorPos(out var p) || (p.X == _carried.X && p.Y == _carried.Y)) return;
+        _carried = p;
+        int dx = p.X - _pressCursor.X, dy = p.Y - _pressCursor.Y;
         {
             _dragSpeed = DragSpeed(_dragSpeed, p.X - _lastX, Stopwatch.GetElapsedTime(_lastMove).TotalSeconds);
             _lastX = p.X;
@@ -494,7 +511,7 @@ public sealed class WidgetWindow : Window
     private void OnUp(object sender, MouseButtonEventArgs e)
     {
         if (!_pressed) return;
-        if (_dragging) OnMove(sender, e);     // apply the release point: the last move event can be coalesced away
+        if (_dragging) Carry();   // the release point: the last frame may have been before it
         FinishDrag();
     }
 
@@ -528,6 +545,7 @@ public sealed class WidgetWindow : Window
     private void FinishDrag()
     {
         _pressed = false;
+        _carry?.Run(false);
         _pause.Stop();
         if (_frame.IsMouseCaptured) _frame.ReleaseMouseCapture();
         _glass?.Press(false);

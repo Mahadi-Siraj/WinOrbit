@@ -46,8 +46,6 @@ public static class Springs
     public const double Smooth = 1.0;
     /// <summary>A small, natural bounce (about 3 % overshoot).</summary>
     public const double Snappy = 0.74;
-    /// <summary>A visible, playful bounce.</summary>
-    public const double Bouncy = 0.58;
 
     /// <summary>Spring <paramref name="property"/> towards <paramref name="to"/>, keeping any velocity it already has.</summary>
     public static void To(DependencyObject target, DependencyProperty property, double to, double response = 0.42, double damping = Snappy, Action? done = null, int delayMs = 0)
@@ -69,6 +67,20 @@ public static class Springs
         Tune(s, response, damping);
         s.Done = done;
         Hook();
+    }
+
+    /// <summary>
+    /// The damping to use for a journey of <paramref name="distance"/> that may swing past its end by no more than
+    /// <paramref name="most"/>. A bounce is a share of the way travelled, so what looks lively over 20 px would carry a
+    /// closing panel hundreds of pixels tall straight through its little capsule.
+    /// </summary>
+    internal static double Within(double damping, double distance, double most)
+    {
+        distance = Math.Abs(distance);
+        if (most <= 0) return 1;
+        if (distance <= most) return damping;
+        var share = Math.Log(distance / most);
+        return Math.Max(damping, share / Math.Sqrt(Math.PI * Math.PI + share * share));
     }
 
     /// <summary>Push a value with a velocity impulse (units per second); it wobbles and returns to <paramref name="rest"/>.</summary>
