@@ -183,6 +183,19 @@ public sealed class DataBackupTests : IDisposable
         Assert.Equal("back", Json.Read<UserData>(Path.Combine(_root, "data.json"))!.Notes["n"]);
     }
 
+    [Theory]
+    [InlineData("themes/../../escaped.json")]
+    [InlineData(@"themes\..\..\escaped.json")]
+    [InlineData("../escaped.json")]
+    [InlineData("lyrics/../../0123456789ABCDEF0123.lrc")]
+    public void A_backup_cannot_write_outside_the_data_folder(string path)
+    {
+        var root = Path.Combine(_root, "data");
+        DataBackup.Restore(root, Zip(("data.json", """{"Notes":{"n":"back"}}"""), (path, "{}")), new());
+        Assert.Equal("back", Json.Read<UserData>(Path.Combine(root, "data.json"))!.Notes["n"]);
+        Assert.DoesNotContain(Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories), f => Path.GetFileName(f) is "escaped.json" or "0123456789ABCDEF0123.lrc");
+    }
+
     [Fact]
     public void A_backup_with_nothing_readable_changes_nothing()
     {

@@ -75,7 +75,9 @@ internal static class DataBackup
                 {
                     var name = entry.FullName.Replace('\\', '/');
                     if (!names.Add(name)) throw new InvalidDataException("Duplicate backup entry.");
-                    var file = Path.Combine(stage.FullName, name);
+                    // Includes only lets our own names through. This makes sure of it where the files are written.
+                    var file = Path.GetFullPath(Path.Combine(stage.FullName, name));
+                    if (!file.StartsWith(stage.FullName + Path.DirectorySeparatorChar, StringComparison.Ordinal)) throw new InvalidDataException("A file in this backup points outside it.");
                     Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                     try
                     {
