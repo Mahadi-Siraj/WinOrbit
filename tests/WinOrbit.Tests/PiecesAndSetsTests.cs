@@ -93,28 +93,93 @@ public class MatchingPieceTests
         Assert.All(QuoteWidget.BuiltIn, b => { Assert.NotEmpty(b.Text); Assert.NotEmpty(b.Author); });
     }
 
-    [Fact]
-    public void The_music_line_is_mirrored_quiet_at_the_ends_and_flat_in_silence()
+    private static Point[] MusicLine(IReadOnlyList<double> history, int tick, double along = 0)
+    {
+        var points = new Point[history.Count * 2 + 1];
+        VisualiserWidget.Shape(history, tick, along, points);
+        return points;
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(0.4)]
+    [InlineData(0.99)]
+    public void The_music_line_is_mirrored_quiet_at_the_ends_and_flat_in_silence(double along)
     {
         var history = Enumerable.Range(0, VisualiserWidget.History).Select(i => 1.0 - i / (double)VisualiserWidget.History).ToList();
-        var points = VisualiserWidget.Shape(history, 7);
-        Assert.Equal(history.Count * 2 + 1, points.Length);
-        for (var k = 0; k < points.Length; k++) Assert.Equal(points[k], points[points.Length - 1 - k], 9);
-        Assert.Equal(0, points[0]);
-        Assert.Equal(0, points[^1]);
-        Assert.All(points, p => Assert.InRange(p, -1, 1));
-        Assert.All(VisualiserWidget.Shape(new double[VisualiserWidget.History], 3), p => Assert.Equal(0, p));
+        var points = MusicLine(history, 7, along);
+        for (var k = 0; k < points.Length; k++)
+        {
+            Assert.Equal(points[k].Y, points[points.Length - 1 - k].Y, 9);
+            Assert.Equal(points[k].X, 1 - points[points.Length - 1 - k].X, 9);
+            Assert.InRange(points[k].Y, -1, 1);
+            if (k > 0) Assert.True(points[k].X >= points[k - 1].X);
+        }
+        Assert.Equal(new Point(0, 0), points[0]);
+        Assert.Equal(new Point(1, 0), points[^1]);
+        Assert.All(MusicLine(new double[VisualiserWidget.History], 3, along), p => Assert.Equal(0, p.Y));
     }
 
     [Fact]
-    public void A_sample_keeps_its_direction_as_it_moves_outwards()
+    public void The_music_line_travels_outwards_without_a_jump_when_a_reading_arrives()
     {
-        var loud = Enumerable.Repeat(0.8, VisualiserWidget.History).ToList();
+        var rng = new Random(3);
+        var before = Enumerable.Range(0, VisualiserWidget.History).Select(_ => rng.NextDouble()).ToList();
+        var after = new List<double>(before);
+        after.Insert(0, 0.6);
+        after.RemoveAt(after.Count - 1);
+        // The last moment before a reading and the first one after it: every point one further out, in the same place.
+        var a = MusicLine(before, 10, 1);
+        var b = MusicLine(after, 11, 0);
         var mid = VisualiserWidget.History;
-        var before = VisualiserWidget.Shape(loud, 10);
-        var after = VisualiserWidget.Shape(loud, 11);
-        // The sample at age a on tick t is at age a+1 on tick t+1: same sign.
-        for (var age = 0; age < 10; age++) Assert.Equal(Math.Sign(before[mid + age]), Math.Sign(after[mid + age + 1]));
+        for (var i = 0; i < VisualiserWidget.History - 1; i++)
+        {
+            Assert.Equal(a[mid + i].X, b[mid + i + 1].X, 9);
+            Assert.Equal(a[mid + i].Y, b[mid + i + 1].Y, 9);
+        }
+    }
+
+    [Fact]
+    public void Level_bars_move_the_same_at_any_frame_rate()
+    {
+        double At(int fps)
+        {
+            var x = 0.2;
+            for (var i = 0; i < fps / 2; i++) x = FrameLoop.Follow(x, 1, 1.0 / fps, 0.3, 0.3);
+            return x;
+        }
+        Assert.Equal(At(30), At(60), 6);
+        Assert.Equal(At(60), At(144), 6);
+        Assert.True(FrameLoop.Follow(0, 1, 0.016, 0.04, 0.33) > 1 - FrameLoop.Follow(1, 0, 0.016, 0.04, 0.33));   // up quicker than down
+    }
+
+    [Fact]
+    public void Level_bars_read_the_loudness_20_times_a_second_and_rest_in_silence()
+    {
+        var bars = new LevelBars(0.2, [1, 1, 1], 0.7, 0.3, 0.04, 0.3);
+        var asked = 0;
+        for (var i = 0; i < 60; i++) bars.Step(1 / 60.0, () => { asked++; return 1; });
+        Assert.InRange(asked, 19, 21);
+        Assert.All(bars.Now, v => Assert.InRange(v, 0.6, 1.2));
+        for (var i = 0; i < 180; i++) bars.Step(1 / 60.0, () => 0);
+        Assert.All(bars.Now, v => Assert.Equal(0.2, v));
+    }
+
+    [Theory]
+    [InlineData(60, false, 60)]
+    [InlineData(75, false, 75)]
+    [InlineData(100, false, 100)]
+    [InlineData(120, false, 60)]
+    [InlineData(144, false, 72)]
+    [InlineData(240, false, 80)]
+    [InlineData(60, true, 30)]
+    [InlineData(144, true, 36)]
+    public void Endless_motion_draws_60_to_100_frames_on_any_screen_and_about_30_on_battery(int screen, bool battery, int expected)
+    {
+        int drawn = 0, last = 0;
+        for (var i = 1; i <= screen * 4; i++)
+            if (FrameLoop.Due((i - last) / (double)screen, battery)) { drawn++; last = i; }
+        Assert.InRange(drawn / 4.0, expected - 1, expected + 1);
     }
 
     [Fact]

@@ -15,14 +15,16 @@ namespace WinOrbit.Island;
 
 /// <summary>
 /// Live activities: volume HUD, microphone/camera privacy dot, audio-reactive bars tinted from album art,
-/// synced lyrics, clipboard history and the file shelf. Everything is event driven; the only timer that
-/// runs continuously is the 20 fps bar meter, and only while music plays in a visible capsule.
+/// synced lyrics, clipboard history and the file shelf. Everything is event driven; the only thing that
+/// runs continuously is the bar meter, and only while music plays in a visible capsule.
 /// </summary>
 public partial class IslandWindow
 {
     private const string GlyphMic = "", GlyphCam = "", GlyphShelf = "";
-    private DispatcherTimer? _hudTimer, _levelTimer, _lyricTimer;
-    private readonly double[] _levels = { 0.3, 0.3, 0.3 };
+    private DispatcherTimer? _hudTimer, _lyricTimer;
+    private readonly LevelBars _levels = new(0.2, [1.05, 0.85, 1.2], 0.65, 0.45, 0.041, 0.33);
+    private readonly Func<double> _musicLoudness = () => Math.Sqrt(Hub.Audio.Peak());
+    private FrameLoop? _levelLoop;
     private readonly Random _rng = new();
     private List<LyricLine>? _lyrics;
     private LyricsService.Recording? _lyricSong;
@@ -36,8 +38,7 @@ public partial class IslandWindow
     {
         _hudTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.6) };
         _hudTimer.Tick += (_, _) => { _hudTimer.Stop(); EndHud(); };
-        _levelTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(50) };
-        _levelTimer.Tick += (_, _) => TickLevels();
+        _levelLoop = new FrameLoop(TickLevels);
         _lyricTimer = new DispatcherTimer();
         _lyricTimer.Tick += (_, _) => { _lyricTimer.Stop(); UpdateLyric(); };
 
@@ -78,14 +79,20 @@ public partial class IslandWindow
         UpdatePrivacyDot();
         OnMediaForLive();
         IsVisibleChanged += (_, _) => UpdateGlanceLife();
+        Hub.Power.ScreenChanged += OnScreenForLive;
     }
 
     /// <summary>Windows' clock or time zone changed: show the new time now and re-align the minute timer.</summary>
     private void OnTimeChanged() { UpdateClock(); AlignClock(); }
 
+    /// <summary>With the screen off or the PC locked nobody sees the bars, so they rest.</summary>
+    private void OnScreenForLive() => Dispatcher.BeginInvoke(() => { UpdateEqualizerDrive(); UpdateCallDrive(); UpdateGlanceLife(); });
+
     private void CleanupLive()
     {
-        foreach (var t in new[] { _hudTimer, _levelTimer, _lyricTimer, _callTimer }) t?.Stop();
+        Hub.Power.ScreenChanged -= OnScreenForLive;
+        foreach (var t in new[] { _hudTimer, _lyricTimer, _callTimer, _eyesTimer }) t?.Stop();
+        foreach (var l in new[] { _levelLoop, _callLoop, _eyesLoop }) l?.Run(false);
         Hub.Audio.VolumeChanged -= OnVolumeEvent;
         Hub.Privacy.Changed -= UpdatePrivacyDot;
         Hub.Clipboard.Changed -= OnClipboardChanged;
@@ -281,8 +288,8 @@ public partial class IslandWindow
             case "mic": Peek(GlyphMic, "Teams is using your microphone", 3); break;
             case "call": DemoCall(); break;
             case "record": DemoRecord(); break;
-            case "music": MusicView.Preview(); break;
-            case "music-sample": MusicView.Open(sample: true); break;
+            case "music": MusicMode.Preview(); break;
+            case "music-sample": MusicMode.Open(sample: true); break;
             case "split": DemoSplit(); break;
             case "saver": ShowCard(GlyphLeaf, "Energy saver", "On", Saver, 2.6, toggle: true); break;
             case "dark": ShowCard(Glyph.Moon, "Dark mode", "Apps and Windows", Indigo, 2.6, toggle: true); break;
@@ -413,26 +420,18 @@ public partial class IslandWindow
     // ------------------------------------------------------------------ audio-reactive bars + album-art colour
     private void UpdateEqualizerDrive()
     {
-        var run = CMedia.Visibility == Visibility.Visible && Hub.Media.IsPlaying && IsVisible && !_expanded && !_card && CNormal.Visibility == Visibility.Visible;
+        var run = CMedia.Visibility == Visibility.Visible && Hub.Media.IsPlaying && IsVisible && !_expanded && !_card && CNormal.Visibility == Visibility.Visible && Hub.Power.IsScreenShowing;
         var reactive = S.AudioReactive && Motion.Intensity > 0.01;
         if (CEq.External != reactive) { CEq.Set(false); CEq.External = reactive; }
         CEq.Set(run);
-        if (run && reactive) { if (!_levelTimer!.IsEnabled) _levelTimer.Start(); }
-        else _levelTimer?.Stop();
+        _levelLoop?.Run(run && reactive);
     }
 
-    private void TickLevels()
+    // The loudness is square-rooted, as we hear it: quiet passages still move, loud ones don't pin the bars.
+    private void TickLevels(double dt)
     {
-        var peak = Hub.Audio.Peak();
-        // Perceptual curve: quiet passages still move, loud ones don't pin the bars.
-        var energy = Math.Sqrt(peak);
-        ReadOnlySpan<double> gain = [1.05, 0.85, 1.2];
-        for (var i = 0; i < 3; i++)
-        {
-            var target = 0.2 + energy * gain[i] * (0.65 + 0.45 * _rng.NextDouble());
-            _levels[i] = target > _levels[i] ? _levels[i] + (target - _levels[i]) * 0.7 : _levels[i] * 0.86 + target * 0.14;
-        }
-        CEq.Levels(_levels[0], _levels[1], _levels[2]);
+        _levels.Step(dt, _musicLoudness);
+        CEq.Levels(_levels.Now[0], _levels.Now[1], _levels.Now[2]);
     }
 
     private void TintFromArt()
@@ -607,7 +606,7 @@ public partial class IslandWindow
         string? line = null;
         if (_lyrics is { Count: > 0 } lines && m.HasTrack)
         {
-            var pos = m.Position;
+            var pos = m.Position - TimeSpan.FromSeconds(Hub.Settings.MusicMode.ShiftFor(MusicModeSettings.SongKey(m.Title, m.Artist)));
             var i = LyricsService.IndexAt(lines, pos);
             line = i >= 0 ? lines[i].Text : null;
             if (string.IsNullOrWhiteSpace(line)) line = null;

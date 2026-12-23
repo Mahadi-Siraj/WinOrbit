@@ -158,7 +158,7 @@ A liquid-glass capsule at the top of your screen that comes alive:
 * **Microphone pill** — during a call, the app's name, a live level and Windows' own mute button.
 * **Coding agents** (opt-in) — an Agents tab showing what Claude Code, Codex or your own tools are doing; the island keeps an orange rim while a session waits for your OK and turns green for a moment when one finishes. Uses the tools' own hooks, which you paste in yourself.
 * **Live activities from your scripts and apps** (opt-in) — a local pipe, open only to your own Windows account. One line of text shows "Build finished"; one line of JSON puts a progress ring, countdown or value on the island, with a card when it needs you and when it's done ([pipe format](docs/PIPE-PROTOCOL.md)).
-* **Full music view** — a big cover, lyrics you click to jump to, shuffle and repeat, and a choice of player when several apps play sound.
+* **Music Mode** — the words of the song, full screen: each one lands on its own star as it is sung (Constellation), one huge word at a time (Big Word), or the whole song scrolls (Lines, click to jump). A light in the cover's colours goes round the screen's edge. Adjust the timing per song, use your own `.lrc` files, and choose the player when several apps play sound.
 * **Notifications** (opt-in) — your Windows notifications arrive on the island, and a Notifications tab opens, dismisses or clears them. Read on this PC through Windows' own notification listener.
 * **AI chat** (opt-in) — ask a model on your own PC (Ollama, LM Studio; nothing goes online) or Claude or OpenAI with your own key, kept in Windows Credential Manager.
 * **AI usage** (opt-in) — how much of Claude Code's 5-hour window you've used and when it resets, read offline from Claude Code's own files.
@@ -225,11 +225,11 @@ All changeable in Settings.
 |---|---|
 | Island, live activities, media (incl. VLC detection), seek, lyrics, launcher, Control Centre, volume by app, widgets, themes, profiles, privacy gate, installer, screenshot and download cards, side bubble, calendar import, cards from scripts, coding agents with Claude Code, Live glass on one monitor | ✅ |
 | Multiple monitors, display scaling above 100 %, laptops (battery/brightness), Windows 10, Bluetooth headphone battery (no Bluetooth headset on the test PC; checked with the preview), Codex, the microphone pill in a real call, a second keyboard layout or sound device | 🧪 |
-| VLC can only be *controlled* (not just shown) after switching on its global media keys — see the [user guide](docs/USER-GUIDE.md) | ⚠️ |
+| VLC: play, pause, previous, next, seek bar and synced lyrics with nothing to set up. foobar2000, Winamp, PotPlayer, MPC and mpv show the song, without a seek bar — see the [user guide](docs/USER-GUIDE.md) | ✅ |
 | Night light uses an undocumented Windows setting (format-checked, falls back to Settings) | ⚠️ |
 | Switching the output device uses an undocumented Windows interface (`IPolicyConfig`, the one Sound settings uses; falls back to Settings) | ⚠️ |
 | Do not disturb, airplane mode and Energy Saver can't be switched by apps (Windows offers no API) — their tiles open the right panel | ⚠️ |
-| New in 2.1 (not released yet): copy text, screenshots and recording, music view, live activities from scripts, AI chat, AI usage, notifications, palettes, game bar — checked on screen on the test PC while being built; the full release check is still to run | 🧪 |
+| New in 2.1 (not released yet): copy text, screenshots and recording, Music Mode, live activities from scripts, AI chat, AI usage, notifications, palettes, game bar — checked on screen on the test PC while being built; the full release check is still to run | 🧪 |
 | Notifications outside the Microsoft Store version are checked every 2 seconds (10 during Do not disturb or a game), because Windows only sends change events to packaged apps | ⚠️ |
 | No FPS in the game bar: that needs code inside the game or admin rights, which WinOrbit refuses | ➖ |
 | See-through taskbar: impossible on Windows 11 without injecting into Explorer, which WinOrbit refuses to do | ➖ |

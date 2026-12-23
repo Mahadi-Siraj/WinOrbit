@@ -284,6 +284,7 @@ public partial class IslandWindow : Window
         Hub.Timers.Changed += OnTimerChanged;
         Hub.Timers.Completed += OnTimerCompleted;
         Hub.Foreground.FullscreenChanged += ApplyVisibility;
+        MusicMode.CoveredChanged += ApplyVisibility;
         Hub.Foreground.ForegroundChanged += ApplyVisibility;
         Hub.Theme.Applied += OnThemeApplied;
         _downloads.Changed += OnDownloadsChanged;
@@ -319,6 +320,7 @@ public partial class IslandWindow : Window
         Hub.Timers.Changed -= OnTimerChanged;
         Hub.Timers.Completed -= OnTimerCompleted;
         Hub.Foreground.FullscreenChanged -= ApplyVisibility;
+        MusicMode.CoveredChanged -= ApplyVisibility;
         Hub.Foreground.ForegroundChanged -= ApplyVisibility;
         Hub.Theme.Applied -= OnThemeApplied;
         _downloads.Changed -= OnDownloadsChanged;
@@ -514,7 +516,7 @@ public partial class IslandWindow : Window
         var fg = Hub.Foreground;
         var single = Monitors.All().Count == 1;
         var hide = ShouldHide(S, fg.ProcessName,
-            fullscreenHere: fg.IsFullscreen && (fg.FullscreenDevice == Device || single),
+            fullscreenHere: fg.IsFullscreen && (fg.FullscreenDevice == Device || single) || MusicMode.CoveredDevice == Device,
             inFrontHere: !fg.DesktopForeground && (fg.ForegroundDevice == Device || single));
         if (hide && IsVisible) { if (_expanded) Collapse(true); EndSatellite(true); Hide(); UpdateEqualizerDrive(); }
         else if (!hide && !IsVisible && !_closing)

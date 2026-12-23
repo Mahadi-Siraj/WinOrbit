@@ -64,6 +64,9 @@ public sealed class MediaService : IPlayer
 
     public MediaService(Dispatcher ui) => _ui = ui;
 
+    /// <summary>How fast the song moves: 0 while a browser waits for more of it, although it says it is playing.</summary>
+    public double Rate => _rate >= 0 && double.IsFinite(_rate) ? _rate : 1;
+
     public TimeSpan Position
     {
         get
@@ -75,8 +78,9 @@ public sealed class MediaService : IPlayer
     }
 
     private WindowPlayers? _players;
-    /// <summary>The current track comes from a player's window title (e.g. classic VLC), so there's no timeline or art.</summary>
+    /// <summary>The current track comes from a player's window title (e.g. classic VLC), so there may be no timeline, and the cover comes from the file.</summary>
     private bool _usingWindow;
+    private int _coverTries;
 
     public async void Start()
     {
@@ -204,17 +208,20 @@ public sealed class MediaService : IPlayer
                 _detailsVersion = NextDetailsVersion(_detailsVersion, true);
                 var wasWindow = _usingWindow;
                 _usingWindow = true;
+                _players!.Shown = true;
                 var sameTrack = Title == wp.Title && Artist == wp.Artist && wasWindow;
                 Title = wp.Title; Artist = wp.Artist; Album = wp.Album; Source = wp.App; IsPlaying = wp.Playing;
                 Shuffle = null; Repeat = null; CanShuffle = CanRepeat = false;
                 // These players don't share artwork; take the embedded cover from the file being played (what Explorer shows).
-                if (!sameTrack || Art is null)
+                // The file may be known a little late, so a missing cover is looked for a few times.
+                if (!sameTrack) _coverTries = 0;
+                if (!sameTrack || Art is null && _coverTries++ < 4)
                 {
                     var file = wp.File ?? (wp.App == "VLC" ? WindowPlayers.VlcFile(wp.Title) : null);
                     Art = file is not null ? Launcher.AppIcons.Thumbnail(file) : null;
                 }
-                Duration = wp.Duration; _position = wp.Position; _rate = 1;
-                _positionAt = wp.Playing && wp.Duration > TimeSpan.Zero ? DateTimeOffset.UtcNow : default;
+                Duration = wp.Duration; _position = wp.Position; _rate = wp.Rate;
+                _positionAt = wp.Playing && wp.Duration > TimeSpan.Zero ? wp.At : default;
                 HasSession = true;
                 var wkey = Title + "|" + Artist;
                 var wNew = wkey != _trackKey;
@@ -223,6 +230,7 @@ public sealed class MediaService : IPlayer
                 if (wNew || !wasWindow) TrackChanged?.Invoke();
                 return;
             }
+            if (_players is not null) _players.Shown = false;
             if (_usingWindow) { _usingWindow = false; properties = true; }   // back to the media session: fetch its details
 
             if (session is null)
@@ -348,7 +356,7 @@ public sealed class MediaService : IPlayer
         if (Duration > TimeSpan.Zero && position > Duration) position = Duration - TimeSpan.FromSeconds(1);
         if (_usingWindow)
         {
-            if (_players?.Seek(position) != true) return false;
+            if (_players is null || !await _players.SeekAsync(position)) return false;
             _position = position; _positionAt = IsPlaying ? DateTimeOffset.UtcNow : default;
             Changed?.Invoke();
             return true;
@@ -467,6 +475,8 @@ public interface IPlayer
     System.Windows.Media.ImageSource? Art { get; }
     TimeSpan Duration { get; }
     TimeSpan Position { get; }
+    /// <summary>How fast it plays: 1 is normal, 2 is double speed.</summary>
+    double Rate => 1;
     bool CanSeek { get; }
     bool CanShuffle { get; }
     bool CanRepeat { get; }

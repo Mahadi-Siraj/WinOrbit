@@ -316,11 +316,17 @@ public sealed class SettingsPage : PageBase
         else Dialogs.Message("Check for updates", message);
     }
 
-    private Grid HotkeyRow(string label, string value, Action<string> set, bool divider = true)
+    internal static void WarnIfTaken(string gesture)
+    {
+        if (gesture.Length > 0 && App.Current.HotkeyFailures.Contains(gesture)) Dialogs.Message("Shortcut in use", $"{gesture} is already used by another app or another WinOrbit shortcut. Try another combination.");
+    }
+
+    internal static Grid HotkeyRow(string label, string value, Action<string> set, bool divider = true, string? about = null)
     {
         var box = new TextBox { Text = value, Width = 180, IsReadOnly = true, ToolTip = "Click, then press the new combination. Backspace clears it.", Cursor = Cursors.Hand };
         box.PreviewKeyDown += (_, e) =>
         {
+            if (e.Key == Key.Tab && (Keyboard.Modifiers & ~ModifierKeys.Shift) == 0) return;   // on to the next control
             e.Handled = true;
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
             if (key is Key.Back or Key.Delete) { box.Text = ""; set(""); Hub.Store.Save(); App.Current.RegisterHotkeys(); return; }
@@ -336,9 +342,9 @@ public sealed class SettingsPage : PageBase
             var gesture = string.Join("+", mods.Append(name));
             box.Text = gesture; set(gesture); Hub.Store.Save();
             App.Current.RegisterHotkeys();
-            if (App.Current.HotkeyFailures.Contains(gesture)) Dialogs.Message("Shortcut in use", $"{gesture} is already used by another app. Try another combination.");
+            WarnIfTaken(gesture);
         };
-        return Kit.Row(label, null, box, divider);
+        return Kit.Row(label, about, box, divider);
     }
 
     /// <summary>
@@ -365,7 +371,7 @@ public sealed class SettingsPage : PageBase
     {
         var dlg = new OpenFileDialog { Filter = "WinOrbit backup|*.zip" };
         if (dlg.ShowDialog() != true) return;
-        if (!Dialogs.Confirm("Restore this backup?", "Matching settings, data, themes, profiles and desktop sets on this PC are replaced. A copy of them is saved in the backups folder first.", "Restore",
+        if (!Dialogs.Confirm("Restore this backup?", "Matching settings, data, themes, profiles, desktop sets and lyrics files on this PC are replaced. A copy of them is saved in the backups folder first.", "Restore",
                 detail: "Comes back: your setup and content, including automation rules, weather place, AI service and model, and capture choices.\n\n"
                     + "Stays as it is on this PC: whether automation and AI chat are on, and what WinOrbit may use (internet, weather, lyrics, update checks, clipboard, notifications, recording sound and similar). If automation is on here, the restored rules apply.\n\n"
                     + "If the backup uses a different AI service or address, AI chat turns off until you check it and turn it on again.")) return;
@@ -376,6 +382,7 @@ public sealed class SettingsPage : PageBase
             Hub.AiChat.Clear();
             Hub.Store.Load();
             Hub.Net.Revoke();
+            Hub.Lyrics.Own?.Forget();
             Hub.Lyrics.RefreshAccess(reset: true);
             Hub.Weather.Invalidate();
             Updates.Apply();

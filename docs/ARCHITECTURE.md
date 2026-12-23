@@ -35,7 +35,7 @@ src/WinOrbit
 ├─ Wallpaper/             WallpaperEngine, Palette extraction & colour maths, LiveWallpaper (Wallpaper Engine / Lively)
 ├─ Island/                Dynamic Island window (split into partials: live activities, cards, tabs, calendar, weather,
 │                         shelf, side bubble, agents, AI chat, AI usage, notifications, recording pill),
-│                         controller (one island per monitor), Control Centre deck, full music view
+│                         controller (one island per monitor), Control Centre deck, Music Mode
 ├─ Capture/               Copy text from screen (frozen screens + Windows OCR), screenshots and screen recording
 │                         (Windows.Graphics.Capture → Windows' own H.264/AAC encoder, speaker loopback only)
 ├─ Game/                  Game bar: a click-through stats pill, left out of captures, no FPS
@@ -57,7 +57,7 @@ src/WinOrbit
 |---|---|---|
 | Copy text from screen | `Capture/TextGrab`, `ScreenText` | Runs only on the shortcut. One full-screen OCR pass, then a sharper one over the chosen lines; Windows' own offline OCR. |
 | Screenshots and recording | `Capture/ScreenCapture`, `Recorder`, `Services/GpuCapture` | Photos are cut from one frozen picture; video capture runs only while recording. Video goes to Windows' hardware encoder through `MediaTranscoder`; sound is speaker loopback, never the microphone. |
-| Full music view | `Island/MusicView.cs` | Its own window. The background drift stops when hidden and under Reduced Motion; lyrics move on a one-shot timer, not polling. |
+| Music Mode | `Island/MusicMode/` | Its own window. The background drift stops when hidden and under Reduced Motion; the words draw only while something moves and sleep until the next change, with no polling. |
 | Live activities from apps | `Services/AppActivities.cs`, `Services/IslandPipe.cs` | Same opt-in, current-user-only pipe as cards; closed sets of looks, icons and colours; in memory only. Format: [PIPE-PROTOCOL.md](PIPE-PROTOCOL.md). |
 | AI chat | `Services/AiChat.cs`, `Island/IslandWindow.Chat.cs` | Off by default and costs nothing while off. Every request goes through `NetworkGate.SendAiAsync`; keys live in Windows Credential Manager. |
 | AI usage | `Services/AiUsage.cs` | Reads Claude Code's own session files incrementally; the file watcher runs only while the Usage tab is on screen. |
@@ -73,7 +73,7 @@ The reasons behind these choices are logged in [DECISIONS.md](DECISIONS.md).
 * **Event-driven state.** Wallpaper and theme changes come from `WM_SETTINGCHANGE` and a file watcher; foreground changes from `SetWinEventHook` (out-of-context: nothing is injected); media from the Windows media-session events.
 * **Timers wake only on change.** Clocks schedule the next tick at the next minute boundary; the focus timer ticks only while running; the scheduled theme timer fires once at the next switch time.
 * **Fullscreen pause.** When a fullscreen app is in front: the island hides, widget content stops, sampling stops, live-wallpaper snapshots are skipped.
-* **Animations** are short `DoubleAnimation`s on transforms/opacity; the equaliser runs at 20 fps only while music plays and the capsule is visible.
+* **Animations** are short `DoubleAnimation`s on transforms/opacity; the equaliser, call meter and music line follow the screen's own refresh (`Design/FrameLoop.cs`) while the level meter behind them is read 20 times a second, and only while there is sound and they are visible.
 
 ## Safety boundaries
 

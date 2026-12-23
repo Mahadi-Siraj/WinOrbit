@@ -130,6 +130,8 @@ public sealed class WidgetWindow : Window
     public WidgetKind Kind { get; }
     public IntPtr Handle { get; private set; }
     public bool Raised { get; set; }
+    /// <summary>Hidden while something fills the screen it is on.</summary>
+    internal bool Aside { get; set; }
 
     /// <summary>What the pointer grabs: holds the glass card, or (Bare style) the content straight on the wallpaper.</summary>
     private readonly Grid _frame = new() { RenderTransformOrigin = new Point(0.5, 0.5) };
@@ -614,7 +616,12 @@ public sealed class WidgetManager
     {
         Hub.Foreground.ForegroundChanged += UpdateZOrder;
         Hub.Foreground.FullscreenChanged += OnFullscreen;
-        Hub.Shell.DisplayChanged += () => ui.BeginInvoke(DispatcherPriority.Background, () => { foreach (var w in _windows.Values) w.Place(); });
+        Island.MusicMode.CoveredChanged += OnFullscreen;
+        Hub.Shell.DisplayChanged += () => ui.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            foreach (var w in _windows.Values) w.Place();
+            OnFullscreen();   // another number of screens, or a widget now on another one
+        });
     }
 
     public IEnumerable<WidgetWindow> Windows => _windows.Values;
@@ -665,6 +672,7 @@ public sealed class WidgetManager
             win.Show();
             if (_paused) win.SetRunning(false);
         }
+        StepAside();
         Changed?.Invoke();
     }
 
@@ -828,14 +836,29 @@ public sealed class WidgetManager
 
     private void OnFullscreen()
     {
-        var pause = Hub.Foreground.IsFullscreen && Hub.Settings.General.PauseInFullscreen;
-        if (pause == _paused) return;
-        _paused = pause;
-        Hub.Monitor.Paused = pause;
+        // Music Mode over the only screen hides every widget; with a second screen they may still be in view.
+        var covered = Island.MusicMode.CoveredDevice is not null && Monitors.All().Count == 1;
+        var pause = (Hub.Foreground.IsFullscreen || covered) && Hub.Settings.General.PauseInFullscreen;
+        if (pause != _paused)
+        {
+            _paused = pause;
+            Hub.Monitor.Paused = pause;
+            foreach (var w in _windows.Values) w.SetRunning(!pause);
+        }
+        StepAside();
+    }
+
+    /// <summary>Widgets kept on top would lie over a full-screen app; over Music Mode only those on its screen.</summary>
+    private void StepAside()
+    {
+        var filled = Hub.Settings.General.PauseInFullscreen ? Island.MusicMode.CoveredDevice : null;
         foreach (var w in _windows.Values)
         {
-            w.SetRunning(!pause);
-            if (w.Instance.Pinned) { if (pause) w.Hide(); else { w.Show(); w.Place(); } }
+            var aside = w.Instance.Pinned && (_paused || filled is not null && Monitors.FromWindow(w.Handle).Device == filled);
+            w.SetRunning(!_paused && !aside);   // hidden, it has nothing to do
+            if (aside == w.Aside) continue;
+            w.Aside = aside;
+            if (aside) w.Hide(); else { w.Show(); w.Place(); }
         }
     }
 }

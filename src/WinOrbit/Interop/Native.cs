@@ -323,6 +323,9 @@ public static partial class Native
     [LibraryImport(User32)] public static partial uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
     [LibraryImport(User32)] public static partial IntPtr GetShellWindow();
     [LibraryImport(User32)] public static partial IntPtr GetWindow(IntPtr hWnd, uint cmd);
+    [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool IsIconic(IntPtr hWnd);
+    [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool ScreenToClient(IntPtr hWnd, ref POINT point);
+    [LibraryImport(User32, EntryPoint = "PostMessageW", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
     [LibraryImport(User32)] public static partial IntPtr GetAncestor(IntPtr hWnd, uint flags);
     [LibraryImport(User32, EntryPoint = "FindWindowW", StringMarshalling = StringMarshalling.Utf16)]
     public static partial IntPtr FindWindow(string? cls, string? title);
@@ -524,6 +527,7 @@ public static partial class Native
     [LibraryImport(Gdi32)] public static partial IntPtr SelectObject(IntPtr hdc, IntPtr obj);
     [LibraryImport(Gdi32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool DeleteObject(IntPtr obj);
     [LibraryImport(Gdi32, EntryPoint = "GetObjectW")] public static partial int GetObject(IntPtr h, int size, ref BITMAP bmp);
+    [LibraryImport(Gdi32)] public static partial int GetDIBits(IntPtr hdc, IntPtr bitmap, uint firstRow, uint rows, [Out] byte[] bits, ref BITMAPINFOHEADER layout, uint usage);
     [LibraryImport(Gdi32)] public static partial IntPtr CreateDIBSection(IntPtr hdc, ref BITMAPINFOHEADER bmi, uint usage, out IntPtr bits, IntPtr section, uint offset);
     [LibraryImport(Gdi32)] [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool BitBlt(IntPtr dst, int x, int y, int w, int h, IntPtr src, int sx, int sy, uint rop);
@@ -611,6 +615,21 @@ public static partial class Native
 
     [LibraryImport(Kernel32, SetLastError = true)] private static partial IntPtr OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint pid);
     [LibraryImport(Kernel32)] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool CloseHandle(IntPtr handle);
+
+    [LibraryImport(Kernel32)] private static partial IntPtr CreateWaitableTimerExW(IntPtr attributes, IntPtr name, uint flags, uint access);
+    [LibraryImport(Kernel32)] [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetWaitableTimer(IntPtr timer, in long due, int period, IntPtr completion, IntPtr argument, [MarshalAs(UnmanagedType.Bool)] bool resume);
+
+    /// <summary>A timer that rings once after so many milliseconds, exact to about one (Windows 10 1803 and later), or zero. Close it after use.</summary>
+    public static IntPtr HighResolutionTimer(int ms)
+    {
+        const uint highResolution = 2, synchronizeAndModify = 0x00100002;
+        var timer = CreateWaitableTimerExW(IntPtr.Zero, IntPtr.Zero, highResolution, synchronizeAndModify);
+        if (timer == IntPtr.Zero) return timer;
+        if (SetWaitableTimer(timer, -ms * 10_000L, 0, IntPtr.Zero, IntPtr.Zero, false)) return timer;
+        CloseHandle(timer);
+        return IntPtr.Zero;
+    }
     [LibraryImport(Kernel32, EntryPoint = "QueryFullProcessImageNameW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)] [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool QueryFullProcessImageName(IntPtr process, uint flags, Span<char> name, ref uint size);
 

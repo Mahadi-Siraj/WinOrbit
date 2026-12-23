@@ -22,8 +22,8 @@ namespace WinOrbit.Services;
 /// picture — 240 × 135 for a 1080p screen — comes back to the CPU, where it gets the theme's blur and saturation. Each
 /// glass window keeps its own copy of it, and a new picture is written only into the part that window's glass reads,
 /// and only if that part changed: every write makes WPF redraw the whole window, which costs far more than the
-/// capture. At most 10 updates a second; nothing at all while the screen is still. Nearly clear
-/// looks (little blur, such as Liquid Clear) take a quarter-size picture instead (480 × 270) up to 20 times a second,
+/// capture. At most 20 updates a second (10 on battery); nothing at all while the screen is still. Nearly clear
+/// looks (little blur, such as Liquid Clear) take a quarter-size picture instead (480 × 270) up to 30 times a second (20 on battery),
 /// so what moves behind the glass stays sharp and smooth. Nothing is saved or sent anywhere.
 ///
 /// WinOrbit's own glass windows are kept out of captures (<c>WDA_EXCLUDEFROMCAPTURE</c>), or the glass would see
@@ -37,15 +37,18 @@ public sealed class LiveGlass
     internal const int Level = 3;
     /// <summary>The level for nearly clear looks: 2 = a quarter of the screen's width and height.</summary>
     internal const int SharpLevel = 2;
-    /// <summary>Shortest time between two updates of one screen's picture (10 a second).</summary>
-    internal const int MinGapMs = 100;
-    /// <summary>The same for nearly clear looks (20 a second), where movement behind the glass is plain to see.</summary>
-    internal const int SharpGapMs = 50;
+    /// <summary>Shortest time between two updates of one screen's picture (20 a second; 10 on battery).</summary>
+    internal const int MinGapMs = 50, BatteryGapMs = 100;
+    /// <summary>The same for nearly clear looks (30 a second; 20 on battery), where movement behind the glass is plain to see.</summary>
+    internal const int SharpGapMs = 33, SharpBatteryGapMs = 50;
 
     /// <summary>Which mipmap level to bring back for the theme's blur: sharper for nearly clear looks.</summary>
     internal static int LevelFor(double themeBlur) => themeBlur < WallpaperEngine.SharpBelowBlur ? SharpLevel : Level;
     /// <summary>Shortest time between two updates for the theme's blur.</summary>
-    internal static int GapFor(double themeBlur) => themeBlur < WallpaperEngine.SharpBelowBlur ? SharpGapMs : MinGapMs;
+    internal static int GapFor(double themeBlur, bool battery = false) => themeBlur < WallpaperEngine.SharpBelowBlur
+        ? battery ? SharpBatteryGapMs : SharpGapMs
+        : battery ? BatteryGapMs : MinGapMs;
+    private static int Gap => GapFor(Hub.Wallpaper.Blur, Hub.Power.OnAc == false);
 
     private readonly Dispatcher _ui;
     private readonly Dictionary<string, Feed> _feeds = new(StringComparer.OrdinalIgnoreCase);
@@ -64,6 +67,7 @@ public sealed class LiveGlass
     {
         _ui = ui;
         Hub.Foreground.FullscreenChanged += QueueReconcile;
+        Island.MusicMode.CoveredChanged += QueueReconcile;
         Hub.Power.ScreenChanged += QueueReconcile;
         Hub.Shell.DisplayChanged += () => _ui.BeginInvoke(() => { StopFeeds(); QueueReconcile(); });
     }
@@ -318,7 +322,7 @@ public sealed class LiveGlass
         var monitors = Monitors.All();
         var showing = _kept.Where(k => k.Value.IsVisible && k.Value.WindowState != WindowState.Minimized)
             .Select(k => Native.MonitorFromWindow(k.Key, 2)).ToList();
-        var want = Wanted(monitors, showing, Hub.Power.IsScreenShowing, Hub.Foreground.IsFullscreen ? Hub.Foreground.FullscreenDevice : null);
+        var want = Wanted(monitors, showing, Hub.Power.IsScreenShowing, Hub.Foreground.IsFullscreen ? Hub.Foreground.FullscreenDevice : null, Island.MusicMode.CoveredDevice);
         foreach (var device in _feeds.Keys.Where(d => !want.Contains(d)).ToList()) { _feeds[device].Dispose(); _feeds.Remove(device); }
         if (want.Count == 0)
         {
@@ -343,13 +347,16 @@ public sealed class LiveGlass
         }
     }
 
-    /// <summary>Which screens to capture: those showing a WinOrbit glass window, unless the screen is off or a fullscreen app covers it.</summary>
-    internal static HashSet<string> Wanted(IReadOnlyList<MonitorInfo> monitors, IEnumerable<IntPtr> showingOn, bool screenOn, string? fullscreenDevice)
+    /// <summary>A busy graphics card (a game loading, a video export) may take this long before live glass takes it for a failure.</summary>
+    private const int GiveUpMs = 1600;
+
+    /// <summary>Which screens to capture: those showing a WinOrbit glass window, unless the screen is off or something (a fullscreen app, Music Mode) covers it.</summary>
+    internal static HashSet<string> Wanted(IReadOnlyList<MonitorInfo> monitors, IEnumerable<IntPtr> showingOn, bool screenOn, params string?[] covered)
     {
         var want = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (!screenOn) return want;
         foreach (var handle in showingOn)
-            if (monitors.FirstOrDefault(m => m.Handle == handle) is { } mon && !string.Equals(mon.Device, fullscreenDevice, StringComparison.OrdinalIgnoreCase))
+            if (monitors.FirstOrDefault(m => m.Handle == handle) is { } mon && !covered.Contains(mon.Device, StringComparer.OrdinalIgnoreCase))
                 want.Add(mon.Device);
         return want;
     }
@@ -637,16 +644,16 @@ public sealed class LiveGlass
             {
                 if (_closed || _scheduled) return;
                 _scheduled = true;
-                wait = Due(_lastTaken, Environment.TickCount64, _calm, GapFor(Hub.Wallpaper.Blur));
+                wait = Due(_lastTaken, PreciseDelay.Now, _calm, Gap);
             }
-            if (wait > 0) _ = Task.Delay((int)wait).ContinueWith(_ => Take());
+            if (wait > 0) _ = PreciseDelay.Wait((int)wait).ContinueWith(_ => Take(), TaskScheduler.Default);
             else _ = Task.Run(Take);
         }
 
         private void Retry()
         {
             lock (_gpu.Gate) { if (_closed || _scheduled) return; _scheduled = true; }
-            _ = Task.Delay(GapFor(Hub.Wallpaper.Blur)).ContinueWith(_ => Take());
+            _ = PreciseDelay.Wait(Gap).ContinueWith(_ => Take(), TaskScheduler.Default);
         }
 
         // Take the waiting frame: shrink it on the card, read the small picture back, blur it, hand it to the UI thread.
@@ -665,7 +672,7 @@ public sealed class LiveGlass
                     if (slot < 0) { Retry(); return; }   // still busy with the last picture; the frame waits in the pool
                     using var frame = _pool.TryGetNextFrame();
                     if (frame is null) { slot = -1; return; }
-                    _lastTaken = Environment.TickCount64;
+                    _lastTaken = PreciseDelay.Now;
                     var size = frame.ContentSize;
                     if (size.Width != _w || size.Height != _h)
                     {
@@ -698,7 +705,8 @@ public sealed class LiveGlass
                 var scratch = _scratch[slot];
                 double saturation = 0;
                 int radius = 0;
-                for (var tries = 0; ; tries++)
+                var asked = PreciseDelay.Now;
+                while (true)
                 {
                     int hr;
                     lock (_gpu.Gate)
@@ -720,8 +728,8 @@ public sealed class LiveGlass
                         }
                     }
                     if (hr == 0) break;
-                    if (hr != Native.DXGI_ERROR_WAS_STILL_DRAWING || tries > 100) Marshal.ThrowExceptionForHR(hr);
-                    await Task.Delay(2).ConfigureAwait(false);
+                    if (hr != Native.DXGI_ERROR_WAS_STILL_DRAWING || PreciseDelay.Now - asked > GiveUpMs) Marshal.ThrowExceptionForHR(hr);
+                    await PreciseDelay.Wait(2).ConfigureAwait(false);
                 }
                 WallpaperEngine.Adjust(px, saturation);
                 WallpaperEngine.BoxBlur(px, w, h, radius, scratch);

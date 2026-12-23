@@ -118,7 +118,7 @@ public sealed class Ring : FrameworkElement
     }
 }
 
-/// <summary>Three animated bars shown while music plays. Runs at 20 fps and stops completely when paused.</summary>
+/// <summary>Three animated bars shown while music plays. Stops completely when paused.</summary>
 public sealed class Equalizer : StackPanel
 {
     private readonly ScaleTransform[] _scales = new ScaleTransform[3];
@@ -192,7 +192,7 @@ public sealed class Equalizer : StackPanel
             if (playing && Motion.Intensity > 0.01)
             {
                 var a = new DoubleAnimation(0.3, 1, TimeSpan.FromMilliseconds(durations[i] * Motion.TimeScale)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = Motion.EaseInOut };
-                Timeline.SetDesiredFrameRate(a, 20);
+                Timeline.SetDesiredFrameRate(a, Hub.Ready && Hub.Power.OnAc == false ? 30 : 60);
                 _scales[i].BeginAnimation(ScaleTransform.ScaleYProperty, a);
             }
             else

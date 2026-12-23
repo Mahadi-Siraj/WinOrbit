@@ -390,6 +390,8 @@ public sealed class GeneralSettings
     public string HotkeyCapture { get; set; } = "Ctrl+Alt+S";
     /// <summary>Shows or hides the game bar (CPU, GPU and RAM in a corner), in a game or on the desktop.</summary>
     public string HotkeyGameBar { get; set; } = "Ctrl+Alt+P";
+    /// <summary>Open or close Music Mode. None by default.</summary>
+    public string HotkeyMusic { get; set; } = "";
     /// <summary>Web search in the launcher opens this engine in the user's own browser: duckduckgo, google or bing.</summary>
     public string SearchEngine { get; set; } = "duckduckgo";
     /// <summary>The welcome card (choose a starting style) was completed or dismissed.</summary>
@@ -458,6 +460,54 @@ public sealed class AiChatSettings
     public string Model { get; set; } = "";
 }
 
+/// <summary>Music Mode: the full-screen words view (Island/MusicMode).</summary>
+public sealed class MusicModeSettings
+{
+    /// <summary>Off hides its button on the island, its launcher entry and its shortcut.</summary>
+    public bool Enabled { get; set; } = true;
+    /// <summary>"constellation" (a star map of each line), "word" (one big word at a time) or "lines" (scrolling lyrics).</summary>
+    public string Style { get; set; } = "constellation";
+    /// <summary>"aura" (the cover's colours, drifting), "cover" (blurred) or "black".</summary>
+    public string Background { get; set; } = "aura";
+    /// <summary>A light in the cover's colours that goes round the edge.</summary>
+    public bool EdgeLight { get; set; } = true;
+    /// <summary>Nothing drifts or glows. Without it, that happens by itself on battery and with weak graphics.</summary>
+    public bool Lite { get; set; }
+    /// <summary>Seconds the words of every song are shown later (negative: sooner), for headphones that play late.</summary>
+    public double Offset { get; set; }
+    /// <summary>Open in a window instead of filling the screen.</summary>
+    public bool Windowed { get; set; }
+    /// <summary>Lyrics moved earlier or later by hand, oldest first. Songs are kept as a code, not by name.</summary>
+    public List<SongNudge> Nudges { get; set; } = new();
+
+    internal const double MostNudge = 5, MostOffset = 2;
+    private const int MostSongs = 500;
+
+    /// <summary>A song as a short code (part of a SHA-256), so settings.json doesn't list what someone listens to.</summary>
+    internal static string SongKey(string title, string artist) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+        System.Text.Encoding.UTF8.GetBytes($"{title.Trim().ToLowerInvariant()}\n{artist.Trim().ToLowerInvariant()}")))[..20];
+
+    /// <summary>Seconds this song's lyrics are shown later (negative: sooner).</summary>
+    internal double NudgeFor(string song) => Nudges.Find(n => n.Song == song)?.Seconds is { } s && double.IsFinite(s) ? Math.Clamp(s, -MostNudge, MostNudge) : 0;
+
+    /// <summary>What the song's own timing and the one for every song come to.</summary>
+    internal double ShiftFor(string song) => NudgeFor(song) + (double.IsFinite(Offset) ? Math.Clamp(Offset, -MostOffset, MostOffset) : 0);
+
+    internal void SetNudge(string song, double seconds)
+    {
+        Nudges.RemoveAll(n => n.Song == song);
+        seconds = Math.Round(Math.Clamp(seconds, -MostNudge, MostNudge), 2);
+        if (seconds != 0) Nudges.Add(new SongNudge { Song = song, Seconds = seconds });
+        if (Nudges.Count > MostSongs) Nudges.RemoveRange(0, Nudges.Count - MostSongs);
+    }
+}
+
+public sealed class SongNudge
+{
+    public string Song { get; set; } = "";
+    public double Seconds { get; set; }
+}
+
 public sealed class RainmeterPrefs
 {
     public string CustomExePath { get; set; } = "";
@@ -489,6 +539,7 @@ public sealed class AppSettings
     public PrivacySettings Privacy { get; set; } = new();
     public AiChatSettings Ai { get; set; } = new();
     public GameBarSettings GameBar { get; set; } = new();
+    public MusicModeSettings MusicMode { get; set; } = new();
     public AutomationSettings Automation { get; set; } = new();
     public RainmeterPrefs Rainmeter { get; set; } = new();
     /// <summary>Snapshot taken before the last profile was applied, for "Restore previous".</summary>

@@ -46,6 +46,8 @@ public static class Paths
     public static string Themes => Path.Combine(Root, "themes");
     public static string Profiles => Path.Combine(Root, "profiles");
     public static string Sets => Path.Combine(Root, "sets");
+    /// <summary>Lyrics files added in Music Mode; made when the first one is.</summary>
+    public static string Lyrics => Path.Combine(Root, "lyrics");
     public static string Backups => Path.Combine(Root, "backups");
     public static string Logs => Path.Combine(Root, "logs");
 

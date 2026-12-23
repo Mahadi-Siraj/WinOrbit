@@ -253,6 +253,35 @@ public sealed class IslandPage : PageBase
 
     private static void Save() { Hub.Store.Save(); Hub.Island.Apply(); }
 
+    private static Border MusicModeSection()
+    {
+        var o = Hub.Settings.MusicMode;
+        void Keep() { Hub.Store.Save(); WinOrbit.Island.MusicMode.SettingsChanged(); }
+        var looks = WinOrbit.Island.MusicPicker.Looks;
+        var grounds = new[] { "aura", "cover", "black" };
+        return Kit.Group(
+            Kit.ToggleRow("Music Mode", "The song fills the screen: its words as they are sung, over the cover's own colours. Open it from the island's media tab or the launcher.",
+                o.Enabled, v =>
+                {
+                    o.Enabled = v;
+                    Keep();
+                    if (!v) WinOrbit.Island.MusicMode.Shut();
+                    Hub.Island.Apply();
+                    App.Current.RegisterHotkeys();
+                    if (v) SettingsPage.WarnIfTaken(Hub.Settings.General.HotkeyMusic);
+                }, false, Glyph.Music),
+            Kit.Row("Look", "See all three playing your song before you choose.", Kit.Buttons(
+                Kit.Combo(looks.Select(l => l.Name), Math.Max(0, Array.FindIndex(looks, l => l.Id == o.Style)), i => { o.Style = looks[i].Id; Keep(); }, 150),
+                Kit.Btn("Compare", () => WinOrbit.Island.MusicMode.Preview(looks: true)))),
+            Kit.Row("Background", "Aura drifts in the cover's colours. Cover is the picture itself, blurred.",
+                Kit.Segmented(new[] { "Aura", "Cover", "Black" }, Math.Max(0, Array.IndexOf(grounds, o.Background)), i => { o.Background = grounds[i]; Keep(); }, "Music Mode background")),
+            Kit.ToggleRow("Edge light", "A light in the cover's colours goes round the edge, a little brighter when the music is louder.", o.EdgeLight, v => { o.EdgeLight = v; Keep(); }),
+            Kit.Adv(Kit.ToggleRow("Lite mode", "No drifting, no glow, no opening animation. WinOrbit does this by itself on battery and on PCs with weak graphics.", o.Lite, v => { o.Lite = v; Keep(); })),
+            Kit.Adv(SettingsPage.HotkeyRow("Shortcut to open or close it", Hub.Settings.General.HotkeyMusic, v => Hub.Settings.General.HotkeyMusic = v, about: "None until you choose one: click the box, then press the keys together.")),
+            Kit.Adv(Kit.SliderRow("Words for every song", "Some Bluetooth headphones play a moment late. Move the words later to match. One song that is off can be set in Music Mode's own options.",
+                -MusicModeSettings.MostOffset, MusicModeSettings.MostOffset, o.ShiftFor(""), v => { o.Offset = Math.Round(v, 1); Keep(); }, WinOrbit.Island.MusicMode.NudgeText, step: 0.1)));
+    }
+
     /// <summary>
     /// AI chat: off by default; a model on this PC (no key, nothing leaves the PC) or a service with your own key, kept in
     /// Windows Credential Manager. The status line always says what's still missing.
@@ -488,6 +517,7 @@ public sealed class IslandPage : PageBase
             Kit.Adv(Kit.ToggleRow("CPU and memory", "Beside the clock. Samples system load only while visible.", S.ShowSystem, v => { S.ShowSystem = v; Save(); }, true, Glyph.Chip)),
             Kit.ToggleRow("Download activity","Watches your Downloads folder for files that browsers are still downloading, and shows a card when one finishes — click it to open the file, or drag it into any app. Only file names are read, locally.", S.WatchDownloads, v => { S.WatchDownloads = v; Save(); }, true, Glyph.Download)));
 
+        Children.Add(MusicModeSection());
         Children.Add(FeedbackSection.Light());
         Children.Add(FeedbackSection.Greetings());
 
@@ -527,7 +557,7 @@ public sealed class IslandPage : PageBase
                 Kit.Btn("Wi-Fi off", () => Hub.Island.Demo("wifi-radio")), Kit.Btn("Bluetooth on", () => Hub.Island.Demo("bt-radio")),
                 Kit.Btn("Dark mode", () => Hub.Island.Demo("dark")), Kit.Btn("Night light", () => Hub.Island.Demo("night")),
                 Kit.Btn("Airplane mode", () => Hub.Island.Demo("airplane")), Kit.Btn("Energy saver", () => Hub.Island.Demo("saver")),
-                Kit.Btn("New song", () => Hub.Island.Demo("song")), Kit.Btn("Music view", () => Hub.Island.Demo("music")), Kit.Btn("Event reminder", () => Hub.Island.Demo("event")),
+                Kit.Btn("New song", () => Hub.Island.Demo("song")), Kit.Btn("Music Mode", () => Hub.Island.Demo("music")), Kit.Btn("Event reminder", () => Hub.Island.Demo("event")),
                 Kit.Btn("Screenshot", () => Hub.Island.Demo("screenshot")), Kit.Btn("Recording", () => Hub.Island.Demo("record")), Kit.Btn("Download", () => Hub.Island.Demo("download")), Kit.Btn("App activity", () => Hub.Island.Demo("activity")),
                 Kit.Btn("Rain soon", () => Hub.Island.Demo("rain")), Kit.Btn("Two activities", () => Hub.Island.Demo("two")), Kit.Btn("Keyboard language", () => Hub.Island.Demo("language"))))));
 

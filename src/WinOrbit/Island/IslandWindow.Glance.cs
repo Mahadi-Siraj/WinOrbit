@@ -188,6 +188,7 @@ public partial class IslandWindow
     private ScaleTransform? _lidL, _lidR;
     private TranslateTransform? _look;
     private DispatcherTimer? _eyesTimer;
+    private FrameLoop? _eyesLoop;
     private Interop.Native.POINT _lastCursor;
     private DateTime _cursorMovedAt = DateTime.UtcNow, _nextBlink = DateTime.UtcNow.AddSeconds(3);
     private DateTime? _blinkStart;
@@ -238,20 +239,22 @@ public partial class IslandWindow
 
     private void SetEyesLive(bool on)
     {
-        if (!on) { _eyesTimer?.Stop(); return; }
+        if (!on) { _eyesTimer?.Stop(); _eyesLoop?.Run(false); return; }
         if (_eyesTimer is null)
         {
-            _eyesTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
-            _eyesTimer.Tick += (_, _) => TickEyes();
+            // While they move, every frame; at rest, a look at where the pointer is ten times a second.
+            _eyesLoop = new FrameLoop(TickEyes);
+            _eyesTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(100) };
+            _eyesTimer.Tick += (_, _) => TickEyes(0.016);
         }
         _cursorMovedAt = DateTime.UtcNow;
-        if (!_eyesTimer.IsEnabled) _eyesTimer.Start();
+        if (!_eyesTimer.IsEnabled && !_eyesLoop!.Running) _eyesTimer.Start();
     }
 
-    private void TickEyes()
+    private void TickEyes(double dt)
     {
         if (_eyes is null || _look is null) return;
-        if (!_eyes.IsVisible) { _eyesTimer?.Stop(); return; }   // a card or meter covers the capsule; RefreshCompact restarts us
+        if (!_eyes.IsVisible) { SetEyesLive(false); return; }   // a card or meter covers the capsule; RefreshCompact restarts us
         var now = DateTime.UtcNow;
         Interop.Native.GetCursorPos(out var p);
         var moved = p.X != _lastCursor.X || p.Y != _lastCursor.Y;
@@ -265,10 +268,9 @@ public partial class IslandWindow
         var (tx, ty) = LookAt(p.X - centre.X, p.Y - centre.Y, 4.5, 2.6, 260 * scale);
         // Half-pixel steps: the pointer wandering about the screen only redraws the island when the eyes visibly move.
         tx = Step(tx); ty = Step(ty);
-        // Small steps land in one frame; only a big jump (the pointer flung across the screen) glides over a few.
-        var ease = still ? 1 : 0.5;
-        _lookX = Approach(_lookX, tx, ease, 1.01);
-        _lookY = Approach(_lookY, ty, ease, 1.01);
+        var ease = still ? 1 : 1 - Math.Exp(-dt / 0.05);
+        _lookX = Approach(_lookX, tx, ease);
+        _lookY = Approach(_lookY, ty, ease);
 
         // Lids: asleep after a minute without the pointer moving; blinks now and then while awake.
         double lid;
@@ -281,17 +283,16 @@ public partial class IslandWindow
             if (_blinkStart is { } b2 && (now - b2).TotalMilliseconds >= BlinkMs) { _blinkStart = null; _nextBlink = now.AddMilliseconds(3500 + _blinkDice.Next(5500)); }
             lid = 1 - 0.88 * shut;
         }
-        _lid = Approach(_lid, lid, still ? 1 : idle > 60 ? 0.08 : 0.6, 0.01);
+        _lid = Approach(_lid, lid, still ? 1 : 1 - Math.Exp(-dt / (idle > 60 ? 0.4 : 0.02)), 0.01);
 
         // Only touch the visuals when something changed: an unchanged value would still cost a redraw of the island.
         if (_look.X != _lookX) _look.X = _lookX;
         if (_look.Y != _lookY) _look.Y = _lookY;
         if (_lidL!.ScaleY != _lid) _lidL.ScaleY = _lidR!.ScaleY = _lid;
 
-        // Quick while the eyes are moving, five times a second once they have settled (the pointer may still move).
         var settled = _blinkStart is null && _lookX == tx && _lookY == ty && _lid == lid;
-        var want = TimeSpan.FromMilliseconds(settled ? 200 : 40);
-        if (_eyesTimer!.Interval != want) _eyesTimer.Interval = want;
+        _eyesLoop!.Run(!settled);
+        if (settled != _eyesTimer!.IsEnabled) _eyesTimer.IsEnabled = settled;
     }
 
     /// <summary>Round to half a pixel.</summary>
@@ -319,7 +320,7 @@ public partial class IslandWindow
     /// <summary>Start or stop the status listeners and the eyes to match what is on screen right now.</summary>
     private void UpdateGlanceLife()
     {
-        var onScreen = IsVisible && !_expanded && CNormal.Visibility == Visibility.Visible && CGlance.Visibility == Visibility.Visible;
+        var onScreen = IsVisible && !_expanded && CNormal.Visibility == Visibility.Visible && CGlance.Visibility == Visibility.Visible && Hub.Power.IsScreenShowing;
         SetStatusLive(onScreen && _status?.Visibility == Visibility.Visible);
         SetEyesLive(onScreen && _eyes?.Visibility == Visibility.Visible);
     }

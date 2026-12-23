@@ -138,7 +138,7 @@ public static class QuickControls
 
     public static bool SetKeepAwake(bool on)
     {
-        if (!RequestAwake(on, SetThreadExecutionState))
+        if (!RequestAwake(on || _held, SetThreadExecutionState))
         {
             Log.Warn("Windows rejected the Keep awake request");
             return false;
@@ -146,6 +146,16 @@ public static class QuickControls
         KeepAwake = on;
         Log.Info($"Keep awake → {(on ? "on" : "off")}");
         return true;
+    }
+
+    private static bool _held;
+
+    /// <summary>Keep the screen on for as long as Music Mode plays, without touching the user's own Keep awake switch.</summary>
+    internal static void HoldAwake(bool on)
+    {
+        if (_held == on) return;
+        _held = on;
+        if (!KeepAwake) RequestAwake(on, SetThreadExecutionState);
     }
 
     // ----------------------------------------------------------------- Power mode (Windows' power-mode slider)

@@ -100,6 +100,8 @@ public class LyricsSongTests
         public string? Words = "words";
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
+            if (Words is not null && request.RequestUri!.AbsolutePath.EndsWith("/search", StringComparison.Ordinal))
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("[]") });   // no other versions
             Asked.Add(request.RequestUri!);
             return Words is null ? throw new HttpRequestException("offline") : Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {

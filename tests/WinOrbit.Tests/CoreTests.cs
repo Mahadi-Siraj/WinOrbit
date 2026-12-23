@@ -710,8 +710,13 @@ public class WindowPlayerTests
     public void Classic_player_ticking_on_is_not_a_change_but_a_seek_or_pause_is()
     {
         var a = new WinOrbit.Services.WindowPlayer(IntPtr.Zero, 1, "Windows Media Player", "Song", "Artist", true)
-        { Position = TimeSpan.FromSeconds(10), Duration = TimeSpan.FromSeconds(200), CanSeek = true };
-        Assert.True(WinOrbit.Services.WindowPlayers.Same(a, a with { Position = TimeSpan.FromSeconds(11) }));
+        { Position = TimeSpan.FromSeconds(10), At = DateTimeOffset.UnixEpoch, Duration = TimeSpan.FromSeconds(200), CanSeek = true };
+        var later = DateTimeOffset.UnixEpoch.AddSeconds(1);
+        Assert.True(WinOrbit.Services.WindowPlayers.Same(a, a with { Position = TimeSpan.FromSeconds(11.05), At = later }));
+        Assert.False(WinOrbit.Services.WindowPlayers.Same(a, a with { Position = TimeSpan.FromSeconds(11.3), At = later }));   // lyrics would be off
+        Assert.False(WinOrbit.Services.WindowPlayers.Same(a, a with { Rate = 1.5 }));
+        Assert.True(WinOrbit.Services.WindowPlayers.Same(a with { Rate = 2 }, a with { Rate = 2, Position = a.Position + (later - a.At) * 2, At = later }));
+        Assert.False(WinOrbit.Services.WindowPlayers.Same(a, a with { Duration = TimeSpan.FromSeconds(202) }));
         Assert.False(WinOrbit.Services.WindowPlayers.Same(a, a with { Position = TimeSpan.FromSeconds(60) }));
         Assert.False(WinOrbit.Services.WindowPlayers.Same(a, a with { Playing = false }));
         Assert.False(WinOrbit.Services.WindowPlayers.Same(a, a with { Title = "Next song" }));

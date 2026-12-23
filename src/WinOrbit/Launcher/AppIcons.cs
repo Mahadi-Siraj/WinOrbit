@@ -52,10 +52,18 @@ public static class AppIcons
             var bmp = new Native.BITMAP();
             Native.GetObject(bitmap, Marshal.SizeOf<Native.BITMAP>(), ref bmp);
             if (bmp.bmBits == IntPtr.Zero || bmp.bmBitsPixel != 32) return null;
-            // Copy the bottom-up DIB and retain the alpha that CreateBitmapSourceFromHBitmap drops.
-            var src = BitmapSource.Create(bmp.bmWidth, bmp.bmHeight, 96, 96, PixelFormats.Pbgra32, null,
-                bmp.bmBits, checked(bmp.bmWidthBytes * bmp.bmHeight), bmp.bmWidthBytes);
-            var image = new WriteableBitmap(new TransformedBitmap(src, new ScaleTransform(1, -1)));
+            // Windows stores icons bottom row first and covers top row first, and nothing in the bitmap's own description
+            // says which. GetDIBits knows, so it is asked for the top row first (a negative height). It keeps the alpha,
+            // which CreateBitmapSourceFromHBitmap drops.
+            var stride = checked(bmp.bmWidth * 4);
+            var pixels = new byte[checked(stride * bmp.bmHeight)];
+            var layout = new Native.BITMAPINFOHEADER { biSize = Marshal.SizeOf<Native.BITMAPINFOHEADER>(), biWidth = bmp.bmWidth, biHeight = -bmp.bmHeight, biPlanes = 1, biBitCount = 32 };
+            var screen = Native.GetDC(IntPtr.Zero);
+            int rows;
+            try { rows = Native.GetDIBits(screen, bitmap, 0, (uint)bmp.bmHeight, pixels, ref layout, 0); }
+            finally { Native.ReleaseDC(IntPtr.Zero, screen); }
+            if (rows != bmp.bmHeight) return null;
+            var image = BitmapSource.Create(bmp.bmWidth, bmp.bmHeight, 96, 96, PixelFormats.Pbgra32, null, pixels, stride);
             image.Freeze();
             return image;
         }

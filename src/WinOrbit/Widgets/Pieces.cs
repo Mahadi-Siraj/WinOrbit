@@ -334,74 +334,83 @@ internal sealed class QuoteWidget : WidgetView
 
 // =====================================================================================
 /// <summary>
-/// A thin line that moves with the music: the loudness of what is playing, newest in the middle and spreading out
-/// to both sides. It reads Windows' output level 20 times a second only while something is playing and the widget is
-/// on screen; otherwise (and with Reduce motion on) it rests as a flat line and costs nothing.
-/// The level is one number for all sound, so the line shows loudness, not separate frequencies.
+/// A thin line that moves with the music: the loudness of what is playing, newest in the middle and travelling out to
+/// both sides. It reads Windows' output level 20 times a second and glides on every frame, only while something is
+/// playing and the widget is on screen; otherwise (and with Reduce motion on) it rests as a flat line and costs
+/// nothing. The level is one number for all sound, so the line shows loudness, not separate frequencies.
 /// </summary>
 internal sealed class VisualiserWidget : WidgetView
 {
     internal const int History = 48;
-    private readonly DispatcherTimer _timer = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(50) };
+    private readonly FrameLoop _loop;
     private readonly LineTrace _trace = new();
     private readonly double[] _history = new double[History];
+    private readonly Point[] _points = new Point[History * 2 + 1];
     private readonly Random _rng = new();
-    private double _level;
+    private double _level, _along;
     private int _ticks;
 
     public VisualiserWidget(WidgetInstance i) : base(i)
     {
         _trace.SetResourceReference(LineTrace.StrokeProperty, "T.Text");
         Children.Add(_trace);
-        _timer.Tick += (_, _) => Tick();
+        _loop = new FrameLoop(Step);
+        Show();
     }
 
     private bool ShouldRun => Running && Hub.Ready && Hub.Media.IsPlaying && Motion.Intensity > 0.01;
 
     private void Drive()
     {
-        if (ShouldRun) { if (!_timer.IsEnabled) _timer.Start(); return; }
-        _timer.Stop();
+        _loop.Run(ShouldRun && Hub.Power.IsScreenShowing);
+        if (_loop.Running) return;
         Array.Clear(_history);
-        _level = 0;
-        _trace.Show(Shape(_history, 0));
+        _level = _along = 0;
+        Show();
     }
 
-    private void Tick()
+    private void Show() { Shape(_history, _ticks, _along, _points); _trace.Show(_points); }
+
+    private void Step(double dt)
     {
         if (!ShouldRun) { Drive(); return; }
-        var target = Math.Sqrt(Hub.Audio.Peak());   // perceptual: quiet passages still move
-        _level = target > _level ? _level + (target - _level) * 0.75 : _level * 0.8 + target * 0.2;
-        Array.Copy(_history, 0, _history, 1, History - 1);
-        _history[0] = _level * (0.55 + 0.45 * _rng.NextDouble());
-        _ticks = (_ticks + 1) & 0xFFFF;
-        _trace.Show(Shape(_history, _ticks));
+        for (_along += dt / LevelBars.Every; _along >= 1; _along--)
+        {
+            _level = FrameLoop.Follow(_level, Math.Sqrt(Hub.Audio.Peak()), LevelBars.Every, 0.036, 0.22);   // as we hear it: quiet passages still move
+            Array.Copy(_history, 0, _history, 1, History - 1);
+            _history[0] = _level * (0.55 + 0.45 * _rng.NextDouble());
+            _ticks = (_ticks + 1) & 0xFFFF;
+        }
+        Show();
     }
 
     /// <summary>
-    /// The line's heights (0..1, positive up) across the width: the newest level in the middle, older ones further out
-    /// on both sides, fading to nothing at the ends; every other sample dips a little below the line, like a trace.
-    /// <paramref name="tick"/> counts the samples taken, so each sample keeps its direction as it travels outwards.
+    /// The line's points, x from 0 to 1 across the width and y the height (-1 to 1, positive up). The newest level rises
+    /// in the middle; the older ones travel out to both sides, fading to nothing at the ends. Every other one dips a
+    /// little below the line, like a trace.
     /// </summary>
-    internal static double[] Shape(IReadOnlyList<double> history, int tick)
+    /// <param name="tick">Counts the readings taken, so each keeps its direction as it travels.</param>
+    /// <param name="along">How far (0 to 1) the line has moved towards the next reading.</param>
+    internal static void Shape(IReadOnlyList<double> history, int tick, double along, Point[] into)
     {
-        var n = history.Count;
-        var points = new double[n * 2 + 1];
-        var half = n;
-        for (var k = 0; k < points.Length; k++)
+        int n = history.Count, middle = n;
+        double Height(int i) => history[i] * (((tick - i) & 1) == 0 ? 1 : -0.22);
+        for (var i = 1; i < n; i++)
         {
-            var age = Math.Abs(k - half);          // 0 in the middle
-            var v = age < n ? history[age] : 0;
-            var window = 1 - Math.Pow(age / (double)(n + 1), 2);
-            var dip = ((tick - age) & 1) == 0 ? 1 : -0.22;
-            points[k] = Math.Clamp(v * window * dip, -1, 1);
+            var out_ = (i - 1 + along) / (n - 1);   // 0 in the middle, 1 at the end
+            var y = Math.Clamp(Height(i) * (1 - out_ * out_), -1, 1);
+            into[middle - i] = new Point(0.5 - out_ / 2, y);
+            into[middle + i] = new Point(0.5 + out_ / 2, y);
         }
-        return points;
+        into[middle] = new Point(0.5, Math.Clamp(Height(1) + (Height(0) - Height(1)) * along, -1, 1));
+        into[0] = new Point(0, 0);
+        into[2 * n] = new Point(1, 0);
     }
 
     private void OnMedia() => Drive();
-    protected override void OnStart() { if (Hub.Ready) Hub.Media.Changed += OnMedia; Drive(); }
-    protected override void OnStop() { if (Hub.Ready) Hub.Media.Changed -= OnMedia; Drive(); }
+    private void OnScreen() => Dispatcher.BeginInvoke(Drive);
+    protected override void OnStart() { if (Hub.Ready) { Hub.Media.Changed += OnMedia; Hub.Power.ScreenChanged += OnScreen; } Drive(); }
+    protected override void OnStop() { if (Hub.Ready) { Hub.Media.Changed -= OnMedia; Hub.Power.ScreenChanged -= OnScreen; } Drive(); }
 
     /// <summary>Draws the trace: a smooth line through the points, resting on a baseline two thirds of the way down.</summary>
     internal sealed class LineTrace : FrameworkElement
@@ -409,35 +418,36 @@ internal sealed class VisualiserWidget : WidgetView
         public static readonly DependencyProperty StrokeProperty = DependencyProperty.Register(nameof(Stroke), typeof(Brush), typeof(LineTrace),
             new FrameworkPropertyMetadata(Brushes.White, FrameworkPropertyMetadataOptions.AffectsRender));
         public Brush Stroke { get => (Brush)GetValue(StrokeProperty); set => SetValue(StrokeProperty, value); }
-        private double[] _points = new double[History * 2 + 1];
+        private Point[] _points = [];
+        /// <summary>One shape, drawn once and then only changed, so a frame lays nothing out again.</summary>
+        private readonly StreamGeometry _line = new();
 
-        public LineTrace() { IsHitTestVisible = false; }
+        public LineTrace() { IsHitTestVisible = false; SizeChanged += (_, _) => Trace(); }
 
-        public void Show(double[] points) { _points = points; InvalidateVisual(); }
+        public void Show(Point[] points) { _points = points; Trace(); }
 
-        protected override void OnRender(DrawingContext dc)
+        private void Trace()
         {
             double w = ActualWidth, h = ActualHeight;
             if (w < 4 || h < 4 || _points.Length < 2) return;
-            var baseline = h * 0.66;
-            var amp = h * 0.6;
-            var step = w / (_points.Length - 1);
-            var g = new StreamGeometry();
-            using (var c = g.Open())
+            Point At(int k) => new(_points[k].X * w, h * (0.66 - 0.6 * _points[k].Y));
+            using var c = _line.Open();
+            var prev = At(0);
+            c.BeginFigure(prev, false, false);
+            for (var k = 1; k < _points.Length; k++)
             {
-                c.BeginFigure(new Point(0, baseline - _points[0] * amp), false, false);
-                for (var k = 1; k < _points.Length; k++)
-                {
-                    var prev = new Point((k - 1) * step, baseline - _points[k - 1] * amp);
-                    var here = new Point(k * step, baseline - _points[k] * amp);
-                    c.QuadraticBezierTo(prev, new Point((prev.X + here.X) / 2, (prev.Y + here.Y) / 2), true, true);
-                }
-                c.LineTo(new Point(w, baseline - _points[^1] * amp), true, true);
+                var here = At(k);
+                c.QuadraticBezierTo(prev, new Point((prev.X + here.X) / 2, (prev.Y + here.Y) / 2), true, true);
+                prev = here;
             }
-            g.Freeze();
+            c.LineTo(prev, true, true);
+        }
+
+        protected override void OnRender(DrawingContext dc)
+        {
             var pen = new Pen(Stroke, 1.6) { LineJoin = PenLineJoin.Round, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
             pen.Freeze();
-            dc.DrawGeometry(null, pen, g);
+            dc.DrawGeometry(null, pen, _line);
         }
     }
 }

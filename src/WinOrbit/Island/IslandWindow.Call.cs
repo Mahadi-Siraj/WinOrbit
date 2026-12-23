@@ -23,9 +23,10 @@ public partial class IslandWindow
     private static readonly Color CallOrange = Color.FromRgb(0xFF, 0x9F, 0x0A), CallRed = Color.FromRgb(0xFF, 0x45, 0x3A);
     private static readonly MicMeter Mic = new();
     private DispatcherTimer? _callTimer;
-    private readonly double[] _callLevels = { 0.3, 0.3, 0.3 };
+    private readonly LevelBars _callLevels = new(0.18, [0.85, 1.1, 0.75], 0.8, 0.3, 0.036, 0.22);
+    private Func<double>? _callLoudness;
+    private FrameLoop? _callLoop;
     private bool _callShown, _callMuted, _demoMuted;
-    private int _callTicks;
     private DateTime _callDemoUntil = DateTime.MinValue;
 
     /// <summary>A real app is using the microphone, or the preview is running.</summary>
@@ -34,8 +35,10 @@ public partial class IslandWindow
 
     private void InitCall()
     {
-        _callTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(50) };
-        _callTimer.Tick += (_, _) => TickCall();
+        _callTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(0.5) };
+        _callTimer.Tick += (_, _) => CheckCallMute();
+        _callLoop = new FrameLoop(TickCall);
+        _callLoudness = () => MicMeter.Level(CallDemo ? Math.Pow(_rng.NextDouble(), 2.2) * 0.35 : Mic.Peak()) - 0.18;
         // The button acts on the press and keeps it, so pressing it never drags or opens the island, and it
         // doesn't depend on the release reaching it (the glass squashes slightly under a press).
         CCallMute.MouseLeftButtonDown += (_, e) => { e.Handled = true; ToggleCallMute(); };
@@ -80,33 +83,28 @@ public partial class IslandWindow
     private void UpdateCallDrive()
     {
         if (_callTimer is null) return;
-        var run = _callShown && IsVisible && !_expanded && CNormal.Visibility == Visibility.Visible && !_card;
+        var run = _callShown && IsVisible && !_expanded && CNormal.Visibility == Visibility.Visible && !_card && Hub.Power.IsScreenShowing;
+        // With Reduced Motion the bars rest still; the mute state is still kept current.
+        var still = Motion.Intensity <= 0.01;
+        _callLoop!.Run(run && !_callMuted && !still);
+        if (still) CCallEq.Levels(0.5, 0.7, 0.5);
         if (!run) { _callTimer.Stop(); return; }
-        // With Reduced Motion the bars rest still; the mute state is still kept current once a second.
-        _callTimer.Interval = _callMuted || Motion.Intensity <= 0.01 ? TimeSpan.FromSeconds(1) : TimeSpan.FromMilliseconds(50);
         if (!_callTimer.IsEnabled) _callTimer.Start();
     }
 
-    private void TickCall()
+    /// <summary>Muting from the taskbar, the keyboard or Settings shows here within half a second.</summary>
+    private void CheckCallMute()
     {
-        if (!_callShown || !IsVisible || _expanded || _card) { _callTimer!.Stop(); return; }
-        // Muting from the taskbar, the keyboard or Settings shows here within half a second.
-        if (_callTicks++ % 10 == 0 || _callTimer!.Interval.TotalSeconds >= 1)
-        {
-            var muted = CallDemo ? _demoMuted : Mic.Muted ?? false;
-            if (muted != _callMuted) { _callMuted = muted; PaintCall(); UpdateCallDrive(); FitCompact(); }
-        }
-        if (_callMuted) return;
-        if (Motion.Intensity <= 0.01) { CCallEq.Levels(0.5, 0.7, 0.5); return; }
-        var peak = CallDemo ? Math.Pow(_rng.NextDouble(), 2.2) * 0.35 : Mic.Peak();
-        var level = MicMeter.Level(peak);
-        double[] gain = { 0.85, 1.1, 0.75 };
-        for (var i = 0; i < 3; i++)
-        {
-            var target = 0.18 + (level - 0.18) * gain[i] * (0.8 + 0.3 * _rng.NextDouble());
-            _callLevels[i] = target > _callLevels[i] ? _callLevels[i] + (target - _callLevels[i]) * 0.75 : _callLevels[i] * 0.8 + target * 0.2;
-        }
-        CCallEq.Levels(_callLevels[0], _callLevels[1], _callLevels[2]);
+        var muted = CallDemo ? _demoMuted : Mic.Muted ?? false;
+        if (muted != _callMuted) { _callMuted = muted; PaintCall(); FitCompact(); }
+        UpdateCallDrive();
+    }
+
+    private void TickCall(double dt)
+    {
+        if (!_callShown || !IsVisible || _expanded || _card) { UpdateCallDrive(); return; }
+        _callLevels.Step(dt, _callLoudness!);
+        CCallEq.Levels(_callLevels.Now[0], _callLevels.Now[1], _callLevels.Now[2]);
     }
 
     private void ToggleCallMute()

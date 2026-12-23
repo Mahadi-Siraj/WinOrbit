@@ -30,6 +30,10 @@ public partial class IslandWindow
         MTitle.Text = m.DisplayTitle;
         MArtist.Text = string.IsNullOrWhiteSpace(m.Album) ? m.Artist : $"{m.Artist} · {m.Album}";
         MSource.Text = m.Source.ToUpperInvariant();
+        var full = Hub.Settings.MusicMode.Enabled;
+        MMusicMode.Visibility = full ? Visibility.Visible : Visibility.Collapsed;
+        MArt.Cursor = MLyric.Cursor = full ? Cursors.Hand : null;
+        MArt.ToolTip = full ? "Open Music Mode" : null;
         MPlay.Content = m.IsPlaying ? Glyph.Pause : Glyph.Play;
         if (m.Art is not null) { MArt.Background = new ImageBrush(m.Art) { Stretch = Stretch.UniformToFill }; MArtGlyph.Visibility = Visibility.Collapsed; }
         else { MArt.SetResourceReference(Border.BackgroundProperty, "T.AccentSoft"); MArtGlyph.Visibility = Visibility.Visible; }
@@ -83,8 +87,8 @@ public partial class IslandWindow
     private void OnPrev(object s, RoutedEventArgs e) => Hub.Media.Previous();
     private void OnNext(object s, RoutedEventArgs e) => Hub.Media.Next();
     private void OnPlay(object s, RoutedEventArgs e) => Hub.Media.PlayPause();
-    private void OnMusicView(object s, RoutedEventArgs e) { e.Handled = true; MusicView.Open(); }
-    private void OnMediaSource(object s, MouseButtonEventArgs e) { e.Handled = true; MusicView.ShowPlayers(MSource); }
+    private void OnMusicView(object s, RoutedEventArgs e) { e.Handled = true; if (Hub.Settings.MusicMode.Enabled) MusicMode.Open(); }
+    private void OnMediaSource(object s, MouseButtonEventArgs e) { e.Handled = true; MusicMode.ShowPlayers(MSource); }
 
     // ----- volume / brightness -----
     private void LoadVolume()

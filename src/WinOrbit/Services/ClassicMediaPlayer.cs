@@ -26,6 +26,9 @@ public sealed class ClassicMediaPlayer : IDisposable
 {
     private Process? _helper;
     private volatile ClassicTrack? _last;
+    private long _lastAt;
+    /// <summary>When the details in <see cref="Read"/> arrived.</summary>
+    public DateTimeOffset ReadAt => new(Interlocked.Read(ref _lastAt), TimeSpan.Zero);
 
     public bool Connected { get { try { return _helper is { HasExited: false }; } catch { return false; } } }
 
@@ -47,7 +50,7 @@ public sealed class ClassicMediaPlayer : IDisposable
             };
             var p = Process.Start(psi);
             if (p is null) return false;
-            p.OutputDataReceived += (_, e) => { if (e.Data is { } line) _last = Decode(line); };
+            p.OutputDataReceived += (_, e) => { if (e.Data is { } line) { _last = Decode(line); Interlocked.Exchange(ref _lastAt, DateTimeOffset.UtcNow.Ticks); } };
             p.BeginOutputReadLine();
             _helper = p;
             return true;

@@ -23,7 +23,7 @@ internal sealed record LyricsSong(Recording Heard, TimeSpan Began, TimeSpan Move
     internal static readonly TimeSpan Longest = TimeSpan.FromSeconds(3);
     /// <summary>How long a clearly different length must stay put before it counts as another recording.</summary>
     internal static readonly TimeSpan SettleOther = TimeSpan.FromSeconds(8);
-    /// <summary>Seconds. Lyrics are matched to a length within 4 s (<see cref="LyricsService.Pick"/>), so less is no difference.</summary>
+    /// <summary>Seconds. Lyrics are matched to a length within 4 s (<see cref="LyricsService.Best"/>), so less is no difference.</summary>
     internal const int Small = 4;
     internal const int MostLookups = 3;
 

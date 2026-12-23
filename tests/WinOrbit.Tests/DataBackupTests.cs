@@ -19,6 +19,9 @@ public sealed class DataBackupTests : IDisposable
     [InlineData("/settings.json")]
     [InlineData("logs/log.json")]
     [InlineData("sets/sub/set.json")]
+    [InlineData("lyrics/song.lrc")]
+    [InlineData("lyrics/0123456789ABCDEF0123.json")]
+    [InlineData("themes/0123456789ABCDEF0123.lrc")]
     public void Only_portable_files_are_accepted(string path) => Assert.False(DataBackup.Includes(path));
 
     [Fact]
@@ -56,6 +59,24 @@ public sealed class DataBackupTests : IDisposable
         using var before = ZipFile.OpenRead(Assert.Single(Directory.GetFiles(backups, "*.zip")));
         using var stream = before.GetEntry("settings.json")!.Open();
         Assert.Equal(local.ActiveThemeId, JsonSerializer.Deserialize<AppSettings>(stream)!.ActiveThemeId);
+    }
+
+    [Fact]
+    public void Your_own_lyrics_come_back_and_anything_else_under_their_name_does_not()
+    {
+        const string good = "0123456789ABCDEF0123.lrc", bad = "AAAAAAAAAAAAAAAAAAAA.lrc";
+        var folder = Directory.CreateDirectory(Path.Combine(_root, "lyrics")).FullName;
+        File.WriteAllText(Path.Combine(folder, good), "[00:01.00]café");
+        File.WriteAllText(Path.Combine(folder, bad), "not lyrics");
+        File.WriteAllText(Path.Combine(folder, "notes.txt"), "stays here");
+        var zip = Path.Combine(_root, "lyrics.zip");
+        DataBackup.Export(_root, zip);
+        using (var archive = ZipFile.OpenRead(zip)) Assert.Equal(2, archive.Entries.Count);
+        Directory.Delete(folder, true);
+        var result = DataBackup.Restore(_root, zip, new());
+        Assert.Equal("[00:01.00]café", File.ReadAllText(Path.Combine(folder, good)));
+        Assert.Equal("lyrics/" + bad, Assert.Single(result.Skipped));
+        Assert.False(File.Exists(Path.Combine(folder, bad)));
     }
 
     [Fact]

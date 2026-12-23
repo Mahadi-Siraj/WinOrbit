@@ -146,7 +146,7 @@ public partial class App : Application
         Hub.Weather = new WeatherService(Hub.Net, () => Hub.Settings.Privacy);
         Hub.Rainmeter = new RainmeterService(() => Hub.Settings.Rainmeter);
         Hub.Audio = new AudioWatcher(Dispatcher);
-        Hub.Lyrics = new LyricsService(Hub.Net, () => Hub.Settings.Privacy);
+        Hub.Lyrics = new LyricsService(Hub.Net, () => Hub.Settings.Privacy) { Own = new OwnLyrics(Paths.Lyrics) };
         Hub.Privacy = new PrivacyIndicator(Dispatcher);
         Hub.Clipboard = new ClipboardHistory(store, () => Hub.Settings.Island);
         Hub.Shelf = new FileShelf(store);
@@ -315,6 +315,7 @@ public partial class App : Application
         Reg(g.HotkeyCapture, () => Capture.ScreenCapture.Start());
         Reg(g.HotkeyGameBar, () => Hub.GameBar.Toggle());
         Reg(g.HotkeyMain, () => { if (_main is { IsVisible: true, IsActive: true }) _main.Hide(); else ShowMain(null); });
+        if (Hub.Settings.MusicMode.Enabled) Reg(g.HotkeyMusic, Island.MusicMode.Toggle);
         if (HotkeyFailures.Count > 0) Log.Warn("Hotkeys already in use by another app: " + string.Join(", ", HotkeyFailures));
     }
 

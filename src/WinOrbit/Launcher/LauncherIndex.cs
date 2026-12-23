@@ -123,8 +123,8 @@ public static class LauncherIndex
             yield return Act("record", "Record the screen", "An area or the whole screen, as an MP4 video" + capture, "record screen recording video capture film clip mp4",
                 Island.IslandWindow.RecordGlyph, () => Capture.ScreenCapture.StartSoon("video"));
         }
-        yield return Act("now-playing", "Now playing", Hub.Media.HasTrack ? $"{Hub.Media.DisplayTitle} · full view with lyrics" : "Full music view with lyrics", "now playing music song lyrics player full view spotify karaoke",
-            Design.Glyph.Music, () => Island.MusicView.Preview());
+        if (Hub.Settings.MusicMode.Enabled) yield return Act("now-playing", "Now playing", Hub.Media.HasTrack ? $"{Hub.Media.DisplayTitle} · open Music Mode" : "Music Mode: the words, full screen", "now playing music mode song lyrics player full view spotify karaoke",
+            Design.Glyph.Music, () => Island.MusicMode.Preview());
         yield return Act("widgets", Hub.Settings.Layout.WidgetsVisible ? "Hide widgets" : "Show widgets", "WinOrbit", "widgets desktop toggle", Design.Glyph.Tiles, () => Hub.Widgets.ToggleAll());
         yield return Act("centre", "Centre the island", "Dynamic Island", "center centre island notch middle", Design.Glyph.More, () => Hub.Island.Centre());
         yield return Act("preview-charging", "Preview: charging animation", "Dynamic Island", "preview demo charging battery", Design.Glyph.Battery, () => Hub.Island.Demo("charging"));

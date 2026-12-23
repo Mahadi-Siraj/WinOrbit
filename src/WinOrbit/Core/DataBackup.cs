@@ -8,12 +8,13 @@ namespace WinOrbit.Core;
 /// <summary>Only portable application data belongs in a ZIP. Windows recovery files stay on this PC.</summary>
 internal static class DataBackup
 {
-    private static readonly string[] Folders = ["themes", "profiles", "sets"];
+    private static readonly string[] Folders = ["themes", "profiles", "sets", "lyrics"];
 
     internal static bool Includes(string name)
     {
         var parts = name.Replace('\\', '/').Split('/');
         if (parts.Length == 1) return name.ToLowerInvariant() is "settings.json" or "data.json";
+        if (parts.Length == 2 && parts[0].Equals("lyrics", StringComparison.OrdinalIgnoreCase)) return OwnLyrics.IsName(parts[1]);
         return parts.Length == 2 && Folders.Contains(parts[0], StringComparer.OrdinalIgnoreCase)
             && parts[1].Length > 5 && parts[1].EndsWith(".json", StringComparison.OrdinalIgnoreCase)
             && !parts[1].Contains(':') && parts[1].IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
@@ -29,7 +30,7 @@ internal static class DataBackup
                 {
                     var dir = Path.Combine(root, folder);
                     if (!Directory.Exists(dir)) continue;
-                    foreach (var file in Directory.EnumerateFiles(dir, "*.json"))
+                    foreach (var file in Directory.EnumerateFiles(dir))
                     {
                         var name = Path.GetRelativePath(root, file);
                         if (Includes(name)) zip.CreateEntryFromFile(file, name.Replace('\\', '/'));
@@ -40,7 +41,7 @@ internal static class DataBackup
         finally { if (File.Exists(temp)) File.Delete(temp); }
     }
 
-    /// <param name="Skipped">Themes, profiles and sets in the backup that couldn't be read.</param>
+    /// <param name="Skipped">Themes, profiles, sets and lyrics in the backup that couldn't be read.</param>
     /// <param name="AiPaused">AI chat was on here, but the backup sends it somewhere else, so it was turned off.</param>
     internal sealed record Result(IReadOnlyList<string> Skipped, bool AiPaused)
     {
@@ -188,6 +189,16 @@ internal static class DataBackup
             var aiPaused = KeepAccess(settings, current);
             if (!Json.Write(file, settings)) throw new IOException("Cannot prepare restored settings.");
             return aiPaused;
+        }
+
+        if (name.StartsWith("lyrics/", StringComparison.OrdinalIgnoreCase))
+        {
+            using var reader = new StreamReader(input);
+            var text = new char[OwnLyrics.MostBytes + 1];
+            var length = reader.ReadBlock(text);
+            if (length > OwnLyrics.MostBytes || LyricsService.Parse(new string(text, 0, length)) is null) throw new InvalidDataException("Invalid lyrics.");
+            File.WriteAllText(file, new string(text, 0, length));
+            return false;
         }
 
         using (var output = File.Create(file)) input.CopyTo(output);

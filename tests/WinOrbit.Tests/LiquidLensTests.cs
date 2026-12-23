@@ -152,6 +152,8 @@ public class LiquidLensTests
         Assert.Equal((480, 270), LiveGlass.Shrunk(1920, 1080, LiveGlass.SharpLevel));
         Assert.Equal(LiveGlass.SharpGapMs, LiveGlass.Due(1000, 1000, calm: false, LiveGlass.GapFor(4)));
         Assert.Equal(LiveGlass.MinGapMs, LiveGlass.Due(1000, 1000, calm: false, LiveGlass.GapFor(44)));
+        Assert.True(LiveGlass.GapFor(4) < LiveGlass.GapFor(4, battery: true));   // on battery it saves power
+        Assert.True(LiveGlass.GapFor(44) < LiveGlass.GapFor(44, battery: true));
         Assert.Equal(LiveGlass.CalmGapMs, LiveGlass.Due(1000, 1000, calm: true, LiveGlass.GapFor(4)));   // a still screen stays cheap
         Assert.Equal(1, LiveGlass.BlurRadius(4, LiveGlass.SharpLevel));
         Assert.Equal(LiveGlass.BlurRadius(44), LiveGlass.BlurRadius(44, LiveGlass.Level));

@@ -13,9 +13,9 @@ public class LiveGlassTests
     public void Only_screens_showing_glass_are_captured()
     {
         var monitors = new[] { Mon(1, "DISPLAY1", 0), Mon(2, "DISPLAY2", 1920) };
-        var want = LiveGlass.Wanted(monitors, new[] { (IntPtr)2, (IntPtr)2 }, screenOn: true, fullscreenDevice: null);
+        var want = LiveGlass.Wanted(monitors, new[] { (IntPtr)2, (IntPtr)2 }, screenOn: true);
         Assert.Equal(new[] { "DISPLAY2" }, want);
-        Assert.Empty(LiveGlass.Wanted(monitors, Array.Empty<IntPtr>(), true, null));
+        Assert.Empty(LiveGlass.Wanted(monitors, Array.Empty<IntPtr>(), true));
     }
 
     [Fact]
@@ -23,8 +23,25 @@ public class LiveGlassTests
     {
         var monitors = new[] { Mon(1, "DISPLAY1", 0), Mon(2, "DISPLAY2", 1920) };
         var both = new[] { (IntPtr)1, (IntPtr)2 };
-        Assert.Empty(LiveGlass.Wanted(monitors, both, screenOn: false, fullscreenDevice: null));
-        Assert.Equal(new[] { "DISPLAY2" }, LiveGlass.Wanted(monitors, both, true, fullscreenDevice: "display1"));
+        Assert.Empty(LiveGlass.Wanted(monitors, both, screenOn: false));
+        Assert.Equal(new[] { "DISPLAY2" }, LiveGlass.Wanted(monitors, both, true, "display1", null));
+        Assert.Empty(LiveGlass.Wanted(monitors, both, true, "display1", "DISPLAY2"));   // a game on one screen, Music Mode on the other
+    }
+
+    [Fact]
+    public async Task Short_waits_end_on_time()
+    {
+        await PreciseDelay.Wait(1);
+        var late = new List<double>();
+        for (var i = 0; i < 9; i++)
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            await PreciseDelay.Wait(5);
+            Assert.True(clock.Elapsed.TotalMilliseconds >= 4.4);
+            late.Add(clock.Elapsed.TotalMilliseconds - 5);
+        }
+        Assert.InRange(late.Order().ElementAt(2), -0.6, 5);   // an ordinary 5 ms wait takes up to 16; a busy PC may hold a few of these up too
+        Assert.True(PreciseDelay.Wait(0).IsCompleted);
     }
 
     [Fact]

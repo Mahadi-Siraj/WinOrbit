@@ -15,6 +15,10 @@ public sealed record WindowPlayer(IntPtr Hwnd, int Pid, string App, string Title
     public string? File { get; init; }
     public string Album { get; init; } = "";
     public TimeSpan Position { get; init; }
+    /// <summary>When it was at <see cref="Position"/>.</summary>
+    public DateTimeOffset At { get; init; }
+    /// <summary>How fast it plays: 2 is double speed.</summary>
+    public double Rate { get; init; } = 1;
     public TimeSpan Duration { get; init; }
     public bool CanSeek { get; init; }
 }
@@ -25,7 +29,8 @@ public sealed record WindowPlayer(IntPtr Hwnd, int Pid, string App, string Title
 /// they all keep up to date ("Artist - Title - VLC media player"), and tells playing from paused by whether that
 /// app is producing sound (its own level in the volume mixer). Title changes arrive as Windows events; the level
 /// is checked once a second only while such a player is open. Controls use a media-key press, and only when it
-/// is certain to reach that player (see <see cref="Control"/>).
+/// is certain to reach that player (see <see cref="Control"/>). VLC shows more in its window: the place in the song,
+/// its length and a slider (see <see cref="VlcWindow"/>).
 /// </summary>
 public sealed class WindowPlayers : IDisposable
 {
@@ -119,7 +124,10 @@ public sealed class WindowPlayers : IDisposable
         if (known.App == ClassicName) return ReadClassic(hwnd, pid);
         var parsed = ParseTitle(Native.WindowText(hwnd), known.Suffix, known.App);
         if (parsed is null) return null;
-        return new WindowPlayer(hwnd, pid, known.App, parsed.Value.Title, parsed.Value.Artist, Current?.Hwnd == hwnd && Current.Playing);
+        var read = new WindowPlayer(hwnd, pid, known.App, parsed.Value.Title, parsed.Value.Artist, Current?.Hwnd == hwnd && Current.Playing);
+        // Still the same song: what VLC's window said about it stays until it says something new.
+        return known.App == "VLC" && Current is { } now && now.Hwnd == hwnd && now.Title == read.Title && now.Artist == read.Artist
+            ? now : read;
     }
 
     /// <summary>
@@ -149,19 +157,99 @@ public sealed class WindowPlayers : IDisposable
     {
         var old = Current;
         if (p is not null && (old is null || old.Hwnd != p.Hwnd || old.Title != p.Title)) _lastSound = DateTime.MinValue;
-        Current = p is null ? null : p.App == ClassicName ? p : p with { Playing = Playing(p) };
+        // Between two songs in the same VLC, its window is a better guide than a moment of silence.
+        var told = p is not null && (p.App == ClassicName || p.Duration > TimeSpan.Zero || p.App == "VLC" && old is { App: "VLC" } && old.Hwnd == p.Hwnd && old.Duration > TimeSpan.Zero);
+        Current = p is null ? null : told ? p : p with { Playing = Playing(p) };
         if (Current is null && _wmpPid == 0) _levelTimer.Stop(); else if (!_levelTimer.IsEnabled) _levelTimer.Start();
-        if (!Same(old, Current)) Changed?.Invoke();
+        WatchVlc();
+        Tell();
+    }
+
+    private WindowPlayer? _told;
+    /// <summary>Say so when something differs from what was last told; many small steps in one direction add up to a change.</summary>
+    private void Tell()
+    {
+        if (Same(_told, Current)) return;
+        _told = Current;
+        Changed?.Invoke();
     }
 
     /// <summary>Equal apart from the playhead moving on as expected (a jump — a seek — counts as a change).</summary>
     internal static bool Same(WindowPlayer? a, WindowPlayer? b)
     {
         if (a is null || b is null) return a is null && b is null;
-        if (a with { Position = default } != b with { Position = default }) return false;
+        // The length read from VLC's window settles by fractions of a second.
+        if (Math.Abs((a.Duration - b.Duration).TotalSeconds) >= 0.2 || a with { Position = default, At = default, Duration = default } != b with { Position = default, At = default, Duration = default }) return false;
         if (a.Duration <= TimeSpan.Zero) return true;
-        var expected = a.Playing ? a.Position + TimeSpan.FromSeconds(1) : a.Position;
-        return Math.Abs((b.Position - expected).TotalSeconds) < 2.5;
+        var expected = a.Playing ? a.Position + (b.At - a.At) * a.Rate : a.Position;
+        return Math.Abs((b.Position - expected).TotalSeconds) < Drift;
+    }
+
+    /// <summary>Lyrics follow the playhead word by word, so being this far off (seconds) is worth correcting.</summary>
+    private const double Drift = 0.12;
+
+    // ------------------------------------------------------------------ VLC
+    private VlcWindow? _vlc;
+    private IntPtr _vlcHwnd;
+    private string _vlcSong = "";
+    private double _vlcSongFrom;
+    private bool _shown = true;
+
+    /// <summary>Whether WinOrbit shows this player now, rather than an app with a media session.</summary>
+    internal bool Shown { set { _shown = value; if (_vlc is not null) _vlc.Shown = value; } }
+
+    /// <summary>Read VLC's window while it has a song open, and only then.</summary>
+    private void WatchVlc()
+    {
+        if (Current is not { App: "VLC" } now)
+        {
+            _vlc?.Dispose(); _vlc = null; _vlcHwnd = IntPtr.Zero; _vlcSong = "";
+            return;
+        }
+        if (_vlc is null || _vlcHwnd != now.Hwnd)
+        {
+            _vlc?.Dispose();
+            _vlcHwnd = now.Hwnd;
+            _vlcSong = "";
+            VlcWindow? mine = null;
+            _vlc = mine = new VlcWindow(now.Hwnd, (line, seekable) => _ui.BeginInvoke(() => { if (mine is not null && ReferenceEquals(mine, _vlc)) VlcHeard(line, seekable); })) { Shown = _shown };
+        }
+        var song = now.Title + "|" + now.Artist;
+        if (song == _vlcSong) return;
+        _vlcSong = song;
+        _vlcSongFrom = VlcWindow.Now;
+        _vlc.FileLength = null;
+        _vlc.Wake();
+        _ = FileLengthAsync(_vlc, now.Title);
+    }
+
+    private void VlcHeard(VlcTimeline? line, bool seekable)
+    {
+        if (Current is not { App: "VLC" } now || line is not null && line.At < _vlcSongFrom) return;   // still the last song's
+        if (line is null)
+        {
+            if (now.Duration > TimeSpan.Zero) { Current = now with { Position = default, At = default, Duration = default, CanSeek = false, Rate = 1 }; Tell(); }
+            return;   // playing or paused is told by its sound
+        }
+        Current = now with
+        {
+            Position = TimeSpan.FromSeconds(Math.Clamp(line.Position, 0, line.Length)), Duration = TimeSpan.FromSeconds(line.Length), Playing = line.Playing ?? now.Playing, CanSeek = seekable, Rate = line.Rate,
+            At = DateTimeOffset.UtcNow - TimeSpan.FromSeconds(VlcWindow.Now - line.At),
+        };
+        Tell();
+    }
+
+    /// <summary>The song's exact length from its file: VLC shows whole seconds, and lyrics are told apart by less.</summary>
+    private static async Task FileLengthAsync(VlcWindow vlc, string title)
+    {
+        try
+        {
+            if (await Task.Run(() => VlcFile(title)) is not { } path) return;
+            var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
+            var length = (await file.Properties.GetMusicPropertiesAsync()).Duration;
+            if (length > TimeSpan.Zero) vlc.FileLength = length.TotalSeconds;
+        }
+        catch (Exception ex) { Log.Info("A file's length wasn't available: " + ex.GetType().Name); }
     }
 
     // ------------------------------------------------------------------ classic Windows Media Player
@@ -194,7 +282,7 @@ public sealed class WindowPlayers : IDisposable
         if (_wmp.Read() is not { } t) return null;
         return new WindowPlayer(_wmpHwnd != IntPtr.Zero ? _wmpHwnd : hwnd, pid, ClassicName, t.Title, t.Artist, t.Playing)
         {
-            File = t.File, Album = t.Album, Position = t.Position, Duration = t.Duration, CanSeek = t.Duration > TimeSpan.Zero,
+            File = t.File, Album = t.Album, Position = t.Position, At = _wmp.ReadAt, Duration = t.Duration, CanSeek = t.Duration > TimeSpan.Zero,
         };
     }
 
@@ -228,8 +316,15 @@ public sealed class WindowPlayers : IDisposable
     }
 
 
-    public bool Seek(TimeSpan position)
+    public async Task<bool> SeekAsync(TimeSpan position)
     {
+        if (Current?.App == "VLC" && _vlc is { } vlc)
+        {
+            if (!await vlc.SeekAsync(position.TotalSeconds) || Current?.App != "VLC") return false;
+            // Shown at once. Where it really landed is in the next reading, which is compared with this.
+            _told = Current = Current with { Position = position, At = DateTimeOffset.UtcNow };
+            return true;
+        }
         if (Current?.App != ClassicName || _wmp is null) return false;
         var ok = _wmp.Seek(position);
         Soon();
@@ -261,8 +356,9 @@ public sealed class WindowPlayers : IDisposable
             if (Current is null || Current.App == ClassicName) { Set(ReadClassic(_wmpHwnd, _wmpPid)); return; }
         }
         if (Current is null) { _levelTimer.Stop(); return; }
+        if (Current.Duration > TimeSpan.Zero) return;   // VLC's own window tells
         var playing = Playing(Current);
-        if (playing != Current.Playing) { Current = Current with { Playing = playing }; Changed?.Invoke(); }
+        if (playing != Current.Playing) { Current = Current with { Playing = playing }; Tell(); }
     }
 
     // ------------------------------------------------------------------ album art for VLC
@@ -298,8 +394,9 @@ public sealed class WindowPlayers : IDisposable
 
     // ------------------------------------------------------------------ controls
     // Never post WM_APPCOMMAND or keystrokes to these windows: VLC 3.0.23 crashes on a posted WM_APPCOMMAND
-    // (reproduced twice). The safe route is a real media-key press, but Windows hands media keys to whichever
-    // app owns them, so it is only used when it will reach this player.
+    // (reproduced twice). VLC gets the message of its own taskbar buttons (see VlcWindow). For the others the safe route is a
+    // real media-key press, but Windows hands media keys to whichever app owns them, so it is only used when it will
+    // reach this player.
 
     /// <summary>
     /// Press a media key for the window player. Returns null when sent, otherwise a short explanation of why
@@ -316,37 +413,17 @@ public sealed class WindowPlayers : IDisposable
             Soon();
             return null;
         }
-        if (Current.App == "VLC")
+        if (Current.App == "VLC" && _vlc is { } vlc)
         {
-            if (!VlcHasGlobalMediaKeys()) return "Turn on VLC's global media keys to control it from here: in VLC, Tools › Preferences › Hotkeys, set the Global column for Play/Pause, Next and Previous to your media keys, then Save";
+            vlc.Press(mediaKey == Native.VK_MEDIA_NEXT_TRACK ? VlcWindow.Button.Next : mediaKey == Native.VK_MEDIA_PREV_TRACK ? VlcWindow.Button.Previous : VlcWindow.Button.PlayPause);
+            return null;
         }
-        else if (otherSessionExists) return $"{Current.App} can't be controlled from outside while another app is also playing media";
+        if (otherSessionExists) return $"{Current.App} can't be controlled from outside while another app is also playing media";
         Native.keybd_event(mediaKey, 0, 1, UIntPtr.Zero);
         Native.keybd_event(mediaKey, 0, 3, UIntPtr.Zero);
         _levelTimer.Stop(); _levelTimer.Start();
         return null;
     }
-
-    private static DateTime _vlcrcStamp;
-    private static bool _vlcGlobal;
-
-    /// <summary>VLC claims the media keys system-wide only when its global hotkeys are set (off by default).</summary>
-    internal static bool VlcHasGlobalMediaKeys()
-    {
-        var rc = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "vlc", "vlcrc");
-        try
-        {
-            var stamp = File.GetLastWriteTimeUtc(rc);
-            if (stamp == _vlcrcStamp) return _vlcGlobal;
-            _vlcrcStamp = stamp;
-            _vlcGlobal = File.Exists(rc) && GlobalKeysSet(File.ReadAllLines(rc));
-        }
-        catch { _vlcGlobal = false; }
-        return _vlcGlobal;
-    }
-
-    internal static bool GlobalKeysSet(IEnumerable<string> vlcrc) =>
-        vlcrc.Any(l => l.StartsWith("global-key-play-pause=", StringComparison.Ordinal) && l.Contains("Media", StringComparison.OrdinalIgnoreCase));
 
     public void Dispose()
     {
@@ -354,6 +431,7 @@ public sealed class WindowPlayers : IDisposable
         if (_hookDestroy != IntPtr.Zero) Native.UnhookWinEvent(_hookDestroy);
         if (_hookShow != IntPtr.Zero) Native.UnhookWinEvent(_hookShow);
         _wmp?.Dispose();
+        _vlc?.Dispose();
         _levelTimer.Stop();
     }
 }

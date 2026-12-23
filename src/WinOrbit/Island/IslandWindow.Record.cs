@@ -104,6 +104,9 @@ public partial class IslandWindow
         catch { return null; }
     }
 
+    /// <summary>A small pulse, when something starts from the island.</summary>
+    internal void Nod() { if (IsVisible) Droplet(1); }
+
     internal const string RecordGlyph = "";   // a video camera
 
     /// <summary>Preview: a pretend recording for eight seconds; its stop button works and records nothing.</summary>

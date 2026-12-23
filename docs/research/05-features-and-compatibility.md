@@ -29,7 +29,7 @@ Answers to topics 48–59. Labels and sources are explained in [README.md](READM
 **Classic players (48.08–48.10, 48.15) [Challenge].**
 
 * foobar2000 and MPC-BE can publish to GSMTC with a setting or plugin. VLC 3 does not; VLC 4 should.
-* The README's "works with VLC, foobar2000…" means **title reading only**, with no seek, which the docs should say plainly.
+* The README's "works with VLC, foobar2000…" means **title reading only**, with no seek, which the docs should say plainly. (Since 23 Dec 2026 VLC is the exception: its place is read from its seek slider, and it can be controlled.)
 * Unsupported controls should be **hidden**, not left as dead buttons. GSMTC's `PlaybackInfo.Controls` says which controls are enabled.
 * The player claims cover more than was tested. The test report lists which players were actually tried; keep a matrix.
 

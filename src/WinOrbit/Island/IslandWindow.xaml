@@ -248,7 +248,7 @@
                                         <ColumnDefinition x:Name="MArtColumn" Width="100"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <Border x:Name="MArt" Width="96" Height="96" CornerRadius="16" Background="{DynamicResource T.AccentSoft}" HorizontalAlignment="Left">
+                                    <Border x:Name="MArt" Width="96" Height="96" CornerRadius="16" Background="{DynamicResource T.AccentSoft}" HorizontalAlignment="Left" Cursor="Hand" ToolTip="Open Music Mode" MouseLeftButtonUp="OnMusicView">
                                         <TextBlock x:Name="MArtGlyph" Text="&#xE8D6;" Style="{StaticResource Icon}" FontSize="30" Foreground="{DynamicResource T.Accent}"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" Margin="14,0,34,0" VerticalAlignment="Center">
@@ -257,8 +257,8 @@
                                         <TextBlock x:Name="MArtist" Style="{StaticResource Text.Caption}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
                                         <TextBlock x:Name="MLyric" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource T.Accent}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,6,0,0" Visibility="Collapsed" Cursor="Hand" MouseLeftButtonUp="OnMusicView"/>
                                     </StackPanel>
-                                    <Button Grid.Column="1" Style="{StaticResource Button.Icon}" Content="&#xE740;" Width="30" Height="30" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Top"
-                                            ToolTip="Full view with lyrics" AutomationProperties.Name="Full music view with lyrics" Click="OnMusicView"/>
+                                    <Button x:Name="MMusicMode" Grid.Column="1" Style="{StaticResource Button.Icon}" Content="&#xE740;" Width="30" Height="30" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                            ToolTip="Music Mode: the words, full screen" AutomationProperties.Name="Open Music Mode" Click="OnMusicView"/>
                                 </Grid>
                                 <Grid Grid.Row="1" Margin="0,12,0,0">
                                     <Grid.ColumnDefinitions>

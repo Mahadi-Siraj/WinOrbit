@@ -42,7 +42,7 @@ Can't be done within the rules (say so in the guide): other apps' tray icons and
 - [x] Now playing with album art, an equaliser that follows the audio, seek bar and ±10 s
 - [x] Classic players: VLC, foobar2000, Winamp, PotPlayer, MPC, mpv
 - [x] Synced lyrics (opt-in)
-- [x] Full music view: big cover, lyrics you click to jump to, shuffle, repeat, choice of player *(2.1)*
+- [x] Music Mode: the words full screen or in a window, three looks (Constellation, Big Word, Lines) compared live in small, edge light, opening from the island, seek, shuffle, repeat, choice of player *(2.1)*
 - [x] Album colours on the glass, and an Album rim
 - [x] Liquid spring motion; Calm (default) and Lively feels *(Calm in 2.1)*
 - [x] Shapes: Capsule, Rounded, Square, Notch, Drop; sizes Slim, Regular, Tall
@@ -183,22 +183,25 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Reserve a strip so maximised windows don't go under the island (option)
 
 ### Music Mode — [11](research/11-music-mode.md)
-- [ ] Music Mode as a full-screen or windowed scene, opened by double-clicking the art or a hotkey
+- [x] Music Mode as a full-screen or windowed scene, opened by clicking the art or with a shortcut you choose *(2.1)*
 - [ ] Presets, first two: **Album Glow** (default) and **Minimal Mono** (big clock, low power)
-- [ ] Prototype: **Constellation** lyrics (glass droplet nodes, liquid bridges, seeded shape per song)
+- [x] **Constellation** lyrics (a star per word, a seeded shape per line) *(2.1)*
 - [ ] Prototype: **Ink** liquid colour background reacting to bass and to phrases arriving
 - [ ] Prototype: **Orbit** lyrics (phrases circling the art)
 - [ ] Aurora background (may merge with Ink)
 - [ ] Layouts: Lyrics, Artwork, Visual, Clock & music; landscape, portrait and ultrawide variants
-- [ ] Controls that appear on mouse move and hide after 3 s; full keyboard control
+- [x] Controls that appear on mouse move and hide after 3 s; full keyboard control *(2.1)*
 - [ ] Clean view and a "Clean screenshot" button (Music Mode window only)
-- [ ] Paused state that still looks good; instrumental layout for songs without lyrics
+- [x] Paused state that still looks good; instrumental layout for songs without lyrics *(2.1)*
 - [ ] Intensity slider (Off / Subtle / Full) and Liquid intensity slider
 - [ ] Rise / Drift / Wave word entrances; heavier weight on louder sections (variable font)
 - [ ] Echo for repeated words ("oh, oh, oh")
+- [x] **Big Word** lyrics: one huge word at a time *(2.1)*
+- [x] Edge light in the cover's colours, brighter with the music, never flashing *(2.1)*
+- [x] Lite mode, by itself on battery, weak graphics and while another app fills a screen *(2.1)*
 - [ ] Whole-line reveal for fast songs, automatically
-- [ ] Lyrics offset per track (±5 s), remembered
-- [ ] Import `.lrc` files; word timing from enhanced LRC; "estimated" label otherwise
+- [x] Lyrics offset per track (±5 s), remembered *(2.1)*
+- [x] Import `.lrc` files; word timing from enhanced LRC; "estimated" label otherwise *(2.1)*
 - [ ] "Wrong lyrics?" button: next match, offset, or hide for this song
 - [ ] Translation line from the user's own file
 - [ ] Background and duet vocals when the lyric file marks them
