@@ -24,6 +24,7 @@ public sealed class SettingsPhraseTests(ITestOutputHelper output)
         ("stop the glow", "island", "Screen glow"),
         ("turn off the screen glow", "island", "Screen glow"),
         ("disable the light around the screen", "island", "Screen glow"),
+        ("a dot round the screen while i focus", "island", "One Lap"),
         ("make the glow weaker", "island", "Intensity"),
         ("hide the island", "island", "Show the Dynamic Island"),
         ("turn off the island", "island", "Show the Dynamic Island"),

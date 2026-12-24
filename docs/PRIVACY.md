@@ -78,7 +78,7 @@ Pictures and recordings you explicitly capture can be saved as files outside the
 | Names and connection state of **paired** Bluetooth devices (device watchers plus each paired device's `ConnectionStatusChanged` event); names of plugged-in USB devices | Bluetooth and USB alerts. Windows pushes the changes; nothing scans for nearby devices, and listening for a device's status does not connect to it | No (not logged) |
 | A Bluetooth device's battery level, as Windows already records it (the `DEVPKEY_Bluetooth_Battery` device property), read once or twice in the few seconds after that device connects | "Connected · 80% battery" on the Bluetooth card. Nothing is sent to the device | No (not logged) |
 
-**Rain soon** (Dynamic Island › Reminders, **off by default**) uses the weather request described below. While it is on — and only if weather itself is on — WinOrbit asks for your place's forecast every 30 minutes even when no weather is on screen. It shares the weather cache, so with a weather widget open there are no extra requests. Each request shows in the network ledger.
+**Rain soon** (Dynamic Island › Reminders and focus, **off by default**) uses the weather request described below. While it is on — and only if weather itself is on — WinOrbit asks for your place's forecast every 30 minutes even when no weather is on screen. It shares the weather cache, so with a weather widget open there are no extra requests. Each request shows in the network ledger.
 
 ## 3. Network access
 

@@ -77,6 +77,7 @@ internal static class PlainWords
         ["island/Words for every song"] = "lyrics early late timing",
         ["island/Announce track changes"] = "new song music message",
         ["island/Album colours"] = "art cover",
+        ["island/One Lap"] = "focus timer pomodoro progress around screen",
         ["island/Swipe to skip tracks"] = "swiping gesture next",
         ["island/Volume and brightness meter"] = "popup flyout hud",
         ["island/Bluetooth devices"] = "alert",
