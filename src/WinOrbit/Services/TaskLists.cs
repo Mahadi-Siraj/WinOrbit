@@ -9,8 +9,8 @@ internal static class TaskLists
             ? settings.Widgets.Where(w => w.Visible && w.Kind == "tasks").DistinctBy(w => w.Id)
             : [];
 
-    internal static string Title(WidgetInstance widget) =>
-        widget.Variant == "objectives" ? "Today's objectives" : widget.Opt("title", "Tasks");
+    internal static string Title(WidgetInstance? widget) =>
+        widget is null ? "Your day" : widget.Variant == "objectives" ? "Today's objectives" : widget.Opt("title", "Tasks");
 
     internal static bool Open(TaskItem item) => !item.Done && !string.IsNullOrWhiteSpace(item.Text);
 
@@ -23,27 +23,41 @@ internal static class TaskLists
         return true;
     }
 
-    internal static void Change(WidgetInstance widget, TaskItem task, bool done)
+    /// <summary>The day's own list, for the launcher: when it has something, or when its board is there to show it.</summary>
+    internal static bool HasDay(AppSettings settings, UserData data) =>
+        data.Tasks.TryGetValue(UserData.DayTasksKey, out var own) && own.Count > 0 || settings.Island.Modules.Contains("day")
+        || settings.Layout.WidgetsVisible && settings.Widgets.Any(w => w.Visible && w.Kind == "day");
+
+    /// <summary>Every list there is to work on: the visible Tasks widgets, and the day's own list (null) when it has something.</summary>
+    internal static IEnumerable<(WidgetInstance? Widget, TaskItem Task)> Everything(AppSettings settings, UserData data) =>
+        Visible(settings).Select(w => ((WidgetInstance?)w, w.Id)).Append((null, UserData.DayTasksKey))
+            .SelectMany(l => data.Tasks.TryGetValue(l.Item2, out var list) ? list.Select(t => (l.Item1, t)) : []);
+
+    private static bool Usable(WidgetInstance? widget) => widget is null || Visible(Hub.Settings).Contains(widget);
+    internal static string Key(WidgetInstance? widget) => widget?.Id ?? UserData.DayTasksKey;
+
+    /// <param name="widget">The Tasks widget the list belongs to; null is the day's own list.</param>
+    internal static void Change(WidgetInstance? widget, TaskItem task, bool done)
     {
-        if (!Visible(Hub.Settings).Contains(widget) || !Hub.Store.Data.Tasks.TryGetValue(widget.Id, out var list)
+        if (!Usable(widget) || !Hub.Store.Data.Tasks.TryGetValue(Key(widget), out var list)
             || !TryChange(list, task, done, out bool finished)) return;
         Save(widget);
         if (finished) Hub.Island.Feedback.ListFinished(list.Count(t => !string.IsNullOrWhiteSpace(t.Text)));
     }
 
-    internal static void Add(WidgetInstance widget, string text)
+    internal static void Add(WidgetInstance? widget, string text)
     {
-        if (string.IsNullOrWhiteSpace(text) || !Visible(Hub.Settings).Contains(widget)) return;
+        if (string.IsNullOrWhiteSpace(text) || !Usable(widget)) return;
         var lists = Hub.Store.Data.Tasks;
-        if (!lists.TryGetValue(widget.Id, out var list)) lists[widget.Id] = list = [];
+        if (!lists.TryGetValue(Key(widget), out var list)) lists[Key(widget)] = list = [];
         list.Add(new TaskItem { Text = text.Trim() });
         Save(widget);
     }
 
-    private static void Save(WidgetInstance widget)
+    private static void Save(WidgetInstance? widget)
     {
         Hub.Store.SaveData();
-        Hub.Widgets.WindowOf(widget)?.RefreshTasks();
+        if (widget is not null) Hub.Widgets.WindowOf(widget)?.RefreshTasks();
     }
 }
 

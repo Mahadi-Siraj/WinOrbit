@@ -585,6 +585,7 @@ public sealed class AppSettings
     public AiChatSettings Ai { get; set; } = new();
     public GameBarSettings GameBar { get; set; } = new();
     public MusicModeSettings MusicMode { get; set; } = new();
+    public DaySettings Day { get; set; } = new();
     public AutomationSettings Automation { get; set; } = new();
     public RainmeterPrefs Rainmeter { get; set; } = new();
     /// <summary>Snapshot taken before the last profile was applied, for "Restore previous".</summary>
@@ -627,6 +628,59 @@ public sealed class FocusSession
     public string Label { get; set; } = "Focus";
 }
 
+/// <summary>Time spent on one kind of thing. Both times are UTC, so a change of the clocks cannot bend it.</summary>
+public sealed class DaySpan
+{
+    public DateTime Start { get; set; }
+    public DateTime End { get; set; }
+    /// <summary>"study", "work" or "business"; their names are in <see cref="DaySettings"/>.</summary>
+    public string Kind { get; set; } = "";
+}
+
+/// <summary>The kind that is running now.</summary>
+public sealed class DayRun
+{
+    public string Kind { get; set; } = "";
+    public DateTime Start { get; set; }
+    /// <summary>The last moment WinOrbit knows it was running (UTC). After a crash or a night asleep the time ends here.</summary>
+    public DateTime Seen { get; set; }
+    /// <summary>It runs and pauses with a focus block.</summary>
+    public bool Timed { get; set; }
+}
+
+/// <summary>What one kind of time is called, and how much of it a day should have (0 = no goal).</summary>
+public sealed class DayKind
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public int GoalMinutes { get; set; }
+}
+
+/// <summary>Your day: water and time.</summary>
+public sealed class DaySettings
+{
+    public List<DayKind> Kinds { get; set; } = new()
+    {
+        new() { Id = "study", Name = "Study", GoalMinutes = 120 },
+        new() { Id = "work", Name = "Work", GoalMinutes = 240 },
+        new() { Id = "business", Name = "Business", GoalMinutes = 60 }
+    };
+    /// <summary>Glasses a day.</summary>
+    public int WaterGoal { get; set; } = 8;
+    /// <summary>Minutes without a glass after which the island says so; 0 = never.</summary>
+    public int WaterEvery { get; set; }
+
+    /// <summary>The kind to change, put back if the file has lost it.</summary>
+    internal DayKind Of(string id)
+    {
+        if (Kinds.FirstOrDefault(k => k?.Id == id) is { } kind) return kind;
+        Kinds.Add(kind = new DayKind { Id = id, Name = NameOf(id) });
+        return kind;
+    }
+
+    internal static string NameOf(string id) => id switch { "study" => "Study", "work" => "Work", "business" => "Business", "focus" => "Focus", _ => id };
+}
+
 /// <summary>An event added in the island's calendar. Stays on this PC.</summary>
 public sealed class CalendarEvent
 {
@@ -667,7 +721,15 @@ public sealed class UserData
     /// <summary>The day the daily checklist last ran, so a restart doesn't repeat it. Stays on this PC.</summary>
     public DateTime? CheckedOn { get; set; }
 
+    /// <summary>Tracked time, oldest first, up to 400 days back. Stays on this PC.</summary>
+    public List<DaySpan> Spans { get; set; } = new();
+    public DayRun? Run { get; set; }
+    /// <summary>Glasses of water: for each day ("2026-12-24") the minutes after midnight they were drunk at. Stays on this PC.</summary>
+    public Dictionary<string, List<int>> Water { get; set; } = new();
+
     [JsonIgnore] public const string IslandNoteKey = "island";
+    /// <summary>The task list of the day when no Tasks widget is on the desktop.</summary>
+    [JsonIgnore] public const string DayTasksKey = "day";
 }
 
 /// <summary>Local, optional screen-edge light and island greetings. Older installations remain quiet.</summary>

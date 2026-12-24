@@ -1,0 +1,40 @@
+using WinOrbit.Day;
+using WinOrbit.Island;
+using WinOrbit.Services;
+
+namespace WinOrbit.Launcher;
+
+/// <summary>"water", "study 45m", "start work" and "stop" typed into the launcher, once you use the day at all.</summary>
+internal static class DayCommand
+{
+    internal static LauncherItem? Item(string query)
+    {
+        if (!Hub.Day.InUse || DayWords.Read(query, Hub.Settings.Day.Kinds, Hub.Day.Run is not null) is not { } ask) return null;
+        var today = Hub.Day.Sips(DateTime.Now).Count;
+        var name = Hub.Day.Name(ask.Kind.Length > 0 ? ask.Kind : Hub.Day.Run?.Kind ?? "");
+        var (key, title, about) = ask.Act switch
+        {
+            DayAct.Water => ("act:day-water", "Drink a glass of water", $"{today} of {Hub.Day.WaterGoal} today"),
+            DayAct.Stop when Hub.Day.Run is not { } run || ask.Kind.Length > 0 && ask.Kind != run.Kind => ("", "", ""),
+            DayAct.Stop => ("act:day-stop", $"Stop {name}", DayMath.Long(Hub.Day.RunTime) + " so far"),
+            _ when ask.Minutes > 0 => ("act:day-for", $"{name} for {DayMath.Long(TimeSpan.FromMinutes(ask.Minutes))}", "A focus block that counts for your day"),
+            _ when Hub.Day.Run?.Kind == ask.Kind => ("", "", ""),
+            _ => ("act:day-start", $"Start {name}", "Counts in your day until you stop it" + (Hub.Day.Run is { } now ? $" · ends {Hub.Day.Name(now.Kind)}" : "")),
+        };
+        if (key.Length == 0) return null;
+        return new LauncherItem
+        {
+            Kind = ItemKind.Action, Key = key, Title = title, Subtitle = about, Glyph = ask.Act == DayAct.Water ? IslandWindow.GlyphWater : IslandWindow.GlyphDay,
+            Score = Score(query, ask.Act == DayAct.Start ? name : ""), Run = () => { var said = DayBoard.Do(ask); Hub.Island.Peek(ask.Act == DayAct.Water ? IslandWindow.GlyphWater : IslandWindow.GlyphDay, said); }
+        };
+    }
+
+    internal const double WordScore = 60;
+
+    /// <summary>One word, or no more than a kind's name ("VS Code"), may as well be an app's name, so the app stays first.</summary>
+    internal static double Score(string query, string name)
+    {
+        query = query.Trim();
+        return query.Contains(' ') && !query.Equals(name, StringComparison.CurrentCultureIgnoreCase) ? 10_000 : WordScore;
+    }
+}

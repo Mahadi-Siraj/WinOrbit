@@ -20,19 +20,20 @@ internal static class TaskCommand
         bool add = mode == "add", done = mode == "done";
         if (add || done || mode == "open") term = split.ElementAtOrDefault(1)?.Trim() ?? "";
         var words = term.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        var widgets = TaskLists.Visible(settings).ToList();
+        List<WidgetInstance?> lists = [.. TaskLists.Visible(settings)];
+        if (TaskLists.HasDay(settings, data)) lists.Add(null);
         int number = 0;
-        foreach (var widget in widgets)
+        foreach (var widget in lists)
         {
             var title = TaskLists.Title(widget);
-            if (widgets.Count > 1) title = $"{++number} · {title}";
+            if (lists.Count > 1) title = $"{++number} · {title}";
             if (add && term.Length > 0)
             {
                 results.Add(Row($"Add to {title}", term, () => TaskLists.Add(widget, term)));
                 if (results.Count == max) break;
                 continue;
             }
-            if (add || !data.Tasks.TryGetValue(widget.Id, out var list)) continue;
+            if (add || !data.Tasks.TryGetValue(TaskLists.Key(widget), out var list)) continue;
             foreach (var item in list)
             {
                 if (item.Done != done || string.IsNullOrWhiteSpace(item.Text)
@@ -42,7 +43,7 @@ internal static class TaskCommand
                 if (results.Count == max) return results;
             }
         }
-        if (widgets.Count == 0)
+        if (lists.Count == 0)
             results.Add(Row("No visible task lists", "Enter to manage widgets", () => App.Current.ShowMain("widgets")));
         else if (results.Count == 0)
             results.Add(Row(add ? "What do you need to do?" : "No matching tasks",

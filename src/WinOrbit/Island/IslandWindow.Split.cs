@@ -35,7 +35,7 @@ public partial class IslandWindow
     /// <summary>The capsule is showing a live activity that a short alert shouldn't push aside.</summary>
     private bool PillBusy => S.SplitAlerts && !_expanded && !_card && IsVisible && Pill.ActualWidth > 0
         && CNormal.Visibility == Visibility.Visible && CHud.Visibility != Visibility.Visible && CPeek.Visibility != Visibility.Visible
-        && (CMedia.Visibility == Visibility.Visible || CCall.Visibility == Visibility.Visible || CLeave.Visibility == Visibility.Visible || CTimer.Visibility == Visibility.Visible || CDownload.Visibility == Visibility.Visible);
+        && (CMedia.Visibility == Visibility.Visible || CCall.Visibility == Visibility.Visible || CLeave.Visibility == Visibility.Visible || CTimer.Visibility == Visibility.Visible || CDay.Visibility == Visibility.Visible || CDownload.Visibility == Visibility.Visible);
 
     private void InitSplit()
     {
@@ -307,10 +307,11 @@ public partial class IslandWindow
 
     /// <summary>
     /// Which ongoing activities the capsule and the bubble show, most important first: a screen recording, a call, a
-    /// leaving time, a timer, a download, activities from scripts and apps (<paramref name="apps"/> of them), then music. The capsule takes
+    /// leaving time, a timer, a download, activities from scripts and apps (<paramref name="apps"/> of them), then music and the
+    /// day's running kind (<see cref="DayFirst"/> says which of the two is first). The capsule takes
     /// the first; the bubble the second (when two-activity mode is on).
     /// </summary>
-    internal static (string? First, string? Second) Activities(bool rec, bool call, bool timer, bool download, int apps, bool media, bool leave = false)
+    internal static (string? First, string? Second) Activities(bool rec, bool call, bool timer, bool download, int apps, bool media, bool leave = false, bool day = false, bool playing = true)
     {
         var list = new List<string>(8);
         if (rec) list.Add("rec");
@@ -320,14 +321,16 @@ public partial class IslandWindow
         if (download) list.Add("download");
         if (apps > 0) list.Add("app");
         if (apps > 1) list.Add("app2");
+        if (DayFirst(day, media, playing)) { list.Add("day"); day = false; }
         if (media) list.Add("media");
+        if (day) list.Add("day");
         return (list.Count > 0 ? list[0] : null, list.Count > 1 ? list[1] : null);
     }
 
     /// <summary>The island tab a second activity's bubble opens: its own, if you keep that tab.</summary>
     internal static string? SecondTab(string? second, IReadOnlyCollection<string> tabs)
     {
-        var tab = second switch { "media" => "media", "timer" => "focus", "leave" => "calendar", _ => null };
+        var tab = second switch { "media" => "media", "timer" => "focus", "leave" => "calendar", "day" => "day", _ => null };
         return tab is not null && tabs.Contains(tab) ? tab : null;
     }
 
@@ -355,9 +358,9 @@ public partial class IslandWindow
         SatGlyph.Visibility = Visibility.Collapsed;
         SatText.Visibility = Visibility.Collapsed;
         SatActivity.Visibility = Visibility.Visible;
-        SatRing.Visibility = id is "timer" or "leave" ?   // a download's full size is not known, so it gets no ring
+        SatRing.Visibility = id is "timer" or "leave" or "day" ?   // a download's full size is not known, so it gets no ring
             Visibility.Visible : Visibility.Collapsed;
-        SatRing.SetResourceReference(Ring.InkProperty, id == "leave" ? "T.Own.calendar" : "T.Own.timer");
+        SatRing.SetResourceReference(Ring.InkProperty, id == "leave" ? "T.Own.calendar" : id == "day" && Hub.Day.Run is { } on ? "T.Own." + on.Kind : "T.Own.timer");
         string tip;
         switch (id)
         {
@@ -381,6 +384,13 @@ public partial class IslandWindow
                 SatActGlyph.Visibility = Visibility.Visible;
                 tip = LeaveTip();
                 break;
+            case "day":
+                SatArt.Background = null;
+                SatRing.Value = DayDone();
+                SatActGlyph.Text = GlyphDay;
+                SatActGlyph.Visibility = Visibility.Visible;
+                tip = DayTip();
+                break;
             case "download":
                 SatArt.Background = null;
                 SatActGlyph.Text = Glyph.Download;
@@ -397,7 +407,7 @@ public partial class IslandWindow
                 tip = "Microphone in use";
                 break;
         }
-        if (id is not ("app" or "app2")) SatActGlyph.SetResourceReference(TextBlock.ForegroundProperty, id == "call" ? "T.Text" : SubjectColours.KeyFor(SatActGlyph.Text));
+        if (id is not ("app" or "app2")) SatActGlyph.SetResourceReference(TextBlock.ForegroundProperty, id == "call" ? "T.Text" : id == "day" && Hub.Day.Run is { } runs ? "T.Own." + runs.Kind : SubjectColours.KeyFor(SatActGlyph.Text));
         Satellite.ToolTip = tip;
         System.Windows.Automation.AutomationProperties.SetName(Satellite, tip);
 

@@ -88,7 +88,7 @@ public partial class IslandWindow
     private void OnTimeChanged() { UpdateClock(); AlignClock(); }
 
     /// <summary>With the screen off or the PC locked nobody sees the bars, so they rest.</summary>
-    private void OnScreenForLive() => Dispatcher.BeginInvoke(() => { UpdateEqualizerDrive(); UpdateCallDrive(); UpdateGlanceLife(); CheckReminders(DateTime.Now); });
+    private void OnScreenForLive() => Dispatcher.BeginInvoke(() => { UpdateEqualizerDrive(); UpdateCallDrive(); UpdateGlanceLife(); CheckReminders(DateTime.Now); TellDayEnded(); });
 
     private void CleanupLive()
     {
@@ -328,12 +328,14 @@ public partial class IslandWindow
             case "agent": DemoAgents(); break;
             case "usage": DemoUsage(); break;
             case "wallpaper": DemoWallpaper(); break;
+            case "water": ShowThirsty(false); break;
+            case "day-ended": ShowDayEnded("work", DateTime.Today.AddHours(17.5), false, false); break;
             case "two": DemoTwo(); break;
             case "notification": DemoNotification(); break;
             case "open": Expand(false); break;   // opens the panel (closes again on its own); for testing the morph
             case "tabs": Expand(false); EditTabs(); break;   // the island's tab chooser
             case { } page when page.StartsWith("open:", StringComparison.Ordinal)
-                && page[5..] is "media" or "system" or "controls" or "focus" or "calendar" or "weather" or "notes" or "clipboard" or "shelf" or "agents" or "usage" or "notifications" or "ai" or "wallpaper":
+                && page[5..] is "media" or "system" or "controls" or "focus" or "calendar" or "weather" or "notes" or "clipboard" or "shelf" or "agents" or "usage" or "notifications" or "ai" or "wallpaper" or "day":
                 Expand(false); ShowTab(page[5..]); break;   // "open:controls": the panel on that page
             case "timer-done": ShowCard(Glyph.Stopwatch, "Timer done", "10 minutes finished", Done, 4, finishFrom: OwnColour("timer")); break;
             case "focus-done":

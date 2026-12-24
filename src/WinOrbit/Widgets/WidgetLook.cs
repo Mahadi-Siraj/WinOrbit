@@ -131,6 +131,8 @@ internal sealed class SegmentBar : UniformGrid
     private bool _hot;
 
     public double HotAbove { get; init; } = 90;
+    /// <summary>The brush of the lit cells.</summary>
+    public string Colour { get; init; } = "T.Accent";
 
     public SegmentBar(int cells = 24, double height = 6)
     {
@@ -152,6 +154,6 @@ internal sealed class SegmentBar : UniformGrid
         if (lit == _lit && hot == _hot) return;
         _lit = lit; _hot = hot;
         for (var k = 0; k < _cells.Count; k++)
-            _cells[k].SetResourceReference(Shapes.Shape.FillProperty, k < lit ? (hot ? "T.Warn" : "T.Accent") : "T.Track");
+            _cells[k].SetResourceReference(Shapes.Shape.FillProperty, k < lit ? (hot ? "T.Warn" : Colour) : "T.Track");
     }
 }

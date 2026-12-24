@@ -657,6 +657,9 @@ public sealed class TimerService
         Start();
     }
 
+    /// <summary>For tests: as if it had been running for so much longer.</summary>
+    internal void Ago(TimeSpan more) => _startedAt -= more;
+
     public void Stop(bool notify = true)
     {
         if (Running) { _banked += DateTime.UtcNow - _startedAt; Running = false; }
@@ -672,16 +675,17 @@ public sealed class TimerService
         Changed?.Invoke();
     }
 
-    private void OnTick()
+    internal void OnTick()
     {
         if (Mode != TimerMode.Stopwatch && Elapsed >= Total)
         {
             var finished = Mode;
+            var late = Elapsed - Total;   // it ran out while the PC slept
             Stop(false);
             _banked = TimeSpan.Zero;
             if (finished == TimerMode.Focus)
             {
-                _store.Data.Sessions.Add(new FocusSession { Start = DateTime.Now - Total, Minutes = (int)Math.Round(Total.TotalMinutes) });
+                _store.Data.Sessions.Add(new FocusSession { Start = DateTime.Now - late - Total, Minutes = (int)Math.Round(Total.TotalMinutes) });
                 if (_store.Data.Sessions.Count > 2000) _store.Data.Sessions.RemoveRange(0, 500);
                 _store.SaveData();
                 Mode = TimerMode.Break;

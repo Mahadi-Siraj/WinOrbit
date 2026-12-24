@@ -176,6 +176,7 @@ public sealed class IslandPage : PageBase
         "controls" => "Volume, brightness (DDC/CI), Wi-Fi, Bluetooth and quick toggles.",
         "focus" => "Pomodoro, countdown and stopwatch.",
         "calendar" => "The month, your events (kept on this PC) and reminders.",
+        "day" => "Study, work and business time, water, what is next and to do, on one line. Names and goals below.",
         "weather" => "Now, the next hours and days. Needs weather turned on in Settings › Privacy.",
         "notes" => "A scratchpad saved on this PC.",
         "clipboard" => "Recent copies: text, links, images, files. Needs Clipboard history.",
@@ -252,6 +253,40 @@ public sealed class IslandPage : PageBase
     }
 
     private static void Save() { Hub.Store.Save(); Hub.Island.Apply(); }
+
+    /// <summary>The Day tab: its three kinds with a goal each, and water.</summary>
+    private static UIElement DaySection()
+    {
+        var d = Hub.Settings.Day;
+        void Keep() { Hub.Store.Save(); Hub.Day.Refresh(); }
+        var rows = new List<UIElement>
+        {
+            Kit.ToggleRow("Day tab", "Adds a Day tab to the island. Press play when you study or work and the line lifts; press the glass when you drink. Focus blocks, your calendar and your tasks are on it too. There is a Day widget as well, and both show the same. All of it stays on this PC.",
+                S.Modules.Contains("day"), v => { Island.TabChoice.Set("day", v); Save(); }, false, Island.IslandWindow.GlyphDay)
+        };
+        foreach (var id in DayBook.KindIds)
+        {
+            var kind = d.Of(id);
+            var name = new TextBox { Text = Hub.Day.Name(id), Width = 110, MaxLength = 16, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
+            var usual = DaySettings.NameOf(id);
+            System.Windows.Automation.AutomationProperties.SetName(name, usual + ": its name");
+            name.LostFocus += (_, _) =>
+            {
+                kind.Name = name.Text.Trim() is { Length: > 0 } n ? n : usual;
+                name.Text = kind.Name;
+                Keep();
+            };
+            var goal = Kit.Slider(0, 600, kind.GoalMinutes, v => { kind.GoalMinutes = (int)Math.Round(v); Keep(); }, v => v < 1 ? "No goal" : DayMath.Long(TimeSpan.FromMinutes(Math.Round(v))), 150, 15);
+            Kit.NameFromLabel(goal, usual + ": goal for a day", null);
+            rows.Add(Kit.Row(usual, "What you call it, and how much of it you want in a day.", Kit.Buttons(name, goal)));
+        }
+        rows.Add(Kit.SliderRow("Glasses of water a day", null, 1, 20, Hub.Day.WaterGoal, v => { d.WaterGoal = (int)Math.Round(v); Keep(); }, v => $"{v:0}", step: 1));
+        var every = new[] { 0, 60, 90, 120 };
+        rows.Add(Kit.Row("Remind me to drink", "A card on the island when that long has passed without a glass, between 7 in the morning and 10 at night. Not after you had enough for the day.",
+            Kit.Segmented(new[] { "Off", "1 h", "1½ h", "2 h" }, Math.Max(0, Array.IndexOf(every, d.WaterEvery)), i => { d.WaterEvery = every[i]; Keep(); }, "Remind me to drink")));
+        rows.Add(Try(("Water card", "water"), ("Ended while asleep", "day-ended")));
+        return Kit.Fold(Island.IslandWindow.GlyphDay, "Your day", "Time for study and work, and water.", "Three things you spend time on, each with its own colour, and the glasses you drink.", Kit.FoldState.First, [.. rows]);
+    }
 
     private static Border MusicModeSection()
     {
@@ -608,6 +643,7 @@ public sealed class IslandPage : PageBase
             Try(("App activity", "activity")))));
 
         Children.Add(Kit.Heading("Tabs with their own setup"));
+        Children.Add(DaySection());
         var exe = AgentSetup.ExePath();
         Children.Add(Kit.Adv(Kit.Fold(GlyphAgentsRow, "Coding agents", "See what your AI coding tools are doing.", "See what AI coding tools on this PC are doing — Claude Code, Codex or your own scripts — in an Agents tab on the island, with a card when one needs your OK and a short note when it's done. Off by default. WinOrbit doesn't change those tools' settings: copy the setup for each tool you use.", Kit.FoldState.First,
             Kit.ToggleRow("Coding agents", @"Adds the Agents tab and listens for the tools' updates on the local pipe \\.\pipe\WinOrbit.Island (programs running as you only; never reachable from the network). Each session shows a short title (its first request), its folder's name and a few words like ""Editing app.cs"". Nothing is saved: the list is in memory, sessions drop off after three hours of silence or when their window is closed, and turning this off clears it.",
@@ -746,6 +782,25 @@ public sealed class WidgetsPage : PageBase
             clocks.Children.Add(card);
         }
         Children.Add(Kit.Fold(Glyph.Clock, "Clocks", "Straight on your wallpaper, or on a glass card.", "Date and time as part of your wallpaper. Each one sits straight on the desktop with a soft shadow; right-click it to change the style or size, or to put it on a glass card.", Kit.FoldState.None, clocks));
+
+        // Your day, one part per widget, live.
+        var day = Kit.Gallery();
+        foreach (var (id, name, about, size, bare) in GlanceWidget.Styles)
+        {
+            var (w, h) = (WidgetSizes.Of(size).Width, WidgetSizes.Of(size).Height);
+            var preview = new GlanceWidget(new WidgetInstance { Kind = "glance", Variant = id, Width = w, Height = h }) { Width = w - WidgetView.Inset * 2, Height = h - WidgetView.Inset * 2, IsHitTestVisible = false };
+            _previews.Add(preview);
+            var sp = new StackPanel();
+            sp.Children.Add(new Viewbox { Height = 112, Stretch = System.Windows.Media.Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = preview });
+            sp.Children.Add(Ui.Text(name, "Text.Body", 13, FontWeights.SemiBold).With(t => t.Margin = new Thickness(2, 9, 0, 2)));
+            sp.Children.Add(Ui.Text(about, "Text.Caption", 11.5).With(t => { t.Margin = new Thickness(2, 0, 0, 0); t.Height = 32; t.TextTrimming = TextTrimming.CharacterEllipsis; }));
+            var card = new Button { Width = 264, Margin = new Thickness(6), Padding = new Thickness(10), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Top, ToolTip = $"Add {name} to your desktop", Content = sp };
+            KeyboardNavigation.SetTabNavigation(sp, KeyboardNavigationMode.None);
+            System.Windows.Automation.AutomationProperties.SetName(card, $"Add {name}");
+            card.Click += (_, _) => { Hub.Widgets.Add("glance", id, new Dictionary<string, string> { ["style"] = bare ? "bare" : "" }, null, size); RenderPlaced(); };
+            day.Children.Add(card);
+        }
+        Children.Add(Kit.Fold(Island.IslandWindow.GlyphDay, "Your day at a glance", "Water, goals, what runs now, your week.", "Small widgets for one part of your day each. They count together with the island's Day tab and the big Day widget: press play on one and all of them know.", Kit.FoldState.None, day));
 
         // Text-only pieces that go with the clock skins, so the whole desktop reads as one design.
         var matching = Kit.Gallery();

@@ -277,8 +277,10 @@ public class OneLapTests
         try { check(lap, Windows, p => path = p); }
         finally { Hub.Timers.Reset(); lap.Close(); panel?.Close(); }
         Assert.Empty(Windows());
+        // Your day listens too, for as long as the app runs. The lap must be gone.
         foreach (var name in new[] { "Changed", "Completed" })
-            Assert.Null(typeof(TimerService).GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(Hub.Timers));
+            Assert.All((typeof(TimerService).GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(Hub.Timers) as Delegate)?.GetInvocationList() ?? [],
+                d => Assert.IsType<DayBook>(d.Target));
     });
 
     private static void Wait(double seconds)

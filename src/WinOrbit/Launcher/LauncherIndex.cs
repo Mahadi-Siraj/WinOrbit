@@ -216,6 +216,7 @@ public static class LauncherIndex
         if (Units.TryConvert(q, out var converted))
             results.Add(new LauncherItem { Kind = ItemKind.Calc, Key = "unit", Title = "= " + converted, Subtitle = "Enter copies the result", Glyph = "", Score = 10_000, Run = () => Clipboard.SetText(converted) });
         if (GlowCommand.Item(q) is { } glow) results.Add(glow);
+        if (DayCommand.Item(q) is { } day) results.Add(day);
         if (TimerCommand.Item(q, Hub.Timers) is { } timer) results.Add(timer);
         if (ReminderCommand.Item(q) is { } reminder) results.Add(reminder);
         if (WorldTime.Item(q) is { } worldTime) results.Add(worldTime);

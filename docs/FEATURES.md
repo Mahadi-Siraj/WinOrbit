@@ -43,6 +43,7 @@ Last updated 24 December 2026. 2.0 is released; everything marked *(2.1)* is bui
 - [x] Travel time on events: a countdown to the leaving time, then one card
 - [x] Weather and "rain soon" (opt-in)
 - [x] Focus timer, quick notes, system monitor
+- [x] Your day: study, work, business and water on one line, with goals, tasks and what is next; in step with six widgets and the launcher (opt-in) *(2.1)*
 - [x] One Lap: a small dot goes once round the edge of the screen in the length of a focus block, with a notch for the next event (opt-in) *(2.1)*
 - [x] Clipboard history (opt-in, memory only)
 - [x] Master mode: 22 sliders, a colour for each thing, saved looks and look codes

@@ -134,7 +134,9 @@ public sealed class Store
     }
 
     public void Save() { _dirtySettings = true; Arm(); }
-    public void SaveData() { _dirtyData = true; Arm(); }
+    public void SaveData() { _dirtyData = true; Arm(); DataChanged?.Invoke(); }
+    /// <summary>Something of yours changed (a task, an event, a glass of water…), wherever that was. Raised where it happened; views gather several into one refresh.</summary>
+    internal event Action? DataChanged;
 
     private void Arm()
     {

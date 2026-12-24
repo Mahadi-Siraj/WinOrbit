@@ -16,6 +16,8 @@ public static class WidgetCatalog
         new("focus", "Focus timer", "Pomodoro, countdown and stopwatch with today's session count.", Glyph.Stopwatch, "Productivity", 336, 336, 220, 240, i => new FocusWidget(i)),
         new("notes", "Notes", "A sticky note that saves as you type. Stored only on this PC.", Glyph.Note, "Productivity", 336, 160, 160, 120, i => new NotesWidget(i)),
         new("tasks", "Tasks", "A checklist for tasks or daily objectives.", Glyph.List, "Productivity", 336, 336, 220, 160, i => new TasksWidget(i)),
+        new("day", "Day", "Your day as a line: study, work and business, water, what is next and what is left to do. The same as the island's Day tab.", Island.IslandWindow.GlyphDay, "Productivity", 336, 336, 300, 150, i => new DayWidget(i)),
+        new("glance", "Day at a glance", "One part of your day in a small widget: what runs now, water, your goals, the week or only the line. Right-click › Shows.", Island.IslandWindow.GlyphDay, "Productivity", 160, 160, 140, 100, i => new GlanceWidget(i)),
         new("launcher", "Launcher", "Pin apps, files and folders. Drop items onto it to add them.", Glyph.Tiles, "Desktop", 336, 160, 150, 96, i => new LauncherWidget(i)),
         new("recyclebin", "Recycle Bin", "Item count and size, with open and empty actions.", Glyph.Delete, "Desktop", 160, 160, 150, 104, i => new RecycleBinWidget(i)),
         new("battery", "Battery", "Charge, charging and time left, as a slim outline. Shows mains power on a PC without a battery.", Glyph.Battery, "System", 160, 160, 120, 64, i => new BatteryWidget(i)) { DefaultStyle = "bare" },

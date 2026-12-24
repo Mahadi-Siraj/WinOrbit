@@ -40,6 +40,7 @@ internal sealed class SettingsDesk : IDisposable
         Hub.Monitor = new SystemMonitor(ui);
         Hub.Media = new MediaService(ui);
         Hub.Timers = new TimerService(store);
+        Hub.Day = new DayBook(store, Hub.Timers);
         Hub.Foreground = new ForegroundWatcher();
         Hub.Net = new NetworkGate(() => Hub.Settings.Privacy, () => Hub.Settings.Ai.Enabled);
         Hub.Weather = new WeatherService(Hub.Net, () => Hub.Settings.Privacy);

@@ -227,7 +227,7 @@ public partial class IslandWindow
     private void Poke() { if (_expanded) ArmCollapse(); }
 
     // A pointer resting on the open island (reading the weather, say) keeps it open; leaving starts the short count.
-    private bool BusyInside => _pinned || _dragging || _seekDragging || Pill.IsMouseOver || NotesBox.IsKeyboardFocusWithin || CalAdd.IsKeyboardFocusWithin
+    private bool BusyInside => _pinned || _dragging || _seekDragging || Pill.IsMouseOver || NotesBox.IsKeyboardFocusWithin || CalAdd.IsKeyboardFocusWithin || _day?.Box?.IsKeyboardFocusWithin == true || _dayMenu is not null
         || (_tab == "ai" && (Hub.AiChat.Busy || TabAi.IsKeyboardFocusWithin));   // typing to the AI, or its answer is still coming
 
     /// <summary>Keyboard interaction is opt-in: only then does the island accept focus.</summary>
@@ -253,7 +253,7 @@ public partial class IslandWindow
         if (typing) return;
         var tabs = ActiveTabs();
         var i = Math.Max(0, tabs.IndexOf(_tab));
-        if (e.Key is Key.Right or Key.Left && Keyboard.FocusedElement is not Slider)
+        if (e.Key is Key.Right or Key.Left && Keyboard.FocusedElement is not (Slider or Day.DayLine))
         {
             var next = tabs[(i + (e.Key == Key.Right ? 1 : tabs.Count - 1)) % tabs.Count];
             ShowTab(next);

@@ -149,6 +149,11 @@
                             <TextBlock Text="&#xE916;" Style="{StaticResource Icon}" FontSize="13" Foreground="{DynamicResource T.Own.timer}" Margin="0,0,7,0"/>
                             <d:RollingText x:Name="CTimerText" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource T.Own.timer}"/>
                         </StackPanel>
+                        <!-- Time on study, work or business (IslandWindow.Day.cs), in the kind's own colour -->
+                        <StackPanel x:Name="CDay" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock x:Name="CDayGlyph" Text="&#xE9D9;" Style="{StaticResource Icon}" FontSize="13" Margin="0,0,7,0"/>
+                            <d:RollingText x:Name="CDayText" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </StackPanel>
                         <StackPanel x:Name="CDownload" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
                             <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="13" Foreground="{DynamicResource T.Own.download}" Margin="0,0,7,0"/>
                             <TextBlock x:Name="CDownloadText" FontSize="12.5" VerticalAlignment="Center" MaxWidth="150" TextTrimming="CharacterEllipsis"/>
@@ -424,6 +429,7 @@
 
                         <!-- Coding agents (built in code; only when coding agents are on) -->
                         <Grid x:Name="TabAgents" Visibility="Collapsed"/>
+                        <Grid x:Name="TabDay" Visibility="Collapsed"/>
                         <Grid x:Name="TabUsage" Visibility="Collapsed"/>
                         <Grid x:Name="TabWallpaper" Visibility="Collapsed"/>
                         <Grid x:Name="TabNotifications" Visibility="Collapsed"/>

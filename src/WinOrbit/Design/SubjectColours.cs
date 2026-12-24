@@ -27,6 +27,10 @@ internal static class SubjectColours
         new("download", "Downloads", "The arrow and its ring", Glyph.Download, Color.FromRgb(0x0A, 0x84, 0xFF)),
         new("files", "File shelf", "Files and the drop area", Glyph.Folder, Color.FromRgb(0x40, 0xC8, 0xE0)),
         new("calendar", "Calendar", "The name of the day", Glyph.Calendar, Color.FromRgb(0xFF, 0x45, 0x3A)),
+        new("study", "Study", "Time for study on your day", Glyph.Education, Color.FromRgb(0x9D, 0x8C, 0xFF)),
+        new("work", "Work", "Time for work on your day", Glyph.Work, Color.FromRgb(0x3D, 0xDC, 0x97)),
+        new("business", "Business", "Time for business on your day", Glyph.Diagnostic, Color.FromRgb(0xFF, 0x7A, 0x93)),
+        new("water", "Water", "The glass and its drops", Glyph.Drop, Color.FromRgb(0x4C, 0xC2, 0xFF)),
         new("ai", "AI chat and usage", "The sparkle and the bars", Glyph.Chip, Color.FromRgb(0xBF, 0x5A, 0xF2)),
     ];
 

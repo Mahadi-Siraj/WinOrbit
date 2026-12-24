@@ -44,6 +44,10 @@ public class TaskCommandTests
         Assert.Empty(Find("/task", 0));
         settings.Layout.WidgetsVisible = false;
         Assert.Equal("No visible task lists", Assert.Single(Find("/task")).Title);
+        // What was typed on the Day tab has no widget, and is a list all the same.
+        data.Tasks[UserData.DayTasksKey] = [new() { Text = "Buy milk" }];
+        Assert.Equal(("Buy milk", "Your day · Enter to complete"), (Find("/task")[0].Title, Assert.Single(Find("/task")).Subtitle));
+        Assert.Equal("Add to Your day", Assert.Single(Find("/task add x")).Title);
     }
 
     [Fact]

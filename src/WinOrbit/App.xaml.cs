@@ -142,6 +142,8 @@ public partial class App : Application
         Hub.Monitor = new SystemMonitor(Dispatcher);
         Hub.Media = new MediaService(Dispatcher);
         Hub.Timers = new TimerService(store);
+        Hub.Day = new DayBook(store, Hub.Timers);
+        Hub.Day.Load();
         Hub.Foreground = new ForegroundWatcher();
         Hub.Net = new NetworkGate(() => Hub.Settings.Privacy, () => Hub.Settings.Ai.Enabled);
         Hub.Weather = new WeatherService(Hub.Net, () => Hub.Settings.Privacy);
@@ -186,6 +188,8 @@ public partial class App : Application
         Hub.Clipboard.Apply();
         Hub.Power.Start();
         Hub.Power.TimeChanged += Hub.Widgets.RefreshTime;   // a new time zone shows at once, not after a restart
+        Hub.Power.TimeChanged += Hub.Day.PlanWater;
+        Hub.Power.ScreenChanged += () => Dispatcher.BeginInvoke(() => Hub.Day?.Away(Hub.Power.Locked || Hub.Power.Display == 0));
         Hub.Devices.Apply();
         Hub.GameBar.Start();
 
@@ -204,6 +208,7 @@ public partial class App : Application
         Hub.LiveGlass?.Apply();
         RegisterHotkeys();
         if (page is null) Hub.Island.Feedback.Startup();
+        Hub.Day.TellEnded();
         Hub.Shell.AddTray("WinOrbit");
         Hub.Shell.TrayLeftClick += () => ShowMain(null);
         Hub.Shell.TrayRightClick += ShowTrayMenu;
@@ -486,6 +491,7 @@ public partial class App : Application
         {
             try { stop(); } catch (Exception ex) { Log.Error("Shutdown", ex); }
         }
+        Stop(() => Hub.Day?.Close());
         Stop(() => Hub.Store.Flush());
         Stop(() => Hub.Island?.CloseAll());
         Stop(() => Hub.Widgets?.CloseAll());
@@ -538,7 +544,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         SystemParameters.StaticPropertyChanged -= OnSystemMotion;
-        try { Hub.Store?.Flush(); } catch (Exception ex) { Log.Warn("Saving settings on exit: " + ex.Message); }
+        try { Hub.Day?.Close(); Hub.Store?.Flush(); } catch (Exception ex) { Log.Warn("Saving settings on exit: " + ex.Message); }
         try { Hub.Shell?.RemoveTray(); } catch (Exception ex) { Log.WarnOnce("Removing tray icon", ex); }
         _mutex?.Dispose();
         base.OnExit(e);

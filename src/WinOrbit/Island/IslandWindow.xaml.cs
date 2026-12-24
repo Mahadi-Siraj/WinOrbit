@@ -148,8 +148,8 @@ public partial class IslandWindow : Window
         public const double Response = 0.4, Open = 0.8, Close = 0.9, Fit = 0.88, CloseResponse = 0.36;
     }
 
-    /// <summary>The Control Centre tab is taller (three rows of tiles); the others share one height.</summary>
-    private double HeightFor(string tab) => tab == "controls" ? ControlsHeight : ExpandedHeight;
+    /// <summary>The Control Centre and Day tabs are taller; the others share one height.</summary>
+    private double HeightFor(string tab) => tab is "controls" or "day" ? ControlsHeight : ExpandedHeight;
 
     public static readonly DependencyProperty RadiusProperty = DependencyProperty.Register(nameof(Radius), typeof(double), typeof(IslandWindow),
         new PropertyMetadata(19.0, (d, _) => ((IslandWindow)d).ApplyCorners()));
@@ -199,7 +199,7 @@ public partial class IslandWindow : Window
         Loaded += OnLoaded;
         Closed += OnClosed;
         DpiChanged += (_, _) => Dispatcher.BeginInvoke(Place);
-        Deactivated += (_, _) => { if (_interactive && _expanded && !_pinned && !_closing) Collapse(); };
+        Deactivated += (_, _) => { if (_interactive && _expanded && !_pinned && _dayMenu is null && !_closing) Collapse(); };
         PreviewKeyDown += OnKey;
 
         Pill.MouseLeftButtonDown += OnPillDown;
@@ -293,6 +293,7 @@ public partial class IslandWindow : Window
         Hub.Media.TrackChanged += OnTrackChanged;
         Hub.Timers.Changed += OnTimerChanged;
         Hub.Timers.Completed += OnTimerCompleted;
+        InitDay();
         Hub.Foreground.FullscreenChanged += ApplyVisibility;
         MusicMode.CoveredChanged += ApplyVisibility;
         Hub.Foreground.ForegroundChanged += ApplyVisibility;
@@ -334,6 +335,7 @@ public partial class IslandWindow : Window
         Hub.Media.TrackChanged -= OnTrackChanged;
         Hub.Timers.Changed -= OnTimerChanged;
         Hub.Timers.Completed -= OnTimerCompleted;
+        CleanupDay();
         Hub.Foreground.FullscreenChanged -= ApplyVisibility;
         MusicMode.CoveredChanged -= ApplyVisibility;
         Hub.Foreground.ForegroundChanged -= ApplyVisibility;
@@ -611,7 +613,12 @@ public partial class IslandWindow : Window
         var apps = ActivityCount;
         var showApp = apps > 0 && !showDownload && !showTimer && !showLeave && !showCall && !showRec;
 
-        // One live activity in the capsule keeps it calm: recording > microphone > time to leave > timer > download > app activity > media.
+        var ahead = showApp || showDownload || showTimer || showLeave || showCall || showRec;
+        var dayRuns = DayRunning;
+        var showDay = !ahead && DayFirst(dayRuns, showMedia, media.IsPlaying);
+
+        // One live activity in the capsule keeps it calm: recording > microphone > time to leave > timer > download > app activity > media,
+        // and the day's running kind before a paused song or after a playing one.
         // The next one in line gets the side bubble (Split.cs).
         UpdateRec(showRec);
         UpdateCall(showCall);
@@ -619,7 +626,8 @@ public partial class IslandWindow : Window
         CTimer.Visibility = showTimer ? Visibility.Visible : Visibility.Collapsed;
         CDownload.Visibility = showDownload ? Visibility.Visible : Visibility.Collapsed;
         UpdateAppActivity(showApp);
-        CMedia.Visibility = showMedia && !showTimer && !showDownload && !showApp && !showLeave && !showCall && !showRec ? Visibility.Visible : Visibility.Collapsed;
+        UpdateDay(showDay);
+        CMedia.Visibility = showMedia && !ahead && !showDay ? Visibility.Visible : Visibility.Collapsed;
         if (showTimer) { CTimerText.Rolls = FinalSeconds(timers.Mode, timers.Remaining); CTimerText.Text = timers.Display; }
         if (showDownload) CDownloadText.Text = _downloads.Active!.Value.Name;
         if (CMedia.Visibility == Visibility.Visible)
@@ -630,7 +638,7 @@ public partial class IslandWindow : Window
         }
         UpdateEqualizerDrive();
 
-        var activity = showRec || showCall || showLeave || showTimer || showDownload || showApp || CMedia.Visibility == Visibility.Visible;
+        var activity = ahead || showDay || CMedia.Visibility == Visibility.Visible;
         var parts = GlanceParts(Glance, S.ShowTime, S.ShowDate, S.ShowSystem, activity);
         CTime.Visibility = parts.Time ? Visibility.Visible : Visibility.Collapsed;
         CDate.Visibility = parts.Date ? Visibility.Visible : Visibility.Collapsed;
@@ -643,7 +651,7 @@ public partial class IslandWindow : Window
         UpdateMonitorSubscription();
         FitCompact();
         UpdateArtWash();
-        var (_, second) = Activities(showRec, CallActive, S.ShowTimer && timers.IsActive, S.WatchDownloads && _downloads.Active is not null, apps, showMedia, _leave is not null);
+        var (_, second) = Activities(showRec, CallActive, S.ShowTimer && timers.IsActive, S.WatchDownloads && _downloads.Active is not null, apps, showMedia, _leave is not null, dayRuns, media.IsPlaying);
         SetSecond(second);
         UpdateAppClock(ShownActivity());
     }
@@ -654,7 +662,7 @@ public partial class IslandWindow : Window
     {
         if (_expanded) return;
         // Children that just became visible may not have been measured yet; measure fresh, then re-check once layout settles.
-        foreach (var fe in new FrameworkElement[] { CTitle, CMedia, CCallText, CCall, CRec, CRecText, CLeave, CLeaveText, CTimer, CDownload, CApp, CAppTitle, CAppValue, CSys, CTime, CDate, CNormal, CPeek, Compact }) fe.InvalidateMeasure();
+        foreach (var fe in new FrameworkElement[] { CTitle, CMedia, CCallText, CCall, CRec, CRecText, CLeave, CLeaveText, CTimer, CDay, CDownload, CApp, CAppTitle, CAppValue, CSys, CTime, CDate, CNormal, CPeek, Compact }) fe.InvalidateMeasure();
         if (!_refitQueued)
         {
             _refitQueued = true;
