@@ -105,6 +105,7 @@ The open panel's size is a setting (`Island.PanelWidth`/`PanelHeight`, read thro
 * Something finished: `ShowCard(…, finishFrom: colour)` closes a ring in that colour into a green tick (`IslandWindow.Finish.cs`). Wrap it in `ShowOrOwe(() => …)` when the news may arrive while the island is open: it is then shown after closing, unless it is older than ten minutes. Never use it for the user's own click.
 * Numbers that change on their own use `RollingText` (`Design/RollingText.cs`) instead of a `TextBlock`; only the digits that changed roll.
 * The shelf's drag and drop motion is `IslandWindow.Swallow.cs`: `OpenMouth`, `LeanTo`, `Swallow`. Preview it with `--page demo:shelf-drop`, and dragging out with `demo:shelf-out`.
+* The drop tiles are `DropTiles.cs`: which tiles (`For`), where (`Layout`, `Hits`) and how far they lean (`Lean`) are pure and tested, and `DropWords` holds every text. `PutOutTiles`, `AimAt` and `SwallowInto` in `IslandWindow.Swallow.cs` drive them; `_tilesOut` keeps `RenderShelf` off meanwhile. The work is `FileShelf.MakeAsync` (`Services/ShelfJob.cs`): one job at a time, made in `shelf\making` and moved only when finished, so a cancel leaves nothing. Progress and results are told by `IslandWindow.Making.cs` (`Make`, `Say`, `Note`). `demo:shelf-tiles` plays a drop with made-up files; `demo:shelf-tiles:zip`, `:smaller`, `:text`, `:mixed` and `:keep` hold still for eight seconds. Tests: `DropTileTests`.
 * Reduced Motion (`Motion.Intensity` = 0) makes everything snap straight to the end.
 
 ### Shapes and screen edges

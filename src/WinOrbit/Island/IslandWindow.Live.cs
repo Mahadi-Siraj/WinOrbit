@@ -49,6 +49,7 @@ public partial class IslandWindow
         Hub.Lyrics.AccessChanged += ReloadLyrics;
         Hub.Lyrics.WordsRenewed += OnWordsRenewed;
         Hub.Shelf.Changed += OnShelfChanged;
+        Hub.Shelf.JobChanged += OnShelfJob;
         Hub.Power.PowerSourceChanged += OnPowerSource;
         Hub.Power.BatteryChanged += OnBattery;
         Hub.Power.BrightnessChanged += OnBrightness;
@@ -104,6 +105,7 @@ public partial class IslandWindow
         Hub.Lyrics.WordsRenewed -= OnWordsRenewed;
         ++_lyricsVersion;
         Hub.Shelf.Changed -= OnShelfChanged;
+        Hub.Shelf.JobChanged -= OnShelfJob;
         Hub.Power.PowerSourceChanged -= OnPowerSource;
         Hub.Power.BatteryChanged -= OnBattery;
         Hub.Power.BrightnessChanged -= OnBrightness;
@@ -335,6 +337,7 @@ public partial class IslandWindow
             case "timer-done": ShowCard(Glyph.Stopwatch, "Timer done", "10 minutes finished", Done, 4, finishFrom: OwnColour("timer")); break;
             case "shelf-drop": DemoSwallow(); break;
             case "shelf-out": DemoTakeOut(); break;
+            case "shelf-tiles" or "shelf-tiles:zip" or "shelf-tiles:smaller" or "shelf-tiles:text" or "shelf-tiles:mixed" or "shelf-tiles:keep": DemoTiles(what[11..].TrimStart(':')); break;
             case "download": ShowCard(Glyph.Download, "report.pdf", "Downloaded · click to open", Connected, 4, finishFrom: OwnColour("download"),
                 actions: new (string, string, Action)[] { (Glyph.Folder, "Show in folder", () => { }) }); break;
         }

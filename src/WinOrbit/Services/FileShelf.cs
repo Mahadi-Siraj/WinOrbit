@@ -1,5 +1,4 @@
 using System.IO;
-using System.IO.Compression;
 using System.Windows.Media.Imaging;
 using WinOrbit.Core;
 
@@ -22,10 +21,10 @@ public sealed class ShelfItem
 /// <summary>
 /// The island's file shelf. Drop files, folders, text or links on the island, then drag them out into any app later.
 /// Items are references: WinOrbit never copies or moves your files. The list is kept in data.json so it survives a
-/// restart. Pictures pasted from the clipboard and "Zip all" archives are the only files the shelf writes, and they go
-/// in WinOrbit's own "shelf" folder, which is tidied whenever they leave the shelf. Nothing here touches the network.
+/// restart. Pasted pictures, zips and converted copies (ShelfJob.cs) are the only files the shelf writes, and they go in
+/// WinOrbit's own "shelf" folder, which is tidied whenever they leave the shelf. Nothing here touches the network.
 /// </summary>
-public sealed class FileShelf
+public sealed partial class FileShelf
 {
     internal const int MaxItems = 40, MaxText = 8000;
 
@@ -98,35 +97,6 @@ public sealed class FileShelf
     {
         var n = List.RemoveAll(i => Gone(i, File.Exists, Directory.Exists));
         if (n > 0) Commit();
-    }
-
-    /// <summary>Packs every file and folder on the shelf into one zip in the shelf folder and puts the zip on the shelf.</summary>
-    public string? ZipAll()
-    {
-        var sources = FilePaths.Where(p => File.Exists(p) || Directory.Exists(p)).ToList();
-        if (sources.Count == 0) return null;
-        try
-        {
-            Directory.CreateDirectory(Folder);
-            var zip = System.IO.Path.Combine(Folder, ZipName(DateTime.Now));
-            using (var archive = ZipFile.Open(zip, ZipArchiveMode.Create))
-            {
-                var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var src in sources)
-                {
-                    if (File.Exists(src)) archive.CreateEntryFromFile(src, UniqueEntry(System.IO.Path.GetFileName(src), used), CompressionLevel.Optimal);
-                    else
-                    {
-                        var root = UniqueEntry(System.IO.Path.GetFileName(src.TrimEnd('\\', '/')), used);
-                        foreach (var f in Directory.EnumerateFiles(src, "*", SearchOption.AllDirectories))
-                            archive.CreateEntryFromFile(f, root + "/" + System.IO.Path.GetRelativePath(src, f).Replace('\\', '/'), CompressionLevel.Optimal);
-                    }
-                }
-            }
-            AddPaths(new[] { zip });
-            return zip;
-        }
-        catch (Exception ex) { Log.Warn("Shelf zip: " + ex.Message); return null; }
     }
 
     // ------------------------------------------------------------------ pictures: convert and shrink
@@ -269,6 +239,7 @@ public sealed class FileShelf
             // Only the shelf writes into "converted", so whatever there is off the shelf can go.
             if (Directory.Exists(ConvertedFolder))
                 foreach (var f in Directory.EnumerateFiles(ConvertedFolder).Where(f => !keep.Contains(f))) File.Delete(f);
+            if (Job is null && Directory.Exists(MakingFolder)) Directory.Delete(MakingFolder, true);
         }
         catch (Exception ex) { Log.Warn("Shelf tidy: " + ex.Message); }
     }

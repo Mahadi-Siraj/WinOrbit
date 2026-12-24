@@ -47,15 +47,15 @@ public partial class IslandWindow
         if (!_dragging && Math.Abs(dx) + Math.Abs(dy) < 7) return;
         if (!_dragging)
         {
-            var file = _cardFile is { } f && File.Exists(f) ? f : null;
-            var target = PressOn(_pressedCard, CardShowing, true, file is not null);
+            var files = _cardFiles?.Where(File.Exists).ToArray() ?? [];
+            var target = PressOn(_pressedCard, CardShowing, true, files.Length > 0);
             if (target != PressTarget.Island)
             {
                 // Dragging a file card carries the file, not the island.
                 _pressed = false;
                 GoOn();
                 Pill.ReleaseMouseCapture();
-                if (target == PressTarget.Card) DragCardFile(file!);
+                if (target == PressTarget.Card) DragCardFiles(files);
                 return;
             }
         }

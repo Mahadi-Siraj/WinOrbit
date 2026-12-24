@@ -24,18 +24,24 @@ public partial class IslandWindow
 
     // ------------------------------------------------------------------ dropping in
 
-    private static bool HasShelfData(DragEventArgs e) =>
-        e.Data.GetDataPresent(DataFormats.FileDrop) || e.Data.GetDataPresent(DataFormats.UnicodeText);
+    private bool Takes(DragEventArgs e) => !_dragOut && S.Modules.Contains("shelf")
+        && (e.Data.GetDataPresent(DataFormats.FileDrop) || e.Data.GetDataPresent(DataFormats.UnicodeText));
 
     private void OnDragEnter(object sender, DragEventArgs e)
     {
-        if (_dragOut || !HasShelfData(e) || !S.Modules.Contains("shelf")) { e.Effects = DragDropEffects.None; e.Handled = true; return; }
+        if (!Takes(e)) { e.Effects = DragDropEffects.None; e.Handled = true; return; }
+        if (!_dragVisit.Active && ShelfMouth.Visibility == Visibility.Visible) { CloseMouth(); RenderShelf(); }   // a preview was playing with files of its own
         _dragVisit.Enter(_tab, _pinned);
+        var arriving = !_expanded || _tab != "shelf" || _editingTabs;
         if (!_expanded) Expand(false);
-        if (_tab != "shelf") ShowTab("shelf");
+        if (_tab != "shelf" || _editingTabs) ShowTab("shelf");
         _pinned = true;   // stay open while the user aims for the shelf
         if (ShelfMouth.Visibility != Visibility.Visible)
-            OpenMouth(ReleaseLabel(e.Data.GetData(DataFormats.FileDrop) as string[], e.Data.GetData(DataFormats.UnicodeText) as string));
+        {
+            var files = e.Data.GetData(DataFormats.FileDrop) as string[];
+            // One thing is made at a time: while it is, files dropped here are kept, as they are without tiles.
+            OpenMouth(ReleaseLabel(files, e.Data.GetData(DataFormats.UnicodeText) as string), files, Hub.Shelf.Job is null ? DropTiles.For(files, File.Exists, Directory.Exists) : null, arriving);
+        }
         LeanTo(e.GetPosition(Pill));
         e.Effects = DropEffect(e);
         e.Handled = true;
@@ -46,8 +52,12 @@ public partial class IslandWindow
     private void OnDragOver(object sender, DragEventArgs e)
     {
         _dragVisit.Over();
-        if (ShelfMouth.Visibility == Visibility.Visible) LeanTo(e.GetPosition(Pill));
-        e.Effects = _dragOut || !HasShelfData(e) ? DragDropEffects.None : DropEffect(e);
+        if (ShelfMouth.Visibility == Visibility.Visible)
+        {
+            AimAt(e.GetPosition(ShelfTiles));
+            LeanTo(e.GetPosition(Pill));
+        }
+        e.Effects = Takes(e) ? DropEffect(e) : DragDropEffects.None;
         e.Handled = true;
     }
 
@@ -77,7 +87,23 @@ public partial class IslandWindow
     private void OnDrop(object sender, DragEventArgs e)
     {
         e.Handled = true;
-        if (_dragOut) return;
+        e.Effects = Takes(e) ? DropEffect(e) : DragDropEffects.None;   // never "moved": the program they came from would delete them
+        if (e.Effects == DragDropEffects.None) return;
+        if (_expanded && _tab == "shelf") AimAt(e.GetPosition(ShelfTiles));
+        if (_expanded && _tab == "shelf" && _tilesOut && ShelfTiles.Aimed is { } what && e.Data.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } held)
+        {
+            var stay = _dragVisit.Take() is { Pinned: true };
+            SetPinned(stay);
+            var swallowed = new TaskCompletionSource();
+            SwallowInto(new ShelfItem { Kind = Directory.Exists(held[0]) ? ShelfKind.Folder : ShelfKind.File, Path = held[0] }, e.GetPosition(Pill), () =>
+            {
+                if (stay || _dragVisit.Active) { if (_expanded && _tab == "shelf") RenderShelf(); }
+                else Collapse();   // there is nothing to see on the shelf yet: the capsule tells the rest
+                swallowed.TrySetResult();
+            });
+            Make(what, held, swallowed.Task);
+            return;
+        }
         CloseMouth();
         SetPinned(_expanded && _dragVisit.Take() is { Pinned: true });   // the shelf stays in view; the pin is the user's
         var (added, dropped) = (0, 0);
@@ -125,7 +151,7 @@ public partial class IslandWindow
             else if (Clipboard.ContainsText()) added = Hub.Shelf.AddText(Clipboard.GetText()) ? 1 : 0;
         }
         catch (Exception ex) { Log.Warn("Shelf paste: " + ex.Message); }
-        if (added == 0) Peek(Glyph.Info, "Nothing on the clipboard to shelve", 1.8);
+        if (added == 0) Say(Glyph.Info, "Nothing on the clipboard to shelve", 1.8);
         else AnnounceShelf(added);
     }
 
@@ -135,18 +161,22 @@ public partial class IslandWindow
 
     private void RenderShelf()
     {
+        if (_tilesOut) return;   // files are held over the tiles: nothing moves now, and it is drawn when they are gone
+        ClearTiles();
         EndSwallow();
         Hub.Shelf.Prune();
         var items = Hub.Shelf.Items;
         ShelfList.Children.Clear();
         ShelfEmpty.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         var files = items.Count(i => i.Kind != ShelfKind.Text);
-        ShelfHeader.Text = FileShelf.Summary(files, items.Count - files) + (items.Count == 0 ? "" : " · drag out to use");
+        ShelfHeader.Text = ShelfHeading();
 
         ShelfTools.Children.Clear();
+        ShelfTools.Tag = Hub.Shelf.Job;
+        if (Hub.Shelf.Job is { } job) ShelfTools.Children.Add(ShelfTool(Glyph.Cancel, CancelTip, job.Cancel));
         ShelfTools.Children.Add(ShelfTool(GlyphPaste, "Paste from the clipboard", PasteToShelf));
         if (files > 1) ShelfTools.Children.Add(DragAllHandle(files));
-        if (files > 0) ShelfTools.Children.Add(ShelfTool(GlyphZip, "Zip all files into one archive (added to the shelf)", ZipShelf));
+        if (files > 0 && Hub.Shelf.Job is null) ShelfTools.Children.Add(ShelfTool(GlyphZip, "Zip all files into one archive (added to the shelf)", ZipShelf));
         if (items.Count > 0) ShelfTools.Children.Add(ShelfTool(Glyph.Delete, "Clear the shelf (your files stay where they are)", Hub.Shelf.Clear));
 
         foreach (var item in items.ToList()) ShelfList.Children.Add(ShelfChip(item));
@@ -157,12 +187,7 @@ public partial class IslandWindow
     private static Button ShelfTool(string glyph, string tip, Action click) =>
         Ui.IconButton(glyph, tip, click, 28).With(b => { b.FontSize = 13; b.Margin = new Thickness(2, 0, 0, 0); });
 
-    private void ZipShelf()
-    {
-        Peek(GlyphZip, "Zipping…", 1.5);
-        var zip = Hub.Shelf.ZipAll();
-        Peek(zip is null ? Glyph.Warning : GlyphZip, zip is null ? "Couldn't make the zip" : "Zip added to the shelf", 2);
-    }
+    private void ZipShelf() => Make(ShelfAction.Zip, [.. Hub.Shelf.FilePaths]);
 
     /// <summary>A handle that drags every file on the shelf out at once.</summary>
     private FrameworkElement DragAllHandle(int files)
@@ -213,7 +238,11 @@ public partial class IslandWindow
         corner.Children.Add(Ui.IconButton(Glyph.Cancel, text ? "Remove from shelf" : "Remove from shelf (the file stays)", () => Hub.Shelf.Remove(item), 20).With(b => b.FontSize = 8));
         g.Children.Add(corner);
         chip.MouseEnter += (_, _) => corner.Visibility = Visibility.Visible;
-        chip.MouseLeave += (_, _) => corner.Visibility = Visibility.Hidden;
+        chip.MouseLeave += (_, _) => { if (!chip.IsKeyboardFocusWithin) corner.Visibility = Visibility.Hidden; };
+        // By keyboard the same: Tab to a chip, and on to its buttons.
+        chip.Focusable = true;
+        chip.SetResourceReference(FocusVisualStyleProperty, "Focus");
+        chip.IsKeyboardFocusWithinChanged += (_, _) => corner.Visibility = chip.IsKeyboardFocusWithin || chip.IsMouseOver ? Visibility.Visible : Visibility.Hidden;
         chip.Child = g;
 
         chip.MouseLeftButtonDown += (_, e) =>
@@ -273,13 +302,13 @@ public partial class IslandWindow
     {
         var menu = new ContextMenu { PlacementTarget = target, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
         var read = new MenuItem { Header = "Copy text in picture" };
-        read.Click += (_, _) => CopyPictureText(item);
+        read.Click += (_, _) => CopyPictureText(item.Path);
         menu.Items.Add(read);
         menu.Items.Add(new Separator());
         foreach (var (label, to) in FileShelf.ConvertChoices(item.Path))
         {
             var mi = new MenuItem { Header = label };
-            mi.Click += (_, _) => ConvertShelf(item, to);
+            mi.Click += (_, _) => { if (to == ShelfConvert.Smaller) Make(ShelfAction.Smaller, [item.Path]); else ConvertShelf(item, to); };
             menu.Items.Add(mi);
         }
         var wasPinned = _pinned;
@@ -290,25 +319,25 @@ public partial class IslandWindow
 
     private async void ConvertShelf(ShelfItem item, ShelfConvert to)
     {
-        Peek(GlyphConvert, "Converting…", 6);
+        Say(GlyphConvert, "Converting…", 6);
         var path = await Hub.Shelf.ConvertAsync(item.Path, to);
-        Peek(path is null ? Glyph.Warning : GlyphConvert, path is null ? "Couldn't convert that picture" : $"{Path.GetFileName(path)} is on the shelf", 2.2);
+        Say(path is null ? Glyph.Warning : GlyphConvert, path is null ? "Couldn't convert that picture" : $"{Path.GetFileName(path)} is on the shelf", 2.2);
     }
 
     /// <summary>Reads the picture's text on this PC (Windows' own text recognition) and puts it on the clipboard.</summary>
-    private async void CopyPictureText(ShelfItem item)
+    private async void CopyPictureText(string path)
     {
-        Peek(Glyph.Note, "Reading the text…", 8);
-        var (outcome, text) = await PictureText.ReadAsync(item.Path);
+        Say(Glyph.Note, "Reading the text…", 8);
+        var (outcome, text) = await PictureText.ReadAsync(path);
         switch (outcome)
         {
             case PictureText.Outcome.Read:
-                try { Clipboard.SetText(text); Peek(Glyph.Copy, PictureText.CopiedNote(text), 2.2); }
-                catch (Exception ex) { Log.Warn("Picture text copy: " + ex.Message); Peek(Glyph.Warning, "Couldn't reach the clipboard", 2); }
+                try { Clipboard.SetText(text); Say(Glyph.Copy, PictureText.CopiedNote(text), 2.2); }
+                catch (Exception ex) { Log.Warn("Picture text copy: " + ex.Message); Say(Glyph.Warning, "Couldn't reach the clipboard", 2); }
                 break;
-            case PictureText.Outcome.NoText: Peek(Glyph.Note, "No text found in that picture", 2); break;
-            case PictureText.Outcome.NoLanguage: Peek(Glyph.Warning, "Windows has no text-recognition language", 3); break;
-            default: Peek(Glyph.Warning, "Couldn't read that picture", 2); break;
+            case PictureText.Outcome.NoText: Say(Glyph.Note, "No text found in that picture", 2); break;
+            case PictureText.Outcome.NoLanguage: Say(Glyph.Warning, "Windows has no text-recognition language", 3); break;
+            default: Say(Glyph.Warning, "Couldn't read that picture", 2); break;
         }
     }
 
@@ -428,6 +457,8 @@ internal sealed class DragVisit
     private (string Tab, bool Pinned)? _before;
     private bool _leaving;
 
+    /// <summary>Something is being held over the island.</summary>
+    internal bool Active => _before is not null;
     internal void Enter(string tab, bool pinned) { _leaving = false; _before ??= (tab, pinned); }
     internal void Over() => _leaving = false;
     internal bool Leave() => _leaving = _before is not null;

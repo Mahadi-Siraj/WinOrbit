@@ -183,6 +183,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Agent "working": a dot circling the rim
 - [x] Agent "waiting": the orange rim breathes
 - [x] Drag swell: the shelf reaches for a file held over it, makes room for it and swallows it
+- [x] Drop tiles: zip, smaller copy or copy text by letting go on a tile, with progress, Cancel and a result card you can drag out *(2.1)*
 - [x] Held card: what you drag off the shelf hangs from the pointer and swings; it settles where it is taken, or flies home
 - [ ] Rain shimmer on the glass while it's raining (opt-in, very subtle)
 - [ ] Seasonal accents (snow on the island in winter), opt-in

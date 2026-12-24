@@ -37,12 +37,12 @@ public partial class IslandWindow
     /// <param name="switchColor">The switch's "on" colour when it differs from the tile (e.g. a grey "off" tile).</param>
     /// <param name="art">Fill the tile with this image (album artwork) instead of an icon.</param>
     /// <param name="onClick">Clicking the card does this (and closes it) instead of opening the island.</param>
-    /// <param name="file">Dragging the card drags this file into another app.</param>
+    /// <param name="files">Dragging the card drags these files into another app.</param>
     /// <param name="actions">Small icon buttons on the right of the card.</param>
     /// <param name="finishFrom">Something finished: its ring, in this colour, closes and becomes a green check mark.</param>
     /// <param name="logo">An app's logo, shown whole in the middle of a neutral glass tile (notifications).</param>
     public void ShowCard(string glyph, string title, string subtitle, Color color, double seconds = 3, bool? toggle = null, string? cap = null, Color? switchColor = null, ImageSource? art = null,
-        Action? onClick = null, string? file = null, IReadOnlyList<(string Glyph, string Name, Action Do)>? actions = null, ImageSource? logo = null, Color? finishFrom = null)
+        Action? onClick = null, IReadOnlyList<string>? files = null, IReadOnlyList<(string Glyph, string Name, Action Do)>? actions = null, ImageSource? logo = null, Color? finishFrom = null)
     {
         if (_expanded || !IsVisible) return;
         EndSatellite(true);   // a card takes over the whole island
@@ -51,7 +51,7 @@ public partial class IslandWindow
         _cardId++;
         UpdateEqualizerDrive();
         _cardIsMedia = false;
-        SetCardActions(onClick, file, actions);
+        SetCardActions(onClick, files, actions);
         _hudTimer?.Stop(); _peekTimer.Stop();
         CHud.Visibility = Visibility.Collapsed; CPeek.Visibility = Visibility.Collapsed; CNormal.Visibility = Visibility.Visible;
 
@@ -147,14 +147,14 @@ public partial class IslandWindow
     }
 
     private Action? _cardClick;
-    private string? _cardFile;
+    private IReadOnlyList<string>? _cardFiles;
     private bool _dragOut;
-    private bool CardInteractive => _card && (_cardClick is not null || _cardFile is not null || CardActions.Children.Count > 0);
+    private bool CardInteractive => _card && (_cardClick is not null || _cardFiles is not null || CardActions.Children.Count > 0);
 
-    private void SetCardActions(Action? onClick, string? file, IReadOnlyList<(string Glyph, string Name, Action Do)>? actions)
+    private void SetCardActions(Action? onClick, IReadOnlyList<string>? files, IReadOnlyList<(string Glyph, string Name, Action Do)>? actions)
     {
         _cardClick = onClick;
-        _cardFile = file;
+        _cardFiles = files;
         CardActions.Children.Clear();
         foreach (var (glyph, name, act) in actions ?? Array.Empty<(string, string, Action)>())
         {
@@ -169,8 +169,8 @@ public partial class IslandWindow
         Card.IsHitTestVisible = CardActions.Children.Count > 0;
     }
 
-    /// <summary>Drag the card's file out into another app (a chat, an email, a folder).</summary>
-    private void DragCardFile(string file)
+    /// <summary>Drag the card's files out into another app (a chat, an email, a folder).</summary>
+    private void DragCardFiles(string[] files)
     {
         var card = CardShowing;
         _cardTimer?.Stop();
@@ -180,8 +180,8 @@ public partial class IslandWindow
         Pill.QueryContinueDrag += Released;
         try
         {
-            TakeOut(CardTile, [ShelfChip(new ShelfItem { Kind = ShelfKind.File, Path = file })], 1);
-            taken = DragDrop.DoDragDrop(Pill, new DataObject(DataFormats.FileDrop, new[] { file }), DragDropEffects.Copy | DragDropEffects.Link) != DragDropEffects.None;
+            TakeOut(CardTile, [.. files.Take(3).Select(f => ShelfChip(new ShelfItem { Kind = ShelfKind.File, Path = f }))], files.Length);
+            taken = DragDrop.DoDragDrop(Pill, new DataObject(DataFormats.FileDrop, files), DragDropEffects.Copy | DragDropEffects.Link) != DragDropEffects.None;
         }
         catch (Exception ex) { Log.Warn("Card drag: " + ex.Message); }
         finally

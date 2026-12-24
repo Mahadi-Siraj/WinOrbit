@@ -93,7 +93,7 @@ public partial class IslandWindow
             return;
         }
         ShowCard(glyph, title, detail + " · click to open · drag to share", Shot, 7, art: thumb,
-            onClick: () => OpenFile(path), file: path, actions: FileActions(path));
+            onClick: () => OpenFile(path), files: [path], actions: FileActions(path));
     }
 
     /// <summary>The capsule's centre in screen pixels, where a fresh screenshot flies to.</summary>

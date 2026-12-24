@@ -129,7 +129,7 @@ public class ShelfTests
         Assert.Equal(opens, IslandWindow.SafeToOpen(path));
 
     [Fact]
-    public void Shelf_add_remove_and_zip_work_on_real_files()
+    public async Task Shelf_add_remove_and_zip_work_on_real_files()
     {
         var root = Path.Combine(Path.GetTempPath(), "wo-shelf-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -148,10 +148,9 @@ public class ShelfTests
             Assert.True(shelf.AddText(" hello "));
             Assert.Equal(ShelfKind.Folder, shelf.Items.Single(i => i.Path == dir).Kind);
 
-            var zip = shelf.ZipAll();
-            Assert.NotNull(zip);
+            var zip = Assert.Single((await shelf.MakeAsync(ShelfAction.Zip, [.. shelf.FilePaths])).Files);
             Assert.True(File.Exists(zip));
-            using (var z = System.IO.Compression.ZipFile.OpenRead(zip!))
+            using (var z = System.IO.Compression.ZipFile.OpenRead(zip))
                 Assert.Equal(new[] { "a.txt", "pics/b.txt" }, z.Entries.Select(e => e.FullName).OrderBy(n => n));
             Assert.Equal(zip, shelf.Items[0].Path);
 
