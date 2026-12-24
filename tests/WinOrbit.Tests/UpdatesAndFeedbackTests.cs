@@ -191,14 +191,35 @@ public class ProfileBrightnessTests
 public class SnapshotTests
 {
     [Fact]
-    public void Snapshots_get_sortable_names_and_windows_land_where_they_sit()
-    {
+    public void Snapshots_get_sortable_names() =>
         Assert.Equal("WinOrbit 2026-11-25 093005.png", Snapshot.FileName(new DateTime(2026, 11, 25, 9, 30, 5)));
-        // A second screen to the left makes the picture start at a negative x.
-        var r = Snapshot.Place(new WinOrbit.Interop.Native.RECT { Left = 860, Top = 10, Right = 1060, Bottom = 50 }, -1920, 0);
-        Assert.Equal(new System.Windows.Int32Rect(2780, 10, 200, 40), r);
-        var empty = Snapshot.Place(new WinOrbit.Interop.Native.RECT { Left = 5, Top = 5, Right = 3, Bottom = 3 }, 0, 0);
-        Assert.Equal(0, empty.Width);
+
+    [Theory]
+    [InlineData(false, false, false, 0, 0)]
+    [InlineData(false, true, false, 0, 0)]                      // Shift while typing says nothing
+    [InlineData(true, false, false, 60, 0)]                     // a tap for the Start menu
+    [InlineData(true, false, false, 200, LiveGlass.KeyMs)]      // held: Print Screen may follow
+    [InlineData(true, true, false, 0, LiveGlass.ShotMs)]        // Win + Shift + S is on its way
+    [InlineData(false, false, true, 0, LiveGlass.ShotMs)]
+    [InlineData(true, false, true, 40, LiveGlass.ShotMs)]
+    public void Glass_is_let_into_captures_before_a_screenshot(bool win, bool shift, bool print, long held, int ms) =>
+        Assert.Equal(ms, LiveGlass.ShotFor(win, shift, print, held));
+
+    [Fact]
+    public void Only_the_snipping_tool_keeps_it_there()
+    {
+        Assert.True(LiveGlass.IsSnipper("SnippingTool"));
+        Assert.True(LiveGlass.IsSnipper("screenclippinghost"));
+        Assert.False(LiveGlass.IsSnipper(""));
+        Assert.False(LiveGlass.IsSnipper("brave"));
+    }
+
+    [Fact]
+    public void A_quiet_capture_is_started_again_but_not_over_and_over()
+    {
+        Assert.False(LiveGlass.Silent(1, long.MaxValue));   // one window in full view already changes nothing
+        Assert.True(LiveGlass.Silent(2, long.MaxValue));
+        Assert.False(LiveGlass.Silent(5, 20_000));
     }
 }
 

@@ -356,7 +356,7 @@ public partial class App : Application
     private void TakeSnapshot(string? folder)
     {
         var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
-        t.Tick += (_, _) => { t.Stop(); Snapshot.Take(string.IsNullOrWhiteSpace(folder) ? null : folder); };
+        t.Tick += (_, _) => { t.Stop(); _ = Snapshot.Take(string.IsNullOrWhiteSpace(folder) ? null : folder); };
         t.Start();
     }
 

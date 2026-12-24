@@ -45,7 +45,7 @@ public static class ScreenCapture
     /// The shortcut. Opens the capture bar (in <paramref name="mode"/>, or the last one used). Pressed again it closes
     /// the bar, cancels a countdown, or stops the recording.
     /// </summary>
-    public static void Start(string? mode = null)
+    public static async void Start(string? mode = null)
     {
         if (Jobs.Closing) return;
         if (_rec is not null) { StopRecording(); return; }
@@ -60,6 +60,8 @@ public static class ScreenCapture
             int w = Native.GetSystemMetrics(Native.SM_CXVIRTUALSCREEN), h = Native.GetSystemMetrics(Native.SM_CYVIRTUALSCREEN);
             if (w <= 0 || h <= 0) return;
             var windows = ListWindows();
+            if (Hub.LiveGlass is { } glass) await glass.ReadyForShot();
+            if (Active || Jobs.Closing) return;   // the shortcut twice in a row
             var screens = Snapshot.CaptureScreens(x, y, w, h);
             Native.GetCursorPos(out var cursor);
             CaptureOverlay? focus = null;

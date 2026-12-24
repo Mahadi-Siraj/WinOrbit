@@ -111,6 +111,7 @@ The open panel's size is a setting (`Island.PanelWidth`/`PanelHeight`, read thro
 * `ShapeCorners(shape, r, edge)` describes each shape for the **top** edge; `Orient()` turns the corners for Bottom, Left or Right.
 * `WindowSpot(edge, offset, flush, bounds, work, scale, width, height)` works out where the window goes. `OffsetX` means "along the edge from its middle"; `OffsetY` means "distance from the edge". The bottom and side edges use the monitor's work area, so the island stays clear of the taskbar.
 * `ApplyEdge()` anchors the glass to its edge so it grows away from it; `ShiftOut` / `PlaceOut` slide it off the edge (entrance, auto-hide, coming back after fullscreen).
+* Live glass and captures: `Services/LiveGlass.Shots.cs`. `LetIntoCaptures(ms)` pauses the feeds, then lifts `WDA_EXCLUDEFROMCAPTURE`; `KeepOutAgain` puts it back, waits for two compositions and drops the frame that still shows our windows. Always in that order, or the glass sees itself. Our own screenshots await `ReadyForShot()`. `Wake` and `ExpectChange` start dead captures again.
 * Dragging maps the mouse movement to (along, away) for the current edge. Carrying it within 70 px of another edge — after leaving its own edge by 110 px, so corners do not flicker — moves it there (`EdgeNear`, `EdgeDistance`). The place it is going to is stored at once (`Offset()`); while it glides there, `Where` is the window's real place, so `Place()` uses that. One full-rate `FrameLoop` (`Carry`) runs while it is held, glides or settles, and stops at rest.
 
 ### Hiding for fullscreen apps

@@ -504,7 +504,7 @@ public sealed class AppearancePage : PageBase
     internal static FrameworkElement LiveGlassRow(bool divider = true) =>
         Kit.ToggleRow("Live glass", LiveGlass.Supported
                 ? "Glass shows the windows behind it, not just your wallpaper. Uses Windows' screen capture only while glass is showing and something changes; the small blurred picture stays in memory, never saved or sent. The Screen glow's ripple uses it too, with one sharp picture each time. "
-                  + "While it's on, normal screenshots and screen sharing leave WinOrbit out (or the glass would capture itself): use Screenshot with WinOrbit in the tray menu to include it. Glass surface only. Off by default."
+                  + "Screenshots include WinOrbit: the glass holds still for a moment while you take one. Screen recordings and screen sharing leave WinOrbit out, or the glass would capture itself. Glass surface only. Off by default."
                   + (Hub.LiveGlass?.Problem is { } problem ? " Currently off: " + problem : "")
                 : "Needs Windows 11: earlier versions mark a captured screen with a yellow frame.",
             Hub.Settings.General.LiveGlass, v => { Hub.Settings.General.LiveGlass = v; Hub.Store.Save(); Hub.LiveGlass?.Apply(); }, divider, Glyph.View)

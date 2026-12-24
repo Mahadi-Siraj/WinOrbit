@@ -241,6 +241,7 @@ public static partial class Native
     public const uint PDH_FMT_DOUBLE = 0x200, PDH_MORE_DATA = 0x800007D2;
 
     public const byte VK_MEDIA_NEXT_TRACK = 0xB0, VK_MEDIA_PREV_TRACK = 0xB1, VK_MEDIA_PLAY_PAUSE = 0xB3;
+    public const int VK_SHIFT = 0x10, VK_SNAPSHOT = 0x2C, VK_LWIN = 0x5B, VK_RWIN = 0x5C;
 
     // Low-level mouse hook (WH_MOUSE_LL). It runs in WinOrbit's own process (nothing is injected anywhere), and the
     // island installs it only while the pointer is over it, to catch the scroll wheel (see IslandWindow.Call.cs).
@@ -482,6 +483,7 @@ public static partial class Native
 
     [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool GetCursorPos(out POINT pt);
     [LibraryImport(User32)] public static partial short GetKeyState(int key);
+    [LibraryImport(User32)] public static partial short GetAsyncKeyState(int key);
     /// <summary>The keyboard layout (input language in the low word) a thread is using. Reads no keystrokes.</summary>
     [LibraryImport(User32)] public static partial IntPtr GetKeyboardLayout(uint threadId);
     [LibraryImport(User32)] public static partial int GetKeyboardLayoutList(int count, [In, Out] IntPtr[]? list);
@@ -546,6 +548,7 @@ public static partial class Native
     public static partial bool BitBlt(IntPtr dst, int x, int y, int w, int h, IntPtr src, int sx, int sy, uint rop);
 
     // ======================================================================================== dwmapi
+    [LibraryImport(Dwmapi)] public static partial int DwmFlush();
 
     [LibraryImport(Dwmapi)] public static partial int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
     [LibraryImport(Dwmapi)] public static partial int DwmGetWindowAttribute(IntPtr hwnd, int attr, out int value, int size);

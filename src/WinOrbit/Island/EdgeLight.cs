@@ -152,7 +152,7 @@ internal sealed class EdgeLight
         // screen too: the user said yes to that. It stays in memory and goes when the ripple does. A still scene is drawn
         // before a picture could be there, so none is taken.
         if (!still && Hub.Ready && Hub.LiveGlass is { } glass && glass.Capturing(monitor.Device))
-            _ = Behind(ripple, box, Missing(box, glass.HiddenFromCapture.Where(w => w != island && w.IsVisible)));
+            _ = Behind(ripple, box, Missing(box, glass.GlassWindows.Where(w => w != island && w.IsVisible)));
         return Strip(box, monitor.Scale, ripple, island);
     }
 

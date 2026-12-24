@@ -31,7 +31,7 @@ namespace WinOrbit.Services;
 /// so. Capture runs only for screens where WinOrbit glass is showing, never during a fullscreen app on that screen or
 /// while the screen is off. Needs Windows 11 (earlier versions draw a yellow frame round a captured screen).
 /// </summary>
-public sealed class LiveGlass
+public sealed partial class LiveGlass
 {
     /// <summary>Mipmap level brought back to the CPU: 3 = an eighth of the screen's width and height.</summary>
     internal const int Level = 3;
@@ -65,8 +65,8 @@ public sealed class LiveGlass
     private Gpu? _gpu;
     private bool _on;
 
-    /// <summary>The WinOrbit windows Windows currently leaves out of captures (for "Screenshot with WinOrbit").</summary>
-    public IReadOnlyCollection<Window> HiddenFromCapture => _kept.Values.ToList();
+    /// <summary>The WinOrbit windows that show live glass (Windows leaves them out of captures).</summary>
+    public IReadOnlyCollection<Window> GlassWindows => _kept.Values.ToList();
 
     public LiveGlass(Dispatcher ui)
     {
@@ -74,6 +74,8 @@ public sealed class LiveGlass
         Hub.Foreground.FullscreenChanged += QueueReconcile;
         Island.MusicMode.CoveredChanged += QueueReconcile;
         Hub.Power.ScreenChanged += QueueReconcile;
+        Hub.Foreground.ForegroundChanged += OnForeground;
+        Hub.Power.Resumed += Wake;
         Hub.Shell.DisplayChanged += () => _ui.BeginInvoke(() => { StopFeeds(); QueueReconcile(); });
     }
 
@@ -220,7 +222,9 @@ public sealed class LiveGlass
     private void Stop(string? problem)
     {
         if (!_on) return;
-        _on = false;
+        _on = _inCaptures = false;
+        _until = 0;
+        _hide?.Stop();
         Problem = problem;
         StopFeeds();
         foreach (var (hwnd, w) in _kept)
@@ -238,6 +242,7 @@ public sealed class LiveGlass
     {
         foreach (var f in _feeds.Values) f.Dispose();
         _feeds.Clear();
+        WatchKeys(false);
     }
 
     /// <summary>
@@ -260,6 +265,7 @@ public sealed class LiveGlass
                 return null;
             }
             _kept[hwnd] = w;
+            if (_inCaptures) Native.SetWindowDisplayAffinity(hwnd, Native.WDA_NONE);
             w.IsVisibleChanged += OnWindowChanged;
             w.LocationChanged += OnWindowMoved;
             w.Closed -= OnWindowClosed;   // once per window, however often live glass is turned on
@@ -309,12 +315,15 @@ public sealed class LiveGlass
     {
         // The handle is gone by now, so find the window's entry by the window itself.
         foreach (var hwnd in _kept.Where(k => ReferenceEquals(k.Value, sender)).Select(k => k.Key).ToList())
-        {
-            _kept.Remove(hwnd);
-            foreach (var key in _pictures.Keys.Where(k => k.Window == hwnd).ToList()) _pictures.Remove(key);
-            _samples.RemoveAll(s => s.Window == hwnd);
-        }
+            Forget(hwnd);
         QueueReconcile();
+    }
+
+    private void Forget(IntPtr hwnd)
+    {
+        _kept.Remove(hwnd);
+        foreach (var key in _pictures.Keys.Where(k => k.Window == hwnd).ToList()) _pictures.Remove(key);
+        _samples.RemoveAll(s => s.Window == hwnd);
     }
 
     /// <summary>
@@ -324,12 +333,13 @@ public sealed class LiveGlass
     /// </summary>
     private void Reconcile()
     {
-        if (!_on) return;
+        if (!_on || _inCaptures) return;   // a screenshot: KeepOutAgain comes back here
         var monitors = Monitors.All();
         var showing = _kept.Where(k => k.Value.IsVisible && k.Value.WindowState != WindowState.Minimized)
             .Select(k => Native.MonitorFromWindow(k.Key, 2)).ToList();
         var want = Wanted(monitors, showing, Hub.Power.IsScreenShowing, Hub.Foreground.IsFullscreen ? Hub.Foreground.FullscreenDevice : null, Island.MusicMode.CoveredDevice);
         foreach (var device in _feeds.Keys.Where(d => !want.Contains(d)).ToList()) { _feeds[device].Dispose(); _feeds.Remove(device); }
+        WatchKeys(want.Count > 0);
         if (want.Count == 0)
         {
             if (_gpu is not null) { _gpu.Dispose(); _gpu = null; Log.Info("Live glass: nothing to capture, graphics device released"); }
@@ -338,7 +348,7 @@ public sealed class LiveGlass
         if (_gpu is null)
         {
             try { _gpu = Gpu.Create(); }
-            catch (Exception ex) { Log.Warn("Live glass: " + ex.Message); Stop("The graphics card could not be used for it."); return; }
+            catch (Exception ex) { Log.Warn("Live glass: " + ex.Message); Recover("The graphics card could not be used for it."); return; }
         }
         foreach (var mon in monitors.Where(m => want.Contains(m.Device) && !_feeds.ContainsKey(m.Device)))
         {
@@ -545,7 +555,10 @@ public sealed class LiveGlass
         private IntPtr _mips, _view, _staging;
         private int _w, _h, _sw, _sh, _level = Level;
         private const int Buffers = 1;   // one waiting frame at most: Windows holds the next until it is taken
-        private bool _scheduled, _reading, _closed, _calm, _first = true;
+        private bool _scheduled, _reading, _closed, _calm, _paused, _first = true;
+        private long _frames;
+        /// <summary>How many times Windows said that the screen changed.</summary>
+        public long Frames => Interlocked.Read(ref _frames);
         private byte[] _shown = Array.Empty<byte>();
         private long _lastTaken, _lastShown;
         private readonly byte[][] _buffers = new byte[2][];
@@ -569,6 +582,7 @@ public sealed class LiveGlass
                 GpuCapture.NoBorder(_session);
                 lock (_gpu.Gate) Allocate(_item.Size.Width, _item.Size.Height, LevelFor(Hub.Wallpaper.Blur));
                 _pool.FrameArrived += OnFrame;
+                _item.Closed += OnItemClosed;
                 _session.StartCapture();
             }
             catch { Dispose(); throw; }
@@ -632,15 +646,39 @@ public sealed class LiveGlass
         // an animated wallpaper) costs no more than MinGapMs allows.
         private void OnFrame(Direct3D11CaptureFramePool pool, object _)
         {
+            Interlocked.Increment(ref _frames);
             long wait;
             lock (_gpu.Gate)
             {
-                if (_closed || _scheduled) return;
+                if (_closed || _scheduled || _paused) return;
                 _scheduled = true;
                 wait = Due(_lastTaken, PreciseDelay.Now, _calm, Gap);
             }
             if (wait > 0) _ = PreciseDelay.Wait((int)wait).ContinueWith(_ => Take(), TaskScheduler.Default);
             else _ = Task.Run(Take);
+        }
+
+        // The monitor went away (switched off, unplugged, a driver starting again): look again which screens there are.
+        private void OnItemClosed(GraphicsCaptureItem item, object _) => _owner._ui.BeginInvoke(() =>
+        {
+            if (_closed) return;
+            _owner._feeds.Remove(_device);
+            Dispose();
+            _owner.QueueReconcile();
+        });
+
+        /// <summary>The glass's own windows are about to be in captures: leave every frame alone.</summary>
+        public void Pause() { lock (_gpu.Gate) _paused = true; }
+
+        /// <summary>They are out again. The frame that waited still shows them, so it is let go.</summary>
+        public void Resume()
+        {
+            lock (_gpu.Gate)
+            {
+                if (_closed || !_paused) return;
+                _paused = false;
+                while (_pool.TryGetNextFrame() is { } frame) frame.Dispose();
+            }
         }
 
         private void Retry()
@@ -660,7 +698,7 @@ public sealed class LiveGlass
                 lock (_gpu.Gate)
                 {
                     _scheduled = false;
-                    if (_closed) return;
+                    if (_closed || _paused) return;
                     slot = _reading ? -1 : _busy[0] ? (_busy[1] ? -1 : 1) : 0;
                     if (slot < 0) { Retry(); return; }   // still busy with the last picture; the frame waits in the pool
                     using var frame = _pool.TryGetNextFrame();
@@ -764,6 +802,7 @@ public sealed class LiveGlass
                 _closed = true;
             }
             _pool.FrameArrived -= OnFrame;
+            _item.Closed -= OnItemClosed;
             _session.Dispose();
             _pool.Dispose();
             lock (_gpu.Gate) Release();
