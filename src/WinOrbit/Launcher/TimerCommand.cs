@@ -10,7 +10,8 @@ namespace WinOrbit.Launcher;
 /// </summary>
 public static class TimerCommand
 {
-    public sealed record Command(TimerMode Mode, TimeSpan Length);
+    /// <param name="Label">What it is for ("Tea"), or null.</param>
+    public sealed record Command(TimerMode Mode, TimeSpan Length, string? Label = null);
 
     private static readonly Regex Part = new(@"([0-9]+(?:[.,][0-9]+)?)\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes|s|sec|secs|second|seconds)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
@@ -44,11 +45,32 @@ public static class TimerCommand
         });
         if (named && total == TimeSpan.Zero && Regex.Match(rest.Trim(), @"^([0-9]{1,3})$") is { Success: true } bare)
             total = TimeSpan.FromMinutes(int.Parse(bare.Groups[1].Value, CultureInfo.InvariantCulture));   // "timer 5" = 5 minutes
-        else if (consumed.Trim().Length > 0) return null;                    // other words: not a timer phrase
+        else if (named && total == TimeSpan.Zero && Regex.Match(rest.Trim(), "^([0-9]{1,3}) +([^0-9].*)$") is { Success: true } plain)
+        {
+            total = TimeSpan.FromMinutes(int.Parse(plain.Groups[1].Value, CultureInfo.InvariantCulture));       // "timer 5 tea"
+            consumed = plain.Groups[2].Value;
+        }
+        string? label = null;
+        if (total > TimeSpan.Zero && !Regex.IsMatch(rest.Trim(), "^[0-9]{1,3}$") && consumed.Trim().Length > 0)
+        {
+            label = named ? Label(consumed, query) : null;
+            if (label is null) return null;                                  // other words: not a timer phrase
+        }
         if (total <= TimeSpan.Zero || total > TimeSpan.FromHours(24)) return null;
         // "5m" alone stays with the unit converter; "5 min", "5 minutes" or "timer 5m" are timers.
         if (!named && !spelledUnit) return null;
-        return new(TimerMode.Countdown, TimeSpan.FromSeconds(Math.Round(total.TotalSeconds)));
+        return new(TimerMode.Countdown, TimeSpan.FromSeconds(Math.Round(total.TotalSeconds)), label);
+    }
+
+    /// <summary>What the timer is for, as it was typed: a few plain words. "Stop", "in" and the like mean something else.</summary>
+    private static string? Label(string words, string typed)
+    {
+        var w = Regex.Replace(words, @"\s+", " ").Trim();
+        if (w.Length is < 2 or > 20 || !Regex.IsMatch(w, @"^[\p{L}\p{M}][\p{L}\p{M} '’-]*$")) return null;
+        if (Regex.IsMatch(w, @"\b(?:stop|cancel|pause|resume|reset|off|in|at|to|after|before|until|ago|add|more|less|sleep|music|every)\b")) return null;
+        var at = typed.IndexOf(w, StringComparison.OrdinalIgnoreCase);
+        if (at >= 0) w = typed.Substring(at, w.Length);
+        return char.ToUpper(w[0], CultureInfo.CurrentCulture) + w[1..];
     }
 
     /// <summary>A length written only with numbers and units ("20 min", "1h 30m", "2 hours"), or null.</summary>
@@ -81,15 +103,15 @@ public static class TimerCommand
     internal static LauncherItem? Item(string query, TimerService timers)
     {
         if (Parse(query) is not { } c) return null;
-        var replaces = timers.IsActive ? $" · replaces the running {timers.ModeLabel.ToLowerInvariant()}" : "";
+        var replaces = timers.IsActive ? $" · replaces the running {timers.Spoken}" : "";
         return c.Mode switch
         {
             TimerMode.Stopwatch => new LauncherItem { Kind = ItemKind.Action, Key = "act:stopwatch", Title = "Start the stopwatch", Subtitle = "Shows in the island" + replaces, Glyph = Design.Glyph.Stopwatch, Score = 10_000,
                 Run = () => { timers.SetMode(TimerMode.Stopwatch); timers.Start(); } },
             TimerMode.Focus => new LauncherItem { Kind = ItemKind.Action, Key = "act:focus-n", Title = $"Start a {(int)c.Length.TotalMinutes}-minute focus", Subtitle = "Focus timer, then a break" + replaces, Glyph = Design.Glyph.Stopwatch, Score = 10_000,
                 Run = () => { timers.SetMode(TimerMode.Focus, (int)c.Length.TotalMinutes); timers.Start(); } },
-            _ => new LauncherItem { Kind = ItemKind.Action, Key = "act:countdown", Title = "Start a " + Describe(c.Length), Subtitle = "Counts down in the island; a sound and a card when it's done" + replaces, Glyph = Design.Glyph.Stopwatch, Score = 10_000,
-                Run = () => { timers.SetCountdown(c.Length); timers.Start(); } },
+            _ => new LauncherItem { Kind = ItemKind.Action, Key = "act:countdown", Title = c.Label is { } label ? $"{label}: {Describe(c.Length)}" : "Start a " + Describe(c.Length), Subtitle = "Counts down in the island; a sound and a card when it's done" + replaces, Glyph = Design.Glyph.Stopwatch, Score = 10_000,
+                Run = () => { timers.SetCountdown(c.Length, c.Label); timers.Start(); } },
         };
     }
 }

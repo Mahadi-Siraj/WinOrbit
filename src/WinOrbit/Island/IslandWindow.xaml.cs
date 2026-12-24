@@ -735,7 +735,7 @@ public partial class IslandWindow : Window
     private void OnTimerChanged() { if (!_expanded) RefreshCompact(); else if (_tab == "focus") UpdateFocus(); CheckOverrun(); }
     private void OnTimerCompleted(TimerMode mode)
     {
-        var (title, sub) = TimerDoneText(mode, Hub.Timers.Total, Hub.Timers.BreakMinutes, Hub.Timers.MinutesToday);
+        var (title, sub) = TimerDoneText(mode, Hub.Timers.Total, Hub.Timers.BreakMinutes, Hub.Timers.MinutesToday, Hub.Timers.Label);
         if (_expanded && _tab == "focus") return;   // you are looking at it: the timer itself shows that it ended
         ShowOrOwe(() => ShowCard(Glyph.Stopwatch, title, sub, Done, 8, finishFrom: OwnColour("timer"), actions: mode == TimerMode.Focus && !Hub.Timers.IsActive ? AfterFocus(true) : null));
     }
@@ -751,11 +751,11 @@ public partial class IslandWindow : Window
     private Color OwnColour(string id) => (TryFindResource("T.Own." + id) as SolidColorBrush)?.Color ?? AccentColor();
 
     /// <summary>The "done" card's words. <paramref name="total"/> is the countdown's length (focus/break use their own).</summary>
-    internal static (string Title, string Subtitle) TimerDoneText(TimerMode mode, TimeSpan total, int breakMinutes, int minutesToday) => mode switch
+    internal static (string Title, string Subtitle) TimerDoneText(TimerMode mode, TimeSpan total, int breakMinutes, int minutesToday, string? label = null) => mode switch
     {
         TimerMode.Focus => ("Focus block complete", minutesToday > 0 ? $"{minutesToday} min of focus today" : $"Time for a {breakMinutes}-minute break"),
         TimerMode.Break => ("Break over", "Ready for the next focus block"),
-        _ => ("Timer done", Launcher.TimerCommand.Describe(total) + " finished"),
+        _ => (label ?? "Timer done", Launcher.TimerCommand.Describe(total) + " finished"),
     };
     private void OnDownloadsChanged()
     {

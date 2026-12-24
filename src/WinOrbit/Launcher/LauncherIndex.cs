@@ -110,7 +110,7 @@ public static class LauncherIndex
             if (!QuickControls.SetKeepAwake(!QuickControls.KeepAwake)) Hub.Island.Peek(Design.Glyph.Warning, "Windows could not change Keep awake");
         });
         var t = Hub.Timers;
-        if (t.Running) yield return Act("timer-stop", $"Stop the {t.ModeLabel.ToLowerInvariant()} ({t.Display} left)", "Timer", "stop timer focus pause", Design.Glyph.Stopwatch, () => t.Stop());
+        if (t.Running) yield return Act("timer-stop", $"Stop the {t.Spoken} ({t.Display} left)", "Timer", "stop timer focus pause", Design.Glyph.Stopwatch, () => t.Stop());
         else yield return Act("focus", $"Start a {t.FocusMinutes}-minute focus", "Focus timer", "focus pomodoro timer start work", Design.Glyph.Stopwatch, () => { t.SetMode(Services.TimerMode.Focus); t.Start(); });
         yield return Act("text", "Copy text from screen", string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyText) ? "Drag over any text on screen" : "Drag over any text on screen · " + Hub.Settings.General.HotkeyText,
             "copy text screen ocr extract read recognise recognize grab", "", () => Capture.TextGrab.StartSoon());
@@ -221,6 +221,7 @@ public static class LauncherIndex
         if (GlowCommand.Item(q) is { } glow) results.Add(glow);
         if (DayCommand.Item(q) is { } day) results.Add(day);
         if (SleepCommand.Item(q, Hub.Sleep, Hub.Media.IsPlaying) is { } sleep) results.Add(sleep);
+        if (LevelCommand.Item(q) is { } level) results.Add(level);
         if (TimerCommand.Item(q, Hub.Timers) is { } timer) results.Add(timer);
         if (ReminderCommand.Item(q) is { } reminder) results.Add(reminder);
         if (WorldTime.Item(q) is { } worldTime) results.Add(worldTime);
@@ -302,7 +303,26 @@ public static class LauncherIndex
             if (query.Length >= 3 && tag.StartsWith(query, comparison)) prefix = true;
         }
         if (prefix) return 320;
+        if (query.Contains(' ') && EveryWord(query, text, tags)) return 340;
         return query.Length >= 3 && WordJump(query, title) ? 220 : 0;
+    }
+
+    /// <summary>"music mode", "mute mic": every word typed starts a word of the title or the keywords.</summary>
+    private static bool EveryWord(ReadOnlySpan<char> query, ReadOnlySpan<char> title, ReadOnlySpan<char> tags)
+    {
+        foreach (var range in query.Split(' '))
+        {
+            var word = query[range];
+            if (!word.IsEmpty && !Starts(title, word) && !Starts(tags, word)) return false;
+        }
+        return true;
+
+        static bool Starts(ReadOnlySpan<char> text, ReadOnlySpan<char> word)
+        {
+            foreach (var range in text.SplitAny(" -_.&:("))
+                if (text[range].StartsWith(word, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
     }
 
     private static bool SameLetter(char a, char b) => a == b || char.ToUpperInvariant(a) == char.ToUpperInvariant(b);

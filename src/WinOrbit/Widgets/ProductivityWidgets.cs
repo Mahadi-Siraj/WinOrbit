@@ -24,6 +24,7 @@ internal sealed class FocusWidget : WidgetView
         dial.Children.Add(_ring);
         var centre = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
         _time.HorizontalAlignment = HorizontalAlignment.Center; _mode.HorizontalAlignment = HorizontalAlignment.Center;
+        _mode.MaxWidth = 96; _mode.TextTrimming = TextTrimming.CharacterEllipsis; _mode.TextWrapping = TextWrapping.NoWrap;   // a long timer name must not shrink the clock
         centre.Children.Add(_time); centre.Children.Add(_mode);
         dial.Children.Add(new Viewbox { Child = centre, Margin = new Thickness(26) });
         Children.Add(dial);

@@ -27,6 +27,7 @@ public partial class IslandWindow
         FRingBox.Width = FRingBox.Height = ring;
         FRingColumn.Width = new GridLength(ring + 10);
         FTime.FontSize = Math.Round(ring * 0.21);
+        FMode.MaxWidth = Math.Round(ring * 0.74);   // a long timer name ends inside the ring
     }
 
     /// <summary>Media artwork side and title size for an open height: 96 at the standard size, up to 180 when there's room.</summary>

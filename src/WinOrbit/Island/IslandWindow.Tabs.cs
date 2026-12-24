@@ -533,6 +533,7 @@ public partial class IslandWindow
         var t = Hub.Timers;
         FTime.Text = t.Display;
         FMode.Text = t.ModeLabel;
+        FMode.ToolTip = t.Mode == TimerMode.Countdown ? t.Label : null;
         FRing.Value = t.Mode == TimerMode.Stopwatch ? (t.Elapsed.TotalSeconds % 60) / 60.0 : 1 - t.Progress;
         FStart.Content = t.Running ? "Pause" : t.IsActive ? "Resume" : "Start";
         FStats.Text = t.CompletedToday == 0 ? "No focus blocks completed today yet." : $"{t.CompletedToday} focus block{(t.CompletedToday == 1 ? "" : "s")} · {t.MinutesToday} min today";

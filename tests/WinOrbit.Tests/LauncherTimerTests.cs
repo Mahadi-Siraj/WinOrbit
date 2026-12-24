@@ -43,6 +43,25 @@ public class LauncherTimerTests
     }
 
     [Theory]
+    [InlineData("timer 10m tea", 600, "Tea")]
+    [InlineData("10 min tea timer", 600, "Tea")]
+    [InlineData("set a timer for 25 minutes for the Pizza", 1500, "Pizza")]
+    [InlineData("timer 5 green tea", 300, "Green tea")]
+    [InlineData("timer 5 min", 300, null)]
+    [InlineData("timer 5", 300, null)]
+    public void A_timer_can_say_what_it_is_for(string query, int seconds, string? label) =>
+        Assert.Equal(new TimerCommand.Command(TimerMode.Countdown, TimeSpan.FromSeconds(seconds), label), TimerCommand.Parse(query));
+
+    [Theory]
+    [InlineData("stop timer 5 min")]
+    [InlineData("tea 5 min")]               // without the word it stays a search
+    [InlineData("timer 5 min to s")]
+    [InlineData("sleep timer 45")]
+    [InlineData("timer 5 min https://x.org")]
+    [InlineData("timer tea")]
+    public void Not_every_other_word_is_a_label(string query) => Assert.Null(TimerCommand.Parse(query));
+
+    [Theory]
     [InlineData("5m")]                 // five metres, for the unit converter
     [InlineData("5 min to s")]         // a conversion
     [InlineData("timer")]

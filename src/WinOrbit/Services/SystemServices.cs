@@ -658,6 +658,7 @@ public sealed class TimerService
     {
         Stop(false);
         Mode = mode;
+        Label = null;
         _banked = TimeSpan.Zero;
         Total = mode switch
         {
@@ -678,10 +679,12 @@ public sealed class TimerService
     }
 
     /// <summary>A countdown of any length from 1 second to 24 hours (the launcher's "timer 90s", "timer 1h 30m").</summary>
-    public void SetCountdown(TimeSpan length)
+    /// <param name="label">What it is for ("Tea"): shown while it runs and on the card at the end.</param>
+    public void SetCountdown(TimeSpan length, string? label = null)
     {
         Stop(false);
         Mode = TimerMode.Countdown;
+        Label = label;
         _banked = TimeSpan.Zero;
         Total = length < TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : length > TimeSpan.FromHours(24) ? TimeSpan.FromHours(24) : length;
         Changed?.Invoke();
@@ -762,7 +765,13 @@ public sealed class TimerService
         }
     }
 
-    public string ModeLabel => Mode switch { TimerMode.Focus => "Focus", TimerMode.Break => "Break", TimerMode.Countdown => "Countdown", _ => "Stopwatch" };
+    public string ModeLabel => Mode switch { TimerMode.Focus => "Focus", TimerMode.Break => "Break", TimerMode.Countdown => Label ?? "Countdown", _ => "Stopwatch" };
+
+    /// <summary>What a countdown is for, or null.</summary>
+    public string? Label { get; private set; }
+
+    /// <summary>The running timer inside a sentence: "focus", "countdown", "“Tea” timer".</summary>
+    internal string Spoken => Mode == TimerMode.Countdown && Label is { } l ? $"“{l}” timer" : ModeLabel.ToLowerInvariant();
 }
 
 /// <summary>Formatting helpers shared by widgets and the island.</summary>

@@ -371,7 +371,7 @@
                                 <d:Ring x:Name="FRing" Thickness="7" Ink="{DynamicResource T.Own.timer}"/>
                                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                     <d:RollingText x:Name="FTime" Text="25:00" FontSize="30" FontWeight="SemiBold" Foreground="{DynamicResource T.Text}" HorizontalAlignment="Center"/>
-                                    <TextBlock x:Name="FMode" Text="Focus" Style="{StaticResource Text.Caption}" HorizontalAlignment="Center"/>
+                                    <TextBlock x:Name="FMode" Text="Focus" Style="{StaticResource Text.Caption}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" HorizontalAlignment="Center"/>
                                 </StackPanel>
                             </Grid>
                             <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
