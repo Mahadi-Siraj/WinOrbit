@@ -202,6 +202,16 @@ public sealed class DataBackupTests : IDisposable
     public void Only_paths_on_a_drive_of_this_PC_count_as_here(string? path, bool here) => Assert.Equal(here, DataBackup.OnThisPc(path));
 
     [Theory]
+    [InlineData(@"\\server\share\a.png", "", "")]
+    [InlineData(@"\\server\share\a.png", @"\\server\share\a.png", @"\\server\share\a.png")]   // in use here already
+    [InlineData(@"C:\Pictures\a.png", "", @"C:\Pictures\a.png")]
+    public void A_backup_never_brings_a_picture_from_another_computer(string saved, string here, string after)
+    {
+        var music = RestoreSettings(new() { MusicMode = { Picture = saved, Background = "picture" } }, new() { MusicMode = { Picture = here } }, out _).MusicMode;
+        Assert.Equal((after, after.Length > 0 ? "picture" : "aura"), (music.Picture, music.Background));
+    }
+
+    [Theory]
     [InlineData(true, true, true)]
     [InlineData(false, true, false)]
     [InlineData(true, false, false)]

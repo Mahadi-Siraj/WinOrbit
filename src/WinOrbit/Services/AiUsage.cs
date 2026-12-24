@@ -87,7 +87,7 @@ public sealed class AiUsage : IDisposable
             Ready = true;
             if (added > 0 || first) Changed?.Invoke();
         }
-        catch (Exception ex) { Log.Warn("AI usage: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("AI usage: " + ex.GetType().Name); }
         finally { _scan.Release(); }
     }
 
@@ -99,7 +99,7 @@ public sealed class AiUsage : IDisposable
         {
             IEnumerable<string> files;
             try { files = Directory.EnumerateFiles(root, "*.jsonl", SearchOption.AllDirectories).ToList(); }
-            catch (Exception ex) { Log.Warn("AI usage: can't list " + ex.Message); continue; }
+            catch (Exception ex) { Log.Warn("AI usage: can't list " + ex.GetType().Name); continue; }
             foreach (var path in files)
             {
                 try
@@ -323,7 +323,7 @@ public sealed class AiUsage : IDisposable
                 w.EnableRaisingEvents = true;
                 _watchers.Add(w);
             }
-            catch (Exception ex) { Log.Warn("AI usage: can't watch " + ex.Message); }
+            catch (Exception ex) { Log.Warn("AI usage: can't watch " + ex.GetType().Name); }
         }
     }
 

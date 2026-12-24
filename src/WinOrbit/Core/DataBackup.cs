@@ -223,6 +223,15 @@ internal static class DataBackup
         return dropped;
     }
 
+    /// <summary>The same for Music Mode's own picture.</summary>
+    private static int DropPicture(MusicModeSettings music, MusicModeSettings current)
+    {
+        if (string.IsNullOrEmpty(music.Picture) || OnThisPc(music.Picture) || music.Picture == current.Picture) return 0;
+        music.Picture = "";
+        if (music.Background == "picture") music.Background = new MusicModeSettings().Background;
+        return 1;
+    }
+
     /// <summary>What is on this PC's shelf already; that may come back from anywhere.</summary>
     private static HashSet<string> Shelved(string root)
     {
@@ -242,7 +251,7 @@ internal static class DataBackup
             var settings = JsonSerializer.Deserialize<AppSettings>(input, Json.ReadOptions);
             if (settings?.Island is null || settings.General is null) throw new InvalidDataException("Invalid settings.");
             var aiPaused = KeepAccess(settings, current);
-            leftOut += DropRemote(settings.Island, settings.Widgets, current) + (settings.Previous is { } before ? DropRemote(before.Island, before.Widgets, current) : 0);
+            leftOut += DropPicture(settings.MusicMode, current.MusicMode) + DropRemote(settings.Island, settings.Widgets, current) + (settings.Previous is { } before ? DropRemote(before.Island, before.Widgets, current) : 0);
             if (!Json.Write(file, settings)) throw new IOException("Cannot prepare restored settings.");
             return aiPaused;
         }

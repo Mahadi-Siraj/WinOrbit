@@ -178,7 +178,7 @@ public sealed class AiChat
         await using var stream = await resp.Content.ReadAsStreamAsync(ct);
         using var reader = new StreamReader(stream, Encoding.UTF8);
         var last = DateTime.UtcNow;
-        while (await reader.ReadLineAsync(ct) is { } line)
+        await foreach (var line in Lines(reader, ct))
         {
             ct.ThrowIfCancellationRequested();
             if (!line.StartsWith("data:", StringComparison.Ordinal)) continue;
@@ -187,12 +187,36 @@ public sealed class AiChat
             if (d.Text.Length > 0)
             {
                 answer.Text += d.Text;
+                if (answer.Text.Length > MostText) throw new AiException("The answer got too long, so WinOrbit stopped it.");
                 // At most 20 redraws a second, however fast the model writes.
                 if ((DateTime.UtcNow - last).TotalMilliseconds >= 50) { last = DateTime.UtcNow; Changed?.Invoke(); }
             }
             if (d.Stop is { } stop) answer.Note = StopNote(stop);
             if (d.Done) break;
         }
+    }
+
+    internal const int MostText = 1_000_000;
+
+    /// <summary>The lines of an answer as they arrive. A service that never ends its line is cut off instead of filling the memory.</summary>
+    internal static async IAsyncEnumerable<string> Lines(TextReader reader, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+    {
+        var part = new char[4096];
+        var line = new StringBuilder();
+        int n;
+        while ((n = await reader.ReadAsync(part.AsMemory(), ct)) > 0)
+        {
+            var from = 0;
+            for (var i = 0; i < n; i++)
+            {
+                if (part[i] != '\n') continue;
+                yield return line.Append(part, from, i - from).ToString().TrimEnd('\r');
+                line.Clear();
+                from = i + 1;
+            }
+            if (line.Append(part, from, n - from).Length > MostText) throw new AiException("The AI service sent an answer WinOrbit can’t read.");
+        }
+        if (line.Length > 0) yield return line.ToString();
     }
 
     private static void AddKey(HttpRequestMessage req, AiProvider p)

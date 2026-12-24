@@ -140,7 +140,7 @@ public static class ScreenCapture
                     Hub.Island?.Screenshots.Expect(path);
                     await SaveNewPhotoAsync(path, png);
                 }
-                catch (Exception ex) { Log.Warn("Screenshot: couldn't save — " + ex.Message); path = null; }
+                catch (Exception ex) { Log.Warn("Screenshot: couldn't save — " + ex.GetType().Name); path = null; }
             }
             var copied = await CopyImageAsync(picture, png);
             var detail = $"{picture.PixelWidth} × {picture.PixelHeight}" + (copied ? "" : " · clipboard unavailable")

@@ -259,6 +259,10 @@ public class DesktopSetTests
     [Fact]
     public void A_set_with_nothing_usable_is_refused()
     {
+        var mine = new DesktopSet { Widgets = [new WidgetInstance { Kind = "text", Options = { ["text"] = "call mum", ["title"] = "Secret plan", ["items"] = "C:/a.exe", ["align"] = "left" } }] };
+        Assert.Equal(["align"], DesktopSets.ForOthers(mine).Widgets[0].Options.Keys);
+        Assert.Equal(4, mine.Widgets[0].Options.Count);   // your own copy keeps them
+
         Assert.Null(DesktopSets.Clean(null, Known, Glances));
         Assert.Null(DesktopSets.Clean(new DesktopSet { Widgets = new() { new WidgetInstance { Kind = "nope" } } }, Known, Glances));
         var many = new DesktopSet { Widgets = Enumerable.Range(0, 60).Select(_ => new WidgetInstance { Kind = "clock" }).ToList() };

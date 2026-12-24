@@ -201,6 +201,7 @@ public sealed class LyricsService
 
     internal void RefreshAccess(bool reset = false)
     {
+        if (!Settings().Listen) StopListening();
         if (reset || !Enabled)
         {
             StopLookup();
@@ -329,20 +330,24 @@ public sealed class LyricsService
     /// </summary>
     internal static string CleanTitle(string title)
     {
-        var t = title.Trim();
+        title = Short(title);
+        var t = title;
         var bar = t.IndexOf(" | ", StringComparison.Ordinal);
         if (bar > 0) t = t[..bar];
         for (var i = 0; i < 3; i++) t = Noise.Replace(t, "");
         t = Featuring.Replace(t, "");
         t = RemasterTail.Replace(t, "");
         t = System.Text.RegularExpressions.Regex.Replace(t, @"\s{2,}", " ").Trim().TrimEnd('-', '–', '—', ' ');
-        return t.Length > 0 ? t : title.Trim();
+        return t.Length > 0 ? t : title;
     }
+
+    /// <summary>Any web page can publish a title of any length, and the patterns above would take seconds over a hostile one.</summary>
+    private static string Short(string name) => name.Trim() is { Length: > 300 } longer ? longer[..300] : name.Trim();
 
     /// <summary>An artist name without YouTube channel decorations ("ArtistVEVO", "Artist - Topic") or featured artists.</summary>
     internal static string CleanArtist(string artist)
     {
-        var a = artist.Trim();
+        var a = Short(artist);
         if (a.EndsWith(" - Topic", StringComparison.OrdinalIgnoreCase)) a = a[..^8];
         if (a.Length > 4 && a.EndsWith("VEVO", StringComparison.Ordinal)) a = a[..^4];
         if (a.EndsWith(" Official", StringComparison.OrdinalIgnoreCase)) a = a[..^9];
@@ -356,7 +361,7 @@ public sealed class LyricsService
         artist.Contains("Music", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// The (title, artist) pairs worth asking for, best first, at most three. A video titled "Artist - Song" on a
+    /// The (title, artist) pairs worth asking for, best first, at most two. A video titled "Artist - Song" on a
     /// channel that isn't the artist's own name is split into its parts.
     /// </summary>
     internal static List<(string Title, string Artist)> Queries(string title, string artist)
@@ -365,7 +370,7 @@ public sealed class LyricsService
         void Add(string t, string a)
         {
             t = t.Trim(); a = a.Trim();
-            if (t.Length == 0 || a.Length == 0 || list.Count >= 3) return;
+            if (t.Length == 0 || a.Length == 0 || list.Count >= 2) return;
             if (list.Any(x => string.Equals(x.Item1, t, StringComparison.OrdinalIgnoreCase) && string.Equals(x.Item2, a, StringComparison.OrdinalIgnoreCase))) return;
             list.Add((t, a));
         }
@@ -382,7 +387,6 @@ public sealed class LyricsService
         if (splitFirst) Add(split!.Value.Right, split.Value.Left);
         Add(cleanTitle, cleanArtist);
         if (split is { } later) Add(later.Right, later.Left);
-        Add(title, artist);
         return list;
     }
 
@@ -507,8 +511,12 @@ public sealed class LyricsService
     /// Parse LRC text: "[mm:ss.xx] words", several time tags per line allowed. "Enhanced" files also have a time before
     /// every word or syllable, "&lt;00:19.25&gt;no &lt;00:19.53&gt;strangers", which is kept. Other metadata is ignored.
     /// </summary>
+    /// <remarks>Anyone can publish lyrics, and one short line with thousands of times in front would fill the memory: hence the limits.</remarks>
     internal static List<LyricLine>? Parse(string lrc)
     {
+        const int mostText = 1 << 20, mostLines = 5000, mostTimes = 100, mostLetters = 500_000;
+        if (lrc.Length > mostText) return null;
+        var letters = 0;
         var lines = new List<LyricLine>();
         var offset = TimeSpan.Zero;
         var karaoke = SquareWordTime.IsMatch(lrc);
@@ -523,7 +531,7 @@ public sealed class LyricsService
                 var close = line.IndexOf(']', i);
                 if (close < 0) break;
                 var tag = line[(i + 1)..close];
-                if (Time(tag) is { } time) { if (!stamps.Contains(time)) stamps.Add(time); lastTime = tag; }
+                if (Time(tag) is { } time) { if (stamps.Count < mostTimes && !stamps.Contains(time)) stamps.Add(time); lastTime = tag; }
                 // Milliseconds the whole file runs late (positive: show it sooner).
                 else if (tag.StartsWith("offset:", StringComparison.OrdinalIgnoreCase)
                     && int.TryParse(tag[7..], NumberStyles.Integer, CultureInfo.InvariantCulture, out var ms) && Math.Abs((long)ms) <= 60_000)
@@ -545,6 +553,8 @@ public sealed class LyricsService
                 rest = $"<{lastTime}>{rest}";
             }
             var (text, words) = Words(rest, stamps[0]);
+            letters += (text.Length + 1) * stamps.Count;
+            if (letters > mostLetters || lines.Count + stamps.Count > mostLines) return null;
             foreach (var t in stamps)
                 lines.Add(new LyricLine(t, text, t == stamps[0] ? words : words?.Select(w => w with { At = w.At + (t - stamps[0]) }).ToList()));
         }

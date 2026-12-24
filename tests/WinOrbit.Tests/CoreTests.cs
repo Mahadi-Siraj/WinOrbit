@@ -540,6 +540,22 @@ public class LiveActivityTests
         Assert.Equal(clean, LyricsService.CleanTitle(raw));
 
     [Fact]
+    public void A_hostile_title_or_lyrics_text_costs_no_time_or_memory()
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        LyricsService.Queries(new string('(', 2000) + string.Concat(Enumerable.Repeat("hd ", 690)), "someone");
+        var times = string.Concat(Enumerable.Range(0, 7000).Select(i => $"[{i / 60}:{i % 60}]"));
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Assert.Null(LyricsService.Parse(times + "<0:01>" + string.Concat(Enumerable.Repeat("a ", 25_000)) + "<0:09>"));
+        Assert.Null(LyricsService.Parse(string.Concat(Enumerable.Repeat("[0:1]a\n", 6000))));
+        Assert.Null(LyricsService.Parse("[0:1]" + new string('a', 1 << 20)));
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 100_000_000);
+        Assert.InRange(clock.Elapsed.TotalSeconds, 0, 5);
+        // A chorus that comes back is no attack.
+        Assert.Equal(12, LyricsService.Parse(string.Concat(Enumerable.Range(1, 12).Select(i => $"[{i}:00.00]")) + "la la la")!.Count);
+    }
+
+    [Fact]
     public void Lyrics_queries_split_artist_and_song_from_video_titles()
     {
         // A VEVO / Topic channel: the artist comes from the channel, the song from the title.
@@ -553,7 +569,9 @@ public class LiveActivityTests
         // A music app with a dash inside the real title: the name as given goes first.
         var q3 = LyricsService.Queries("Lose Yourself - From 8 Mile", "Eminem");
         Assert.Equal(("Lose Yourself - From 8 Mile", "Eminem"), q3[0]);
-        Assert.True(q3.Count <= 3);
+        Assert.True(q3.Count <= 2);
+        // The name as the page published it is never asked for: docs/PRIVACY.md promises that.
+        Assert.DoesNotContain(q2, q => q.Title.Contains("Official"));
 
         // No artist at all, but the title carries one.
         Assert.Equal(("Halo", "Beyoncé"), LyricsService.Queries("Beyoncé - Halo", "")[0]);

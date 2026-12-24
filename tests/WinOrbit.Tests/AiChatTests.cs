@@ -136,6 +136,16 @@ public class AiChatWireTests
     }
 
     [Fact]
+    public async Task An_answer_is_read_line_by_line_and_an_endless_line_is_cut_off()
+    {
+        var long1 = new string('x', 9000);
+        var lines = new List<string>();
+        await foreach (var line in AiChat.Lines(new System.IO.StringReader($"data: a\r\n\n{long1}\nlast"))) lines.Add(line);
+        Assert.Equal(["data: a", "", long1, "last"], lines);
+        await Assert.ThrowsAsync<AiException>(async () => { await foreach (var _ in AiChat.Lines(new System.IO.StringReader(new string('x', AiChat.MostText + 5000)))) { } });
+    }
+
+    [Fact]
     public void The_services_own_message_is_added_but_never_for_a_bad_key()
     {
         Assert.Contains("It said: model 'x' not found", AiChat.Friendly(404, """{"error":{"message":"model 'x' not found"}}""", "Ollama"));

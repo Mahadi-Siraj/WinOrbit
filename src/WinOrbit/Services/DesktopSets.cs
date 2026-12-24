@@ -19,6 +19,8 @@ public static class DesktopSets
 
     /// <summary>Widget options that hold your own things (pinned apps and their paths, a greeting name, quotes you typed). Never put in a shared file.</summary>
     internal static readonly string[] PrivateOptions = { "items", "name", "mine", "only", "offset" };
+    /// <summary>Words you typed. They stay in your own sets, but not in a file for others.</summary>
+    private static readonly string[] TypedOptions = ["text", "title"];
 
     public static event Action? Changed;
     public static List<DesktopSet> UserSets { get; } = new();
@@ -248,11 +250,17 @@ public static class DesktopSets
         Changed?.Invoke();
     }
 
+    internal static DesktopSet ForOthers(DesktopSet set)
+    {
+        var copy = Json.Clone(set);
+        foreach (var w in copy.Widgets) foreach (var key in PrivateOptions.Concat(TypedOptions)) w.Options.Remove(key);
+        return copy;
+    }
+
     /// <summary>Write a set to a file to share. Your own theme goes with it; built-in themes are named only.</summary>
     public static void Export(DesktopSet set, string path)
     {
-        var copy = Json.Clone(set);
-        foreach (var w in copy.Widgets) foreach (var key in PrivateOptions) w.Options.Remove(key);
+        var copy = ForOthers(set);
         var theme = Hub.Theme.Find(copy.ThemeId);
         Json.WriteRequired(path, new DesktopSetFile { Set = copy, Theme = theme is { BuiltIn: false } ? theme : null });
     }

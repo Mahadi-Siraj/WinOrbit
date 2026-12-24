@@ -218,6 +218,20 @@ public class SongMatchTests
     }
 
     [Fact]
+    public async Task Turning_the_switch_off_stops_listening_at_once()
+    {
+        var service = Service($"{{\"duration\":200,\"syncedLyrics\":\"{Words}\"}}");
+        await service.Follow(Video);
+        service.RefreshAccess();
+        Assert.False(_ears[0].Closed);
+        _music.Listen = false;
+        service.RefreshAccess();
+        Assert.True(_ears[0].Closed);
+        _ears[0].Found(3);
+        Assert.Equal(10, (await service.Follow(Video))![0].At.TotalSeconds);
+    }
+
+    [Fact]
     public async Task A_song_moved_by_hand_or_the_switch_off_is_left_alone()
     {
         _music.SetNudge(MusicModeSettings.SongKey("Song", "Artist"), 1);

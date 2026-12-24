@@ -63,7 +63,7 @@ public partial class IslandWindow
             _thumb = (path, img);
             return img;
         }
-        catch (Exception ex) { Log.Warn("Screenshot thumbnail: " + ex.Message); return null; }
+        catch (Exception ex) { Log.Warn("Screenshot thumbnail: " + ex.GetType().Name); return null; }
     }
 
     /// <summary>
