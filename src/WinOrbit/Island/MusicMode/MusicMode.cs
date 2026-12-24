@@ -96,7 +96,8 @@ public sealed class MusicMode : Window
     private readonly MusicPicker _picker;
     private readonly TextBlock _look;
     private readonly TextBlock _nudge, _estimated, _playerName;
-    private readonly Button _ownFile, _picture;
+    private readonly Button _ownFile, _picture, _others, _hide;
+    private readonly StackPanel _wrong;
 
     private readonly DispatcherTimer _wake = new(DispatcherPriority.Send), _idle = new() { Interval = TimeSpan.FromSeconds(3) },
         _minute = new(), _slow = new() { Interval = TimeSpan.FromMilliseconds(500) }, _hintTimer = new() { Interval = TimeSpan.FromSeconds(3) };
@@ -240,12 +241,15 @@ public sealed class MusicMode : Window
         var player = Button(_playerName, "Choose which app to control", () => { }, 34).With(b => { b.Background = Veil; b.HorizontalAlignment = HorizontalAlignment.Left; });
         player.Click += (_, _) => { if (_m is SamplePlayer) Hint("This is a preview: play music in any app and it shows here"); else ShowPlayers(player); };
         _ownFile = Button("", "Lyrics file", OwnFile, 34).With(b => { b.Background = Veil; b.HorizontalAlignment = HorizontalAlignment.Left; });
+        _others = Button("Try others", "Try other words for this song", TryOthers, 34, tip: "Looks for another version of the words, and remembers it for this song").With(b => { b.Background = Veil; b.Margin = new Thickness(0, 0, 8, 0); });
+        _hide = Button("", "Hide", HideWords, 34).With(b => b.Background = Veil);
+        _wrong = new StackPanel { Children = { Head("Not the right words?"), new StackPanel { Orientation = Orientation.Horizontal, Children = { _others, _hide } } } };
         static TextBlock Head(string text) => Label(text, 12, FontWeights.SemiBold, 0.72).With(t => t.Margin = new Thickness(0, 16, 0, 7));
         _panel = new Border
         {
             Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 54), Width = 392,
             Padding = new Thickness(18, 2, 18, 18), CornerRadius = new CornerRadius(20), Background = Sheet, BorderBrush = Edge, BorderThickness = new Thickness(1),
-            Child = new StackPanel
+            Child = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Content = new StackPanel
             {
                 Children =
                 {
@@ -257,11 +261,12 @@ public sealed class MusicMode : Window
                         Button("Later", "Show the words later", () => Nudge(0.1), 34, tip: "Later ( ] )").With(b => b.Background = Veil),
                     } },
                     _estimated,
+                    _wrong,
                     Head("Your own lyrics"), _ownFile,
                     Head("Volume"), _volume,
                     Head("Player"), player,
                 },
-            },
+            } },
         };
         _panel.MouseLeftButtonDown += (_, e) => e.Handled = true;
         _controls.Children.Add(_panel);
@@ -709,7 +714,7 @@ public sealed class MusicMode : Window
         var plain = sung.Count == 0 && m is not SamplePlayer ? Hub.Lyrics.Plain : null;
         SetWords(sung, plain);
         if (sung.Count > 0 || plain is not null) return;
-        if (Hub.Lyrics.Enabled) Note("No words found for this song.");
+        if (Hub.Lyrics.Enabled) Note(CanOwn && Hub.Lyrics.TurnedDown(_m.Title, _m.Artist) ? "You turned the words off for this song. The options bring them back." : "No words found for this song.");
         else Note("See the words in time with the song? WinOrbit looks them up at lrclib.net, a free lyrics site. It sends the song’s title, artist, album and length, and nothing about you.", ask: true);
     }
 
@@ -797,6 +802,36 @@ public sealed class MusicMode : Window
     }
 
     internal static string NudgeText(double seconds) => Math.Abs(seconds) < 0.05 ? "on time" : $"{Math.Abs(seconds):0.0} s {(seconds < 0 ? "sooner" : "later")}";
+
+    private bool _trying;
+    private async void TryOthers()
+    {
+        if (_trying) return;
+        _trying = true;
+        try
+        {
+            Hint("Looking for other words…");
+            var answer = await Hub.Lyrics.TryOthersAsync();
+            if (_closing) return;
+            if (answer is LyricsService.Others.Found) Hint(_plain is null ? "Are these better? They are kept for this song" : "Other words, but without times. They are kept for this song");
+            else if (answer is LyricsService.Others.Timing) Hint("The same words with other times. They are kept for this song");
+            else if (answer is LyricsService.Others.First) Hint("That was the last one, so here is the first again");
+            else if (answer is LyricsService.Others.None) Hint("There are no other words for this song. You can add a lyrics file, or hide these");
+            else if (answer is LyricsService.Others.NoAnswer) Hint("The lyrics site didn’t answer. Try again in a moment");
+        }
+        catch (Exception ex) { Log.WarnOnce("Other lyrics", ex); }
+        finally { _trying = false; }
+    }
+
+    private void HideWords()
+    {
+        if (!CanOwn) return;
+        var hide = _lines.Count > 0 || _plain is not null;
+        if (!hide && !Hub.Lyrics.TurnedDown(_m.Title, _m.Artist)) return;   // a second press, while they are being looked up
+        Hub.Lyrics.Hide(_m.Title, _m.Artist, hide);
+        Hint(hide ? "No words for this song from now on" : "Looking for the words…");
+        ShowPanel();
+    }
 
     // ------------------------------------------------------------------ your own lyrics
 
@@ -943,6 +978,12 @@ public sealed class MusicMode : Window
         _estimated.Visibility = _lines.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         _ownFile.Content = HasOwn ? "Remove your lyrics file" : "Add a lyrics file (.lrc)…";
         AutomationProperties.SetName(_ownFile, (string)_ownFile.Content);
+        var words = _lines.Count > 0 || _plain is not null;
+        var off = !words && CanOwn && Hub.Lyrics.TurnedDown(_m.Title, _m.Artist);
+        _wrong.Visibility = CanOwn && Hub.Lyrics.Enabled && !HasOwn && (words || off) ? Visibility.Visible : Visibility.Collapsed;
+        _others.Visibility = words ? Visibility.Visible : Visibility.Collapsed;
+        _hide.Content = off ? "Show the words again" : "Hide for this song";
+        AutomationProperties.SetName(_hide, (string)_hide.Content);
         _volume.Value = Audio.GetVolume() ?? 0;
     }
 

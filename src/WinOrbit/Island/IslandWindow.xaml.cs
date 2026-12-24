@@ -126,6 +126,7 @@ public partial class IslandWindow : Window
         var c = CornersFor(S, Math.Max(0, Radius), Edge);
         Pill.CornerRadius = c; PillRim.CornerRadius = c; PillGlow.CornerRadius = c;
         ArtWashA.CornerRadius = c; ArtWashB.CornerRadius = c;
+        if (PillWeather.Awake) PillWeather.Corners(c);
     }
     /// <summary>The motion chosen in settings (Calm or Lively); read fresh so a change applies to the next movement.</summary>
     private static IslandFeel Feel => IslandTuning.Feel(S);
@@ -222,7 +223,7 @@ public partial class IslandWindow : Window
         // Liquid response to touch: the capsule lifts a little under the pointer, sinks a few pixels when pressed
         // (while the light under the finger tightens and brightens) and springs back past its size on release.
         // Only the compact pill reacts; the open panel stays still to be worked in.
-        Pill.MouseEnter += (_, _) => { if (!_expanded) SetPillScale(Lift, 0.32, 0.62); };
+        Pill.MouseEnter += (_, _) => { if (!_expanded) { SetPillScale(Lift, 0.32, 0.62); PillWeather.Stir(0.35); } };
         Pill.MouseLeave += (_, _) => { if (!_expanded) SetPillScale(1, 0.4, 0.6); };
         Pill.PreviewMouseLeftButtonDown += (_, _) =>
         {
@@ -344,7 +345,7 @@ public partial class IslandWindow : Window
         CleanupLive();
     }
 
-    private void OnThemeApplied() { ApplyMaterial(); RetintQuick(); UpdateEqualizerDrive(); }
+    private void OnThemeApplied() { ApplyMaterial(); UpdateSky(); RetintQuick(); UpdateEqualizerDrive(); }
 
     /// <summary>Re-read settings: scale, material, position, visible items, tabs.</summary>
     public void ApplySettings()
@@ -378,6 +379,7 @@ public partial class IslandWindow : Window
         UpdateMonitorSubscription();
         ApplyVisibility();
         UpdatePrivacyDot();
+        UpdateSky();
     }
 
     /// <summary>Shape and thickness changes morph live on the same springs, so you see the new shape take form.</summary>
@@ -592,6 +594,7 @@ public partial class IslandWindow : Window
         var now = DateTime.Now;
         CTime.Text = Fmt.Time(now, Hub.Settings.General.Use24Hour);
         CDate.Text = now.ToString("ddd d MMM", CultureInfo.CurrentCulture);
+        PillWeather.Again(7);
         if (_expanded && _tab == "calendar") UpdateCalendar();
         if (!_expanded) { if (_leave is not null || LeaveNext() is not null) RefreshCompact(); else FitCompact(); }
         Hub.Island.Feedback.CheckTasks(now);

@@ -127,6 +127,87 @@ public sealed class LyricsService
         return _words!;
     }
 
+    internal enum Others { None, Found, Timing, First, NoAnswer, Gone }
+
+    /// <summary>
+    /// The words shown are the wrong ones: look for others and remember these for the song. After the last one it starts
+    /// over with the first. Nothing changes, here or in the settings, unless the answer is Found, Timing (the same words
+    /// at other times) or First.
+    /// </summary>
+    internal async Task<Others> TryOthersAsync()
+    {
+        if (_song is null || !LyricsSong.Same(_song.Heard, _looked) || !_cache.TryGetValue(_looked, out var timed)) return Others.Gone;
+        var (key, following, song) = (_looked, _following!, SongOf(_looked));
+        var old = timed ?? _loose.GetValueOrDefault(key);
+        _plain.TryGetValue(key, out var text);
+        if (old is null && text is null) return Others.Gone;
+        CancelRequest();
+        var token = following.Token;
+        var refused = Settings().RefusedFor(song).ToHashSet();
+        var others = refused.Count > 0;
+        refused.Add(old is null ? SongMatch.Print(text!) : SongMatch.PrintWithWords(old));
+        var found = await LookupAsync(key, refused, old, token);
+        var answer = Others.Found;
+        if (found is { Nothing: true } && others)
+        {
+            refused.Clear();
+            found = await LookupAsync(key, refused, null, token);
+            answer = Others.First;
+        }
+        // Another song, a hidden one or a switch turned off meanwhile ends what was being followed.
+        if (!ReferenceEquals(following, _following) || key != _looked) return Others.Gone;
+        if (found is not { Whole: true }) return Others.NoAnswer;
+        if (found.Nothing) return Others.None;
+        if (answer is Others.Found && old is not null && found.Timed is not null && Apart(Starts(old), Starts(found.Timed), 0.8) is not null) answer = Others.Timing;
+        Settings().Refuse(song, false, refused);
+        Settings().SetNudge(song, 0);   // that was for the other words
+        ForgetSong(song);
+        Keep(key, found);
+        TimingChanged();
+        _words = Task.FromResult(InTime(key, found.Timed));
+        WordsRenewed?.Invoke();
+        return answer;
+    }
+
+    /// <summary>Whether this song is without words because they were turned down, so that they can be brought back.</summary>
+    internal bool TurnedDown(string title, string artist)
+    {
+        var song = MusicModeSettings.SongKey(title, artist);
+        return Settings().Hides(song) || Settings().RefusedFor(song).Count > 0 && _song is not null && SongOf(_looked) == song && _cache.TryGetValue(_looked, out var lines)
+            && lines is null && !_loose.ContainsKey(_looked) && !_plain.ContainsKey(_looked);
+    }
+
+    /// <summary>Turn the words off for a song, or on again. No lookup is made for it while they are off.</summary>
+    internal void Hide(string title, string artist, bool hide)
+    {
+        var (song, settings) = (MusicModeSettings.SongKey(title, artist), Settings());
+        // On again without having been off: every version was turned down, so all of them may come back.
+        settings.Refuse(song, hide, hide || settings.Hides(song) ? settings.RefusedFor(song) : []);
+        ForgetSong(song);
+        TimingChanged();
+        StopLookup();
+        WordsRenewed?.Invoke();
+    }
+
+    private static string SongOf(Recording key) => MusicModeSettings.SongKey(key.Title, key.Artist);
+    private void ForgetSong(string song) { foreach (var key in _cache.Keys.Where(k => SongOf(k) == song).ToList()) Forget(key); }
+    private void Forget(Recording key) { _cache.Remove(key); _plain.Remove(key); _loose.Remove(key); }
+
+    /// <summary>What a lookup brought: words in time, words of another length (with or without a place yet), words without times.</summary>
+    /// <param name="Whole">False when it was cut short: the words can be shown, but the next look asks again.</param>
+    private sealed record Answer(List<LyricLine>? Timed, List<LyricLine>? Loose, string? Plain, bool Whole = true)
+    {
+        public bool Nothing => Whole && Timed is null && Loose is null && Plain is null;
+    }
+
+    private void Keep(Recording key, Answer answer)
+    {
+        _cache[key] = answer.Timed;
+        if (answer.Loose is not null) _loose[key] = answer.Loose;
+        if (answer.Plain is not null) _plain[key] = answer.Plain;
+        if (_cache.Count > 200) Forget(_cache.Keys.First());
+    }
+
     /// <summary>The words without timings for the song being followed, when it has no synced ones.</summary>
     internal string? Plain => _song is null ? null : PlainFor(_looked.Title, _looked.Artist, _looked.Album, TimeSpan.FromSeconds(_looked.Seconds));
 
@@ -235,14 +316,33 @@ public sealed class LyricsService
         if (_current == key && _pending is { IsCompleted: false }) return _pending;
         CancelRequest();
         if (_cache.TryGetValue(key, out var cached)) return Task.FromResult(cached);
+        var song = SongOf(key);
+        if (Settings().Hides(song)) return Task.FromResult(_cache[key] = null);
         _current = key;
         _source = new CancellationTokenSource();
-        return _pending = LookupAsync(key, _source.Token);
+        return _pending = Kept(LookupAsync(key, Settings().RefusedFor(song).ToHashSet(), null, _source.Token));
+
+        async Task<List<LyricLine>?> Kept(Task<Answer?> lookup)
+        {
+            var answer = await lookup;
+            if (answer is { Whole: true }) Keep(key, answer);
+            return answer?.Timed;
+        }
     }
 
-    private async Task<List<LyricLine>?> LookupAsync(Recording key, CancellationToken token)
+    /// <summary>Asks the site. It changes nothing but <paramref name="refused"/>, which gets the copies of <paramref name="unlike"/> it meets.</summary>
+    private async Task<Answer?> LookupAsync(Recording key, HashSet<uint> refused, List<LyricLine>? unlike, CancellationToken token)
     {
         var (title, artist, album, seconds) = key;
+        // Words the user didn't want for this song, and copies of them a moment earlier or later.
+        bool Refused(List<LyricLine> lines)
+        {
+            var print = SongMatch.PrintWithWords(lines);
+            if (refused.Contains(print)) return true;
+            if (unlike is null || Math.Min(lines.Count, unlike.Count) < 0.9 * Math.Max(lines.Count, unlike.Count) || Apart(Starts(unlike), Starts(lines), 0.9) is not < 0.3) return false;
+            return refused.Add(print);
+        }
+        string? Kept(string? text) => text is null || refused.Contains(SongMatch.Print(text)) ? null : text;
         var queries = Queries(title, artist);
         if (queries.Count == 0) return null;
         string? plain = null;
@@ -260,8 +360,10 @@ public sealed class LyricsService
             try
             {
                 using var doc = JsonDocument.Parse(await _net.GetStringAsync("https://lrclib.net/api/get?" + q, "Lyrics: look up track", token));
-                if (FromRecord(doc.RootElement) is { } lines) { found.Add((LengthOf(doc.RootElement) is > 0 and var d ? d : seconds, lines)); exact = true; }
-                plain = PlainOf(doc.RootElement);
+                var synced = FromRecord(doc.RootElement);
+                if (synced is not null && Refused(synced)) { }
+                else if (synced is { } lines) { found.Add((LengthOf(doc.RootElement) is > 0 and var d ? d : seconds, lines)); exact = true; }
+                if (synced is null || exact) plain = Kept(PlainOf(doc.RootElement));
             }
             catch (HttpRequestException) { }      // 404: no exact match — the search below may have it
             foreach (var (t, a) in queries.Take(exact ? 1 : 2))
@@ -275,7 +377,8 @@ public sealed class LyricsService
                 var others = new List<(double Duration, List<LyricLine> Lines)>();
                 foreach (var r in doc.RootElement.EnumerateArray())
                 {
-                    if (FromRecord(r) is not { } lines) { if (PlainOf(r) is { } words) plainFound.Add((LengthOf(r), words)); }
+                    if (FromRecord(r) is not { } lines) { if (Kept(PlainOf(r)) is { } words) plainFound.Add((LengthOf(r), words)); }
+                    else if (Refused(lines)) continue;
                     else if (OtherVersion(t, NameOf(r))) others.Add((LengthOf(r), lines));
                     else if (exact && Apart(Starts(found[0].Lines), Starts(lines), 0.5) is null) continue;   // another song, or another language
                     else found.Add((LengthOf(r), lines));
@@ -284,7 +387,7 @@ public sealed class LyricsService
                 if (Best(found, seconds, exact) >= 0) break;
             }
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { return Enabled && exact ? found[0].Lines : null; }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return Enabled && exact ? new(found[0].Lines, null, null, false) : null; }
         catch (Exception ex)
         {
             Log.Warn("Lyrics lookup failed: " + ex.GetType().Name);
@@ -293,15 +396,9 @@ public sealed class LyricsService
         var result = Best(found, seconds, exact) is >= 0 and var best ? found[best].Lines : null;
         if (!Enabled || token.IsCancellationRequested) return null;
         if (result is null && plain is null && Pick(plainFound.Select(f => f.Duration).ToList(), seconds) is >= 0 and var pi) plain = plainFound[pi].Text;
-        _cache[key] = result;
-        if (result is null && Loose(found, seconds) is >= 0 and var near)
-        {
-            _loose[key] = found[near].Lines;
-            plain ??= string.Join('\n', found[near].Lines.Select(l => l.Text));
-        }
-        if (result is null && plain is not null) _plain[key] = plain;
-        if (_cache.Count > 200) { var old = _cache.Keys.First(); _cache.Remove(old); _plain.Remove(old); _loose.Remove(old); }
-        return result;
+        var loose = result is null && Loose(found, seconds) is >= 0 and var near ? found[near].Lines : null;
+        if (loose is not null) plain ??= string.Join('\n', loose.Select(l => l.Text));
+        return new(result, loose, result is null ? plain : null);
     }
 
     /// <summary>

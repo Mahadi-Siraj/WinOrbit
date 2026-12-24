@@ -38,6 +38,7 @@ public partial class IslandWindow
 
     private void RefreshWeather()
     {
+        UpdateSky();
         if (_expanded && _tab == "weather") ShowWeather();
     }
 

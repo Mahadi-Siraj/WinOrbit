@@ -591,6 +591,13 @@ public sealed class IslandPage : PageBase
         Children.Add(FeedbackSection.Charging(out var refresh));
         Children.Add(FeedbackSection.Light(refresh));
         Children.Add(FeedbackSection.Greetings());
+        string[] skies = ["Off", "Weather", "Snow", "Rain"];
+        Children.Add(Kit.Fold(Glyph.Cloud, "Weather in the glass", "The small island as a snow globe, or a window in the rain.", null, Kit.FoldState.None,
+            Kit.WideRow("What falls", "Snow settles in the closed island and whirls up when you point at it, carry it or close it. Rain gathers in drops that run down now and then. " + (Hub.Weather.Enabled
+                    ? "With the weather shows whatever falls at your place, and nothing when it is dry. It checks the forecast about every half hour."
+                    : "With the weather needs Weather (with your place) in Settings › Privacy & network."),
+                Kit.Segmented(["Off", "With the weather", "Snow", "Rain"], Math.Max(0, Array.IndexOf(skies, S.WeatherInGlass)), i => { S.WeatherInGlass = skies[i]; Save(); })),
+            Try(("Snow", "snow"), ("Rain", "drops"))));
         Children.Add(MusicModeSection());
 
         Children.Add(Kit.Heading("Live activities"));
@@ -616,8 +623,8 @@ public sealed class IslandPage : PageBase
             Kit.ToggleRow("Event reminders", "A card ten minutes before, and when, an event you added in the island's calendar starts. With travel time on the event, the island counts down the last half hour and shows one card when it is time to leave.", S.EventReminders, v => { S.EventReminders = v; Save(); }, true, Glyph.Calendar),
             Kit.ToggleRow("One Lap", "While you focus, one small dot leaves the island and goes once round the edge of the screen. It is home when the block ends. A notch marks an event that comes before then. The switch is on the island's Focus tab too.", S.OneLap, v => { S.OneLap = v; Save(); Hub.Island.Lap.Apply(); }, true, Glyph.Stopwatch),
             Kit.Adv(Kit.ToggleRow("Rain soon", Hub.Weather.Enabled
-                    ? "A card when rain or snow is likely within two hours while it's dry now, once per spell. Checks the forecast for your place every 30 minutes, even when no weather is on screen; each check shows in the network ledger."
-                    : "Turn on Weather (with your place) in Settings › Privacy & network first. Then it checks the forecast every 30 minutes and shows a card when rain is likely within two hours.",
+                    ? "A card when rain or snow is likely within two hours while it's dry now, once per spell. Checks the forecast for your place about every half hour, even when no weather is on screen; each check shows in the network ledger."
+                    : "Turn on Weather (with your place) in Settings › Privacy & network first. Then it checks the forecast about every half hour and shows a card when rain is likely within two hours.",
                 S.RainAlerts, v => { S.RainAlerts = v; Save(); }, true, Glyph.Cloud)),
             Try(("Event reminder", "event"), ("Time to leave", "leave"), ("One Lap", "lap"), ("Focus done", "focus-done"), ("Rain soon", "rain"))));
         Children.Add(Kit.Fold(Glyph.Shield, "Calls and privacy", "Which app is using your microphone, camera or location.", null, Kit.FoldState.Count,

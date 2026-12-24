@@ -173,8 +173,8 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [x] Drag swell: the shelf reaches for a file held over it, makes room for it and swallows it
 - [x] Drop tiles: zip, smaller copy or copy text by letting go on a tile, with progress, Cancel and a result card you can drag out *(2.1)*
 - [x] Held card: what you drag off the shelf hangs from the pointer and swings; it settles where it is taken, or flies home
-- [ ] Rain shimmer on the glass while it's raining (opt-in, very subtle)
-- [ ] Seasonal accents (snow on the island in winter), opt-in
+- [x] Rain on the glass while it's raining, or always (opt-in) *(2.1)*
+- [x] Snow in the island like a snow globe, with the weather or always (opt-in) *(2.1)*
 - [ ] A "day ring" on the rim showing how much of the day has passed (idea)
 - [ ] Island as a movable magnifying lens (idea)
 - [ ] Reserve a strip so maximised windows don't go under the island (option)

@@ -178,5 +178,6 @@ public partial class IslandWindow
         if (hidden) ShiftOut(depth + oy + 8, false);
         else ShiftOut(0, true);   // drops back in with a little bounce
         Pill.IsHitTestVisible = !hidden;
+        UpdateSkyLife();
     }
 }

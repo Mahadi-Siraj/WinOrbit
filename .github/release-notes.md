@@ -23,6 +23,7 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 - 🥛 **Your day on the desktop**: the whole page as a widget, or small ones for one thing each: a glass that fills, hills that grow to your goals, what runs now, your week, or just the line. All in step with the island
 - 🍂 **Pause, and the words let go**: they fall, bounce once and pile up at the bottom of Music Mode. Press play and they fly back into place. The light round the edge sets off and rolls out with them, and now carries two of the cover's colours
 - ⏭️ **Skip to the good part**: press C in Music Mode and the song jumps to its next chorus. WinOrbit finds it from the words that come back, and marks each one under the position bar
+- 🔁 **Not the right words?** Music Mode can now look for other words for a song, or hide them for just that song, and remembers it
 - 📝 **Words on your desktop**: a new widget with the line being sung, straight on your wallpaper. Words wait as thin outlines and fill with ink as they are sung. It fades away when the music stops, and a click opens Music Mode
 - 👂 **Lyrics that find their place**: a video often starts later than the album's song. WinOrbit hears where the singing starts and moves the words to fit (this PC's sound only, never the microphone, nothing kept or sent). Covers in Music Mode are sharper too
 - 📷 **Screenshots with Live glass on include WinOrbit**: press the usual keys and the glass holds still for a moment. Live glass also gets going again by itself after sleep, a lock or a graphics driver restart
@@ -49,6 +50,7 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 - 🎛️ **Control Centre tab** laid out like a phone's, volume by app, a file shelf you drag files on and off, two live activities at once, and your choice of tabs and open size
 - 🫧 **Feel**: switches and sliders you can flick, glass on every control, and a calmer open and close
 - 💧 **Moving the island feels like moving a drop**: it flows with your hand, glides on when you throw it, and an outline marks the exact middle and draws it in. A Centre bubble and button bring it back, and the open island has a bar to carry it by
+- ❄️ **Weather in the glass** (off by default): snow falls inside the island and settles like in a snow globe, and whirls up when you carry it. Rain gathers in drops that run down. With the weather outside, or whenever you like
 - 🧲 **The island and widgets stay under your hand** while you drag them, also with a fast gaming mouse, and Live glass follows a slowly moving wallpaper smoothly instead of in steps
 - 🏎️ **Smoother**: the equaliser, call meter and music line now move at your screen's own rate instead of about 16 pictures a second, and Live glass updates up to 60 times a second on a strong PC, up to 30 on others with the clear looks (20 with the rest), so it uses more of the processor while things move behind it
 - 🖱️ **Scrolling with some life**: one turn of the wheel glides instead of jumping, the cards trail a little behind the pointer and settle, and the ends of a page give softly. Still with Reduce motion on

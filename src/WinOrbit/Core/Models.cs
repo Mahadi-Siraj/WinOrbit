@@ -120,6 +120,8 @@ public sealed class IslandSettings
     public bool ScreenshotCards { get; set; } = true;
     /// <summary>A card when rain is likely within two hours. Needs weather on; checks the forecast every 30 minutes. Off by default.</summary>
     public bool RainAlerts { get; set; }
+    /// <summary>What falls in the closed island's glass: "Off", "Weather" (whatever falls outside; needs weather on), "Snow" or "Rain".</summary>
+    public string WeatherInGlass { get; set; } = "Off";
     /// <summary>Island edge: "Glass" (the plain illuminated rim) or a coloured gradient preset.</summary>
     public string Rim { get; set; } = "Glass";
     /// <summary>A soft coloured glow around the island in the rim's colours.</summary>
@@ -505,6 +507,9 @@ public sealed class MusicModeSettings
     /// <summary>Lyrics moved earlier or later by hand, oldest first. Songs are kept as a code, not by name.</summary>
     public List<SongNudge> Nudges { get; set; } = new();
 
+    /// <summary>Songs whose words were turned down, oldest first. Songs are kept as a code, not by name.</summary>
+    public List<SongRefusal> Refused { get; set => field = value ?? []; } = [];
+
     internal const double MostNudge = 5, MostOffset = 2, MostTiming = 25;
     private const int MostSongs = 500;
 
@@ -536,6 +541,29 @@ public sealed class MusicModeSettings
         Timings.Add(new SongTiming { Song = song, Words = words, Seconds = seconds });
         if (Timings.Count > MostSongs) Timings.RemoveRange(0, Timings.Count - MostSongs);
     }
+
+    /// <summary>The words are turned off for this song.</summary>
+    internal bool Hides(string song) => Refused.Exists(r => r.Song == song && r.Hidden);
+    /// <summary>The lyrics files turned down for a song (SongMatch.PrintWithWords, or Print for words without times).</summary>
+    internal IReadOnlyList<uint> RefusedFor(string song) => Refused.Find(r => r.Song == song)?.Words ?? [];
+
+    /// <summary>Remembers what was turned down for a song, in place of what was there; nothing at all forgets the song.</summary>
+    internal void Refuse(string song, bool hidden, IEnumerable<uint> words)
+    {
+        var kept = words.ToList();
+        Refused.RemoveAll(r => r.Song == song);
+        if (hidden || kept.Count > 0) Refused.Add(new SongRefusal { Song = song, Hidden = hidden, Words = kept });
+        // The oldest go first, and a song whose words are off stays off for as long as there is another to forget.
+        while (Refused.Count > MostSongs) Refused.RemoveAt(Math.Max(0, Refused.FindIndex(r => !r.Hidden)));
+    }
+}
+
+public sealed class SongRefusal
+{
+    public string Song { get; set; } = "";
+    /// <summary>No words at all for this song.</summary>
+    public bool Hidden { get; set; }
+    public List<uint> Words { get; set => field = value ?? []; } = [];
 }
 
 public sealed class SongTiming

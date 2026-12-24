@@ -4,7 +4,8 @@ using WinOrbit.Core;
 namespace WinOrbit.Services;
 
 /// <summary>
-/// Optional "rain soon" alert. Off by default, and it only runs while weather is turned on in Privacy: every
+/// Optional "rain soon" alert, and the look at the sky for weather in the island's glass. Both are off by default and only
+/// run while weather is turned on in Privacy: every
 /// 30 minutes it asks for the forecast of the user's place (the same request, and the same 30-minute cache, as
 /// the weather widget and tab; each one shows in the network ledger) and raises <see cref="RainSoon"/> once when
 /// rain or snow is likely within the next two hours while it is dry now.
@@ -19,9 +20,12 @@ public sealed class RainAlerts
     /// <summary>(minutes until it starts, chance in % or -1, what: "Rain", "Showers", "Snow"…). On the UI thread.</summary>
     public event Action<int, int, string>? RainSoon;
 
+    /// <summary>The forecast was looked at, whatever it says.</summary>
+    internal event Action? Checked;
+
     public RainAlerts(Dispatcher ui)
     {
-        _timer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromMinutes(30) };
+        _timer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromMinutes(31) };   // just longer than a forecast is kept, or every other look would get the old one
         _timer.Tick += async (_, _) => await CheckAsync();
     }
 
@@ -30,10 +34,20 @@ public sealed class RainAlerts
         if (on == _timer.IsEnabled) return;
         ++_generation;
         _first?.Stop();
+        Hub.Weather.Invalidated -= OnInvalidated;
         if (!on) { _timer.Stop(); return; }
+        Hub.Weather.Invalidated += OnInvalidated;
         _timer.Start();
-        // First look a minute after start-up (or after switching it on), not in the middle of it.
-        var first = _first = new DispatcherTimer(DispatcherPriority.Background, _timer.Dispatcher) { Interval = TimeSpan.FromMinutes(1) };
+        LookIn(TimeSpan.FromMinutes(1));   // after start-up (or after switching it on), not in the middle of it
+    }
+
+    /// <summary>Weather was turned on, or it is another place now: a few seconds later, so that several changes are one look.</summary>
+    private void OnInvalidated() => LookIn(TimeSpan.FromSeconds(4));
+
+    private void LookIn(TimeSpan time)
+    {
+        _first?.Stop();
+        var first = _first = new DispatcherTimer(DispatcherPriority.Background, _timer.Dispatcher) { Interval = time };
         first.Tick += async (_, _) => { first.Stop(); if (_timer.IsEnabled) await CheckAsync(); };
         first.Start();
     }
@@ -41,12 +55,15 @@ public sealed class RainAlerts
     private async Task CheckAsync()
     {
         if (!Hub.Weather.Enabled) return;
+        var generation = _generation;
+        WeatherReport? report = null;
+        try { report = await Hub.Weather.GetAsync(); }
+        catch (Exception ex) { Log.Warn("Rain alert: " + ex.Message); }
+        if (!_timer.IsEnabled || generation != _generation) return;
         try
         {
-            var generation = _generation;
-            var report = await Hub.Weather.GetAsync();
-            if (!_timer.IsEnabled || generation != _generation) return;
-            if (report is null || Soon(report, (int)(report.Fetched.Minute + (DateTime.Now - report.Fetched).TotalMinutes)) is not { } soon) return;
+            Checked?.Invoke();   // also without an answer: the last forecast may be too old by now
+            if (!Hub.Settings.Island.RainAlerts || report is null || Soon(report, (int)(report.Fetched.Minute + (DateTime.Now - report.Fetched).TotalMinutes)) is not { } soon) return;
             // One alert per spell of rain: the hour it starts, not again for three hours after that.
             var starts = DateTime.Now.AddMinutes(soon.Minutes);
             if (Math.Abs((starts - _alertedFor).TotalHours) < 3) return;

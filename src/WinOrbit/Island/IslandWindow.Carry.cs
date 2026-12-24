@@ -104,6 +104,8 @@ public partial class IslandWindow
         if (_dragging) Follow(dt); else if (_live is not null) Coast(dt);
         else _alongSpeed = _awaySpeed = 0;
         var moved = before != Where;
+        var (vx, vy) = OnScreen(Edge, _alongSpeed, _awaySpeed);
+        PillWeather.Carried(vx, vy);
         Flow(dt);
         if (moved) { Place(); LeadSeat(); }
         else if (_flowAlong != 0 || _flowAway != 0) Pill.UpdateBackdrop();

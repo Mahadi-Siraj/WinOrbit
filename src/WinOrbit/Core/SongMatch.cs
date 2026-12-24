@@ -172,6 +172,23 @@ internal sealed class SongMatch
         TimeSpan Moved(TimeSpan at) => at.TotalSeconds + seconds <= 0 ? TimeSpan.Zero : at + TimeSpan.FromSeconds(seconds);
     }
 
+    /// <summary>One lyrics file by its times and its words: a translation often has the times of the original.</summary>
+    internal static uint PrintWithWords(IReadOnlyList<LyricLine> lines)
+    {
+        var print = Print(lines);
+        foreach (var line in lines)
+            foreach (var c in line.Text) print = unchecked((print ^ c) * 16777619u);
+        return print;
+    }
+
+    /// <summary>The same as the other one, for words without times.</summary>
+    internal static uint Print(string untimed)
+    {
+        var print = 2166136261u;
+        foreach (var c in untimed) print = unchecked((print ^ c) * 16777619u);
+        return print;
+    }
+
     /// <summary>Tells one lyrics file from another by its times, so a shift found for one is never used for the other.</summary>
     internal static uint Print(IReadOnlyList<LyricLine> lines)
     {

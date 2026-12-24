@@ -89,6 +89,9 @@
                     </Border.Background>
                 </Border>
 
+                <!-- Snow or rain in the closed island's glass (IslandWindow.Sky.cs) -->
+                <d:GlassWeather x:Name="PillWeather" Visibility="Collapsed"/>
+
                 <!-- The album cover on its way between the capsule and the player -->
                 <Border x:Name="CoverFlight" Panel.ZIndex="5" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed"/>
 

@@ -170,7 +170,7 @@ public sealed class IslandController
         var s = Hub.Settings.Island;
         Downloads.SetEnabled(s.Enabled && s.WatchDownloads);
         Screenshots.SetEnabled(s.Enabled && s.ScreenshotCards);
-        Rain.SetEnabled(s.Enabled && s.RainAlerts);
+        Rain.SetEnabled(s.Enabled && (s.RainAlerts || s.WeatherInGlass == "Weather"));
         Language.SetEnabled(s.Enabled && s.LanguageAlerts);
         Notes.SetEnabled(s.Enabled && s.Notifications);
         Pipe.Cards = s.AppCards;

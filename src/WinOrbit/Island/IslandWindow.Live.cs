@@ -71,6 +71,7 @@ public partial class IslandWindow
         InitActivities();
         InitSplit();
         Hub.Island.Rain.RainSoon += OnRainSoon;
+        Hub.Island.Rain.Checked += UpdateSky;
         Hub.Weather.Invalidated += RefreshWeather;
         Hub.Island.Language.Changed += OnLanguage;
         Pill.AllowDrop = true;
@@ -121,6 +122,7 @@ public partial class IslandWindow
         Hub.Devices.ModeChanged -= OnMode;
         CleanupFiles();
         Hub.Island.Rain.RainSoon -= OnRainSoon;
+        Hub.Island.Rain.Checked -= UpdateSky;
         Hub.Weather.Invalidated -= RefreshWeather;
         Hub.Island.Language.Changed -= OnLanguage;
     }
@@ -325,6 +327,8 @@ public partial class IslandWindow
             case "screenshot": DemoScreenshot(); break;
             case "language": OnLanguageDemo(); break;
             case "rain": ShowCard(Glyph.Cloud, RainAlerts.Title(40, "Showers"), "70% chance", RainBlue, 4); break;
+            case "snow": DemoSky(Sky.Snow); break;
+            case "drops": DemoSky(Sky.Rain); break;
             case "agent": DemoAgents(); break;
             case "usage": DemoUsage(); break;
             case "wallpaper": DemoWallpaper(); break;
