@@ -44,7 +44,7 @@ public partial class IslandWindow
         {
             _satTimer.Stop();
             if (Satellite.IsMouseOver) { _satTimer.Interval = TimeSpan.FromSeconds(1); _satTimer.Start(); }   // being read
-            else if (_second is not null) { _alertInBubble = false; ShowSecond(); }   // the alert hands the bubble back
+            else if (_second is not null) { _alertInBubble = false; _satClick = null; ShowSecond(); }   // the alert hands the bubble back
             else EndSatellite();
         };
         // Clicking the bubble opens the island, like clicking the capsule.
@@ -52,6 +52,7 @@ public partial class IslandWindow
         Satellite.MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;
+            if (_satClick is { } act) { EndSatellite(); act(); return; }
             // The second activity's bubble opens the island on its own tab (the music, the timer).
             var tab = !_alertInBubble ? SecondTab(_second, ActiveTabs()) : null;
             EndSatellite(true);
@@ -84,6 +85,7 @@ public partial class IslandWindow
     private void ShowSatellite(string? glyph, string? cap, bool ledOn, string text, Color? color, double seconds)
     {
         _alertInBubble = true;
+        _satClick = null;
         SatActivity.Visibility = Visibility.Collapsed;
         AlignSatellite();
         SetAutoHidden(false);
@@ -147,6 +149,7 @@ public partial class IslandWindow
     private void EndSatellite(bool immediate = false)
     {
         _alertInBubble = false;
+        _satClick = null;
         if (!SatelliteShowing) return;
         _satTimer?.Stop();
         var inside = -AlongSize(Satellite.Width);
@@ -186,7 +189,7 @@ public partial class IslandWindow
         var pillAlong = SideEdge ? Pill.ActualHeight : Pill.ActualWidth;
         var (pillShift, satCentre, grown) = SplitPlacement(gap, along, pillAlong);
         // The capsule bulges and squashes about its middle (taps, new activities); keep the gap from its visible end
-        satCentre += Overhang(SideEdge ? PillScale.ScaleY : PillScale.ScaleX, pillAlong);
+        satCentre += Overhang(SideEdge ? PillScale.ScaleY * PillFlow.ScaleY : PillScale.ScaleX * PillFlow.ScaleX, pillAlong) + (SideEdge ? PillTail.Y : PillTail.X);
         if (SideEdge) { PillSplit.X = 0; PillSplit.Y = pillShift; SatShift.X = PillShift.X; SatShift.Y = satCentre + PillShift.Y; }
         else { PillSplit.X = pillShift; PillSplit.Y = 0; SatShift.X = satCentre + PillShift.X; SatShift.Y = PillShift.Y; }
         var scale = 0.55 + 0.45 * grown;

@@ -47,6 +47,7 @@ Can't be done within the rules (say so in the guide): other apps' tray icons and
 - [x] Liquid spring motion; Calm (default) and Lively feels *(Calm in 2.1)*
 - [x] Shapes: Capsule, Rounded, Square, Notch, Drop; sizes Slim, Regular, Tall
 - [x] Any screen edge; drag to move it; clicks into the centre
+- [x] Moves like a drop: outline and pull at the centre, throw and glide, Centre bubble and button, a bar to carry the open panel
 - [x] Glance: clock, system, status, eyes or quiet
 - [x] Side bubble and two live activities at once
 - [x] Choose and reorder tabs; set the open size *(2.1)*

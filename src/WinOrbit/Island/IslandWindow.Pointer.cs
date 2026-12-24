@@ -25,14 +25,8 @@ public partial class IslandWindow
     private void OnPillDown(object sender, MouseButtonEventArgs e)
     {
         if (_expanded) return;
-        StopSettling();   // caught while springing back from a pull: carry on from where it is
-        _pressed = true;
-        _dragging = false;
         _pressedCard = CardShowing;
-        Native.GetCursorPos(out var p);
-        _pressPoint = new Point(p.X, p.Y);
-        (_pressOffsetX, _pressOffsetY) = Offset();
-        _edgeAtPress = Edge;
+        Hold();
         Pill.CaptureMouse();
     }
 
@@ -44,8 +38,8 @@ public partial class IslandWindow
         if (e is not MouseButtonEventArgs && e.LeftButton != MouseButtonState.Pressed)
         {
             _pressed = false;
-            if (_dragging) { _dragging = false; SettleAway(); Hub.Store.Save(); }
-            Pill.ReleaseMouseCapture();
+            if (_dragging) LetGo();
+            Mouse.Capture(null);
             return;
         }
         Native.GetCursorPos(out var p);
@@ -64,97 +58,7 @@ public partial class IslandWindow
                 return;
             }
         }
-        _dragging = true;
-        (_carry ??= new FrameLoop(_ => Carry())).Run(true);
-    }
-
-    private FrameLoop? _carry;
-
-    /// <summary>
-    /// Takes the island to the pointer, once for every frame the screen shows. Windows holds the program up for as long as
-    /// a frame whenever this window moves, and a mouse reports hundreds of times a second: moved on every report, the
-    /// island fell further and further behind the hand.
-    /// </summary>
-    private void Carry()
-    {
-        if (!_dragging || _closing) { _carry?.Run(false); return; }
-        if (!Native.GetCursorPos(out var p)) return;
-        double dx = p.X - _pressPoint.X, dy = p.Y - _pressPoint.Y;
-        var mon = Monitors.Find(Device);
-        var scale = mon.Scale;
-
-        // Carried right up to a different edge of the screen: the island moves to that edge and the drag carries on.
-        // It has to leave its own edge first, so a corner doesn't flip it back and forth between two edges.
-        if (EdgeNear(new Point(p.X, p.Y), mon.Bounds, 70 * scale) is { } edge && edge != Edge && EdgeDistance(new Point(p.X, p.Y), mon.Bounds, Edge) > 110 * scale)
-        {
-            S.Edge = edge;
-            var along = edge is "Left" or "Right" ? p.Y - (mon.Bounds.Top + mon.Bounds.Height / 2.0) : p.X - (mon.Bounds.Left + mon.Bounds.Width / 2.0);
-            SetOffset(S.KeepCentred ? 0 : Math.Round(along / scale), 10);
-            _pressPoint = new Point(p.X, p.Y);
-            (_pressOffsetX, _pressOffsetY) = Offset();
-            Radius = CollapsedRadius;
-            ApplyShape();
-            Place();
-            Droplet(0.6);
-            return;
-        }
-
-        // Along the edge and away from it, whichever edge that is.
-        var (dAlong, dAway) = Edge switch
-        {
-            "Bottom" => (dx, -dy),
-            "Left" => (dy, dx),
-            "Right" => (dy, -dx),
-            _ => (dx, dy),
-        };
-        var x = S.KeepCentred ? 0 : Math.Round(_pressOffsetX + dAlong / scale);
-        // Magnetic centre: within 18 px of the middle it clicks to exactly centred, with a small tap of the glass
-        // as it catches so you feel it lock.
-        if (S.SnapToCentre && Math.Abs(x) <= 18) x = 0;
-        var (wasX, _) = Offset();
-        if (x == 0 && wasX != 0 && !S.KeepCentred) Droplet(0.3);
-        // Away from the edge it moves freely from 0 to 120 px and stretches past either end with rubber-band
-        // resistance (into the edge, or too far out); it springs back when let go.
-        var away = S.Shape == "Notch" ? Math.Clamp(_pressOffsetY + dAway / scale, 0, 120) : Physics.Resist(_pressOffsetY + dAway / scale, 0, MaxAway, PullBand);
-        if (Offset() == (x, away)) return;   // the hand is still
-        SetOffset(x, away);
-        Place();
-    }
-
-    private const double MaxAway = 120, PullBand = 14;
-
-    private static readonly DependencyProperty SettleAwayProperty = DependencyProperty.Register("SettleAway", typeof(double), typeof(IslandWindow),
-        new PropertyMetadata(0.0, (d, e) => ((IslandWindow)d).OnSettleAway((double)e.NewValue)));
-    private bool _settling, _glassPressed;
-
-    /// <summary>
-    /// Let go after pulling past either end: the stored distance becomes the nearest allowed one at once (that is
-    /// what gets saved), and the window springs there from where it was released, overshooting a touch.
-    /// </summary>
-    private void SettleAway()
-    {
-        var (x, y) = Offset();
-        var home = Math.Clamp(Math.Round(y), 0, MaxAway);
-        SetOffset(x, home);
-        if (Math.Abs(y - home) < 0.5) { Place(); return; }
-        _settling = true;
-        SetValue(SettleAwayProperty, y);
-        OnSettleAway(y);
-        Springs.To(this, SettleAwayProperty, home, 0.38, Feel.TapDamping + 0.1, () => { if (_settling) { _settling = false; SetOffset(Offset().X, home); Place(); } });
-    }
-
-    private void OnSettleAway(double away)
-    {
-        if (!_settling) return;
-        SetOffset(Offset().X, away);
-        Place();
-    }
-
-    private void StopSettling()
-    {
-        if (!_settling) return;
-        _settling = false;
-        Springs.Stop(this, SettleAwayProperty);
+        PickUp();
     }
 
     /// <summary>The screen edge the pointer is pressed right up against (within <paramref name="reach"/> px), or null.</summary>
@@ -176,38 +80,18 @@ public partial class IslandWindow
         _ => p.Y - b.Top,
     };
 
-    /// <summary>Put the island back in the exact horizontal centre (keeps its height from the top).</summary>
-    public void Centre()
-    {
-        var (_, y) = Offset();
-        SetOffset(0, y);
-        Hub.Store.Save();
-        Place();
-        Peek(Glyph.Check, "Centred", 1.2);
-    }
-
     private void OnPillUp(object sender, MouseButtonEventArgs e)
     {
         if (!_pressed) return;
-        if (_dragging) Carry();
-        _carry?.Run(false);
         _pressed = false;
-        Pill.ReleaseMouseCapture();
-        if (_dragging)
-        {
-            _dragging = false;
-            SettleAway();
-            Hub.Store.Save();
-            if (Edge != _edgeAtPress) Hub.Island.Apply();   // islands on other displays follow to the new edge
-            else if (Offset().X == 0 && _pressOffsetX != 0) Peek(Glyph.Check, "Centred", 1.0);
-        }
-        else
-        {
-            var click = _cardClick;
-            var target = PressOn(_pressedCard, CardShowing, false, click is not null);
-            if (target == PressTarget.Card) { EndCard(); click!(); }
-            else if (target == PressTarget.Island) Expand(false);
-        }
+        var carried = _dragging;
+        if (carried) LetGo();
+        Mouse.Capture(null);
+        if (carried) return;
+        var click = _cardClick;
+        var target = PressOn(_pressedCard, CardShowing, false, click is not null);
+        if (target == PressTarget.Card) { EndCard(); click!(); }
+        else if (target == PressTarget.Island) Expand(false);
     }
 
     private void OnWheel(object sender, MouseWheelEventArgs e) { if (OnUpDownScroll(e.Delta)) e.Handled = true; }

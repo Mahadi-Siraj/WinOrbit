@@ -515,7 +515,7 @@ public sealed class IslandPage : PageBase
             Kit.Row("Display", monitors.Count > 1 ? "With several displays each island can be dragged to its own position." : "Only one display is connected.",
                 Kit.Combo(monitorOptions, selected, i => { S.Monitor = i == 0 ? "primary" : i == 1 ? "all" : monitors[i - 2].Device; Save(); })),
             place,
-            Kit.Adv(Kit.ToggleRow("Snap to centre while dragging", "The island clicks into the exact centre when you drag it close.", S.SnapToCentre, v => { S.SnapToCentre = v; Save(); })),
+            Kit.Adv(Kit.ToggleRow("Snap to centre while dragging", "An outline marks the exact centre and draws the island in when you drag it close.", S.SnapToCentre, v => { S.SnapToCentre = v; Save(); })),
             Kit.Adv(Kit.ToggleRow("Keep centred", "Dragging only changes the distance from the edge.", S.KeepCentred, v => { S.KeepCentred = v; if (v) Hub.Island.Centre(); Save(); Place(); })),
             Kit.Row("Reset position", "Back to the top centre on every display.", Kit.Btn("Reset", () => { S.Edge = "Top"; S.OffsetX = 0; S.OffsetY = 10; S.PerMonitorOffset.Clear(); LookDesk.Moved(); Place(); }, Glyph.Refresh))));
         Children.Add(IslandLayout());

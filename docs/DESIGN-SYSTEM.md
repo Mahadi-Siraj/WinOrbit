@@ -111,6 +111,7 @@ The island's motion comes from its **feel** (Settings › Dynamic Island › Mot
 * **Finish:** the ring closes in 0.74 s in the thing's own colour, turns green, and the tick is drawn. Only for things that end by themselves.
 * **Waiting for you:** the rim's light breathes (2.5 s a breath, 1 to 0.3) for eight breaths, then stays lit. Never a flash.
 * **Something held over the island:** the glass grows at most 3 % towards it and never moves away. The drop is drawn in on a curve in 0.3 s and the glass gulps once.
+* **Carrying the island:** it lengthens up to 13 % with speed (spring 0.3 s, damping 0.6, calm 0.85) and glides to rest (0.5 s, damping 0.8, calm 0.92). The middle holds within 14 px and draws from 64 px. A throw starts at 350 px/s and carries 0.16 s of its speed. The centre outline fades in over 160 ms, its ring takes 0.62 s.
 * **Scrolling:** the wheel glides to where it was sent (spring, 0.34 s; 0.14 s for a touchpad's small steps). Cards trail up to 13 px, more the further they are from the pointer, and the ends give up to 20 px. Instant with Reduced Motion.
 * Never animate the layout size of anything big. A switch knob's width is fine; a panel's is not.
 

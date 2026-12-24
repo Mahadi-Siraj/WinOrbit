@@ -237,6 +237,7 @@ public partial class IslandWindow : Window
             PillSheenBrush.RadiusX = _expanded ? 0.42 : 0.3; PillSheenBrush.RadiusY = _expanded ? 0.5 : 1.2;
             if (!_expanded) SetPillScale(Pill.IsMouseOver ? Lift : 1, 0.36, Feel.TapDamping);
         };
+        Pill.LostMouseCapture += OnHoldLost;
         Pill.LostMouseCapture += (_, _) => { if (_glassPressed) Pill.Press(_glassPressed = false); if (!_expanded && !Pill.IsMouseOver) SetPillScale(1); };
         Pill.PreviewMouseDown += (_, _) => Poke();
         Pill.PreviewMouseWheel += (_, _) => Poke();
@@ -321,6 +322,8 @@ public partial class IslandWindow : Window
     {
         _closing = true;
         _expanded = false;
+        _carry?.Run(false);
+        _seat?.Close();
         UpdateUsageLife();
         foreach (var t in new[] { _clock, _collapseTimer, _mediaTick, _hoverPoll, _peekTimer, _hoverIntent }) t.Stop();
         _monitorSub?.Dispose();
@@ -493,7 +496,7 @@ public partial class IslandWindow : Window
         if (_hwnd == IntPtr.Zero) return;
         var mon = Monitors.Find(Device);
         if (!Native.GetWindowRect(_hwnd, out var r)) return;
-        var (x, y) = WindowSpot(Edge, Offset(), S.Shape == "Notch", mon.Bounds, mon.Work, mon.Scale, r.Width, r.Height);
+        var (x, y) = WindowSpot(Edge, Where, S.Shape == "Notch", mon.Bounds, mon.Work, mon.Scale, r.Width, r.Height);
         Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, x, y, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
         Pill.UpdateBackdrop();
     }
@@ -502,11 +505,10 @@ public partial class IslandWindow : Window
     internal static (int X, int Y) WindowSpot(string edge, (double Along, double Away) offset, bool flush, Native.RECT bounds, Native.RECT work, double scale, int width, int height)
     {
         var side = edge is "Left" or "Right";
-        var length = side ? bounds.Height : bounds.Width;
-        var half = Math.Max(0, (length - (side ? 160 : 120) * scale) / 2);
+        var half = AlongLimit(edge, bounds, scale) * scale;
         var along = (int)Math.Clamp(offset.Along * scale, -half, half);
         // A notch sits flush against its edge; the other shapes float at the chosen distance.
-        // Slightly negative only while the island is pulled into its edge and springing back (see SettleAway).
+        // Slightly negative only while the island is pulled into its edge and springing back (see Carry).
         var away = flush ? 0 : (int)Math.Clamp(offset.Away * scale, -16 * scale, (side ? bounds.Width : bounds.Height) / 3.0);
         var cx = bounds.Left + (bounds.Width - width) / 2 + along;
         var cy = bounds.Top + (bounds.Height - height) / 2 + along;

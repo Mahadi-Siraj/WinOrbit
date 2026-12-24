@@ -114,4 +114,72 @@ public class PhysicsTests
         Assert.InRange(calm, 0.5, 0.8);     // under 1: a small overshoot even in Calm
         Assert.True(lively < calm);
     }
+
+    [Fact]
+    public void The_magnet_holds_draws_in_and_lets_go_without_a_jump()
+    {
+        double last = Physics.Magnet(-200, 14, 64);
+        for (var hand = -199.5; hand <= 200; hand += 0.5)
+        {
+            var at = Physics.Magnet(hand, 14, 64);
+            Assert.InRange(at - last, 0, 0.95);              // always the hand's way, never a jump
+            Assert.True(Math.Abs(at) <= Math.Abs(hand));     // only ever towards the middle
+            if (Math.Abs(hand) <= 14) Assert.Equal(0, at);
+            if (Math.Abs(hand) >= 64) Assert.Equal(hand, at);
+            last = at;
+        }
+        Assert.Equal(-Physics.Magnet(40, 14, 64), Physics.Magnet(-40, 14, 64));
+    }
+
+    [Theory]
+    [InlineData(300, 0, 300)]        // put down: stays
+    [InlineData(300, 200, 300)]      // let go while still drifting: stays
+    [InlineData(300, 1000, 460)]     // thrown: goes on
+    [InlineData(300, -1000, 140)]
+    [InlineData(300, -1700, 0)]      // thrown to near the middle: the middle
+    [InlineData(300, -6000, -660)]   // thrown right across: doesn't get stuck there
+    [InlineData(300, 90000, 900)]    // never off the edge
+    public void A_throw_carries_it_on(double at, double speed, double rests) =>
+        Assert.Equal(rests, Physics.Throw(at, speed, -900, 900, 64), 3);
+
+    [Fact]
+    public void A_throw_survives_nonsense_and_can_ignore_the_middle()
+    {
+        Assert.Equal(20, Physics.Throw(20, double.NaN, -900, 900, 0));
+        Assert.Equal(20, Physics.Throw(20, 0, -900, 900, 0));
+        Assert.Equal(0, Physics.Throw(20, 0, 0, 0, 0));
+    }
+
+    [Fact]
+    public void A_drop_lengthens_with_speed_but_never_past_the_most()
+    {
+        Assert.Equal(0, Physics.Flow(0, 0.13));
+        Assert.Equal(0, Physics.Flow(double.NaN, 0.13));
+        Assert.True(Physics.Flow(300, 0.13) < Physics.Flow(900, 0.13));
+        Assert.InRange(Physics.Flow(1e9, 0.13), 0.12, 0.13);
+        Assert.Equal(-Physics.Flow(900, 0.13), Physics.Flow(-900, 0.13));
+    }
+
+    [Theory]
+    [InlineData("Top"), InlineData("Bottom"), InlineData("Left"), InlineData("Right")]
+    public void The_island_can_go_as_far_as_its_window_does(string edge)
+    {
+        var b = new WinOrbit.Interop.Native.RECT { Left = 0, Top = 0, Right = 1920, Bottom = 1080 };
+        foreach (var scale in new[] { 1.0, 1.5 })
+        {
+            var limit = WinOrbit.Island.IslandWindow.AlongLimit(edge, b, scale);
+            (int X, int Y) At(double along) => WinOrbit.Island.IslandWindow.WindowSpot(edge, (along, 10), false, b, b, scale, 560, 420);
+            Assert.Equal(At(limit), At(limit + 50));
+            Assert.NotEqual(At(limit), At(limit - 5));
+        }
+    }
+
+    [Fact]
+    public void The_centre_outline_wakes_up_as_the_island_comes_near()
+    {
+        Assert.Equal(1, WinOrbit.Island.CentreSeat.Closeness(0));
+        Assert.Equal(0, WinOrbit.Island.CentreSeat.Closeness(900));
+        Assert.Equal(WinOrbit.Island.CentreSeat.Closeness(60), WinOrbit.Island.CentreSeat.Closeness(-60));
+        Assert.True(WinOrbit.Island.CentreSeat.Closeness(40) > WinOrbit.Island.CentreSeat.Closeness(120));
+    }
 }

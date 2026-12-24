@@ -34,7 +34,8 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 - 🎨 **Colour palettes**: Catppuccin, Nord, Dracula, Tokyo Night, Gruvbox, Rosé Pine and Solarized, each with its own background, text and accent, and their light flavours by day
 - 🎮 **Game bar** (Ctrl+Alt+P): CPU, GPU (with temperature on NVIDIA) and RAM in a corner while you play. Clicks go through, it's left out of recordings, and it can show itself in full-screen games. No FPS counter: that needs code inside the game, which WinOrbit never runs
 - 🎛️ **Control Centre tab** laid out like a phone's, volume by app, a file shelf you drag files on and off, two live activities at once, and your choice of tabs and open size
-- 🫧 **Feel**: switches and sliders you can flick, glass on every control, a calmer open and close, and the island clicks into the centre when you drag it
+- 🫧 **Feel**: switches and sliders you can flick, glass on every control, and a calmer open and close
+- 💧 **Moving the island feels like moving a drop**: it flows with your hand, glides on when you throw it, and an outline marks the exact middle and draws it in. A Centre bubble and button bring it back, and the open island has a bar to carry it by
 - 🧲 **The island and widgets stay under your hand** while you drag them, also with a fast gaming mouse, and Live glass follows a slowly moving wallpaper smoothly instead of in steps
 - 🏎️ **Smoother**: the equaliser, call meter and music line now move at your screen's own rate instead of about 16 pictures a second, and Live glass updates up to 60 times a second on a strong PC, up to 30 on others with the clear looks (20 with the rest), so it uses more of the processor while things move behind it
 - 🖱️ **Scrolling with some life**: one turn of the wheel glides instead of jumping, the cards trail a little behind the pointer and settle, and the ends of a page give softly. Still with Reduce motion on

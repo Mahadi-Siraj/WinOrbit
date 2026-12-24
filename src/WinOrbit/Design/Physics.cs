@@ -65,4 +65,37 @@ internal static class Physics
         var now = distance / Math.Min(seconds, 0.1);
         return previous * (1 - weight) + now * weight;
     }
+
+    /// <summary>
+    /// How much longer a drop gets the way it moves, as a share of its length and with the direction's sign: hardly at a
+    /// walking pace, towards <paramref name="most"/> when flung.
+    /// </summary>
+    internal static double Flow(double speed, double most) =>
+        double.IsNaN(speed) ? 0 : Math.CopySign(most * (1 - Math.Exp(-Math.Abs(speed) / 1400)), speed);
+
+    /// <summary>
+    /// A magnet at 0. Closer than <paramref name="hold"/> it holds on; from there out to <paramref name="reach"/> it
+    /// draws things in, the nearer the harder, without a jump anywhere; further away the value is left as it is.
+    /// </summary>
+    internal static double Magnet(double value, double hold, double reach)
+    {
+        var a = Math.Abs(value);
+        if (a <= hold) return 0;
+        if (a >= reach || double.IsNaN(a)) return value;
+        // A cubic from (hold, 0) to (reach, reach) that leaves the middle gently and joins the hand at its own speed.
+        double t = (a - hold) / (reach - hold), leave = 0.5, join = (reach - hold) / reach;
+        var pulled = reach * ((t * t * t - 2 * t * t + t) * leave + (3 - 2 * t) * t * t + (t * t * t - t * t) * join);
+        return Math.CopySign(pulled, value);
+    }
+
+    /// <summary>
+    /// Where something let go at <paramref name="speed"/> (px/s) comes to rest: where it is, unless it was clearly thrown.
+    /// A throw never leaves the range, and one that would end near the middle stops exactly there when
+    /// <paramref name="catches"/> is above 0.
+    /// </summary>
+    internal static double Throw(double at, double speed, double min, double max, double catches)
+    {
+        var to = Math.Clamp(Math.Abs(speed) < 350 || double.IsNaN(speed) ? at : at + speed * 0.16, Math.Min(min, max), max);
+        return Math.Abs(to) <= catches ? 0 : to;
+    }
 }

@@ -97,8 +97,9 @@ public partial class IslandWindow
         Tabs.Children.Clear();
         var active = ActiveTabs();
         if (!active.Contains(_tab)) _tab = active[0];
-        // Each button narrows as modules are added so the bar always clears the pin, settings and collapse buttons.
-        var (pad, iconSize) = TabFit(ExpandedWidth - 134, active.Count);
+        // Each button narrows as modules are added so the bar always clears the buttons on its right.
+        CentreButton.Visibility = OffCentre ? Visibility.Visible : Visibility.Collapsed;
+        var (pad, iconSize) = TabFit(ExpandedWidth - (OffCentre ? 164 : 134), active.Count);
         foreach (var t in active.Select(id => AllTabs.First(a => a.Id == id)))
         {
             var rb = new RadioButton { GroupName = "IslandTabs" + GetHashCode(), ToolTip = t.Name, Tag = t.Id, Padding = new Thickness(pad, 6, pad, 6), IsChecked = t.Id == _tab };
