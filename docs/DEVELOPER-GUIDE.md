@@ -141,7 +141,7 @@ The open panel's size is a setting (`Island.PanelWidth`/`PanelHeight`, read thro
 
 **Add a setting**
 1. Add a property with a safe default to the right class in `Core/Models.cs` (old settings files load with that default).
-2. Add a row to the settings page with the `Kit` helpers (`Kit.ToggleRow`, `Kit.SliderRow`, `Kit.Segmented`, `Kit.WideRow`…), then `Save()`. A feature with one master switch and several options goes in a `Kit.Group`; its options open when it is switched on. Anything else on a long page goes in a `Kit.Fold`: one line, closed at first, with a count of the switches that are on. Search opens both.
+2. Add a row to the settings page with the `Kit` helpers (`Kit.ToggleRow`, `Kit.SliderRow`, `Kit.Segmented`, `Kit.WideRow`…), then `Save()`. A feature with one master switch and several options goes in a `Kit.Group`; its options open when it is switched on. Anything else on a long page goes in a `Kit.Fold`: one line, closed at first, with a count of the switches that are on. Search opens both. Sentences find it too (`Shell/PlainWords.cs`): if people call it something its name and description do not say, add those words there. The launcher never offers a switch for it unless it is listed in `Shell/PlainSwitches.cs`; read the rule on that class first.
 3. Mention it in [USER-GUIDE.md](USER-GUIDE.md); if it touches the network or personal data, in [PRIVACY.md](PRIVACY.md) too.
 
 ## 5. Testing

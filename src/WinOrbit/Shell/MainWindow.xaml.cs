@@ -12,7 +12,7 @@ namespace WinOrbit.Shell;
 
 public partial class MainWindow : Window
 {
-    private readonly List<(string Id, string Glyph, string Name, Func<PageBase> Create)> _pages = new()
+    private static readonly List<(string Id, string Glyph, string Name, Func<PageBase> Create)> _pages = new()
     {
         ("home", DockIcons.Home, "Home", () => new HomePage()),
         ("appearance", DockIcons.Appearance, "Appearance", () => new AppearancePage()),
@@ -80,6 +80,7 @@ public partial class MainWindow : Window
         };
         Scroller.AddHandler(ManipulationCompletedEvent, new EventHandler<ManipulationCompletedEventArgs>(OnPageReleased), true);
         PreviewKeyDown += OnKeys;
+        SearchBox.GotKeyboardFocus += (_, _) => { if (!SettingsSearch.Learned) ReadPages(); };
         IsVisibleChanged += (_, _) => { if (IsVisible) UpdateOptionalPages(); };
         UpdateProfileChip();
         UpdateOptionalPages();
@@ -93,13 +94,19 @@ public partial class MainWindow : Window
     private List<SettingHit> _hits = new();
     private int _hitIndex;
 
-    private IEnumerable<(string Id, string Name, Func<PageBase> Create)> SearchablePages()
+    internal static IEnumerable<(string Id, string Name, Func<PageBase> Create)> SearchablePages()
         => _pages.Where(p => p.Id != "rainmeter" || Hub.Rainmeter.PageWanted()).Select(p => (p.Id, p.Name, p.Create));
+
+    /// <summary>With the search box open, one page at a time between key presses, so the first search has little left to read.</summary>
+    private void ReadPages() => Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () =>
+    {
+        if (SearchBox.IsKeyboardFocusWithin && !SettingsSearch.LearnPage()) ReadPages();
+    });
 
     private void OnSearchChanged(object sender, TextChangedEventArgs e)
     {
         SearchHint.Visibility = SearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        _hits = SettingsSearch.Find(SearchBox.Text, SearchablePages());
+        _hits = SettingsSearch.Find(SearchBox.Text);
         _hitIndex = 0;
         RenderHits();
     }
@@ -173,17 +180,36 @@ public partial class MainWindow : Window
         OpenSetting(hit.PageId, hit.Label, focus);
     }
 
+    /// <summary>The setting last asked for and its page, for a window that has to take this one's place.</summary>
+    private (PageBase? Page, string Label) _asked;
+
     /// <summary>Open a page and reveal one setting on it (used by search and the launcher).</summary>
     public void OpenSetting(string pageId, string label, bool focus = false)
     {
         Navigate(pageId);
         var page = _current;
+        _asked = (page, label);
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
         {
             if (page is null || page != _current || !IsVisible) return;
             SettingsSearch.Reveal(page, label, focus);
             if (focus && SearchBox.IsKeyboardFocusWithin) FocusSection();
         });
+    }
+
+    /// <summary>A setting flipped in the launcher: through the switch on the open page if it's there, and a page that shows the same setting follows.</summary>
+    internal bool Flip(PlainSwitch plain, bool on)
+    {
+        bool[] States() => [.. PlainSwitches.All.Where(p => p.PageId == _currentId).Select(p => p.IsOn(Hub.Settings))];
+        var here = _currentId == plain.PageId;
+        var before = States();
+        if (!PlainSwitches.Set(plain, on, here ? _current : null)) return false;
+        if (!here && !before.SequenceEqual(States()))
+        {
+            Reload();
+            if (!IsVisible) _current?.Leave();   // a hidden page does no work
+        }
+        return true;
     }
 
     /// <summary>Pages that only show with Settings › Show advanced settings on.</summary>
@@ -315,6 +341,7 @@ public partial class MainWindow : Window
     internal void TakeOver(MainWindow other)
     {
         Navigate(other._currentId);
+        if (other._asked is { Page: { } page, Label: var label } && page == other._current) OpenSetting(_currentId, label, true);
         WindowStartupLocation = WindowStartupLocation.Manual;
         var place = other.RestoreBounds;
         if (!place.IsEmpty) (Left, Top, Width, Height) = (place.X, place.Y, place.Width, place.Height);

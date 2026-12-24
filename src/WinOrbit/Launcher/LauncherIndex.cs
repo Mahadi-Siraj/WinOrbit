@@ -6,7 +6,7 @@ using WinOrbit.WindowsIntegration;
 
 namespace WinOrbit.Launcher;
 
-public enum ItemKind { App, Setting, WinOrbit, Action, Recent, Calc, Web, Clip, Checklist, Shelf }
+public enum ItemKind { App, Setting, WinOrbit, Action, Recent, Calc, Web, Clip, Checklist, Shelf, Option }
 
 public sealed class LauncherItem
 {
@@ -20,6 +20,8 @@ public sealed class LauncherItem
     public Action Run { get; init; } = () => { };
     /// <summary>Asks for a second Enter before running (sleep, lock …).</summary>
     public bool Confirm { get; init; }
+    /// <summary>A setting that can be flipped right in the list.</summary>
+    internal Shell.PlainSwitch? Switch { get; init; }
     public double Score { get; set; }
 }
 
@@ -220,6 +222,8 @@ public static class LauncherIndex
 
         results.AddRange(Matches(q, candidates, Hub.Store.Data.LaunchCounts, Hub.Store.Data.LaunchedAt, DateTime.UtcNow));
         results = results.OrderByDescending(r => r.Score).ThenBy(r => r.Title.Length).Take(max).ToList();
+        // Under everything else that was found, and never in the web search's place.
+        results.AddRange(Options(q, Math.Min(3, max - results.Count - 1)));
         var engine = Hub.Settings.General.SearchEngine;
         var url = engine switch
         {
@@ -231,6 +235,16 @@ public static class LauncherIndex
         if (results.Count < max) results.Add(new LauncherItem { Kind = ItemKind.Web, Key = "web", Title = $"Search {engineName} for “{q}”", Subtitle = "Opens in your browser", Glyph = Design.Glyph.Globe, Run = () => Island.IslandWindow.OpenUri(url) });
         return results;
     }
+
+    /// <summary>WinOrbit's own settings, described in two or more plain words ("make the island smaller").</summary>
+    private static IEnumerable<LauncherItem> Options(string q, int most) => most <= 0 ? [] :
+        Shell.SettingsSearch.Phrase(q, most).Select(hit => new LauncherItem
+        {
+            Kind = ItemKind.Option, Key = $"opt:{hit.PageId}/{hit.Label}", Title = hit.Label, Glyph = Design.Glyph.Settings,
+            Subtitle = hit.PageName + (hit.Description.Length > 0 ? " · " + hit.Description : ""),
+            Switch = hit.Switch is { } plain && plain.Offered(Hub.Settings) ? plain : null,
+            Run = () => App.Current.ShowSetting(hit.PageId, hit.Label)
+        });
 
     /// <summary>The apps, settings, actions and recent files that fit the query, each with its score.</summary>
     internal static List<LauncherItem> Matches(string q, IEnumerable<LauncherItem> candidates, IReadOnlyDictionary<string, int> counts,
@@ -308,7 +322,7 @@ public static class LauncherIndex
 
     public static void Used(LauncherItem item)
     {
-        if (item.Kind is ItemKind.Calc or ItemKind.Web or ItemKind.Clip or ItemKind.Checklist or ItemKind.Shelf) return;
+        if (item.Kind is ItemKind.Calc or ItemKind.Web or ItemKind.Clip or ItemKind.Checklist or ItemKind.Shelf or ItemKind.Option) return;
         var data = Hub.Store.Data;
         var counts = data.LaunchCounts;
         counts[item.Key] = counts.TryGetValue(item.Key, out var n) ? n + 1 : 1;

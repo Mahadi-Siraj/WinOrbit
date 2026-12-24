@@ -1,13 +1,17 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Interop;
 using WinOrbit.Services;
+using WinOrbit.Shell;
+using WinOrbit.Shell.Pages;
 
 namespace WinOrbit.Launcher;
 
@@ -24,7 +28,7 @@ public sealed class LauncherWindow : Window
     private readonly TextBlock _hint = new();
     private readonly StackPanel _list = new();
     private readonly SelectionTrack _track = new() { Radius = 14, Inset = 1, Margin = new Thickness(10, 8, 10, 4) };
-    private readonly List<(TextBlock Subtitle, TextBlock Enter)> _labels = [];
+    private readonly List<(TextBlock Subtitle, TextBlock Enter, ToggleButton? Switch)> _labels = [];
     private CancellationTokenSource? _session;
     private readonly TextBlock _footer = new();
     private List<LauncherItem> _results = new();
@@ -32,6 +36,14 @@ public sealed class LauncherWindow : Window
     private int _selected;
     private bool _navigated;
     private string? _armed;
+
+    /// <summary>How long a setting flipped here can be put back.</summary>
+    internal static readonly TimeSpan UndoTime = TimeSpan.FromSeconds(6);
+    private static readonly TimeSpan TypingPause = TimeSpan.FromMilliseconds(300), BetweenPages = TimeSpan.FromMilliseconds(15);
+    private readonly DispatcherTimer _undoOffer = new() { Interval = UndoTime };
+    private readonly DispatcherTimer _learn = new(DispatcherPriority.ApplicationIdle);
+    private readonly Button _undo;
+    private (PlainSwitch Setting, bool Was)? _flipped;
 
     public LauncherWindow()
     {
@@ -59,7 +71,7 @@ public sealed class LauncherWindow : Window
         _box.VerticalContentAlignment = VerticalAlignment.Center;
         _box.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetName(_box, "Search apps, settings and actions");
-        AutomationProperties.SetHelpText(_box, "Use Up and Down to choose a result, Enter to select, Escape to clear or close.");
+        AutomationProperties.SetHelpText(_box, "Use Up and Down to choose a result, Enter to select, Control Enter to turn a setting on or off, Escape to clear or close.");
         _box.TextChanged += (_, _) =>
         {
             Refresh();
@@ -81,11 +93,22 @@ public sealed class LauncherWindow : Window
 
         _track.Children.Add(_list);
         _footer.FontSize = 11;
-        _footer.Margin = new Thickness(22, 2, 22, 12);
+        _footer.VerticalAlignment = VerticalAlignment.Center;
+        _footer.TextTrimming = TextTrimming.CharacterEllipsis;
         _footer.SetResourceReference(TextBlock.ForegroundProperty, "T.Text3");
+        _undo = Kit.Btn("Undo", () => UndoFlip());
+        _undo.SetResourceReference(StyleProperty, "Button.Ghost");
+        _undo.Padding = new Thickness(10, 2, 10, 2);
+        _undo.FontSize = 11.5;
+        _undo.Focusable = false;   // the keys stay in the box: Ctrl+Z
+        _undo.Visibility = Visibility.Collapsed;
+        DockPanel.SetDock(_undo, Dock.Right);
+        // As high as the button, so the window doesn't jump when it comes and goes.
+        var foot = new DockPanel { Height = 24, Margin = new Thickness(22, 0, 14, 7), Children = { _undo, _footer } };
+        _undoOffer.Tick += (_, _) => EndUndoOffer();
+        _learn.Tick += (_, _) => Learn();
 
-
-        var stack = new StackPanel { Children = { search, divider, _track, _footer } };
+        var stack = new StackPanel { Children = { search, divider, _track, foot } };
         _glass.Content = stack;
         Content = new Grid { Margin = new Thickness(Pad), Children = { _glass } };
 
@@ -94,6 +117,8 @@ public sealed class LauncherWindow : Window
         Closed += (_, _) =>
         {
             EndSession();
+            _learn.Stop();
+            EndUndoOffer();
             Hub.Clipboard.Changed -= RefreshClipboard;
             Hub.Shelf.Changed -= RefreshShelf;
         };
@@ -165,6 +190,8 @@ public sealed class LauncherWindow : Window
     {
         if (!IsVisible) return;
         EndSession();
+        _learn.Stop();
+        EndUndoOffer();
         Hide();
         if (LocalQuery(_box.Text)) _box.Clear();
         _armed = null;
@@ -187,7 +214,25 @@ public sealed class LauncherWindow : Window
         _selected = 0;
         _navigated = false;
         _armed = null;
+        _learn.Stop();
+        // The pages are read the first time someone types a sentence, and only once they pause.
+        if (!SettingsSearch.Learned && !LocalQuery(_box.Text) && PlainWords.Read(_box.Text) is not null)
+        {
+            _learn.Interval = TypingPause;
+            _learn.Start();
+        }
         Render();
+    }
+
+    /// <summary>One page per tick, so a key pressed in between is never held up by more than one of them.</summary>
+    private void Learn()
+    {
+        _learn.Interval = BetweenPages;
+        if (!SettingsSearch.LearnPage()) return;
+        _learn.Stop();
+        if (!IsVisible || _navigated || _armed is not null) return;
+        Refresh();
+        AnnounceSelection();   // it may be another one now
     }
 
     private void Render()
@@ -195,8 +240,7 @@ public sealed class LauncherWindow : Window
         _track.Select(null);
         _labels.Clear();
         _list.Children.Clear();
-        _footer.Text = _box.Text.Length == 0 ? "Try  /task   ·   shelf   ·   glow music" :
-            "↑ ↓  Choose     Enter  Select     Esc  Clear";
+        ShowHint();
         if (_results.Count == 0)
         {
             _list.Children.Add(Ui.Text(_box.Text.Length == 0 ? "Start typing — the apps you open most will show up here." : "No matches.", "Text.Caption", 12.5).With(t => t.Margin = new Thickness(12, 6, 12, 8)));
@@ -205,6 +249,71 @@ public sealed class LauncherWindow : Window
         for (var i = 0; i < _results.Count; i++) _list.Children.Add(Row(_results[i], i));
         SelectRow(_selected, true);
     }
+
+    private void ShowHint()
+    {
+        var flip = Selected?.Switch is { } plain ? $"     Ctrl+Enter  Turn {(plain.IsOn(Hub.Settings) ? "off" : "on")}" : "";
+        var undo = UndoOffered ? "     Ctrl+Z  Undo" : "";
+        _footer.Text = _box.Text.Length == 0 && !UndoOffered ? "Try  /task   ·   shelf   ·   glow music" :
+            $"↑ ↓  Choose     Enter  Select{flip}{undo}     Esc  Clear";
+        _undo.Visibility = UndoOffered ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    internal LauncherItem? Selected => _selected >= 0 && _selected < _results.Count ? _results[_selected] : null;
+    internal string Hint => _footer.Text;
+    internal bool UndoOffered => _flipped is not null;
+    internal void Type(string text) => _box.Text = text;
+
+    /// <summary>Flips the setting in the selected row and stays open. False when this row has nothing to flip.</summary>
+    internal bool FlipSelected()
+    {
+        if (Selected?.Switch is not { } plain) return false;
+        Flip(plain, !plain.IsOn(Hub.Settings));
+        return true;
+    }
+
+    private void Flip(PlainSwitch plain, bool on)
+    {
+        var was = plain.IsOn(Hub.Settings);
+        if (was == on || !Set(plain, on)) { ShowSwitches(); return; }
+        _flipped = (plain, was);
+        _undoOffer.Stop();
+        _undoOffer.Start();
+        AutomationProperties.SetName(_undo, "Undo " + plain.Label);
+        ShowSwitches();
+        Say($"{plain.Label} {(on ? "on" : "off")}. Control Z to undo.");
+    }
+
+    internal void UndoFlip()
+    {
+        if (_flipped is not { } last) return;
+        EndUndoOffer();
+        if (Set(last.Setting, last.Was)) Say($"{last.Setting.Label} {(last.Was ? "on" : "off")} again.");
+        ShowSwitches();
+    }
+
+    internal void EndUndoOffer()
+    {
+        _undoOffer.Stop();
+        _flipped = null;
+        ShowHint();
+    }
+
+    private static bool Set(PlainSwitch plain, bool on)
+    {
+        try { return App.Current is { } app ? app.Flip(plain, on) : PlainSwitches.Set(plain, on, null); }
+        catch (Exception ex) { Log.Warn($"Launcher could not switch {plain.Label}: {ex.Message}"); return false; }
+    }
+
+    /// <summary>Every switch in the list shows what the settings say now.</summary>
+    private void ShowSwitches()
+    {
+        for (var i = 0; i < _labels.Count; i++)
+            if (_labels[i].Switch is { } shown && _results[i].Switch is { } plain) shown.IsChecked = plain.IsOn(Hub.Settings);
+        ShowHint();
+    }
+
+    private void Say(string message) => SearchFeedback.Announce(_box, "WinOrbit.Launcher.Selection", message);
 
     private FrameworkElement Row(LauncherItem item, int index)
     {
@@ -238,9 +347,20 @@ public sealed class LauncherWindow : Window
         enter.Margin = new Thickness(8, 0, 0, 0);
         enter.VerticalAlignment = VerticalAlignment.Center;
         enter.Visibility = Visibility.Hidden;
-        Grid.SetColumn(enter, 2);
-        g.Children.Add(enter);
-        _labels.Add((sub, enter));
+        var end = new StackPanel { Orientation = Orientation.Horizontal };
+        ToggleButton? flip = null;
+        if (item.Switch is { } plain)
+        {
+            flip = Kit.Switch(plain.IsOn(Hub.Settings), on => { if (on != plain.IsOn(Hub.Settings)) Flip(plain, on); }, item.Title);
+            flip.Resources.MergedDictionaries.Add(Hub.Theme.SettingsAccent);   // green when the accent is white, as in Settings
+            flip.Focusable = false;
+            flip.Margin = new Thickness(12, 0, 0, 0);
+            end.Children.Add(flip);
+        }
+        end.Children.Add(enter);
+        Grid.SetColumn(end, 2);
+        g.Children.Add(end);
+        _labels.Add((sub, enter, flip));
         row.Child = g;
         // A stationary pointer must not steal a keyboard selection when results change underneath it.
         row.MouseMove += (_, _) => { if (_selected != index) SelectRow(index); };
@@ -264,6 +384,7 @@ public sealed class LauncherWindow : Window
         _armed = null;
         _selected = index;
         _labels[index].Enter.Visibility = Visibility.Visible;
+        ShowHint();
         _track.Select((FrameworkElement)_list.Children[index], initial);
     }
 
@@ -276,6 +397,7 @@ public sealed class LauncherWindow : Window
             ItemKind.Clip => "Clipboard result",
             ItemKind.Checklist => "Task result",
             ItemKind.Shelf => "Shelf result",
+            ItemKind.Option when item.Switch is { } plain => $"{item.Title}, {(plain.IsOn(Hub.Settings) ? "on" : "off")}",
             _ => item.Title
         };
         return confirm ? $"{name}. Select again to confirm." : $"{name}, {index + 1} of {count}.";
@@ -285,7 +407,7 @@ public sealed class LauncherWindow : Window
     {
         var message = _results.Count == 0 ? "No matches." :
             Announcement(_results[_selected], _selected, _results.Count, _armed is not null);
-        SearchFeedback.Announce(_box, "WinOrbit.Launcher.Selection", message);
+        Say(message);
     }
 
     private void MoveSelection(int delta)
@@ -308,8 +430,13 @@ public sealed class LauncherWindow : Window
             case Key.Up:
                 MoveSelection(-1);
                 e.Handled = true; break;
+            case Key.Enter when e.IsRepeat && Keyboard.Modifiers == ModifierKeys.Control:
+                e.Handled = true; break;   // held down, it would flip back and forth
             case Key.Enter:
-                Run(); e.Handled = true; break;
+                if (Keyboard.Modifiers != ModifierKeys.Control || !FlipSelected()) Run();
+                e.Handled = true; break;
+            case Key.Z when UndoOffered && Keyboard.Modifiers == ModifierKeys.Control:
+                UndoFlip(); e.Handled = true; break;
         }
     }
 

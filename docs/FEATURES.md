@@ -96,6 +96,7 @@ Can't be done within the rules (say so in the guide): other apps' tray icons and
 - [x] Calculator, unit conversion, world time
 - [x] Timers, reminders, clipboard search
 - [x] Learns your favourites, on this PC
+- [x] Settings from a plain sentence, with a switch and Undo in the list for the simple ones *(2.1)*
 
 ### Widgets and desktop
 - [x] 13 widgets on one grid (four sizes), glass or bare

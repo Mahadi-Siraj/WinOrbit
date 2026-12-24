@@ -28,7 +28,7 @@ public partial class App : Application
     private MainWindow? _main;
     private ContextMenu? _trayMenu;
     public static TimeSpan StartupTime { get; private set; }
-    public List<string> HotkeyFailures { get; } = new();
+    public static List<string> HotkeyFailures { get; } = new();
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -378,6 +378,15 @@ public partial class App : Application
         _main.Activate();
         Interop.Native.SetForegroundWindow(new System.Windows.Interop.WindowInteropHelper(_main).Handle);
     }
+
+    /// <summary>Open Settings at one row, and light it up.</summary>
+    internal void ShowSetting(string page, string label)
+    {
+        ShowMain(null);
+        _main?.OpenSetting(page, label, focus: true);
+    }
+
+    internal bool Flip(PlainSwitch plain, bool on) => _main?.Flip(plain, on) ?? PlainSwitches.Set(plain, on, null);
 
     /// <summary>What a driver that doesn't show a window drawn straight to the screen is remembered for.</summary>
     internal static string DrawnOn => $"{typeof(App).Assembly.GetName().Version} on {Environment.OSVersion.Version}";

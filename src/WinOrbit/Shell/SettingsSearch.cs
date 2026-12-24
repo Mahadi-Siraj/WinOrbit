@@ -9,41 +9,65 @@ using WinOrbit.Shell.Pages;
 
 namespace WinOrbit.Shell;
 
-public sealed record SettingHit(string PageId, string PageName, string Label, string Description, double Score);
+public sealed record SettingHit(string PageId, string PageName, string Label, string Description, double Score)
+{
+    /// <summary>The launcher may flip it in its list.</summary>
+    internal PlainSwitch? Switch => PlainSwitches.Find(PageId, Label);
+}
 
 /// <summary>
-/// Settings search: builds each page once, off screen, and collects every titled section and row (they carry a
-/// <see cref="Kit.SearchTag"/>), so the index always matches what the pages really contain. Selecting a hit
-/// opens the page, scrolls to the row and briefly highlights it.
+/// Settings search, for the box in Settings and for sentences in the launcher: builds each page once, off screen, and
+/// collects every titled section and row (they carry a <see cref="Kit.SearchTag"/>), so the index always matches what the
+/// pages really contain. Only the words are kept, never the page. Selecting a hit opens the page, scrolls to the row and
+/// briefly highlights it.
 /// </summary>
 public static class SettingsSearch
 {
-    private sealed record Entry(string PageId, string PageName, string Label, string Description)
+    private sealed record Entry(string PageId, string PageName, string Label, string Description, bool HasSwitch, bool Section)
     {
         // Index once. The scorer no longer joins these strings for every row on every keystroke.
         internal string Keywords { get; } = Description + " " + PageName;
+        internal string Extra { get; } = PlainWords.ExtraFor(PageId, Label);
     }
 
-    private static List<Entry>? _index;
+    private static readonly List<Entry> _index = [];
+    private static readonly HashSet<string> _learned = [];
+    internal static bool Learned { get; private set; }
 
-    private static List<Entry> Index(IEnumerable<(string Id, string Name, Func<PageBase> Create)> pages)
+    /// <summary>
+    /// Reads one more page, and says whether that was the last. Building every page at once would hold up typing, so the
+    /// launcher does one at a time, in a pause. The page itself is not kept.
+    /// </summary>
+    internal static bool LearnPage()
     {
-        if (_index is not null) return _index;
-        var list = new List<Entry>();
-        foreach (var (id, name, create) in pages)
+        if (Learned) return true;
+        var next = MainWindow.SearchablePages().FirstOrDefault(p => p.Id != "home" && !_learned.Contains(p.Id));
+        if (next.Create is null) return Learned = true;
+        _learned.Add(next.Id);   // also when it fails, or it would be tried for ever
+        try
         {
-            if (id == "home") continue;
-            try
+            var page = next.Create();
+            page.EnsureBuilt();
+            var rows = Walk(page).Where(e => e.Tag is Kit.SearchTag t && !string.IsNullOrWhiteSpace(t.Label)).Select(e =>
             {
-                var page = create();
-                page.EnsureBuilt();
-                foreach (var tag in Walk(page).Select(e => e.Tag).OfType<Kit.SearchTag>())
-                    if (!string.IsNullOrWhiteSpace(tag.Label)) list.Add(new(id, name, tag.Label, tag.Description));
-            }
-            catch (Exception ex) { Log.Warn($"Settings index: page {id}: {ex.Message}"); }
+                var tag = (Kit.SearchTag)e.Tag;
+                return new Entry(next.Id, next.Name, tag.Label, tag.Description, e is Grid g && g.Children.OfType<System.Windows.Controls.Primitives.ToggleButton>().Any(), e is not Grid);
+            }).Distinct().ToList();
+            _index.AddRange(rows);
         }
-        return _index = list.Distinct().ToList();
+        catch (Exception ex) { Log.Warn($"Settings index: page {next.Id}: {ex.Message}"); }
+        return false;
     }
+
+    /// <summary>For tests: every run has pages of its own.</summary>
+    internal static void Forget()
+    {
+        _index.Clear();
+        _learned.Clear();
+        Learned = false;
+    }
+
+    internal static bool Has(string pageId, string label) => _index.Any(e => e.PageId == pageId && e.Label == label);
 
     internal static IEnumerable<FrameworkElement> Walk(DependencyObject root)
     {
@@ -54,18 +78,33 @@ public static class SettingsSearch
         }
     }
 
-    public static List<SettingHit> Find(string query, IEnumerable<(string Id, string Name, Func<PageBase> Create)> pages, int max = 8)
+    public static List<SettingHit> Find(string query, int max = 8)
     {
         var q = query.Trim();
         if (q.Length < 2) return new();
+        while (!LearnPage()) { }
         var hits = new List<SettingHit>();
-        foreach (var entry in Index(pages))
+        foreach (var entry in _index)
         {
             double score = Launcher.LauncherIndex.Match(q, entry.Label, entry.Keywords);
             if (score <= 0 && entry.Description.Contains(q, StringComparison.OrdinalIgnoreCase)) score = 150;
             if (score > 0) hits.Add(new(entry.PageId, entry.PageName, entry.Label, entry.Description, score));
         }
-        return hits.OrderByDescending(h => h.Score).ThenBy(h => h.Label.Length).Take(max).ToList();
+        var found = hits.OrderByDescending(h => h.Score).ThenBy(h => h.Label.Length).Take(max).ToList();
+        if (found.Count < max)
+            found.AddRange(Phrase(q, max).Where(p => !found.Any(f => f.PageId == p.PageId && f.Label == p.Label)).Take(max - found.Count).ToList());
+        return found;
+    }
+
+    /// <summary>The settings a sentence of two or more plain words is about. Nothing until the pages have been read (<see cref="LearnPage"/>).</summary>
+    internal static List<SettingHit> Phrase(string text, int max)
+    {
+        if (!Learned || PlainWords.Read(text) is not { } sentence) return [];
+        var hits = _index
+            .Select(e => new SettingHit(e.PageId, e.PageName, e.Label, e.Description, PlainWords.Score(sentence, e.Label, e.Extra, e.PageName, e.Description, e.HasSwitch, e.Section)))
+            .Where(h => h.Score > 0).OrderByDescending(h => h.Score).ThenBy(h => h.Label.Length).DistinctBy(h => (h.PageId, h.Label)).ToList();
+        // Master mode repeats some of the island's own settings: one row for each is enough.
+        return hits.Where(h => h.PageId != "master" || !hits.Any(o => o.PageId == "island" && o.Label == h.Label)).Take(max).ToList();
     }
 
     /// <summary>Stay within this row and skip hidden sections, disabled actions and decorative elements.</summary>

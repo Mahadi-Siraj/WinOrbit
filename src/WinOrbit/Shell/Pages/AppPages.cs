@@ -204,7 +204,7 @@ public sealed class SettingsPage : PageBase
                     (Owner as Shell.MainWindow)?.UpdateOptionalPages();
                 }, 170))))));
 
-        var failures = App.Current.HotkeyFailures;
+        var failures = App.HotkeyFailures;
         Children.Add(Kit.Fold(Glyph.Keyboard, "Keyboard shortcuts", failures.Count > 0 ? $"Already used by another app: {string.Join(", ", failures)}. Choose a different one." : "Open the island, search, copy text and capture.", "Use Ctrl, Alt, Shift or Win plus a key, for example Ctrl+Alt+Space. They work in every app.", Kit.FoldState.None,
             HotkeyRow("Open the Dynamic Island", G.HotkeyIsland, v => G.HotkeyIsland = v, false),
             HotkeyRow("Search apps, settings and actions", G.HotkeyLauncher, v => G.HotkeyLauncher = v),
@@ -337,7 +337,7 @@ public sealed class SettingsPage : PageBase
 
     internal static void WarnIfTaken(string gesture)
     {
-        if (gesture.Length > 0 && App.Current.HotkeyFailures.Contains(gesture)) Dialogs.Message("Shortcut in use", $"{gesture} is already used by another app or another WinOrbit shortcut. Try another combination.");
+        if (gesture.Length > 0 && App.HotkeyFailures.Contains(gesture)) Dialogs.Message("Shortcut in use", $"{gesture} is already used by another app or another WinOrbit shortcut. Try another combination.");
     }
 
     internal static Grid HotkeyRow(string label, string value, Action<string> set, bool divider = true, string? about = null)
