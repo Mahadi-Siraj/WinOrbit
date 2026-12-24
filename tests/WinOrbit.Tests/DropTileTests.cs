@@ -48,6 +48,7 @@ public class DropTileTests
         string[] Pictures(int n) => [.. Enumerable.Range(0, n).Select(i => $@"C:\{i}.jpg")];
         Assert.Equal("Zip Smaller", Offered(Pictures(FileShelf.MaxItems)));
         Assert.Equal("Zip", Offered(Pictures(FileShelf.MaxItems + 1)));   // copies past the shelf's end would be tidied away
+        Assert.Equal([ShelfAction.Zip], DropTiles.For(Pictures(3), _ => true, _ => false, room: 2));   // the shelf is nearly full
     }
 
     [Fact]
@@ -368,9 +369,47 @@ public class DropTileTests
     public Task Something_left_half_made_by_a_crash_is_tidied_away() => OnShelf((root, shelf) =>
     {
         Write(Path.Combine(shelf.Folder, "making", "x", "half.zip"), [1, 2, 3]);
-        shelf.AddText("any change");
-        Assert.Empty(Everything(shelf));
+        var again = new FileShelf(() => new UserData(), () => { }, shelf.Folder);
+        Assert.Empty(Everything(again));
         return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Only_what_leaves_the_shelf_is_deleted() => OnShelf(async (root, shelf) =>
+    {
+        // After an older backup is restored, newer pictures are in the folder but not on the list.
+        var pasted = Write(Path.Combine(shelf.Folder, "Pasted 1.png"), [1]);
+        var copy = Write(Path.Combine(shelf.ConvertedFolder, "photo (small).jpg"), [2]);
+        var mine = Write(Path.Combine(root, "Pasted 2.png"), [3]);
+        shelf.AddPaths([mine]);
+        var zip = Assert.Single((await shelf.MakeAsync(ShelfAction.Zip, [mine])).Files);
+        shelf.AddText("any change");
+        shelf.Prune();
+        Assert.True(File.Exists(zip));
+        shelf.Clear();
+        Assert.False(File.Exists(zip));
+        Assert.True(File.Exists(mine) && File.Exists(pasted) && File.Exists(copy));
+    });
+
+    [Fact]
+    public Task A_zip_leaves_out_what_a_link_leads_to_and_keeps_empty_folders() => OnShelf(async (root, shelf) =>
+    {
+        var folder = Path.Combine(root, "trip");
+        Write(Path.Combine(folder, "a.txt"), [1]);
+        Directory.CreateDirectory(Path.Combine(folder, "raw", "later"));
+        Write(Path.Combine(root, "private", "secret.txt"), [2]);
+        foreach (var (link, to) in new[] { ("out", Path.Combine(root, "private")), ("round", folder) })
+        {
+            using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{Path.Combine(folder, link)}\" \"{to}\"") { CreateNoWindow = true })!;
+            p.WaitForExit();
+            Assert.Equal(0, p.ExitCode);
+        }
+        using var busy = new FileStream(Path.Combine(folder, "open.log"), FileMode.Create, FileAccess.ReadWrite, FileShare.Read);   // as an editor holds it
+        var made = await shelf.MakeAsync(ShelfAction.Zip, [folder]);
+        Assert.Equal(ShelfEnd.Done, made.End);
+        using var zip = ZipFile.OpenRead(made.Files[0]);
+        Assert.Equal(["trip/a.txt", "trip/open.log", "trip/raw/later/"], zip.Entries.Select(e => e.FullName).Order());
+        foreach (var link in new[] { "out", "round" }) Directory.Delete(Path.Combine(folder, link));   // the links alone
     });
 
     private static string Picture(string path, int w, int h, bool noisy, int quality = 100)

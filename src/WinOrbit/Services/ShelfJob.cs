@@ -78,7 +78,7 @@ public sealed partial class FileShelf
         finally
         {
             Job = null;
-            Tidy();
+            ClearMaking();
             JobChanged?.Invoke();
         }
     }
@@ -95,13 +95,22 @@ public sealed partial class FileShelf
             if (File.Exists(src)) { Add(src, UniqueEntry(System.IO.Path.GetFileName(src), used)); continue; }
             if (!Directory.Exists(src)) { missing++; continue; }
             var root = UniqueEntry(System.IO.Path.GetFileName(src.TrimEnd('\\', '/')), used);
-            var had = entries.Count;
-            foreach (var f in Directory.EnumerateFiles(src, "*", SearchOption.AllDirectories))
+            var folders = new Stack<(string Path, string Name)>([(src, root + "/")]);
+            while (folders.TryPop(out var folder))
             {
-                stop.ThrowIfCancellationRequested();
-                if (!f.StartsWith(dir + "\\", StringComparison.OrdinalIgnoreCase)) Add(f, root + "/" + System.IO.Path.GetRelativePath(src, f).Replace('\\', '/'));   // never the zip in itself
+                List<FileSystemInfo> inside;
+                try { inside = [.. new DirectoryInfo(folder.Path).EnumerateFileSystemInfos()]; }
+                catch (Exception ex) when (ex is UnauthorizedAccessException or IOException) { missing++; continue; }   // Windows keeps some folders shut
+                if (inside.Count == 0) entries.Add((null, folder.Name));
+                foreach (var item in inside)
+                {
+                    stop.ThrowIfCancellationRequested();
+                    if (item is FileInfo file) { Add(file.FullName, folder.Name + file.Name); continue; }
+                    // A link to a folder leads outside the one that was dropped, or round in circles. OneDrive's folders are
+                    // marked like links too, but have no target.
+                    if (item.LinkTarget is null && !item.FullName.Equals(dir, StringComparison.OrdinalIgnoreCase)) folders.Push((item.FullName, folder.Name + item.Name + "/"));
+                }
             }
-            if (entries.Count == had) entries.Add((null, root + "/"));
         }
         if (entries.Count == 0) throw new FileNotFoundException("nothing there to pack");
 
@@ -115,7 +124,7 @@ public sealed partial class FileShelf
                 stop.ThrowIfCancellationRequested();
                 var entry = archive.CreateEntry(name, CompressionLevel.Optimal);
                 if (file is null) continue;
-                using var from = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 1);
+                using var from = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1);   // also while it is open in another program
                 if (File.GetLastWriteTime(file) is { Year: >= 1980 and <= 2107 } at) entry.LastWriteTime = at;   // what a zip can hold
                 using var to = entry.Open();
                 for (int n; (n = from.Read(buffer, 0, buffer.Length)) > 0;)

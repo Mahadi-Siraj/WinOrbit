@@ -40,6 +40,7 @@ public sealed partial class FileShelf
         _data = data;
         _save = save;
         Folder = folder;
+        ClearMaking();   // left by a crash or a sudden sign-out; it can be as large as what was being zipped
     }
 
     /// <summary>WinOrbit's own folder for pasted pictures and zips.</summary>
@@ -82,21 +83,23 @@ public sealed partial class FileShelf
 
     public void Remove(ShelfItem item)
     {
-        if (List.Remove(item)) Commit();
+        var before = OwnPaths();
+        if (List.Remove(item)) Commit(before);
     }
 
     public void Clear()
     {
         if (List.Count == 0) return;
+        var before = OwnPaths();
         List.Clear();
-        Commit();
+        Commit(before);
     }
 
     /// <summary>Drops items whose file is gone (moved or deleted). A file on a drive that isn't plugged in stays.</summary>
     public void Prune()
     {
-        var n = List.RemoveAll(i => Gone(i, File.Exists, Directory.Exists));
-        if (n > 0) Commit();
+        var before = OwnPaths();
+        if (List.RemoveAll(i => Gone(i, File.Exists, Directory.Exists)) > 0) Commit(before);
     }
 
     // ------------------------------------------------------------------ pictures: convert and shrink
@@ -214,33 +217,35 @@ public sealed partial class FileShelf
 
     private int Apply(IEnumerable<ShelfItem> incoming)
     {
-        var merged = Merge(List, incoming, MaxItems, out var added);
+        var before = OwnPaths();
+        var merged = Merge(List, incoming, MaxItems, out var added, i => Made(i.Path));
         if (added == 0 && merged.SequenceEqual(List)) return 0;
         List = merged;
-        Commit();
+        Commit(before);
         return added;
     }
 
-    private void Commit()
+    private void Commit(IReadOnlyCollection<string> before)
     {
         _save();
-        Tidy();
+        var keep = new HashSet<string>(FilePaths, StringComparer.OrdinalIgnoreCase);
+        // Only what has just left the shelf. A file that merely isn't listed may be the only copy of a picture: after a
+        // backup is restored the list is an older one, and the files are newer.
+        foreach (var f in before.Where(f => !keep.Contains(f)))
+            try { File.Delete(f); }
+            catch (Exception ex) { Log.Warn("Shelf tidy: " + ex.Message); }
         Changed?.Invoke();
     }
 
-    /// <summary>Deletes pasted pictures and zips in the shelf folder that are no longer on the shelf.</summary>
-    private void Tidy()
+    /// <summary>The files on the shelf that the shelf made itself: pasted pictures, zips and converted copies.</summary>
+    private List<string> OwnPaths() => [.. FilePaths.Where(Made)];
+
+    private bool Made(string path) => System.IO.Path.GetDirectoryName(path) is { } dir
+        && (dir.Equals(ConvertedFolder, StringComparison.OrdinalIgnoreCase) || (dir.Equals(Folder, StringComparison.OrdinalIgnoreCase) && OwnFile(path)));
+
+    private void ClearMaking()
     {
-        try
-        {
-            if (!Directory.Exists(Folder)) return;
-            var keep = new HashSet<string>(FilePaths, StringComparer.OrdinalIgnoreCase);
-            foreach (var f in Directory.EnumerateFiles(Folder).Where(f => OwnFile(f) && !keep.Contains(f))) File.Delete(f);
-            // Only the shelf writes into "converted", so whatever there is off the shelf can go.
-            if (Directory.Exists(ConvertedFolder))
-                foreach (var f in Directory.EnumerateFiles(ConvertedFolder).Where(f => !keep.Contains(f))) File.Delete(f);
-            if (Job is null && Directory.Exists(MakingFolder)) Directory.Delete(MakingFolder, true);
-        }
+        try { if (Directory.Exists(MakingFolder)) Directory.Delete(MakingFolder, true); }
         catch (Exception ex) { Log.Warn("Shelf tidy: " + ex.Message); }
     }
 
@@ -248,9 +253,10 @@ public sealed partial class FileShelf
 
     /// <summary>
     /// New items go first; an item already on the shelf moves to the front instead of appearing twice (same path, or
-    /// the same text). The oldest fall off past <paramref name="max"/>.
+    /// the same text). The oldest fall off past <paramref name="max"/>, but one that is <paramref name="precious"/> (its
+    /// file goes with it) only when nothing else is left to drop.
     /// </summary>
-    internal static List<ShelfItem> Merge(IReadOnlyList<ShelfItem> existing, IEnumerable<ShelfItem> incoming, int max, out int added)
+    internal static List<ShelfItem> Merge(IReadOnlyList<ShelfItem> existing, IEnumerable<ShelfItem> incoming, int max, out int added, Func<ShelfItem, bool>? precious = null)
     {
         var result = new List<ShelfItem>();
         added = 0;
@@ -260,7 +266,10 @@ public sealed partial class FileShelf
             if (!existing.Any(e => Same(e, item))) added++;
             result.Add(item);
         }
+        var fresh = result.Count;
         result.AddRange(existing.Where(e => !result.Any(r => Same(r, e))));
+        for (var i = result.Count - 1; precious is not null && i >= fresh && result.Count > max; i--)
+            if (!precious(result[i])) result.RemoveAt(i);
         if (result.Count > max) result.RemoveRange(max, result.Count - max);
         added = Math.Min(added, result.Count);
         return result;

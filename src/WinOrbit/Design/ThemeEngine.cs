@@ -15,6 +15,14 @@ namespace WinOrbit.Design;
 /// </summary>
 public sealed class ThemeEngine
 {
+    /// <summary>
+    /// A theme's font by name only. WPF also takes a place to fetch a font from, even on another computer, and a theme can
+    /// come from anyone.
+    /// </summary>
+    internal static string FontName(string? name) =>
+        !string.IsNullOrWhiteSpace(name) && name.Any(char.IsLetter) && name.All(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_' or '.' or '&' or '\'')
+            ? name.Trim() : "Segoe UI Variable Display";
+
     public Theme Current { get; private set; } = Presets.All[0].Clone();
     public bool IsDark { get; private set; } = true;
     public Color Accent { get; private set; }
@@ -353,10 +361,7 @@ public sealed class ThemeEngine
         r["R.Control"] = new CornerRadius(Math.Clamp(radius * 0.48, 2, 14));
         r["R.Small"] = new CornerRadius(Math.Clamp(radius * 0.3, 2, 8));
 
-        FontFamily family;
-        try { family = new FontFamily(string.IsNullOrWhiteSpace(t.FontFamily) ? "Segoe UI Variable Display" : t.FontFamily + ", Segoe UI Variable Display, Segoe UI"); }
-        catch { family = new FontFamily("Segoe UI"); }
-        r["F.Family"] = family;
+        r["F.Family"] = new FontFamily(FontName(t.FontFamily) + ", Segoe UI Variable Display, Segoe UI");
         var fs = Math.Clamp(t.FontScale, 0.85, 1.3);
         r["F.Caption"] = 12.0 * fs;
         r["F.Body"] = 14.0 * fs;

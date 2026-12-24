@@ -504,8 +504,11 @@ public sealed class MusicMode : Window
         if (_quietOnly) { Animate(false); _wake.Stop(); return; }
         var playing = _m.IsPlaying;
         var at = _clock.Tick(_m.Position.TotalSeconds - Shift, _watch.Elapsed.TotalSeconds, playing, _m.Rate);
-        if (!playing && _fall.Away && Math.Abs(_m.Position.TotalSeconds - _fellAt) > 1) _fall.Snap();   // moved on while paused
+        var moved = !playing && _fall.Away && Math.Abs(_m.Position.TotalSeconds - _fellAt) > 0.25;   // moved on while paused
+        if (moved) _fall.Snap();
         var wait = stage.Update(at);
+        // Some players say "paused" first and where a moment later: those are the words that should fall.
+        if (moved && _watch.Elapsed.TotalSeconds - _fellWhen < 1) LetFall();
         if (Intro(at) is var until and > 0) wait = Math.Min(wait, until);
         Speak(at);
         wait = _m.Rate > 0 ? wait / _m.Rate : double.PositiveInfinity;   // song seconds to real ones
@@ -755,6 +758,7 @@ public sealed class MusicMode : Window
         Hub.Store.Save();
         ShowPanel();
         Hint("Words " + NudgeText(CurrentNudge));
+        _fall.Snap();   // other words may be due now
         Frame();
     }
 
@@ -848,7 +852,7 @@ public sealed class MusicMode : Window
     private void Dim() => Motion.To(_stageHost, OpacityProperty, _picker.IsVisible ? 0.25 : _m.IsPlaying ? 1 : 0.72, 300);
 
     private readonly WordFall _fall = new();
-    private double _floor, _fellAt;
+    private double _floor, _fellAt, _fellWhen;
     private bool _played;
 
     /// <summary>Paused, the words of some looks fall and pile up; playing lifts them back. With Reduced Motion or Lite they only dim.</summary>
@@ -860,9 +864,15 @@ public sealed class MusicMode : Window
         // Some players say "paused" for a moment between two songs.
         else if (played && _m.HasTrack && _seen && !Still && !Lite && !_picker.IsVisible && (_m.Duration <= TimeSpan.Zero || _m.Duration - _m.Position > TimeSpan.FromSeconds(2)))
         {
-            _fellAt = _m.Position.TotalSeconds;
-            _fall.Release(Stage, _floor);
+            _fellWhen = _watch.Elapsed.TotalSeconds;
+            LetFall();
         }
+    }
+
+    private void LetFall()
+    {
+        _fellAt = _m.Position.TotalSeconds;
+        _fall.Release(Stage, _floor);
     }
 
     private void ShowPicker() { if (_picker.IsVisible) _picker.Show(_lines, _glow, _accent, _m.Art, Still, _lyricsWords is { IsCompleted: false }); }

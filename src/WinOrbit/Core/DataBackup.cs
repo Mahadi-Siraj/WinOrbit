@@ -46,7 +46,8 @@ internal static class DataBackup
 
     /// <param name="Skipped">Themes, profiles, sets and lyrics in the backup that couldn't be read.</param>
     /// <param name="AiPaused">AI chat was on here, but the backup sends it somewhere else, so it was turned off.</param>
-    internal sealed record Result(IReadOnlyList<string> Skipped, bool AiPaused)
+    /// <param name="LeftOut">How many shortcuts and shelf items were left out because they are on another computer (<see cref="OnThisPc"/>).</param>
+    internal sealed record Result(IReadOnlyList<string> Skipped, bool AiPaused, int LeftOut = 0)
     {
         internal string Message
         {
@@ -56,6 +57,8 @@ internal static class DataBackup
                 if (Skipped.Count > 0)
                     text += $"\n\n{Skipped.Count} {(Skipped.Count == 1 ? "file" : "files")} in the backup couldn’t be read and {(Skipped.Count == 1 ? "was" : "were")} skipped: "
                         + string.Join(", ", Skipped.Take(8)) + (Skipped.Count > 8 ? $" and {Skipped.Count - 8} more." : ".");
+                if (LeftOut > 0)
+                    text += $"\n\n{LeftOut} {(LeftOut == 1 ? "item" : "items")} on another computer {(LeftOut == 1 ? "was" : "were")} left out: Windows would sign in there by itself. Add {(LeftOut == 1 ? "it" : "them")} again if you still use {(LeftOut == 1 ? "it" : "them")}.";
                 if (AiPaused)
                     text += "\n\nAI chat is off because the backup uses a different AI service or address. Check it in Settings › Dynamic Island › AI chat, then turn it on again.";
                 return text;
@@ -71,6 +74,8 @@ internal static class DataBackup
         var staged = new List<string>();
         var skipped = new List<string>();
         var aiPaused = false;
+        var leftOut = 0;
+        var shelved = Shelved(root);
         try
         {
             using (var zip = ZipFile.OpenRead(source))
@@ -85,7 +90,7 @@ internal static class DataBackup
                     try
                     {
                         using var input = entry.Open();
-                        aiPaused |= Stage(input, name, file, current);
+                        aiPaused |= Stage(input, name, file, current, shelved, ref leftOut);
                         staged.Add(name);
                     }
                     // One damaged theme, profile or set shouldn't cost the rest. Settings and data stay all or nothing.
@@ -100,7 +105,7 @@ internal static class DataBackup
                 throw new InvalidDataException(skipped.Count == 0 ? "No WinOrbit files found in this backup." : "None of the files in this backup could be read.");
             Export(root, Path.Combine(backups.FullName, $"before-restore-{DateTime.Now:yyyyMMdd-HHmmss-fffffff}.zip"));
             Commit(root, stage.FullName, staged);
-            return new(skipped, aiPaused);
+            return new(skipped, aiPaused, leftOut);
         }
         finally { stage.Delete(true); }
     }
@@ -164,6 +169,7 @@ internal static class DataBackup
         settings.Rainmeter.CustomExePath = current.Rainmeter.CustomExePath;   // a program to start on this PC
         settings.Automation.Enabled = current.Automation.Enabled;             // the rules come back; running them is this PC's choice
         settings.Capture.SystemSound &= current.Capture.SystemSound;          // a backup may stop sound recording, never start it
+        settings.MusicMode.Listen &= current.MusicMode.Listen;                // the same for lining lyrics up by ear
 
         var saved = settings.Privacy;
         settings.Privacy = Json.Clone(current.Privacy);
@@ -186,7 +192,49 @@ internal static class DataBackup
         return current.Ai.Enabled && !same;
     }
 
-    private static bool Stage(Stream input, string name, string file, AppSettings current)
+    /// <summary>
+    /// Whether a path from a file someone may have shared can be used: on a drive of this PC. Only looking at an icon on
+    /// another computer (\\server\share) makes Windows sign in there, with every network switch in WinOrbit off.
+    /// </summary>
+    internal static bool OnThisPc(string? path) => path is { Length: >= 3 } && char.IsAsciiLetter(path[0]) && path[1] == ':' && path[2] is '\\' or '/';
+
+    /// <summary>
+    /// Takes the launcher widgets' shortcuts and the wallpaper folder out of a saved desktop when they aren't on this PC,
+    /// except those that are in use here already. Returns how many.
+    /// </summary>
+    internal static int DropRemote(IslandSettings? island, IEnumerable<WidgetInstance>? widgets, AppSettings current)
+    {
+        static string[] Items(WidgetInstance w) => w?.Options?.GetValueOrDefault("items")?.Split('|', StringSplitOptions.RemoveEmptyEntries) ?? [];
+        var known = current.Widgets.Concat(current.Previous?.Widgets ?? []).SelectMany(Items).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var dropped = 0;
+        if (island?.WallpaperFolder is { Length: > 0 } folder && !OnThisPc(folder) && folder != current.Island.WallpaperFolder)
+        {
+            island.WallpaperFolder = "";
+            dropped++;
+        }
+        foreach (var w in widgets ?? [])
+        {
+            var items = Items(w);
+            var kept = items.Where(p => OnThisPc(p) || known.Contains(p)).ToArray();
+            if (kept.Length == items.Length) continue;
+            w.Options["items"] = string.Join('|', kept);
+            dropped += items.Length - kept.Length;
+        }
+        return dropped;
+    }
+
+    /// <summary>What is on this PC's shelf already; that may come back from anywhere.</summary>
+    private static HashSet<string> Shelved(string root)
+    {
+        try
+        {
+            using var file = File.OpenRead(Path.Combine(root, "data.json"));
+            return JsonSerializer.Deserialize<UserData>(file, Json.ReadOptions)?.Shelf.Select(i => i.Path).ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return []; }
+    }
+
+    private static bool Stage(Stream input, string name, string file, AppSettings current, HashSet<string> shelved, ref int leftOut)
     {
         // Validate the entire archive before replacing any file. Keep this PC's access choices.
         if (name.Equals("settings.json", StringComparison.OrdinalIgnoreCase))
@@ -194,6 +242,7 @@ internal static class DataBackup
             var settings = JsonSerializer.Deserialize<AppSettings>(input, Json.ReadOptions);
             if (settings?.Island is null || settings.General is null) throw new InvalidDataException("Invalid settings.");
             var aiPaused = KeepAccess(settings, current);
+            leftOut += DropRemote(settings.Island, settings.Widgets, current) + (settings.Previous is { } before ? DropRemote(before.Island, before.Widgets, current) : 0);
             if (!Json.Write(file, settings)) throw new IOException("Cannot prepare restored settings.");
             return aiPaused;
         }
@@ -209,15 +258,28 @@ internal static class DataBackup
         }
 
         using (var output = File.Create(file)) input.CopyTo(output);
-        using var staged = File.OpenRead(file);
-        var type = name.Split('/')[0].ToLowerInvariant() switch
+        if (Read() is not { } value) throw new InvalidDataException("Empty backup entry.");
+        var dropped = value switch
         {
-            "themes" => typeof(Theme),
-            "profiles" => typeof(Profile),
-            "sets" => typeof(DesktopSet),
-            _ => typeof(UserData)
+            Profile p => DropRemote(p.Island, p.Widgets, current),
+            UserData d => d.Shelf?.RemoveAll(i => i.Kind != Services.ShelfKind.Text && !OnThisPc(i.Path) && !shelved.Contains(i.Path)) ?? 0,
+            _ => 0,
         };
-        if (JsonSerializer.Deserialize(staged, type, Json.ReadOptions) is null) throw new InvalidDataException("Empty backup entry.");
+        if (dropped > 0 && !(value is Profile q ? Json.Write(file, q) : Json.Write(file, (UserData)value))) throw new IOException("Cannot prepare restored data.");
+        leftOut += dropped;
         return false;
+
+        object? Read()
+        {
+            using var staged = File.OpenRead(file);
+            var type = name.Split('/')[0].ToLowerInvariant() switch
+            {
+                "themes" => typeof(Theme),
+                "profiles" => typeof(Profile),
+                "sets" => typeof(DesktopSet),
+                _ => typeof(UserData)
+            };
+            return JsonSerializer.Deserialize(staged, type, Json.ReadOptions);
+        }
     }
 }

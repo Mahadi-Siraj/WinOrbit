@@ -35,15 +35,15 @@ internal sealed class DropTiles : Canvas
     // ------------------------------------------------------------------ decisions (tested)
 
     /// <summary>The tiles that suit these files. Looks up no more files than the answer needs: on a sleeping drive each one can take a while.</summary>
-    internal static IReadOnlyList<ShelfAction> For(IReadOnlyList<string>? files, Func<string, bool> fileExists, Func<string, bool> dirExists)
+    internal static IReadOnlyList<ShelfAction> For(IReadOnlyList<string>? files, Func<string, bool> fileExists, Func<string, bool> dirExists, int room = FileShelf.MaxItems)
     {
         if (files is not { Count: > 0 }) return [];
         if (files.Count == 1)
             return dirExists(files[0]) ? [ShelfAction.Zip]
                 : FileShelf.IsImage(files[0]) && fileExists(files[0]) ? [ShelfAction.Smaller, ShelfAction.Text] : [];
         if (files.Take(8).Where(f => fileExists(f) || dirExists(f)).Take(2).Count() < 2) return [];
-        // More copies than the shelf has room for would fall off its end, and be deleted with it.
-        return files.Count <= FileShelf.MaxItems && files.All(FileShelf.IsImage) ? [ShelfAction.Zip, ShelfAction.Smaller] : [ShelfAction.Zip];
+        // More copies than the shelf has room for would push older things off its end.
+        return files.Count <= room && files.All(FileShelf.IsImage) ? [ShelfAction.Zip, ShelfAction.Smaller] : [ShelfAction.Zip];
     }
 
     /// <summary>

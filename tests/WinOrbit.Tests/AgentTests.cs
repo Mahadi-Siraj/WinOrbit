@@ -9,6 +9,19 @@ public class AgentTests
     private static AgentEvent? Claude(string json) => AgentHook.Translate("claude", json, 1000);
 
     [Fact]
+    public async Task The_agent_command_knows_a_pipe_of_its_own_account()
+    {
+        var name = "WinOrbit.Tests." + Guid.NewGuid().ToString("N");
+        using var server = new System.IO.Pipes.NamedPipeServerStream(name, System.IO.Pipes.PipeDirection.InOut, 1, System.IO.Pipes.PipeTransmissionMode.Byte,
+            System.IO.Pipes.PipeOptions.Asynchronous | System.IO.Pipes.PipeOptions.CurrentUserOnly);
+        using var client = new System.IO.Pipes.NamedPipeClientStream(".", name, System.IO.Pipes.PipeDirection.InOut);
+        var waiting = server.WaitForConnectionAsync();
+        client.Connect(2000);
+        await waiting;
+        Assert.True(AgentClient.IsMine(client));
+    }
+
+    [Fact]
     public void A_prompt_starts_work_and_names_the_session()
     {
         var e = Claude("""{"session_id":"s1","cwd":"C:\\code\\storefront","hook_event_name":"UserPromptSubmit","prompt":"Fix tax rounding at checkout","transcript_path":"x"}""")!;

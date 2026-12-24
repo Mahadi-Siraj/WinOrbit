@@ -67,21 +67,24 @@ public partial class IslandWindow
     }
 
     /// <summary>
-    /// Whether a click may open this file directly. Anything that runs code (programs, installers, scripts,
-    /// shortcuts) is shown in its folder instead, so a stray click on the island can never start a program.
+    /// Whether a click may open this file directly. Anything that isn't a well-known picture, sound, video, document or
+    /// archive (so also programs, installers, scripts and shortcuts) is shown in its folder instead, so a stray click on the island can never start a program.
     /// </summary>
     internal static bool SafeToOpen(string path)
     {
         var ext = Path.GetExtension(path);
         if (string.IsNullOrEmpty(ext)) return false;
-        return !Runnable.Contains(ext, StringComparer.OrdinalIgnoreCase);
+        return Harmless.Contains(ext, StringComparer.OrdinalIgnoreCase);
     }
 
-    private static readonly string[] Runnable =
+    // The harmless ones are listed, not the harmful ones: which types run code depends on what is installed, and nobody
+    // can list them all. Office files that can hold macros (.doc, .xlsm…) are left out.
+    private static readonly string[] Harmless =
     {
-        ".exe", ".msi", ".msix", ".msixbundle", ".appx", ".appxbundle", ".appinstaller", ".bat", ".cmd", ".com", ".scr", ".pif", ".cpl",
-        ".ps1", ".psm1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".hta", ".lnk", ".url", ".reg", ".jar", ".msc", ".application",
-        ".gadget", ".inf", ".scf", ".dll", ".sys", ".iso", ".img", ".vhd", ".vhdx",
+        ".png", ".jpg", ".jpeg", ".jfif", ".gif", ".bmp", ".webp", ".avif", ".heic", ".heif", ".tif", ".tiff", ".svg", ".ico", ".psd", ".dng", ".cr2", ".nef", ".arw",
+        ".mp4", ".m4v", ".mov", ".mkv", ".webm", ".avi", ".wmv", ".mpg", ".mpeg", ".mp3", ".m4a", ".wav", ".flac", ".ogg", ".opus", ".aac", ".wma",
+        ".pdf", ".txt", ".md", ".log", ".csv", ".rtf", ".epub", ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp", ".srt", ".lrc", ".ics", ".vcf",
+        ".zip", ".7z", ".rar", ".tar", ".gz",
     };
 
     private static void OpenFile(string path)

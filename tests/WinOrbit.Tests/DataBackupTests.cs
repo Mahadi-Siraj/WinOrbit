@@ -168,6 +168,58 @@ public sealed class DataBackupTests : IDisposable
     }
 
     [Fact]
+    public void Paths_on_another_computer_are_left_out_unless_they_were_here_already()
+    {
+        static WidgetInstance Launcher(string items) => new() { Kind = "launcher", Options = { ["items"] = items } };
+        static string Items(IEnumerable<WidgetInstance> w) => w.Single().Options["items"];
+        const string Theirs = @"\\evil\s\Chrome.exe", Nas = @"\\nas\photos", Here = @"C:\Games\a.lnk";
+        var local = new AppSettings { Widgets = { Launcher(Nas) } };
+        Assert.True(Json.Write(Path.Combine(_root, "data.json"), new UserData { Shelf = { new() { Path = Nas } } }));
+        var backup = new AppSettings { Widgets = { Launcher($"{Theirs}|{Here}|{Nas}|cmd.exe") }, Island = { WallpaperFolder = @"\\evil\s" } };
+        var data = new UserData { Shelf = { new() { Path = Theirs }, new() { Path = Nas }, new() { Path = Here }, new() { Kind = WinOrbit.Services.ShelfKind.Text, Text = "note" } } };
+        var profile = new Profile { Widgets = { Launcher(Theirs) } };
+        var result = DataBackup.Restore(_root, Zip(("settings.json", JsonSerializer.Serialize(backup, Json.Options)), ("data.json", JsonSerializer.Serialize(data, Json.Options)),
+            ("profiles/Study.json", JsonSerializer.Serialize(profile, Json.Options))), local);
+        Assert.Equal(5, result.LeftOut);
+        Assert.Contains("5 items on another computer were left out", result.Message);
+        var settings = Json.Read<AppSettings>(Path.Combine(_root, "settings.json"))!;
+        Assert.Equal($"{Here}|{Nas}", Items(settings.Widgets));
+        Assert.Equal("", settings.Island.WallpaperFolder);
+        Assert.Equal([Nas, Here, ""], Json.Read<UserData>(Path.Combine(_root, "data.json"))!.Shelf.Select(i => i.Path));
+        Assert.Equal("", Items(Json.Read<Profile>(Path.Combine(_root, "profiles", "Study.json"))!.Widgets));
+    }
+
+    [Theory]
+    [InlineData(@"C:\a.txt", true)]
+    [InlineData("d:/a", true)]
+    [InlineData(@"\\server\a", false)]
+    [InlineData("//server/a", false)]
+    [InlineData(@"\\?\UNC\server\a", false)]
+    [InlineData("file://server/a", false)]
+    [InlineData("cmd.exe", false)]
+    [InlineData("C:a", false)]
+    [InlineData(null, false)]
+    public void Only_paths_on_a_drive_of_this_PC_count_as_here(string? path, bool here) => Assert.Equal(here, DataBackup.OnThisPc(path));
+
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    public void A_backup_never_starts_listening_for_lyrics(bool here, bool saved, bool listens) =>
+        Assert.Equal(listens, RestoreSettings(new() { MusicMode = { Listen = saved } }, new() { MusicMode = { Listen = here } }, out _).MusicMode.Listen);
+
+    [Theory]
+    [InlineData("Segoe UI", "Segoe UI")]
+    [InlineData("Bahnschrift SemiCondensed", "Bahnschrift SemiCondensed")]
+    [InlineData("file://server/share/#Font", "Segoe UI Variable Display")]
+    [InlineData(@"\\server\share\#Font", "Segoe UI Variable Display")]
+    [InlineData("./#Font", "Segoe UI Variable Display")]
+    [InlineData("Arial, //server/#Font", "Segoe UI Variable Display")]
+    [InlineData("", "Segoe UI Variable Display")]
+    [InlineData(null, "Segoe UI Variable Display")]
+    public void A_theme_can_name_a_font_but_not_say_where_to_fetch_it(string? font, string used) => Assert.Equal(used, WinOrbit.Design.ThemeEngine.FontName(font));
+
+    [Fact]
     public void Unreadable_themes_profiles_and_sets_are_skipped_and_named()
     {
         Directory.CreateDirectory(Path.Combine(_root, "themes"));

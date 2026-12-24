@@ -40,7 +40,7 @@ public partial class IslandWindow
         {
             var files = e.Data.GetData(DataFormats.FileDrop) as string[];
             // One thing is made at a time: while it is, files dropped here are kept, as they are without tiles.
-            OpenMouth(ReleaseLabel(files, e.Data.GetData(DataFormats.UnicodeText) as string), files, Hub.Shelf.Job is null ? DropTiles.For(files, File.Exists, Directory.Exists) : null, arriving);
+            OpenMouth(ReleaseLabel(files, e.Data.GetData(DataFormats.UnicodeText) as string), files, Hub.Shelf.Job is null ? DropTiles.For(files, File.Exists, Directory.Exists, FileShelf.MaxItems - Hub.Shelf.Count) : null, arriving);
         }
         LeanTo(e.GetPosition(Pill));
         e.Effects = DropEffect(e);

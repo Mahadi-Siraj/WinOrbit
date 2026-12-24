@@ -42,6 +42,16 @@ public class ShelfTests
         Assert.DoesNotContain(merged, m => m.Path == @"C:\4");
     }
 
+    [Fact]
+    public void A_picture_only_the_shelf_has_outstays_files_that_exist_elsewhere()
+    {
+        var existing = Enumerable.Range(0, 5).Select(i => F($@"C:\{i}")).ToList();
+        bool Precious(ShelfItem i) => i.Path is @"C:\3" or @"C:\4";
+        Assert.Equal([@"C:\new", @"C:\0", @"C:\1", @"C:\3", @"C:\4"], FileShelf.Merge(existing, [F(@"C:\new")], 5, out _, Precious).Select(i => i.Path));
+        // Nothing else left to drop: the oldest goes after all, and never what is new.
+        Assert.Equal([@"C:\a", @"C:\b"], FileShelf.Merge([F(@"C:\3"), F(@"C:\4")], [F(@"C:\a"), F(@"C:\b")], 2, out _, Precious).Select(i => i.Path));
+    }
+
     [Theory]
     [InlineData(null, null)]
     [InlineData("   \n ", null)]
@@ -125,6 +135,12 @@ public class ShelfTests
     [InlineData(@"C:\x\link.lnk", false)]
     [InlineData(@"C:\x\photo.png", true)]
     [InlineData(@"C:\x\report.pdf", true)]
+    [InlineData(@"C:\x\letter.docx", true)]
+    [InlineData(@"C:\x\letter.docm", false)]
+    [InlineData(@"C:\x\run.pyw", false)]
+    [InlineData(@"C:\x\help.chm", false)]
+    [InlineData(@"C:\x\a.settingcontent-ms", false)]
+    [InlineData(@"C:\x\setup.exe ", false)]
     public void A_double_click_on_the_shelf_never_starts_a_program(string path, bool opens) =>
         Assert.Equal(opens, IslandWindow.SafeToOpen(path));
 

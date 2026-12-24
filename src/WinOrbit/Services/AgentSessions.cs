@@ -204,6 +204,17 @@ internal static class AgentClient
 {
     private const int MaxInput = 1 << 20;
 
+    /// <summary>
+    /// Whether the pipe belongs to this Windows account: while WinOrbit is closed its name is free, and another account on
+    /// this PC could take it to read along. CurrentUserOnly would do, but also refuses when only one side runs as administrator.
+    /// </summary>
+    internal static bool IsMine(PipeStream pipe)
+    {
+        using var me = System.Security.Principal.WindowsIdentity.GetCurrent();
+        var owner = pipe.GetAccessControl().GetOwner(typeof(System.Security.Principal.SecurityIdentifier));
+        return owner is not null && (owner.Equals(me.User) || owner.Equals(me.Owner));
+    }
+
     public static void Run(string[] args)
     {
         try
@@ -216,6 +227,7 @@ internal static class AgentClient
             ev = ev with { Window = AgentWindow.Find() };
             using var pipe = new NamedPipeClientStream(".", IslandPipe.PipeName, PipeDirection.InOut);
             pipe.Connect(400);   // WinOrbit not running, or coding agents off: give up quietly
+            if (!IsMine(pipe)) return;
             var line = Encoding.UTF8.GetBytes(ev.ToJson() + "\n");
             pipe.Write(line);
             pipe.Flush();
