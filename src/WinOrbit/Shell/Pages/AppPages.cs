@@ -263,7 +263,7 @@ public sealed class SettingsPage : PageBase
             }
         }))));
         weatherBody.Children.Add(Kit.Row("Temperature unit", null, Kit.Segmented(new[] { "°C", "°F" }, P.WeatherFahrenheit ? 1 : 0, i => { P.WeatherFahrenheit = i == 1; Hub.Store.Save(); Hub.Weather.Invalidate(); Hub.Widgets.Apply(); })));
-        weatherBody.Children.Add(Kit.ToggleRow("Synced lyrics", "Shows the line being sung in the island. Uses LRCLIB (free, open, no account). Sends only the song's title, artist, album and length when a new song starts; results stay in memory.",
+        weatherBody.Children.Add(Kit.ToggleRow("Synced lyrics", "Shows the line being sung in the island, in Music Mode and in the Words widget. Uses LRCLIB (free, open, no account). Sends only the song's title, artist, album and length when a new song starts; results stay in memory.",
             P.LyricsEnabled, v => { P.LyricsEnabled = v; Hub.Store.Save(); Hub.Lyrics.RefreshAccess(); }, true, Glyph.Music));
         weatherBody.Children.Add(Kit.ToggleRow("Line lyrics up by ear", "Many videos start later than the song on the album, so the words run early or late. WinOrbit hears where the singing starts in what this PC plays, and moves them. It never uses the microphone, and the sound isn't saved or sent.",
             Hub.Settings.MusicMode.Listen, v => { Hub.Settings.MusicMode.Listen = v; Hub.Store.Save(); Hub.Lyrics.RefreshAccess(); }, true));

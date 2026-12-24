@@ -247,7 +247,7 @@ public class MatchingWidgetTests
         {
             Assert.NotNull(WidgetCatalog.Find(kind));
             // A style of an existing widget, or one of the pieces that are widgets of their own (one look each).
-            if (string.IsNullOrEmpty(variant)) Assert.Contains(kind, new[] { "battery", "drives", "visualiser", "quote" });
+            if (string.IsNullOrEmpty(variant)) Assert.Contains(kind, new[] { "battery", "drives", "visualiser", "quote", "words" });
             Assert.Contains(size, sizes);
         }
     }

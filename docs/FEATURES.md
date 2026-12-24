@@ -101,7 +101,7 @@ Can't be done within the rules (say so in the guide): other apps' tray icons and
 ### Widgets and desktop
 - [x] 13 widgets on one grid (four sizes), glass or bare
 - [x] Seventeen clock styles with a live gallery; Orbit letters
-- [x] Matching pieces (now playing, system, weather, recycle bin, launcher, battery, drive space, quote, music line)
+- [x] Matching pieces (now playing, system, weather, recycle bin, launcher, battery, drive space, quote, music line, words)
 - [x] Desktop sets: five built in, save and share `.winorbitset`
 - [x] Profiles with automation (Study, Gaming, Productivity, Minimal, Night, Lo-fi)
 
@@ -228,7 +228,8 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Start after N idle minutes while music plays (off by default)
 - [ ] Choose the Music Mode monitor; TVs work as displays
 - [ ] Shareable preset files; duplicate-and-edit custom presets; animated previews
-- [ ] Lyrics strip widget and album art widget
+- [x] Words: a lyrics widget for the desktop *(2.1)*
+- [ ] Album art widget
 
 ### Design system, Settings and onboarding — [12 §30–35](research/12-design-activities-controls-widgets.md#30-a-premium-design-system)
 - [ ] Spacing scale (4, 8, 12, 16, 24, 32, 48) and radius family (6/8/12/16/20) in DESIGN-SYSTEM.md

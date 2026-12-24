@@ -194,7 +194,7 @@ public class MatchingPieceTests
     [Fact]
     public void Every_new_piece_is_in_the_catalog_and_has_a_matching_card()
     {
-        foreach (var id in new[] { "battery", "drives", "visualiser", "quote" })
+        foreach (var id in new[] { "battery", "drives", "visualiser", "quote", "words" })
         {
             Assert.NotNull(WidgetCatalog.Find(id));
             Assert.Contains(WidgetCatalog.Companions, c => c.Kind == id);

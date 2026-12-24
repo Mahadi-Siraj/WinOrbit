@@ -102,7 +102,7 @@ public partial class App : Application
                 if (page == "copy-text") { Dispatcher.BeginInvoke(() => Capture.TextGrab.Start()); continue; }
                 if (page?.StartsWith("capture:") == true) { var mode = CaptureMode(page[8..]); Dispatcher.BeginInvoke(() => Capture.ScreenCapture.Start(mode)); continue; }
                 if (page?.StartsWith("screenshot:") == true) { var dir = page[11..]; Dispatcher.BeginInvoke(() => TakeSnapshot(dir)); continue; }
-                if (page?.StartsWith("demo:") == true) { var what = page[5..]; Dispatcher.BeginInvoke(() => { if (what == "gamebar") Hub.GameBar.Toggle(); else Hub.Island.Demo(what); }); continue; }
+                if (page?.StartsWith("demo:") == true) { var what = page[5..]; Dispatcher.BeginInvoke(() => { if (what == "gamebar") Hub.GameBar.Toggle(); else if (what == "words") Hub.Widgets.DemoWords(); else Hub.Island.Demo(what); }); continue; }
                 if (page?.StartsWith("shelf:") == true) { var list = page[6..]; Dispatcher.BeginInvoke(() => Shelve(list)); continue; }
                 if (page == "memory") { Dispatcher.BeginInvoke(() => Log.Info(MemoryReport())); continue; }
                 Dispatcher.BeginInvoke(() => ShowMain(string.IsNullOrEmpty(page) ? null : page));

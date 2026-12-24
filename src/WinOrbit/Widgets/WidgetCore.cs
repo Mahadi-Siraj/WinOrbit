@@ -41,6 +41,13 @@ public abstract class WidgetView : Grid
     /// <summary>Widget-specific entries for the right-click menu.</summary>
     public virtual void BuildMenu(ItemCollection items) { }
 
+    /// <summary>A plain click on the widget: not a drag, and not on a button of its own.</summary>
+    protected internal virtual void Click() { }
+    /// <summary>The user put it on the desktop just now.</summary>
+    protected internal virtual void Added() { }
+    /// <summary>The user took hold of it or let go (<see cref="WidgetWindow.Held"/>).</summary>
+    protected internal virtual void HeldChanged() { }
+
     protected void Save() => Hub.Store.Save();
 
     protected static MenuItem Item(string header, Action click, bool isChecked = false)
@@ -155,7 +162,13 @@ public sealed class WidgetWindow : Window
     // keeps the whole Bare widget draggable, not just its letters.
     private static readonly Brush HitBrush = Frozen(new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)));
     private static T Frozen<T>(T f) where T : Freezable { f.Freeze(); return f; }
-    private bool _pressed, _dragging, _interactive, _closing;
+    private bool _pressed, _dragging, _interactive, _closing, _clicking, _menuOpen;
+
+    /// <summary>The pointer is on it, or its menu is open, while widgets can be moved.</summary>
+    internal bool Held => !L.Locked && (_menuOpen || _frame.IsMouseOver);
+    /// <summary>A Bare widget with nothing on it can let clicks through to what is behind it.</summary>
+    internal bool LetsThrough { set { if (IsBare(Instance)) _frame.Background = value ? null : HitBrush; } }
+    internal void Introduce() => _view.Added();
     private Native.POINT _pressCursor;
     private double _pressX, _pressY;
     // The card leans with the pointer's speed, so it stands straight again as soon as the pointer pauses.
@@ -223,8 +236,8 @@ public sealed class WidgetWindow : Window
         _frame.MouseLeftButtonUp += OnUp;
         _frame.LostMouseCapture += (_, _) => { if (_pressed) FinishDrag(); };
         _frame.MouseRightButtonUp += (_, e) => { ShowMenu(); e.Handled = true; };
-        _frame.MouseEnter += (_, _) => { if (!L.Locked) Motion.To(_grip, OpacityProperty, 0.55, 160); };
-        _frame.MouseLeave += (_, _) => Motion.To(_grip, OpacityProperty, 0, 220);
+        _frame.MouseEnter += (_, _) => { if (!L.Locked) Motion.To(_grip, OpacityProperty, 0.55, 160); _view.HeldChanged(); };
+        _frame.MouseLeave += (_, _) => { Motion.To(_grip, OpacityProperty, 0, 220); _view.HeldChanged(); };
         _grip.DragDelta += OnResize;
         _grip.DragCompleted += (_, _) => { Hub.Store.Save(); Hub.Widgets.NotifyChanged(); };
         // Text input needs focus: grant it only when the user clicks into a text box.
@@ -443,11 +456,12 @@ public sealed class WidgetWindow : Window
     // ----- drag with snapping -----
     private void OnDown(object sender, MouseButtonEventArgs e)
     {
-        if (L.Locked) return;
+        _clicking = false;
         if (FindAncestor<ButtonBase>(e.OriginalSource as DependencyObject) is not null || FindAncestor<TextBox>(e.OriginalSource as DependencyObject) is not null ||
             FindAncestor<Slider>(e.OriginalSource as DependencyObject) is not null || FindAncestor<Thumb>(e.OriginalSource as DependencyObject) is not null) return;
+        _clicking = Native.GetCursorPos(out _pressCursor);
+        if (L.Locked) return;
         _pressed = true; _dragging = false;
-        Native.GetCursorPos(out _pressCursor);
         _pressX = Instance.X; _pressY = Instance.Y;
         _pressed = _frame.CaptureMouse();
         if (_pressed) _glass?.Press(true);
@@ -510,9 +524,14 @@ public sealed class WidgetWindow : Window
 
     private void OnUp(object sender, MouseButtonEventArgs e)
     {
-        if (!_pressed) return;
-        if (_dragging) Carry();   // the release point: the last frame may have been before it
-        FinishDrag();
+        var click = _clicking && !_dragging && Native.GetCursorPos(out var p) && Math.Abs(p.X - _pressCursor.X) + Math.Abs(p.Y - _pressCursor.Y) < 5;
+        _clicking = false;
+        if (_pressed)
+        {
+            if (_dragging) Carry();   // the release point: the last frame may have been before it
+            FinishDrag();
+        }
+        if (click) _view.Click();
     }
 
     /// <summary>The pointer's sideways speed in pixels a second, smoothed over the last few moves. A gap means it had paused.</summary>
@@ -601,6 +620,9 @@ public sealed class WidgetWindow : Window
         menu.Items.Add(MenuItemOf("Manage widgets…", () => App.Current.ShowMain("widgets")));
         menu.PlacementTarget = _frame;
         menu.Placement = PlacementMode.MousePoint;
+        _menuOpen = true;
+        // After the chosen entry has done its work.
+        menu.Closed += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Background, () => { _menuOpen = false; if (!_closing) _view.HeldChanged(); });
         menu.IsOpen = true;
     }
 
@@ -629,6 +651,9 @@ public sealed class WidgetManager
     /// <summary>The set of widgets or their layout changed (for the management UI).</summary>
     public event Action? Changed;
     public void NotifyChanged() => Changed?.Invoke();
+
+    /// <summary>The Widgets page is open: a widget that shows nothing at the moment says where it is.</summary>
+    internal bool Editing { get; set { if (field == value) return; field = value; NotifyChanged(); } }
 
     public WidgetManager(Dispatcher ui)
     {
@@ -710,7 +735,26 @@ public sealed class WidgetManager
         Hub.Settings.Layout.WidgetsVisible = true;
         Hub.Store.Save();
         Apply();
+        WindowOf(inst)?.Introduce();
         return inst;
+    }
+
+    /// <summary><c>--demo words</c>: the Words widget with a made-up song, until it is asked for again. Never saved.</summary>
+    internal void DemoWords()
+    {
+        const string id = "demo-words";
+        if (_windows.Remove(id, out var open)) { open.Close(); return; }
+        var kind = WidgetCatalog.Find("words")!;
+        var mon = Monitors.Find(null);
+        var inst = new WidgetInstance { Id = id, Kind = kind.Id, Monitor = mon.Device, Width = kind.Width, Height = kind.Height, Options = { ["style"] = kind.DefaultStyle } };
+        (inst.X, inst.Y) = FindFreeSpot(inst, mon);
+        var song = new Island.SamplePlayer();
+        var win = new WidgetWindow(inst, kind with { Create = i => new WordsWidget(i, song) });
+        win.Closed += (_, _) => song.Dispose();
+        _windows[id] = win;
+        win.Show();
+        win.Introduce();
+        if (_paused) win.SetRunning(false);
     }
 
     public void Remove(WidgetInstance inst)
@@ -866,14 +910,18 @@ public sealed class WidgetManager
         StepAside();
     }
 
+    /// <summary>Whether a widget has anything to do, and whether it must hide: hidden or covered it does nothing, and only one kept on top would lie over what covers it.</summary>
+    internal static (bool Run, bool Aside) Covered(bool paused, bool pinned, bool under) => (!paused && !under, pinned && (paused || under));
+
     /// <summary>Widgets kept on top would lie over a full-screen app; over Music Mode only those on its screen.</summary>
     private void StepAside()
     {
         var filled = Hub.Settings.General.PauseInFullscreen ? Island.MusicMode.CoveredDevice : null;
         foreach (var w in _windows.Values)
         {
-            var aside = w.Instance.Pinned && (_paused || filled is not null && Monitors.FromWindow(w.Handle).Device == filled);
-            w.SetRunning(!_paused && !aside);   // hidden, it has nothing to do
+            var under = filled is not null && Monitors.FromWindow(w.Handle).Device == filled;
+            var (run, aside) = Covered(_paused, w.Instance.Pinned, under);
+            w.SetRunning(run);
             if (aside == w.Aside) continue;
             w.Aside = aside;
             if (aside) w.Hide(); else { w.Show(); w.Place(); }
