@@ -10,7 +10,7 @@ One list of what WinOrbit has and what it will get. GitHub shows the boxes as ch
 * New ideas go under **Ideas to consider** until they pass the [feature admission test](PLAYBOOK.md#feature-admission-test).
 * The order of work is in [ROADMAP.md › The plan from here](ROADMAP.md#the-plan-from-here). The reasons behind big calls are in [DECISIONS.md](DECISIONS.md).
 
-Last updated 15 December 2026 (research candidates added). 2.0 is released; everything marked *(2.1)* is built on the `liquid-glass` branch but not released yet.
+Last updated 24 December 2026. 2.0 is released; everything marked *(2.1)* is built on the `liquid-glass` branch but not released yet.
 
 ## Next up
 
@@ -102,7 +102,7 @@ Can't be done within the rules (say so in the guide): other apps' tray icons and
 - [x] Settings from a plain sentence, with a switch and Undo in the list for the simple ones *(2.1)*
 
 ### Widgets and desktop
-- [x] 13 widgets on one grid (four sizes), glass or bare
+- [x] 18 widgets on one grid (four sizes), glass or bare
 - [x] Seventeen clock styles with a live gallery; Orbit letters
 - [x] Matching pieces (now playing, system, weather, recycle bin, launcher, battery, drive space, quote, music line, words)
 - [x] Desktop sets: five built in, save and share `.winorbitset`
