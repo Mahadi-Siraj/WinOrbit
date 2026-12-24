@@ -582,7 +582,6 @@ public sealed class AppSettings
     public PrivacySettings Privacy { get; set; } = new();
     public AiChatSettings Ai { get; set; } = new();
     public GameBarSettings GameBar { get; set; } = new();
-    public DockSettings Dock { get; set; } = new();
     public MusicModeSettings MusicMode { get; set; } = new();
     public AutomationSettings Automation { get; set; } = new();
     public RainmeterPrefs Rainmeter { get; set; } = new();

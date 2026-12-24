@@ -61,7 +61,7 @@ The 30 questions in topic 2 are a checklist, not questions with one answer. They
 
 | Gap | Who has it | Recommendation |
 |---|---|---|
-| Taskbar replacement (dock) | NotchPixel, Grump Notch | Already the next headline ([FEATURES](../FEATURES.md#-taskbar-free-mode-the-next-headline)) |
+| Taskbar replacement (dock) | NotchPixel, Grump Notch | Dropped 24 Dec 2026 ([DECISIONS](../DECISIONS.md)) |
 | Click-through ("through") mode | Island (exuupery) | Add: the collapsed island lets clicks pass, opens only on hotkey or a deliberate hover |
 | Panel never steals keyboard focus, so a clipboard click pastes at the caret | Island (exuupery) | Verify WinOrbit's behaviour, then fix if needed. This is a quality bar, not a feature |
 | Peripheral battery hub (mouse, keyboard, headset, controller) | Island, NotchX | Add as a Devices view (Bluetooth LE battery is documented; classic Bluetooth is not, see [13 §63](13-modes-ai-devices-edge-cases.md#63-devices)) |

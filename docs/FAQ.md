@@ -46,7 +46,7 @@ Counting frames needs either code running inside the game or admin-level event t
 
 On Windows 11 that's only possible by injecting code into Explorer, which WinOrbit refuses to do. Windows' own transparency effects and taskbar accent colour are on the Tweaks page.
 
-What you can do is get it out of the way: **Tweaks › Automatically hide the taskbar** hides it until the pointer touches the edge, and maximised windows get the space back. A full **Taskbar-free mode**, with WinOrbit's own dock for pinned and running apps, is the next big feature ([feature checklist](FEATURES.md)).
+What you can do is get it out of the way: **Tweaks › Automatically hide the taskbar** hides it until the pointer touches the edge, and maximised windows get the space back.
 
 ## Can it switch Do not disturb, airplane mode or Energy saver?
 

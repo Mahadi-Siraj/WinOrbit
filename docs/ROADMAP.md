@@ -28,7 +28,7 @@ Updated 16 December 2026. This is the owner's call: change it here when it chang
 3. **Trust.** Microsoft Store listing (the owner opens a Partner Center account; test-install the package from #6 first), keep the SignPath application going, make releases tag-only with an approval step, follow up the winget submission.
 4. **Reach.** Test on a laptop, on several monitors with mixed scaling, and in a Windows 10 virtual machine. Recruit beta testers and fix what breaks.
 5. **Foundations.** Performance budgets with a check that catches regressions, an accessibility pass, safe mode after a crash, and logging instead of silent `catch {}` blocks (started 16 Dec 2026: the 10 that could hide a real fault now log, once per run where they repeat; the rest are clean-up or optional extras).
-6. **Next headline: Taskbar-free mode.** One switch that auto-hides Windows' taskbar and turns on WinOrbit's own dock, with the status on the island's glance. The checklist is in [FEATURES.md › Next up](FEATURES.md#next-up).
+6. ~~**Taskbar-free mode.**~~ Dropped 24 Dec 2026, with its dock ([DECISIONS.md](DECISIONS.md)). The next headline is open.
 7. **Music Mode.** Built for 2.1: full screen and window, album-coloured background, edge light, Constellation, Big Word and Lines. Next: prototype Liquid and Orbital lyrics against their conditions ([research 11](research/11-music-mode.md), [14 §69](research/14-feature-decisions-and-inventory.md#69-candidate-signature-features), [§73](research/14-feature-decisions-and-inventory.md#73-the-music-reference-collection)).
 8. **Signature features** marked *Build* in [research 14 §69](research/14-feature-decisions-and-inventory.md#69-candidate-signature-features): an activity queue (one main, two side, "+N"), Adaptive Island as visible rules with undo, one-click desktop transformation, a device hub with honest battery data, Visual Focus mode, universal quick actions.
 9. **Later.** ARM64 build; translations (top 5–10 languages); island follows the pointer between monitors; media extras (playback speed, hide chosen apps, wavy progress bar); microphone mute shortcut; option to stay behind maximised windows. Possibly a Mac/Linux sister app, which would be its own project.
@@ -227,7 +227,7 @@ Not planned:
 * **Song recognition.** There's no free official service.
 * **Discord call controls.** Discord's RPC needs an approved client.
 * **Web drawer.** Needs WebView2, a NuGet package.
-* ~~**Taskbar replacement.**~~ Changed 11 Dec 2026: **Taskbar-free mode** (auto-hide plus WinOrbit's own dock) is now the next headline ([FEATURES.md](FEATURES.md)). Other apps' tray icons still can't be shown: that needs undocumented Explorer internals.
+* **Taskbar replacement.** Planned from 11 to 24 Dec 2026 as Taskbar-free mode with a dock, then dropped: Windows' taskbar can be hidden but not removed ([DECISIONS.md](DECISIONS.md)). Other apps' tray icons still can't be shown: that needs undocumented Explorer internals.
 * **Verification-code buttons.** Notifications arrive since 2.1, but a button that copies a code out of one is not planned yet: it would mean reading message text for numbers, which needs its own privacy review.
 
 Still open:

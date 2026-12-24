@@ -14,22 +14,6 @@ Last updated 24 December 2026. 2.0 is released; everything marked *(2.1)* is bui
 
 ## Next up
 
-### 🧱 Taskbar-free mode (the next headline)
-
-Get rid of Windows' taskbar and its wasted space, and let WinOrbit do its jobs, within the rules: no code injected into Explorer, nothing that breaks if Windows updates. The owner's direction, 11 December 2026.
-
-- [x] Hide Windows' taskbar until the pointer touches the edge (Tweaks › *Automatically hide the taskbar*, Windows' documented AppBar call, undone by **Revert all**)
-- [ ] One switch, **Taskbar-free mode**: auto-hides the taskbar, turns on the dock, and puts it all back when switched off
-- [ ] **Dock**: a glass bar on any screen edge with pinned apps and running apps, a dot under open ones, and the island's look and motion
-- [ ] Click a running app to bring it to the front or minimise it; right-click to close it or open a new window
-- [ ] Window previews on hover (Windows' own live thumbnails, `DwmRegisterThumbnail`)
-- [ ] Start: the launcher (Alt+Space) plus a dock button that opens it
-- [ ] Clock, Wi-Fi, battery and volume on the island's **Status** glance instead of the tray
-- [ ] Works on every monitor, all four edges, every shape and with Reduced Motion
-- [ ] User guide, privacy audit and screenshots updated
-
-Can't be done within the rules (say so in the guide): other apps' tray icons and the progress bars or badges apps put on their taskbar buttons (Windows hands those only to Explorer, with no way for another app to read them), and removing the thin strip auto-hide leaves at the screen edge.
-
 ### Release 2.1
 
 - [ ] `/code-review` in a fresh session
@@ -411,6 +395,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 Reasons in [DECISIONS.md](DECISIONS.md).
 
 - Taskbar styling or transparency through Explorer (needs code injected into Explorer)
+- A dock, or a taskbar-free mode built round one (dropped 24 Dec 2026): Windows' taskbar can be hidden but not removed, so both would want the same edge. Hiding the taskbar stays in Tweaks › *Automatically hide the taskbar*
 - FPS in the game bar (needs code inside the game or admin)
 - Phone ↔ PC transfer by QR code
 - Live radio
