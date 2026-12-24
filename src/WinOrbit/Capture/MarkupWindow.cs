@@ -7,7 +7,9 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using WinOrbit.Core;
 using WinOrbit.Design;
+using WinOrbit.Interop;
 using WinOrbit.Services;
+using WinOrbit.WindowsIntegration;
 
 namespace WinOrbit.Capture;
 
@@ -45,7 +47,8 @@ internal sealed class MarkupWindow : Window
     private Color _colour = Markup.Colours[0].Colour;
     private List<Point>? _drag;
     private TextBox? _box;
-    private bool _finished;
+    private bool _finished, _looking, _tabbed;
+    private Button _done = null!;
 
     /// <summary>Open a picture file, such as a screenshot the island has just shown.</summary>
     internal static async void Open(string path)
@@ -62,7 +65,15 @@ internal sealed class MarkupWindow : Window
         }
     }
 
-    internal static void Open(BitmapSource picture, bool fromFile = false)
+    /// <summary>A cut-out of the frozen screens keeps all of them in memory, with everything on them: this takes its own copy.</summary>
+    internal static void OpenCopy(BitmapSource picture)
+    {
+        var own = new WriteableBitmap(picture);
+        own.Freeze();
+        Open(own);
+    }
+
+    private static void Open(BitmapSource picture, bool fromFile = false)
     {
         var w = new MarkupWindow(picture, fromFile);
         w.Show();
@@ -92,9 +103,10 @@ internal sealed class MarkupWindow : Window
         // The sheet is as large as the picture and drawn smaller, so everything on it is in the picture's own pixels.
         _sheet = new Grid { Width = w, Height = h, ClipToBounds = true, Background = Brushes.Transparent, Cursor = Cursors.Cross, Children = { image, _layer, _typing } };
         AutomationProperties.SetName(_sheet, "The screenshot");
-        var dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
-        var fit = Fit(w, h, SystemParameters.WorkArea.Width - 120, SystemParameters.WorkArea.Height - 250, dpi <= 0 ? 1 : dpi);
-        _sheet.LayoutTransform = new ScaleTransform(fit, fit);
+        // The window opens in the middle of the screen the pointer is on.
+        Native.GetCursorPos(out var at);
+        FitTo(Monitors.FromPoint(at.X, at.Y));
+        DpiChanged += (_, _) => FitTo(Monitors.FromWindow(new System.Windows.Interop.WindowInteropHelper(this).Handle));
         var frame = new Border { Child = _sheet, BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Center };
         frame.SetResourceReference(Border.BorderBrushProperty, "T.Stroke");
 
@@ -126,7 +138,7 @@ internal sealed class MarkupWindow : Window
         _undoButton.Click += (_, _) => Undo();
         var cancel = Plain("Cancel", "Closes without keeping the marks (Esc)");
         cancel.Click += (_, _) => Leave();
-        var done = Plain("Done", "Copies the finished picture (Enter)");
+        var done = _done = Plain("Done", "Copies the finished picture (Enter)");
         done.SetResourceReference(StyleProperty, "Button.Accent");
         done.Click += (_, _) => Finish();
         foreach (var b in new[] { _hideButton, _undoButton, cancel, done }) second.Children.Add(b);
@@ -156,8 +168,15 @@ internal sealed class MarkupWindow : Window
         _sheet.MouseMove += Moved;
         _sheet.MouseLeftButtonUp += Up;
         _sheet.LostMouseCapture += (_, _) => { if (_drag is not null) { _drag = null; _layer.Show(_marks, null); } };
+        PreviewMouseDown += (_, _) => _tabbed = false;
         _tools[0].Button.IsChecked = true;
         _colours[0].Button.IsChecked = true;
+    }
+
+    private void FitTo(MonitorInfo screen)
+    {
+        var fit = Fit(_sheet.Width, _sheet.Height, screen.Work.Width / screen.Scale - 120, screen.Work.Height / screen.Scale - 250, screen.Scale);
+        _sheet.LayoutTransform = new ScaleTransform(fit, fit);
     }
 
     /// <summary>How much smaller (or, for a tiny cut-out, larger) the picture is drawn, in DIPs per pixel.</summary>
@@ -325,11 +344,13 @@ internal sealed class MarkupWindow : Window
     private async Task HidePrivate()
     {
         EndText(true);
-        _hideButton.IsEnabled = false;
+        _looking = true;
+        _hideButton.IsEnabled = _done.IsEnabled = false;   // a picture that is done now would leave with nothing hidden
         Tell("Looking for private details…");
         var (outcome, lines) = await PictureText.ReadLinesAsync(_picture, Int32Rect.Empty, ScreenText.CloseReadScale(_picture.PixelWidth, _picture.PixelHeight, PictureText.MaxSide));
+        _looking = false;
         if (!IsLoaded || _finished) return;
-        _hideButton.IsEnabled = true;
+        _hideButton.IsEnabled = _done.IsEnabled = true;
         if (outcome == PictureText.Outcome.NoLanguage) { Tell("Windows has no text-recognition language. Add one in Settings › Time & language, or drag with Hide."); return; }
         if (outcome == PictureText.Outcome.Failed) { Tell("Couldn’t read the picture. Drag with Hide over what nobody should see."); return; }
         var boxes = PrivateBits.Find(lines, _picture).Where(b => !_marks.Any(m => m.Kind == MarkKind.Hide && m.Area.Contains(b))).ToList();
@@ -360,7 +381,9 @@ internal sealed class MarkupWindow : Window
         switch (e.Key)
         {
             case Key.Escape: Leave(); break;
-            case Key.Enter when Keyboard.FocusedElement is not Button: Finish(); break;
+            case Key.Tab: _tabbed = true; return;
+            // A button that was clicked still has the focus; only one reached with Tab is pressed again.
+            case Key.Enter when !(_tabbed && Keyboard.FocusedElement is Button): if (!e.IsRepeat) Finish(); break;
             case Key.C or Key.S when ctrl: Finish(); break;
             case Key.Z when ctrl && (Keyboard.Modifiers & ModifierKeys.Shift) != 0: Redo(); break;
             case Key.Z when ctrl: Undo(); break;
@@ -373,15 +396,20 @@ internal sealed class MarkupWindow : Window
         e.Handled = true;
     }
 
-    private void Leave()
+    private void Leave() => Close();
+
+    /// <summary>However it is closed, marks aren't thrown away without a question.</summary>
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
-        if (_marks.Count > 0 && !Dialogs.Confirm("Drop the marks?", "The marks on this picture aren’t kept anywhere.", "Drop them", "Go on marking")) return;
-        Close();
+        base.OnClosing(e);
+        if (_finished || _marks.Count == 0 || App.Exiting) return;
+        if (!Dialogs.Confirm("Drop the marks?", "The marks on this picture aren’t kept anywhere.", "Drop them", "Go on marking")) e.Cancel = true;
     }
 
     private void Finish()
     {
         if (_finished) return;
+        if (_looking) { Tell("Still looking for private details…"); return; }
         EndText(true);
         _finished = true;
         var done = _marks.Count == 0 ? _picture : Markup.Render(_picture, _marks);

@@ -144,13 +144,9 @@ public partial class App : Application
         Hub.Monitor = new SystemMonitor(Dispatcher);
         Hub.Media = new MediaService(Dispatcher);
         Hub.Timers = new TimerService(store);
-        if (store.Data.VolumeBeforeSleep is { } loud)
-        {
-            if (Audio.GetVolume() < loud) Audio.SetVolume(loud, quiet: true);
-            store.Data.VolumeBeforeSleep = null;
-            store.SaveData();
-        }
-        Hub.Sleep = new SleepTimer(Hub.Media, Hub.Media.PauseAllAsync, Audio.Output, v => { store.Data.VolumeBeforeSleep = v; store.SaveData(); });
+        Hub.Sleep = new SleepTimer(Hub.Media, Hub.Media.PauseAllAsync, () => Hub.Media.AnyPlaying, Audio.Output,
+            v => { store.Data.VolumeBeforeSleep = v; store.SaveData(); }, store.Data.VolumeBeforeSleep);
+        Hub.Sleep.OutputsChanged();   // the last fade was cut short: the volume from before it
         Hub.Sleep.Fading += () => Hub.Island.Peek(Design.Glyph.Moon, "Good night");
         Hub.Sleep.Slept += quiet => { if (!quiet) Hub.Island.Peek(Design.Glyph.Warning, "Couldn't pause it, so the sound is off"); };
         Hub.Day = new DayBook(store, Hub.Timers);
@@ -160,6 +156,7 @@ public partial class App : Application
         Hub.Weather = new WeatherService(Hub.Net, () => Hub.Settings.Privacy);
         Hub.Rainmeter = new RainmeterService(() => Hub.Settings.Rainmeter);
         Hub.Audio = new AudioWatcher(Dispatcher);
+        Hub.Audio.OutputsChanged += Hub.Sleep.OutputsChanged;
         Hub.Lyrics = new LyricsService(Hub.Net, () => Hub.Settings.Privacy)
         {
             Own = new OwnLyrics(Paths.Lyrics), Settings = () => Hub.Settings.MusicMode, TimingChanged = store.Save,
@@ -487,6 +484,8 @@ public partial class App : Application
     }
 
     private bool _quitting;
+    /// <summary>The app or Windows is on its way out: no window may stop it with a question.</summary>
+    internal static bool Exiting { get; private set; }
 
     public async void Quit()
     {
@@ -507,6 +506,7 @@ public partial class App : Application
         {
             try { stop(); } catch (Exception ex) { Log.Error("Shutdown", ex); }
         }
+        Exiting = true;
         Stop(() => Hub.Day?.Close());
         Stop(() => Hub.Store.Flush());
         Stop(() => Hub.Island?.CloseAll());
@@ -544,6 +544,7 @@ public partial class App : Application
     {
         base.OnSessionEnding(e);
         if (e.Cancel) return;
+        Exiting = true;
         try { if (Capture.ScreenCapture.Recording) WaitOnScreen(Capture.ScreenCapture.FinishAsync(), TimeSpan.FromSeconds(4)); }
         catch (Exception ex) { Log.WarnOnce("Finishing capture at sign-out", ex); }
     }

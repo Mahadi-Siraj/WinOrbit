@@ -88,13 +88,15 @@ public partial class IslandWindow
         return other;
     }
 
-    /// <summary>The microphone was muted or unmuted with the shortcut or the launcher.</summary>
-    internal void MicChanged(bool? muted, bool worked)
+    /// <summary>The microphone was muted or unmuted with the shortcut or the launcher. False when this island can't show it.</summary>
+    internal bool MicChanged(bool? muted, bool worked)
     {
+        if (_expanded || !IsVisible) return false;
         if (muted is not { } off) Peek(Glyph.Warning, "There is no microphone", 2);
         else if (!worked) Peek(Glyph.Warning, "Windows didn't allow that change", 2);
         else if (_callTimer?.IsEnabled == true && !CallDemo) { CheckCallMute(); Pop(CCallGlyph, 0.6); Droplet(0.45); }
         else Peek(off ? GlyphMicOff : GlyphMic, off ? "Microphone muted" : "Microphone on", 1.8);
+        return true;
     }
 
     /// <summary>After a real call, how long it was.</summary>
@@ -137,7 +139,7 @@ public partial class IslandWindow
     {
         var mute = !_callMuted;
         if (CallDemo) _demoMuted = mute;   // the preview never touches the real microphone
-        else if (!Mic.SetMuted(mute)) { Peek(Glyph.Warning, "Windows didn't allow that change", 1.6); return; }
+        else if (!Audio.SetMicMute(mute)) { Peek(Glyph.Warning, "Windows didn't allow that change", 1.6); return; }
         _callMuted = mute;
         PaintCall();
         UpdateCallDrive();

@@ -443,19 +443,30 @@ public sealed class MediaService : IPlayer
         catch { Key(Native.VK_MEDIA_PLAY_PAUSE); }
     }
 
+    /// <summary>Any app plays, shown or not.</summary>
+    internal bool AnyPlaying => IsPlaying || _players?.Current?.Playing == true || _all.ToList().Any(SessionPlaying);
+
     /// <summary>Pauses every app that plays, not only the one shown. False when something plays on.</summary>
     internal async Task<bool> PauseAllAsync()
     {
         var paused = new HashSet<string>();
-        foreach (var s in _all.ToList())
+        // Players answer first and fall silent later (one that is judged by its sound takes three seconds), and behind
+        // the one that stops another may turn up. So: until it has been quiet for a second, at most six.
+        for (int round = 0, quiet = 0; round < 15; round++)
         {
-            if (!SessionPlaying(s)) continue;
-            try { if (await s.TryPauseAsync()) paused.Add(FriendlySource(s.SourceAppUserModelId)); }
-            catch (Exception ex) { Log.Warn("Pausing a player: " + ex.Message); }
+            foreach (var s in _all.ToList())
+            {
+                if (round % 5 != 0 || !SessionPlaying(s)) continue;
+                try { if (await s.TryPauseAsync()) paused.Add(FriendlySource(s.SourceAppUserModelId)); }
+                catch (Exception ex) { Log.Warn("Pausing a player: " + ex.Message); }
+            }
+            // Its button is a toggle: pressed once, never twice.
+            if (_players?.Current is { Playing: true } window && paused.Add(window.App)) _players.Control(Native.VK_MEDIA_PLAY_PAUSE, _session is not null);
+            await Task.Delay(400);
+            quiet = AnyPlaying ? 0 : quiet + 1;
+            if (quiet == 3) return true;
         }
-        if (_usingWindow && IsPlaying && !paused.Contains(Source)) WindowControl(Native.VK_MEDIA_PLAY_PAUSE);
-        await Task.Delay(1200);   // players answer first and fall silent a little later
-        return !_all.ToList().Any(SessionPlaying) && !(_usingWindow && IsPlaying);
+        return false;
     }
 
     public async void Next()

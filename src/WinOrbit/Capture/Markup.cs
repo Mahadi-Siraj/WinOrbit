@@ -164,8 +164,9 @@ internal static class Markup
     }
 
     /// <summary>
-    /// Frosted glass that replaces an area. A plain blur can be undone when the letters are known, so this keeps only a
-    /// few averaged colours, pulls them towards each other and shakes them a little: the words are not in it any more.
+    /// Frosted glass that replaces an area. A blur, or a few averaged colours, can be worked out again when the letters
+    /// are large and the font is known. So the glass takes one thing from the picture, the colour of the paper, roughly;
+    /// its clouds are drawn by chance.
     /// </summary>
     internal static BitmapSource Frost(BitmapSource picture, Int32Rect area, Random? random = null)
     {
@@ -176,42 +177,39 @@ internal static class Markup
         var px = new byte[w * h * 4];
         part.CopyPixels(px, w * 4, 0);
 
-        var cell = Math.Clamp(Math.Min(w, h) * 0.7, 14, 44);
-        int cols = Math.Max(1, (int)Math.Round(w / cell)), rows = Math.Max(1, (int)Math.Round(h / cell));
-        var sums = new double[cols * rows * 4];
-        Span<double> all = stackalloc double[3];
-        for (var y = 0; y < h; y++)
-            for (var x = 0; x < w; x++)
-            {
-                int c = (y * rows / h * cols + x * cols / w) * 4, p = (y * w + x) * 4;
-                for (var k = 0; k < 3; k++) { sums[c + k] += px[p + k]; all[k] += px[p + k]; }
-                sums[c + 3]++;
-            }
-        for (var c = 0; c < sums.Length; c += 4)
-        {
-            var shake = (random.NextDouble() - 0.5) * 22;
-            for (var k = 0; k < 3; k++) sums[c + k] = sums[c + k] / Math.Max(1, sums[c + 3]) * 0.6 + all[k] / (w * h) * 0.4 + shake;
-        }
+        // The most common of 512 rough colours, moved towards grey so that it looks covered and not empty.
+        var seen = new int[512];
+        for (var p = 0; p < px.Length; p += 4) seen[px[p] >> 5 | px[p + 1] >> 5 << 3 | px[p + 2] >> 5 << 6]++;
+        var most = Array.IndexOf(seen, seen.Max());
+        Span<double> paper = stackalloc double[3];
+        for (var k = 0; k < 3; k++) paper[k] = ((most >> 3 * k & 7) * 32 + 16) * 0.74 + 128 * 0.26;
+
+        var cell = Math.Clamp(Math.Min(w, h) * 0.8, 16, 90);
+        int cols = (int)Math.Clamp(w / cell, 2, 64), rows = (int)Math.Clamp(h / cell, 2, 64);
+        var clouds = new double[cols * rows];
+        for (var c = 0; c < clouds.Length; c++) clouds[c] = (random.NextDouble() - 0.5) * 34;
 
         // Every pixel is written here, opaque, so nothing of the picture can shine through at the edges.
         for (var y = 0; y < h; y++)
         {
             double fy = Math.Clamp((y + 0.5) * rows / h - 0.5, 0, rows - 1);
             int y0 = (int)fy, y1 = Math.Min(rows - 1, y0 + 1);
-            fy -= y0;
+            fy = Soft(fy - y0);
             for (var x = 0; x < w; x++)
             {
                 double fx = Math.Clamp((x + 0.5) * cols / w - 0.5, 0, cols - 1);
                 int x0 = (int)fx, x1 = Math.Min(cols - 1, x0 + 1);
-                fx -= x0;
-                int p = (y * w + x) * 4, a = (y0 * cols + x0) * 4, b = (y0 * cols + x1) * 4, c = (y1 * cols + x0) * 4, d = (y1 * cols + x1) * 4;
-                for (var k = 0; k < 3; k++)
-                    px[p + k] = (byte)Math.Clamp((sums[a + k] * (1 - fx) + sums[b + k] * fx) * (1 - fy) + (sums[c + k] * (1 - fx) + sums[d + k] * fx) * fy, 0, 255);
+                fx = Soft(fx - x0);
+                var cloud = (clouds[y0 * cols + x0] * (1 - fx) + clouds[y0 * cols + x1] * fx) * (1 - fy) + (clouds[y1 * cols + x0] * (1 - fx) + clouds[y1 * cols + x1] * fx) * fy;
+                var p = (y * w + x) * 4;
+                for (var k = 0; k < 3; k++) px[p + k] = (byte)Math.Clamp(paper[k] + cloud, 0, 255);
                 px[p + 3] = 255;
             }
         }
         var frost = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr32, null, px, w * 4);
         frost.Freeze();
         return frost;
+
+        static double Soft(double t) => t * t * (3 - 2 * t);
     }
 }

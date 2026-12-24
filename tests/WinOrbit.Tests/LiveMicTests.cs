@@ -14,9 +14,8 @@ public class LiveMicTests
     {
         var meter = new MicMeter();
         meter.Attach();
-        if (!meter.Available) return;   // no microphone on this PC
-        var muted = meter.Muted;
-        Assert.NotNull(muted);
+        if (meter.Muted is not { } muted) return;   // no microphone on this PC
+        Assert.Equal(Audio.GetMicMute(), muted);
         for (var i = 0; i < 20; i++) { Assert.InRange(meter.Peak(), 0, 1); Thread.Sleep(10); }
 
         // Windows records every program that opens the microphone here; reading the meter must not add this one.

@@ -23,18 +23,26 @@ internal static partial class PrivateBits
     private static partial Regex Address();
     [GeneratedRegex(@"[A-Za-z0-9_\-+/=]{20,}", RegexOptions.None, 200)]
     private static partial Regex Key();
-    [GeneratedRegex(@"\b(pass(word|code|phrase)?|pwd|pin|api[ _-]?key|secret|token|(security |verification |login )?code|cvv|cvc)\s?[:=]\s?(?<it>\S.*)", RegexOptions.IgnoreCase, 200)]
+    private const string Names = @"pass(word|code|phrase)|pwd|pin( code)?|otp|api[ _-]?key|secret( key)?|token|(security|verification|login|access|sms|one[- ]time) code|cvv|cvc";
+    [GeneratedRegex(@"\b(" + Names + @"|code|pass)\s?[:=]\s?(?<it>\S.*)", RegexOptions.IgnoreCase, 200)]
     private static partial Regex Named();
-    [GeneratedRegex(@"\b(pass(word|code|phrase)|pwd|pin|api[ _-]?key|secret( key)?|token|(security|verification|login) code|cvv|cvc)\s?[:=]?$", RegexOptions.IgnoreCase, 200)]
+    // Without a colon only something with a digit in it counts, or "a password you remember" would go too.
+    [GeneratedRegex(@"\b(" + Names + @")( is)?\s+(?<it>(?=\S*\d)\S{3,}(\s\d{2,4}\b)?)|\bcode( is)?\s+(?<it>([A-Z]-)?\d{3,4}[ -]?\d{1,4}\b)|(?<![\w-])(?<it>([A-Z]-)?\d{3,4}[ -]?\d{1,4}) is (your|the)\b", RegexOptions.IgnoreCase, 200)]
+    private static partial Regex Told();
+    [GeneratedRegex(@"\b(" + Names + @")\s?[:=]?$", RegexOptions.IgnoreCase, 200)]
     private static partial Regex Label();
-    [GeneratedRegex(@"^\d{4}[-./ ]\d{1,2}[-./ ]\d{1,2}(\s|$)|^\d{1,2}[-./]\d{1,2}[-./]\d{2,4}(\s|$)", RegexOptions.None, 200)]
+    [GeneratedRegex(@"^((19|20)\d\d[-./](0?[1-9]|1[0-2])[-./](0?[1-9]|[12]\d|3[01])|(0?[1-9]|[12]\d|3[01])[-./](0?[1-9]|[12]\d|3[01])[-./]((19|20)\d\d|\d\d))(?=\s|$)[\s\-/]*", RegexOptions.None, 200)]
     private static partial Regex Date();
+    [GeneratedRegex(@"^\(?\d{3,4}\)?[ \-]\d{4}$", RegexOptions.None, 200)]
+    private static partial Regex Local();
+    [GeneratedRegex(@"^(19|20)\d\d[ \-](19|20)\d\d$", RegexOptions.None, 200)]
+    private static partial Regex Years();
 
     /// <summary>
     /// The boxes to hide, in the picture's pixels, one for each thing found. Windows leaves long keys out of what it
     /// reads, so after a label like "API key" with nothing behind it, the picture itself is asked what stands there.
     /// </summary>
-    internal static List<Rect> Find(IEnumerable<ReadLine> lines, BitmapSource? picture = null)
+    internal static List<Rect> Find(IReadOnlyList<ReadLine> lines, BitmapSource? picture = null)
     {
         var found = new List<Rect>();
         foreach (var line in lines)
@@ -53,7 +61,7 @@ internal static partial class PrivateBits
                 box.Inflate(Math.Max(3, box.Height * 0.2), Math.Max(3, box.Height * 0.25));
                 found.Add(box);
             }
-            if (picture is not null && line.Words.Count > 0 && EndsWithLabel(line.Text) && Beside(picture, line.Words[^1].Box) is { } unread) found.Add(unread);
+            if (line.Words.Count > 0 && EndsWithLabel(line.Text) && Answer(lines, line, picture) is { } answer) found.Add(answer);
         }
         return found;
     }
@@ -67,7 +75,8 @@ internal static partial class PrivateBits
             foreach (var regex in new[] { Email(), Account(), Address() })
                 all.AddRange(regex.Matches(text).Select(m => (m.Index, m.Index + m.Length)));
             all.AddRange(Named().Matches(text).Select(m => m.Groups["it"]).Select(g => (g.Index, g.Index + g.Length)));
-            all.AddRange(Digits().Matches(text).Where(m => IsNumber(m.Value)).Select(m => (m.Index, m.Index + m.Length)));
+            all.AddRange(Told().Matches(text).Select(m => m.Groups["it"]).Select(g => (g.Index, g.Index + g.Length)));
+            all.AddRange(Numbers(text));
             all.AddRange(Key().Matches(text).Where(m => m.Value.Count(char.IsDigit) >= 3 && m.Value.Any(char.IsLetter)).Select(m => (m.Index, m.Index + m.Length)));
         }
         catch (RegexMatchTimeoutException) { return [(0, text.Length)]; }   // a line that odd is hidden whole
@@ -79,6 +88,26 @@ internal static partial class PrivateBits
         }
         return spans;
     }
+
+    /// <summary>What a label with nothing behind it belongs to: beside it, or under it as on most forms.</summary>
+    private static Rect? Answer(IReadOnlyList<ReadLine> lines, ReadLine label, BitmapSource? picture)
+    {
+        var box = label.Box;
+        var tall = Math.Max(8, box.Height);
+        // Read as a line of its own when the space between them is wide.
+        var beside = lines.Where(l => l != label && l.Box.Left > box.Right && l.Box.Left - box.Right < tall * 10 && Math.Abs(Middle(l.Box) - Middle(box)) < tall * 0.6).OrderBy(l => l.Box.Left).FirstOrDefault();
+        if (beside is not null) return IsAnswer(beside.Text) ? Wide(beside.Box) : null;
+        if (picture is not null && Beside(picture, box) is { } unread) return unread;
+        var under = lines.Where(l => l != label && l.Box.Top > Middle(box) && l.Box.Top - box.Bottom < tall * 2.2 && l.Box.Left < box.Right && l.Box.Right > box.Left).OrderBy(l => l.Box.Top).FirstOrDefault();
+        if (under is not null) return IsAnswer(under.Text) ? Wide(under.Box) : null;
+        return picture is null ? null : Beside(picture, new Rect(Math.Max(0, box.Left - 6), box.Bottom + tall * 0.9, 1, tall));
+
+        static double Middle(Rect r) => r.Y + r.Height / 2;
+        static Rect Wide(Rect r) { r.Inflate(Math.Max(3, r.Height * 0.2), Math.Max(3, r.Height * 0.25)); return r; }
+    }
+
+    /// <summary>One word, or something with a digit in it: a password looks like that, a sentence mostly doesn't.</summary>
+    private static bool IsAnswer(string text) => !text.Contains(' ') || text.Any(char.IsDigit);
 
     internal static bool EndsWithLabel(string text)
     {
@@ -121,6 +150,25 @@ internal static partial class PrivateBits
         }
     }
 
-    /// <summary>A phone or card number, and not a date or a time.</summary>
-    private static bool IsNumber(string text) => text.Count(char.IsDigit) is >= 9 and <= 24 && !Date().IsMatch(text);
+    private static IEnumerable<(int, int)> Numbers(string text)
+    {
+        for (var m = Digits().Match(text); m.Success;)
+        {
+            // Look again behind a date, so that it doesn't count towards the longest number.
+            if (DatesBefore(m.Value) is > 0 and var skip) { m = Digits().Match(text, m.Index + skip); continue; }
+            if (IsNumber(m.Value)) yield return (m.Index, m.Index + m.Length);
+            m = m.NextMatch();
+        }
+    }
+
+    /// <summary>How much of a run of digits is only dates: call logs and bank statements put one in front of the number.</summary>
+    private static int DatesBefore(string text)
+    {
+        var at = 0;
+        while (Date().Match(text[at..]) is { Success: true } date) at += date.Length;
+        return at;
+    }
+
+    /// <summary>A phone, card or account number.</summary>
+    private static bool IsNumber(string text) => text.Count(char.IsDigit) is >= 9 and <= 24 || Local().IsMatch(text) && !Years().IsMatch(text);
 }

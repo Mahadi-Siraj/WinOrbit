@@ -61,7 +61,7 @@ Press **Ctrl+Alt+S**. The screens freeze, dim, and a glass bar appears with **Te
 
 * Press **Mark up** on the bar (or **M**) and every screenshot opens for marking up before it's copied. The choice is remembered. To mark up a screenshot you already took, press the pencil on its island card.
 * **Hide** (H) puts frosted glass over what others shouldn't see. The glass replaces that part of the picture, so nobody can bring it back from the copy you share.
-* **Hide private details** looks for email addresses, phone, card and account numbers, network addresses, passwords and long keys, and puts glass over each. It works on this PC with Windows' own text recognition and can miss some, so look the picture over before you share it. It doesn't look for names or faces.
+* **Hide private details** looks for email addresses, phone, card and account numbers, network addresses, passwords, one-time codes and long keys, and puts glass over each. The glass is drawn by chance and holds nothing of the text. It works on this PC with Windows' own text recognition and can miss some, so look the picture over before you share it. It doesn't look for names or faces.
 * **Arrow** (A), **Box** (B), **Pen** (P), **Marker** (M), **Number** (N, counts 1, 2, 3 as you click) and **Text** (T) come in seven colours. Hold **Shift** for a straight line.
 * **Ctrl+Z** takes a mark back and **Ctrl+Y** returns it. **Done** or **Enter** copies and saves the finished picture as a new screenshot. A screenshot opened from its card also stays as it was, without the glass, in Pictures › Screenshots. **Esc** closes without keeping the marks.
 
@@ -226,7 +226,7 @@ In **Dynamic Island → Island greetings**, one switch turns both greetings on o
   | Keep awake | Stops sleep and screen-off until switched off or WinOrbit quits. A rejected request leaves the previous state in place. | Documented power request |
   | Focus | Starts/stops a focus block (WinOrbit's timer, not Windows "Do not disturb", which has no public API) | |
   | Widgets | Shows/hides all WinOrbit widgets | |
-  | Microphone | Mutes/unmutes your default microphone | Windows audio API (supported) |
+  | Microphone | Mutes/unmutes your default microphones: the one for calls and the one for everything else, if Windows has two. One you had muted yourself stays muted. When the shortcut is used while no island can show it (a full-screen game, say), two soft notes tell you: going down is muted, going up is on | Windows audio API (supported) |
   | Energy saver | Shows whether it's on; opens Settings to change it | Windows reports the state; it offers apps no switch |
   | Airplane mode, Do not disturb | Open the right Windows panel (DND: the notification centre, where the bell is one click) | Windows offers apps no way to switch these |
 

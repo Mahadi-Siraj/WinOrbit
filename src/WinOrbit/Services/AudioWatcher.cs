@@ -15,6 +15,9 @@ public sealed class AudioWatcher : IDisposable
     /// <summary>Volume 0..1 and mute, raised on the UI thread.</summary>
     public event Action<double, bool>? VolumeChanged;
 
+    /// <summary>An output came or went, or another one is the default now. On the UI thread.</summary>
+    internal event Action? OutputsChanged;
+
     private readonly Dispatcher _ui;
     private IMMDeviceEnumerator? _enumerator;
     private IAudioEndpointVolume? _volume;
@@ -132,12 +135,18 @@ public sealed class AudioWatcher : IDisposable
     {
         private readonly AudioWatcher _owner;
         public DeviceClient(AudioWatcher owner) => _owner = owner;
-        public int OnDeviceStateChanged(string id, int state) => 0;
+        public int OnDeviceStateChanged(string id, int state)
+        {
+            MicMeter.Stale();
+            _owner._ui.BeginInvoke(() => _owner.OutputsChanged?.Invoke());
+            return 0;
+        }
         public int OnDeviceAdded(string id) => 0;
         public int OnDeviceRemoved(string id) => 0;
         public int OnDefaultDeviceChanged(int flow, int role, string? id)
         {
-            if (flow == 0 && role == 1) _owner._ui.BeginInvoke(_owner.Attach);   // eRender, eMultimedia
+            if (flow == 1) MicMeter.Stale();   // eCapture
+            if (flow == 0 && role == 1) _owner._ui.BeginInvoke(() => { _owner.Attach(); _owner.OutputsChanged?.Invoke(); });   // eRender, eMultimedia
             return 0;
         }
         public int OnPropertyValueChanged(string id, PropertyKey key) => 0;

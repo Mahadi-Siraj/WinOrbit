@@ -439,7 +439,7 @@ internal sealed class CaptureOverlay : Window
         if (ScreenCapture.Options.MarkUp)
         {
             ScreenCapture.CloseAll();
-            MarkupWindow.Open(picture);
+            MarkupWindow.OpenCopy(picture);
             return;
         }
         await FlyAway(picture, dip);

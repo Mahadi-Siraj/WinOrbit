@@ -212,13 +212,16 @@ public sealed class IslandController
 
     public void Expand() { if (_windows.Count > 0) _windows[0].Expand(false); }
     public void Peek(string glyph, string text) { foreach (var w in _windows) w.Peek(glyph, text); }
-    /// <summary>Windows' microphone mute on or off, and every island says so.</summary>
-    public void ToggleMic()
+    /// <summary>Windows' microphone mute on or off, and every island says so. When none can, two notes do.</summary>
+    /// <param name="shown">Whoever asks shows the answer itself.</param>
+    public void ToggleMic(bool shown = false)
     {
         var muted = Audio.GetMicMute();
         if (muted is { } was) Audio.SetMicMute(!was);
         var now = Audio.GetMicMute();
-        foreach (var w in _windows) w.MicChanged(now, now != muted);
+        var worked = now != muted;
+        foreach (var w in _windows) shown |= w.MicChanged(now, worked);
+        if (!shown) MicTone.Play(worked ? now : null);
     }
     /// <summary>One of WinOrbit's own cards (an update is out, say); clicking it runs <paramref name="onClick"/>.</summary>
     public void Card(string glyph, string title, string subtitle, Color color, double seconds, Action onClick) { foreach (var w in _windows) w.ShowCard(glyph, title, subtitle, color, seconds, onClick: onClick); }

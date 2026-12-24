@@ -12,7 +12,7 @@ public class SleepTimerTests
     {
         public bool HasTrack => true;
         public string Title { get; set; } = "First";
-        public string Artist => ""; public string Album => ""; public string Source => ""; public string DisplayTitle => Title;
+        public string Artist => ""; public string Album => ""; public string Source { get; set; } = "Player"; public string DisplayTitle => Title;
         public bool IsPlaying { get; set; } = true;
         public ImageSource? Art => null;
         public TimeSpan Duration { get; set; } = TimeSpan.FromMinutes(3);
@@ -25,24 +25,37 @@ public class SleepTimerTests
         public Task<bool> CycleRepeatAsync() => Task.FromResult(true);
     }
 
-    private sealed class Sound : ISoundLevel { public double? Level { get; set; } = 0.5; }
+    private sealed class Sound(string id) : ISoundLevel
+    {
+        public string? Id => id;
+        public bool Gone;
+        private double _level = 0.5;
+        public double? Level { get => Gone ? null : _level; set => _level = value!.Value; }
+        public bool Set(double level) { if (!Gone) _level = level; return !Gone; }
+    }
 
     private sealed class Room
     {
         public readonly Player Player = new();
-        public readonly Sound Sound = new();
+        public readonly Sound Sound = new("headphones"), Speakers = new("speakers");
+        public Sound Default;
+        public bool OtherPlays;
         public DateTime Now = new(2026, 12, 25, 22, 0, 0, DateTimeKind.Utc);
-        public double? Kept;
+        public SoundBefore? Before;
+        public double? Kept => Before?.Level;
         public int Pauses, Fades;
         public bool? Slept;
         public bool Obeys = true;
         public readonly SleepTimer Timer;
         public Room()
         {
-            Timer = new SleepTimer(Player, () => { Pauses++; if (Obeys) Player.IsPlaying = false; return Task.FromResult(Obeys); }, () => Sound, v => Kept = v, () => Now);
+            Default = Sound;
+            Timer = Make(null);
             Timer.Fading += () => Fades++;
             Timer.Slept += q => Slept = q;
         }
+        public SleepTimer Make(SoundBefore? owed) => new(Player, () => { Pauses++; if (Obeys) Player.IsPlaying = OtherPlays = false; return Task.FromResult(Obeys); }, () => Player.IsPlaying || OtherPlays,
+            id => id is null ? Default : new[] { Sound, Speakers }.FirstOrDefault(s => s.Id == id && !s.Gone), v => Before = v, owed, () => Now);
         public void After(double seconds) { Now = Now.AddSeconds(seconds); Timer.Look(); }
     }
 
@@ -112,6 +125,12 @@ public class SleepTimerTests
         r.After(1);
         Assert.False(r.Slept);
         Assert.True(r.Sound.Level < 0.01);
+        Assert.Equal(0.5, r.Kept);         // should the PC go off now, it is loud again tomorrow
+        r.After(60);
+        Assert.True(r.Sound.Level < 0.01);
+        r.Player.IsPlaying = false;        // it stopped by itself later
+        r.After(10);
+        Assert.Equal(0.5, r.Sound.Level);
         Assert.Null(r.Kept);
     });
 
@@ -162,10 +181,123 @@ public class SleepTimerTests
         r.After(0);
         r.Player.IsPlaying = false;
         r.After(0);
+        Assert.True(r.Sound.Level < 0.5);   // may be the moment between two songs
+        r.After(6);
         Assert.Equal((0.5, 0, true), (r.Sound.Level!.Value, r.Pauses, r.Timer.Active));
         r.Timer.Cancel();
         Assert.False(r.Timer.StartAfterSong());
     });
+
+    [Fact]
+    public void The_next_song_does_not_come_in_loud() => In(r =>
+    {
+        r.Timer.Start(TimeSpan.FromMinutes(10));
+        r.After(9 * 60 + 30);
+        r.Player.IsPlaying = false;
+        r.After(2);
+        Assert.InRange(r.Sound.Level!.Value, 0.2, 0.24);
+        r.Player.IsPlaying = true;
+        r.After(2);
+        Assert.InRange(r.Sound.Level!.Value, 0.19, 0.22);
+        Assert.Equal(1, r.Fades);
+        r.Player.IsPlaying = false;         // and when the end falls into the gap, everything is paused all the same
+        r.After(26);
+        Assert.Equal((1, 0.5), (r.Pauses, r.Sound.Level!.Value));
+    });
+
+    [Fact]
+    public void Another_app_that_plays_behind_a_paused_one_goes_to_sleep_too() => In(r =>
+    {
+        (r.Player.IsPlaying, r.OtherPlays) = (false, true);
+        r.Timer.Start(TimeSpan.FromMinutes(10));
+        r.After(9 * 60 + 30);
+        Assert.Equal(0.25, r.Sound.Level!.Value, 3);
+        r.After(30);
+        Assert.Equal((1, false), (r.Pauses, r.OtherPlays));
+    });
+
+    [Fact]
+    public void Headphones_that_go_out_during_the_fade_get_their_volume_back_later() => In(r =>
+    {
+        r.Timer.Start(TimeSpan.FromMinutes(10));
+        r.After(9 * 60 + 30);
+        (r.Sound.Gone, r.Default) = (true, r.Speakers);
+        r.Timer.OutputsChanged();
+        Assert.Equal(0.25, r.Speakers.Level!.Value, 3);   // the fade goes on where the sound is now
+        Assert.Equal((1, "speakers"), (r.Fades, r.Before!.Output));
+        r.After(30);
+        Assert.Equal(0.5, r.Speakers.Level);
+        Assert.Equal(new SoundBefore("headphones", 0.5), r.Before);
+        r.Sound.Gone = false;
+        r.Timer.OutputsChanged();
+        Assert.Equal(0.5, r.Sound.Level);
+        Assert.Null(r.Before);
+    });
+
+    [Fact]
+    public void After_a_power_cut_the_right_output_gets_its_volume_back() => In(r =>
+    {
+        (r.Sound.Level, r.Sound.Gone, r.Speakers.Level, r.Default) = (0.02, true, 0.3, r.Speakers);
+        r.Before = new("headphones", 0.8);
+        var next = r.Make(r.Before);
+        next.OutputsChanged();
+        Assert.Equal(0.3, r.Speakers.Level);
+        Assert.NotNull(r.Before);
+        r.Sound.Gone = false;
+        next.OutputsChanged();
+        Assert.Equal(0.8, r.Sound.Level);
+        Assert.Null(r.Before);
+    });
+
+    [Fact]
+    public void Another_app_on_show_does_not_end_the_song() => In(r =>
+    {
+        r.Timer.StartAfterSong();
+        r.Player.Position = TimeSpan.FromSeconds(100);
+        r.After(0);
+        (r.Player.Title, r.Player.Source) = ("A clip", "Browser");
+        r.After(1);
+        Assert.Equal((0, true), (r.Pauses, r.Timer.Active));
+        Assert.InRange(r.Timer.Left!.Value.TotalSeconds, 78, 79);
+        r.After(80);
+        Assert.Equal(1, r.Pauses);
+    });
+
+    [Fact]
+    public void A_player_that_shows_nothing_for_a_moment_has_not_finished() => In(r =>
+    {
+        r.Player.Duration = TimeSpan.Zero;
+        r.Timer.StartAfterSong();
+        r.Player.Title = "";
+        r.After(1);
+        r.After(2);
+        Assert.Equal(0, r.Pauses);
+        r.After(4);
+        Assert.Equal(1, r.Pauses);
+    });
+
+    [Fact]
+    public void One_live_microphone_means_not_muted()
+    {
+        Assert.Null(Audio.AllMuted([null]));
+        Assert.False(Audio.AllMuted([true, false]));
+        Assert.True(Audio.AllMuted([true, null]));
+        // The webcam's own microphone was muted before: only the headset is switched, both ways.
+        Assert.Equal(["headset"], Audio.ToSwitch([("webcam", true), ("headset", false)], new HashSet<string>(), true));
+        Assert.Equal(["headset"], Audio.ToSwitch([("webcam", true), ("headset", true)], new HashSet<string> { "headset" }, false));
+        Assert.Equal(["webcam", "headset"], Audio.ToSwitch([("webcam", true), ("headset", true)], new HashSet<string>(), false));
+    }
+
+    [Fact]
+    public void The_microphone_notes_are_a_short_quiet_sound()
+    {
+        var wave = MicTone.Wave(true);
+        Assert.Equal(wave.Length - 8, BitConverter.ToInt32(wave, 4));
+        var samples = Enumerable.Range(0, (wave.Length - 44) / 2).Select(i => Math.Abs((int)BitConverter.ToInt16(wave, 44 + i * 2))).ToList();
+        Assert.InRange(samples.Max(), 2000, 8000);
+        Assert.True(samples[0] < 200 && samples[^1] < 200);
+        Assert.NotEqual(wave, MicTone.Wave(false));
+    }
 
     [Theory]
     [InlineData("sleep timer", 30)]

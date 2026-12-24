@@ -21,6 +21,16 @@ public class MarkupTests
     [InlineData("key sk_test_9f8e7d6c5b4a39281706", "sk_test_9f8e7d6c5b4a39281706")]
     [InlineData("Password: two words", "two words")]
     [InlineData("Your code: 481 516", "481 516")]
+    [InlineData("Your verification code is 481516", "481516")]
+    [InlineData("481516 is your code", "481516")]
+    [InlineData("Password hunter2", "hunter2")]
+    [InlineData("PIN 4821", "4821")]
+    [InlineData("12/25/2026 555-010-4477", "555-010-4477")]
+    [InlineData("25.12.2026 07911 123456", "07911 123456")]
+    [InlineData("2026-12-25 4242 4242 4242 4242", "4242 4242 4242 4242")]
+    [InlineData("0475 12 34 56", "0475 12 34 56")]
+    [InlineData("01.23.45.67.89", "01.23.45.67.89")]
+    [InlineData("Mobile: 5512 3456", "5512 3456")]
     public void Private_details_are_found(string text, string hidden) => Assert.Equal(hidden, Hidden(text));
 
     [Theory]
@@ -28,6 +38,10 @@ public class MarkupTests
     [InlineData("2026-12-25 09:41:07")]
     [InlineData("Total this year: 1,284.50")]
     [InlineData("Version 10.0.26300")]
+    [InlineData("Error code 404")]
+    [InlineData("2024-2025 season")]
+    [InlineData("2026-12-25 2026-12-31")]
+    [InlineData("25/12/2026 to 31/12/2026")]
     [InlineData("Next delivery on Friday")]
     [InlineData("Choose a password you remember")]
     [InlineData("internationalisationofeverything")]
@@ -80,6 +94,13 @@ public class MarkupTests
         var box = Assert.Single(PrivateBits.Find([line], pic));
         Assert.True(box.Contains(new Rect(90, 20, 190, 16)));
         Assert.True(box.Left > 70 && box.Right < 600);
+        // On a form the answer is often under its label.
+        var under = new ReadLine([new ReadWord("hunter-two", new Rect(12, 50, 90, 16))]);
+        Assert.True(Assert.Single(PrivateBits.Find([new ReadLine([new ReadWord("Password", new Rect(10, 20, 60, 16))]), under])).Contains(under.Box));
+        var help = new ReadLine([new ReadWord("Use", new Rect(12, 50, 30, 16)), new ReadWord("a", new Rect(46, 50, 8, 16)), new ReadWord("long", new Rect(58, 50, 30, 16)), new ReadWord("one", new Rect(92, 50, 30, 16))]);
+        Assert.Empty(PrivateBits.Find([new ReadLine([new ReadWord("Password", new Rect(10, 20, 60, 16))]), help]));
+        var below = Paper(300, 90, paper, ink, new Int32Rect(10, 10, 60, 16), new Int32Rect(12, 44, 120, 16));
+        Assert.True(Assert.Single(PrivateBits.Find([new ReadLine([new ReadWord("Token", new Rect(10, 10, 60, 16))])], below)).Contains(new Rect(12, 44, 120, 16)));
         Assert.Null(PrivateBits.Beside(Paper(200, 60, paper, ink), new Rect(10, 20, 60, 16)));
         Assert.Null(PrivateBits.Beside(pic, new Rect(700, 20, 100, 16)));   // the label ends at the picture's edge
     }
@@ -97,7 +118,19 @@ public class MarkupTests
         for (var y = 0; y < 40; y++)
             for (var x = 1; x < 200; x++)
                 Assert.InRange(Math.Abs(px[(y * 200 + x) * 4] - px[(y * 200 + x - 1) * 4]), 0, 6);
-        Assert.InRange(px[(20 * 200 + 100) * 4], 90, 165);
+    }
+
+    [Fact]
+    public void Glass_over_large_digits_is_the_same_whatever_they_were()
+    {
+        // Two different large "digits": with the same chance, exactly the same glass.
+        static byte[] Glass(params Int32Rect[] ink)
+        {
+            var px = new byte[400 * 160 * 4];
+            Markup.Frost(Paper(400, 160, 250, 10, ink), new Int32Rect(0, 0, 400, 160), new Random(7)).CopyPixels(px, 1600, 0);
+            return px;
+        }
+        Assert.Equal(Glass(new Int32Rect(40, 20, 30, 120)), Glass(new Int32Rect(200, 20, 90, 30), new Int32Rect(260, 50, 30, 90)));
     }
 
     [Fact]

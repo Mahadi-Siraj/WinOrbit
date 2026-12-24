@@ -10,32 +10,41 @@ namespace WinOrbit.Services;
 /// </summary>
 public sealed class MicMeter
 {
-    private IAudioEndpointVolume? _volume;
-    private IAudioMeterInformation? _meter;
+    private List<IAudioEndpointVolume> _volumes = [];
+    private List<IAudioMeterInformation> _meters = [];
+    private static int _changes;
+    private int _seen;
 
-    /// <summary>Look up the current default microphone again (call when the pill appears).</summary>
+    /// <summary>A microphone came or went, or another one is the default: look them up again before the next answer.</summary>
+    internal static void Stale() => Interlocked.Increment(ref _changes);
+
+    /// <summary>Look up the current default microphones again (call when the pill appears).</summary>
     public void Attach()
     {
-        _volume = null; _meter = null;
+        _seen = Volatile.Read(ref _changes);
+        (_volumes, _meters) = ([], []);
         try
         {
-            var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
-            if (enumerator.GetDefaultAudioEndpoint(1, 0, out var device) != 0) return;   // eCapture, eConsole
-            var vid = typeof(IAudioEndpointVolume).GUID;
-            if (device.Activate(ref vid, 23, IntPtr.Zero, out var vol) == 0) _volume = (IAudioEndpointVolume)vol;
-            var mid = typeof(IAudioMeterInformation).GUID;
-            if (device.Activate(ref mid, 23, IntPtr.Zero, out var meter) == 0) _meter = (IAudioMeterInformation)meter;
+            foreach (var (_, device, volume) in Audio.Microphones())
+            {
+                _volumes.Add(volume);
+                var mid = typeof(IAudioMeterInformation).GUID;
+                if (device.Activate(ref mid, 23, IntPtr.Zero, out var meter) == 0) _meters.Add((IAudioMeterInformation)meter);
+            }
         }
         catch (Exception ex) { Log.Warn("Microphone meter unavailable: " + ex.Message); }
     }
 
-    public bool Available => _volume is not null;
+    private void Fresh() { if (_seen != Volatile.Read(ref _changes)) Attach(); }
 
-    /// <summary>Peak level 0..1 of what the microphone hears right now, or 0.</summary>
+    /// <summary>Peak level 0..1 of what the microphones hear right now, or 0.</summary>
     public double Peak()
     {
-        try { return _meter is not null && _meter.GetPeakValue(out var p) == 0 ? Math.Clamp(p, 0, 1) : 0; }
+        Fresh();
+        var most = 0f;
+        try { foreach (var meter in _meters) if (meter.GetPeakValue(out var p) == 0) most = Math.Max(most, p); }
         catch { return 0; }
+        return Math.Clamp(most, 0, 1);
     }
 
     /// <summary>Windows' microphone mute (the same switch as the taskbar and Settings), or null with no microphone.</summary>
@@ -43,19 +52,10 @@ public sealed class MicMeter
     {
         get
         {
-            try { return _volume is not null && _volume.GetMute(out var m) == 0 ? m : null; }
+            Fresh();
+            try { return Audio.AllMuted(_volumes.Select(v => v.GetMute(out var off) == 0 ? off : (bool?)null)); }
             catch { return null; }
         }
-    }
-
-    public bool SetMuted(bool mute)
-    {
-        try
-        {
-            var ctx = Guid.Empty;
-            return _volume is not null && _volume.SetMute(mute, ref ctx) == 0;
-        }
-        catch { return false; }
     }
 
     /// <summary>

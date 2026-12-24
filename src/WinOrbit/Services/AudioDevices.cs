@@ -80,7 +80,7 @@ public static class AudioDevices
         finally { if (pc is not null) Marshal.ReleaseComObject(pc); }
     }
 
-    private static string? IdOf(IMMDevice d)
+    internal static string? IdOf(IMMDevice d)
     {
         if (d.GetId(out var p) != 0 || p == IntPtr.Zero) return null;
         try { return Marshal.PtrToStringUni(p); }
