@@ -194,6 +194,7 @@ public partial class IslandWindow
     private void GlideTo((double Along, double Away) from, double along, double away)
     {
         SetOffset(along, away);
+        Hub.Island.Lap.Apply();
         _announce = true;
         if (Still || !IsVisible || from == (along, away)) { _live = null; Place(); Landed(false); return; }
         _live = from;

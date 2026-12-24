@@ -522,6 +522,15 @@ public partial class IslandWindow : Window
         };
     }
 
+    internal bool IsOpen => _expanded;
+
+    /// <summary>Where One Lap starts and ends: where this island belongs, also while it is still on its way there.</summary>
+    internal LapStart LapFrom()
+    {
+        var mon = Monitors.Find(Device);
+        return new(mon, LapPath.For(Edge, Offset(), S.Shape == "Notch", new Size(IslandTuning.Get(S, "width"), CollapsedHeight), Math.Clamp(S.Scale, 0.8, 1.4), mon.Bounds, mon.Work, mon.Scale), _hwnd);
+    }
+
     private (double X, double Y) Offset()
         => S.Monitor == "all" && S.PerMonitorOffset.TryGetValue(Device, out var o) && o.Length == 2 ? (o[0], o[1]) : (S.OffsetX, S.OffsetY);
 
@@ -711,10 +720,14 @@ public partial class IslandWindow : Window
     private void OnTimerChanged() { if (!_expanded) RefreshCompact(); else if (_tab == "focus") UpdateFocus(); }
     private void OnTimerCompleted(TimerMode mode)
     {
-        var (title, sub) = TimerDoneText(mode, Hub.Timers.Total, Hub.Timers.BreakMinutes);
+        var (title, sub) = TimerDoneText(mode, Hub.Timers.Total, Hub.Timers.BreakMinutes, Hub.Timers.MinutesToday);
         if (_expanded && _tab == "focus") return;   // you are looking at it: the timer itself shows that it ended
-        ShowOrOwe(() => ShowCard(Glyph.Stopwatch, title, sub, Done, 8, finishFrom: OwnColour("timer")));
+        ShowOrOwe(() => ShowCard(Glyph.Stopwatch, title, sub, Done, 8, finishFrom: OwnColour("timer"), actions: mode == TimerMode.Focus && !Hub.Timers.IsActive ? AfterFocus(true) : null));
     }
+
+    /// <summary>The focus card's buttons, unless the card came late and a timer already runs. The break waits for you either way.</summary>
+    private static (string, string, Action)[] AfterFocus(bool real) =>
+        [("", "Done", () => { }), ("", "10 more", () => { if (real) Hub.Timers.MoreFocus(10); })];
 
     /// <summary>The closed island's countdown rolls its digits only for the last ten seconds, where it is worth a look.</summary>
     internal static bool FinalSeconds(TimerMode mode, TimeSpan remaining) => mode != TimerMode.Stopwatch && remaining <= TimeSpan.FromSeconds(10.5);
@@ -723,9 +736,9 @@ public partial class IslandWindow : Window
     private Color OwnColour(string id) => (TryFindResource("T.Own." + id) as SolidColorBrush)?.Color ?? AccentColor();
 
     /// <summary>The "done" card's words. <paramref name="total"/> is the countdown's length (focus/break use their own).</summary>
-    internal static (string Title, string Subtitle) TimerDoneText(TimerMode mode, TimeSpan total, int breakMinutes) => mode switch
+    internal static (string Title, string Subtitle) TimerDoneText(TimerMode mode, TimeSpan total, int breakMinutes, int minutesToday) => mode switch
     {
-        TimerMode.Focus => ("Focus block complete", $"Time for a {breakMinutes}-minute break"),
+        TimerMode.Focus => ("Focus block complete", minutesToday > 0 ? $"{minutesToday} min of focus today" : $"Time for a {breakMinutes}-minute break"),
         TimerMode.Break => ("Break over", "Ready for the next focus block"),
         _ => ("Timer done", Launcher.TimerCommand.Describe(total) + " finished"),
     };

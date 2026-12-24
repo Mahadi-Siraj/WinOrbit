@@ -514,11 +514,21 @@ public partial class IslandWindow
         FStart.Content = t.Running ? "Pause" : t.IsActive ? "Resume" : "Start";
         FStats.Text = t.CompletedToday == 0 ? "No focus blocks completed today yet." : $"{t.CompletedToday} focus block{(t.CompletedToday == 1 ? "" : "s")} · {t.MinutesToday} min today";
         _loadingUi = true;
+        FLap.IsChecked = S.OneLap;
         var shown = t.Mode == TimerMode.Break ? TimerMode.Focus : t.Mode;
         foreach (var rb in FModes.Children.OfType<RadioButton>()) rb.IsChecked = (TimerMode)rb.Tag == shown;
         _loadingUi = false;
     }
 
+    private void OnLapSwitch(object s, RoutedEventArgs e)
+    {
+        if (_loadingUi) return;
+        S.OneLap = FLap.IsChecked == true;
+        Hub.Store.Save();
+        Hub.Island.Lap.Apply();
+    }
+
+    private void OnLapPreview(object s, RoutedEventArgs e) => Hub.Island.Demo("lap");
     private void OnFocusToggle(object s, RoutedEventArgs e) => Hub.Timers.Toggle();
     private void OnFocusReset(object s, RoutedEventArgs e) => Hub.Timers.Reset();
     private void OnFocusLess(object s, RoutedEventArgs e) => Adjust(-5);

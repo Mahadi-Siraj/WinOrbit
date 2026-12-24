@@ -126,10 +126,13 @@ public sealed class IslandController
     public IReadOnlyList<IslandWindow> Windows => _windows;
 
     internal IslandFeedback Feedback { get; }
+    /// <summary>The dot that goes once round the screen during a focus session (opt-in).</summary>
+    internal OneLap Lap { get; }
 
     public IslandController(Dispatcher ui)
     {
         Feedback = new IslandFeedback(this, ui);
+        Lap = new OneLap(ui, LapFrom);
         Downloads = new DownloadWatcher(ui);
         Screenshots = new ScreenshotWatcher(ui);
         Rain = new RainAlerts(ui);
@@ -190,7 +193,13 @@ public sealed class IslandController
         }
         foreach (var w in _windows) w.ApplySettings();
         Feedback.Apply();
+        Lap.Apply();
     }
+
+    /// <summary>One Lap keeps to one island: the one on this screen, else the open one, where Start was pressed, else the main screen's.</summary>
+    private LapStart? LapFrom(string? device) =>
+        (_windows.FirstOrDefault(w => w.Device == device) ?? _windows.FirstOrDefault(w => w.IsOpen)
+            ?? _windows.FirstOrDefault(w => w.Device == Monitors.Primary.Device) ?? _windows.FirstOrDefault())?.LapFrom();
 
     public void Toggle(bool keyboard)
     {
@@ -221,6 +230,7 @@ public sealed class IslandController
     public void Demo(string what)
     {
         if (what == "activity") { DemoActivity(); return; }
+        if (what == "lap") { Lap.Preview(); return; }
         foreach (var w in _windows) w.Demo(what);
     }
 
@@ -257,7 +267,7 @@ public sealed class IslandController
     public void Shelved(int added) { foreach (var w in _windows) w.ShowShelved(added); }
     /// <summary>Events changed outside the island (an import): redraw the month marks and the open day.</summary>
     public void RefreshCalendar() { foreach (var w in _windows) w.RefreshCalendar(); }
-    public void CloseAll() { Feedback.Close(); Pipe.SetEnabled(false); foreach (var w in _windows.ToList()) w.Close(); _windows.Clear(); }
+    public void CloseAll() { Lap.Close(); Feedback.Close(); Pipe.SetEnabled(false); foreach (var w in _windows.ToList()) w.Close(); _windows.Clear(); }
 
     /// <summary>
     /// A card from the local pipe. The sending program's name always leads the second line, so a card can't pass

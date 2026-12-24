@@ -335,6 +335,10 @@ public partial class IslandWindow
                 && page[5..] is "media" or "system" or "controls" or "focus" or "calendar" or "weather" or "notes" or "clipboard" or "shelf" or "agents" or "usage" or "notifications" or "ai" or "wallpaper":
                 Expand(false); ShowTab(page[5..]); break;   // "open:controls": the panel on that page
             case "timer-done": ShowCard(Glyph.Stopwatch, "Timer done", "10 minutes finished", Done, 4, finishFrom: OwnColour("timer")); break;
+            case "focus-done":
+                var (title, sub) = TimerDoneText(TimerMode.Focus, TimeSpan.Zero, 5, 50);
+                ShowCard(Glyph.Stopwatch, title, sub, Done, 6, finishFrom: OwnColour("timer"), actions: AfterFocus(false));
+                break;
             case "shelf-drop": DemoSwallow(); break;
             case "shelf-out": DemoTakeOut(); break;
             case "shelf-tiles" or "shelf-tiles:zip" or "shelf-tiles:smaller" or "shelf-tiles:text" or "shelf-tiles:mixed" or "shelf-tiles:keep": DemoTiles(what[11..].TrimStart(':')); break;

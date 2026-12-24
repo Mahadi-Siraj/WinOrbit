@@ -61,8 +61,10 @@ public class LauncherTimerTests
     [Fact]
     public void Done_card_says_what_finished()
     {
-        Assert.Equal(("Timer done", "5-minute timer finished"), WinOrbit.Island.IslandWindow.TimerDoneText(TimerMode.Countdown, TimeSpan.FromMinutes(5), 5));
-        Assert.Equal(("Focus block complete", "Time for a 5-minute break"), WinOrbit.Island.IslandWindow.TimerDoneText(TimerMode.Focus, TimeSpan.FromMinutes(5), 5));
-        Assert.Equal("Break over", WinOrbit.Island.IslandWindow.TimerDoneText(TimerMode.Break, TimeSpan.Zero, 5).Title);
+        Assert.Equal(("Timer done", "5-minute timer finished"), WinOrbit.Island.IslandWindow.TimerDoneText(TimerMode.Countdown, TimeSpan.FromMinutes(5), 5, 50));
+        Assert.Equal(("Focus block complete", "50 min of focus today"), WinOrbit.Island.IslandWindow.TimerDoneText(TimerMode.Focus, TimeSpan.FromMinutes(5), 5, 50));
+        // A block that began before midnight counts for the day before.
+        Assert.Equal(("Focus block complete", "Time for a 5-minute break"), WinOrbit.Island.IslandWindow.TimerDoneText(TimerMode.Focus, TimeSpan.FromMinutes(5), 5, 0));
+        Assert.Equal("Break over", WinOrbit.Island.IslandWindow.TimerDoneText(TimerMode.Break, TimeSpan.Zero, 5, 50).Title);
     }
 }

@@ -158,8 +158,11 @@ public partial class IslandWindow
         CardActions.Children.Clear();
         foreach (var (glyph, name, act) in actions ?? Array.Empty<(string, string, Action)>())
         {
-            var b = new Button { Content = glyph, FontSize = 14, Width = 32, Height = 32, Margin = new Thickness(2, 0, 0, 0), ToolTip = name };
-            b.SetResourceReference(StyleProperty, "Button.Icon");
+            // Without a glyph it is a small button with its name on it.
+            var b = glyph.Length == 0
+                ? new Button { Content = name, FontSize = 12, Height = 30, Padding = new Thickness(11, 0, 11, 0), Margin = new Thickness(6, 0, 0, 0) }
+                : new Button { Content = glyph, FontSize = 14, Width = 32, Height = 32, Margin = new Thickness(2, 0, 0, 0), ToolTip = name };
+            if (glyph.Length > 0) b.SetResourceReference(StyleProperty, "Button.Icon");
             System.Windows.Automation.AutomationProperties.SetName(b, name);
             b.Click += (_, _) => { EndCard(); act(); };
             CardActions.Children.Add(b);

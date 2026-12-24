@@ -216,6 +216,8 @@ public sealed class IslandSettings
     public bool ShowDate { get; set; } = true;
     public bool ShowMedia { get; set; } = true;
     public bool ShowTimer { get; set; } = true;
+    /// <summary>One small dot goes once round the edge of the screen during a focus session.</summary>
+    public bool OneLap { get; set; }
     public bool ShowSystem { get; set; }
     /// <summary>
     /// What the collapsed capsule shows when nothing is happening: "clock" (time and date, as set above), "system"

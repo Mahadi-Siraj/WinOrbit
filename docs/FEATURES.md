@@ -58,6 +58,7 @@ Can't be done within the rules (say so in the guide): other apps' tray icons and
 - [x] Calendar with events, reminders and `.ics` import
 - [x] Weather and "rain soon" (opt-in)
 - [x] Focus timer, quick notes, system monitor
+- [x] One Lap: a small dot goes once round the edge of the screen in the length of a focus block, with a notch for the next event (opt-in) *(2.1)*
 - [x] Clipboard history (opt-in, memory only)
 - [x] Master mode: 22 sliders, a colour for each thing, saved looks and look codes
 - [x] Look chosen from live pictures of your own island, with undo and compare

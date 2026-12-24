@@ -640,6 +640,15 @@ public sealed class TimerService
         Changed?.Invoke();
     }
 
+    /// <summary>Some more focus after a finished block. Your usual block length stays as it is.</summary>
+    public void MoreFocus(int minutes)
+    {
+        if (IsActive) return;
+        Mode = TimerMode.Focus;
+        Total = TimeSpan.FromMinutes(minutes);
+        Start();
+    }
+
     public void Stop(bool notify = true)
     {
         if (Running) { _banked += DateTime.UtcNow - _startedAt; Running = false; }
@@ -651,6 +660,7 @@ public sealed class TimerService
     {
         Stop(false);
         _banked = TimeSpan.Zero;
+        if (Mode == TimerMode.Focus) Total = TimeSpan.FromMinutes(FocusMinutes);   // "10 more" was only for once
         Changed?.Invoke();
     }
 
