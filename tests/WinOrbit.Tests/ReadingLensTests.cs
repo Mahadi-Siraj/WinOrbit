@@ -45,6 +45,11 @@ public class ReadingLensTests
         Assert.Equal(LensMath.MostSize, LensMath.Grow(LensMath.MostSize, 120));
         Assert.Equal(LensMath.LeastSize, LensMath.Grow(LensMath.LeastSize, -120));
         Assert.Equal(330, LensMath.Grow(300, 120));
+        // A touchpad sends a notch in many small parts.
+        double parts = 2.5, wide = 300;
+        for (var i = 0; i < 24; i++) { parts = LensMath.Turn(parts, 5); wide = LensMath.Grow(wide, 5); }
+        Assert.Equal(3, parts, 6);
+        Assert.Equal(330, wide, 6);
     }
 
     [Theory]

@@ -95,6 +95,20 @@ public class AmbienceTests
         for (var i = 0; i < 4; i++) { mixer.Fill(second); Assert.All(second, v => Assert.InRange(v, -1f, 1f)); }
     }
 
+    [Fact]
+    public void Turning_it_down_is_heard_at_once()
+    {
+        var mixer = new FocusSound.Mixer();
+        var second = new float[Ambience.Rate * 2];
+        mixer.Want("Deep", 1);
+        for (var i = 0; i < 3; i++) mixer.Fill(second);
+        var loud = Db(second);
+        mixer.Want("Deep", 0.1);
+        mixer.Fill(second);
+        mixer.Fill(second);
+        Assert.True(Db(second) < loud - 30, $"{loud:0.0} → {Db(second):0.0} dB");
+    }
+
     private static void Report(string folder, string kind, float[] s, double pitch)
     {
         var clock = Stopwatch.StartNew();

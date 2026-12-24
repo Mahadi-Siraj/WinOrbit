@@ -24,7 +24,7 @@ public partial class IslandWindow
 {
     public static readonly (string Id, string Name)[] Glances =
     {
-        ("clock", "Clock"), ("system", "System"), ("status", "Status"), ("eyes", "Eyes"), ("quiet", "Quiet")
+        ("clock", "Clock"), ("system", "System"), ("status", "Status"), ("prayer", "Prayer"), ("eyes", "Eyes"), ("quiet", "Quiet")
     };
 
     /// <summary>The glance in force: unknown values (a newer settings file, a typo) fall back to the clock.</summary>
@@ -43,6 +43,7 @@ public partial class IslandWindow
             case "system": return (false, false, true, false, false);
             case "status": return (false, false, false, true, false);
             case "eyes": return (false, false, false, false, true);
+            case "prayer": return (true, true, false, false, false);   // the date's place holds the next prayer
             case "quiet": return (false, false, false, false, false);
             default:
                 var any = showTime || showDate || showSystem;

@@ -34,6 +34,10 @@ public class LauncherTimerTests
     [InlineData("countdown 90s", 90)]
     [InlineData("timer 2 hours", 7200)]
     [InlineData("45 seconds", 45)]
+    [InlineData("timer 2 and a half hours", 9000)]
+    [InlineData("timer 1 hour and a half", 5400)]
+    [InlineData("timer half an hour", 1800)]
+    [InlineData("timer 1 hour and 30 minutes", 5400)]
     public void Countdown_phrases_start_a_timer(string query, int seconds)
     {
         var c = TimerCommand.Parse(query);
@@ -59,6 +63,9 @@ public class LauncherTimerTests
     [InlineData("sleep timer 45")]
     [InlineData("timer 5 min https://x.org")]
     [InlineData("timer tea")]
+    [InlineData("timer 5 pm")]
+    [InlineData("timer 3 days")]
+    [InlineData("timer 10 quarter")]
     public void Not_every_other_word_is_a_label(string query) => Assert.Null(TimerCommand.Parse(query));
 
     [Theory]

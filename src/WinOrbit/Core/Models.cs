@@ -231,7 +231,7 @@ public sealed class IslandSettings
     public bool ShowSystem { get; set; }
     /// <summary>
     /// What the collapsed capsule shows when nothing is happening: "clock" (time and date, as set above), "system"
-    /// (CPU and memory), "status" (Wi-Fi, Bluetooth, battery), "eyes" (follow the pointer) or "quiet" (nothing).
+    /// (CPU and memory), "status" (Wi-Fi, Bluetooth, battery), "prayer" (the time and the next prayer), "eyes" (follow the pointer) or "quiet" (nothing).
     /// Settings from before 2.0 have no value and keep the clock.
     /// </summary>
     public string Glance { get; set; } = "clock";
@@ -467,6 +467,24 @@ public sealed class GeneralSettings
     public bool FirstRunDone { get; set; }
 }
 
+/// <summary>Prayer times (Services/PrayerTimes.cs). Shown only where the user puts them: the widget, the capsule, the launcher.</summary>
+public sealed class PrayerSettings
+{
+    /// <summary>Coordinates typed for prayer times; without them the weather's place is used.</summary>
+    public double? Lat { get; set; }
+    public double? Lon { get; set; }
+    /// <summary>"auto" (the one used in Windows' region) or a method's id.</summary>
+    public string Method { get; set; } = "auto";
+    /// <summary>Asr when a shadow is twice its object's length, instead of once.</summary>
+    public bool Hanafi { get; set; }
+    /// <summary>A quiet card on the island when a prayer's time begins.</summary>
+    public bool Remind { get; set; }
+    /// <summary>Minutes added to Fajr, Dhuhr, Asr, Maghrib and Isha; empty for none.</summary>
+    public List<int> Corrections { get; set; } = new();
+    /// <summary>Days added to the Hijri date, for a moon sighted locally.</summary>
+    public int HijriShift { get; set; }
+}
+
 public sealed class PrivacySettings
 {
     /// <summary>Master network switch. Off by default; while off WinOrbit opens no sockets at all.</summary>
@@ -639,6 +657,7 @@ public sealed class AppSettings
     public GameBarSettings GameBar { get; set; } = new();
     public MusicModeSettings MusicMode { get; set; } = new();
     public DaySettings Day { get; set; } = new();
+    public PrayerSettings Prayer { get; set; } = new();
     public AutomationSettings Automation { get; set; } = new();
     public RainmeterPrefs Rainmeter { get; set; } = new();
     /// <summary>Snapshot taken before the last profile was applied, for "Restore previous".</summary>

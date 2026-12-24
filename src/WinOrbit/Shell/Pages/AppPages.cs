@@ -150,7 +150,7 @@ public sealed class ProfilesPage : PageBase
 }
 
 // =================================================================================================
-public sealed class SettingsPage : PageBase
+public sealed partial class SettingsPage : PageBase
 {
     private CancellationTokenSource? _placeSearch;
     protected override void OnLeave() => _placeSearch?.Cancel();
@@ -245,6 +245,8 @@ public sealed class SettingsPage : PageBase
             Kit.SliderRow("Zoom", null, Capture.LensMath.LeastZoom, Capture.LensMath.MostZoom, Capture.LensMath.Zoom(C.LensZoom), v => { C.LensZoom = Math.Round(v, 1); Hub.Store.Save(); }, Capture.LensMath.Says, true, 0.1),
             Kit.SliderRow("Size", null, Capture.LensMath.LeastSize, Capture.LensMath.MostSize, Capture.LensMath.Size(C.LensSize), v => { C.LensSize = v; Hub.Store.Save(); }, null, true, Capture.LensMath.SizeStep),
             Kit.Row("Try it", "Opens at the pointer.", Kit.Btn("Open the lens", () => Capture.ReadingLens.Toggle(), Capture.ReadingLens.Icon))));
+
+        Children.Add(PrayerFold());
 
         // ---- privacy ----
         var weatherBody = new StackPanel { IsEnabled = P.NetworkAllowed, Opacity = P.NetworkAllowed ? 1 : 0.5 };

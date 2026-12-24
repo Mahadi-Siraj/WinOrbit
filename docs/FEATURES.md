@@ -347,7 +347,8 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Hourly line graph, 7-day forecast, wind, humidity, sunrise/sunset
 - [ ] Several saved cities
 - [ ] Sky-gradient weather panel; animated icons (static with Reduced Motion)
-- [ ] Prayer times module: offline calculation (MIT Adhan method ported, no packages), methods and adjustments, next-prayer glance, day widget, optional user sound, Ramadan times, Hijri date line
+- [x] Prayer times module: calculated offline (no packages), methods and corrections, next-prayer glance, day widget with the sun's path, card at prayer time, launcher, Umm al-Qura's Ramadan Isha, Hijri date line
+- [ ] Prayer times: a sound of the user's own at prayer time
 - [ ] World clock rows with day/night shading; a "second city" glance
 - [ ] Devices view: Bluetooth devices by type with battery where reported, rename devices
 - [ ] External drives with free space and safe eject; monitor list with resolution and refresh rate

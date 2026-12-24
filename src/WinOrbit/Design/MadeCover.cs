@@ -31,7 +31,8 @@ internal static class MadeCover
 
     internal static List<Arc> Arcs(string title)
     {
-        var letters = title.Normalize().ToLower(CultureInfo.InvariantCulture).Where(char.IsLetterOrDigit).Take(Most).ToList();
+        try { title = title.Normalize(); } catch (ArgumentException) { }   // half an emoji, from a player that cuts titles off
+        var letters = title.ToLower(CultureInfo.InvariantCulture).Where(char.IsLetterOrDigit).Take(Most).ToList();
         if (letters.Count == 0) letters.Add('o');
         var arcs = new List<Arc>();
         var turn = Number(title) % 360 * 1.0;

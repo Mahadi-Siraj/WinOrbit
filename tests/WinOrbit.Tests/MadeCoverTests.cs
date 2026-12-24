@@ -7,6 +7,9 @@ namespace WinOrbit.Tests;
 public class MadeCoverTests
 {
     [Fact]
+    public void A_title_cut_through_an_emoji_still_gets_a_cover() => WpfTest.Run(() => Assert.NotNull(MadeCover.Draw("Night \ud83c", "", 64)));
+
+    [Fact]
     public void The_same_song_always_gets_the_same_cover()
     {
         Assert.Equal(MadeCover.Number("Night Drive"), MadeCover.Number(" night drive "));

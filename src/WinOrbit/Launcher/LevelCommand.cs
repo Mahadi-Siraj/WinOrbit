@@ -52,7 +52,8 @@ internal static class LevelCommand
             var what = mute.Groups["un"].Success ? What.Unmute : What.Mute;
             var name = mute.Groups["app"].Value;
             if (name is "sound" or "volume" or "pc" or "computer" or "everything" or "speakers") return new(what);
-            return App(name) is { } app ? new(what, App: app) : null;      // "mute microphone" has its own action
+            if (name is "mic" or "mike" or "my mic" or "my mike" or "microphone" or "my microphone") return null;   // has its own action, and "mic" is no Microsoft app
+            return App(name) is { } app ? new(what, App: app) : null;
         }
 
         // One app: "spotify volume 30", "volume spotify 30", "spotify 30%". Without a sign or the word, "word 97" is a search.

@@ -87,7 +87,8 @@ internal sealed class FocusSound : IDisposable
     {
         private readonly Lock _gate = new();
         private string? _want, _kind;
-        private double _level, _gain;
+        private double _level, _gain, _step;
+        private double _aim = double.NaN;
         private bool _ended = true;
         private Ambience? _sound;
         private uint _seed = (uint)Environment.TickCount;
@@ -124,12 +125,16 @@ internal sealed class FocusSound : IDisposable
                 (_kind, _sound) = (want, new Ambience(want!, _seed += 7919));
             }
             _sound.Fill(stereo);
-            // In and out over two seconds; from one sound to another in a third of a second each way.
+            // In from silence and out to it over two seconds; to another loudness, or making way for another sound, in a third of one.
             var target = want == _kind ? level : 0;
-            var step = Math.Max(level, 0.05) / Ambience.Rate / (target > 0 || want is null ? 2 : 0.35);
+            if (target != _aim)
+            {
+                _aim = target;
+                _step = Math.Max(Math.Abs(target - _gain), 0.001) / Ambience.Rate / (want is null || _gain == 0 ? 2 : 0.35);
+            }
             for (var i = 0; i + 1 < stereo.Length; i += 2)
             {
-                _gain = _gain < target ? Math.Min(target, _gain + step) : Math.Max(target, _gain - step);
+                _gain = _gain < target ? Math.Min(target, _gain + _step) : Math.Max(target, _gain - _step);
                 stereo[i] = (float)Math.Clamp(stereo[i] * _gain, -1, 1);
                 stereo[i + 1] = (float)Math.Clamp(stereo[i + 1] * _gain, -1, 1);
             }

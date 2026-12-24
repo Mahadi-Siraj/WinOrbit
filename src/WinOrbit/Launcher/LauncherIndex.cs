@@ -245,6 +245,7 @@ public static class LauncherIndex
         if (LevelCommand.Item(q) is { } level) results.Add(level);
         if (TimerCommand.Item(q, Hub.Timers) is { } timer) results.Add(timer);
         if (ReminderCommand.Item(q) is { } reminder) results.Add(reminder);
+        if (PrayerCommand.Item(q) is { } prayer) results.Add(prayer);
         if (WorldTime.Item(q) is { } worldTime) results.Add(worldTime);
         if (results.Count == 0 && PlanCommand.Item(q) is { } plan) results.Add(plan);   // only when nothing else read the line
 

@@ -329,6 +329,7 @@ public partial class IslandWindow
             case "screenshot": DemoScreenshot(); break;
             case "language": OnLanguageDemo(); break;
             case "rain": ShowCard(Glyph.Cloud, RainAlerts.Title(40, "Showers"), "70% chance", RainBlue, 4); break;
+            case "prayer": ShowPrayer(Prayer.Asr, DateTime.Now, DateTime.Now.AddMinutes(155)); break;
             case "snow": DemoSky(Sky.Snow); break;
             case "drops": DemoSky(Sky.Rain); break;
             case "agent": DemoAgents(); break;

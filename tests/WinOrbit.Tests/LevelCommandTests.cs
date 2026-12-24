@@ -42,6 +42,9 @@ public class LevelCommandTests
         Assert.Equal(new Command(What.Unmute, App: "Spotify"), Read("unmute spotify"));
         Assert.Equal(new Command(What.Mute), Read("mute the sound"));
         Assert.False(Read("mute")!.Sure);
+        Assert.Null(Parse("mute mic", () => ["Microsoft Teams"]));
+        Assert.Null(Parse("unmute my mic", () => ["Microsoft Teams"]));
+        Assert.Equal(new Command(What.Mute, App: "Microsoft Teams"), Parse("mute microsoft teams", () => ["Microsoft Teams"]));
         Assert.Equal(new Command(What.Brightness, 50), Read("brightness 50"));
         Assert.Equal(new Command(What.Brightness, By: -10), Read("dimmer"));
         Assert.Equal(new Command(What.Brightness, By: 20), Read("screen brightness up 20"));

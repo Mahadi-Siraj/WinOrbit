@@ -479,7 +479,7 @@ public sealed class MediaService : IPlayer
     private bool WindowControl(byte key)
     {
         if (!_usingWindow || _players is null) return false;
-        if (_players.Control(key, _session is not null) is { } why) Hint?.Invoke(why);
+        if (_players.Control(key, _all.Count > 0) is { } why) Hint?.Invoke(why);
         return true;
     }
 
@@ -508,7 +508,7 @@ public sealed class MediaService : IPlayer
                 catch (Exception ex) { Log.Warn("Pausing a player: " + ex.Message); }
             }
             // Its button is a toggle: pressed once, never twice.
-            if (_players?.Current is { Playing: true } window && paused.Add(window.App)) _players.Control(Native.VK_MEDIA_PLAY_PAUSE, _session is not null);
+            if (_players?.Current is { Playing: true } window && paused.Add(window.App)) _players.Control(Native.VK_MEDIA_PLAY_PAUSE, _all.Count > 0);
             await Task.Delay(400);
             quiet = AnyPlaying ? 0 : quiet + 1;
             if (quiet == 3) return true;

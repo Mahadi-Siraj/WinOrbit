@@ -31,6 +31,9 @@ public static class TimerCommand
 
         // A countdown: the word "timer"/"countdown" plus a length, or a length written with a unit word ("5 min").
         var named = Regex.IsMatch(q, @"\b(timer|countdown)\b");
+        q = Regex.Replace(q, @"([0-9]+)( hours?| minutes?)? and a half\b", "$1.5$2");      // "2 and a half hours", "1 hour and a half"
+        q = Regex.Replace(q, @"\bhalf(?: an?)? hour\b", "30 min");
+        q = Regex.Replace(q, @"([0-9] ?[a-z]+) and (?=[0-9])", "$1 ");                       // "1 hour and 30 minutes"
         var rest = Regex.Replace(q, @"\b(set|start|a|an|the|for|timer|countdown)\b", " ");
         rest = Regex.Replace(rest, @"([0-9])\s*-\s*(?=[a-z])", "$1 ");          // "10-minute"
         var total = TimeSpan.Zero;
@@ -67,7 +70,7 @@ public static class TimerCommand
     {
         var w = Regex.Replace(words, @"\s+", " ").Trim();
         if (w.Length is < 2 or > 20 || !Regex.IsMatch(w, @"^[\p{L}\p{M}][\p{L}\p{M} '’-]*$")) return null;
-        if (Regex.IsMatch(w, @"\b(?:stop|cancel|pause|resume|reset|off|in|at|to|after|before|until|ago|add|more|less|sleep|music|every)\b")) return null;
+        if (Regex.IsMatch(w, @"\b(?:stop|cancel|pause|resume|reset|off|in|at|to|after|before|until|ago|add|more|less|sleep|music|every|and|or|half|quarter|am|pm|o'clock|noon|midnight|today|tonight|tomorrow|hours?|minutes?|seconds?|days?|weeks?|months?|years?)\b")) return null;
         var at = typed.IndexOf(w, StringComparison.OrdinalIgnoreCase);
         if (at >= 0) w = typed.Substring(at, w.Length);
         return char.ToUpper(w[0], CultureInfo.CurrentCulture) + w[1..];

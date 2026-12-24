@@ -593,12 +593,13 @@ public partial class IslandWindow : Window
     {
         var now = DateTime.Now;
         CTime.Text = Fmt.Time(now, Hub.Settings.General.Use24Hour);
-        CDate.Text = now.ToString("ddd d MMM", CultureInfo.CurrentCulture);
+        CDate.Text = CapsuleDate(now);
         PillWeather.Again(7);
         if (_expanded && _tab == "calendar") UpdateCalendar();
         if (!_expanded) { if (_leave is not null || LeaveNext() is not null) RefreshCompact(); else FitCompact(); }
         Hub.Island.Feedback.CheckTasks(now);
         CheckReminders(now);
+        CheckPrayer(now);
     }
 
     public void RefreshCompact()

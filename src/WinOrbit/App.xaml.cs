@@ -135,16 +135,17 @@ public partial class App : Application
         var store = new Store();
         store.Load();
         Hub.Store = store;
+        if (store.IsFirstRun) store.Settings.General.LowMemoryMode = PcFit.ShortOfMemory(PcFit.MemoryGb());
         var failed = SafeStart.Begin();
         _safe = failed >= SafeStart.Tries || e.Args.Contains("--safe", StringComparer.OrdinalIgnoreCase);
         if (_safe)
         {
             SafeStart.Enter(store.Settings);
             store.Save();
+            store.Flush();   // now, not in a moment: this start may fail as well
             Log.Warn($"Safe mode ({failed} starts in a row failed); off: {string.Join(", ", SafeStart.Words(store.Settings))}");
         }
         // Before any window exists: once WPF has set up the graphics card, drawing on the CPU saves nothing.
-        if (store.IsFirstRun) store.Settings.General.LowMemoryMode = PcFit.ShortOfMemory(PcFit.MemoryGb());
         if (store.Settings.General.LowMemoryMode) { System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly; Log.Info("Low memory mode: drawing on the CPU"); }
         Log.Info($"WinOrbit {typeof(App).Assembly.GetName().Version} starting ({AppPackage.Kind})");
         if (!Paths.Portable && !AppPackage.Packaged) WindowsIntegration.Startup.MigrateLegacy();
@@ -331,9 +332,10 @@ public partial class App : Application
         s.LanguageAlerts = false;
     }
 
-    private static void SeedFirstRun()
+    private void SeedFirstRun()
     {
         FreshSettings(Hub.Settings);
+        if (_safe) SafeStart.Enter(Hub.Settings);   // the fresh settings may have switched something back on
         Hub.Theme.Use(ThemeEngine.FirstLook);
         Hub.Store.Save();
     }

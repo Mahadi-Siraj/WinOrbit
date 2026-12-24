@@ -84,9 +84,9 @@ internal static class LensMath
     internal static double Zoom(double zoom) => double.IsFinite(zoom) ? Math.Clamp(zoom, LeastZoom, MostZoom) : 2.5;
     internal static double Size(double size) => double.IsFinite(size) ? Math.Clamp(size, LeastSize, MostSize) : 300;
 
-    /// <summary>The next zoom for a turn of the wheel: each notch the same step to the eye, rounded so that it reads well.</summary>
-    internal static double Turn(double zoom, int delta) => Zoom(Math.Round(zoom * Math.Pow(1.2, delta / 120.0), 1));
-    internal static double Grow(double size, int delta) => Size(size + Math.Sign(delta) * SizeStep);
+    /// <summary>The next zoom for a turn of the wheel: each notch the same step to the eye, and a touchpad's small part of a notch its part of it.</summary>
+    internal static double Turn(double zoom, int delta) => Zoom(zoom * Math.Pow(1.2, delta / 120.0));
+    internal static double Grow(double size, int delta) => Size(size + delta / 120.0 * SizeStep);
 
     /// <summary>The square of the screen a lens this wide (<paramref name="across"/>) shows with its middle at <paramref name="at"/>, and the whole pixels to fetch for it.</summary>
     internal static (Rect View, Int32Rect Pixels) Under(Point at, double across, double zoom)
@@ -452,8 +452,8 @@ internal sealed class LensWindow : Window
 
     internal void Turn(int delta, bool size)
     {
-        if (size) { _wantSize = LensMath.Grow(_wantSize, delta); Options.LensSize = _wantSize; }
-        else { _wantZoom = LensMath.Turn(_wantZoom, delta); Options.LensZoom = _wantZoom; Say(LensMath.Says(_wantZoom), 1.1); }
+        if (size) { _wantSize = LensMath.Grow(_wantSize, delta); Options.LensSize = Math.Round(_wantSize); }
+        else { _wantZoom = LensMath.Turn(_wantZoom, delta); Options.LensZoom = Math.Round(_wantZoom, 1); Say(LensMath.Says(_wantZoom), 1.1); }
         Wake();
     }
 

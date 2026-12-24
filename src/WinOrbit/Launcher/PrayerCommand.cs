@@ -1,0 +1,55 @@
+using System.Text.RegularExpressions;
+using WinOrbit.Services;
+
+namespace WinOrbit.Launcher;
+
+/// <summary>"prayer", "next prayer", "asr", "iftar" → when it is today, from the times worked out on this PC.</summary>
+internal static partial class PrayerCommand
+{
+    [GeneratedRegex(@"^(?:(?:next )?prayers?(?: times?)?|(?:when is )?(?<p>fajr|suhoor|sunrise|dh?uhr|zuhr|jumm?uah|asr|maghrib|iftar|isha)(?: (?:time|prayer))?)\??$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Words();
+
+    /// <summary>The prayer asked for; null in Asked means the next one.</summary>
+    internal static (bool Is, Prayer? Asked) Read(string query)
+    {
+        var m = Words().Match(query.Trim());
+        if (!m.Success) return (false, null);
+        return (true, m.Groups["p"].Value.ToLowerInvariant() switch
+        {
+            "" => null,
+            "fajr" or "suhoor" => Prayer.Fajr,
+            "sunrise" => Prayer.Sunrise,
+            "asr" => Prayer.Asr,
+            "maghrib" or "iftar" => Prayer.Maghrib,
+            "isha" => Prayer.Isha,
+            _ => Prayer.Dhuhr
+        });
+    }
+
+    internal static LauncherItem? Item(string query)
+    {
+        var (asks, asked) = Read(query);
+        if (!asks) return null;
+        var now = DateTime.Now;
+        if (Prayers.Place is null)
+            return new LauncherItem
+            {
+                Kind = ItemKind.Calc, Key = "prayer", Title = "Prayer times", Subtitle = "Choose a place first · Enter opens the setting", Glyph = Design.Glyph.Clock, Score = 10_000,
+                Run = () => App.Current.ShowSetting("settings", "Prayer times")
+            };
+        if (Prayers.On(now) is not { } times || Prayers.Around(now).Next is not { } next) return null;
+        if (asked is { } p)
+        {
+            var at = times[(int)p];
+            if (at <= now && Prayers.On(now.AddDays(1)) is { } tomorrow) at = tomorrow[(int)p];
+            next = (p, at);
+        }
+        var name = PrayerTimes.Name(next.Prayer, next.At.DayOfWeek);
+        var all = string.Join(" · ", times.Select((t, i) => $"{PrayerTimes.Name((Prayer)i, t.DayOfWeek)} {Prayers.Time(t)}"));
+        return new LauncherItem
+        {
+            Kind = ItemKind.Calc, Key = "prayer", Title = $"{name} {Prayers.Time(next.At)}, {PrayerTimes.In(next.At - now)}", Subtitle = all, Glyph = Design.Glyph.Clock, Score = 10_000,
+            Run = () => System.Windows.Clipboard.SetText(all)
+        };
+    }
+}
