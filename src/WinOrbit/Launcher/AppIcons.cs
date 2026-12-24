@@ -23,9 +23,13 @@ public static class AppIcons
     public static ImageSource? Thumbnail(string path, int size = 256) => Shell(path, size, 0x8 | 0x1);              // SIIGBF_THUMBNAILONLY | BIGGERSIZEOK
 
     /// <summary>The same without holding up the caller, which has to be the UI thread (the cache belongs to it).</summary>
-    public static async Task<ImageSource?> ThumbnailAsync(string path, int size = 256)
+    public static Task<ImageSource?> ThumbnailAsync(string path, int size = 256) => LoadAsync(path, size, 0x8 | 0x1);
+
+    /// <summary>What Explorer shows for a file: the picture itself, or the icon of its kind. UI thread, without holding it up.</summary>
+    public static Task<ImageSource?> PictureAsync(string path, int size = 64) => LoadAsync(path, size, 0x1);        // SIIGBF_BIGGERSIZEOK
+
+    private static async Task<ImageSource?> LoadAsync(string path, int size, int flags)
     {
-        const int flags = 0x8 | 0x1;
         var key = path + "|" + size + "|" + flags;
         if (Cache.TryGet(key, Environment.TickCount64, out var cached)) return cached;
         var done = new TaskCompletionSource<BitmapSource?>(TaskCreationOptions.RunContinuationsAsynchronously);

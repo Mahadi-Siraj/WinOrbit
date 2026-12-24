@@ -18,6 +18,8 @@ public sealed class LauncherItem
     public string Glyph { get; init; } = Design.Glyph.Launch;
     public string? AppId { get; init; }             // shell:AppsFolder parsing name, for the icon
     public Action Run { get; init; } = () => { };
+    /// <summary>The file it stands for, when that is known without asking Windows.</summary>
+    internal Func<ResultActions.Behind?>? File { get; init; }
     /// <summary>Asks for a second Enter before running (sleep, lock …).</summary>
     public bool Confirm { get; init; }
     /// <summary>A setting that can be flipped right in the list.</summary>
@@ -89,6 +91,24 @@ public static class LauncherIndex
         ("rainmeter", "Rainmeter", "skins rmskin"), ("tweaks", "Windows Tweaks", "taskbar animations transparency"), ("profiles", "Profiles", "gaming study automation"),
         ("settings", "Settings", "shortcuts privacy network startup"), ("about", "About & Diagnostics", "memory cpu log ledger")
     };
+
+    /// <summary>The program an entry of Windows' app list starts, or null for Store and web apps.</summary>
+    internal static ResultActions.Behind? ProgramOf(string appId)
+    {
+        object? shell = null, folder = null, item = null;
+        try
+        {
+            if (Type.GetTypeFromProgID("Shell.Application") is not { } type) return null;
+            shell = Activator.CreateInstance(type)!;
+            folder = ((dynamic)shell).NameSpace("shell:AppsFolder");
+            item = ((dynamic?)folder)?.ParseName(appId);
+            if (item is null) return null;
+            string? path = ((dynamic)item).ExtendedProperty("System.Link.TargetParsingPath") as string;
+            return path is null ? null : new(path, ((dynamic)item).ExtendedProperty("System.Link.Arguments") as string ?? "");
+        }
+        catch (Exception ex) { Log.WarnOnce("Asking Windows for an app's file", ex); return null; }
+        finally { LauncherCatalog.Release(item); LauncherCatalog.Release(folder); LauncherCatalog.Release(shell); }
+    }
 
     private static IEnumerable<LauncherItem> Fixed()
     {
@@ -165,7 +185,7 @@ public static class LauncherIndex
                     items.Add(new LauncherItem
                     {
                         Kind = ItemKind.Recent, Key = "recent:" + name, Title = name,
-                        Subtitle = "Recent · " + file.LastWriteTime.ToString("d MMM"), Glyph = Design.Glyph.Page,
+                        Subtitle = "Recent · " + file.LastWriteTime.ToString("d MMM"), Glyph = Design.Glyph.Page, File = () => new(target),
                         Run = () => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })
                     });
                 }
@@ -361,6 +381,14 @@ public static class LauncherIndex
             data.LaunchedAt.Remove(weakest);
         }
         foreach (var stale in data.LaunchedAt.Keys.Where(k => !counts.ContainsKey(k)).ToList()) data.LaunchedAt.Remove(stale);
+        Hub.Store.SaveData();
+    }
+
+    /// <summary>Its count is dropped, so it no longer comes up by itself.</summary>
+    public static void Forget(LauncherItem item)
+    {
+        Hub.Store.Data.LaunchCounts.Remove(item.Key);
+        Hub.Store.Data.LaunchedAt.Remove(item.Key);
         Hub.Store.SaveData();
     }
 

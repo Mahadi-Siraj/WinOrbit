@@ -36,6 +36,7 @@ internal static class ShelfSearch
                 {
                     Kind = ItemKind.Shelf, Key = "shelf", Title = name, Glyph = Glyph.Folder,
                     Subtitle = $"Show in Explorer · {Path.GetDirectoryName(trimmed)}",
+                    File = () => new(path),
                     Run = () => Reveal(path)
                 });
                 if (results.Count >= max) break;

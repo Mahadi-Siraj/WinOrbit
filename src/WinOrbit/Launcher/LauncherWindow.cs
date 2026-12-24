@@ -71,13 +71,15 @@ public sealed class LauncherWindow : Window
         _box.VerticalContentAlignment = VerticalAlignment.Center;
         _box.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetName(_box, "Search apps, settings and actions");
-        AutomationProperties.SetHelpText(_box, "Use Up and Down to choose a result, Enter to select, Control Enter to turn a setting on or off, Escape to clear or close.");
+        AutomationProperties.SetHelpText(_box, "Use Up and Down to choose a result, Enter to select, Control Enter to turn a setting on or off, Control K for more actions, Escape to clear or close.");
         _box.TextChanged += (_, _) =>
         {
             Refresh();
             if (IsVisible && _box.Text.Length > 0) AnnounceSelection();
         };
         _box.PreviewKeyDown += OnKey;
+        // The Menu key and Shift+F10 mean the chosen result; a right click in the box keeps the box's own menu.
+        _box.PreviewKeyUp += (_, e) => { if (e.Key == Key.Apps) e.Handled = ShowMore(); };
         _hint.Text = "Search apps, settings, files — or type a sum";
         _hint.FontSize = 21;
         _hint.IsHitTestVisible = false;
@@ -253,6 +255,7 @@ public sealed class LauncherWindow : Window
     private void ShowHint()
     {
         var flip = Selected?.Switch is { } plain ? $"     Ctrl+Enter  Turn {(plain.IsOn(Hub.Settings) ? "off" : "on")}" : "";
+        if (Selected is { } s && HasMore(s)) flip += "     Ctrl+K  More";
         var undo = UndoOffered ? "     Ctrl+Z  Undo" : "";
         _footer.Text = _box.Text.Length == 0 && !UndoOffered ? "Try  /task   ·   shelf   ·   glow music" :
             $"↑ ↓  Choose     Enter  Select{flip}{undo}     Esc  Clear";
@@ -328,10 +331,12 @@ public sealed class LauncherWindow : Window
         if (img is not null) icon = new Image { Source = img, Width = 28, Height = 28, HorizontalAlignment = HorizontalAlignment.Left };
         else
         {
+            var picture = new Image { Width = 28, Height = 28, HorizontalAlignment = HorizontalAlignment.Left };
             var bead = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), HorizontalAlignment = HorizontalAlignment.Left };
             bead.SetResourceReference(Border.BackgroundProperty, "T.Input");
             bead.Child = Ui.Icon(item.Glyph, 14, item.Kind is ItemKind.Calc ? "T.Accent" : "T.Text2");
-            icon = bead;
+            icon = new Grid { Children = { bead, picture } };
+            if (item.Kind == ItemKind.Recent && item.File?.Invoke() is { } file) ShowPicture(file.Path, picture, bead);
         }
         g.Children.Add(icon);
 
@@ -364,8 +369,61 @@ public sealed class LauncherWindow : Window
         row.Child = g;
         // A stationary pointer must not steal a keyboard selection when results change underneath it.
         row.MouseMove += (_, _) => { if (_selected != index) SelectRow(index); };
+        row.MouseRightButtonUp += (_, e) => { if (_selected != index) SelectRow(index); e.Handled = ShowMore(); };
         row.MouseLeftButtonUp += (_, _) => { if (_selected != index) SelectRow(index); Run(); };
         return row;
+    }
+
+    /// <summary>A recent file shows itself: the picture, the first page, or the icon of its kind.</summary>
+    private static async void ShowPicture(string path, Image picture, Border bead)
+    {
+        if (await AppIcons.PictureAsync(path) is not { } image) return;   // no answer: the plain sign stays
+        picture.Source = image;
+        bead.Visibility = Visibility.Hidden;
+    }
+
+    // ----- what else can be done with a result -----
+
+    /// <summary>Asked for the hint on every step, so without asking Windows: a Store app (its id has a "!") has no file to show.</summary>
+    private static bool HasMore(LauncherItem item) => item.AppId?.Contains('!') == false || item.File is not null || Hub.Store.Data.LaunchCounts.ContainsKey(item.Key);
+
+    /// <summary>The chosen result's other actions, in a menu under its row. False when there are none.</summary>
+    internal bool ShowMore()
+    {
+        if (Selected is not { } item || !HasMore(item)) return false;
+        var extras = ResultActions.For(item);
+        if (extras.Count == 0) return false;
+        var menu = new ContextMenu { PlacementTarget = _list.Children[_selected], Placement = PlacementMode.Bottom };
+        foreach (var extra in extras)
+        {
+            var row = new MenuItem { Header = extra.Label, Icon = Ui.Icon(extra.Glyph, 13, "T.Text2"), InputGestureText = extra.Keys };
+            AutomationProperties.SetAcceleratorKey(row, extra.Keys);
+            row.Click += (_, _) => RunExtra(extra);
+            menu.Items.Add(row);
+        }
+        menu.Closed += (_, _) => { if (IsVisible) _box.Focus(); };
+        menu.IsOpen = true;
+        return true;
+    }
+
+    /// <summary>One of them by its shortcut, without the menu.</summary>
+    private bool RunExtra(string id)
+    {
+        if (Selected is not { } item || !HasMore(item) || ResultActions.For(item).FirstOrDefault(x => x.Id == id) is not { } extra) return false;
+        RunExtra(extra);
+        return true;
+    }
+
+    private void RunExtra(ResultActions.Extra extra)
+    {
+        if (extra.Id == "forget") { extra.Run(); Refresh(); Say("Forgotten."); return; }
+        Dismiss();
+        try { extra.Run(); }
+        catch (Exception ex)
+        {
+            Log.Warn($"Launcher action {extra.Id} failed: {ex.GetType().Name}");
+            Hub.Island.Peek(Glyph.Warning, "Windows couldn't do that");
+        }
     }
 
     private void SelectRow(int index, bool initial = false)
@@ -432,6 +490,17 @@ public sealed class LauncherWindow : Window
                 e.Handled = true; break;
             case Key.Enter when e.IsRepeat && Keyboard.Modifiers == ModifierKeys.Control:
                 e.Handled = true; break;   // held down, it would flip back and forth
+            case Key.System when e.SystemKey == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift:
+                e.Handled = ShowMore(); break;
+            case Key.K when Keyboard.Modifiers == ModifierKeys.Control:
+                ShowMore(); e.Handled = true; break;
+            case Key.O when Keyboard.Modifiers == ModifierKeys.Control:
+                e.Handled = RunExtra("folder"); break;
+            case Key.C when Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift):
+                e.Handled = RunExtra("path"); break;
+            case Key.Enter when Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift):
+                if (!e.IsRepeat) RunExtra("admin");
+                e.Handled = true; break;
             case Key.Enter:
                 if (Keyboard.Modifiers != ModifierKeys.Control || !FlipSelected()) Run();
                 e.Handled = true; break;

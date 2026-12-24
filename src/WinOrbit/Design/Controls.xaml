@@ -957,6 +957,7 @@
         </Setter>
     </Style>
     <Style TargetType="MenuItem">
+        <Setter Property="FontFamily" Value="{DynamicResource F.Family}"/>
         <Setter Property="Foreground" Value="{DynamicResource T.Text}"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Template">
@@ -973,6 +974,7 @@
                                 <ContentPresenter ContentSource="Icon" VerticalAlignment="Center" HorizontalAlignment="Left"/>
                                 <TextBlock x:Name="check" Text="&#xE73E;" FontFamily="{StaticResource F.Icons}" FontSize="12" VerticalAlignment="Center" Visibility="Collapsed" Foreground="{DynamicResource T.Accent}"/>
                                 <ContentPresenter Grid.Column="1" ContentSource="Header" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                                <TextBlock x:Name="keys" Grid.Column="2" Text="{TemplateBinding InputGestureText}" FontSize="11" Margin="22,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource T.Text2}"/>
                                 <TextBlock x:Name="arrow" Grid.Column="2" Text="&#xE76C;" FontFamily="{StaticResource F.Icons}" FontSize="10" Margin="14,0,0,0"
                                            VerticalAlignment="Center" Visibility="Collapsed" Foreground="{DynamicResource T.Text2}"/>
                             </Grid>
@@ -992,6 +994,9 @@
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="check" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="InputGestureText" Value="">
+                            <Setter TargetName="keys" Property="Visibility" Value="Collapsed"/>
                         </Trigger>
                         <Trigger Property="HasItems" Value="True">
                             <Setter TargetName="arrow" Property="Visibility" Value="Visible"/>
