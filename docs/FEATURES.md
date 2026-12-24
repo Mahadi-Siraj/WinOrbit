@@ -176,7 +176,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [x] Rain on the glass while it's raining, or always (opt-in) *(2.1)*
 - [x] Snow in the island like a snow globe, with the weather or always (opt-in) *(2.1)*
 - [ ] A "day ring" on the rim showing how much of the day has passed (idea)
-- [ ] Island as a movable magnifying lens (idea)
+- [x] Island as a movable magnifying lens
 - [ ] Reserve a strip so maximised windows don't go under the island (option)
 
 ### Music Mode — [11](research/11-music-mode.md)
@@ -207,7 +207,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Tap-to-sync lyric editor (later)
 - [ ] Soften explicit words (option, no guarantee)
 - [ ] Backgrounds: album art (default), wallpaper snapshot, image, MP4, colour, gradient; blur/brightness/saturation/speed sliders
-- [ ] Generated cover for songs without art (gradient + title)
+- [x] Generated cover for songs without art (gradient + title)
 - [ ] Vinyl art style that rotates slowly (option)
 - [ ] Ring visualiser around the art; music line as the Minimal visualiser
 - [ ] "Glass ripple" visualiser (the lens ripples with the music)
@@ -322,7 +322,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [x] Warn when a calendar event starts before a focus session ends
 - [ ] Gaming profile: hidden or minimal pill, only calls/battery/music
 - [ ] Optional local playtime per game
-- [ ] FAQ entry: why WinOrbit is anti-cheat safe
+- [x] FAQ entry: why WinOrbit is anti-cheat safe
 - [ ] Merge profiles to Focus/Study, Gaming, Night, Minimal (+ custom)
 - [ ] Night profile: dimmer glass, Calm motion, warmer accent, fewer cards
 - [ ] Ambient view (big clock + slow gradient) without music
@@ -343,7 +343,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] One local library for themes, sets, presets and extensions
 
 ### Weather, prayer times, devices — [13 §61–63](research/13-modes-ai-devices-edge-cases.md#61-weather)
-- [ ] **Weather attribution line** ("Weather data by Open-Meteo.com", CC BY 4.0), in the weather page and About
+- [x] **Weather attribution line** ("Weather data by Open-Meteo.com", CC BY 4.0), in the weather page and About
 - [ ] Hourly line graph, 7-day forecast, wind, humidity, sunrise/sunset
 - [ ] Several saved cities
 - [ ] Sky-gradient weather panel; animated icons (static with Reduced Motion)

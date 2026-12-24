@@ -30,6 +30,7 @@ public static class ColourPick
     public static async void Start()
     {
         if (Active) { CloseAll(); return; }
+        ReadingLens.CloseNow();
         if (TextGrab.Active) TextGrab.CloseAll();
         if (ScreenCapture.Active) ScreenCapture.CloseAll();
         try

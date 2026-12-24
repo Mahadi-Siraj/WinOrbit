@@ -175,6 +175,7 @@ Apps (desktop and Store, with icons), Windows and WinOrbit settings, actions (da
 ### 📸 Screen tools
 * **Copy text from screen** — <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>: the screens freeze, the text on them lights up, drag over what you want and it's copied. Read by Windows' own text recognition, on this PC.
 * **Mark up screenshots**: arrows, boxes, numbers and words, and one button that finds emails, phone numbers, cards and keys and hides them. It can miss some, so check before you share.
+* **Magnifying lens**: a round glass flies out of the island to your pointer and enlarges the live screen under it. Clicks go through it.
 * **Pick a colour**: a glass drop magnifies the pixels under the pointer and names the colour. Click to copy it as HEX, RGB or HSL.
 * **Screenshots and screen recording** — <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd>: an area, a window or the whole screen. Photos are copied and fly into the island; videos are MP4 with your speakers' sound (never the microphone), with a stop button on the island.
 * **Game bar** — <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd>: CPU, GPU (with temperature on NVIDIA) and RAM in a corner while you play. Clicks go through it, it's left out of recordings, and it can show itself in full-screen games. No FPS counter: that needs code inside the game, which WinOrbit never runs.

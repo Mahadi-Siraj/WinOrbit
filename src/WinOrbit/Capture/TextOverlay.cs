@@ -28,6 +28,7 @@ public static class TextGrab
     public static void Start()
     {
         if (Active) { CloseAll(); return; }
+        ReadingLens.CloseNow();
         if (ColourPick.Active) ColourPick.CloseAll();
         try
         {

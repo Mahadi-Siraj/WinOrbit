@@ -115,14 +115,14 @@ public partial class IslandWindow
 
         var now = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         now.Children.Add(Ui.Text(p.WeatherPlace.ToUpper(ci), "Text.Label", 11).With(t => t.TextTrimming = TextTrimming.CharacterEllipsis));
-        now.Children.Add(new TextBlock { Text = $"{r.Temperature:0}°", FontSize = 40, FontWeight = FontWeights.SemiBold, Margin = new Thickness(-2, -4, 0, -4) });
+        now.Children.Add(new TextBlock { Text = $"{r.Temperature:0}°", FontSize = S.PanelHeight < 285 ? 32 : 40, FontWeight = FontWeights.SemiBold, Margin = new Thickness(-2, -4, 0, -4) });
         now.Children.Add(Ui.Text($"{text} · feels {r.Feels:0}°", "Text.Body", 12.5));
         var details = new List<string>();
         if (r.Days.Count > 0) details.Add($"H {r.Days[0].Max:0}°  L {r.Days[0].Min:0}°");
         details.Add($"{r.Wind:0} {wind}");
-        if (r.Humidity >= 0) details.Add($"{r.Humidity}%");
+        if (r.Humidity >= 0 && S.PanelWidth >= 440) details.Add($"{r.Humidity}%");
         if (SunEvent(r) is { } sun) details.Add(sun);
-        now.Children.Add(Ui.Text(string.Join(" · ", details), "Text.Caption", 11.5).With(t => { t.Margin = new Thickness(0, 2, 0, 0); t.TextTrimming = TextTrimming.CharacterEllipsis; }));
+        now.Children.Add(Ui.Text(string.Join(" · ", details), "Text.Caption", 11.5).With(t => { t.Margin = new Thickness(0, 2, 0, 0); t.TextWrapping = TextWrapping.NoWrap; t.TextTrimming = TextTrimming.CharacterEllipsis; }));
         Grid.SetColumn(now, 1);
         top.Children.Add(now);
 
@@ -143,6 +143,8 @@ public partial class IslandWindow
             row.Children.Add(temps);
             days.Children.Add(row);
         }
+        // Whose data this is: Open-Meteo's licence (CC BY 4.0) asks for it next to the forecast.
+        days.Children.Add(Ui.Text("Open-Meteo.com", "Text.Caption", 10, null, "T.Text3").With(t => { t.HorizontalAlignment = HorizontalAlignment.Right; t.Margin = new Thickness(0, 3, 0, 0); }));
         Grid.SetColumn(days, 2);
         top.Children.Add(days);
         root.Children.Add(top);
@@ -151,6 +153,7 @@ public partial class IslandWindow
         var hours = r.Hours.Skip(1).Where((_, i) => i % 2 == 0).Take(6).ToList();
         if (hours.Count > 0)
         {
+            var wet = hours.Any(h => h.RainChance >= 30);
             var strip = new UniformGrid { Rows = 1, Columns = hours.Count };
             foreach (var h in hours)
             {
@@ -158,10 +161,10 @@ public partial class IslandWindow
                 cell.Children.Add(Ui.Text(h.Time.ToString(h24 ? "HH:mm" : "h tt", ci), "Text.Caption", 11).With(t => t.HorizontalAlignment = HorizontalAlignment.Center));
                 cell.Children.Add(Ui.LineIcon(WeatherService.Describe(h.Code, h.IsDay).Icon, 18, Ink(h.Code, h.IsDay), 1.7).With(v => { v.HorizontalAlignment = HorizontalAlignment.Center; v.Margin = new Thickness(0, 4, 0, 3); }));
                 cell.Children.Add(new TextBlock { Text = $"{h.Temperature:0}°", FontSize = 12.5, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center });
-                // Rain chance only where it matters, in rain blue; an empty line keeps the cells level.
+                // Rain chance only where it matters, in rain blue; an empty line keeps the cells level (none at all on a dry day).
                 var rain = new TextBlock { Text = h.RainChance >= 30 ? $"{h.RainChance}%" : " ", FontSize = 10, HorizontalAlignment = HorizontalAlignment.Center };
                 rain.Foreground = Frozen(new SolidColorBrush(ColorMath.ForMode(Color.FromRgb(0x5A, 0xA9, 0xFF), Hub.Theme.IsDark)));
-                cell.Children.Add(rain);
+                if (wet) cell.Children.Add(rain);
                 strip.Children.Add(cell);
             }
             var card = new Border { Child = strip, Padding = new Thickness(6, 7, 6, 4), Margin = new Thickness(0, 10, 0, 0) };

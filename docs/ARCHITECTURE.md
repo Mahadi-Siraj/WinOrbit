@@ -57,6 +57,7 @@ src/WinOrbit
 |---|---|---|
 | Music Mode when nobody is at the PC | `Services/StepAway` | One timer that waits for the moment the PC could have been left, only while music plays and the option is on. Windows' own "keep the screen on" flag tells it that something is being watched. |
 | Mark up a screenshot | `Capture/MarkupWindow`, `Markup`, `PrivateBits` | Marks are records in the picture's pixels, drawn by one function on screen and in the copy. Hidden areas are replaced by a few averaged, shaken colours, never blurred. |
+| Magnifying lens | `Capture/ReadingLens`, `LensFeed` | Runs only while open. The whole screen stays on the graphics card; only the square under the glass is copied. Stops drawing when nothing under it moves, and looks 15 times a second while something else on the screen does. |
 | Pick a colour | `Capture/ColourPick`, `ColourName` | Runs only when asked for. The pixels come from the frozen picture; nothing is drawn while the pointer rests. |
 | Copy text from screen | `Capture/TextGrab`, `ScreenText` | Runs only on the shortcut. One full-screen OCR pass, then a sharper one over the chosen lines; Windows' own offline OCR. |
 | Screenshots and recording | `Capture/ScreenCapture`, `Recorder`, `Services/GpuCapture` | Photos are cut from one frozen picture; video capture runs only while recording. Video goes to Windows' hardware encoder through `MediaTranscoder`; sound is speaker loopback, never the microphone. |

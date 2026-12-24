@@ -215,6 +215,7 @@ public sealed class SettingsPage : PageBase
             HotkeyRow("Search apps, settings and actions", G.HotkeyLauncher, v => G.HotkeyLauncher = v),
             HotkeyRow("Copy text from screen", G.HotkeyText, v => G.HotkeyText = v),
             HotkeyRow("Pick a colour from the screen", G.HotkeyColour, v => G.HotkeyColour = v),
+            HotkeyRow("Magnifying lens", G.HotkeyLens, v => G.HotkeyLens = v),
             HotkeyRow("Screenshot or record the screen", G.HotkeyCapture, v => G.HotkeyCapture = v),
             HotkeyRow("Show or hide the game bar", G.HotkeyGameBar, v => G.HotkeyGameBar = v),
             HotkeyRow("Mute or unmute the microphone", G.HotkeyMic, v => G.HotkeyMic = v),
@@ -239,10 +240,16 @@ public sealed class SettingsPage : PageBase
                 catch (Exception ex) { Log.Warn("Open recordings folder: " + ex.Message); }
             }, Glyph.Folder))));
 
+        Children.Add(Kit.Fold(Capture.ReadingLens.Icon, "Magnifying lens", "A round glass that enlarges the screen under the pointer.",
+            "Clicks go through it, so everything below works as always. Ctrl + wheel changes the zoom, Ctrl + Shift + wheel the size, Esc sends it home. The picture of the screen is never saved.", Kit.FoldState.None,
+            Kit.SliderRow("Zoom", null, Capture.LensMath.LeastZoom, Capture.LensMath.MostZoom, Capture.LensMath.Zoom(C.LensZoom), v => { C.LensZoom = Math.Round(v, 1); Hub.Store.Save(); }, Capture.LensMath.Says, true, 0.1),
+            Kit.SliderRow("Size", null, Capture.LensMath.LeastSize, Capture.LensMath.MostSize, Capture.LensMath.Size(C.LensSize), v => { C.LensSize = v; Hub.Store.Save(); }, null, true, Capture.LensMath.SizeStep),
+            Kit.Row("Try it", "Opens at the pointer.", Kit.Btn("Open the lens", () => Capture.ReadingLens.Toggle(), Capture.ReadingLens.Icon))));
+
         // ---- privacy ----
         var weatherBody = new StackPanel { IsEnabled = P.NetworkAllowed, Opacity = P.NetworkAllowed ? 1 : 0.5 };
         var place = Ui.Text(P.WeatherPlace.Length > 0 ? P.WeatherPlace : "No place chosen", "Text.Caption", 12.5);
-        weatherBody.Children.Add(Kit.ToggleRow("Weather widget", "Uses Open-Meteo (no account, no key). Sends only the coordinates of the place you choose, at most twice an hour while the widget is visible.", P.WeatherEnabled, v => { P.WeatherEnabled = v; Hub.Store.Save(); Hub.Weather.Invalidate(); Hub.Widgets.Apply(); }, false, Glyph.Cloud));
+        weatherBody.Children.Add(Kit.ToggleRow("Weather widget", "Weather data by Open-Meteo.com, free to use under CC BY 4.0 (no account, no key). Sends only the coordinates of the place you choose, at most twice an hour while the widget is visible.", P.WeatherEnabled, v => { P.WeatherEnabled = v; Hub.Store.Save(); Hub.Weather.Invalidate(); Hub.Widgets.Apply(); }, false, Glyph.Cloud));
         weatherBody.Children.Add(Kit.Row("Place", null, Kit.Buttons(place, Kit.Btn("Choose…", async () =>
         {
             var q = Dialogs.Prompt("Weather place", "Type a city or town. This search is sent to Open-Meteo's geocoding service.", P.WeatherPlace, "Search");
@@ -515,6 +522,8 @@ public sealed class AboutPage : PageBase
         net.Children.Add(Kit.Row("Requests this session", ledger.Count == 0 ? "None." : "Each request WinOrbit made, newest first.", Ui.Text(ledger.Count.ToString(), "Text.Body", 14, FontWeights.SemiBold)));
         foreach (var e in ledger.Reverse().Take(12))
             net.Children.Add(Kit.Row($"{e.When:HH:mm:ss}  {e.Host}", e.Purpose, Kit.Chip(e.Result, e.Result == "OK" ? "T.Good" : "T.Warn")));
+        net.Children.Add(Kit.Row("Where online data comes from", "Weather data by Open-Meteo.com (CC BY 4.0). Synced lyrics by LRCLIB.",
+            Kit.Btn("Open-Meteo.com", () => Island.IslandWindow.OpenUri("https://open-meteo.com/"), Glyph.Globe)));
         Children.Add(Kit.Fold(Glyph.Globe, "Network ledger", "Every time it went online, and why.", "There is no telemetry, analytics or crash reporting in WinOrbit. Opening a link sends you to your own browser.", Kit.FoldState.None, net));
 
         var log = new TextBox { Text = Log.Tail(40), IsReadOnly = true, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 11.5, Height = 220, TextWrapping = TextWrapping.NoWrap, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalContentAlignment = VerticalAlignment.Top };

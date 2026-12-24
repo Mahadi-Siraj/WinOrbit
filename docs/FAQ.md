@@ -42,6 +42,14 @@ The code supports them (one island per monitor, per-monitor DPI), but they haven
 
 Counting frames needs either code running inside the game or admin-level event tracing. WinOrbit does neither, so the game bar shows CPU, GPU (with temperature on NVIDIA) and RAM only.
 
+## Can it get me banned in a game with anti-cheat?
+
+It does none of the things anti-cheat software looks for: no code is put into other programs, no hooks run inside them, no game memory is read, and there is no driver and no administrator rights. The game bar is an ordinary window lying on top, and its numbers come from Windows and the graphics driver, not from the game.
+
+While the pointer is over the island, or the magnifying lens is open, WinOrbit listens to the mouse wheel from its own process, as many mouse tools do. It never moves the mouse or types for you; the only keys it presses are play, pause and skip, when you use its music controls.
+
+No program can speak for every anti-cheat system. If a tournament allows no extra software, quit WinOrbit first (tray menu › **Quit WinOrbit**).
+
 ## Why doesn't it make my taskbar transparent?
 
 On Windows 11 that's only possible by injecting code into Explorer, which WinOrbit refuses to do. Windows' own transparency effects and taskbar accent colour are on the Tweaks page.

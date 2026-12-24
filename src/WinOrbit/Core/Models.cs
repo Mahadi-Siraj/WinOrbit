@@ -368,6 +368,9 @@ public sealed class CaptureSettings
     public bool MarkUp { get; set; }
     /// <summary>How a picked colour is written: "hex", "rgb" or "hsl" (the last one used).</summary>
     public string ColourFormat { get; set; } = "hex";
+    /// <summary>How much the magnifying lens enlarges, and how wide it is (the last ones used).</summary>
+    public double LensZoom { get; set; } = 2.5;
+    public double LensSize { get; set; } = 300;
     /// <summary>What the capture shortcut starts in: "photo" or "video" (the last one used).</summary>
     public string Mode { get; set; } = "photo";
     /// <summary>Record what the speakers play along with the picture (never the microphone).</summary>
@@ -420,6 +423,8 @@ public sealed class GeneralSettings
     public string HotkeyMic { get; set; } = "";
     /// <summary>Picks a colour from the screen. None by default.</summary>
     public string HotkeyColour { get; set; } = "";
+    /// <summary>Opens the magnifying lens, or sends it home. None by default.</summary>
+    public string HotkeyLens { get; set; } = "";
     /// <summary>Web search in the launcher opens this engine in the user's own browser: duckduckgo, google or bing.</summary>
     public string SearchEngine { get; set; } = "duckduckgo";
     /// <summary>The welcome card (choose a starting style) was completed or dismissed.</summary>

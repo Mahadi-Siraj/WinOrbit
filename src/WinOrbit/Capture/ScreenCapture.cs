@@ -54,6 +54,7 @@ public static class ScreenCapture
         if (mode == "text") { TextGrab.Start(); return; }
         if (mode == "colour") { ColourPick.Start(); return; }
         if (mode is "photo" or "video") Options.Mode = mode;
+        ReadingLens.CloseNow();
         if (TextGrab.Active) TextGrab.CloseAll();
         if (ColourPick.Active) ColourPick.CloseAll();
         try

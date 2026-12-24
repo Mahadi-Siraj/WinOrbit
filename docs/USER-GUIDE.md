@@ -15,6 +15,7 @@ Quick answers (SmartScreen, memory, Windows 10, privacy) are in the [FAQ](FAQ.md
 | Switch profile from a shortcut, Stream Deck or Task Scheduler | `WinOrbit.exe --profile lofi` (a profile's name or id, case and spaces don't matter: `study`, `gaming`, `"Lo-fi"`, `night`…) |
 | Copy text from anywhere on screen | **Ctrl+Alt+T** (change it in Settings › Keyboard shortcuts), **Copy text from screen** in the tray menu or the launcher, or `WinOrbit.exe --copy-text` (for a mouse button or Stream Deck). See [Copy text from screen](#copy-text-from-screen) |
 | Copy a colour from anywhere on screen | **Pick a colour** in the tray menu, "colour" in the launcher, **Colour** on the screenshot bar, a shortcut of your own (Settings › Keyboard shortcuts), or `WinOrbit.exe --pick-colour`. See [Pick a colour](#pick-a-colour) |
+| Enlarge what is under the pointer | **Magnifying lens** in the tray menu, "magnify" in the launcher, a shortcut of your own (Settings › Keyboard shortcuts), or `WinOrbit.exe --lens`. See [Magnifying lens](#magnifying-lens) |
 | Screenshot or record the screen | **Ctrl+Alt+S** (change it in Settings › Keyboard shortcuts), **Screenshot or record…** in the tray menu, "screenshot" or "record" in the launcher, or `WinOrbit.exe --capture` (add `photo`, `video` or `text` to open it in that mode). See [Screenshots and screen recording](#screenshots-and-screen-recording) |
 | Game bar (CPU, GPU and RAM in a corner) | **Ctrl+Alt+P** shows or hides it (change it in Settings › Keyboard shortcuts), or **Show or hide** on the Widgets page. See [Game bar](#game-bar) |
 | Screenshot that includes WinOrbit | **Screenshot with WinOrbit** in the tray menu, or `WinOrbit.exe --screenshot` (saved to your Screenshots folder and copied; add a folder after it to save there instead) |
@@ -33,6 +34,17 @@ Text in a picture, a video, an error box or a page that won't let you select it:
 * The island shows what was copied ("Copied 3 lines" and the start of it). With Clipboard history on, it is there too.
 
 The chosen area is read a second time, enlarged, so small screen text (down to about 9 points) comes out right. It uses Windows' own text recognition in the languages installed in Windows, on this PC: nothing is sent anywhere, and the frozen picture is never saved and is dropped when the overlay closes. If Windows has no text-recognition language, the overlay says so (add one in **Settings › Time & language › Language & region**).
+
+### Magnifying lens
+
+A round glass comes out of the island, flies to your pointer and enlarges the screen under it, live: videos keep playing and text keeps scrolling inside it. Open it from the tray menu, by typing "magnify" in the launcher, or with a shortcut you choose in Settings › Keyboard shortcuts (**Magnifying lens**).
+
+* Clicks and the wheel go through it, so you work as always.
+* **Ctrl + wheel** zooms, from 1.5× to 8×. **Ctrl + Shift + wheel** makes the glass bigger or smaller. Both are remembered, and both are also in Settings › Magnifying lens.
+* **Esc**, or the same shortcut again, sends it back to the island. It also goes away when you lock the PC or start a screenshot, Copy text or Pick a colour.
+* With Reduced Motion on it appears at the pointer without flying.
+
+Good to know: the lens is left out of screenshots and recordings. With Live glass on it looks through WinOrbit's own glass at what is behind it. Protected video (some streaming apps) stays black inside it. Windows 10 draws its yellow capture frame round the screen while the lens is open.
 
 ### Pick a colour
 
