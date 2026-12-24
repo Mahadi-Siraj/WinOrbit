@@ -138,7 +138,7 @@ Last updated 24 December 2026. 2.0 is released; everything marked *(2.1)* is bui
 - [ ] Media: playback speed
 - [ ] Media: hide media from chosen apps
 - [ ] Media: optional wavy progress bar
-- [ ] Microphone mute shortcut, with the call's length in the pill
+- [x] Microphone mute shortcut, with the call's length in the pill *(2.1)*
 - [ ] Option to keep the island behind maximised windows
 - [ ] Island follows the pointer between monitors
 - [ ] Translations (top 5–10 languages)

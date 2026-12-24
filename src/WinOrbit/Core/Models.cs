@@ -404,6 +404,8 @@ public sealed class GeneralSettings
     public string HotkeyGameBar { get; set; } = "Ctrl+Alt+P";
     /// <summary>Open or close Music Mode. None by default.</summary>
     public string HotkeyMusic { get; set; } = "";
+    /// <summary>Mutes or unmutes the microphone, for every app. None by default.</summary>
+    public string HotkeyMic { get; set; } = "";
     /// <summary>Web search in the launcher opens this engine in the user's own browser: duckduckgo, google or bing.</summary>
     public string SearchEngine { get; set; } = "duckduckgo";
     /// <summary>The welcome card (choose a starting style) was completed or dismissed.</summary>

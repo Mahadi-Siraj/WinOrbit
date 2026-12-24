@@ -348,6 +348,7 @@ public partial class App : Application
         Reg(g.HotkeyText, Capture.TextGrab.Start);
         Reg(g.HotkeyCapture, () => Capture.ScreenCapture.Start());
         Reg(g.HotkeyGameBar, () => Hub.GameBar.Toggle());
+        Reg(g.HotkeyMic, () => Hub.Island.ToggleMic());
         Reg(g.HotkeyMain, () => { if (_main is { IsVisible: true, IsActive: true }) _main.Hide(); else ShowMain(null); });
         if (Hub.Settings.MusicMode.Enabled) Reg(g.HotkeyMusic, Island.MusicMode.Toggle);
         if (HotkeyFailures.Count > 0) Log.Warn("Hotkeys already in use by another app: " + string.Join(", ", HotkeyFailures));

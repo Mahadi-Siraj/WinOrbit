@@ -35,6 +35,11 @@ public sealed class PrivacyIndicator : IDisposable
     /// <summary>Raised on the UI thread when the set of apps changes.</summary>
     public event Action? Changed;
 
+    /// <summary>How long the microphone has been in use, which is how long a call lasts.</summary>
+    internal CallClock Call { get; } = new();
+    /// <summary>The microphone is free again: the app that had it, and for how long. On the UI thread.</summary>
+    internal event Action<string, TimeSpan>? CallEnded;
+
     private readonly Dispatcher _ui;
     private Thread? _thread;
     private volatile bool _stop;
@@ -95,7 +100,9 @@ public sealed class PrivacyIndicator : IDisposable
         _ui.BeginInvoke(() =>
         {
             Microphone = mic; Camera = cam; Location = loc;
+            var ended = Call.Use(mic.FirstOrDefault(), DateTime.UtcNow);
             Changed?.Invoke();
+            if (ended is { } call) CallEnded?.Invoke(call.Who, call.Length);
         });
     }
 
@@ -279,4 +286,29 @@ public sealed class PrivacyIndicator : IDisposable
         catch { }   // falls back to the program file name
         return Path.GetFileNameWithoutExtension(path);
     }
+}
+
+/// <summary>The length of a call: from the moment an app takes the microphone until none has it. Apps let go of it for a moment when they change device or rejoin, which is still the same call.</summary>
+internal sealed class CallClock
+{
+    internal static readonly TimeSpan Gap = TimeSpan.FromSeconds(20);
+    private string? _who;
+    private DateTime _since, _free = DateTime.MinValue;
+    private bool _on;
+
+    /// <summary>Who has the microphone now, or null. Returns the call that this ended.</summary>
+    internal (string Who, TimeSpan Length)? Use(string? who, DateTime now)
+    {
+        if (who is null)
+        {
+            if (!_on) return null;
+            (_on, _free) = (false, now);
+            return (_who!, now - _since);
+        }
+        if (!_on && now - _free > Gap) (_who, _since) = (who, now);
+        _on = true;
+        return null;
+    }
+
+    internal TimeSpan Length(DateTime now) => _on && now > _since ? now - _since : TimeSpan.Zero;
 }

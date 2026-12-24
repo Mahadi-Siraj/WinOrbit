@@ -134,6 +134,7 @@
                                 <TextBlock x:Name="CCallGlyph" Text="&#xE720;" Style="{StaticResource Icon}" FontSize="12" Foreground="#FF9F0A"/>
                             </Border>
                             <TextBlock x:Name="CCallText" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" MaxWidth="170" TextTrimming="CharacterEllipsis"/>
+                            <d:RollingText x:Name="CCallTime" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource T.Text2}"/>
                             <d:Equalizer x:Name="CCallEq" Margin="9,0,0,0" External="True"/>
                         </StackPanel>
                         <StackPanel x:Name="CMedia" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">

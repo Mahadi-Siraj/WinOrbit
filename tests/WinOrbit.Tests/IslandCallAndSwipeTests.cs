@@ -68,6 +68,37 @@ public class IslandCallAndSwipeTests
         => Assert.Equal(expected, MicMeter.Label(apps, muted));
 
     [Fact]
+    public void A_call_lasts_from_taking_the_microphone_to_leaving_it()
+    {
+        var clock = new CallClock();
+        var t = new DateTime(2026, 12, 25, 10, 0, 0, DateTimeKind.Utc);
+        Assert.Null(clock.Use(null, t));
+        Assert.Equal(TimeSpan.Zero, clock.Length(t));
+        Assert.Null(clock.Use("Teams", t));
+        Assert.Null(clock.Use("Discord", t.AddMinutes(1)));   // a second app, or another first one: still the same time
+        Assert.Equal(TimeSpan.FromMinutes(5), clock.Length(t.AddMinutes(5)));
+        Assert.Equal(TimeSpan.Zero, clock.Length(t.AddMinutes(-5)));   // the clock was set back
+        Assert.Equal(("Teams", TimeSpan.FromMinutes(24)), clock.Use(null, t.AddMinutes(24)));
+        Assert.Null(clock.Use(null, t.AddMinutes(24)));
+        Assert.Equal(TimeSpan.Zero, clock.Length(t.AddMinutes(24)));
+    }
+
+    [Fact]
+    public void Letting_go_of_the_microphone_for_a_moment_is_the_same_call()
+    {
+        var clock = new CallClock();
+        var t = new DateTime(2026, 12, 25, 10, 0, 0, DateTimeKind.Utc);
+        clock.Use("Teams", t);
+        clock.Use(null, t.AddMinutes(10));
+        clock.Use("Teams", t.AddMinutes(10).AddSeconds(5));
+        Assert.Equal(TimeSpan.FromMinutes(12), clock.Length(t.AddMinutes(12)));
+        clock.Use(null, t.AddMinutes(20));
+        clock.Use("Zoom", t.AddMinutes(30));
+        Assert.Equal(TimeSpan.FromMinutes(1), clock.Length(t.AddMinutes(31)));
+        Assert.Equal("Zoom", clock.Use(null, t.AddMinutes(32))!.Value.Who);
+    }
+
+    [Fact]
     public void Voice_level_rests_low_in_silence_and_never_overflows()
     {
         Assert.Equal(0.18, MicMeter.Level(0), 3);

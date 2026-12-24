@@ -72,6 +72,7 @@ public partial class IslandWindow
         InitSplit();
         Hub.Island.Rain.RainSoon += OnRainSoon;
         Hub.Island.Rain.Checked += UpdateSky;
+        Hub.Privacy.CallEnded += OnCallEnded;
         Hub.Weather.Invalidated += RefreshWeather;
         Hub.Island.Language.Changed += OnLanguage;
         Pill.AllowDrop = true;
@@ -123,6 +124,7 @@ public partial class IslandWindow
         CleanupFiles();
         Hub.Island.Rain.RainSoon -= OnRainSoon;
         Hub.Island.Rain.Checked -= UpdateSky;
+        Hub.Privacy.CallEnded -= OnCallEnded;
         Hub.Weather.Invalidated -= RefreshWeather;
         Hub.Island.Language.Changed -= OnLanguage;
     }

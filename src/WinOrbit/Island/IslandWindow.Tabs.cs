@@ -261,9 +261,8 @@ public partial class IslandWindow
         {
             var muted = Audio.GetMicMute();
             if (muted is null) { OpenUri("ms-settings:sound"); return; }
-            Audio.SetMicMute(!muted.Value);
+            Hub.Island.ToggleMic();
             RefreshQuick();
-            Peek(muted.Value ? "" : "", muted.Value ? "Microphone on" : "Microphone muted", 1.5);
         }, () => OpenUri("ms-settings:sound"));
         Add("awake", LineIcons.Cup, "Keep awake", () =>
         {

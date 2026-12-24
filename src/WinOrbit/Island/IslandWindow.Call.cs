@@ -60,7 +60,7 @@ public partial class IslandWindow
             if (CNormal.Visibility == Visibility.Visible && !_expanded) { Pop(CCall); Droplet(1); }
         }
         _callShown = show;
-        if (show) PaintCall();
+        if (show) { PaintCall(); PaintCallTime(); }
         UpdateCallDrive();
     }
 
@@ -77,6 +77,30 @@ public partial class IslandWindow
         System.Windows.Automation.AutomationProperties.SetName(CCallMute, (string)CCallMute.ToolTip);
         CCallEq.Tint(_callMuted ? Color.FromArgb(0x80, 0xA1, 0xA1, 0xAA) : CallOrange);
         CCallEq.Visibility = _callMuted ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>Returns true when it became wider or narrower.</summary>
+    private bool PaintCallTime()
+    {
+        var text = T(CallDemo ? DemoLength + (DateTime.UtcNow - _callDemoUntil.AddSeconds(-8)) : Hub.Privacy.Call.Length(DateTime.UtcNow));
+        var other = text.Length != CCallTime.Text.Length;
+        CCallTime.Text = text;
+        return other;
+    }
+
+    /// <summary>The microphone was muted or unmuted with the shortcut or the launcher.</summary>
+    internal void MicChanged(bool? muted, bool worked)
+    {
+        if (muted is not { } off) Peek(Glyph.Warning, "There is no microphone", 2);
+        else if (!worked) Peek(Glyph.Warning, "Windows didn't allow that change", 2);
+        else if (_callTimer?.IsEnabled == true && !CallDemo) { CheckCallMute(); Pop(CCallGlyph, 0.6); Droplet(0.45); }
+        else Peek(off ? GlyphMicOff : GlyphMic, off ? "Microphone muted" : "Microphone on", 1.8);
+    }
+
+    /// <summary>After a real call, how long it was.</summary>
+    private void OnCallEnded(string who, TimeSpan length)
+    {
+        if (S.CallPill && length >= TimeSpan.FromMinutes(1)) TryNote(GlyphMic, $"{who} · {LeaveBy.Length((int)length.TotalMinutes)}");
     }
 
     /// <summary>The level timer runs only while the pill is actually on screen.</summary>
@@ -96,7 +120,9 @@ public partial class IslandWindow
     private void CheckCallMute()
     {
         var muted = CallDemo ? _demoMuted : Mic.Muted ?? false;
-        if (muted != _callMuted) { _callMuted = muted; PaintCall(); FitCompact(); }
+        var fit = PaintCallTime();
+        if (muted != _callMuted) { _callMuted = muted; PaintCall(); fit = true; }
+        if (fit) FitCompact();
         UpdateCallDrive();
     }
 
@@ -121,6 +147,7 @@ public partial class IslandWindow
     }
 
     /// <summary>Preview: a pretend call for eight seconds, with a working (pretend) mute button.</summary>
+    private static readonly TimeSpan DemoLength = TimeSpan.FromSeconds(12 * 60 + 34);
     private void DemoCall()
     {
         _callDemoUntil = DateTime.UtcNow.AddSeconds(8);
