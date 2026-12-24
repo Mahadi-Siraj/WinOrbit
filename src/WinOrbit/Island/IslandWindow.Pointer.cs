@@ -97,13 +97,27 @@ public partial class IslandWindow
 
     private void OnWheel(object sender, MouseWheelEventArgs e) { if (OnUpDownScroll(e.Delta)) e.Handled = true; }
 
+    private readonly WheelGuard _wheelGuard = new();
+
+    /// <summary>The volume after a turn of the wheel: a notch is two hundredths, and a touchpad's small steps their share of that.</summary>
+    internal static double VolumeAfter(double volume, int delta) => Math.Clamp(volume + delta / 120.0 * 0.02, 0, 1);
+
+    /// <summary>The middle button on the closed capsule plays or pauses.</summary>
+    private void OnMiddle(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Middle || _expanded || !Hub.Media.HasTrack) return;
+        e.Handled = true;
+        Peek(Hub.Media.IsPlaying ? Glyph.Pause : Glyph.Play, Hub.Media.IsPlaying ? "Paused" : "Playing", 1.2);
+        Hub.Media.PlayPause();
+    }
+
     /// <summary>The wheel over the collapsed capsule changes the volume. Returns true when it was used.</summary>
     private bool OnUpDownScroll(int delta)
     {
-        if (_expanded || delta == 0) return false;
+        if (_expanded || delta == 0 || _wheelGuard.Stray(Environment.TickCount64)) return false;
         var v = Audio.GetVolume();
         if (v is null) return false;
-        var nv = Math.Clamp(v.Value + (delta > 0 ? 0.02 : -0.02), 0, 1);
+        var nv = VolumeAfter(v.Value, delta);
         Audio.SetVolume(nv);
         if (!S.VolumeHud) Peek(nv <= 0.001 ? Glyph.Mute : Glyph.Volume, $"Volume {nv * 100:0}%", 1.4);   // otherwise the HUD shows it
         return true;

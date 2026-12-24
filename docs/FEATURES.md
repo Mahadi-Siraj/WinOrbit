@@ -357,9 +357,10 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Optional 4 px edge handle; push against the edge for 300 ms to reveal
 - [ ] Hide when a window reaches the pill (Island's approach)
 - [ ] Laptop defaults: Slim, battery glance, effects lower on battery
-- [ ] Middle-click play/pause; right-click menu with quiet, through mode, hide for 1 h
+- [x] Middle-click play/pause
+- [ ] Right-click menu with quiet, through mode, hide for 1 h
 - [ ] Click-through ("through") mode
-- [ ] Ignore the wheel for 300 ms after the pointer arrives
+- [x] Ignore the wheel for 300 ms after the pointer arrives
 - [ ] Rebindable shortcuts for Music Mode, mic mute, through mode, Control Centre
 - [ ] Animated gesture diagrams in Settings; each gesture can be turned off
 - [ ] Separate switches for spring overshoot and pulsing effects

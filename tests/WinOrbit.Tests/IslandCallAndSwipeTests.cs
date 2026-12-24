@@ -17,6 +17,31 @@ public class IslandCallAndSwipeTests
     }
 
     [Fact]
+    public void A_scroll_that_was_already_moving_stays_with_the_page()
+    {
+        var g = new WheelGuard();
+        Assert.False(g.Stray(5000));
+        g.Arrive(10_000);
+        for (var t = 10_010; t < 10_900; t += 40) Assert.True(g.Stray(t));   // the same spin goes on
+        Assert.False(g.Stray(11_200));                                       // it paused: now the volume is meant
+        g.Arrive(20_000);
+        Assert.False(g.Stray(20_350));                                       // came, waited, scrolled
+        g.Arrive(30_000);
+        for (var t = 30_010; t < 31_000; t += 40) g.Stray(t);
+        Assert.False(g.Stray(31_010));                                       // never held back longer than a second
+    }
+
+    [Fact]
+    public void A_touchpad_turns_the_volume_by_as_much_as_a_wheel()
+    {
+        Assert.Equal(0.52, IslandWindow.VolumeAfter(0.5, 120), 6);
+        var v = 0.5;
+        for (var i = 0; i < 24; i++) v = IslandWindow.VolumeAfter(v, 5);
+        Assert.Equal(0.52, v, 6);
+        Assert.Equal(0, IslandWindow.VolumeAfter(0.01, -240));
+    }
+
+    [Fact]
     public void Swiping_left_goes_back()
     {
         var g = new SwipeGesture();

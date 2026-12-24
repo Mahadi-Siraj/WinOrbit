@@ -233,6 +233,25 @@ public partial class IslandWindow
 }
 
 /// <summary>
+/// A page being scrolled when the pointer slides over the island must not change the volume: the wheel counts only
+/// 300 ms after the pointer arrived, and a scroll already under way then stays the page's until it pauses, a second at most.
+/// </summary>
+internal sealed class WheelGuard
+{
+    internal const int ArriveMs = 300, PauseMs = 200, MostMs = 1000;
+    private long _came = -MostMs, _stray = -MostMs;
+
+    public void Arrive(long nowMs) => _came = nowMs;
+
+    public bool Stray(long nowMs)
+    {
+        var stray = nowMs - _came < ArriveMs || nowMs - _stray < PauseMs && nowMs - _came < MostMs;
+        if (stray) _stray = nowMs;
+        return stray;
+    }
+}
+
+/// <summary>
 /// Turns a stream of sideways scroll steps into at most one skip per swipe. A touchpad sends many small steps;
 /// a tilting wheel sends 120 per notch and repeats while held. The steps add up until they pass a threshold,
 /// which fires once; the swipe ends after a short pause, and only then can the next one fire.

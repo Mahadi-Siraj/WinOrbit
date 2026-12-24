@@ -244,6 +244,8 @@ public partial class IslandWindow : Window
         Pill.PreviewMouseWheel += (_, _) => Poke();
         PreviewKeyDown += (_, _) => Poke();
         Pill.MouseWheel += OnWheel;
+        Pill.MouseEnter += (_, _) => _wheelGuard.Arrive(Environment.TickCount64);
+        Pill.MouseDown += OnMiddle;
         Pill.MouseRightButtonUp += (_, e) => { if (!_expanded) { ShowMenu(); e.Handled = true; } };
     }
 

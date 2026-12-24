@@ -67,6 +67,7 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 - 🛟 **Safe mode**: if WinOrbit fails to start three times in a row, the next start leaves the demanding parts off, says which, and one click brings them back
 - 🏎️ **Smoother**: the equaliser, call meter and music line now move at your screen's own rate instead of about 16 pictures a second, and Live glass updates up to 60 times a second on a strong PC, up to 30 on others with the clear looks (20 with the rest), so it uses more of the processor while things move behind it
 - 🖱️ **Scrolling with some life**: one turn of the wheel glides instead of jumping, the cards trail a little behind the pointer and settle, and the ends of a page give softly. Still with Reduce motion on
+- 👆 **Middle-click the island** to play or pause. Scrolling over it is finer on a touchpad, and a page you were already scrolling no longer changes the volume when the pointer slides over the island
 - 🐛 On PCs whose graphics driver doesn't show the settings window, it is no longer drawn by the processor, so it scrolls smoothly there too
 - 🐛 The window's minimise, maximise and close buttons no longer show twice
 
