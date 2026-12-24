@@ -697,6 +697,43 @@ public static partial class Native
         finally { CloseHandle(h); }
     }
 
+    [LibraryImport(Kernel32, StringMarshalling = StringMarshalling.Utf16)] private static partial int GetApplicationUserModelId(IntPtr process, ref uint length, [Out] char[] id);
+
+    /// <summary>A packaged app's id, or null for an ordinary program.</summary>
+    public static string? ProcessAppId(uint pid)
+    {
+        var h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (h == IntPtr.Zero) return null;
+        try
+        {
+            var buffer = new char[260];
+            var length = (uint)buffer.Length;
+            return GetApplicationUserModelId(h, ref length, buffer) == 0 && length > 1 ? new string(buffer, 0, (int)length - 1) : null;
+        }
+        finally { CloseHandle(h); }
+    }
+
+    [LibraryImport(Shell32)] private static partial int SHGetPropertyStoreForWindow(IntPtr hWnd, in Guid iid, out IntPtr store);
+
+    /// <summary>The app id a window gives itself (System.AppUserModel.ID), or null. Web apps and some large programs do.</summary>
+    public static string? WindowAppId(IntPtr hWnd)
+    {
+        if (SHGetPropertyStoreForWindow(hWnd, typeof(IPropertyStore).GUID, out var pointer) != 0 || pointer == IntPtr.Zero) return null;
+        try
+        {
+            var store = (IPropertyStore)Marshal.GetObjectForIUnknown(pointer);
+            var key = new PropertyKey { fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), pid = 5 };
+            try
+            {
+                if (store.GetValue(ref key, out var value) != 0) return null;
+                try { return value.Type == 31 /* VT_LPWSTR */ ? Marshal.PtrToStringUni(value.Pointer) : null; }
+                finally { PropVariantClear(ref value); }
+            }
+            finally { Marshal.ReleaseComObject(store); }
+        }
+        finally { Marshal.Release(pointer); }
+    }
+
     // ======================================================================================== advapi32
 
     /// <summary>Ask Windows to signal an event when a registry key (or its subkeys) changes, instead of polling it.</summary>
