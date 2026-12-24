@@ -356,6 +356,8 @@ public sealed class AutomationSettings
 /// <summary>Screenshots and screen recordings (Capture/ScreenCapture.cs). Everything stays on this PC.</summary>
 public sealed class CaptureSettings
 {
+    /// <summary>How a picked colour is written: "hex", "rgb" or "hsl" (the last one used).</summary>
+    public string ColourFormat { get; set; } = "hex";
     /// <summary>What the capture shortcut starts in: "photo" or "video" (the last one used).</summary>
     public string Mode { get; set; } = "photo";
     /// <summary>Record what the speakers play along with the picture (never the microphone).</summary>
@@ -406,6 +408,8 @@ public sealed class GeneralSettings
     public string HotkeyMusic { get; set; } = "";
     /// <summary>Mutes or unmutes the microphone, for every app. None by default.</summary>
     public string HotkeyMic { get; set; } = "";
+    /// <summary>Picks a colour from the screen. None by default.</summary>
+    public string HotkeyColour { get; set; } = "";
     /// <summary>Web search in the launcher opens this engine in the user's own browser: duckduckgo, google or bing.</summary>
     public string SearchEngine { get; set; } = "duckduckgo";
     /// <summary>The welcome card (choose a starting style) was completed or dismissed.</summary>

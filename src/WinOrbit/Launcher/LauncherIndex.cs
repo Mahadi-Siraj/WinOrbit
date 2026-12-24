@@ -114,6 +114,7 @@ public static class LauncherIndex
         else yield return Act("focus", $"Start a {t.FocusMinutes}-minute focus", "Focus timer", "focus pomodoro timer start work", Design.Glyph.Stopwatch, () => { t.SetMode(Services.TimerMode.Focus); t.Start(); });
         yield return Act("text", "Copy text from screen", string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyText) ? "Drag over any text on screen" : "Drag over any text on screen · " + Hub.Settings.General.HotkeyText,
             "copy text screen ocr extract read recognise recognize grab", "", () => Capture.TextGrab.StartSoon());
+        yield return Act("colour", "Pick a colour from the screen", "Point at anything; a click copies it as " + Hub.Settings.Capture.ColourFormat.ToUpperInvariant(), "colour color picker eyedropper dropper hex rgb hsl pick", Capture.ColourPick.Icon, () => Capture.ColourPick.StartSoon());
         var capture = string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyCapture) ? "" : " · " + Hub.Settings.General.HotkeyCapture;
         if (Capture.ScreenCapture.Recording)
             yield return Act("record-stop", $"Stop recording ({Services.Fmt.Clock(Capture.ScreenCapture.Elapsed)})", "Screen recording", "stop recording record screen video capture",

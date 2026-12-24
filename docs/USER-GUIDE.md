@@ -14,6 +14,7 @@ Quick answers (SmartScreen, memory, Windows 10, privacy) are in the [FAQ](FAQ.md
 | Open a section from a shortcut | `WinOrbit.exe --page widgets` (any of: home, appearance, studio, wallpaper, island, widgets, rainmeter, tweaks, profiles, settings, about) |
 | Switch profile from a shortcut, Stream Deck or Task Scheduler | `WinOrbit.exe --profile lofi` (a profile's name or id, case and spaces don't matter: `study`, `gaming`, `"Lo-fi"`, `night`…) |
 | Copy text from anywhere on screen | **Ctrl+Alt+T** (change it in Settings › Keyboard shortcuts), **Copy text from screen** in the tray menu or the launcher, or `WinOrbit.exe --copy-text` (for a mouse button or Stream Deck). See [Copy text from screen](#copy-text-from-screen) |
+| Copy a colour from anywhere on screen | **Pick a colour** in the tray menu, "colour" in the launcher, **Colour** on the screenshot bar, a shortcut of your own (Settings › Keyboard shortcuts), or `WinOrbit.exe --pick-colour`. See [Pick a colour](#pick-a-colour) |
 | Screenshot or record the screen | **Ctrl+Alt+S** (change it in Settings › Keyboard shortcuts), **Screenshot or record…** in the tray menu, "screenshot" or "record" in the launcher, or `WinOrbit.exe --capture` (add `photo`, `video` or `text` to open it in that mode). See [Screenshots and screen recording](#screenshots-and-screen-recording) |
 | Game bar (CPU, GPU and RAM in a corner) | **Ctrl+Alt+P** shows or hides it (change it in Settings › Keyboard shortcuts), or **Show or hide** on the Widgets page. See [Game bar](#game-bar) |
 | Screenshot that includes WinOrbit | **Screenshot with WinOrbit** in the tray menu, or `WinOrbit.exe --screenshot` (saved to your Screenshots folder and copied; add a folder after it to save there instead) |
@@ -32,6 +33,19 @@ Text in a picture, a video, an error box or a page that won't let you select it:
 * The island shows what was copied ("Copied 3 lines" and the start of it). With Clipboard history on, it is there too.
 
 The chosen area is read a second time, enlarged, so small screen text (down to about 9 points) comes out right. It uses Windows' own text recognition in the languages installed in Windows, on this PC: nothing is sent anywhere, and the frozen picture is never saved and is dropped when the overlay closes. If Windows has no text-recognition language, the overlay says so (add one in **Settings › Time & language › Language & region**).
+
+### Pick a colour
+
+Type "colour" in the launcher, choose **Pick a colour** in the tray menu, or press **Colour** (or **C**) on the screenshot bar. To have it on a key, set **Pick a colour from the screen** in Settings › Keyboard shortcuts.
+
+* The screens freeze, and a glass drop round the pointer shows the pixels under it large. Its rim takes the colour in the middle, with the colour's code and a plain name below it.
+* **Click** (or **Enter**) copies the code, and the drop falls into the island with it.
+* **Shift+click** keeps a colour and goes on, up to eight. The label then says how well the colour under the pointer can be read on the last one you kept. The final click copies them all, a line each.
+* **F** changes how colours are written: `#0A84FF`, `rgb(10, 132, 255)` or `hsl(210, 100%, 52%)`. It is remembered.
+* The **wheel** goes closer or further. The **arrow keys** move one pixel, with **Shift** ten.
+* **Esc** or a right-click cancels.
+
+The frozen picture stays in memory on this PC and is dropped when the drop goes.
 
 ### Screenshots and screen recording
 
@@ -53,7 +67,7 @@ Press **Ctrl+Alt+S**. The screens freeze, dim, and a glass bar appears with **Te
 * **Sound** (on by default) records what your speakers play, **never the microphone**. **Pointer** chooses whether your mouse pointer is in the video. Both are on the bar and in Settings.
 * A recording needs at least 1 GB free on the drive. If the screen's resolution changes, the recording stops there and keeps what it has. Quitting WinOrbit waits up to 25 seconds for pending captures, including a video you just stopped. Wait for the saved card before quitting if the encoder is slow.
 
-**Text** hands over to [Copy text from screen](#copy-text-from-screen). **Esc** or a right-click closes the bar.
+**Text** hands over to [Copy text from screen](#copy-text-from-screen), and **Colour** (in Photo) to [Pick a colour](#pick-a-colour). **Esc** or a right-click closes the bar.
 
 The frozen picture is kept only while the bar is open. Recording uses Windows' own screen-capture and video encoder, on this PC: nothing is uploaded, and only the files you see are saved. While **Live glass** is on, screenshots include WinOrbit's island and widgets, but recordings leave them out (including WinOrbit's own); see [Troubleshooting](#troubleshooting).
 

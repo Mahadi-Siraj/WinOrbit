@@ -28,24 +28,16 @@ public static class TextGrab
     public static void Start()
     {
         if (Active) { CloseAll(); return; }
+        if (ColourPick.Active) ColourPick.CloseAll();
         try
         {
-            int x = Native.GetSystemMetrics(Native.SM_XVIRTUALSCREEN), y = Native.GetSystemMetrics(Native.SM_YVIRTUALSCREEN);
-            int w = Native.GetSystemMetrics(Native.SM_CXVIRTUALSCREEN), h = Native.GetSystemMetrics(Native.SM_CYVIRTUALSCREEN);
-            if (w <= 0 || h <= 0) return;
-            var screens = Snapshot.CaptureScreens(x, y, w, h);
-            Native.GetCursorPos(out var cursor);
             TextOverlay? focus = null;
-            foreach (var mon in Monitors.All())
+            foreach (var (mon, shot, pointer) in FrozenScreens.Take())
             {
-                var part = new Int32Rect(mon.Bounds.Left - x, mon.Bounds.Top - y, mon.Bounds.Width, mon.Bounds.Height);
-                if (part.X < 0 || part.Y < 0 || part.X + part.Width > w || part.Y + part.Height > h || part.Width <= 0 || part.Height <= 0) continue;
-                var shot = new CroppedBitmap(screens, part);
-                shot.Freeze();
                 var overlay = new TextOverlay(mon, shot);
                 Open.Add(overlay);
                 overlay.Show();
-                if (cursor.X >= mon.Bounds.Left && cursor.X < mon.Bounds.Right && cursor.Y >= mon.Bounds.Top && cursor.Y < mon.Bounds.Bottom) focus = overlay;
+                if (pointer) focus = overlay;
             }
             (focus ?? Open.FirstOrDefault())?.TakeFocus();
             Log.Info($"Copy text from screen: opened on {Open.Count} screen(s)");
@@ -88,158 +80,38 @@ public static class TextGrab
 }
 
 /// <summary>One screen's frozen picture with the recognised text drawn over it, and the pointer and keys that pick from it.</summary>
-internal sealed class TextOverlay : Window
+internal sealed class TextOverlay : FrozenWindow
 {
-    private readonly MonitorInfo _mon;
-    private BitmapSource? _shot;
-    private readonly int _shotWidth, _shotHeight;
     private readonly TextLayer _layer = new();
-    private readonly Border _hint;
-    private readonly StackPanel _hintBody = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
     private IReadOnlyList<ReadLine> _lines = Array.Empty<ReadLine>();   // in the picture's pixels
     private bool _read, _busy;
     private Point? _down;
     private bool _dragging;
 
-    public TextOverlay(MonitorInfo mon, BitmapSource shot)
+    public TextOverlay(MonitorInfo mon, BitmapSource shot) : base(mon, shot, "Copy text", "Copy text from screen", "\uE8D2")
     {
-        _mon = mon;
-        _shot = shot;
-        _shotWidth = shot.PixelWidth;
-        _shotHeight = shot.PixelHeight;
-        Title = "WinOrbit Copy text";
-        WindowStyle = WindowStyle.None;
-        AllowsTransparency = true;          // layered windows draw reliably on every GPU driver
-        Background = Brushes.Black;
-        ShowInTaskbar = false;
-        Topmost = true;
-        ResizeMode = ResizeMode.NoResize;
-        WindowStartupLocation = WindowStartupLocation.Manual;
-        var scale = mon.Scale <= 0 ? 1 : mon.Scale;
-        Left = mon.Bounds.Left / scale;
-        Top = mon.Bounds.Top / scale;
-        Width = mon.Bounds.Width / scale;
-        Height = mon.Bounds.Height / scale;
-        Cursor = Cursors.Cross;
-        UseLayoutRounding = true;
-        SetResourceReference(FontFamilyProperty, "F.Family");
-        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
-        System.Windows.Automation.AutomationProperties.SetName(this, "Copy text from screen");
-
-        var image = new Image { Source = shot, Stretch = Stretch.Fill };
-        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
-
-        // The hint sits away from the island (at the bottom, above the taskbar, while the island is on the top edge).
-        var bottom = ScreenText.HintAtBottom(Hub.Settings.Island.Enabled, Hub.Settings.Island.Edge);
-        var taskbar = Math.Max(0, mon.Bounds.Bottom - mon.Work.Bottom) / scale;
-        var glyph = new TextBlock { Text = "\uE8D2", FontSize = 13, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        glyph.SetResourceReference(TextBlock.FontFamilyProperty, "F.Icons");
-        var icon = new Border
-        {
-            Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Margin = new Thickness(0, 0, 12, 0),
-            Background = new SolidColorBrush(ScreenText.Vivid((TryFindResource("T.Accent") as SolidColorBrush)?.Color ?? Colors.SteelBlue)),
-            Child = glyph,
-        };
-        _hint = new Border
-        {
-            CornerRadius = new CornerRadius(22),
-            Padding = new Thickness(9, 8, 16, 8),
-            BorderThickness = new Thickness(1),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = bottom ? VerticalAlignment.Bottom : VerticalAlignment.Top,
-            Margin = bottom ? new Thickness(0, 0, 0, taskbar + 26) : new Thickness(0, 26, 0, 0),
-            IsHitTestVisible = false,
-            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, _hintBody } },
-            Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 24, ShadowDepth = 4, Opacity = 0.35, Color = Colors.Black },
-        };
-        _hint.SetResourceReference(Border.BackgroundProperty, "T.PopupFrost");
-        _hint.SetResourceReference(Border.BorderBrushProperty, "T.Rim");
         Say("Finding text…");
 
-        Content = new Grid { Children = { image, _layer, _hint } };
-
-        SourceInitialized += (_, _) => Place();
+        Room.Children.Insert(1, _layer);
         Loaded += async (_, _) =>
         {
-            Place();   // again, after Windows has given the window its screen's DPI
             _layer.Start();
-            if (Motion.Intensity > 0.01)
-            {
-                _hint.Opacity = 0;
-                var lift = new TranslateTransform(0, _hint.VerticalAlignment == VerticalAlignment.Bottom ? 12 : -12);
-                _hint.RenderTransform = lift;
-                Motion.To(_hint, OpacityProperty, 1, 180);
-                Motion.To(lift, TranslateTransform.YProperty, 0, 320, Motion.Spring);
-            }
             await ReadAll();
         };
-        Closed += (_, _) => { _layer.Stop(); _shot = null; TextGrab.Forget(this); };
+        Closed += (_, _) => { _layer.Stop(); TextGrab.Forget(this); };
     }
 
-    /// <summary>Exactly over its screen, in device pixels, above everything else.</summary>
-    private void Place()
-    {
-        var hwnd = new WindowInteropHelper(this).Handle;
-        if (hwnd == IntPtr.Zero) return;
-        Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, _mon.Bounds.Left, _mon.Bounds.Top, _mon.Bounds.Width, _mon.Bounds.Height, Native.SWP_NOACTIVATE);
-    }
-
-    public void TakeFocus()
-    {
-        Activate();
-        Native.SetForegroundWindow(new WindowInteropHelper(this).Handle);
-        Focus();
-    }
-
-    /// <summary>Device pixels of the picture per DIP of this window.</summary>
-    private double PixelsPerDip => ActualWidth > 0 ? _shotWidth / ActualWidth : 1;
-
-    private Point ToPixels(Point p) => new(p.X * PixelsPerDip, p.Y * PixelsPerDip);
     private Rect ToPixels(Rect r) => r.IsEmpty ? r : new Rect(r.X * PixelsPerDip, r.Y * PixelsPerDip, r.Width * PixelsPerDip, r.Height * PixelsPerDip);
-
-    /// <summary>
-    /// The hint's words. Keys in square brackets (<c>[Esc]</c>, <c>[Ctrl] [A]</c>) are drawn as keycaps, and a
-    /// <c>·</c> becomes a quiet separator.
-    /// </summary>
-    private void Say(string text)
-    {
-        _hintBody.Children.Clear();
-        foreach (var part in System.Text.RegularExpressions.Regex.Split(text, @"(\[[^\]]+\]|·)"))
-        {
-            if (string.IsNullOrWhiteSpace(part)) continue;
-            if (part == "·")
-            {
-                var dot = new Border { Width = 3, Height = 3, CornerRadius = new CornerRadius(1.5), Margin = new Thickness(12, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
-                dot.SetResourceReference(Border.BackgroundProperty, "T.Text3");
-                _hintBody.Children.Add(dot);
-            }
-            else if (part.StartsWith('[') && part.EndsWith(']'))
-            {
-                var cap = new Border { CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1), Padding = new Thickness(6, 1, 6, 2), Margin = new Thickness(2, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center };
-                cap.SetResourceReference(Border.BackgroundProperty, "T.Input");
-                cap.SetResourceReference(Border.BorderBrushProperty, "T.Stroke");
-                cap.Child = Ui.Text(part[1..^1], "Text.Caption", 11, FontWeights.SemiBold, "T.Text");
-                _hintBody.Children.Add(cap);
-            }
-            else
-            {
-                var t = Ui.Text(part.Trim(), "Text.Body", 13, null, "T.Text");
-                t.VerticalAlignment = VerticalAlignment.Center;
-                t.Margin = new Thickness(3, 0, 3, 0);
-                _hintBody.Children.Add(t);
-            }
-        }
-    }
 
     private async Task ReadAll()
     {
-        if (_shot is null) return;
+        if (Shot is null) return;
         var sw = Stopwatch.StartNew();
-        var (outcome, lines) = await PictureText.ReadLinesAsync(_shot, Int32Rect.Empty, 1);
+        var (outcome, lines) = await PictureText.ReadLinesAsync(Shot, Int32Rect.Empty, 1);
         if (!IsLoaded) return;
         _lines = lines;
         _read = true;
-        Log.Info($"Copy text from screen: {lines.Count} line(s) found on {_mon.Device.Replace(@"\\.\", "")} in {sw.ElapsedMilliseconds} ms ({outcome})");
+        Log.Info($"Copy text from screen: {lines.Count} line(s) found on {Mon.Device.Replace(@"\\.\", "")} in {sw.ElapsedMilliseconds} ms ({outcome})");
         _layer.Show(lines, 1 / PixelsPerDip);
         Say(outcome switch
         {
@@ -340,15 +212,15 @@ internal sealed class TextOverlay : Window
     /// </summary>
     private async Task Finish(Rect selection, IReadOnlyList<ReadLine> picked, bool oneLine)
     {
-        if (_shot is null || _busy) return;
+        if (Shot is null || _busy) return;
         _busy = true;
         Say("Reading…");
-        var area = ScreenText.ReadArea(selection, picked, _shotWidth, _shotHeight, allLines: _lines);
+        var area = ScreenText.ReadArea(selection, picked, ShotWidth, ShotHeight, allLines: _lines);
         var text = "";
         IReadOnlyList<ReadLine> shown = picked;
         if (!area.IsEmpty)
         {
-            var (outcome, close) = await PictureText.ReadLinesAsync(_shot, area, ScreenText.CloseReadScale(area.Width, area.Height, PictureText.MaxSide));
+            var (outcome, close) = await PictureText.ReadLinesAsync(Shot, area, ScreenText.CloseReadScale(area.Width, area.Height, PictureText.MaxSide));
             if (!IsLoaded) return;
             var closePicked = ScreenText.Picked(close, ScreenText.Grown(selection, picked));
             text = ScreenText.Join(closePicked, oneLine);

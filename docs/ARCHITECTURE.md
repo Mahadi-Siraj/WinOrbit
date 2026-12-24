@@ -55,6 +55,7 @@ src/WinOrbit
 
 | Feature | Where | How it stays light and safe |
 |---|---|---|
+| Pick a colour | `Capture/ColourPick`, `ColourName` | Runs only when asked for. The pixels come from the frozen picture; nothing is drawn while the pointer rests. |
 | Copy text from screen | `Capture/TextGrab`, `ScreenText` | Runs only on the shortcut. One full-screen OCR pass, then a sharper one over the chosen lines; Windows' own offline OCR. |
 | Screenshots and recording | `Capture/ScreenCapture`, `Recorder`, `Services/GpuCapture` | Photos are cut from one frozen picture; video capture runs only while recording. Video goes to Windows' hardware encoder through `MediaTranscoder`; sound is speaker loopback, never the microphone. |
 | Music Mode | `Island/MusicMode/` | Its own window. The background drift stops when hidden and under Reduced Motion; the words draw only while something moves and sleep until the next change, with no polling. |

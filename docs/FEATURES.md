@@ -375,7 +375,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Visualiser frame cap (30/60)
 
 ### Small utilities — [14 §71](research/14-feature-decisions-and-inventory.md#71-utility-candidates)
-- [ ] Colour picker
+- [x] Colour picker *(2.1)*: a glass drop that magnifies, keeps up to eight colours, HEX, RGB or HSL, and says how well two colours read together
 - [ ] Screenshot annotation: arrows, boxes, text, **blur**
 - [ ] PC health card: disk space, uptime, battery health, pending restart
 - [ ] Network details (adapter, IP, gateway, DNS) shown locally

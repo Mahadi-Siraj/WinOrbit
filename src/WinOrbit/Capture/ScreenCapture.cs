@@ -52,30 +52,22 @@ public static class ScreenCapture
         if (_busy) { _cancelCountdown = true; return; }
         if (Active) { CloseAll(); return; }
         if (mode == "text") { TextGrab.Start(); return; }
+        if (mode == "colour") { ColourPick.Start(); return; }
         if (mode is "photo" or "video") Options.Mode = mode;
         if (TextGrab.Active) TextGrab.CloseAll();
+        if (ColourPick.Active) ColourPick.CloseAll();
         try
         {
-            int x = Native.GetSystemMetrics(Native.SM_XVIRTUALSCREEN), y = Native.GetSystemMetrics(Native.SM_YVIRTUALSCREEN);
-            int w = Native.GetSystemMetrics(Native.SM_CXVIRTUALSCREEN), h = Native.GetSystemMetrics(Native.SM_CYVIRTUALSCREEN);
-            if (w <= 0 || h <= 0) return;
             var windows = ListWindows();
             if (Hub.LiveGlass is { } glass) await glass.ReadyForShot();
             if (Active || Jobs.Closing) return;   // the shortcut twice in a row
-            var screens = Snapshot.CaptureScreens(x, y, w, h);
-            Native.GetCursorPos(out var cursor);
             CaptureOverlay? focus = null;
-            foreach (var mon in Monitors.All())
+            foreach (var (mon, shot, pointer) in FrozenScreens.Take())
             {
-                var part = new Int32Rect(mon.Bounds.Left - x, mon.Bounds.Top - y, mon.Bounds.Width, mon.Bounds.Height);
-                if (part.X < 0 || part.Y < 0 || part.X + part.Width > w || part.Y + part.Height > h || part.Width <= 0 || part.Height <= 0) continue;
-                var shot = new CroppedBitmap(screens, part);
-                shot.Freeze();
-                var mine = windows.Where(win => Overlaps(win.Bounds, mon.Bounds)).ToList();
-                var overlay = new CaptureOverlay(mon, shot, mine);
+                var overlay = new CaptureOverlay(mon, shot, windows.Where(win => Overlaps(win.Bounds, mon.Bounds)).ToList());
                 Open.Add(overlay);
                 overlay.Show();
-                if (cursor.X >= mon.Bounds.Left && cursor.X < mon.Bounds.Right && cursor.Y >= mon.Bounds.Top && cursor.Y < mon.Bounds.Bottom) focus = overlay;
+                if (pointer) focus = overlay;
             }
             (focus ?? Open.FirstOrDefault())?.TakeFocus();
             Log.Info($"Screen capture: opened on {Open.Count} screen(s), {Options.Mode}");
@@ -112,6 +104,12 @@ public static class ScreenCapture
         change();
         Hub.Store.Save();
         foreach (var o in Open) o.Refresh();
+    }
+
+    internal static void SwitchToColour()
+    {
+        CloseAll();
+        ColourPick.StartSoon(120);
     }
 
     internal static void SwitchToText()

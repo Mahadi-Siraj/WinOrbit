@@ -1,0 +1,172 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using WinOrbit.Core;
+using WinOrbit.Design;
+using WinOrbit.Interop;
+using WinOrbit.Services;
+
+namespace WinOrbit.Capture;
+
+/// <summary>A picture of every screen as it is this moment, for the tools that work on a frozen screen.</summary>
+internal static class FrozenScreens
+{
+    /// <summary>One picture for each screen; <c>Pointer</c> is true for the one the mouse pointer is on.</summary>
+    internal static List<(MonitorInfo Mon, BitmapSource Shot, bool Pointer)> Take()
+    {
+        var all = new List<(MonitorInfo, BitmapSource, bool)>();
+        int x = Native.GetSystemMetrics(Native.SM_XVIRTUALSCREEN), y = Native.GetSystemMetrics(Native.SM_YVIRTUALSCREEN);
+        int w = Native.GetSystemMetrics(Native.SM_CXVIRTUALSCREEN), h = Native.GetSystemMetrics(Native.SM_CYVIRTUALSCREEN);
+        if (w <= 0 || h <= 0) return all;
+        var screens = Snapshot.CaptureScreens(x, y, w, h);
+        Native.GetCursorPos(out var cursor);
+        foreach (var mon in Monitors.All())
+        {
+            var part = new Int32Rect(mon.Bounds.Left - x, mon.Bounds.Top - y, mon.Bounds.Width, mon.Bounds.Height);
+            if (part.X < 0 || part.Y < 0 || part.X + part.Width > w || part.Y + part.Height > h || part.Width <= 0 || part.Height <= 0) continue;
+            var shot = new CroppedBitmap(screens, part);
+            shot.Freeze();
+            all.Add((mon, shot, cursor.X >= mon.Bounds.Left && cursor.X < mon.Bounds.Right && cursor.Y >= mon.Bounds.Top && cursor.Y < mon.Bounds.Bottom));
+        }
+        return all;
+    }
+}
+
+/// <summary>One screen's frozen picture over the screen itself, with a hint in a corner the island leaves free.</summary>
+internal abstract class FrozenWindow : Window
+{
+    protected readonly MonitorInfo Mon;
+    /// <summary>The picture; null once the window has closed.</summary>
+    protected BitmapSource? Shot;
+    protected readonly int ShotWidth, ShotHeight;
+    /// <summary>The picture at the bottom, the hint on top; what a tool draws goes between.</summary>
+    protected readonly Grid Room;
+    private readonly Border _hint;
+    private readonly StackPanel _hintBody = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+
+    protected FrozenWindow(MonitorInfo mon, BitmapSource shot, string title, string name, string icon)
+    {
+        Mon = mon;
+        Shot = shot;
+        ShotWidth = shot.PixelWidth;
+        ShotHeight = shot.PixelHeight;
+        Title = "WinOrbit " + title;
+        WindowStyle = WindowStyle.None;
+        AllowsTransparency = true;          // layered windows draw reliably on every GPU driver
+        Background = Brushes.Black;
+        ShowInTaskbar = false;
+        Topmost = true;
+        ResizeMode = ResizeMode.NoResize;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        var scale = mon.Scale <= 0 ? 1 : mon.Scale;
+        Left = mon.Bounds.Left / scale;
+        Top = mon.Bounds.Top / scale;
+        Width = mon.Bounds.Width / scale;
+        Height = mon.Bounds.Height / scale;
+        Cursor = Cursors.Cross;
+        UseLayoutRounding = true;
+        SetResourceReference(FontFamilyProperty, "F.Family");
+        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
+        System.Windows.Automation.AutomationProperties.SetName(this, name);
+
+        var image = new Image { Source = shot, Stretch = Stretch.Fill };
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
+
+        // The hint sits away from the island (at the bottom, above the taskbar, while the island is on the top edge).
+        var bottom = ScreenText.HintAtBottom(Hub.Settings.Island.Enabled, Hub.Settings.Island.Edge);
+        var taskbar = Math.Max(0, mon.Bounds.Bottom - mon.Work.Bottom) / scale;
+        var glyph = new TextBlock { Text = icon, FontSize = 13, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        glyph.SetResourceReference(TextBlock.FontFamilyProperty, "F.Icons");
+        var badge = new Border
+        {
+            Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Margin = new Thickness(0, 0, 12, 0),
+            Background = new SolidColorBrush(ScreenText.Vivid((TryFindResource("T.Accent") as SolidColorBrush)?.Color ?? Colors.SteelBlue)),
+            Child = glyph,
+        };
+        _hint = new Border
+        {
+            CornerRadius = new CornerRadius(22),
+            Padding = new Thickness(9, 8, 16, 8),
+            BorderThickness = new Thickness(1),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = bottom ? VerticalAlignment.Bottom : VerticalAlignment.Top,
+            Margin = bottom ? new Thickness(0, 0, 0, taskbar + 26) : new Thickness(0, 26, 0, 0),
+            IsHitTestVisible = false,
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { badge, _hintBody } },
+            Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 24, ShadowDepth = 4, Opacity = 0.35, Color = Colors.Black },
+        };
+        _hint.SetResourceReference(Border.BackgroundProperty, "T.PopupFrost");
+        _hint.SetResourceReference(Border.BorderBrushProperty, "T.Rim");
+        Content = Room = new Grid { Children = { image, _hint } };
+
+        SourceInitialized += (_, _) => Place();
+        Loaded += (_, _) =>
+        {
+            Place();   // again, after Windows has given the window its screen's DPI
+            if (Motion.Intensity <= 0.01) return;
+            _hint.Opacity = 0;
+            var lift = new TranslateTransform(0, _hint.VerticalAlignment == VerticalAlignment.Bottom ? 12 : -12);
+            _hint.RenderTransform = lift;
+            Motion.To(_hint, OpacityProperty, 1, 180);
+            Motion.To(lift, TranslateTransform.YProperty, 0, 320, Motion.Spring);
+        };
+        Closed += (_, _) => Shot = null;
+    }
+
+    /// <summary>Exactly over its screen, in device pixels, above everything else.</summary>
+    private void Place()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return;
+        Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, Mon.Bounds.Left, Mon.Bounds.Top, Mon.Bounds.Width, Mon.Bounds.Height, Native.SWP_NOACTIVATE);
+    }
+
+    public void TakeFocus()
+    {
+        Activate();
+        Native.SetForegroundWindow(new WindowInteropHelper(this).Handle);
+        Focus();
+    }
+
+    /// <summary>Device pixels of the picture per DIP of this window.</summary>
+    protected double PixelsPerDip => ActualWidth > 0 ? ShotWidth / ActualWidth : 1;
+
+    protected Point ToPixels(Point p) => new(p.X * PixelsPerDip, p.Y * PixelsPerDip);
+
+    /// <summary>
+    /// The hint's words. Keys in square brackets (<c>[Esc]</c>, <c>[Ctrl] [A]</c>) are drawn as keycaps, and a
+    /// <c>·</c> becomes a quiet separator.
+    /// </summary>
+    protected void Say(string text)
+    {
+        _hintBody.Children.Clear();
+        foreach (var part in System.Text.RegularExpressions.Regex.Split(text, @"(\[[^\]]+\]|·)"))
+        {
+            if (string.IsNullOrWhiteSpace(part)) continue;
+            if (part == "·")
+            {
+                var dot = new Border { Width = 3, Height = 3, CornerRadius = new CornerRadius(1.5), Margin = new Thickness(12, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+                dot.SetResourceReference(Border.BackgroundProperty, "T.Text3");
+                _hintBody.Children.Add(dot);
+            }
+            else if (part.StartsWith('[') && part.EndsWith(']'))
+            {
+                var cap = new Border { CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1), Padding = new Thickness(6, 1, 6, 2), Margin = new Thickness(2, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center };
+                cap.SetResourceReference(Border.BackgroundProperty, "T.Input");
+                cap.SetResourceReference(Border.BorderBrushProperty, "T.Stroke");
+                cap.Child = Ui.Text(part[1..^1], "Text.Caption", 11, FontWeights.SemiBold, "T.Text");
+                _hintBody.Children.Add(cap);
+            }
+            else
+            {
+                var t = Ui.Text(part.Trim(), "Text.Body", 13, null, "T.Text");
+                t.VerticalAlignment = VerticalAlignment.Center;
+                t.Margin = new Thickness(3, 0, 3, 0);
+                _hintBody.Children.Add(t);
+            }
+        }
+    }
+}

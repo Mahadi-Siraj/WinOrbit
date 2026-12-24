@@ -169,6 +169,13 @@ internal sealed class CaptureOverlay : Window
         whole.ToolTip = Video ? "Record the whole screen (Space)" : "Take the whole screen (Space)";
         whole.MouseLeftButtonUp += (_, e) => { e.Handled = true; WholeScreen(); };
         _controls.Children.Add(whole);
+        if (!Video)
+        {
+            var colour = Item(LineGlyph(ColourIcon), "Colour");
+            colour.ToolTip = "Pick a colour from the screen (C)";
+            colour.MouseLeftButtonUp += (_, e) => { e.Handled = true; ScreenCapture.SwitchToColour(); };
+            _controls.Children.Add(colour);
+        }
 
         if (Video)
         {
@@ -272,6 +279,7 @@ internal sealed class CaptureOverlay : Window
         brush is not null ? Ui.LineIcon(path, 17, brush, 1.8) : Ui.LineIcon(path, 17, resource, 1.8);
 
     // 24 × 24 line drawings, in the style of WinOrbit's other line icons.
+    private const string ColourIcon = "M12 4 C15 8.5 17.5 11.2 17.5 14 A5.5 5.5 0 0 1 6.5 14 C6.5 11.2 9 8.5 12 4 Z M9.4 14.4 A2.7 2.7 0 0 0 12 17";
     private const string TextIcon = "M5 6 H19 M12 6 V19 M9 19 H15";
     private const string CameraIcon = "M3.5 8.5 A2 2 0 0 1 5.5 6.5 H8 L9.5 4.5 H14.5 L16 6.5 H18.5 A2 2 0 0 1 20.5 8.5 V17.5 A2 2 0 0 1 18.5 19.5 H5.5 A2 2 0 0 1 3.5 17.5 Z M12 16 A3.2 3.2 0 1 0 12 9.6 A3.2 3.2 0 1 0 12 16 Z";
     private const string VideoIcon = "M3 7.5 A2 2 0 0 1 5 5.5 H13.5 A2 2 0 0 1 15.5 7.5 V16.5 A2 2 0 0 1 13.5 18.5 H5 A2 2 0 0 1 3 16.5 Z M15.5 10.5 L21 7.5 V16.5 L15.5 13.5";
@@ -303,6 +311,7 @@ internal sealed class CaptureOverlay : Window
                 if (Video) { if (_layer.Selection is null) _layer.Select(new Rect(0, 0, ActualWidth, ActualHeight)); StartRecording(); }
                 else WholeScreen();
                 return;
+            case Key.C when (Keyboard.Modifiers & ModifierKeys.Control) == 0: e.Handled = true; ScreenCapture.SwitchToColour(); return;
             case Key.T: e.Handled = true; ScreenCapture.SwitchToText(); return;
             case Key.P: e.Handled = true; if (Video) ScreenCapture.Changed(() => ScreenCapture.Options.Mode = "photo"); return;
             case Key.V: e.Handled = true; if (!Video) ScreenCapture.Changed(() => ScreenCapture.Options.Mode = "video"); return;

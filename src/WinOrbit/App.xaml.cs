@@ -73,6 +73,7 @@ public partial class App : Application
         var requestedPage = e.Args.Contains("--quit", StringComparer.OrdinalIgnoreCase) ? "quit"
             : ArgAfter(e.Args, "--demo") is { } demo ? "demo:" + demo   // "--demo call" plays an island preview (for testing)
             : ArgAfter(e.Args, "--profile") is { } profile ? "profile:" + profile   // "--profile night" switches profile (Stream Deck, Task Scheduler)
+            : e.Args.Contains("--pick-colour", StringComparer.OrdinalIgnoreCase) ? "pick-colour"
             : e.Args.Contains("--copy-text", StringComparer.OrdinalIgnoreCase) ? "copy-text"   // Copy text from screen (mouse buttons, Stream Deck)
             : e.Args.Contains("--capture", StringComparer.OrdinalIgnoreCase) ? "capture:" + (ArgAfter(e.Args, "--capture") ?? "")   // the capture bar, optionally "photo" or "video"
             : e.Args.Contains("--screenshot", StringComparer.OrdinalIgnoreCase) ? "screenshot:" + (ArgAfter(e.Args, "--screenshot") ?? "")   // optional folder
@@ -99,6 +100,7 @@ public partial class App : Application
                 try { if (File.Exists(ActivationFile)) { page = File.ReadAllText(ActivationFile).Trim(); File.Delete(ActivationFile); } } catch (Exception ex) { Log.WarnOnce("Reading the page request", ex); }
                 if (page == "quit") { Dispatcher.BeginInvoke(Quit); continue; }
                 if (page?.StartsWith("profile:") == true) { var name = page[8..]; Dispatcher.BeginInvoke(() => { if (ProfileService.Find(Hub.Profiles.All, name) is { } p) Hub.Profiles.Apply(p); else Log.Warn($"No profile called '{name}'"); }); continue; }
+                if (page == "pick-colour") { Dispatcher.BeginInvoke(() => Capture.ColourPick.Start()); continue; }
                 if (page == "copy-text") { Dispatcher.BeginInvoke(() => Capture.TextGrab.Start()); continue; }
                 if (page?.StartsWith("capture:") == true) { var mode = CaptureMode(page[8..]); Dispatcher.BeginInvoke(() => Capture.ScreenCapture.Start(mode)); continue; }
                 if (page?.StartsWith("screenshot:") == true) { var dir = page[11..]; Dispatcher.BeginInvoke(() => TakeSnapshot(dir)); continue; }
@@ -222,6 +224,7 @@ public partial class App : Application
         Hub.Shell.TrayLeftClick += () => ShowMain(null);
         Hub.Shell.TrayRightClick += ShowTrayMenu;
         if (page?.StartsWith("shelf:") == true) Shelve(page[6..]);
+        else if (page == "pick-colour") Capture.ColourPick.StartSoon(600);
         else if (page == "copy-text") Capture.TextGrab.StartSoon(600);
         else if (page?.StartsWith("capture:") == true) Capture.ScreenCapture.StartSoon(CaptureMode(page[8..]), 600);
         else if (!fromStartup) ShowMain(page ?? (Hub.Store.IsFirstRun ? "home" : null));
@@ -355,6 +358,7 @@ public partial class App : Application
         }
         Reg(g.HotkeyWidgets, () => Hub.Widgets.ToggleAll());
         Reg(g.HotkeyText, Capture.TextGrab.Start);
+        Reg(g.HotkeyColour, Capture.ColourPick.Start);
         Reg(g.HotkeyCapture, () => Capture.ScreenCapture.Start());
         Reg(g.HotkeyGameBar, () => Hub.GameBar.Toggle());
         Reg(g.HotkeyMic, () => Hub.Island.ToggleMic());
@@ -450,6 +454,7 @@ public partial class App : Application
         m.Items.Add(themes);
         m.Items.Add(new Separator());
         m.Items.Add(Item(string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyText) ? "Copy text from screen" : $"Copy text from screen   {Hub.Settings.General.HotkeyText}", () => Capture.TextGrab.StartSoon(350)));
+        m.Items.Add(Item(string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyColour) ? "Pick a colour" : $"Pick a colour   {Hub.Settings.General.HotkeyColour}", () => Capture.ColourPick.StartSoon(350)));
         if (Capture.ScreenCapture.Recording) m.Items.Add(Item($"Stop recording ({Fmt.Clock(Capture.ScreenCapture.Elapsed)})", Capture.ScreenCapture.StopRecording));
         else m.Items.Add(Item(string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyCapture) ? "Screenshot or record…" : $"Screenshot or record…   {Hub.Settings.General.HotkeyCapture}", () => Capture.ScreenCapture.StartSoon(null, 350)));
         m.Items.Add(Item("Screenshot with WinOrbit", TakeSnapshot));
