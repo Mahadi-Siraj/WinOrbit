@@ -834,7 +834,7 @@ public sealed class MusicMode : Window
     /// <summary>Paused, the words stay and step back a little; behind the looks to choose from they step back further.</summary>
     private void Dim() => Motion.To(_stageHost, OpacityProperty, _picker.IsVisible ? 0.25 : _m.IsPlaying ? 1 : 0.72, 300);
 
-    private void ShowPicker() { if (_picker.IsVisible) _picker.Show(_lines, _glow, _accent, Still, _lyricsWords is { IsCompleted: false }); }
+    private void ShowPicker() { if (_picker.IsVisible) _picker.Show(_lines, _glow, _accent, _m.Art, Still, _lyricsWords is { IsCompleted: false }); }
 
     private void TogglePicker(bool open)
     {

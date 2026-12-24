@@ -318,9 +318,9 @@ internal sealed class GrooveStage : SceneStage
             }
             for (var i = 0; i < _all.Length; i++)
             {
-                // Down on the left stands the song card: words are gone before they get there.
                 var angle = _all[i].Angle + _turn.Angle * Math.PI / 180;
-                var clear = Math.Clamp((angle + 1.24) / 0.26, 0, 1);
+                // The groove a line waits in runs behind the clock: words go out before it, and come back as the line moves in.
+                var clear = Clear(angle) * (_stage.Still ? 1 : Mix(Math.Clamp((angle - 0.3) / 0.2, 0, 1), 1, comes));
                 _all[i].Cold.Opacity = clear;
                 _hot[i].Opacity = _passed is null ? clear * _stage.Phase(at, _words[i].At, 0.12) : clear;
             }
@@ -328,6 +328,12 @@ internal sealed class GrooveStage : SceneStage
 
         private static double Smooth(double k) => k * k * (3 - 2 * k);
     }
+
+    /// <summary>
+    /// How much of a word shows at an angle from the needle. Down on the left stands the song card, so words are gone
+    /// before they get there; and the end of a long line that still waits must not come up there from the other side.
+    /// </summary>
+    internal static double Clear(double angle) => angle > Math.PI ? 0 : Math.Clamp((angle + 1.24) / 0.26, 0, 1);
 
     /// <summary>Whether a word can be set letter by letter: not where letters join or stack (Arabic, Hindi) or marks are written on their own.</summary>
     internal static bool Separable(string text)

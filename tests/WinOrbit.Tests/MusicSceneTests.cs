@@ -41,6 +41,10 @@ public class MusicSceneTests
         Assert.Equal(0, GrooveTurn.At([], 5));
     }
 
+    [Theory]
+    [InlineData(0, 1)] [InlineData(1.4, 1)] [InlineData(-0.9, 1)] [InlineData(-1.3, 0)] [InlineData(5.2, 0)] [InlineData(-5.2, 0)]
+    public void Words_stay_clear_of_the_song_card(double angle, double shown) => Assert.Equal(shown, GrooveStage.Clear(angle), 6);
+
     [Fact]
     public void Letters_that_join_stay_together()
     {

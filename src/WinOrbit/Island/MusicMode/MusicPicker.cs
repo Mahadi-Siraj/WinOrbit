@@ -105,10 +105,10 @@ internal sealed class MusicPicker : Border
 
     /// <summary>The song's words, or the sample's when it has none with times.</summary>
     /// <param name="looking">The words are still being looked up.</param>
-    internal void Show(IReadOnlyList<SungLine> lines, Color glow, Color accent, bool still, bool looking)
+    internal void Show(IReadOnlyList<SungLine> lines, Color glow, Color accent, ImageSource? art, bool still, bool looking)
     {
-        if (ReferenceEquals(lines, _shown) && glow == _glow && accent == _accent && still == _still && looking == _looking) return;   // only another look was chosen
-        (_shown, _glow, _accent, _still, _looking) = (lines, glow, accent, still, looking);
+        if (ReferenceEquals(lines, _shown) && glow == _glow && accent == _accent && ReferenceEquals(art, _art) && still == _still && looking == _looking) return;   // only another look was chosen
+        (_shown, _glow, _accent, _art, _still, _looking) = (lines, glow, accent, art, still, looking);
         var own = lines.Count > 0;
         if (!own) lines = LyricTiming.Build(SamplePlayer.SampleLyrics(), 120);
         _note.Text = own ? "" : looking ? "Looking for this song’s words. Until they are here, a made-up song shows the looks." : "No timed words for this song, so these show a made-up one.";
@@ -120,7 +120,7 @@ internal sealed class MusicPicker : Border
         _lively.Clear();
         foreach (var c in _cards)
         {
-            (c.Stage.Glow, c.Stage.Accent, c.Stage.Still) = (glow, accent, still);
+            (c.Stage.Glow, c.Stage.Accent, c.Stage.Art, c.Stage.Still) = (glow, accent, art, still);
             c.Stage.Show(lines);
             c.Stage.Update(_picture);
         }
@@ -128,6 +128,7 @@ internal sealed class MusicPicker : Border
     }
     private IReadOnlyList<SungLine>? _shown;
     private Color _glow, _accent;
+    private ImageSource? _art;
     private bool _own, _still, _looking;
     private double _picture;   // the moment the resting cards show
     private readonly HashSet<string> _lively = [];   // the ones that play
