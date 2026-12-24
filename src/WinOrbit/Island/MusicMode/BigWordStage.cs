@@ -121,6 +121,8 @@ internal sealed class BigWordStage : LyricStage
         if (now + 2 < _beats.Length) Phase(at, _beats[now + 2].Shown, 0);
     }
 
+    internal override IEnumerable<(ContainerVisual Word, double Width, double Height)> Loose() => _shown.Values.SelectMany(w => w.Loose);
+
     /// <summary>One word in its three sizes, drawn once and only moved, scaled and faded after that.</summary>
     private sealed class Word
     {
@@ -131,6 +133,7 @@ internal sealed class BigWordStage : LyricStage
         private readonly TranslateTransform _nextAt = new(), _bigAt = new(), _beforeAt = new();
         private readonly BitmapCache _picture;
         private readonly double _middle, _above, _below, _small, _step;
+        internal readonly (ContainerVisual, double, double)[] Loose;
 
         internal Word(BigWordStage stage, string text)
         {
@@ -171,6 +174,7 @@ internal sealed class BigWordStage : LyricStage
             _big.Transform = new TransformGroup { Children = { _bigScale, _bigAt } };
             _before.Transform = new TransformGroup { Children = { _beforeScale, _beforeAt } };
             foreach (var v in new Visual[] { _next, _before, _big }) Root.Children.Add(v);
+            Loose = [(_big, big.Width, Tall(big)), (_before, before.Width, Tall(before)), (_next, next.Width, Tall(next))];
         }
 
         private static StageWord Small(string text, FontFamily family, FontWeight weight, double size, double room, double dpi, FontStyle style)

@@ -19,8 +19,11 @@ internal sealed class FrontPageStage : SceneStage
     /// <summary>How many rows a line of this many words makes.</summary>
     internal static int RowsFor(int words) => Math.Clamp((words + 2) / 3, 1, 4);
 
+    internal override IEnumerable<(ContainerVisual Word, double Width, double Height)> Loose() => Shown.Values.OfType<Page>().SelectMany(p => p.Loose);
+
     private sealed class Page : Scene
     {
+        internal readonly List<(ContainerVisual, double, double)> Loose = [];
         private readonly record struct Word(double At, double End, ContainerVisual Visual, ScaleTransform Scale, TranslateTransform Move, double Y, RectangleGeometry? Marker, Rect Mark, bool Loud);
 
         private readonly FrontPageStage _stage;
@@ -105,6 +108,7 @@ internal sealed class FrontPageStage : SceneStage
                 visual.Transform = new TransformGroup { Children = { scale, move } };
                 x += widths[i] + gap;
                 Root.Children.Add(visual);
+                Loose.Add((visual, widths[i], i == held ? mark.Height : Tall(set[i])));
                 _words[i] = new Word(line.Words[i].At, line.Words[i].End, visual, scale, move, y, marker, mark, i == held);
             }
             Root.Transform = new TransformGroup { Children = { _scale, Frozen(new TranslateTransform(stage.ActualWidth / 2, stage.ActualHeight * 0.52)) } };

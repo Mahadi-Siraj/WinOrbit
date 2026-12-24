@@ -35,6 +35,8 @@ internal sealed class ConstellationStage : LyricStage
         if (now + 1 < _maps.Count) Phase(at, _maps[now + 1].At, 0);
     }
 
+    internal override IEnumerable<(ContainerVisual Word, double Width, double Height)> Loose() => _shown.Values.SelectMany(m => m.Words).Select(w => w.Loose);
+
     private void Draw(int index, double at)
     {
         var line = _maps[index];
@@ -134,6 +136,8 @@ internal sealed class ConstellationStage : LyricStage
             _tall = small.Size * star.Small / big.Size;
             _wide = big.Width > 0 ? small.Width * star.Small / big.Width : _tall;
             _resting = star.Big;
+            _bigSize = (big.Width, Tall(big));
+            _smallSize = (small.Width * star.Small, Tall(small) * star.Small);
             var ink = new DrawingVisual();
             using (var dc = ink.RenderOpen()) big.Draw(dc);
             if (!stage.Lite)
@@ -151,6 +155,10 @@ internal sealed class ConstellationStage : LyricStage
 
         private readonly double _resting;
         private readonly BitmapCache _picture;
+        private readonly (double, double) _bigSize, _smallSize;
+
+        /// <summary>The big word while it is sung, the label after that; its star stays in the sky.</summary>
+        internal (ContainerVisual, double, double) Loose => _word.Opacity > _label.Opacity ? (_word, _bigSize.Item1, _bigSize.Item2) : (_label, _smallSize.Item1, _smallSize.Item2);
 
         /// <param name="ink">0 to 1 as it appears, and back as its map leaves. Each part fades by itself: fading the whole map would need a surface as big as the screen.</param>
         /// <param name="pop">The pop of the word, a little over 1 on the way.</param>

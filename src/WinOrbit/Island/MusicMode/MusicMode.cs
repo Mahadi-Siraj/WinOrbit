@@ -328,7 +328,7 @@ public sealed class MusicMode : Window
         foreach (var t in new[] { _wake, _idle, _minute, _slow, _hintTimer }) t.Stop();
         Animate(false);
         _opening.End();
-        _edge.Move(false);
+        _edge.Move(false, seen: false);
         _picker.Run(false);
         _backdrop.End();
         QuickControls.HoldAwake(false);
@@ -430,6 +430,9 @@ public sealed class MusicMode : Window
         _bigCover.Width = _bigCover.Height = big;
         _cardSpace = new Rect(0, ActualHeight - (bottom + 74 + 14) * scale, (side + 74 + 14 + 250) * scale, (bottom + 74 + 14) * scale);
         foreach (var s in _stages.Values) s.Card = _cardSpace;
+        // On top of the card and the buttons, which stand in one row, or in two when it is narrow.
+        _floor = ActualHeight - (bottom + (narrow ? 162 : 80)) * scale;
+        _fall.Snap();
         Frame();
     }
 
@@ -471,7 +474,7 @@ public sealed class MusicMode : Window
         var moves = playing && !Still && !Lite;
         _backdrop.Move(moves);
         _edge.Visibility = S.EdgeLight ? Visibility.Visible : Visibility.Collapsed;
-        if (Still || Lite || !S.EdgeLight) _edge.Rest(); else _edge.Move(moves);
+        if (Still || Lite || !S.EdgeLight) _edge.Rest(); else _edge.Move(moves, _seen);
         _picker.Run(_seen && _picker.IsVisible);
         if (_seen) Frame(); else { Animate(false); _wake.Stop(); }
     }
@@ -482,6 +485,7 @@ public sealed class MusicMode : Window
     /// <summary>The theme, the motion setting or the power source changed.</summary>
     private void Refresh()
     {
+        _fall.Snap();
         foreach (var s in _stages.Values) { Dress(s); s.Relayout(); }
         ShowPicker();
         Wake();
@@ -500,6 +504,7 @@ public sealed class MusicMode : Window
         if (_quietOnly) { Animate(false); _wake.Stop(); return; }
         var playing = _m.IsPlaying;
         var at = _clock.Tick(_m.Position.TotalSeconds - Shift, _watch.Elapsed.TotalSeconds, playing, _m.Rate);
+        if (!playing && _fall.Away && Math.Abs(_m.Position.TotalSeconds - _fellAt) > 1) _fall.Snap();   // moved on while paused
         var wait = stage.Update(at);
         if (Intro(at) is var until and > 0) wait = Math.Min(wait, until);
         Speak(at);
@@ -581,7 +586,10 @@ public sealed class MusicMode : Window
         ((TextBlock)_repeat.Content).Text = m.Repeat == MediaRepeat.Track ? "\uE8ED" : "\uE8EE";
         _repeat.ToolTip = m.Repeat switch { MediaRepeat.List => "Repeating all (R)", MediaRepeat.Track => "Repeating this song (R)", _ => "Repeat (R)" };
         Dim();
+        var song = _songKey;
         _songKey = m.HasTrack ? MusicModeSettings.SongKey(m.Title, m.Artist) : "";
+        if (song != _songKey) _fall.Snap();
+        LetWordsGo();
         ShowArt();
         _ = LoadLyricsAsync();
         UpdateProgress();
@@ -612,9 +620,9 @@ public sealed class MusicMode : Window
             box.Background = picture is BitmapSource art ? CoverBrush(art) : Veil;
             box.Child = picture is BitmapSource ? null : Icon(Glyph.Music, size, 0.7);
         }
-        _accent = AccentFrom(_m.Art as BitmapSource);
+        (_accent, var second) = ColoursOf(_m.Art as BitmapSource);
         _glow = ColorMath.Lerp(_accent, Colors.White, 0.45);
-        _edge.Colour = _glow;
+        _edge.Paint(_glow, second);
         ShowBackdrop();
         Refresh();
     }
@@ -627,19 +635,20 @@ public sealed class MusicMode : Window
         return b;
     }
 
-    /// <summary>The cover's main colour.</summary>
-    private static Color AccentFrom(BitmapSource? art)
+    /// <summary>The cover's two main colours.</summary>
+    private static (Color First, Color Second) ColoursOf(BitmapSource? art)
     {
-        if (art is null) return Color.FromRgb(0x9C, 0xAD, 0xFF);
+        if (art is null) return (Color.FromRgb(0x9C, 0xAD, 0xFF), Color.FromRgb(0xC8, 0x9C, 0xFF));
         try
         {
             var scale = Math.Min(1, 64.0 / Math.Max(art.PixelWidth, art.PixelHeight));
             var small = new FormatConvertedBitmap(new TransformedBitmap(art, new ScaleTransform(scale, scale)), PixelFormats.Bgra32, null, 0);
             var px = new byte[small.PixelWidth * small.PixelHeight * 4];
             small.CopyPixels(px, small.PixelWidth * 4, 0);
-            return Palette.FromPixels(px, small.PixelWidth, small.PixelHeight).Accent;
+            var palette = Palette.FromPixels(px, small.PixelWidth, small.PixelHeight);
+            return (palette.Accent, palette.Secondary);
         }
-        catch (Exception ex) { Log.WarnOnce("Music glow", ex); return Colors.White; }
+        catch (Exception ex) { Log.WarnOnce("Music glow", ex); return (Colors.White, Colors.White); }
     }
 
     private void ShowBackdrop() => _backdrop.Show(_m.Art as BitmapSource, S.Background, Still);
@@ -700,6 +709,7 @@ public sealed class MusicMode : Window
     {
         var stage = Stage;
         _spokenLine = -2;   // say it again: another song or look
+        _fall.Snap();
         foreach (var s in _stages.Values) if (!ReferenceEquals(s, stage)) s.Show([]);
         if (_plain is not null) _column.ShowPlain(_plain); else stage.Show(_lines);
         if (_stageHost.Children.Count == 0 || !ReferenceEquals(_stageHost.Children[0], stage)) { _stageHost.Children.Clear(); _stageHost.Children.Add(stage); }
@@ -837,6 +847,24 @@ public sealed class MusicMode : Window
     /// <summary>Paused, the words stay and step back a little; behind the looks to choose from they step back further.</summary>
     private void Dim() => Motion.To(_stageHost, OpacityProperty, _picker.IsVisible ? 0.25 : _m.IsPlaying ? 1 : 0.72, 300);
 
+    private readonly WordFall _fall = new();
+    private double _floor, _fellAt;
+    private bool _played;
+
+    /// <summary>Paused, the words of some looks fall and pile up; playing lifts them back. With Reduced Motion or Lite they only dim.</summary>
+    private void LetWordsGo()
+    {
+        var played = _played;
+        _played = _m.IsPlaying;
+        if (_played) _fall.Lift();
+        // Some players say "paused" for a moment between two songs.
+        else if (played && _m.HasTrack && _seen && !Still && !Lite && !_picker.IsVisible && (_m.Duration <= TimeSpan.Zero || _m.Duration - _m.Position > TimeSpan.FromSeconds(2)))
+        {
+            _fellAt = _m.Position.TotalSeconds;
+            _fall.Release(Stage, _floor);
+        }
+    }
+
     private void ShowPicker() { if (_picker.IsVisible) _picker.Show(_lines, _glow, _accent, _m.Art, Still, _lyricsWords is { IsCompleted: false }); }
 
     private void TogglePicker(bool open)
@@ -845,6 +873,7 @@ public sealed class MusicMode : Window
         if (open && _panel.IsVisible) TogglePanel();
         if (!open && _picker.IsKeyboardFocusWithin) _looks.Focus();
         _picker.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        if (open) _fall.Snap();
         if (open)
         {
             ShowPicker();

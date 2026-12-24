@@ -81,6 +81,11 @@ internal abstract class LyricStage : FrameworkElement
     /// <summary>New words: plan when things happen.</summary>
     protected virtual void Load() { }
 
+    /// <summary>The words that may fall when the song is paused (<see cref="LetGo"/>), each drawn around its own middle, with its size there.</summary>
+    internal virtual IEnumerable<(ContainerVisual Word, double Width, double Height)> Loose() => [];
+    /// <summary>How tall capital letters are drawn, for a word of this size.</summary>
+    protected static double Tall(StageWord word) => word.Size * 0.74;
+
     /// <summary>Forget what was laid out (another size, song or font).</summary>
     internal abstract void Relayout();
     protected abstract void Draw(double at);

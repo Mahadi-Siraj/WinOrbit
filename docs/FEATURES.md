@@ -201,6 +201,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Layouts: Lyrics, Artwork, Visual, Clock & music; landscape, portrait and ultrawide variants
 - [x] Controls that appear on mouse move and hide after 3 s; full keyboard control *(2.1)*
 - [ ] Clean view and a "Clean screenshot" button (Music Mode window only)
+- [x] Words that fall and pile up on pause, and fly back on play *(2.1)*
 - [x] Paused state that still looks good; instrumental layout for songs without lyrics *(2.1)*
 - [ ] Intensity slider (Off / Subtle / Full) and Liquid intensity slider
 - [ ] Rise / Drift / Wave word entrances; heavier weight on louder sections (variable font)

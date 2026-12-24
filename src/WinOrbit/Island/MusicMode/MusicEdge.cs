@@ -9,18 +9,21 @@ namespace WinOrbit.Island;
 
 /// <summary>
 /// The edge light: a comet in the cover's colours that goes slowly round the edge of Music Mode, a little brighter
-/// when the music is louder, over a faint glow that stays. It is made of soft round lights drawn once and only moved.
+/// when the music is louder, over a faint glow that stays. Play sends it off and its tail streams out behind it; pause
+/// lets it roll out and gather into one light. It is made of soft round lights drawn once and only moved.
 /// Not moving (Reduced Motion, on battery), just the faint glow is there.
 /// </summary>
 internal sealed class MusicEdge : FrameworkElement
 {
     /// <summary>Seconds for one lap.</summary>
     internal const double Lap = 6;
-    private const int Lights = 44;
+    internal const int Lights = 60;
     /// <summary>How much of the way round the tail reaches, and how far the light reaches in (at 1360 × 800).</summary>
-    private const double Tail = 0.34, Depth = 62;
+    private const double Tail = 0.5, Depth = 62;
     /// <summary>The comet's brightness in silence. Loud music brings it to 1.</summary>
     internal const double Quiet = 0.55;
+    /// <summary>Seconds to get going, and to roll out.</summary>
+    internal const double Launch = 0.4, RollOut = 0.8;
 
     private readonly VisualCollection _visuals;
     private readonly DrawingVisual _rim = new();
@@ -28,8 +31,8 @@ internal sealed class MusicEdge : FrameworkElement
     private readonly TranslateTransform[] _at = new TranslateTransform[Lights];
     private readonly FrameLoop _loop;
     private readonly Func<double> _loudness;
-    private Color _colour = Colors.White;
-    private double _lap = 0.12, _level = Quiet, _heard, _next, _shown;
+    private Color _colour = Colors.White, _second = Colors.White;
+    private double _lap = 0.12, _level = Quiet, _heard, _next, _shown, _going;
     private bool _moving;
 
     /// <param name="loudness">How loud it is now, 0 to 1. Asked 20 times a second.</param>
@@ -46,21 +49,31 @@ internal sealed class MusicEdge : FrameworkElement
     protected override int VisualChildrenCount => _visuals.Count;
     protected override Visual GetVisualChild(int index) => _visuals[index];
 
-    /// <summary>The cover's colour. The comet dips and comes back in the new one.</summary>
-    internal Color Colour { set { if (_colour == value) return; _colour = value; _shown = 0; Draw(); } }
-
-    /// <summary>Go round, or stay where it is.</summary>
-    internal void Move(bool on)
+    /// <summary>The cover's two colours: the nose has the first, the tail ends in the second. The comet dips and comes back in the new ones.</summary>
+    internal void Paint(Color first, Color second)
     {
+        if (_colour == first && _second == second) return;
+        (_colour, _second, _shown) = (first, second, 0);
+        Draw();
+    }
+
+    /// <summary>Go round, or roll out and stay there.</summary>
+    /// <param name="seen">Out of sight it stops at once: nobody sees it roll out.</param>
+    internal void Move(bool on, bool seen = true)
+    {
+        if (!on && !seen) { _going = 0; _loop.Run(false); }
         if (on == _moving) return;
         _moving = on;
-        _loop.Run(on);
+        if (on || seen) _loop.Run(true);
     }
+
+    /// <summary>How fast it goes, from standing (0) to its calm lap (1). <paramref name="going"/> rises evenly from 0 to 1; setting off, it leaps ahead a little first.</summary>
+    internal static double Pace(double going, bool leaving) => going * going * (3 - 2 * going) + (leaving ? 1.2 * Math.Sin(Math.PI * going) : 0);
 
     /// <summary>Without its movement the comet would be a smear in a corner, so only the faint glow is left.</summary>
     internal void Rest()
     {
-        Move(false);
+        Move(false, seen: false);
         _shown = 0;
         foreach (var light in _lights) light.Opacity = 0;
     }
@@ -88,19 +101,23 @@ internal sealed class MusicEdge : FrameworkElement
         // It swells and sinks over most of a second, so it breathes with the music and can't flash.
         _level = FrameLoop.Follow(_level, Quiet + (1 - Quiet) * _heard, dt, 0.35, 0.7);
         _shown = FrameLoop.Follow(_shown, 1, dt, 0.5, 0.5);
-        _lap += dt / Lap;
+        _going = Math.Clamp(_going + (_moving ? dt / Launch : -dt / RollOut), 0, 1);
+        _lap += dt / Lap * Pace(_going, _moving);
         if (_lap >= 1) _lap -= 1;
         Place();
+        if (!_moving && _going <= 0) _loop.Run(false);
     }
 
     private void Place()
     {
         double w = ActualWidth, h = ActualHeight;
+        // Standing still the tail has gathered up behind the nose; the lights then lie on each other, so each gives less.
+        var reach = 0.2 + 0.8 * Pace(_going, false);
         for (var i = 0; i < Lights; i++)
         {
-            var p = Along(_lap - i * Tail / Lights, w, h);
+            var p = Along(_lap - i * Tail * reach / Lights, w, h);
             (_at[i].X, _at[i].Y) = (p.X, p.Y);
-            _lights[i].Opacity = _level * _shown * Shine(i);
+            _lights[i].Opacity = _level * _shown * Shine(i) * (0.4 + 0.6 * reach);
         }
     }
 
@@ -111,13 +128,14 @@ internal sealed class MusicEdge : FrameworkElement
         var unit = ConstellationMap.Unit(w, h);
         var r = Depth * unit;
         var vivid = Vivid(_colour);
-        var (hue, colour, light) = ColorMath.ToHsl(vivid);
-        // The nose is a little lighter and the tail turns towards the neighbouring hue.
+        var colour = ColorMath.ToHsl(vivid).S;
+        var end = colour < 0.08 ? vivid : TailEnd(_colour, _second);
+        // The nose is a little lighter and the tail turns into the cover's second colour.
         var parts = new BitmapSource[Lights / 4];
         for (var i = 0; i < parts.Length; i++)
         {
             var k = i / (parts.Length - 1.0);
-            var tint = colour < 0.08 ? vivid : ColorMath.FromHsl(hue - 40 * k, colour, light);
+            var tint = ColorMath.Lerp(vivid, end, k * k * (3 - 2 * k));
             parts[i] = Light(ColorMath.Lerp(tint, Colors.White, 0.3 * Math.Pow(1 - k, 4)));
         }
         for (var i = 0; i < Lights; i++)
@@ -148,6 +166,14 @@ internal sealed class MusicEdge : FrameworkElement
     {
         var (hue, colour, light) = ColorMath.ToHsl(c);
         return colour < 0.08 ? c : ColorMath.FromHsl(hue, Math.Max(colour, 0.92), Math.Clamp(light, 0.56, 0.64));
+    }
+
+    /// <summary>The cover's second colour with its strength back, or a neighbour of the first where the cover has only one.</summary>
+    internal static Color TailEnd(Color first, Color second)
+    {
+        var (hue, colour, light) = ColorMath.ToHsl(Vivid(first));
+        var other = ColorMath.ToHsl(second);
+        return other.S < 0.15 || ColorMath.HueDistance(other.H, hue) < 25 ? ColorMath.FromHsl(hue - 40, colour, light) : Vivid(second);
     }
 
     /// <summary>One soft round light, as a small picture.</summary>

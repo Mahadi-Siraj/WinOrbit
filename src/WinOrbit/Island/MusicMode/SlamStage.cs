@@ -88,8 +88,11 @@ internal sealed class SlamStage : LyricStage
         if (now + 1 < _posters.Length) Phase(at, _posters[now + 1].At, 0);
     }
 
+    internal override IEnumerable<(ContainerVisual Word, double Width, double Height)> Loose() => _shown.Values.SelectMany(p => p.Loose);
+
     private sealed class Poster
     {
+        internal readonly List<(ContainerVisual, double, double)> Loose = [];
         internal readonly ContainerVisual Root = new();
         private readonly SlamStage _stage;
         private readonly SlamPoster _plan;
@@ -139,6 +142,7 @@ internal sealed class SlamStage : LyricStage
             body.CacheMode = Frozen(new BitmapCache(Math.Max(1, dpi)));
             _word.Children.Add(body);
             Root.Children.Add(_word);
+            Loose.Add((_word, word.Width, word.Size * 0.72));
 
             _tags = new (ContainerVisual, ScaleTransform, double)[plan.Tags.Count];
             var tag = loud ? Colors.White : colour;
@@ -165,6 +169,7 @@ internal sealed class SlamStage : LyricStage
                 }
                 visual.Children.Add(paper);
                 Root.Children.Add(visual);
+                Loose.Add((visual, label.Width + 40 * unit, 68 * unit));
                 _tags[i] = (visual, slap, plan.Tags[i].At);
             }
             Root.Transform = new TransformGroup { Children = { _turn, _at } };

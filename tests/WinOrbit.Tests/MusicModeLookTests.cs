@@ -37,14 +37,32 @@ public class MusicEdgeTests
     }
 
     [Fact]
+    public void It_sets_off_with_a_leap_and_rolls_out_to_a_stop()
+    {
+        Assert.Equal(0, MusicEdge.Pace(0, true), 9);
+        Assert.Equal(1, MusicEdge.Pace(1, true), 9);
+        Assert.True(MusicEdge.Pace(0.6, true) > 1.4);
+        for (var g = 0.05; g <= 1; g += 0.05) Assert.True(MusicEdge.Pace(g, false) > MusicEdge.Pace(g - 0.05, false), "rolling out it only gets slower");
+    }
+
+    [Fact]
+    public void The_tail_ends_in_the_second_colour_where_the_cover_has_one()
+    {
+        Color red = Color.FromRgb(220, 60, 60), blue = Color.FromRgb(60, 90, 220);
+        Assert.Equal(MusicEdge.Vivid(blue), MusicEdge.TailEnd(red, blue));
+        Assert.NotEqual(MusicEdge.Vivid(red), MusicEdge.TailEnd(red, Color.FromRgb(230, 80, 70)));   // too alike: a neighbour instead
+        Assert.NotEqual(Color.FromRgb(128, 128, 128), MusicEdge.TailEnd(red, Color.FromRgb(128, 128, 128)));
+    }
+
+    [Fact]
     public void A_window_without_a_size_is_no_problem() => Assert.Equal(new Point(0, 0), MusicEdge.Along(0.4, 0, 0));
 
     [Fact]
     public void Fades_from_nose_to_tail()
     {
         Assert.InRange(MusicEdge.Shine(0), 0.01, 0.5);
-        for (var i = 3; i < 44; i++) Assert.InRange(MusicEdge.Shine(i), 0, MusicEdge.Shine(i - 1));
-        Assert.True(MusicEdge.Shine(43) < 0.1);
+        for (var i = 3; i < MusicEdge.Lights; i++) Assert.InRange(MusicEdge.Shine(i), 0, MusicEdge.Shine(i - 1));
+        Assert.True(MusicEdge.Shine(MusicEdge.Lights - 1) < 0.1);
     }
 
     [Fact]
