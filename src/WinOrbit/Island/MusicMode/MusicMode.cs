@@ -51,6 +51,15 @@ public sealed class MusicMode : Window
         if (looks) _open.TogglePicker(true);
     }
 
+    /// <summary>Nobody is at the PC and music plays (<see cref="StepAway"/>): fill the screen until the first touch.</summary>
+    internal static void OpenAway()
+    {
+        if (_open is not null) return;
+        _open = new MusicMode(Hub.Media, away: true) { Topmost = true };
+        _open.Show();
+        _open.Activate();   // so the key that wakes it is taken here and not typed into a document
+    }
+
     /// <summary>Music Mode was switched off.</summary>
     internal static void Shut() => _open?.Close();
 
@@ -139,9 +148,17 @@ public sealed class MusicMode : Window
     private void Dress(LyricStage s) { s.Still = Still; s.Lite = Lite; s.Glow = _glow; s.Accent = _accent; s.Art = _m.LargeArt ?? _m.Art; }
     private double Scale => Math.Clamp(ConstellationMap.Unit(ActualWidth, ActualHeight), 0.8, 2.2);
 
-    private MusicMode(IPlayer source)
+    // ---- opened by itself: where the pointer was and when the last input was, to notice a hand
+    private readonly bool _away;
+    private Native.POINT _rested;
+    private uint _lastInput;
+    private int _silent;
+    private bool InWindow => S.Windowed && !_away;
+
+    private MusicMode(IPlayer source, bool away = false)
     {
         _m = source;
+        if (_away = away) { Native.GetCursorPos(out _rested); _lastInput = StepAway.LastInput(); }
         _screen = IslandScreen();
         Title = "Music Mode · WinOrbit";
         WindowStyle = WindowStyle.None;
@@ -294,15 +311,16 @@ public sealed class MusicMode : Window
         _wake.Tick += (_, _) => { _wake.Stop(); Frame(); };
         _idle.Tick += (_, _) => { if (_panel.IsVisible || _picker.IsVisible || _controls.IsKeyboardFocusWithin && _showedByKey || _seek.IsDragging) return; _idle.Stop(); ShowControls(false); };
         _minute.Tick += (_, _) => UpdateClock();
-        _slow.Tick += (_, _) => { UpdateProgress(); if (!IsActive) Look(); };
+        _slow.Tick += (_, _) => { if (_away && Back()) return; UpdateProgress(); if (!IsActive) Look(); };
         _hintTimer.Tick += (_, _) => { _hintTimer.Stop(); Motion.To(_hintBox, OpacityProperty, 0, 300); };
 
-        MouseMove += (_, e) => { var p = e.GetPosition(this); if (p != _pointer) { if (!double.IsNaN(_pointer.X)) { _showedByKey = false; Stir(); } _pointer = p; } };
+        if (_away) PreviewMouseDown += (_, e) => { e.Handled = true; Close(); };
+        else MouseMove += (_, e) => { var p = e.GetPosition(this); if (p != _pointer) { if (!double.IsNaN(_pointer.X)) { _showedByKey = false; Stir(); } _pointer = p; } };
         MouseLeftButtonDown += (_, e) =>
         {
             if (_panel.IsVisible) TogglePanel();
             else if (_picker.IsVisible) TogglePicker(false);
-            else if (S.Windowed && !(ReferenceEquals(Stage, _column) && _column.Pressing) && e.ButtonState == MouseButtonState.Pressed) try { DragMove(); } catch (InvalidOperationException) { }
+            else if (InWindow && !(ReferenceEquals(Stage, _column) && _column.Pressing) && e.ButtonState == MouseButtonState.Pressed) try { DragMove(); } catch (InvalidOperationException) { }
         };
         SizeChanged += (_, _) => Arrange();
         SourceInitialized += (_, _) => Place();
@@ -321,7 +339,7 @@ public sealed class MusicMode : Window
         Activated += (_, _) => Look();
         Deactivated += (_, _) => Look();
         _root.Opacity = 0;
-        Loaded += (_, _) => { Place(); Refresh(); OnMedia(); Stir(); Arrive(); };
+        Loaded += (_, _) => { Place(); Refresh(); OnMedia(); if (_away) ShowControls(false); else Stir(); Arrive(); };
     }
 
     private static MonitorInfo IslandScreen()
@@ -330,6 +348,18 @@ public sealed class MusicMode : Window
         if (wanted is not ("" or "all")) return Monitors.Find(wanted);
         Native.GetCursorPos(out var p);
         return Monitors.FromPoint(p.X, p.Y);
+    }
+
+    /// <summary>Opened by itself: a hand is back, or the music has been off for a minute. Then it goes.</summary>
+    private bool Back()
+    {
+        Native.GetCursorPos(out var at);
+        var last = StepAway.LastInput();
+        _silent = _m.HasTrack && _m.IsPlaying ? 0 : _silent + 1;
+        var back = StepAway.IsBack(at.X - _rested.X, at.Y - _rested.Y, last != _lastInput) || _silent > 120;
+        (_rested, _lastInput) = (at, last);
+        if (back) Close();
+        return back;
     }
 
     protected override void OnClosing(CancelEventArgs e)
@@ -371,7 +401,7 @@ public sealed class MusicMode : Window
     /// <summary>The first second: a star flies out of the island and the colours follow it, or a plain fade.</summary>
     private void Arrive()
     {
-        if (Still || Lite || S.Windowed || ActualWidth <= 0) { _rising = false; Motion.To(_root, OpacityProperty, 1, 360); Look(); return; }
+        if (Still || Lite || InWindow || ActualWidth <= 0) { _rising = false; Motion.To(_root, OpacityProperty, 1, 360); Look(); return; }
         var from = MusicOpening.Edge(Hub.Settings.Island.Edge, ActualWidth, ActualHeight);
         if (Hub.Island.CapsuleOn(_screen.Device) is { } island) { from = PointFromScreen(island); Hub.Island.Nod(_screen.Device); }
         _hud.Opacity = 0;
@@ -394,7 +424,7 @@ public sealed class MusicMode : Window
         if (_placed) _screen = Monitors.FromWindow(hwnd);   // the user may have moved it to another screen
         _placed = true;
         var b = _screen.Bounds;
-        if (S.Windowed)
+        if (InWindow)
         {
             ResizeMode = ResizeMode.CanResize;
             WindowChrome.SetWindowChrome(this, new WindowChrome { CaptionHeight = 0, ResizeBorderThickness = new Thickness(6), GlassFrameThickness = new Thickness(0), CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false });
@@ -409,19 +439,19 @@ public sealed class MusicMode : Window
             Native.SetWindowPos(hwnd, IntPtr.Zero, b.Left, b.Top, b.Width, b.Height, Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
         }
         Round();
-        ((TextBlock)_size.Content).Text = S.Windowed ? "\uE740" : "\uE73F";
-        AutomationProperties.SetName(_size, S.Windowed ? "Fill the screen" : "Show in a window");
+        ((TextBlock)_size.Content).Text = InWindow ? "\uE740" : "\uE73F";
+        AutomationProperties.SetName(_size, InWindow ? "Fill the screen" : "Show in a window");
         Look();
     }
 
     /// <summary>Round corners while it is a window.</summary>
-    private void Round() => _root.Clip = S.Windowed ? new RectangleGeometry(new Rect(0, 0, ActualWidth, ActualHeight), 14, 14) : null;
+    private void Round() => _root.Clip = InWindow ? new RectangleGeometry(new Rect(0, 0, ActualWidth, ActualHeight), 14, 14) : null;
 
     private void OnDisplay() => Dispatcher.BeginInvoke(() =>
     {
         var hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd == IntPtr.Zero || _closing) return;
-        if (S.Windowed)
+        if (InWindow)
         {
             // A window stays where the user put it, unless its screen went away.
             var work = Monitors.FromWindow(hwnd).Work;
@@ -467,7 +497,7 @@ public sealed class MusicMode : Window
     {
         if (_closing) return;
         var mine = new WindowInteropHelper(this).Handle;
-        if (S.Windowed && mine != IntPtr.Zero) _screen = Monitors.FromWindow(mine);
+        if (InWindow && mine != IntPtr.Zero) _screen = Monitors.FromWindow(mine);
         var hidden = false;
         if (!IsActive && Native.GetForegroundWindow() is var front && front != IntPtr.Zero && !Hub.Foreground.DesktopForeground)
         {
@@ -476,7 +506,7 @@ public sealed class MusicMode : Window
                 && f.Left <= Math.Max(r.Left, _screen.Work.Left) && f.Top <= Math.Max(r.Top, _screen.Work.Top) && f.Right >= Math.Min(r.Right, _screen.Work.Right) && f.Bottom >= Math.Min(r.Bottom, _screen.Work.Bottom);
         }
         _seen = IsVisible && WindowState != WindowState.Minimized && !hidden && Hub.Power.IsScreenShowing;
-        var full = IsVisible && WindowState != WindowState.Minimized && !S.Windowed;
+        var full = IsVisible && WindowState != WindowState.Minimized && !InWindow;
         // The island comes back when another app is in front on this screen.
         Cover(full && !_rising && (IsActive || Hub.Foreground.ForegroundDevice != _screen.Device) ? _screen.Device : null);
         Wake();
@@ -495,8 +525,8 @@ public sealed class MusicMode : Window
         var playing = _seen && _m.HasTrack && _m.IsPlaying;
         if (_seen) { if (!_minute.IsEnabled) UpdateClock(); } else _minute.Stop();
         // Out of sight, a slow look around stays on to notice when it can be seen again.
-        if (playing || IsVisible && !IsActive) _slow.Start(); else _slow.Stop();
-        QuickControls.HoldAwake(playing && Hub.Power.OnAc != false);
+        if (playing || IsVisible && (!IsActive || _away)) _slow.Start(); else _slow.Stop();
+        QuickControls.HoldAwake(playing && !_away && Hub.Power.OnAc != false);   // opened by itself, the screen still goes off when Windows is set to
         var moves = playing && !Still && !Lite;
         _backdrop.Move(moves);
         _edge.Visibility = S.EdgeLight ? Visibility.Visible : Visibility.Collapsed;
@@ -574,7 +604,11 @@ public sealed class MusicMode : Window
         _date.Text = now.ToString("dddd d MMMM");
         _minute.Interval = TimeSpan.FromSeconds(60 - now.Second) + TimeSpan.FromMilliseconds(40);
         _minute.Start();
+        // What never changes place can leave a mark on an OLED screen, so clock and song move a few pixels as the minute changes.
+        _hud.RenderTransform = InWindow ? Transform.Identity : Wander(now.Hour * 60 + now.Minute);
     }
+
+    internal static TranslateTransform Wander(int minute) => new(Math.Round(9 * Math.Sin(minute * Math.Tau / 17)), Math.Round(6 * Math.Sin(minute * Math.Tau / 11)));
 
     private void UpdateProgress()
     {
@@ -1047,6 +1081,7 @@ public sealed class MusicMode : Window
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         base.OnPreviewKeyDown(e);
+        if (_away) { e.Handled = true; Close(); return; }
         if (Keyboard.Modifiers != ModifierKeys.None && e.Key != Key.Tab) return;
         if (Keyboard.FocusedElement is Bar bar && (e.Key is Key.Left or Key.Right))
         {

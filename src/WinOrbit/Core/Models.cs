@@ -506,6 +506,8 @@ public sealed class MusicModeSettings
     public bool Lite { get; set; }
     /// <summary>Seconds the words of every song are shown later (negative: sooner), for headphones that play late.</summary>
     public double Offset { get; set; }
+    /// <summary>Minutes without a touch, with music on, after which Music Mode opens by itself. 0: never.</summary>
+    public int WhenAway { get; set => field = Math.Clamp(value, 0, 60); }
     /// <summary>Open in a window instead of filling the screen.</summary>
     public bool Windowed { get; set; }
     /// <summary>Hear where the singing starts in what this PC plays, and move words that are off (Services/SongEar).</summary>

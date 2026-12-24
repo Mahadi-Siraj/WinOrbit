@@ -556,6 +556,14 @@ public static partial class Native
     [LibraryImport(Dwmapi, EntryPoint = "DwmGetWindowAttribute")] public static partial int DwmGetWindowRect(IntPtr hwnd, int attr, out RECT value, int size);
     public const int DWMWA_EXTENDED_FRAME_BOUNDS = 9, DWMWA_CLOAKED = 14;
 
+    /// <summary>When the last input was. Windows doesn't say what it was.</summary>
+    [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool GetLastInputInfo(ref LASTINPUTINFO info);
+    public struct LASTINPUTINFO
+    {
+        public uint Size, Time;
+        public static LASTINPUTINFO Create() => new() { Size = 8 };
+    }
+
     // ======================================================================================== shell32
 
     [LibraryImport(Shell32)] public static partial int SHQueryUserNotificationState(out int state);
@@ -774,6 +782,10 @@ public static partial class Native
 
     // ======================================================================================== powrprof (power plans and sleep)
 
+    /// <summary>With <see cref="SystemExecutionState"/>: what every app together asks Windows to keep on (ES_ flags).</summary>
+    [LibraryImport(Powrprof)] public static partial uint CallNtPowerInformation(int level, IntPtr input, uint inputSize, out uint output, uint outputSize);
+    public const int SystemExecutionState = 16;
+    public const uint ES_DISPLAY_REQUIRED = 0x2;
     [LibraryImport(Powrprof)] public static partial uint PowerGetEffectiveOverlayScheme(out Guid scheme);
     [LibraryImport(Powrprof)] public static partial uint PowerSetActiveOverlayScheme(Guid scheme);
     [LibraryImport(Powrprof)] public static partial uint PowerGetActiveScheme(IntPtr root, out IntPtr scheme);

@@ -212,8 +212,9 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Ring visualiser around the art; music line as the Minimal visualiser
 - [ ] "Glass ripple" visualiser (the lens ripples with the music)
 - [ ] Film grain and letterboxing in cinematic presets
-- [ ] OLED care: drift static elements, dim after 10 min
-- [ ] Start after N idle minutes while music plays (off by default)
+- [x] OLED care *(2.1)*: the clock and the song move a few pixels every minute
+- [ ] OLED care: dim after 10 min
+- [x] Start after N idle minutes while music plays *(2.1)*: "When I step away", off by default
 - [ ] Choose the Music Mode monitor; TVs work as displays
 - [ ] Shareable preset files; duplicate-and-edit custom presets; animated previews
 - [x] Words: a lyrics widget for the desktop *(2.1)*

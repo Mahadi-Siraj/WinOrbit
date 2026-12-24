@@ -332,6 +332,8 @@ public sealed class IslandPage : PageBase
                 Kit.Segmented(new[] { "Aura", "Cover", "Spill", "Picture", "Black" }, Math.Max(0, Array.IndexOf(grounds, o.Background)), i => { o.Background = grounds[i]; Own(); Keep(); }, "Music Mode background")),
             own,
             Kit.ToggleRow("Edge light", "A light in the cover's colours goes round the edge, a little brighter when the music is louder.", o.EdgeLight, v => { o.EdgeLight = v; Keep(); }),
+            Kit.Row("When I step away", "With music on and nobody at the PC, Music Mode opens by itself, and goes at the first touch. It stays away from videos, calls, games and presentations. The screen still turns off when Windows is set to.",
+                Kit.Combo(StepAway.Choices.Select(m => m == 0 ? "Off" : m == 1 ? "After 1 minute" : $"After {m} minutes"), Math.Max(0, Array.IndexOf(StepAway.Choices, o.WhenAway)), i => { o.WhenAway = StepAway.Choices[i]; Keep(); Hub.StepAway.Renew(); }, 150)),
             Kit.Adv(Kit.ToggleRow("Lite mode", "No drifting, no glow, no opening animation. WinOrbit does this by itself on battery and on PCs with weak graphics.", o.Lite, v => { o.Lite = v; Keep(); })),
             Kit.Adv(SettingsPage.HotkeyRow("Shortcut to open or close it", Hub.Settings.General.HotkeyMusic, v => Hub.Settings.General.HotkeyMusic = v, about: "None until you choose one: click the box, then press the keys together.")),
             Kit.Adv(Kit.SliderRow("Words for every song", "Some Bluetooth headphones play a moment late. Move the words later to match. One song that is off can be set in Music Mode's own options.",

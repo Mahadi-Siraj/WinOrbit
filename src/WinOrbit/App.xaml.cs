@@ -201,6 +201,7 @@ public partial class App : Application
         Hub.Power.TimeChanged += Hub.Widgets.RefreshTime;   // a new time zone shows at once, not after a restart
         Hub.Power.TimeChanged += Hub.Day.PlanWater;
         Hub.Power.ScreenChanged += () => Dispatcher.BeginInvoke(() => Hub.Day?.Away(Hub.Power.Locked || Hub.Power.Display == 0));
+        Hub.StepAway = new StepAway();
         Hub.Devices.Apply();
         Hub.GameBar.Start();
 

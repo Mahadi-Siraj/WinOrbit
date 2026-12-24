@@ -55,6 +55,7 @@ src/WinOrbit
 
 | Feature | Where | How it stays light and safe |
 |---|---|---|
+| Music Mode when nobody is at the PC | `Services/StepAway` | One timer that waits for the moment the PC could have been left, only while music plays and the option is on. Windows' own "keep the screen on" flag tells it that something is being watched. |
 | Mark up a screenshot | `Capture/MarkupWindow`, `Markup`, `PrivateBits` | Marks are records in the picture's pixels, drawn by one function on screen and in the copy. Hidden areas are replaced by a few averaged, shaken colours, never blurred. |
 | Pick a colour | `Capture/ColourPick`, `ColourName` | Runs only when asked for. The pixels come from the frozen picture; nothing is drawn while the pointer rests. |
 | Copy text from screen | `Capture/TextGrab`, `ScreenText` | Runs only on the shortcut. One full-screen OCR pass, then a sharper one over the chosen lines; Windows' own offline OCR. |
