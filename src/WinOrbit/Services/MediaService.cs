@@ -443,6 +443,21 @@ public sealed class MediaService : IPlayer
         catch { Key(Native.VK_MEDIA_PLAY_PAUSE); }
     }
 
+    /// <summary>Pauses every app that plays, not only the one shown. False when something plays on.</summary>
+    internal async Task<bool> PauseAllAsync()
+    {
+        var paused = new HashSet<string>();
+        foreach (var s in _all.ToList())
+        {
+            if (!SessionPlaying(s)) continue;
+            try { if (await s.TryPauseAsync()) paused.Add(FriendlySource(s.SourceAppUserModelId)); }
+            catch (Exception ex) { Log.Warn("Pausing a player: " + ex.Message); }
+        }
+        if (_usingWindow && IsPlaying && !paused.Contains(Source)) WindowControl(Native.VK_MEDIA_PLAY_PAUSE);
+        await Task.Delay(1200);   // players answer first and fall silent a little later
+        return !_all.ToList().Any(SessionPlaying) && !(_usingWindow && IsPlaying);
+    }
+
     public async void Next()
     {
         if (WindowControl(Native.VK_MEDIA_NEXT_TRACK)) return;

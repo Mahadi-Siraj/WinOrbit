@@ -92,7 +92,11 @@ public sealed class MusicMode : Window
     private readonly Grid _card;
     private readonly Button _play, _shuffle, _repeat, _prev, _next, _ask, _size, _looks;
     private readonly Bar _seek, _volume;
-    private readonly Choice _background;
+    private readonly Choice _background, _sleep;
+    private readonly StackPanel _sleepPart;
+    private readonly TextBlock _sleepText;
+    /// <summary>The lights going down with a sleep timer.</summary>
+    private readonly Border _night = new() { Background = Brushes.Black, Opacity = 0, IsHitTestVisible = false }, _dusk = new() { Background = Brushes.Black, Opacity = 0, IsHitTestVisible = false };
     private readonly MusicPicker _picker;
     private readonly TextBlock _look;
     private readonly TextBlock _nudge, _estimated, _playerName;
@@ -157,7 +161,9 @@ public sealed class MusicMode : Window
         _backdrop.Missed += () => { if (_closing) return; ShowPanel(); if (S.Picture.Length > 0) Hint("Your picture can’t be opened, so this is Aura. Choose another one in the options"); };
         _scene.Children.Add(_edge);
         _scene.Children.Add(_stageHost);
+        _scene.Children.Add(_night);
         _scene.Children.Add(_hud);
+        _scene.Children.Add(_dusk);
         _root.Children.Add(_scene);
         _root.Children.Add(_opening);
         Content = _root;
@@ -237,6 +243,9 @@ public sealed class MusicMode : Window
         _volume = new Bar("Volume") { Margin = new Thickness(0, 4, 0, 0) };
         _volume.Dragging += v => { Audio.SetVolume(v, quiet: true); Stir(); };   // the bar shows the level; the island's meter stays away
         _volume.Committed += v => Audio.SetVolume(v, quiet: true);
+        _sleep = new Choice(PickSleep, SleepChoices);
+        _sleepText = Label("", 12, FontWeights.Normal, 0.72).With(t => { t.TextWrapping = TextWrapping.Wrap; t.Margin = new Thickness(0, 6, 0, 0); });
+        _sleepPart = new StackPanel { Visibility = _m is SamplePlayer ? Visibility.Collapsed : Visibility.Visible, Children = { Head("Fall asleep to it"), _sleep.With(b => b.HorizontalAlignment = HorizontalAlignment.Left), _sleepText } };
         _playerName = Label("", 13, FontWeights.SemiBold);
         var player = Button(_playerName, "Choose which app to control", () => { }, 34).With(b => { b.Background = Veil; b.HorizontalAlignment = HorizontalAlignment.Left; });
         player.Click += (_, _) => { if (_m is SamplePlayer) Hint("This is a preview: play music in any app and it shows here"); else ShowPlayers(player); };
@@ -264,6 +273,7 @@ public sealed class MusicMode : Window
                     _wrong,
                     Head("Your own lyrics"), _ownFile,
                     Head("Volume"), _volume,
+                    _sleepPart,
                     Head("Player"), player,
                 },
             } },
@@ -298,6 +308,7 @@ public sealed class MusicMode : Window
         SourceInitialized += (_, _) => Place();
 
         _m.Changed += OnMedia;
+        Hub.Sleep.Changed += OnSleep;
         if (_m is not SamplePlayer) { Hub.Lyrics.AccessChanged += ReloadLyrics; Hub.Lyrics.WordsRenewed += OnWordsRenewed; }
         Hub.Theme.Applied += Refresh;
         Hub.Power.PowerSourceChanged += OnPower;
@@ -331,6 +342,7 @@ public sealed class MusicMode : Window
     {
         base.OnClosed(e);
         _m.Changed -= OnMedia;
+        Hub.Sleep.Changed -= OnSleep;
         if (_m is not SamplePlayer) { Hub.Lyrics.AccessChanged -= ReloadLyrics; Hub.Lyrics.WordsRenewed -= OnWordsRenewed; }
         Hub.Theme.Applied -= Refresh;
         Hub.Power.PowerSourceChanged -= OnPower;
@@ -591,6 +603,7 @@ public sealed class MusicMode : Window
 
     private void OnMedia()
     {
+        if (_m.IsPlaying) Hub.Sleep.Wake();
         var m = _m;
         var artist = string.Join(" · ", new[] { m.Artist, m.Album }.Where(s => !string.IsNullOrWhiteSpace(s)));
         _title.Text = _bigTitle.Text = m.HasTrack ? m.DisplayTitle : "Nothing is playing";
@@ -892,6 +905,7 @@ public sealed class MusicMode : Window
     /// <summary>The pointer moved or a key was pressed: show the buttons for a few seconds.</summary>
     private void Stir()
     {
+        Hub.Sleep.Wake();
         ShowControls(true);
         _idle.Stop();
         _idle.Start();
@@ -904,6 +918,7 @@ public sealed class MusicMode : Window
         _controls.IsHitTestVisible = _seek.IsHitTestVisible = on;
         Cursor = on ? null : Cursors.None;
         Motion.To(_controls, OpacityProperty, on ? 1 : 0, on ? 160 : 420);
+        if (Hub.Sleep.Down > 0) Lights();
         Motion.To(_times, OpacityProperty, on ? 0.8 : 0, on ? 160 : 420);
     }
 
@@ -943,6 +958,37 @@ public sealed class MusicMode : Window
     {
         _fellAt = _m.Position.TotalSeconds;
         _fall.Release(Stage, _floor);
+    }
+
+    private static readonly (string Id, string Name)[] SleepChoices = [("off", "Off"), ("15", "15 min"), ("30", "30 min"), ("60", "1 hour"), ("song", "This song")];
+
+    private void PickSleep(string id)
+    {
+        if (id == "off") Hub.Sleep.Cancel();
+        else if (id != "song") Hub.Sleep.Start(TimeSpan.FromMinutes(int.Parse(id)));
+        else if (!Hub.Sleep.StartAfterSong()) Hint("Nothing is playing");
+        ShowSleep();
+    }
+
+    private void ShowSleep()
+    {
+        _sleep.Pick(!Hub.Sleep.Active ? "off" : Hub.Sleep.AfterSong ? "song" : Hub.Sleep.Length is { } l ? $"{l.TotalMinutes:0.##}" : "");
+        _sleepText.Text = Hub.Sleep.Active ? Launcher.SleepCommand.Words(Hub.Sleep) + ". The sound and the light fade first." : "The music fades out and pauses by itself.";
+    }
+
+    private void OnSleep()
+    {
+        if (_panel.IsVisible) ShowSleep();
+        if (_m is SamplePlayer) return;
+        Lights();
+    }
+
+    /// <summary>The words go dark, the time stays as a faint bedside clock. Buttons that are showing stay as bright as ever.</summary>
+    private void Lights()
+    {
+        var ms = Hub.Sleep.Active ? 200 : 900;   // small steps while it fades; a second to come back when someone moves
+        Motion.To(_night, OpacityProperty, Hub.Sleep.Down * 0.96, ms);
+        Motion.To(_dusk, OpacityProperty, _controls.IsHitTestVisible ? 0 : Hub.Sleep.Down * 0.55, ms);
     }
 
     private void ShowPicker() { if (_picker.IsVisible) _picker.Show(_lines, _glow, _accent, _m.Art, Still, _lyricsWords is { IsCompleted: false }); }
@@ -985,6 +1031,7 @@ public sealed class MusicMode : Window
         _hide.Content = off ? "Show the words again" : "Hide for this song";
         AutomationProperties.SetName(_hide, (string)_hide.Content);
         _volume.Value = Audio.GetVolume() ?? 0;
+        ShowSleep();
     }
 
     private void Hint(string text)

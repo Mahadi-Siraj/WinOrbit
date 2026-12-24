@@ -750,6 +750,8 @@ public sealed class UserData
     public List<Services.ShelfItem> Shelf { get; set; } = new();
     /// <summary>The day the daily checklist last ran, so a restart doesn't repeat it. Stays on this PC.</summary>
     public DateTime? CheckedOn { get; set; }
+    /// <summary>The volume before the sleep timer began to fade, in case the PC goes off before it is back.</summary>
+    public double? VolumeBeforeSleep { get; set; }
 
     /// <summary>Tracked time, oldest first, up to 400 days back. Stays on this PC.</summary>
     public List<DaySpan> Spans { get; set; } = new();

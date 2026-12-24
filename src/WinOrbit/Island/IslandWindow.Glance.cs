@@ -237,6 +237,8 @@ public partial class IslandWindow
         return t < 0.45 ? t / 0.45 : 1 - (t - 0.45) / 0.55;
     }
 
+    internal static double SleepyLid(bool timer, double down) => timer ? 0.62 - 0.46 * down : 1;
+
     private void SetEyesLive(bool on)
     {
         if (!on) { _eyesTimer?.Stop(); _eyesLoop?.Run(false); return; }
@@ -283,6 +285,8 @@ public partial class IslandWindow
             if (_blinkStart is { } b2 && (now - b2).TotalMilliseconds >= BlinkMs) { _blinkStart = null; _nextBlink = now.AddMilliseconds(3500 + _blinkDice.Next(5500)); }
             lid = 1 - 0.88 * shut;
         }
+        // With a sleep timer they get heavy, and close as the music fades.
+        lid = Math.Min(lid, SleepyLid(Hub.Sleep.Active, Hub.Sleep.Down));
         _lid = Approach(_lid, lid, still ? 1 : 1 - Math.Exp(-dt / (idle > 60 ? 0.4 : 0.02)), 0.01);
 
         // Only touch the visuals when something changed: an unchanged value would still cost a redraw of the island.

@@ -131,6 +131,8 @@ public static class LauncherIndex
         yield return Act("centre", "Centre the island", "Dynamic Island", "center centre island notch middle", Design.Glyph.More, () => Hub.Island.Centre());
         yield return Act("preview-charging", "Preview: charging animation", "Dynamic Island", "preview demo charging battery", Design.Glyph.Battery, () => Hub.Island.Feedback.PreviewCharging());
         yield return Act("preview-low", "Preview: low battery", "Dynamic Island", "preview demo battery low", Design.Glyph.Warning, () => Hub.Island.Demo("low"));
+        yield return Hub.Sleep.Active ? SleepCommand.Stop(Hub.Sleep)
+            : Act("sleep-timer", "Sleep timer: stop the music in 30 min", "Or type “sleep timer 45” or “stop the music after this song”", "sleep timer music stop pause fade bed night", Design.Glyph.Moon, () => SleepCommand.Start(Hub.Sleep, TimeSpan.FromMinutes(30)));
         var micMuted = Services.Audio.GetMicMute();
         if (micMuted is not null) yield return Act("mic", micMuted.Value ? "Unmute microphone" : "Mute microphone", "Default microphone", "microphone mic mute unmute", "", () => Hub.Island.ToggleMic());
         yield return Act("dnd", "Do not disturb", "Opens the notification centre", "dnd do not disturb notifications focus quiet", "", () => Island.IslandWindow.OpenUri("ms-actioncenter:"));
@@ -217,6 +219,7 @@ public static class LauncherIndex
             results.Add(new LauncherItem { Kind = ItemKind.Calc, Key = "unit", Title = "= " + converted, Subtitle = "Enter copies the result", Glyph = "", Score = 10_000, Run = () => Clipboard.SetText(converted) });
         if (GlowCommand.Item(q) is { } glow) results.Add(glow);
         if (DayCommand.Item(q) is { } day) results.Add(day);
+        if (SleepCommand.Item(q, Hub.Sleep, Hub.Media.IsPlaying) is { } sleep) results.Add(sleep);
         if (TimerCommand.Item(q, Hub.Timers) is { } timer) results.Add(timer);
         if (ReminderCommand.Item(q) is { } reminder) results.Add(reminder);
         if (WorldTime.Item(q) is { } worldTime) results.Add(worldTime);

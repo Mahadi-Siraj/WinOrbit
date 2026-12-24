@@ -142,6 +142,15 @@ public partial class App : Application
         Hub.Monitor = new SystemMonitor(Dispatcher);
         Hub.Media = new MediaService(Dispatcher);
         Hub.Timers = new TimerService(store);
+        if (store.Data.VolumeBeforeSleep is { } loud)
+        {
+            if (Audio.GetVolume() < loud) Audio.SetVolume(loud, quiet: true);
+            store.Data.VolumeBeforeSleep = null;
+            store.SaveData();
+        }
+        Hub.Sleep = new SleepTimer(Hub.Media, Hub.Media.PauseAllAsync, Audio.Output, v => { store.Data.VolumeBeforeSleep = v; store.SaveData(); });
+        Hub.Sleep.Fading += () => Hub.Island.Peek(Design.Glyph.Moon, "Good night");
+        Hub.Sleep.Slept += quiet => { if (!quiet) Hub.Island.Peek(Design.Glyph.Warning, "Couldn't pause it, so the sound is off"); };
         Hub.Day = new DayBook(store, Hub.Timers);
         Hub.Day.Load();
         Hub.Foreground = new ForegroundWatcher();
@@ -545,7 +554,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         SystemParameters.StaticPropertyChanged -= OnSystemMotion;
-        try { Hub.Day?.Close(); Hub.Store?.Flush(); } catch (Exception ex) { Log.Warn("Saving settings on exit: " + ex.Message); }
+        try { Hub.Sleep?.Cancel(); Hub.Day?.Close(); Hub.Store?.Flush(); } catch (Exception ex) { Log.Warn("Saving settings on exit: " + ex.Message); }
         try { Hub.Shell?.RemoveTray(); } catch (Exception ex) { Log.WarnOnce("Removing tray icon", ex); }
         _mutex?.Dispose();
         base.OnExit(e);

@@ -290,7 +290,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Wallpaper per profile and per time of day (Windows' wallpaper API)
 - [ ] Dim the wallpaper only (darkened copy) in Focus and Night
 - [ ] Small built-in ambient sounds for Focus (rain, brown noise, café; CC0, under 5 MB)
-- [ ] Sleep timer that pauses any player
+- [x] Sleep timer that pauses any player *(2.1)*
 
 ### Music player — [12 §48](research/12-design-activities-controls-widgets.md#48-the-standard-music-player)
 - [ ] Larger art in the expanded panel; click time to toggle elapsed/remaining

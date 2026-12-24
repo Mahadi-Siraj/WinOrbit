@@ -20,6 +20,7 @@ public static class Hub
     public static SystemMonitor Monitor { get; set; } = null!;
     public static MediaService Media { get; set; } = null!;
     public static TimerService Timers { get; set; } = null!;
+    public static SleepTimer Sleep { get; set; } = null!;
     internal static DayBook Day { get; set; } = null!;
     public static ForegroundWatcher Foreground { get; set; } = null!;
     public static NetworkGate Net { get; set; } = null!;

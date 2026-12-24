@@ -1,0 +1,203 @@
+using System.Windows.Media;
+using WinOrbit.Island;
+using WinOrbit.Launcher;
+using WinOrbit.Services;
+using Xunit;
+
+namespace WinOrbit.Tests;
+
+public class SleepTimerTests
+{
+    private sealed class Player : IPlayer
+    {
+        public bool HasTrack => true;
+        public string Title { get; set; } = "First";
+        public string Artist => ""; public string Album => ""; public string Source => ""; public string DisplayTitle => Title;
+        public bool IsPlaying { get; set; } = true;
+        public ImageSource? Art => null;
+        public TimeSpan Duration { get; set; } = TimeSpan.FromMinutes(3);
+        public TimeSpan Position { get; set; }
+        public bool CanSeek => true; public bool CanShuffle => false; public bool CanRepeat => false; public bool? Shuffle => null; public MediaRepeat? Repeat => null;
+        public event Action? Changed { add { } remove { } }
+        public void PlayPause() { } public void Next() { } public void Previous() { }
+        public Task<bool> SeekAsync(TimeSpan position) => Task.FromResult(true);
+        public Task<bool> ToggleShuffleAsync() => Task.FromResult(true);
+        public Task<bool> CycleRepeatAsync() => Task.FromResult(true);
+    }
+
+    private sealed class Sound : ISoundLevel { public double? Level { get; set; } = 0.5; }
+
+    private sealed class Room
+    {
+        public readonly Player Player = new();
+        public readonly Sound Sound = new();
+        public DateTime Now = new(2026, 12, 25, 22, 0, 0, DateTimeKind.Utc);
+        public double? Kept;
+        public int Pauses, Fades;
+        public bool? Slept;
+        public bool Obeys = true;
+        public readonly SleepTimer Timer;
+        public Room()
+        {
+            Timer = new SleepTimer(Player, () => { Pauses++; if (Obeys) Player.IsPlaying = false; return Task.FromResult(Obeys); }, () => Sound, v => Kept = v, () => Now);
+            Timer.Fading += () => Fades++;
+            Timer.Slept += q => Slept = q;
+        }
+        public void After(double seconds) { Now = Now.AddSeconds(seconds); Timer.Look(); }
+    }
+
+    private static void In(Action<Room> test) => WpfTest.Run(() => test(new Room()));
+
+    [Fact]
+    public void The_sound_fades_in_the_last_minute_and_is_back_once_everything_is_paused() => In(r =>
+    {
+        r.Timer.Start(TimeSpan.FromMinutes(30));
+        r.After(28 * 60);
+        Assert.Equal((0.5, 0, 0.0), (r.Sound.Level!.Value, r.Fades, r.Timer.Down));
+        r.After(90);
+        Assert.Equal(0.25, r.Sound.Level!.Value, 3);
+        Assert.Equal((0.5, 1), (r.Kept!.Value, r.Fades));
+        r.After(30);
+        Assert.Equal((1, true, 0.5), (r.Pauses, r.Slept, r.Sound.Level!.Value));
+        Assert.Null(r.Kept);
+        Assert.False(r.Timer.Active);
+        Assert.Equal(1, r.Timer.Down);   // dark until someone moves
+        r.Timer.Wake();
+        Assert.Equal(0, r.Timer.Down);
+    });
+
+    [Fact]
+    public void Turning_it_up_while_it_fades_means_awake() => In(r =>
+    {
+        r.Timer.Start(TimeSpan.FromMinutes(10));
+        r.After(9 * 60 + 48);
+        Assert.Equal(0.1, r.Sound.Level!.Value, 3);
+        r.Sound.Level = 0.14;
+        r.After(0.2);
+        Assert.False(r.Timer.Active);
+        Assert.Equal((0.5, 0.0, 0), (r.Sound.Level!.Value, r.Timer.Down, r.Pauses));
+        Assert.Null(r.Kept);
+    });
+
+    [Fact]
+    public void Turning_it_down_while_it_fades_stays_that_way_in_the_morning() => In(r =>
+    {
+        r.Timer.Start(TimeSpan.FromMinutes(10));
+        r.After(9 * 60 + 30);
+        Assert.Equal(0.25, r.Sound.Level!.Value, 3);
+        r.Sound.Level = 0.1;
+        r.After(1);
+        Assert.True(r.Timer.Active);
+        r.After(60);
+        Assert.Equal(0.2, r.Sound.Level!.Value, 3);
+    });
+
+    [Fact]
+    public void Cancelling_gives_the_sound_back() => In(r =>
+    {
+        r.Timer.Start(TimeSpan.FromMinutes(10));
+        r.After(9 * 60 + 50);
+        r.Timer.Cancel();
+        Assert.Equal((0.5, 0.0, false), (r.Sound.Level!.Value, r.Timer.Down, r.Timer.Active));
+        r.After(60);
+        Assert.Equal(0, r.Pauses);
+    });
+
+    [Fact]
+    public void A_player_that_will_not_pause_stays_silent() => In(r =>
+    {
+        r.Obeys = false;
+        r.Timer.Start(TimeSpan.FromMinutes(10));
+        r.After(9 * 60 + 59.9);
+        r.After(1);
+        Assert.False(r.Slept);
+        Assert.True(r.Sound.Level < 0.01);
+        Assert.Null(r.Kept);
+    });
+
+    [Fact]
+    public void After_a_long_sleep_of_the_PC_it_only_pauses() => In(r =>
+    {
+        r.Timer.Start(TimeSpan.FromMinutes(10));
+        r.After(8 * 3600);
+        Assert.Equal((1, 0, 0.5), (r.Pauses, r.Fades, r.Sound.Level!.Value));
+    });
+
+    [Fact]
+    public void The_end_of_the_song_comes_just_before_the_next_one() => In(r =>
+    {
+        Assert.True(r.Timer.StartAfterSong());
+        r.Player.Position = TimeSpan.FromSeconds(100);
+        r.After(0);
+        Assert.Equal(0, r.Timer.Down);
+        r.Player.Position = TimeSpan.FromSeconds(173.2);   // 6 of the last 12 seconds left before it stops
+        r.After(0);
+        Assert.Equal(0.25, r.Sound.Level!.Value, 3);
+        r.Player.Position = TimeSpan.FromSeconds(60);      // gone back: loud again
+        r.After(0);
+        Assert.Equal((0.5, 0.0), (r.Sound.Level!.Value, r.Timer.Down));
+        r.Player.Position = TimeSpan.FromSeconds(179.3);
+        r.After(0);
+        Assert.Equal((1, true), (r.Pauses, r.Slept));
+    });
+
+    [Fact]
+    public void A_song_without_a_length_ends_when_the_next_one_begins() => In(r =>
+    {
+        r.Player.Duration = TimeSpan.Zero;
+        r.Timer.StartAfterSong();
+        Assert.Null(r.Timer.Left);
+        r.After(600);
+        Assert.Equal(0, r.Pauses);
+        r.Player.Title = "Second";
+        r.After(0);
+        Assert.Equal(1, r.Pauses);
+    });
+
+    [Fact]
+    public void A_paused_song_waits_and_silence_is_no_song() => In(r =>
+    {
+        r.Timer.StartAfterSong();
+        r.Player.Position = TimeSpan.FromSeconds(175);
+        r.After(0);
+        r.Player.IsPlaying = false;
+        r.After(0);
+        Assert.Equal((0.5, 0, true), (r.Sound.Level!.Value, r.Pauses, r.Timer.Active));
+        r.Timer.Cancel();
+        Assert.False(r.Timer.StartAfterSong());
+    });
+
+    [Theory]
+    [InlineData("sleep timer", 30)]
+    [InlineData("Sleep Timer 45", 45)]
+    [InlineData("sleep timer 1h 30m", 90)]
+    [InlineData("45 min sleep timer", 45)]
+    [InlineData("stop the music in 20 min", 20)]
+    [InlineData("pause music in an hour", 60)]
+    [InlineData("fade out the music in half an hour", 30)]
+    public void Phrases_with_a_length(string text, int minutes) => Assert.Equal(new SleepCommand.Command(TimeSpan.FromMinutes(minutes)), SleepCommand.Parse(text));
+
+    [Theory]
+    [InlineData("stop the music after this song")]
+    [InlineData("sleep after this song")]
+    [InlineData("pause at the end of the song")]
+    public void Phrases_for_the_end_of_the_song(string text) => Assert.Equal(text.StartsWith("pause", StringComparison.Ordinal) ? null : new SleepCommand.Command((TimeSpan?)null), SleepCommand.Parse(text));
+
+    [Theory]
+    [InlineData("sleep")]
+    [InlineData("timer 45")]
+    [InlineData("sleep timer tomorrow")]
+    [InlineData("sleep timer 0")]
+    [InlineData("stop music in 400 hours")]
+    [InlineData("music")]
+    [InlineData("")]
+    public void Other_words_are_left_alone(string text) => Assert.Null(SleepCommand.Parse(text));
+
+    [Fact]
+    public void Eyes_get_heavy_and_close_with_the_music()
+    {
+        Assert.Equal(1, IslandWindow.SleepyLid(false, 1));
+        Assert.Equal(0.62, IslandWindow.SleepyLid(true, 0), 3);
+        Assert.Equal(0.16, IslandWindow.SleepyLid(true, 1), 3);
+    }
+}

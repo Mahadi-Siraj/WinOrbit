@@ -361,6 +361,18 @@ public static class Audio
         Endpoint()?.SetMasterVolumeLevelScalar((float)Math.Clamp(value, 0, 1), ref ctx);
     }
 
+    /// <summary>The output that is the default now, to fade and give back; null without one.</summary>
+    internal static ISoundLevel? Output() => Endpoint() is { } ep ? new EndpointLevel(ep) : null;
+
+    private sealed class EndpointLevel(IAudioEndpointVolume ep) : ISoundLevel
+    {
+        public double? Level
+        {
+            get => ep.GetMasterVolumeLevelScalar(out var v) == 0 ? v : null;
+            set { var ctx = QuietContext; ep.SetMasterVolumeLevelScalar((float)Math.Clamp(value ?? 0, 0, 1), ref ctx); }
+        }
+    }
+
     public static bool GetMute() => Endpoint() is { } ep && ep.GetMute(out var m) == 0 && m;
 
     /// <summary>The default microphone's endpoint (capture, console role) — what Windows' own mic mute switches.</summary>
