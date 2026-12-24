@@ -12,6 +12,8 @@ using Xunit;
 
 namespace WinOrbit.Tests;
 
+// It turns animations up and down, which is one switch for the whole program: nothing else may run meanwhile.
+[Collection(DataFolderTests.Name)]
 public class DropTileTests
 {
     private static string Offered(string[]? files, params string[] missing) =>

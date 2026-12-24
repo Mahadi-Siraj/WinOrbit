@@ -10,6 +10,8 @@ using Xunit;
 namespace WinOrbit.Tests;
 
 /// <summary>The mouse wheel's gliding pages.</summary>
+// It turns animations up and down, which is one switch for the whole program: nothing else may run meanwhile.
+[Collection(DataFolderTests.Name)]
 public class GlideTests
 {
     [Fact]
