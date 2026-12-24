@@ -334,6 +334,7 @@ public partial class IslandWindow
                 Expand(false); ShowTab(page[5..]); break;   // "open:controls": the panel on that page
             case "timer-done": ShowCard(Glyph.Stopwatch, "Timer done", "10 minutes finished", Done, 4, finishFrom: OwnColour("timer")); break;
             case "shelf-drop": DemoSwallow(); break;
+            case "shelf-out": DemoTakeOut(); break;
             case "download": ShowCard(Glyph.Download, "report.pdf", "Downloaded · click to open", Connected, 4, finishFrom: OwnColour("download"),
                 actions: new (string, string, Action)[] { (Glyph.Folder, "Show in folder", () => { }) }); break;
         }

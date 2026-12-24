@@ -13,6 +13,7 @@ internal sealed record MusicLook(string Id, string Name, string About, Func<Lyri
         new("slam", "Slam", "Words thrown on like stickers", () => new SlamStage()),
         new("terminal", "Terminal", "The song types itself", () => new TerminalStage()),
         new("departures", "Departures", "Letters flip on a station board", () => new DeparturesStage()),
+        new("groove", "Groove", "The song is cut into a record", () => new GrooveStage()),
     ];
 
     /// <summary>The look with this name, or the first one when a newer or edited settings file names another.</summary>

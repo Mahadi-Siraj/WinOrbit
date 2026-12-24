@@ -175,10 +175,19 @@ public partial class IslandWindow
         var card = CardShowing;
         _cardTimer?.Stop();
         _dragOut = true;
-        try { DragDrop.DoDragDrop(Pill, new DataObject(DataFormats.FileDrop, new[] { file }), DragDropEffects.Copy | DragDropEffects.Link); }
+        var taken = false;
+        void Released(object _, QueryContinueDragEventArgs e) { if ((e.KeyStates & DragDropKeyStates.LeftMouseButton) == 0) _heldCard?.Hold(); }
+        Pill.QueryContinueDrag += Released;
+        try
+        {
+            TakeOut(CardTile, [ShelfChip(new ShelfItem { Kind = ShelfKind.File, Path = file })], 1);
+            taken = DragDrop.DoDragDrop(Pill, new DataObject(DataFormats.FileDrop, new[] { file }), DragDropEffects.Copy | DragDropEffects.Link) != DragDropEffects.None;
+        }
         catch (Exception ex) { Log.Warn("Card drag: " + ex.Message); }
         finally
         {
+            Pill.QueryContinueDrag -= Released;
+            PutBack(CardTile, taken);
             _dragOut = false;
             if (CardShowing == card) EndCard();   // another card may have arrived during the drag; it keeps its own time
         }

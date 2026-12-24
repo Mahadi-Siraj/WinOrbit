@@ -38,6 +38,8 @@ internal abstract class LyricStage : FrameworkElement
     internal Color Glow { get; set; } = Colors.White;
     /// <summary>The cover's main colour as it is, for looks that paint with it.</summary>
     internal Color Accent { get; set; } = Color.FromRgb(0x8F, 0xA2, 0xFF);
+    /// <summary>The cover, for looks that show it.</summary>
+    internal ImageSource? Art { get; set; }
     /// <summary>Where the song card stands, for looks that need to keep clear of it.</summary>
     internal virtual Rect Card { get; set; }
     /// <summary>Asks the window to draw the current moment again.</summary>

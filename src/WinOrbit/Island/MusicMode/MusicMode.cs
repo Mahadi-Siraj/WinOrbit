@@ -130,7 +130,7 @@ public sealed class MusicMode : Window
         }
     }
 
-    private void Dress(LyricStage s) { s.Still = Still; s.Lite = Lite; s.Glow = _glow; s.Accent = _accent; }
+    private void Dress(LyricStage s) { s.Still = Still; s.Lite = Lite; s.Glow = _glow; s.Accent = _accent; s.Art = _m.LargeArt ?? _m.Art; }
     private double Scale => Math.Clamp(ConstellationMap.Unit(ActualWidth, ActualHeight), 0.8, 2.2);
 
     private MusicMode(IPlayer source)

@@ -42,7 +42,7 @@ Can't be done within the rules (say so in the guide): other apps' tray icons and
 - [x] Now playing with album art, an equaliser that follows the audio, seek bar and ±10 s
 - [x] Classic players: VLC, foobar2000, Winamp, PotPlayer, MPC, mpv
 - [x] Synced lyrics (opt-in)
-- [x] Music Mode: the words full screen or in a window, eight looks (Constellation, Big Word, Lines, Ember, Front Page, Slam, Terminal, Departures) to compare with your own song, dots that count you in after a pause, edge light, opening from the island, seek, shuffle, repeat, choice of player *(2.1)*
+- [x] Music Mode: the words full screen or in a window, nine looks (Constellation, Big Word, Lines, Ember, Front Page, Slam, Terminal, Departures, Groove) to compare with your own song, dots that count you in after a pause, edge light, opening from the island, seek, shuffle, repeat, choice of player *(2.1)*
 - [x] Album colours on the glass, and an Album rim
 - [x] Liquid spring motion; Calm (default) and Lively feels *(Calm in 2.1)*
 - [x] Shapes: Capsule, Rounded, Square, Notch, Drop; sizes Slim, Regular, Tall
@@ -180,7 +180,8 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Activity categories with their own motion and colour (media, system, alert, progress, agent)
 - [ ] Agent "working": a dot circling the rim
 - [x] Agent "waiting": the orange rim breathes
-- [x] Drag swell: the shelf reaches for a file held over it and swallows it
+- [x] Drag swell: the shelf reaches for a file held over it, makes room for it and swallows it
+- [x] Held card: what you drag off the shelf hangs from the pointer and swings; it settles where it is taken, or flies home
 - [ ] Rain shimmer on the glass while it's raining (opt-in, very subtle)
 - [ ] Seasonal accents (snow on the island in winter), opt-in
 - [ ] A "day ring" on the rim showing how much of the day has passed (idea)

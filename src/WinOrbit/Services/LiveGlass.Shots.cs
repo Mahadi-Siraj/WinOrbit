@@ -46,6 +46,7 @@ public sealed partial class LiveGlass
     {
         if (on == _keys is not null) return;
         _keys?.Dispose();
+        if (on) _ = Native.GetAsyncKeyState(Native.VK_SNAPSHOT);   // forget a press from before
         _keys = on ? new System.Threading.Timer(_ => LookAtKeys(), null, LookMs, LookMs) : null;
         _winSince = -1;
     }
@@ -73,11 +74,12 @@ public sealed partial class LiveGlass
 
     /// <summary>
     /// Hold the glass as it is and let its windows into captures for <paramref name="ms"/>. False when they are in them
-    /// anyway (live glass is off, or has nothing on screen).
+    /// anyway (live glass is off, or is copying nothing), or must stay out: WinOrbit is recording the screen, and they
+    /// would pop up in the film.
     /// </summary>
     private bool LetIntoCaptures(int ms)
     {
-        if (!_on || _kept.Count == 0) return false;
+        if (!_on || _kept.Count == 0 || _feeds.Count == 0 && !_inCaptures || Capture.ScreenCapture.Recording) return false;
         _until = Math.Max(_until, PreciseDelay.Now + ms);
         if (!_inCaptures)
         {
@@ -96,8 +98,46 @@ public sealed partial class LiveGlass
     private void OnHide(object? sender, EventArgs e)
     {
         _hide!.Stop();
-        if (IsSnipper(Hub.Foreground.ProcessName)) { _until = 0; LetIntoCaptures(KeyMs); return; }
+        _until = 0;
+        if (IsSnipper(Hub.Foreground.ProcessName) && Hub.Power.IsScreenShowing && LetIntoCaptures(KeyMs)) return;
         KeepOutAgain();
+    }
+
+    private void OnScreen()
+    {
+        if (_inCaptures && !Hub.Power.IsScreenShowing) { _hide?.Stop(); KeepOutAgain(); }
+        else QueueReconcile();
+    }
+
+    private void KeepOut(IEnumerable<IntPtr> windows)
+    {
+        foreach (var hwnd in windows.Where(_kept.ContainsKey).ToList())
+            if (!Native.SetWindowDisplayAffinity(hwnd, Native.WDA_EXCLUDEFROMCAPTURE))
+            {
+                Log.Warn($"Live glass: '{_kept[hwnd].Title}' couldn't be kept out of captures again; it keeps the wallpaper");
+                Forget(hwnd);
+                _refused.Add(hwnd);
+            }
+    }
+
+    // While nothing is copied (a fullscreen app covers the screen) the glass can't see itself: its windows are in
+    // captures like any other, and no keys need watching.
+    private readonly HashSet<IntPtr> _open = new();
+
+    private void LetIn()
+    {
+        foreach (var hwnd in _kept.Keys) if (_open.Add(hwnd)) Native.SetWindowDisplayAffinity(hwnd, Native.WDA_NONE);
+    }
+
+    /// <summary>False when windows first had to be taken out of captures; it asks again once the screen is drawn without them.</summary>
+    private bool AllOut()
+    {
+        if (_open.Count == 0) return true;
+        KeepOut(_open);
+        _open.Clear();
+        Again();
+        return false;
+        async void Again() { await Drawn(); QueueReconcile(); }
     }
 
     private void OnForeground()
@@ -110,13 +150,7 @@ public sealed partial class LiveGlass
     private async void KeepOutAgain()
     {
         if (!_inCaptures) return;
-        foreach (var hwnd in _kept.Keys.ToList())
-            if (!Native.SetWindowDisplayAffinity(hwnd, Native.WDA_EXCLUDEFROMCAPTURE))
-            {
-                Log.Warn($"Live glass: '{_kept[hwnd].Title}' couldn't be kept out of captures again; it keeps the wallpaper");
-                Forget(hwnd);
-                _refused.Add(hwnd);
-            }
+        KeepOut(_kept.Keys);
         _until = 0;
         _inCaptures = false;
         await Drawn();

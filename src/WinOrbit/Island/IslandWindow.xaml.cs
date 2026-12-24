@@ -324,6 +324,7 @@ public partial class IslandWindow : Window
         _expanded = false;
         _carry?.Run(false);
         _seat?.Close();
+        _heldCard?.Close();
         UpdateUsageLife();
         foreach (var t in new[] { _clock, _collapseTimer, _mediaTick, _hoverPoll, _peekTimer, _hoverIntent }) t.Stop();
         _monitorSub?.Dispose();

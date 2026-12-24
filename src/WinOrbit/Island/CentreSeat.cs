@@ -87,9 +87,20 @@ internal sealed class CentreSeat : Window
         var pad = (int)(Pad * islandScale * mon.Scale);
         (x, y) = edge switch { "Bottom" => (x, y + pad), "Left" => (x - pad, y), "Right" => (x + pad, y), _ => (x, y - pad) };
         Width = w / mon.Scale; Height = ht / mon.Scale;
+        _place = (x, y, w, ht);
         if (!IsVisible) Show();
-        Native.SetWindowPos(new WindowInteropHelper(this).Handle, Native.HWND_TOPMOST, x, y, w, ht, Native.SWP_NOACTIVATE);
+        PutInPlace();
         Motion.To(_root, OpacityProperty, 1, 160);
+    }
+
+    private (int X, int Y, int W, int H) _place;
+    private void PutInPlace() => Native.SetWindowPos(new WindowInteropHelper(this).Handle, Native.HWND_TOPMOST, _place.X, _place.Y, _place.W, _place.H, Native.SWP_NOACTIVATE);
+
+    // Moved to a display with another scale, Windows gives the window a size and place of its own.
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        if (_place.W > 0) Dispatcher.BeginInvoke(PutInPlace);
     }
 
     /// <summary>The island is <paramref name="along"/> px from the middle and <paramref name="away"/> px from the edge.</summary>

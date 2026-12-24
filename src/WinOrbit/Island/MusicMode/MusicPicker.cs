@@ -20,7 +20,7 @@ internal sealed class MusicPicker : Border
     /// <summary>Silence longer than this shows other lines of the song, so a card is never empty.</summary>
     private const double Gap = 1.5;
 
-    private const double Least = 130, Most = 264, Words = 66;
+    private const double Least = 128, Most = 264, Words = 66;
     private readonly List<(string Id, Button Button, Border Frame, LyricStage Stage, ScaleTransform Small, TextBlock Tick)> _cards = new();
     private readonly WrapPanel _row = new();
     private readonly ScrollViewer _scroll;

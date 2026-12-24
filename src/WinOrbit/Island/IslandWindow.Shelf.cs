@@ -173,7 +173,8 @@ public partial class IslandWindow
         handle.MouseEnter += (_, _) => handle.SetResourceReference(Border.BackgroundProperty, "T.Card");
         handle.MouseLeave += (_, _) => handle.Background = Brushes.Transparent;
         DragSource(handle, () => new DataObject(DataFormats.FileDrop, Hub.Shelf.FilePaths.Where(p => File.Exists(p) || Directory.Exists(p)).ToArray()),
-            () => { if (S.ShelfUseOnce) foreach (var i in Hub.Shelf.Items.Where(i => i.Kind != ShelfKind.Text).ToList()) Hub.Shelf.Remove(i); });
+            () => { if (S.ShelfUseOnce) foreach (var i in Hub.Shelf.Items.Where(i => i.Kind != ShelfKind.Text).ToList()) Hub.Shelf.Remove(i); },
+            () => Hub.Shelf.Items.Where(i => i.Kind != ShelfKind.Text).ToList());
         return handle;
     }
 
@@ -227,7 +228,7 @@ public partial class IslandWindow
         DragSource(chip, () => text
             ? new DataObject(DataFormats.UnicodeText, item.Text)
             : new DataObject(DataFormats.FileDrop, new[] { item.Path }),
-            () => { if (S.ShelfUseOnce) Hub.Shelf.Remove(item); });
+            () => { if (S.ShelfUseOnce) Hub.Shelf.Remove(item); }, () => [item]);
         return chip;
     }
 
@@ -346,7 +347,7 @@ public partial class IslandWindow
     }
 
     /// <summary>Starts a drag out of the island once the pointer has moved a few pixels with the button down.</summary>
-    private void DragSource(FrameworkElement source, Func<DataObject> data, Action? used = null)
+    private void DragSource(FrameworkElement source, Func<DataObject> data, Action used, Func<IReadOnlyList<ShelfItem>> items)
     {
         Point? down = null;
         source.PreviewMouseLeftButtonDown += (_, e) =>
@@ -362,10 +363,39 @@ public partial class IslandWindow
             _pinned = true;
             _dragOut = true;   // the island ignores its own drag passing back over it
             // Copy or link only: allowing Move would let Explorer move the user's original file away (same-drive default).
-            try { if (DragDrop.DoDragDrop(source, data(), DragDropEffects.Copy | DragDropEffects.Link) != DragDropEffects.None) used?.Invoke(); }
+            var taken = false;
+            try
+            {
+                var what = items();
+                TakeOut(source, what.Take(3).Select(ShelfChip).ToList(), what.Count);
+                taken = DragDrop.DoDragDrop(source, data(), DragDropEffects.Copy | DragDropEffects.Link) != DragDropEffects.None;
+                if (taken) used();
+            }
             catch (Exception ex) { Log.Warn("Shelf drag: " + ex.Message); }
-            finally { _dragOut = false; _pinned = _expanded && wasPinned; ArmCollapse(); }
+            finally { PutBack(source, taken); _dragOut = false; _pinned = _expanded && wasPinned; ArmCollapse(); }
         };
+        source.QueryContinueDrag += (_, e) => { if ((e.KeyStates & DragDropKeyStates.LeftMouseButton) == 0) _heldCard?.Hold(); };
+    }
+
+    // What is dragged out, as a card in the hand (HeldCard). Its place on the shelf stays, dimmed, until it is back.
+    private HeldCard? _heldCard;
+
+    private void TakeOut(FrameworkElement source, IReadOnlyList<FrameworkElement> looks, int count, Func<Interop.Native.POINT?>? hand = null)
+    {
+        if (!source.IsVisible) return;
+        _heldCard ??= new HeldCard();
+        _heldCard.PickUp(looks, count, source.PointToScreen(new Point(source.ActualWidth / 2, Math.Min(12, source.ActualHeight / 2))), hand);
+        source.Opacity = 0.32;
+    }
+
+    private void PutBack(FrameworkElement source, bool taken)
+    {
+        void Home()
+        {
+            source.Opacity = 1;
+            if (!taken && source.IsVisible && source != CardTile) Pop(source, 0.9);   // the tile has a scale of its own
+        }
+        if (_heldCard is { } card) card.PutDown(taken, Home); else Home();
     }
 
     /// <summary>

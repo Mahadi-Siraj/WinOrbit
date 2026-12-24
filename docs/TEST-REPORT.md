@@ -67,7 +67,7 @@ WinOrbit was measured on the owner's setup with live glass off for the recording
 
 Re-check after adding live activities (volume meter, privacy dot, reactive bars, lyrics, clipboard/shelf), release build, 60 s sampled 20 s after start: **0.113 % CPU, 56 MB average working set (max 65 MB), 18 threads, 0 TCP / 0 UDP**. Short sample, so it includes the tail of start-up, and the reactive bars run while music plays; the 5-minute figure above remains the reference.
 
-## 2. Automated tests — 1,377 passing (23 Dec 2026; 833 on 11 Dec, 322 on 20 Nov, 85 at 1.0)
+## 2. Automated tests — 1,623 passing (24 Dec 2026; 1,377 on 23 Dec, 833 on 11 Dec, 322 on 20 Nov, 85 at 1.0)
 
 **23 December 2026:** all 1,377 tests passed on the 2.1 branch, with Music Mode and the higher frame rates in. One timing test (`Short_waits_end_on_time`) had failed once while the PC was busy; it now allows for a busy PC.
 
@@ -160,6 +160,9 @@ The 2.1 features were tried on screen on the test machine while they were built 
 
 | What | How | Result |
 |---|---|---|
+| Everything at once (24 Dec) | 34 widgets, Live glass on full effort, the rainbow rim and a large moving window behind them, on a GTX 1660 SUPER and an i5-12400F at 1920×1080 and 60 Hz; then an alert every second for 30 s | ✅ 60 frames a second, none late; 9 % of the processor, 20 % of the graphics card, 443 MB private; 2 of 757 checks found WinOrbit busy for more than 50 ms, the longest 75 ms (94 ms with alerts). At rest afterwards 1.4 % and 324 MB, with nothing in the log |
+| Endurance (24 Dec) | The same settings for 8 minutes with 262 previews one after another (alerts, calls, tabs, Music Mode opening and closing) | ✅ Private memory 376 MB at the start, between 453 and 551 MB during it, 395 MB 45 s after; handles 1,550 → 1,546; nothing in the log |
+| Is it the PC? (24 Dec) | A bare WPF test window, WinOrbit closed | ⚠️ On this PC (Windows 11 preview 26300, NVIDIA 621.24) a window drawn straight by the graphics card stays blank and runs at 5.5 frames a second; the same window drawn as a layered window runs at 58 to 60. The fault is there without WinOrbit, which already draws its own windows the second way |
 | Build and unit tests (11 Dec) | Debug build and the full test project | ✅ 0 warnings, 833/833 passed |
 | Pipe: cards and live activities (11 Dec) | A throwaway portable copy (its own `Data` folder, cards and live activities switched on); the Python and PowerShell examples from [PIPE-PROTOCOL.md](PIPE-PROTOCOL.md) | ✅ every valid message answered `ok`; a bad `state` answered with the exact error. **Found and documented:** sending back to back, Python's `open` finds the one-instance pipe busy for a moment, so the example retries for up to 2 s. PowerShell's `Connect(2000)` already waits. |
 | Memory (3 Dec) | See §1, "Memory, 3 December 2026" | ✅ private bytes measured on the owner's setup and with the extras off |

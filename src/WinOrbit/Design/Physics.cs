@@ -74,6 +74,37 @@ internal static class Physics
         double.IsNaN(speed) ? 0 : Math.CopySign(most * (1 - Math.Exp(-Math.Abs(speed) / 1400)), speed);
 
     /// <summary>
+    /// One step of something hanging from a moving hand: it trails behind <paramref name="speed"/> (px/s, to the right)
+    /// and swings a few times when the hand stops. Angles in degrees, clockwise; never past 24.
+    /// </summary>
+    internal static (double Angle, double Turning) Swing(double angle, double turning, double speed, double seconds)
+    {
+        const double most = 24, stiffness = 110, drag = 6.5;
+        var trail = double.IsNaN(speed) ? 0 : most * 0.8 * Math.Tanh(speed / 1500);
+        for (var left = Math.Clamp(seconds, 0, 0.1); left > 0; left -= 0.004)
+        {
+            var dt = Math.Min(left, 0.004);
+            turning += (stiffness * (trail - angle) - drag * turning) * dt;
+            angle += turning * dt;
+        }
+        return Math.Abs(angle) > most ? (Math.CopySign(most, angle), 0) : (angle, turning);
+    }
+
+    /// <summary>Where the hand must be for <see cref="Magnet"/> to give <paramref name="value"/>, so that picking something up near the magnet doesn't move it.</summary>
+    internal static double Unmagnet(double value, double hold, double reach)
+    {
+        var a = Math.Abs(value);
+        if (a == 0 || a >= reach || double.IsNaN(a)) return value;
+        double low = hold, high = reach;
+        for (var i = 0; i < 24; i++)
+        {
+            var middle = (low + high) / 2;
+            if (Magnet(middle, hold, reach) < a) low = middle; else high = middle;
+        }
+        return Math.CopySign(high, value);
+    }
+
+    /// <summary>
     /// A magnet at 0. Closer than <paramref name="hold"/> it holds on; from there out to <paramref name="reach"/> it
     /// draws things in, the nearer the harder, without a jump anywhere; further away the value is left as it is.
     /// </summary>

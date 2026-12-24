@@ -116,10 +116,10 @@ public class MusicPickerTests
     [InlineData(400, 200, false)]    // no room: they scroll
     public void The_cards_fit(double room, double height, bool all)
     {
-        var (columns, width) = MusicPicker.Grid(room, height, 8);
-        Assert.InRange(width, 130, 264);
+        var (columns, width) = MusicPicker.Grid(room, height, MusicLook.All.Length);
+        Assert.InRange(width, 128, 264);
         Assert.True(columns * (width + 16) + 30 <= room + 0.01);
-        if (all) Assert.True((8 + columns - 1) / columns * (width * 9 / 16 + 66) + 60 <= height + 0.01);
+        if (all) Assert.True((MusicLook.All.Length + columns - 1) / columns * (width * 9 / 16 + 66) + 60 <= height + 0.01);
     }
 
     [Fact]

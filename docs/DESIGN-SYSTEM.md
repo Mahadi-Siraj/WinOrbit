@@ -125,7 +125,7 @@ The island's motion comes from its **feel** (Settings › Dynamic Island › Mot
 
 ## Touch
 
-`Design/Physics.cs` holds the tested maths (`RubberBand`, `Resist`, `Stretch`, `PressScale`, `SwitchLands`, `Velocity`). Turn it on for standard controls from their templates with `d:Touch.Switch="True"` and `d:Touch.Slider="True"`. Give each control its own transform in code: a transform written in a template is shared and frozen.
+`Design/Physics.cs` holds the tested maths (`RubberBand`, `Resist`, `Stretch`, `PressScale`, `SwitchLands`, `Velocity`, `Swing`: something hanging from a moving hand, at most 24°, still after about a second). Turn it on for standard controls from their templates with `d:Touch.Switch="True"` and `d:Touch.Slider="True"`. Give each control its own transform in code: a transform written in a template is shared and frozen.
 
 ## Glass and the liquid lens
 

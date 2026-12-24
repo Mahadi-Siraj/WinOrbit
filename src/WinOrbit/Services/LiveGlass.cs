@@ -73,7 +73,7 @@ public sealed partial class LiveGlass
         _ui = ui;
         Hub.Foreground.FullscreenChanged += QueueReconcile;
         Island.MusicMode.CoveredChanged += QueueReconcile;
-        Hub.Power.ScreenChanged += QueueReconcile;
+        Hub.Power.ScreenChanged += () => _ui.BeginInvoke(OnScreen);
         Hub.Foreground.ForegroundChanged += OnForeground;
         Hub.Power.Resumed += Wake;
         Hub.Shell.DisplayChanged += () => _ui.BeginInvoke(() => { StopFeeds(); QueueReconcile(); });
@@ -232,7 +232,7 @@ public sealed partial class LiveGlass
             Native.SetWindowDisplayAffinity(hwnd, Native.WDA_NONE);
             w.IsVisibleChanged -= OnWindowChanged; w.LocationChanged -= OnWindowMoved;
         }
-        _kept.Clear(); _refused.Clear(); _latest.Clear(); _pictures.Clear(); _samples.Clear();
+        _kept.Clear(); _open.Clear(); _refused.Clear(); _latest.Clear(); _pictures.Clear(); _samples.Clear();
         _gpu?.Dispose(); _gpu = null;
         Log.Info(problem is null ? "Live glass off" : "Live glass stopped: " + problem);
         Hub.Wallpaper.NotifyBackdrops();
@@ -322,6 +322,7 @@ public sealed partial class LiveGlass
     private void Forget(IntPtr hwnd)
     {
         _kept.Remove(hwnd);
+        _open.Remove(hwnd);
         foreach (var key in _pictures.Keys.Where(k => k.Window == hwnd).ToList()) _pictures.Remove(key);
         _samples.RemoveAll(s => s.Window == hwnd);
     }
@@ -342,9 +343,11 @@ public sealed partial class LiveGlass
         WatchKeys(want.Count > 0);
         if (want.Count == 0)
         {
+            LetIn();
             if (_gpu is not null) { _gpu.Dispose(); _gpu = null; Log.Info("Live glass: nothing to capture, graphics device released"); }
             return;
         }
+        if (!AllOut()) return;
         if (_gpu is null)
         {
             try { _gpu = Gpu.Create(); }

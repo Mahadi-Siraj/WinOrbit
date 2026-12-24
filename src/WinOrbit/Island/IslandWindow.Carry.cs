@@ -28,6 +28,8 @@ public partial class IslandWindow
     private double _handAlong, _handAway, _handAlongSpeed, _handAwaySpeed;
     private double _flowAlong, _flowAlongSpeed, _flowAway, _flowAwaySpeed;
     private bool _announce, _glassPressed;
+    private (double Along, double Away)? _onItsWay;   // where it was gliding to when it was pressed
+    private double _pressHand;                        // where the hand has the island when it is pressed: the magnet holds it nearer the middle
 
     private bool Still => Motion.Intensity <= 0.01;
     private (double Along, double Away) Where => _live ?? Offset();
@@ -44,6 +46,7 @@ public partial class IslandWindow
     private void Hold()
     {
         // Caught while it glides: carry on from where it is.
+        _onItsWay = _live is null ? null : Offset();
         if (_live is { } at) { SetOffset(Math.Round(at.Along), Math.Clamp(at.Away, 0, MaxAway)); _live = null; }
         _announce = false;
         _alongSpeed = _awaySpeed = 0;
@@ -52,7 +55,18 @@ public partial class IslandWindow
         Native.GetCursorPos(out var p);
         _pressPoint = new Point(p.X, p.Y);
         (_pressOffsetX, _pressOffsetY) = Offset();
+        _pressHand = HandAt(_pressOffsetX);
         _edgeAtPress = Edge;
+    }
+
+    private static double HandAt(double along) => S.SnapToCentre ? Physics.Unmagnet(along, MagnetHold, MagnetReach) : along;
+
+    /// <summary>The press was only a click: a glide it interrupted goes on.</summary>
+    private void GoOn()
+    {
+        if (_onItsWay is not { } to || _dragging) return;
+        _onItsWay = null;
+        GlideTo(Offset(), to.Along, to.Away);
     }
 
     /// <summary>The press has become a drag.</summary>
@@ -60,6 +74,7 @@ public partial class IslandWindow
     {
         if (_dragging) return;
         _dragging = true;
+        _onItsWay = null;
         _hoverIntent.Stop();
         _handAlong = _handAway = _handAlongSpeed = _handAwaySpeed = 0;
         if (_satClick is not null) EndSatellite();
@@ -113,6 +128,7 @@ public partial class IslandWindow
             SetOffset(S.KeepCentred ? 0 : Math.Round(along / scale), 10);
             _pressPoint = new Point(p.X, p.Y);
             (_pressOffsetX, _pressOffsetY) = Offset();
+            _pressHand = _pressOffsetX;
             _handAlong = _handAway = _handAlongSpeed = _handAwaySpeed = _alongSpeed = _awaySpeed = 0;
             Radius = CollapsedRadius;
             ApplyShape();
@@ -136,7 +152,7 @@ public partial class IslandWindow
         (_handAlong, _handAway) = (dAlong, dAway);
 
         var limit = AlongLimit(Edge, mon.Bounds, scale);
-        var x = S.KeepCentred ? 0 : Math.Clamp(_pressOffsetX + dAlong, -limit, limit);
+        var x = S.KeepCentred ? 0 : Math.Clamp(_pressHand + dAlong, -limit, limit);
         if (S.SnapToCentre) x = Physics.Magnet(x, MagnetHold, MagnetReach);
         x = Math.Round(x);
         // Away from the edge it moves freely from 0 to 120 px and stretches past either end with rubber-band
@@ -262,7 +278,7 @@ public partial class IslandWindow
     private void OnHoldLost(object sender, MouseEventArgs e)
     {
         _pressed = false;
-        if (_dragging) LetGo();
+        if (_dragging) LetGo(); else GoOn();
     }
 
     /// <summary>

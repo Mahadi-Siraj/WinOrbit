@@ -38,7 +38,7 @@ public partial class IslandWindow
         if (e is not MouseButtonEventArgs && e.LeftButton != MouseButtonState.Pressed)
         {
             _pressed = false;
-            if (_dragging) LetGo();
+            if (_dragging) LetGo(); else GoOn();
             Mouse.Capture(null);
             return;
         }
@@ -53,6 +53,7 @@ public partial class IslandWindow
             {
                 // Dragging a file card carries the file, not the island.
                 _pressed = false;
+                GoOn();
                 Pill.ReleaseMouseCapture();
                 if (target == PressTarget.Card) DragCardFile(file!);
                 return;
@@ -85,7 +86,7 @@ public partial class IslandWindow
         if (!_pressed) return;
         _pressed = false;
         var carried = _dragging;
-        if (carried) LetGo();
+        if (carried) LetGo(); else GoOn();
         Mouse.Capture(null);
         if (carried) return;
         var click = _cardClick;

@@ -49,6 +49,13 @@ public partial class IslandWindow
         ShelfMouth.Background = light;
         ShelfMouth.Visibility = Visibility.Visible;
         _mouth = default;
+        // What is there already makes room, so you see where yours will land.
+        if (ShelfList.Children.Count == 0) return;
+        var place = new Border { Height = 88, Margin = new Thickness(4), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1.5), BorderBrush = ShelfZone.BorderBrush, Background = new SolidColorBrush(Color.FromArgb(0x1C, c.R, c.G, c.B)), IsHitTestVisible = false };
+        ShelfList.Children.Insert(0, place);
+        if (Motion.Intensity <= 0.01) { place.Width = 96; return; }
+        place.Width = 0;
+        Springs.To(place, WidthProperty, 96, 0.34, 0.8);
     }
 
     /// <summary>The file is held here (in the pill's own coordinates).</summary>
@@ -140,6 +147,48 @@ public partial class IslandWindow
         var end = _swallowed;
         _swallowed = null;
         end?.Invoke();
+    }
+
+    /// <summary>The preview: something is taken off the shelf, carried about and, as nobody takes it, flies back.</summary>
+    private void DemoTakeOut()
+    {
+        Expand(false); ShowTab("shelf");
+        var start = DateTime.UtcNow.AddMilliseconds(600);   // let the island open first
+        FrameworkElement? chip = null;
+        Point from = default;
+        // Out to one side, back past the other, and still for a moment: a hand that looks for a place.
+        Interop.Native.POINT? Hand()
+        {
+            var t = Math.Clamp((DateTime.UtcNow - start).TotalSeconds / 1.9, 0, 1);
+            var dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
+            var (x, y) = Edge switch { "Left" => (300.0, 60.0), "Right" => (-300.0, 60.0), "Bottom" => (0.0, -260.0), _ => (0.0, 260.0) };
+            var ease = t * t * (3 - 2 * t);
+            return new() { X = (int)(from.X + dpi * (x * ease + 230 * Math.Sin(ease * Math.PI * 2))), Y = (int)(from.Y + dpi * y * ease) };
+        }
+        var timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(30) };
+        timer.Tick += (_, _) =>
+        {
+            var on = (DateTime.UtcNow - start).TotalSeconds;
+            if (!_expanded || _tab != "shelf") { timer.Stop(); if (chip is not null) PutBack(chip, true); return; }
+            if (on < 0) return;
+            if (chip is null)
+            {
+                var item = new ShelfItem { Kind = ShelfKind.File, Path = "holiday.jpg" };
+                ShelfEmpty.Visibility = Visibility.Collapsed;
+                ShelfList.Children.Insert(0, chip = ShelfChip(item).With(c => c.IsHitTestVisible = false));
+                ShelfList.UpdateLayout();
+                from = chip.PointToScreen(new Point(chip.ActualWidth / 2, 12));
+                TakeOut(chip, [ShelfChip(item)], 1, Hand);
+                return;
+            }
+            if (on < 2.6) return;
+            timer.Stop();
+            PutBack(chip, false);
+            var over = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.8) };
+            over.Tick += (_, _) => { over.Stop(); OnShelfChanged(); };
+            over.Start();
+        };
+        timer.Start();
     }
 
     /// <summary>The preview: something held over the shelf comes in from below and is let go. Nothing is put on the shelf.</summary>

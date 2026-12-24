@@ -150,6 +150,25 @@ public class PhysicsTests
         Assert.Equal(0, Physics.Throw(20, 0, 0, 0, 0));
     }
 
+    [Theory]
+    [InlineData(0)] [InlineData(5)] [InlineData(-30)] [InlineData(63)] [InlineData(200)]
+    public void Picking_up_near_the_magnet_moves_nothing(double at) =>
+        Assert.Equal(at, Physics.Magnet(Physics.Unmagnet(at, 14, 64), 14, 64), 2);
+
+    [Fact]
+    public void A_held_card_trails_swings_back_and_comes_to_rest()
+    {
+        (double Angle, double Turning) at = (0, 0);
+        for (var i = 0; i < 60; i++) at = Physics.Swing(at.Angle, at.Turning, 1500, 1 / 60.0);
+        Assert.InRange(at.Angle, 10, 24);                  // to the right: its lower end stays behind, on the left
+        var least = 0.0;
+        for (var i = 0; i < 180; i++) { at = Physics.Swing(at.Angle, at.Turning, 0, 1 / 60.0); least = Math.Min(least, at.Angle); }
+        Assert.True(least < -2);                           // it swings past the middle when the hand stops
+        Assert.InRange(at.Angle, -0.1, 0.1);
+        Assert.InRange(Physics.Swing(0, 0, 1e9, 5).Angle, 0, 24);
+        Assert.Equal(0, Physics.Swing(0, 0, double.NaN, 0.016).Angle);
+    }
+
     [Fact]
     public void A_drop_lengthens_with_speed_but_never_past_the_most()
     {

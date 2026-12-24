@@ -24,6 +24,34 @@ public class MusicSceneTests
     }
 
     [Fact]
+    public void The_record_has_each_word_under_the_needle_when_it_is_sung()
+    {
+        var ends = Sample.Select(l => l.Words.Select((_, k) => (k * 0.3, k * 0.3 + 0.25)).ToArray()).ToArray();
+        var plan = GrooveTurn.Plan(Sample, ends, out var starts);
+        for (var i = 0; i < Sample.Count; i++)
+            for (var k = 0; k < Sample[i].Words.Count; k++)
+                Assert.InRange(GrooveTurn.At(plan, Sample[i].Words[k].At), starts[i] + ends[i][k].Item1 - 0.2, starts[i] + ends[i][k].Item2 + 0.2);
+        var last = double.NegativeInfinity;
+        for (var at = -5.0; at < 130; at += 0.05)
+        {
+            var turned = GrooveTurn.At(plan, at);
+            Assert.True(turned >= last - 1e-9, "a record never turns back");
+            last = turned;
+        }
+        Assert.Equal(0, GrooveTurn.At([], 5));
+    }
+
+    [Fact]
+    public void Letters_that_join_stay_together()
+    {
+        Assert.True(GrooveStage.Separable("don’t"));
+        Assert.True(GrooveStage.Separable("夜に"));
+        Assert.False(GrooveStage.Separable("مرحبا"));
+        Assert.False(GrooveStage.Separable("नमस्ते"));
+        Assert.False(GrooveStage.Separable(""));
+    }
+
+    [Fact]
     public void Lines_take_turns()
     {
         foreach (var lines in new[] { Sample, Song(0.4, "Quick one", "Quick two", "Quick three"), Song(20, "One", "Two") })
