@@ -397,6 +397,22 @@ public static partial class Native
 
     [LibraryImport(User32)] public static partial IntPtr MonitorFromWindow(IntPtr hWnd, uint flags);
     [LibraryImport(User32)] public static partial IntPtr MonitorFromPoint(POINT pt, uint flags);
+    public const int WM_GETMINMAXINFO = 0x24;
+    /// <summary>MINMAXINFO: reserved, the maximised size, the maximised place, then the smallest and largest sizes.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MINMAXINFO { public POINT Reserved, MaxSize, MaxPosition, MinTrack, MaxTrack; }
+
+    /// <summary>Answer WM_GETMINMAXINFO for a window without a system frame, which would otherwise cover the taskbar.</summary>
+    internal static void MaximiseInWorkArea(IntPtr hwnd, IntPtr lParam)
+    {
+        var info = new MONITORINFOEX { cbSize = Marshal.SizeOf<MONITORINFOEX>() };
+        if (!GetMonitorInfo(MonitorFromWindow(hwnd, 2), ref info)) return;
+        var size = Marshal.PtrToStructure<MINMAXINFO>(lParam);
+        size.MaxPosition = new POINT { X = info.rcWork.Left - info.rcMonitor.Left, Y = info.rcWork.Top - info.rcMonitor.Top };
+        size.MaxSize = new POINT { X = info.rcWork.Width, Y = info.rcWork.Height };
+        Marshal.StructureToPtr(size, lParam, false);
+    }
+
     [LibraryImport(User32, EntryPoint = "GetMonitorInfoW")] [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFOEX info);
     [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)]

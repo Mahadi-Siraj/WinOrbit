@@ -31,10 +31,20 @@ public partial class MainWindow : Window
     private PageBase? _current;
     private string _currentId = "";
     private bool _systemBackdrop, _software;
+    private readonly bool _layered;
 
-    public MainWindow()
+    /// <summary>The graphics driver never showed this window. The app opens it again, layered.</summary>
+    internal event Action? NotShown;
+
+    /// <param name="layered">
+    /// Hand Windows finished pictures instead of drawing straight to the screen. Some drivers never show a window drawn
+    /// that way, and wait a tenth of a second on every frame. The graphics card does the work in both.
+    /// </param>
+    public MainWindow(bool layered = false)
     {
+        _layered = layered;
         InitializeComponent();
+        if (layered) DrawLayered();
         Resources.MergedDictionaries.Add(Hub.Theme.SettingsAccent);
         foreach (var p in _pages)
         {
@@ -43,9 +53,9 @@ public partial class MainWindow : Window
             Nav.Items.Add(item);
         }
         SourceInitialized += (_, _) => ApplyBackdrop();
-        // If the GPU path fails to present this window, re-create its surface once; if it is still blank, fall back
-        // to software rendering with an opaque material (DWM backdrops need a transparent hardware surface).
-        RenderGuard.Attach(this, Frame, () => { _software = true; ApplyBackdrop(); });
+        // With software rendering the material is opaque: DWM backdrops need a transparent hardware surface.
+        if (!layered || Hub.Settings.General.ForceSoftwareRendering)
+            RenderGuard.Attach(this, Frame, () => { _software = true; ApplyBackdrop(); }, () => NotShown?.Invoke());
         Hub.Theme.Applied += OnTheme;
         Hub.Profiles.Changed += UpdateProfileChip;
         Closed += (_, _) =>
@@ -59,7 +69,8 @@ public partial class MainWindow : Window
             MaxButton.Content = WindowState == WindowState.Maximized ? "" : "";
             System.Windows.Automation.AutomationProperties.SetName(MaxButton, WindowState == WindowState.Maximized ? "Restore down" : "Maximise");
             // A maximised chrome-less window overhangs the screen by the resize border; pad it back in.
-            Frame.Margin = WindowState == WindowState.Maximized ? new Thickness(7) : new Thickness(0);
+            Frame.Margin = WindowState == WindowState.Maximized && !_layered ? new Thickness(7) : new Thickness(0);
+            RoundCorners();
         };
         SizeChanged += (_, e) => SideColumn.Width = new GridLength(SideWidth(e.NewSize.Width));
         IsVisibleChanged += (_, _) =>
@@ -254,9 +265,9 @@ public partial class MainWindow : Window
         // and close buttons under ours, and clear glass shows them through as a ghosted second set.
         Native.RemoveStyle(hwnd, Native.WS_SYSMENU);
         var source = HwndSource.FromHwnd(hwnd);
-        var material = _software ? "glass" : Hub.Settings.General.WindowMaterial;
+        var material = _software || _layered ? "glass" : Hub.Settings.General.WindowMaterial;
         _systemBackdrop = material != "glass" && WindowFx.ApplySystemBackdrop(this, Hub.Theme.IsDark, material == "acrylic");
-        if (source?.CompositionTarget is not null) source.CompositionTarget.BackgroundColor = _systemBackdrop ? Colors.Transparent : Colors.Black;
+        if (source?.CompositionTarget is not null) source.CompositionTarget.BackgroundColor = _systemBackdrop || _layered ? Colors.Transparent : Colors.Black;
         // Without a system backdrop (Windows 10, or "Glass" chosen) use WinOrbit's own wallpaper-sampled glass.
         FallbackGlass.Visibility = _systemBackdrop ? Visibility.Collapsed : Visibility.Visible;
         FallbackGlass.SampleWallpaper = !_systemBackdrop;
@@ -264,6 +275,53 @@ public partial class MainWindow : Window
     }
 
     public void RefreshBackdrop() => ApplyBackdrop();
+
+    /// <summary>What Windows does for an ordinary window and not for a layered one: round corners, a thin edge, a maximised size that leaves the taskbar free.</summary>
+    private void DrawLayered()
+    {
+        WindowStyle = WindowStyle.None;
+        AllowsTransparency = true;
+        System.Windows.Shell.WindowChrome.SetWindowChrome(this, new System.Windows.Shell.WindowChrome
+        {
+            CaptionHeight = 44, ResizeBorderThickness = new Thickness(6), GlassFrameThickness = default, CornerRadius = default, UseAeroCaptionButtons = false
+        });
+        _edge = new Border { BorderThickness = new Thickness(1), IsHitTestVisible = false };
+        _edge.SetResourceReference(Border.BorderBrushProperty, "T.Stroke");
+        Frame.Children.Add(_edge);
+        Frame.SizeChanged += (_, _) => RoundCorners();
+        SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(LimitMaximised);
+    }
+
+    private Border? _edge;
+
+    private void RoundCorners()
+    {
+        if (_edge is null) return;
+        var radius = WindowState == WindowState.Maximized ? 0 : 8;
+        _edge.CornerRadius = new CornerRadius(radius);
+        _edge.Visibility = radius == 0 ? Visibility.Collapsed : Visibility.Visible;
+        var clip = new RectangleGeometry(new Rect(Frame.RenderSize), radius, radius);
+        clip.Freeze();
+        Frame.Clip = clip;
+    }
+
+    private static IntPtr LimitMaximised(IntPtr hwnd, int message, IntPtr w, IntPtr l, ref bool handled)
+    {
+        if (message == Native.WM_GETMINMAXINFO) Native.MaximiseInWorkArea(hwnd, l);
+        return IntPtr.Zero;
+    }
+
+    /// <summary>Open where another settings window is, on the same page.</summary>
+    internal void TakeOver(MainWindow other)
+    {
+        Navigate(other._currentId);
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        var place = other.RestoreBounds;
+        if (!place.IsEmpty) (Left, Top, Width, Height) = (place.X, place.Y, place.Width, place.Height);
+        WindowState = other.WindowState;
+        ShowActivated = other.IsActive;
+        Show();
+    }
 
     public void Navigate(string id)
     {

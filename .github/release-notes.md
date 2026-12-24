@@ -17,6 +17,7 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 - ✂️ **Copy text from screen** (Ctrl+Alt+T): the screens freeze, the text on them lights up, drag over what you want and it's copied. Windows' own text recognition, on this PC
 - 📸 **Screenshots and screen recording** (Ctrl+Alt+S): an area, a window or the whole screen. Photos are copied and fly into the island; videos are MP4 with your speakers' sound (never the microphone), with a stop button on the island
 - 🎵 **Music Mode**: the words of the song, full screen. In Constellation each word lands on its own star as it is sung and joins the line's constellation; Big Word shows one huge word at a time; Lines scrolls the whole song. Ember heats the words up, Front Page sets every line like a magazine, Slam throws them on like stickers, Terminal types them and Departures flips them on a station board. Compare all eight with your own song, with a light in the cover's colours round the edge. Nudge the timing per song, or drop in your own `.lrc` file
+- 👂 **Lyrics that find their place**: a video often starts later than the album's song. WinOrbit hears where the singing starts and moves the words to fit (this PC's sound only, never the microphone, nothing kept or sent). Covers in Music Mode are sharper too
 - 🫧 **A ripple in the Screen glow** (off by default, with the glow): plug in, connect or finish something and rings of light run out from the middle of the screen. With Live glass on, they bend what is behind them
 - 🔋 **Five charging animations** for the whole screen: a glass ball that fills and bubbles away into the island, a tide, a hundred stars, plucked strings and an eclipse. Choose one from live pictures, and choose whether charging shows on the island, on the screen, on both or on neither
 - 🎚️ **Master mode**: every part of the island's look on one page, with your own island on your own wallpaper reacting at the top. Six ready looks, a colour for each thing (sound is green), 22 sliders for shape, motion, timing and light, undo, hold to compare, and a short code to share your look
@@ -36,6 +37,8 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 - 🫧 **Feel**: switches and sliders you can flick, glass on every control, a calmer open and close, and the island clicks into the centre when you drag it
 - 🧲 **The island and widgets stay under your hand** while you drag them, also with a fast gaming mouse, and Live glass follows a slowly moving wallpaper smoothly instead of in steps
 - 🏎️ **Smoother**: the equaliser, call meter and music line now move at your screen's own rate instead of about 16 pictures a second, and Live glass updates up to 60 times a second on a strong PC, up to 30 on others with the clear looks (20 with the rest), so it uses more of the processor while things move behind it
+- 🖱️ **Scrolling with some life**: one turn of the wheel glides instead of jumping, the cards trail a little behind the pointer and settle, and the ends of a page give softly. Still with Reduce motion on
+- 🐛 On PCs whose graphics driver doesn't show the settings window, it is no longer drawn by the processor, so it scrolls smoothly there too
 - 🐛 The window's minimise, maximise and close buttons no longer show twice
 
 ### New in 2.0

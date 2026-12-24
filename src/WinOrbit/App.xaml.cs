@@ -147,7 +147,11 @@ public partial class App : Application
         Hub.Weather = new WeatherService(Hub.Net, () => Hub.Settings.Privacy);
         Hub.Rainmeter = new RainmeterService(() => Hub.Settings.Rainmeter);
         Hub.Audio = new AudioWatcher(Dispatcher);
-        Hub.Lyrics = new LyricsService(Hub.Net, () => Hub.Settings.Privacy) { Own = new OwnLyrics(Paths.Lyrics) };
+        Hub.Lyrics = new LyricsService(Hub.Net, () => Hub.Settings.Privacy)
+        {
+            Own = new OwnLyrics(Paths.Lyrics), Settings = () => Hub.Settings.MusicMode, TimingChanged = store.Save,
+            Listen = (words, reach, least, length, found) => PcFit.Saving ? null : SongEar.On(Hub.Media, Dispatcher, words, reach, least, length, found)
+        };
         Hub.Privacy = new PrivacyIndicator(Dispatcher);
         Hub.Clipboard = new ClipboardHistory(store, () => Hub.Settings.Island);
         Hub.Shelf = new FileShelf(store);
@@ -163,6 +167,7 @@ public partial class App : Application
         Hub.Wallpaper.PauseLiveRefresh = () => Hub.Foreground.IsFullscreen;
         Hub.Wallpaper.Watch(Hub.Shell);
         SystemParameters.StaticPropertyChanged += OnSystemMotion;
+        Design.Glide.Install();
         Hub.Wallpaper.PaletteChanged += () => Hub.Theme.Apply();
         Hub.Shell.SettingChanged += area =>
         {
@@ -365,14 +370,31 @@ public partial class App : Application
     {
         if (_main is null)
         {
-            _main = new MainWindow();
-            _main.Closed += (_, _) => { _main = null; App.TrimMemory(); };
+            _main = NewMain(Hub.Settings.General.LayeredWindowOn == DrawnOn);
         }
         if (page is not null) _main.Navigate(page);
         if (!_main.IsVisible) _main.Show();
         if (_main.WindowState == WindowState.Minimized) _main.WindowState = WindowState.Normal;
         _main.Activate();
         Interop.Native.SetForegroundWindow(new System.Windows.Interop.WindowInteropHelper(_main).Handle);
+    }
+
+    /// <summary>What a driver that doesn't show a window drawn straight to the screen is remembered for.</summary>
+    internal static string DrawnOn => $"{typeof(App).Assembly.GetName().Version} on {Environment.OSVersion.Version}";
+
+    private MainWindow NewMain(bool layered)
+    {
+        var window = new MainWindow(layered);
+        window.Closed += (_, _) => { if (_main == window) _main = null; TrimMemory(); };
+        window.NotShown += () =>
+        {
+            Hub.Settings.General.LayeredWindowOn = DrawnOn;
+            Hub.Store.Save();
+            _main = NewMain(true);
+            _main.TakeOver(window);
+            window.Close();
+        };
+        return window;
     }
 
     private void ShowTrayMenu()

@@ -194,7 +194,7 @@ public sealed class SettingsPage : PageBase
                     if (Dialogs.Confirm("Restart WinOrbit?", v ? "Low memory mode starts with WinOrbit. Restart now to use it?" : "WinOrbit goes back to drawing on the graphics card after a restart. Restart now?", "Restart now", "Later"))
                         ((App)Application.Current).Restart("settings");
                 }),
-            Kit.Adv(Kit.ToggleRow("Software rendering for this window", "Only if this window ever appears blank. WinOrbit detects that automatically and switches for the session; this makes it permanent. Takes effect when the window is reopened.",
+            Kit.Adv(Kit.ToggleRow("Software rendering for this window", "Only if this window ever appears blank. WinOrbit normally notices that itself and opens the window another way. Takes effect when the window is reopened.",
                 G.ForceSoftwareRendering, v => { G.ForceSoftwareRendering = v; Hub.Store.Save(); })),
             Kit.Adv(Kit.Row("Rainmeter page", "Automatic shows it only when Rainmeter is installed or running (with advanced settings on). Always show lists it in simple settings too.",
                 Kit.Combo(new[] { "Automatic", "Always show", "Hide" }, Array.IndexOf(new[] { "auto", "always", "never" }, Hub.Settings.Rainmeter.PageVisibility) is var i and >= 0 ? i : 0, i =>
@@ -264,6 +264,8 @@ public sealed class SettingsPage : PageBase
         weatherBody.Children.Add(Kit.Row("Temperature unit", null, Kit.Segmented(new[] { "°C", "°F" }, P.WeatherFahrenheit ? 1 : 0, i => { P.WeatherFahrenheit = i == 1; Hub.Store.Save(); Hub.Weather.Invalidate(); Hub.Widgets.Apply(); })));
         weatherBody.Children.Add(Kit.ToggleRow("Synced lyrics", "Shows the line being sung in the island. Uses LRCLIB (free, open, no account). Sends only the song's title, artist, album and length when a new song starts; results stay in memory.",
             P.LyricsEnabled, v => { P.LyricsEnabled = v; Hub.Store.Save(); Hub.Lyrics.RefreshAccess(); }, true, Glyph.Music));
+        weatherBody.Children.Add(Kit.ToggleRow("Line lyrics up by ear", "Many videos start later than the song on the album, so the words run early or late. WinOrbit hears where the singing starts in what this PC plays, and moves them. It never uses the microphone, and the sound isn't saved or sent.",
+            Hub.Settings.MusicMode.Listen, v => { Hub.Settings.MusicMode.Listen = v; Hub.Store.Save(); Hub.Lyrics.RefreshAccess(); }, true));
         var privacy = new List<UIElement>
         {
             Kit.ToggleRow("Allow optional internet features", "Off by default. While off, only an enabled AI model on this PC can connect locally. Turning it back on resumes the features you left on.", P.NetworkAllowed, v =>
@@ -440,6 +442,7 @@ public sealed class AboutPage : PageBase
     private TextBlock? _ram, _cpu, _threads, _rm, _uptime;
     private System.Windows.Threading.DispatcherTimer? _timer;
     /// <summary>Low memory mode is in effect now (the setting itself applies from the next start).</summary>
+    private static bool Layered => Hub.Settings.General.LayeredWindowOn == App.DrawnOn;
     private static bool LowMemoryRunning => RenderOptions.ProcessRenderMode == System.Windows.Interop.RenderMode.SoftwareOnly;
     private TimeSpan _lastCpu;
     private DateTime _lastAt;
@@ -482,9 +485,9 @@ public sealed class AboutPage : PageBase
             Kit.Row("Start-up", "Time from launch until the island and widgets were on screen.", Ui.Text($"{App.StartupTime.TotalMilliseconds:0} ms", "Text.Body", 14, FontWeights.SemiBold)),
             Kit.Row("Running for", null, _uptime),
             Kit.Row("Rendering", LowMemoryRunning ? "Low memory mode: every WinOrbit window is drawn on the CPU (Settings › General)."
-                    : RenderGuard.FellBack ? "The graphics driver did not present this window, so WinOrbit switched it to software rendering for this session. Restarting the PC or updating the GPU driver usually restores hardware rendering."
-                    : Hub.Settings.General.ForceSoftwareRendering ? "Software rendering is forced in Settings." : "GPU-accelerated (DirectX).",
-                Kit.Chip(LowMemoryRunning ? "Low memory" : RenderGuard.FellBack || Hub.Settings.General.ForceSoftwareRendering ? "Software" : "Hardware", RenderGuard.FellBack && !LowMemoryRunning ? "T.Warn" : "T.Good")),
+                    : Hub.Settings.General.ForceSoftwareRendering ? "Software rendering is forced in Settings."
+                    : Layered ? "Drawn on the graphics card. The graphics driver did not show this window when it was drawn straight to the screen, so it is drawn as a layer." : "Drawn on the graphics card (DirectX).",
+                Kit.Chip(LowMemoryRunning ? "Low memory" : Hub.Settings.General.ForceSoftwareRendering ? "Software" : "Hardware", "T.Good")),
             Kit.Row("Sensors", $"GPU: {(Hub.Monitor.GpuAvailable ? Hub.Monitor.GpuSource : "not available until a monitor is shown")}{(Hub.Monitor.GpuTempAvailable ? " (with temperature)" : "")}. CPU temperature is not shown: Windows has no reliable, admin-free source for it.", Kit.Btn("Trim memory", App.TrimMemory)))));
 
         var stores = new[]
@@ -569,7 +572,7 @@ public sealed class AboutPage : PageBase
             $"WinOrbit {typeof(App).Assembly.GetName().Version?.ToString(3)} ({AppPackage.Kind})",
             $"Windows {Environment.OSVersion.Version} · .NET {Environment.Version} · {Environment.ProcessorCount} logical CPUs",
             $"Displays: {string.Join("; ", m.Select(x => $"{x.Bounds.Width}x{x.Bounds.Height} @{x.Scale * 100:0}%{(x.Device == Monitors.Primary.Device ? " (primary)" : "")}"))}",
-            $"Rendering: {(LowMemoryRunning ? "software (low memory mode)" : RenderGuard.FellBack ? "software (driver fallback)" : Hub.Settings.General.ForceSoftwareRendering ? "software (forced)" : "hardware")} · GPU source: {Hub.Monitor.GpuSource}",
+            $"Rendering: {(LowMemoryRunning ? "software (low memory mode)" : Hub.Settings.General.ForceSoftwareRendering ? "software (forced)" : Layered ? "hardware, settings window layered" : "hardware")} · GPU source: {Hub.Monitor.GpuSource}",
             $"Island: {(i.Enabled ? "on" : "off")} · edge {i.Edge} · {i.Shape} {i.Thickness} · size {i.Scale * 100:0}% · {i.Material} · monitor {i.Monitor} · auto-hide {(i.AutoHide ? "on" : "off")} · hide in fullscreen {(i.HideInFullscreen ? "on" : "off")} · reduced motion {(Motion.Intensity <= 0.01 ? "on" : "off")}",
             $"Live activities on: {string.Join(", ", on)}",
             $"Tabs: {string.Join(", ", i.Modules)}",

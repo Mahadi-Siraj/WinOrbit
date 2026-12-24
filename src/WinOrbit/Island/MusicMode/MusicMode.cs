@@ -605,10 +605,10 @@ public sealed class MusicMode : Window
         var key = _m.Title + "|" + _m.Artist + "|" + (_m.Art?.GetHashCode() ?? 0);
         if (key == _artKey) return;
         _artKey = key;
-        foreach (var (box, size) in new[] { (_cover, 26.0), (_bigCover, 72.0) })
+        foreach (var (box, size, picture) in new[] { (_cover, 26.0, _m.Art), (_bigCover, 72.0, _m.LargeArt) })
         {
-            box.Background = _m.Art is BitmapSource art ? Frozen(new ImageBrush(art) { Stretch = Stretch.UniformToFill }) : Veil;
-            box.Child = _m.Art is BitmapSource ? null : Icon(Glyph.Music, size, 0.7);
+            box.Background = picture is BitmapSource art ? CoverBrush(art) : Veil;
+            box.Child = picture is BitmapSource ? null : Icon(Glyph.Music, size, 0.7);
         }
         _accent = AccentFrom(_m.Art as BitmapSource);
         _glow = ColorMath.Lerp(_accent, Colors.White, 0.45);
@@ -617,7 +617,13 @@ public sealed class MusicMode : Window
         Refresh();
     }
 
-    private static Brush Frozen(ImageBrush b) { if (b.CanFreeze) b.Freeze(); return b; }
+    private static Brush CoverBrush(BitmapSource art)
+    {
+        var b = new ImageBrush(art) { Stretch = Stretch.UniformToFill };
+        RenderOptions.SetBitmapScalingMode(b, BitmapScalingMode.HighQuality);
+        if (b.CanFreeze) b.Freeze();
+        return b;
+    }
 
     /// <summary>The cover's main colour.</summary>
     private static Color AccentFrom(BitmapSource? art)
@@ -676,7 +682,8 @@ public sealed class MusicMode : Window
         _quietOnly = lines.Count == 0 && plain is null;
         ShowStage();
         ShowPanel();
-        if (plain is not null) Hint("These words have no times, so they don’t follow the song. Scroll to read them.");
+        if (plain is not null) Hint(Hub.Lyrics.Placing ? "These words were timed to another version. WinOrbit is listening for where they go."
+            : "These words have no times, so they don’t follow the song. Scroll to read them.");
     }
 
     private void Note(string text, bool ask = false)

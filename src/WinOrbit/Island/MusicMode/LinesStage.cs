@@ -240,10 +240,9 @@ internal sealed class LinesStage : LyricStage
         base.OnMouseWheel(e);
         if (_rows.Count == 0 || !_laidOut) return;
         e.Handled = true;
-        Springs.Stop(this, ScrolledProperty);
-        var scrolled = (double)GetValue(ScrolledProperty) + e.Delta * 0.6 * Unit;
+        var scrolled = (Springs.TargetOf(this, ScrolledProperty) ?? (double)GetValue(ScrolledProperty)) + e.Delta * 0.6 * Unit;
         var centre = _timed ? _rows[Math.Max(0, LyricTiming.LineAt(_lines, _at + Early))].Centre : 0;
-        SetValue(ScrolledProperty, Math.Clamp(scrolled, centre - _rows[^1].Centre, centre));
+        Springs.To(this, ScrolledProperty, Math.Clamp(scrolled, centre - _rows[^1].Centre, centre), Math.Abs(e.Delta) < 120 ? 0.14 : 0.34, Springs.Smooth);
         _back.Stop();
         if (_timed) _back.Start();   // back to the song after a few quiet seconds
     }

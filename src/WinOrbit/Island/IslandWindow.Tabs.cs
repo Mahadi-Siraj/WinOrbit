@@ -35,7 +35,7 @@ public partial class IslandWindow
         MArt.Cursor = MLyric.Cursor = full ? Cursors.Hand : null;
         MArt.ToolTip = full ? "Open Music Mode" : null;
         MPlay.Content = m.IsPlaying ? Glyph.Pause : Glyph.Play;
-        if (m.Art is not null) { MArt.Background = new ImageBrush(m.Art) { Stretch = Stretch.UniformToFill }; MArtGlyph.Visibility = Visibility.Collapsed; }
+        if (m.Art is not null) { MArt.Background = new ImageBrush(m.Art) { Stretch = Stretch.UniformToFill }.With(b => RenderOptions.SetBitmapScalingMode(b, BitmapScalingMode.HighQuality)); MArtGlyph.Visibility = Visibility.Collapsed; }
         else { MArt.SetResourceReference(Border.BackgroundProperty, "T.AccentSoft"); MArtGlyph.Visibility = Visibility.Visible; }
         UpdateMediaProgress();
         if (m.IsPlaying && _expanded) _mediaTick.Start(); else _mediaTick.Stop();

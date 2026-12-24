@@ -13,31 +13,22 @@ namespace WinOrbit.Design;
 /// Self-check for GPU presentation. After some display-driver events (mode re-enumeration, driver resets)
 /// WPF's hardware path can render a window that never reaches the screen — the controls exist but nothing
 /// is drawn. RenderGuard places an invisible sentinel pixel in the window, reads the window back through
-/// DWM (PrintWindow), and if the sentinel is missing switches that window to software rendering.
+/// DWM (PrintWindow), and if the sentinel is missing says so, so that the window can be opened another way.
+/// "Software rendering" in Settings is set up here too.
 /// </summary>
 public static class RenderGuard
 {
     private static readonly Color Sentinel = Color.FromRgb(0x0B, 0x0D, 0x13);
 
-    /// <summary>Whether any window had to fall back this session (shown in Diagnostics).</summary>
-    public static bool FellBack { get; private set; }
-
     /// <summary>A window was just switched to software rendering (effects that need a GPU turn themselves off).</summary>
     public static event Action<Window>? Switched;
 
     /// <summary>Adds the sentinel to a window's root grid and schedules the check.</summary>
-    public static void Attach(Window window, System.Windows.Controls.Panel root, Action? onSoftware = null)
+    public static void Attach(Window window, System.Windows.Controls.Panel root, Action onSoftware, Action onNotShown)
     {
         if (Hub.Ready && Hub.Settings.General.ForceSoftwareRendering)
         {
-            window.SourceInitialized += (_, _) => UseSoftware(window, onSoftware, "set in Settings", automatic: false);
-            return;
-        }
-        if (FellBack)
-        {
-            // An earlier window already wasn't presented this session: the driver won't do better now, so don't
-            // make the user look at another blank window first.
-            window.SourceInitialized += (_, _) => UseSoftware(window, onSoftware, "the GPU did not present an earlier window this session");
+            window.SourceInitialized += (_, _) => UseSoftware(window, onSoftware);
             return;
         }
         // Two marker pixels of different colours side by side. Drawn, they read back different; if the GPU never
@@ -49,7 +40,7 @@ public static class RenderGuard
         window.ContentRendered += (_, _) =>
         {
             // A window that is still painting (busy start-up) can miss the markers once. Only a window that stays
-            // blank on two looks in a row is treated as not presented — falling back costs smoothness.
+            // blank on two looks in a row is treated as not presented.
             // While the screen is off, no monitor is connected or the PC is locked, DWM hands back a blank picture of
             // every window, so the check stops and waits for Windows to report a screen or display change.
             var misses = 0;
@@ -95,7 +86,8 @@ public static class RenderGuard
                             return;
                         default:
                             timer.Stop();
-                            UseSoftware(window, onSoftware, "the GPU did not present the window");
+                            Log.Warn($"The GPU did not present '{window.Title}'");
+                            onNotShown();
                             return;
                     }
                 }
@@ -105,19 +97,19 @@ public static class RenderGuard
         };
     }
 
-    internal enum Step { Wait, Look, KeepHardware, Software }
+    internal enum Step { Wait, Look, KeepHardware, NotShown }
 
     /// <summary>
     /// What the render check does next. Screen off or locked: wait (a blank capture proves nothing then).
     /// Sentinel seen, or the check can't judge, or the window has real content: keep hardware rendering.
-    /// A blank window: look once more, and fall back to software on the second blank look in a row.
+    /// A blank window: look once more, and give up on the second blank look in a row.
     /// (Switching to software and straight back makes such a window show one frame and then freeze, so it is no cure.)
     /// </summary>
     internal static Step Next(bool screenShowing, bool? ok, bool blank, int misses)
     {
         if (!screenShowing) return Step.Wait;
         if (ok != false || !blank) return Step.KeepHardware;
-        return misses + 1 >= 2 ? Step.Software : Step.Look;
+        return misses + 1 >= 2 ? Step.NotShown : Step.Look;
     }
 
     private static readonly Color Twin = Color.FromRgb(0x1B, 0x0D, 0x03);
@@ -137,15 +129,13 @@ public static class RenderGuard
     internal static bool MarkersMatch(int r1, int g1, int b1, int r2, int g2, int b2)
         => Math.Abs(r1 - r2) + Math.Abs(g1 - g2) + Math.Abs(b1 - b2) <= 6;
 
-    /// <param name="automatic">False when the user asked for it in Settings: then it isn't a driver fallback.</param>
-    public static void UseSoftware(Window window, Action? onSoftware, string reason, bool automatic = true)
+    private static void UseSoftware(Window window, Action onSoftware)
     {
         if (PresentationSource.FromVisual(window) is not HwndSource src || src.CompositionTarget is null) return;
         if (src.CompositionTarget.RenderMode == RenderMode.SoftwareOnly) return;
         src.CompositionTarget.RenderMode = RenderMode.SoftwareOnly;
-        if (automatic) FellBack = true;
-        Log.Warn($"Switched '{window.Title}' to software rendering: {reason}");
-        onSoftware?.Invoke();
+        Log.Info($"'{window.Title}' uses software rendering: set in Settings");
+        onSoftware();
         Switched?.Invoke(window);
         window.InvalidateVisual();
     }

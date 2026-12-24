@@ -409,6 +409,11 @@ public sealed class GeneralSettings
     /// <summary>Render the settings window on the CPU. Only needed when a graphics driver misbehaves; WinOrbit also detects that itself.</summary>
     public bool ForceSoftwareRendering { get; set; }
     /// <summary>
+    /// The WinOrbit and Windows versions on which the graphics driver didn't show the settings window when it was drawn
+    /// straight to the screen. On those it opens as a layered window, still drawn by the graphics card; a new version tries again.
+    /// </summary>
+    public string LayeredWindowOn { get; set; } = "";
+    /// <summary>
     /// Low memory mode: every WinOrbit window is drawn on the CPU, so WPF never sets up the graphics card for it (about
     /// 80 MB less on the test PC). The glass shaders (curved edges, liquid lens) are left out. Read at start-up. Off by default.
     /// </summary>
@@ -489,10 +494,14 @@ public sealed class MusicModeSettings
     public double Offset { get; set; }
     /// <summary>Open in a window instead of filling the screen.</summary>
     public bool Windowed { get; set; }
+    /// <summary>Hear where the singing starts in what this PC plays, and move words that are off (Services/SongEar).</summary>
+    public bool Listen { get; set; } = true;
+    /// <summary>What <see cref="Listen"/> found, oldest first. Songs are kept as a code, not by name.</summary>
+    public List<SongTiming> Timings { get; set; } = new();
     /// <summary>Lyrics moved earlier or later by hand, oldest first. Songs are kept as a code, not by name.</summary>
     public List<SongNudge> Nudges { get; set; } = new();
 
-    internal const double MostNudge = 5, MostOffset = 2;
+    internal const double MostNudge = 5, MostOffset = 2, MostTiming = 25;
     private const int MostSongs = 500;
 
     /// <summary>A song as a short code (part of a SHA-256), so settings.json doesn't list what someone listens to.</summary>
@@ -512,6 +521,26 @@ public sealed class MusicModeSettings
         if (seconds != 0) Nudges.Add(new SongNudge { Song = song, Seconds = seconds });
         if (Nudges.Count > MostSongs) Nudges.RemoveRange(0, Nudges.Count - MostSongs);
     }
+
+    /// <summary>The shift heard for this song with this lyrics file, or null when it hasn't been heard yet.</summary>
+    internal double? TimingFor(string song, uint words) =>
+        Timings.Find(t => t.Song == song && t.Words == words)?.Seconds is { } s && double.IsFinite(s) ? Math.Clamp(s, -MostTiming, MostTiming) : null;
+
+    internal void SetTiming(string song, uint words, double seconds)
+    {
+        Timings.RemoveAll(t => t.Song == song);
+        Timings.Add(new SongTiming { Song = song, Words = words, Seconds = seconds });
+        if (Timings.Count > MostSongs) Timings.RemoveRange(0, Timings.Count - MostSongs);
+    }
+}
+
+public sealed class SongTiming
+{
+    public string Song { get; set; } = "";
+    /// <summary>Which lyrics file this is for (SongMatch.Print).</summary>
+    public uint Words { get; set; }
+    /// <summary>Seconds its words are shown later (negative: sooner).</summary>
+    public double Seconds { get; set; }
 }
 
 public sealed class SongNudge

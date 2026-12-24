@@ -27,6 +27,8 @@ public sealed class LyricsService
 
     private readonly Dictionary<Recording, List<LyricLine>?> _cache = new();
     private readonly Dictionary<Recording, string> _plain = new();
+    /// <summary>Words that are the song's, but timed to a recording of another length: shown once the sound says where they go.</summary>
+    private readonly Dictionary<Recording, List<LyricLine>> _loose = new();
     private Recording? _current;
     private CancellationTokenSource? _source;
     private Task<List<LyricLine>?>? _pending;
@@ -53,6 +55,53 @@ public sealed class LyricsService
     /// <summary>Lyrics files the user added. They come first, with no lookup.</summary>
     internal OwnLyrics? Own { get; init; }
     internal void OwnChanged() => WordsRenewed?.Invoke();
+
+    /// <summary>Hears how far the words are off (<see cref="SongEar"/>): the words, the largest shift, the score it needs, the
+    /// song's length and who to tell, on this dispatcher. Null where nothing can listen.</summary>
+    internal Func<IReadOnlyList<LyricLine>, double, double, double, Action<double>, IDisposable?>? Listen { get; init; }
+    internal Func<MusicModeSettings> Settings { get; init; } = static () => NoSettings;
+    private static readonly MusicModeSettings NoSettings = new();
+    internal Action TimingChanged { get; init; } = () => { };
+    private IDisposable? _ear;
+    /// <summary>Words without a place yet are being matched to the sound.</summary>
+    internal bool Placing { get; private set; }
+
+    /// <summary>
+    /// The words with the shift that was heard for them, and the start of the listening when there is none yet. Words
+    /// for a recording of another length aren't shown until then. A song moved by hand stays where the user put it.
+    /// </summary>
+    private List<LyricLine>? InTime(Recording key, List<LyricLine>? lines)
+    {
+        StopListening();
+        var loose = lines is null && _loose.TryGetValue(key, out lines);
+        var timing = Settings();
+        if (Listen is null || !timing.Listen || lines is not { Count: > 0 } words) return loose ? null : lines;
+        string song = MusicModeSettings.SongKey(key.Title, $"{key.Artist}\n{key.Seconds}"), byHand = MusicModeSettings.SongKey(key.Title, key.Artist);
+        var print = SongMatch.Print(words);
+        if (timing.TimingFor(song, print) is { } known) return known == 0 ? words : SongMatch.Shifted(words, known);
+        if (timing.NudgeFor(byHand) != 0) return loose ? null : words;
+        Placing = loose;
+        IDisposable? ear = null;
+        ear = _ear = Listen(words, loose ? MusicModeSettings.MostTiming - 5 : 8, loose ? SongMatch.Certain : SongMatch.Likely, key.Seconds, shift =>
+        {
+            if (ear is null || !ReferenceEquals(_ear, ear)) return;   // another song is on
+            StopListening();
+            if (Settings().NudgeFor(byHand) != 0) return;
+            Settings().SetTiming(song, print, shift);
+            TimingChanged();
+            if (shift == 0 && !loose) return;   // they were right
+            _words = Task.FromResult<List<LyricLine>?>(shift == 0 ? words : SongMatch.Shifted(words, shift));
+            WordsRenewed?.Invoke();
+        });
+        return loose ? null : words;
+    }
+
+    private void StopListening()
+    {
+        _ear?.Dispose();
+        _ear = null;
+        Placing = false;
+    }
     /// <summary>The same song turned out to be another recording, so <see cref="Follow"/> now has newer words for it.</summary>
     internal event Action? WordsRenewed;
 
@@ -85,7 +134,9 @@ public sealed class LyricsService
     {
         try { if (!_cache.ContainsKey(_song!.Heard)) await DueAsync(token); }
         catch (OperationCanceledException) { return null; }
-        return await Look();
+        var heard = _song!.Heard;
+        var lines = await Look();
+        return token.IsCancellationRequested ? lines : InTime(heard, lines);
     }
 
     private async Task LookAgainAsync(CancellationToken token)
@@ -95,11 +146,11 @@ public sealed class LyricsService
         _song = _song!.LookedUp();
         var heard = _song.Heard;
         var again = GetAsync(heard);
-        await again;
+        var lines = await again;
         // No answer (offline, too slow): the words already found stay.
         if (token.IsCancellationRequested || !_cache.ContainsKey(heard)) return;
         _looked = heard;
-        _words = again;
+        _words = Task.FromResult(InTime(heard, lines));
         WordsRenewed?.Invoke();
     }
 
@@ -128,6 +179,7 @@ public sealed class LyricsService
     internal void StopLookup()
     {
         CancelRequest();
+        StopListening();
         var old = _following;
         _following = null;
         _song = null;
@@ -154,6 +206,7 @@ public sealed class LyricsService
             StopLookup();
             _cache.Clear();
             _plain.Clear();
+            _loose.Clear();
         }
         _accessChanged?.Invoke();
     }
@@ -240,8 +293,13 @@ public sealed class LyricsService
         if (!Enabled || token.IsCancellationRequested) return null;
         if (result is null && plain is null && Pick(plainFound.Select(f => f.Duration).ToList(), seconds) is >= 0 and var pi) plain = plainFound[pi].Text;
         _cache[key] = result;
+        if (result is null && Loose(found, seconds) is >= 0 and var near)
+        {
+            _loose[key] = found[near].Lines;
+            plain ??= string.Join('\n', found[near].Lines.Select(l => l.Text));
+        }
         if (result is null && plain is not null) _plain[key] = plain;
-        if (_cache.Count > 200) { var old = _cache.Keys.First(); _cache.Remove(old); _plain.Remove(old); }
+        if (_cache.Count > 200) { var old = _cache.Keys.First(); _cache.Remove(old); _plain.Remove(old); _loose.Remove(old); }
         return result;
     }
 
@@ -390,6 +448,17 @@ public sealed class LyricsService
         return best;
 
         bool Worded(int i) => found[i].Lines.Any(l => l.Words is not null);
+    }
+
+    /// <summary>
+    /// The words to match to the sound when none fit the song's length: a video with a scene before the song, or a shorter
+    /// cut. The version most others agree with, from those within 45 seconds. -1 when there is none.
+    /// </summary>
+    internal static int Loose(IReadOnlyList<(double Duration, List<LyricLine> Lines)> found, double trackSeconds)
+    {
+        if (trackSeconds <= 0) return -1;
+        var near = Enumerable.Range(0, found.Count).Where(i => found[i].Duration > 0 && Math.Abs(found[i].Duration - trackSeconds) <= 45).ToList();
+        return Best(near.Select(i => found[i]).ToList(), 0) is >= 0 and var best ? near[best] : -1;
     }
 
     /// <summary>When each line starts, by how its words begin (files differ in spelling and in where they cut a line).</summary>

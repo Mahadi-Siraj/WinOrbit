@@ -6,9 +6,9 @@ namespace WinOrbit.Design;
 /// Calls back on every frame the screen shows, with the seconds since the last one, for things that keep moving for as
 /// long as something plays (the bars, the music line, the island's eyes). A timer can't do this: one set to 50 ms drew
 /// 17 uneven frames a second. On battery, or on a small PC, it draws every other frame. Whoever starts it stops it when nobody can see
-/// the result. For something that moves to a place and rests there, use <see cref="Springs"/>.
+/// the result. <c>full</c> draws every frame, for a short movement under the user's hand. For something that moves to a place and rests there, use <see cref="Springs"/>.
 /// </summary>
-internal sealed class FrameLoop(Action<double> frame)
+internal sealed class FrameLoop(Action<double> frame, bool full = false)
 {
     private TimeSpan _last;
 
@@ -27,7 +27,7 @@ internal sealed class FrameLoop(Action<double> frame)
         var now = ((RenderingEventArgs)e).RenderingTime;
         if (_last == TimeSpan.Zero) { _last = now; return; }
         var gap = (now - _last).TotalSeconds;
-        if (!Due(gap, Services.PcFit.Saving)) return;
+        if (full ? gap <= 0 : !Due(gap, Services.PcFit.Saving)) return;
         _last = now;
         frame(Math.Min(gap, 0.1));   // after a hitch it goes on from where it was
     }

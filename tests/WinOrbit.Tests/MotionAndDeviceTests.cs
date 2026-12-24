@@ -511,7 +511,7 @@ public class MotionAndDeviceTests
         Assert.Equal(WinOrbit.Design.RenderGuard.Step.KeepHardware, WinOrbit.Design.RenderGuard.Next(true, null, false, 0));
         Assert.Equal(WinOrbit.Design.RenderGuard.Step.KeepHardware, WinOrbit.Design.RenderGuard.Next(true, false, false, 2));
         Assert.Equal(WinOrbit.Design.RenderGuard.Step.Look, WinOrbit.Design.RenderGuard.Next(true, false, true, 0));
-        Assert.Equal(WinOrbit.Design.RenderGuard.Step.Software, WinOrbit.Design.RenderGuard.Next(true, false, true, 1));
+        Assert.Equal(WinOrbit.Design.RenderGuard.Step.NotShown, WinOrbit.Design.RenderGuard.Next(true, false, true, 1));
     }
 
     [Fact]

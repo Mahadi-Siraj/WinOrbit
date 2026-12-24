@@ -111,11 +111,12 @@ The island's motion comes from its **feel** (Settings › Dynamic Island › Mot
 * **Finish:** the ring closes in 0.74 s in the thing's own colour, turns green, and the tick is drawn. Only for things that end by themselves.
 * **Waiting for you:** the rim's light breathes (2.5 s a breath, 1 to 0.3) for eight breaths, then stays lit. Never a flash.
 * **Something held over the island:** the glass grows at most 3 % towards it and never moves away. The drop is drawn in on a curve in 0.3 s and the glass gulps once.
+* **Scrolling:** the wheel glides to where it was sent (spring, 0.34 s; 0.14 s for a touchpad's small steps). Cards trail up to 13 px, more the further they are from the pointer, and the ends give up to 20 px. Instant with Reduced Motion.
 * Never animate the layout size of anything big. A switch knob's width is fine; a panel's is not.
 
 ## The screen glow's ripple
 
-* Rings, and nothing before them: they open in the middle at once (0.12 s), a fainter second one follows 0.17 s later, and both are past the corners when the light on the edges ends (2.1 s).
+* Rings, and nothing before them: they open in the middle at once (0.03 s) and are quick at first (a quarter of the way after 0.2 s), a fainter second one follows 0.17 s later, and both are past the corners when the light on the edges ends (2.1 s).
 * Three colours: the event's own, a neighbour, and one from the other side of the wheel for depth. They melt into each other in the centre, never meeting in a point. News that asks for care (low battery, disconnect, attention, failure) stays warm all round.
 * Charging has scenes of its own (3.7 s), and the user picks one. All share one clock: everything has arrived by 1.75 s, the figure stands still until 2.6 s, then it leaves in its own way. Each must be a different picture, not a recolour of another, and show the level by itself (a height, a count, a length, an arc) so that the figure only confirms it.
 * The liquid ball: the ripple's second ring stays as a glass ball, liquid runs in to the battery's level by 1.4 s, the figure stands still for a second, and the ball boils away in separate bubbles that rise into the island. Small round bubbles, never one shapeless blob.

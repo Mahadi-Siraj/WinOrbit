@@ -578,20 +578,24 @@ internal static class AudioMath
     /// </summary>
     public static void ToStereo16(ReadOnlySpan<byte> src, int frames, Format f, Span<short> dst)
     {
-        var bytes = f.Bits / 8;
         for (var i = 0; i < frames; i++)
         {
-            var at = i * f.BlockAlign;
-            var l = Read(src, at, f, bytes);
-            var r = f.Channels > 1 ? Read(src, at + bytes, f, bytes) : l;
-            if (f.Channels > 2)
-            {
-                var c = Read(src, at + 2 * bytes, f, bytes) * 0.7071f;
-                l += c; r += c;
-            }
+            var (l, r) = Stereo(src, i, f);
             dst[i * 2] = ToShort(l);
             dst[i * 2 + 1] = ToShort(r);
         }
+    }
+
+    /// <summary>One frame as left and right, from -1 to 1 (louder when the centre is mixed in).</summary>
+    public static (float Left, float Right) Stereo(ReadOnlySpan<byte> src, int frame, Format f)
+    {
+        var bytes = f.Bits / 8;
+        var at = frame * f.BlockAlign;
+        var l = Read(src, at, f, bytes);
+        var r = f.Channels > 1 ? Read(src, at + bytes, f, bytes) : l;
+        if (f.Channels <= 2) return (l, r);
+        var c = Read(src, at + 2 * bytes, f, bytes) * 0.7071f;
+        return (l + c, r + c);
     }
 
     private static float Read(ReadOnlySpan<byte> s, int at, Format f, int bytes)

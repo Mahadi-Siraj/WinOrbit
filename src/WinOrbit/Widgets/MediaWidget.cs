@@ -140,7 +140,7 @@ internal sealed class MediaWidget : WidgetView
         WidgetLook.SetCaps(_source, has && !string.IsNullOrWhiteSpace(m.Source) ? m.Source : "Now playing");
         _play.Content = m.IsPlaying ? Glyph.Pause : Glyph.Play;
         _controls.Opacity = ControlsOpacity(IsMouseOver);
-        if (has && m.Art is not null) { _art.Background = new ImageBrush(m.Art) { Stretch = Stretch.UniformToFill }; _artGlyph.Visibility = Visibility.Collapsed; }
+        if (has && m.Art is not null) { _art.Background = new ImageBrush(m.Art) { Stretch = Stretch.UniformToFill }.With(b => RenderOptions.SetBitmapScalingMode(b, BitmapScalingMode.HighQuality)); _artGlyph.Visibility = Visibility.Collapsed; }
         else { _art.SetResourceReference(Border.BackgroundProperty, "T.AccentSoft"); _artGlyph.Visibility = Visibility.Visible; }
     }
 

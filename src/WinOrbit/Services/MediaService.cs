@@ -196,6 +196,43 @@ public sealed class MediaService : IPlayer
     private void OnPlayback(GlobalSystemMediaTransportControlsSession s, PlaybackInfoChangedEventArgs e) => _ui.BeginInvoke(() => Choose(false));
     private void OnTimeline(GlobalSystemMediaTransportControlsSession s, TimelinePropertiesChangedEventArgs e) => _ui.BeginInvoke(() => { if (IsCurrent(s)) _ = RefreshAsync(false); });
 
+    private const int SmallCover = 256, LargeCover = 800;
+    private byte[]? _picture;
+    private ImageSource? _large;
+
+    private void SetArt(ImageSource? art, ImageSource? large = null, byte[]? picture = null) => (Art, _large, _picture) = (art, large, picture);
+
+    /// <summary>The cover for Music Mode's big one, read only when that asks for it.</summary>
+    public ImageSource? LargeArt
+    {
+        get
+        {
+            if (_large is not null || _picture is not { } picture) return _large ?? Art;
+            _picture = null;
+            try { return _large = Cover(picture, LargeCover); }
+            catch (Exception ex) { Log.WarnOnce("Reading a large cover", ex); return Art; }
+        }
+    }
+
+    /// <summary>A picture whose shorter side is at most <paramref name="pixels"/> (a video's is cut to a square), never made larger.</summary>
+    internal static BitmapSource Cover(byte[] bytes, int pixels)
+    {
+        using var picture = new MemoryStream(bytes);
+        var size = BitmapDecoder.Create(picture, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).Frames[0];
+        var wide = size.PixelWidth >= size.PixelHeight;
+        var fits = Math.Min(size.PixelWidth, size.PixelHeight) <= pixels;
+        picture.Position = 0;
+        var bmp = new BitmapImage();
+        bmp.BeginInit();
+        bmp.CacheOption = BitmapCacheOption.OnLoad;
+        if (!fits && wide) bmp.DecodePixelHeight = pixels;
+        else if (!fits) bmp.DecodePixelWidth = pixels;
+        bmp.StreamSource = picture;
+        bmp.EndInit();
+        bmp.Freeze();
+        return bmp;
+    }
+
     private string? _coverFor;
 
     /// <summary>Reads the cover of the file a window player has open. Away from the screen's thread: the file may be on a sleeping drive.</summary>
@@ -207,8 +244,9 @@ public sealed class MediaService : IPlayer
         {
             var file = wp.File ?? (wp.App == "VLC" ? await Task.Run(() => WindowPlayers.VlcFile(title)) : null);
             if (file is null || await Launcher.AppIcons.ThumbnailAsync(file) is not { } art) return;
+            var large = await Launcher.AppIcons.ThumbnailAsync(file, LargeCover);
             if (!_usingWindow || Title != title || Artist != artist) return;   // the next song is on
-            Art = art;
+            SetArt(art, large);
             Changed?.Invoke();
         }
         catch (Exception ex) { Log.WarnOnce("Reading a player's cover", ex); }
@@ -231,7 +269,7 @@ public sealed class MediaService : IPlayer
                 Shuffle = null; Repeat = null; CanShuffle = CanRepeat = false;
                 // These players don't share artwork; take the embedded cover from the file being played (what Explorer shows).
                 // The file may be known a little late, so a missing cover is looked for a few times.
-                if (!sameTrack) { _coverTries = 0; Art = null; }
+                if (!sameTrack) { _coverTries = 0; SetArt(null); }
                 if (Art is null && _coverFor != wp.Title && _coverTries++ < 5) _ = FindCoverAsync(wp);
                 Duration = wp.Duration; _position = wp.Position; _rate = wp.Rate;
                 _positionAt = wp.Playing && wp.Duration > TimeSpan.Zero ? wp.At : default;
@@ -249,7 +287,7 @@ public sealed class MediaService : IPlayer
             if (session is null)
             {
                 _detailsVersion = NextDetailsVersion(_detailsVersion, true);
-                HasSession = false; IsPlaying = false; Title = Artist = Album = Source = ""; Art = null; _trackKey = "";
+                HasSession = false; IsPlaying = false; Title = Artist = Album = Source = ""; SetArt(null); _trackKey = "";
                 Shuffle = null; Repeat = null; CanShuffle = CanRepeat = false;
                 Changed?.Invoke();
                 return;
@@ -280,6 +318,7 @@ public sealed class MediaService : IPlayer
                 Artist = props?.Artist ?? "";
                 Album = props?.AlbumTitle ?? "";
                 ImageSource? art = null;
+                byte[]? picture = null;
                 if (props?.Thumbnail is { } thumb)
                 {
                     try
@@ -288,20 +327,13 @@ public sealed class MediaService : IPlayer
                         using var stream = ras.AsStreamForRead();
                         var ms = new MemoryStream();
                         await stream.CopyToAsync(ms);
-                        ms.Position = 0;
-                        var bmp = new BitmapImage();
-                        bmp.BeginInit();
-                        bmp.CacheOption = BitmapCacheOption.OnLoad;
-                        bmp.DecodePixelWidth = 220;
-                        bmp.StreamSource = ms;
-                        bmp.EndInit();
-                        bmp.Freeze();
-                        art = bmp;
+                        picture = ms.ToArray();
+                        art = Cover(picture, SmallCover);
                     }
-                    catch { art = null; }
+                    catch { art = null; picture = null; }
                 }
                 if (version != _detailsVersion) return;
-                Art = art;
+                SetArt(art, picture: picture);
             }
 
             HasSession = !string.IsNullOrWhiteSpace(Title) || IsPlaying;
@@ -486,6 +518,8 @@ public interface IPlayer
     string DisplayTitle { get; }
     bool IsPlaying { get; }
     System.Windows.Media.ImageSource? Art { get; }
+    /// <summary>The same cover in more detail, where there is more.</summary>
+    System.Windows.Media.ImageSource? LargeArt => Art;
     TimeSpan Duration { get; }
     TimeSpan Position { get; }
     /// <summary>How fast it plays: 1 is normal, 2 is double speed.</summary>
