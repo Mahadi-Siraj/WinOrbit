@@ -356,6 +356,8 @@ public sealed class AutomationSettings
 /// <summary>Screenshots and screen recordings (Capture/ScreenCapture.cs). Everything stays on this PC.</summary>
 public sealed class CaptureSettings
 {
+    /// <summary>Open a screenshot for marking up before it is copied.</summary>
+    public bool MarkUp { get; set; }
     /// <summary>How a picked colour is written: "hex", "rgb" or "hsl" (the last one used).</summary>
     public string ColourFormat { get; set; } = "hex";
     /// <summary>What the capture shortcut starts in: "photo" or "video" (the last one used).</summary>

@@ -55,6 +55,7 @@ src/WinOrbit
 
 | Feature | Where | How it stays light and safe |
 |---|---|---|
+| Mark up a screenshot | `Capture/MarkupWindow`, `Markup`, `PrivateBits` | Marks are records in the picture's pixels, drawn by one function on screen and in the copy. Hidden areas are replaced by a few averaged, shaken colours, never blurred. |
 | Pick a colour | `Capture/ColourPick`, `ColourName` | Runs only when asked for. The pixels come from the frozen picture; nothing is drawn while the pointer rests. |
 | Copy text from screen | `Capture/TextGrab`, `ScreenText` | Runs only on the shortcut. One full-screen OCR pass, then a sharper one over the chosen lines; Windows' own offline OCR. |
 | Screenshots and recording | `Capture/ScreenCapture`, `Recorder`, `Services/GpuCapture` | Photos are cut from one frozen picture; video capture runs only while recording. Video goes to Windows' hardware encoder through `MediaTranscoder`; sound is speaker loopback, never the microphone. |

@@ -175,6 +175,11 @@ internal sealed class CaptureOverlay : Window
             colour.ToolTip = "Pick a colour from the screen (C)";
             colour.MouseLeftButtonUp += (_, e) => { e.Handled = true; ScreenCapture.SwitchToColour(); };
             _controls.Children.Add(colour);
+            _controls.Children.Add(Divider());
+            var o = ScreenCapture.Options;
+            var mark = Chip(MarkIcon, "Mark up", o.MarkUp, "Put arrows, words and glass on the screenshot before it is copied (M)");
+            mark.MouseLeftButtonUp += (_, e) => { e.Handled = true; ScreenCapture.Changed(() => o.MarkUp = !o.MarkUp); };
+            _controls.Children.Add(mark);
         }
 
         if (Video)
@@ -280,6 +285,7 @@ internal sealed class CaptureOverlay : Window
 
     // 24 × 24 line drawings, in the style of WinOrbit's other line icons.
     private const string ColourIcon = "M12 4 C15 8.5 17.5 11.2 17.5 14 A5.5 5.5 0 0 1 6.5 14 C6.5 11.2 9 8.5 12 4 Z M9.4 14.4 A2.7 2.7 0 0 0 12 17";
+    private const string MarkIcon = "M4.5 19.5 L5.4 15.6 L15.8 5.2 A1.9 1.9 0 0 1 18.8 8.2 L8.4 18.6 Z M13.6 7.4 L16.6 10.4";
     private const string TextIcon = "M5 6 H19 M12 6 V19 M9 19 H15";
     private const string CameraIcon = "M3.5 8.5 A2 2 0 0 1 5.5 6.5 H8 L9.5 4.5 H14.5 L16 6.5 H18.5 A2 2 0 0 1 20.5 8.5 V17.5 A2 2 0 0 1 18.5 19.5 H5.5 A2 2 0 0 1 3.5 17.5 Z M12 16 A3.2 3.2 0 1 0 12 9.6 A3.2 3.2 0 1 0 12 16 Z";
     private const string VideoIcon = "M3 7.5 A2 2 0 0 1 5 5.5 H13.5 A2 2 0 0 1 15.5 7.5 V16.5 A2 2 0 0 1 13.5 18.5 H5 A2 2 0 0 1 3 16.5 Z M15.5 10.5 L21 7.5 V16.5 L15.5 13.5";
@@ -312,6 +318,7 @@ internal sealed class CaptureOverlay : Window
                 else WholeScreen();
                 return;
             case Key.C when (Keyboard.Modifiers & ModifierKeys.Control) == 0: e.Handled = true; ScreenCapture.SwitchToColour(); return;
+            case Key.M when !Video: e.Handled = true; ScreenCapture.Changed(() => ScreenCapture.Options.MarkUp = !ScreenCapture.Options.MarkUp); return;
             case Key.T: e.Handled = true; ScreenCapture.SwitchToText(); return;
             case Key.P: e.Handled = true; if (Video) ScreenCapture.Changed(() => ScreenCapture.Options.Mode = "photo"); return;
             case Key.V: e.Handled = true; if (!Video) ScreenCapture.Changed(() => ScreenCapture.Options.Mode = "video"); return;
@@ -429,6 +436,12 @@ internal sealed class CaptureOverlay : Window
             picture = Rounded(picture, 8 * (_mon.Scale <= 0 ? 1 : _mon.Scale));
         picture.Freeze();
         foreach (var other in Application.Current.Windows.OfType<CaptureOverlay>().Where(o => o != this).ToList()) other.Close();
+        if (ScreenCapture.Options.MarkUp)
+        {
+            ScreenCapture.CloseAll();
+            MarkupWindow.Open(picture);
+            return;
+        }
         await FlyAway(picture, dip);
         ScreenCapture.CloseAll();
         ScreenCapture.FinishPhoto(picture);

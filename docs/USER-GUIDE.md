@@ -57,6 +57,14 @@ Press **Ctrl+Alt+S**. The screens freeze, dim, and a glass bar appears with **Te
 * The island card says whether WinOrbit copied the picture, saved it, or did both. If another app keeps the clipboard busy, check the card before pasting. For a saved picture, **click** to open it, **drag** it into a chat or folder, or press the folder button.
 * It's also saved in **Pictures › Screenshots** as `Screenshot 2026-12-03 091507.png`. Turn off **Keep screenshots** (Settings › Screenshots & screen recording) to only copy it.
 
+**Mark up**
+
+* Press **Mark up** on the bar (or **M**) and every screenshot opens for marking up before it's copied. The choice is remembered. To mark up a screenshot you already took, press the pencil on its island card.
+* **Hide** (H) puts frosted glass over what others shouldn't see. The glass replaces that part of the picture, so nobody can bring it back from the copy you share.
+* **Hide private details** looks for email addresses, phone, card and account numbers, network addresses, passwords and long keys, and puts glass over each. It works on this PC with Windows' own text recognition and can miss some, so look the picture over before you share it. It doesn't look for names or faces.
+* **Arrow** (A), **Box** (B), **Pen** (P), **Marker** (M), **Number** (N, counts 1, 2, 3 as you click) and **Text** (T) come in seven colours. Hold **Shift** for a straight line.
+* **Ctrl+Z** takes a mark back and **Ctrl+Y** returns it. **Done** or **Enter** copies and saves the finished picture as a new screenshot. A screenshot opened from its card also stays as it was, without the glass, in Pictures › Screenshots. **Esc** closes without keeping the marks.
+
 **Video**
 
 * **Drag** an area (or click a window, or **Space** for the whole screen). The area stays: drag its edges or corners to adjust it, or drag inside it to move it. Then press **Record**, **Enter**, or double-click the area.

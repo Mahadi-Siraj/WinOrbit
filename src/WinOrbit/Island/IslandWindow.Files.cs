@@ -29,8 +29,11 @@ public partial class IslandWindow
     private void ShowScreenshotCard(string path, ImageSource? thumb, string title = "Screenshot saved")
     {
         ShowCard(Glyph.Photo, title, "Click to open · drag to share", Shot, 6, art: thumb,
-            onClick: () => OpenFile(path), files: [path], actions: FileActions(path));
+            onClick: () => OpenFile(path), files: [path], actions: PictureActions(path));
     }
+
+    /// <summary>A screenshot's card can also open it for marking up.</summary>
+    private (string, string, Action)[] PictureActions(string path) => [(Glyph.Edit, "Mark up", () => Capture.MarkupWindow.Open(path)), .. FileActions(path)];
 
     /// <summary>The buttons on a file card: show it in its folder, and put it on the shelf (when the shelf tab is on).</summary>
     private (string, string, Action)[] FileActions(string path) => S.Modules.Contains("shelf")

@@ -15,6 +15,7 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 
 ### New in 2.1
 - ✂️ **Copy text from screen** (Ctrl+Alt+T): the screens freeze, the text on them lights up, drag over what you want and it's copied. Windows' own text recognition, on this PC
+- 🖍️ **Mark up screenshots**: arrows, boxes, numbers and words. **Hide private details** finds emails, phone numbers, cards and keys and puts glass over them that can't be taken off again (it can miss some, so check)
 - 💧 **Pick a colour**: a glass drop magnifies whatever you point at and its rim takes the colour. Click to copy the code, or keep several and see how well they read together
 - 📸 **Screenshots and screen recording** (Ctrl+Alt+S): an area, a window or the whole screen. Photos are copied and fly into the island; videos are MP4 with your speakers' sound (never the microphone), with a stop button on the island
 - 🎵 **Music Mode**: the words of the song, full screen. In Constellation each word lands on its own star as it is sung and joins the line's constellation; Big Word shows one huge word at a time; Lines scrolls the whole song. Ember heats the words up, Front Page sets every line like a magazine, Slam throws them on like stickers, Terminal types them and Departures flips them on a station board. In Groove the song is cut into a record: it turns with the voice and every word lights up under the needle. Compare them with your own song, with a light in the cover's colours round the edge. Nudge the timing per song, or drop in your own `.lrc` file
