@@ -83,7 +83,7 @@ internal sealed class GrooveStage : SceneStage
     private bool _rtl;
     private double _radius;
     private Point _middle;
-    private readonly RotateTransform _label = new();
+    private RotateTransform _label = new();
     private DrawingVisual? _needle;
 
     protected override int Behind => 2;
@@ -180,7 +180,8 @@ internal sealed class GrooveStage : SceneStage
     private DrawingVisual Label()
     {
         var r = _radius * 0.34;
-        var label = new DrawingVisual { Transform = _label };
+        // A new one each time: a transform that lives on would keep every label it ever turned.
+        var label = new DrawingVisual { Transform = _label = new RotateTransform() };
         (_label.CenterX, _label.CenterY) = (_middle.X, _middle.Y);
         RenderOptions.SetBitmapScalingMode(label, BitmapScalingMode.HighQuality);
         using var dc = label.RenderOpen();

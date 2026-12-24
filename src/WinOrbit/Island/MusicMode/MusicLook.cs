@@ -19,6 +19,8 @@ internal sealed record MusicLook(string Id, string Name, string About, Func<Lyri
         new("warp", "Warp", "Words rush out of the centre", () => new WarpStage()),
         new("tide", "Tide", "Words rise out of still water", () => new TideStage()),
         new("acted", "Acted Out", "Cursor and island act it out", () => new ActStage()),
+        new("lamp", "Lamplight", "A lamp swings to each word", () => new LampStage()),
+        new("drum", "Drum", "Words turn on a wheel", () => new DrumStage()),
         new("room", "Room Light", "The screen lights your room", () => new RoomStage()),
         new("manga", "Manga", "Every line a page, in black ink", () => new MangaStage(false)),
         new("comic", "Colour Comic", "The same pages, in full colour", () => new MangaStage(true)),

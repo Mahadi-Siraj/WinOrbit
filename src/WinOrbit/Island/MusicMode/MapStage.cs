@@ -63,7 +63,8 @@ internal sealed class MapStage : WordStage
     private const double Block = 170, Size = 78;
     private const int Part = 4;       // blocks along a side of one drawn piece of the city
     private readonly ContainerVisual _world = new(), _city = new(), _signs = new();
-    private readonly TranslateTransform _camera = new(), _car = new();
+    private readonly TranslateTransform _camera = new();
+    private TranslateTransform _car = new();
     private readonly ScaleTransform _ring = new();
     private readonly Dictionary<(int X, int Y), DrawingVisual> _parts = new();
     private readonly List<(int, int)> _far = new();
@@ -120,6 +121,7 @@ internal sealed class MapStage : WordStage
         _sizes = [.. sizes];
 
         var ink = Ink(Accent);
+        _car = new TranslateTransform();   // one that lives on would keep every car it ever moved
         _world.Transform = _camera;
         _world.Children.Add(_city);
         _world.Children.Add(_ahead);
