@@ -423,17 +423,18 @@ public sealed class IslandPage : PageBase
             var info = new FileInfo(dlg.FileName);
             if (info.Length > 20 * 1024 * 1024) { Dialogs.Message("File too large", "That calendar file is over 20 MB. Export a shorter date range and try again."); return; }
             var result = IcsImport.Parse(File.ReadAllText(dlg.FileName), DateTime.Now, info.Name);
-            if (result.Events.Count == 0)
+            var events = Hub.Store.Data.Events;
+            var before = events.Count;
+            var added = IcsImport.Merge(events, result.Events, result.Replaces);
+            var removed = before + added - events.Count;
+            if (added + removed > 0)
             {
-                Dialogs.Message("No events found", "That file has no events between 30 days ago and a year from now.");
-                return;
+                Hub.Store.SaveData();
+                Hub.Island.RefreshCalendar();
             }
-            var added = IcsImport.Merge(Hub.Store.Data.Events, result.Events);
-            Hub.Store.SaveData();
-            Hub.Island.RefreshCalendar();
-            Dialogs.Message("Events imported", $"{added} event{(added == 1 ? "" : "s")} from {info.Name} are in the island's calendar now."
-                + (result.Skipped > 0 ? $" {result.Skipped} cancelled or unreadable event{(result.Skipped == 1 ? " was" : "s were")} left out." : ""));
-            Rebuild();
+            var (title, text) = IcsImport.Report(result, added, removed, info.Name);
+            Dialogs.Message(title, text);
+            if (added + removed > 0) Rebuild();
         }
         catch (Exception ex) { Dialogs.Message("Import failed", ex.Message); }
     }
