@@ -25,6 +25,7 @@ public partial class App : Application
     private Mutex? _mutex;
     private TimeSpan _restartWait;
     private EventWaitHandle? _showEvent;
+    private bool _safe;
     private MainWindow? _main;
     private ContextMenu? _trayMenu;
     public static TimeSpan StartupTime { get; private set; }
@@ -132,6 +133,14 @@ public partial class App : Application
         var store = new Store();
         store.Load();
         Hub.Store = store;
+        var failed = SafeStart.Begin();
+        _safe = failed >= SafeStart.Tries || e.Args.Contains("--safe", StringComparer.OrdinalIgnoreCase);
+        if (_safe)
+        {
+            SafeStart.Enter(store.Settings);
+            store.Save();
+            Log.Warn($"Safe mode ({failed} starts in a row failed); off: {string.Join(", ", SafeStart.Words(store.Settings))}");
+        }
         // Before any window exists: once WPF has set up the graphics card, drawing on the CPU saves nothing.
         if (store.IsFirstRun) store.Settings.General.LowMemoryMode = PcFit.ShortOfMemory(PcFit.MemoryGb());
         if (store.Settings.General.LowMemoryMode) { System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly; Log.Info("Low memory mode: drawing on the CPU"); }
@@ -234,6 +243,8 @@ public partial class App : Application
         if (Hub.Store.OpenedOlderCopy)
             _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => Dialogs.Message("WinOrbit opened an older save",
                 "Another program was using your settings or notes file, so your last changes may be missing for now. The newer file is safe: WinOrbit keeps a copy in its data folder before saving over it. If you haven't changed anything yet, restarting WinOrbit usually brings it back."));
+        if (_safe) _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, TellSafe);
+        _ = Task.Delay(SafeStart.Settles).ContinueWith(_ => SafeStart.Settled(), TaskScheduler.Default);
         Updates.Apply();   // the opt-in update check: nothing at all unless it's on (the Store build asks the Store)
         _ = WindowsIntegration.Startup.RefreshAsync();   // the Store build reads its startup task's state from Windows
         // Trim the start-up working set once everything has settled.
@@ -242,6 +253,22 @@ public partial class App : Application
         var trimLater = new DispatcherTimer(DispatcherPriority.ApplicationIdle) { Interval = TimeSpan.FromSeconds(5) };
         trimLater.Tick += (_, _) => { trimLater.Stop(); TrimMemory(); };
         Hub.Wallpaper.Rebuilt += () => { trimLater.Stop(); trimLater.Start(); };
+    }
+
+    private void TellSafe()
+    {
+        var off = SafeStart.Words(Hub.Settings);
+        if (off.Count > 0 && Dialogs.Confirm("WinOrbit started in safe mode",
+            "It closed by itself several times while starting, or you asked for safe mode. These are off for now, and everything else is as you left it. You can turn them back on whenever you like, in Settings; WinOrbit restarts for it.",
+            "Turn back on", "Keep them off", string.Join("\n", off), defaultCancel: true)) EndSafeMode();
+    }
+
+    /// <summary>Everything safe mode turned off is on again after a restart.</summary>
+    internal void EndSafeMode()
+    {
+        SafeStart.Leave(Hub.Settings);
+        Hub.Store.Save();
+        Restart();
     }
 
     /// <summary>Files sent from Explorer's Send to menu (or "WinOrbit.exe --shelf …") go on the shelf, and the island says so.</summary>
@@ -507,6 +534,7 @@ public partial class App : Application
             try { stop(); } catch (Exception ex) { Log.Error("Shutdown", ex); }
         }
         Exiting = true;
+        SafeStart.Settled();
         Stop(() => Hub.Day?.Close());
         Stop(() => Hub.Store.Flush());
         Stop(() => Hub.Island?.CloseAll());
@@ -545,6 +573,7 @@ public partial class App : Application
         base.OnSessionEnding(e);
         if (e.Cancel) return;
         Exiting = true;
+        SafeStart.Settled();
         try { if (Capture.ScreenCapture.Recording) WaitOnScreen(Capture.ScreenCapture.FinishAsync(), TimeSpan.FromSeconds(4)); }
         catch (Exception ex) { Log.WarnOnce("Finishing capture at sign-out", ex); }
     }

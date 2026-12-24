@@ -430,6 +430,8 @@ public sealed class GeneralSettings
     /// 80 MB less on the test PC). The glass shaders (curved edges, liquid lens) are left out. Read at start-up. Off by default.
     /// </summary>
     public bool LowMemoryMode { get; set; }
+    /// <summary>What safe mode turned off, and what it was before (Core/SafeStart.cs). Empty when there is nothing to put back.</summary>
+    public Dictionary<string, string> SafeModeOff { get; set; } = new();
     /// <summary>How much WinOrbit asks of the PC: "Auto" (what suits it), "Light", "Balanced" or "Full" (see Services/PcFit.cs).</summary>
     public string Effort { get; set; } = "Auto";
     /// <summary>Glass bends the wallpaper round its edges (a pixel shader on the GPU; off by itself under software rendering).</summary>

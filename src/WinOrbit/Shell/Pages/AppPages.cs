@@ -180,6 +180,10 @@ public sealed class SettingsPage : PageBase
         Children.Add(Kit.Section("Settings mode", "Simple shows the settings most people use. Advanced adds the glass editor, wallpaper gradients, Windows tweaks and the fine-tuning rows on every page. Search always finds everything.",
             Kit.Row("Show", null, Kit.Segmented(new[] { "Simple", "Advanced" }, G.Advanced ? 1 : 0, i => Kit.SetAdvanced(i == 1, Owner), "Settings mode"), false)));
 
+        if (SafeStart.Words(Hub.Settings) is { Count: > 0 } off)
+            Children.Add(Kit.Section("Safe mode", "WinOrbit had trouble starting and left some things out.",
+                Kit.Row("Off for now", string.Join(", ", off) + ".", Kit.Btn("Turn back on and restart", () => ((App)Application.Current).EndSafeMode(), Glyph.Refresh), false, Glyph.Warning)));
+
         Children.Add(Kit.Open(Kit.Fold(Glyph.Settings, "General", "Starting with Windows, clock and memory.", null, Kit.FoldState.None,
             Kit.ToggleRow("Start with Windows", AppPackage.Packaged ? "Adds WinOrbit to Windows' Startup apps (Settings › Apps › Startup). Starts quietly in the tray." : "Adds WinOrbit to your sign-in apps (per-user, no admin). Starts quietly in the tray.",
                 Startup.Enabled, SetStartup, false),

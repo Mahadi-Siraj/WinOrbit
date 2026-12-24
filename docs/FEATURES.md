@@ -129,7 +129,7 @@ Last updated 24 December 2026. 2.0 is released; everything marked *(2.1)* is bui
 - [ ] Beta testers
 - [ ] Performance budgets and a check that catches regressions
 - [ ] Accessibility pass (keyboard, screen reader, contrast) (started 16 Dec 2026: every settings row's slider, drop-down, text box and switch now carries its row's label as its screen-reader name and the description as help text; picture cards, profile buttons, app-launcher buttons and the AI chat send button are named. The island's Control Centre tiles and round Wi-Fi/Bluetooth buttons now read as on/off switches, and the volume and brightness pills as sliders Narrator can set. Text contrast fixed: hints and captions were below 4.5:1 (3.2:1 in light), and colour-scheme looks now raise faint text and status colours as far as 4.5:1 needs, tested for every look. Keyboard checked with UI Automation: all 576 enabled controls on the 11 settings pages can be reached with Tab; only the window's Minimise/Maximise/Close are left out, as on Windows' own title bars. Still to do: a walk-through with Narrator by a person)
-- [ ] Safe mode (start with extras off after a crash)
+- [x] Safe mode (start with extras off after a crash)
 - [ ] Replace silent `catch {}` blocks with logging (16 Dec 2026: the ones that could hide a real fault now log via `Log.WarnOnce`, including the privacy indicator's mic/camera check and the USB name lookup; the screen recorder, device events and privacy indicator are fully reviewed, with a note on each clean-up catch saying why it stays quiet. App start-up and exit, system stats, the classic media player and Rainmeter detection reviewed the same way, with GPU readings and the `--page` hand-over now logged. About 35 uncommented ones remain to review)
 - [ ] ARM64 build
 

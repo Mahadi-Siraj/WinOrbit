@@ -466,6 +466,8 @@ All in `%APPDATA%\WinOrbit` (portable: `Data\` next to the exe; Microsoft Store 
 
 ## Troubleshooting
 
+**WinOrbit closes by itself while starting.** After three starts in a row that end within half a minute, the next one is in **safe mode**: drawing on the graphics card, Live glass, following a moving wallpaper, weather in the glass, Screen glow, widgets, the game bar in games, bars that follow the music, Windows notifications and activities from other apps stay off, as far as you had them on. A window lists them. **Turn back on** (there, or in Settings) restarts WinOrbit with all of it as it was. To start in safe mode yourself, run `WinOrbit.exe --safe`.
+
 | Problem | Fix |
 |---|---|
 | Windows SmartScreen says "Windows protected your PC" | The installer is not code-signed (no certificate). Click **More info → Run anyway** if you built/obtained it yourself. |

@@ -58,6 +58,7 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 - 💧 **Moving the island feels like moving a drop**: it flows with your hand, glides on when you throw it, and an outline marks the exact middle and draws it in. A Centre bubble and button bring it back, and the open island has a bar to carry it by
 - ❄️ **Weather in the glass** (off by default): snow falls inside the island and settles like in a snow globe, and whirls up when you carry it. Rain gathers in drops that run down. With the weather outside, or whenever you like
 - 🧲 **The island and widgets stay under your hand** while you drag them, also with a fast gaming mouse, and Live glass follows a slowly moving wallpaper smoothly instead of in steps
+- 🛟 **Safe mode**: if WinOrbit fails to start three times in a row, the next start leaves the demanding parts off, says which, and one click brings them back
 - 🏎️ **Smoother**: the equaliser, call meter and music line now move at your screen's own rate instead of about 16 pictures a second, and Live glass updates up to 60 times a second on a strong PC, up to 30 on others with the clear looks (20 with the rest), so it uses more of the processor while things move behind it
 - 🖱️ **Scrolling with some life**: one turn of the wheel glides instead of jumping, the cards trail a little behind the pointer and settle, and the ends of a page give softly. Still with Reduce motion on
 - 🐛 On PCs whose graphics driver doesn't show the settings window, it is no longer drawn by the processor, so it scrolls smoothly there too
