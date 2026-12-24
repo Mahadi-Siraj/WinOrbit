@@ -310,6 +310,7 @@ public partial class IslandWindow
                 var at = DateTime.Today.AddHours(DateTime.Now.Hour + 1);
                 ShowEventCard(new CalendarEvent { Date = at.Date, Time = at.TimeOfDay, Title = "Stand-up" }, at.AddMinutes(-10));
                 break;
+            case "leave": DemoLeave(); break;
             case "night": ShowCard(Glyph.Moon, "Night light", "On · warmer colours", Amber, 2.6, toggle: true); break;
             case "airplane": ShowCard(GlyphAirplane, "Airplane mode", "On · radios off", Flight, 2.6, toggle: true); break;
             case "caps": ShowCard("", "Caps Lock", "On", KeyLit, 2.4, toggle: true, cap: "A", switchColor: Connected); break;

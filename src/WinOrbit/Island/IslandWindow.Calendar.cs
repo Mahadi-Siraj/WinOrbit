@@ -11,15 +11,19 @@ using WinOrbit.Services;
 namespace WinOrbit.Island;
 
 /// <summary>
-/// The calendar page: pick a day on the month grid to see its events; type "9:30 Stand-up" and press Enter to add
-/// one. Events stay on this PC. Ten minutes before an event with a time, and again when it starts, the island grows
-/// into a reminder card.
+/// The calendar page: pick a day on the month grid to see its events; type "9:30 Stand-up" or "dentist fri 3pm" and
+/// press Enter to add one. Events stay on this PC. Ten minutes before an event with a time, and again when it starts,
+/// the island grows into a reminder card. An event with travel minutes has neither: the closed island counts down to
+/// the leaving time, and one card says when to go (<see cref="LeaveBy"/>).
 /// </summary>
 public partial class IslandWindow
 {
     private static readonly Color EventRed = Color.FromRgb(0xFF, 0x5A, 0x5F);
     private DateTime _calDay = DateTime.Today;
-    private readonly HashSet<string> _reminded = new();
+    private readonly HashSet<string> _reminded = new(), _overrunSaid = new();
+    private static readonly Dictionary<(string, string), (DateTime, DateTime)> LeftFor = new();   // the "Time to leave" cards shown, by every island
+    private (CalendarEvent Event, int Minutes)? _leave, _leaveDemo;
+    private bool _leaveShown, _overrunLooked;
 
     private static List<CalendarEvent> Events => Hub.Store.Data.Events;
 
@@ -31,7 +35,7 @@ public partial class IslandWindow
 
     // ----- parsing and queries (pure, so they can be tested) -----
 
-    private static readonly Regex TimeFirst = new(@"^\s*(\d{1,2})(?:[:.](\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?\s+(.+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex TimeFirst = new(@"^\s*([0-9]{1,2})(?:[:.]([0-9]{2}))?\s*(a\.?m\.?|p\.?m\.?)?\s+(.+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>
     /// "9:30 Stand-up", "14:30 Dentist", "7pm Dinner", "9.15am Gym" → a time and a title. A bare number without minutes
@@ -59,10 +63,14 @@ public partial class IslandWindow
     internal static List<CalendarEvent> EventsOn(IEnumerable<CalendarEvent> all, DateTime day) =>
         all.Where(e => e.Date.Date == day.Date).OrderBy(e => e.Time ?? TimeSpan.MinValue).ThenBy(e => e.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
 
-    /// <summary>Which reminder is due at <paramref name="now"/>: "soon" (≤ 10 minutes away), "now" (started up to 5 minutes ago) or null.</summary>
+    /// <summary>
+    /// Which reminder is due at <paramref name="now"/>: "soon" (≤ 10 minutes away), "now" (started up to 5 minutes ago) or null.
+    /// With travel minutes only "leave": by the start you are on your way, and a second card would be nagging.
+    /// </summary>
     internal static string? ReminderDue(CalendarEvent e, DateTime now)
     {
         if (e.Start is not { } s) return null;
+        if (LeaveBy.Travels(e)) return LeaveBy.Due(e, now.ToUniversalTime(), TimeZoneInfo.Local) ? "leave" : null;
         var lead = s - now;
         // A reminder: only on its minute (the clock wakes on minute boundaries, so 30 s covers timer drift).
         if (e.AtTimeOnly) return lead <= TimeSpan.FromSeconds(30) && lead > TimeSpan.FromMinutes(-5) ? "now" : null;
@@ -98,6 +106,8 @@ public partial class IslandWindow
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var bar = new Border { Width = 3, CornerRadius = new CornerRadius(1.5), Margin = new Thickness(0, 2, 7, 2), Background = Frozen(new SolidColorBrush(EventRed)) };
         var when = Ui.Text(ev.Start is { } s ? Fmt.Time(s, Hub.Settings.General.Use24Hour) : "All day", "Text.Caption", 11.5, FontWeights.SemiBold, "T.Text2");
@@ -120,51 +130,154 @@ public partial class IslandWindow
         remove.GotKeyboardFocus += (_, _) => remove.Opacity = 1;
         remove.LostKeyboardFocus += (_, _) => { if (!row.IsMouseOver) remove.Opacity = 0; };
 
-        Grid.SetColumn(when, 1); Grid.SetColumn(title, 2); Grid.SetColumn(remove, 3);
-        row.Children.Add(bar); row.Children.Add(when); row.Children.Add(title); row.Children.Add(remove);
+        Grid.SetRowSpan(bar, 2);
+        FrameworkElement time = when;
+        if (ev.Start is { } begins && begins > DateTime.Now && !ev.AtTimeOnly) time = TravelButton(ev, when, row);
+        Grid.SetColumn(time, 1); Grid.SetColumn(title, 2); Grid.SetColumn(remove, 3);
+        row.Children.Add(bar); row.Children.Add(time); row.Children.Add(title); row.Children.Add(remove);
         if (ev.Start is { } start && start < DateTime.Now) row.Opacity = 0.5;   // already happened
         return row;
     }
 
-    private void OnCalAddChanged(object sender, TextChangedEventArgs e) =>
+    /// <summary>An event's time is also the button for its travel time: each click takes the next length. The leaving time stands under the title.</summary>
+    private Button TravelButton(CalendarEvent ev, TextBlock when, Grid row)
+    {
+        when.Margin = new Thickness(5, 0, 5, 0);
+        when.SetResourceReference(TextBlock.FontFamilyProperty, "F.Family");   // inside an icon button the digits would come from the icon font
+        var button = new Button { Content = when, Width = double.NaN, Height = 20, Margin = new Thickness(-5, 0, 2, 0) };   // the hover shape reaches past the text, which stays in line
+        button.SetResourceReference(StyleProperty, "Button.Icon");
+        var leave = Ui.Text("", "Text.Caption", 10.5);
+        leave.TextTrimming = TextTrimming.CharacterEllipsis; leave.TextWrapping = TextWrapping.NoWrap;
+        Grid.SetRow(leave, 1); Grid.SetColumn(leave, 1); Grid.SetColumnSpan(leave, 3);
+        row.Children.Add(leave);
+        void Show()
+        {
+            var at = LeaveBy.At(ev, TimeZoneInfo.Local);
+            leave.Visibility = at is null ? Visibility.Collapsed : Visibility.Visible;
+            if (at is { } utc) leave.Text = $"Leave {Fmt.Time(utc.ToLocalTime(), Hub.Settings.General.Use24Hour)} · {LeaveBy.Length(ev.TravelMinutes)} away";
+            button.ToolTip = at is null ? "Click to add travel time" : leave.Text + ". Click for longer";
+            System.Windows.Automation.AutomationProperties.SetName(button, $"{when.Text}, {ev.Title}. {(at is null ? "No travel time" : leave.Text)}");
+        }
+        button.Click += (_, _) => { ev.TravelMinutes = LeaveBy.Step(ev.TravelMinutes); Hub.Store.SaveData(); Show(); Poke(); };
+        Show();
+        return button;
+    }
+
+    private const string AddHint = "Add… e.g. Gym fri 6pm";
+
+    private void OnCalAddChanged(object sender, TextChangedEventArgs e)
+    {
         CalAddHint.Visibility = CalAdd.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        CalAddHint.Text = AddHint;
+    }
 
     private void OnCalAddKey(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter) return;
         e.Handled = true;
-        var (time, title) = ParseEvent(CalAdd.Text);
-        if (title.Length == 0) return;
-        Events.Add(new CalendarEvent { Date = _calDay.Date, Time = time, Title = title });
+        var (ev, guess) = QuickAdd(CalAdd.Text, _calDay, DateTime.Now);
+        if (ev.Title.Length == 0) return;
+        Events.Add(ev);
         Hub.Store.SaveData();
         CalAdd.Text = "";
+        if (guess.Length > 0) CalAddHint.Text = "Guessed: " + guess;
+        _calDay = ev.Date;   // "fri" on a Tuesday: show where it went
         UpdateCalendar();
-        CalView.Build();
+        CalView.Select(_calDay);
+    }
+
+    /// <summary>A line typed in the calendar: the launcher's plan words first, else a title for the picked day, with a time in front or all day.</summary>
+    internal static (CalendarEvent Event, string Guess) QuickAdd(string text, DateTime day, DateTime now)
+    {
+        if (Launcher.PlanCommand.Read(text, now, day) is { } plan) return (plan.Event(), plan.Guess);
+        var (time, title) = ParseEvent(text);
+        return (new CalendarEvent { Date = day.Date, Time = time, Title = title }, "");
     }
 
     public void RefreshCalendar()
     {
         CalView.Build();
         if (_expanded && _tab == "calendar") UpdateCalendar();
+        if (!_expanded) RefreshCompact();
     }
 
     // ----- reminders -----
 
-    /// <summary>Runs on the minute: shows a card for an event about to start (or just started).</summary>
+    /// <summary>Runs on the minute: shows a card for an event about to start (or just started), or one it is time to leave for.</summary>
     private void CheckReminders(DateTime now)
     {
         if (!S.EventReminders || _expanded || !IsVisible) return;   // shown later (up to 5 minutes) if the island is busy or hidden
         // Anything starting in the next quarter hour or the last few minutes — across midnight too.
-        foreach (var ev in Events.Where(e => e.Start is { } s && s > now.AddMinutes(-6) && s < now.AddMinutes(15)).OrderBy(e => e.Start))
+        foreach (var ev in Events.Where(e => LeaveBy.Travels(e) || e.Start is { } s && s > now.AddMinutes(-6) && s < now.AddMinutes(15)).OrderBy(e => e.Start))
         {
             var due = ReminderDue(ev, now);
-            if (due is null || _reminded.Contains(ev.Id + due)) continue;
-            _reminded.Add(ev.Id + due);
+            if (due is null || !(due == "leave" ? LeaveBy.Fresh(LeftFor, ev, Device, DateTime.UtcNow, TimeZoneInfo.Local) : _reminded.Add(ev.Id + due))) continue;
             if (due == "now") _reminded.Add(ev.Id + "soon");
-            if (due == "now") Hub.Island.Feedback.Reminder();
+            if (due is "now" or "leave") Hub.Island.Feedback.Reminder();
             ShowEventCard(ev, now);
             return;   // one at a time; the next waits for the next minute
         }
+        CheckOverrun(true);
+    }
+
+    /// <summary>
+    /// A focus or timer that runs past the time to leave (or past the start, without travel) says so, once for each. Looked
+    /// at when the timer starts, or when the island closes after that, and then on the minute for events added later.
+    /// </summary>
+    private void CheckOverrun(bool again = false)
+    {
+        var t = Hub.Timers;
+        if (!t.IsActive) { _overrunSaid.Clear(); _overrunLooked = false; return; }
+        if (_overrunLooked && !again || !t.Running || t.Mode is not (TimerMode.Focus or TimerMode.Countdown)) return;
+        if (!S.EventReminders || _expanded || _card || !IsVisible) return;
+        _overrunLooked = true;
+        var now = DateTime.UtcNow;
+        var ends = now + t.Remaining;
+        if (LeaveBy.Overrun(Events, ends, now, TimeZoneInfo.Local) is not { } hit || !_overrunSaid.Add(hit.Event.Id)) return;
+        var h24 = Hub.Settings.General.Use24Hour;
+        var travels = LeaveBy.Travels(hit.Event);
+        ShowCard(Glyph.Calendar, LeaveBy.OverrunLine(t.Mode, ends.ToLocalTime(), hit.By.ToLocalTime(), travels, h24),
+            travels ? $"{hit.Event.Title} {Fmt.Time(hit.Event.Start!.Value, h24)}" : hit.Event.Title, EventRed, 6);
+    }
+
+    // ----- time to leave -----
+
+    private (CalendarEvent Event, int Minutes)? LeaveNext() =>
+        _leaveDemo ?? (S.EventReminders ? LeaveBy.Next(Events, DateTime.UtcNow, TimeZoneInfo.Local) : null);
+
+    private string LeaveTip() => _leave is not { } l ? "" :
+        $"Leave in {l.Minutes} {(l.Minutes == 1 ? "minute" : "minutes")} · {l.Event.Title} {Fmt.Time(l.Event.Start!.Value, Hub.Settings.General.Use24Hour)}";
+
+    /// <summary>Called from RefreshCompact: "Leave in 12" in the capsule.</summary>
+    private void UpdateLeave(bool show)
+    {
+        CLeave.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (show)
+        {
+            CLeaveText.Text = $"Leave in {_leave!.Value.Minutes}";
+            CLeave.ToolTip = LeaveTip();
+            System.Windows.Automation.AutomationProperties.SetName(CLeaveText, LeaveTip());
+            if (!_leaveShown && CNormal.Visibility == Visibility.Visible && !_expanded) { Pop(CLeave); Droplet(0.8); }
+        }
+        _leaveShown = show;
+    }
+
+    /// <summary>Preview: the countdown for a few seconds, then the card.</summary>
+    private void DemoLeave()
+    {
+        var at = DateTime.Today.AddHours(DateTime.Now.Hour + 1);
+        var ev = new CalendarEvent { Date = at.Date, Time = at.TimeOfDay, Title = "Dentist", TravelMinutes = 20 };
+        _leaveDemo = (ev, 12);
+        _leaveShown = false;   // appear with the usual pop
+        RefreshCompact();
+        _ = Dispatcher.InvokeAsync(async () =>
+        {
+            await Task.Delay(4000);
+            if (_leaveDemo?.Event != ev) return;   // pressed again: the newer one goes on
+            _leaveDemo = null;
+            RefreshCompact();
+            ShowEventCard(ev, at.AddMinutes(-20));
+        });
     }
 
     private void ShowEventCard(CalendarEvent ev, DateTime now)
@@ -177,6 +290,7 @@ public partial class IslandWindow
             try { System.Media.SystemSounds.Asterisk.Play(); } catch { }
             return;
         }
+        if (LeaveBy.Travels(ev)) { ShowCard(Glyph.Calendar, "Time to leave", $"{ev.Title} {at}", EventRed, 10); return; }
         var minutes = (int)Math.Ceiling((start - now).TotalMinutes - 0.05);
         var sub = minutes >= 2 ? $"In {minutes} minutes · {at}" : now < start ? $"In a minute · {at}" : "Now · " + at;
         ShowCard(Glyph.Calendar, ev.Title, sub, EventRed, minutes >= 2 ? 5 : 7);

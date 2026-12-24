@@ -556,12 +556,12 @@ public sealed class IslandPage : PageBase
             Kit.ToggleRow("Clipboard history", "Keeps the last 40 copied items in memory for the Clipboard tab. Pinned text is saved; everything else is forgotten when WinOrbit quits. Private copies (password managers) are skipped.", S.ClipboardHistory, v => { S.ClipboardHistory = v; Save(); Hub.Clipboard.Apply(); }, true, Glyph.Copy),
             Try(("Screenshot", "screenshot"), ("Recording", "record"), ("Download", "download"), ("Timer done", "timer-done"), ("Drop a file", "shelf-drop"), ("Drop tiles", "shelf-tiles"), ("Take it out", "shelf-out"))));
         Children.Add(Kit.Fold(Glyph.Calendar, "Reminders", "Events that are about to start, and rain.", null, Kit.FoldState.Count,
-            Kit.ToggleRow("Event reminders", "A card ten minutes before, and when, an event you added in the island's calendar starts.", S.EventReminders, v => { S.EventReminders = v; Save(); }, true, Glyph.Calendar),
+            Kit.ToggleRow("Event reminders", "A card ten minutes before, and when, an event you added in the island's calendar starts. With travel time on the event, the island counts down the last half hour and shows one card when it is time to leave.", S.EventReminders, v => { S.EventReminders = v; Save(); }, true, Glyph.Calendar),
             Kit.Adv(Kit.ToggleRow("Rain soon", Hub.Weather.Enabled
                     ? "A card when rain or snow is likely within two hours while it's dry now, once per spell. Checks the forecast for your place every 30 minutes, even when no weather is on screen; each check shows in the network ledger."
                     : "Turn on Weather (with your place) in Settings › Privacy & network first. Then it checks the forecast every 30 minutes and shows a card when rain is likely within two hours.",
                 S.RainAlerts, v => { S.RainAlerts = v; Save(); }, true, Glyph.Cloud)),
-            Try(("Event reminder", "event"), ("Rain soon", "rain"))));
+            Try(("Event reminder", "event"), ("Time to leave", "leave"), ("Rain soon", "rain"))));
         Children.Add(Kit.Fold(Glyph.Shield, "Calls and privacy", "Which app is using your microphone, camera or location.", null, Kit.FoldState.Count,
             Kit.ToggleRow("Privacy dots", "Orange while any app uses your microphone, green for the camera, blue for your location — hover to see which app. Read locally from Windows' own privacy records.", S.PrivacyDot, v => { S.PrivacyDot = v; Save(); }, true, Glyph.Shield),
             Kit.Adv(Kit.ToggleRow("Microphone pill", "During a call (or whenever an app uses your microphone) the capsule shows the app, bars that follow your voice and a mute button. Mute is Windows' own microphone mute, so it works in every app. The level is read from Windows' meter; WinOrbit never records or opens the microphone itself.", S.CallPill, v => { S.CallPill = v; Save(); }, true, GlyphMicRow)),

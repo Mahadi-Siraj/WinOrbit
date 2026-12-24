@@ -12,7 +12,7 @@ public static class TimerCommand
 {
     public sealed record Command(TimerMode Mode, TimeSpan Length);
 
-    private static readonly Regex Part = new(@"(\d+(?:[.,]\d+)?)\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes|s|sec|secs|second|seconds)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex Part = new(@"([0-9]+(?:[.,][0-9]+)?)\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes|s|sec|secs|second|seconds)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     internal static Command? Parse(string query)
     {
@@ -21,7 +21,7 @@ public static class TimerCommand
         if (q is "stopwatch" or "start stopwatch" or "start the stopwatch") return new(TimerMode.Stopwatch, TimeSpan.Zero);
         if (q is "pomodoro" or "focus" or "start focus") return null;   // the launcher's own "Start a 25-minute focus" covers these
 
-        var focus = Regex.Match(q, @"^(?:focus|pomodoro)(?: for)? (\d{1,3})(?: ?(?:m|min|mins|minutes?))?$");
+        var focus = Regex.Match(q, @"^(?:focus|pomodoro)(?: for)? ([0-9]{1,3})(?: ?(?:m|min|mins|minutes?))?$");
         if (focus.Success)
         {
             var m = int.Parse(focus.Groups[1].Value, CultureInfo.InvariantCulture);
@@ -31,18 +31,18 @@ public static class TimerCommand
         // A countdown: the word "timer"/"countdown" plus a length, or a length written with a unit word ("5 min").
         var named = Regex.IsMatch(q, @"\b(timer|countdown)\b");
         var rest = Regex.Replace(q, @"\b(set|start|a|an|the|for|timer|countdown)\b", " ");
-        rest = Regex.Replace(rest, @"(\d)\s*-\s*(?=[a-z])", "$1 ");          // "10-minute"
+        rest = Regex.Replace(rest, @"([0-9])\s*-\s*(?=[a-z])", "$1 ");          // "10-minute"
         var total = TimeSpan.Zero;
         var spelledUnit = false;
         var consumed = Part.Replace(rest, m =>
         {
-            var n = double.Parse(m.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture);
+            var n = Math.Min(1e6, double.Parse(m.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture));   // a longer one is no length, and mustn't overflow
             var unit = m.Groups[2].Value.ToLowerInvariant();
             if (unit.Length > 1) spelledUnit = true;
             total += unit[0] switch { 'h' => TimeSpan.FromHours(n), 'm' => TimeSpan.FromMinutes(n), _ => TimeSpan.FromSeconds(n) };
             return " ";
         });
-        if (named && total == TimeSpan.Zero && Regex.Match(rest.Trim(), @"^(\d{1,3})$") is { Success: true } bare)
+        if (named && total == TimeSpan.Zero && Regex.Match(rest.Trim(), @"^([0-9]{1,3})$") is { Success: true } bare)
             total = TimeSpan.FromMinutes(int.Parse(bare.Groups[1].Value, CultureInfo.InvariantCulture));   // "timer 5" = 5 minutes
         else if (consumed.Trim().Length > 0) return null;                    // other words: not a timer phrase
         if (total <= TimeSpan.Zero || total > TimeSpan.FromHours(24)) return null;
@@ -57,7 +57,7 @@ public static class TimerCommand
         var total = TimeSpan.Zero;
         var rest = Part.Replace(text, m =>
         {
-            var n = double.Parse(m.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture);
+            var n = Math.Min(1e6, double.Parse(m.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture));
             total += char.ToLowerInvariant(m.Groups[2].Value[0]) switch { 'h' => TimeSpan.FromHours(n), 'm' => TimeSpan.FromMinutes(n), _ => TimeSpan.FromSeconds(n) };
             return " ";
         });

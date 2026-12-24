@@ -11,15 +11,15 @@ namespace WinOrbit.Launcher;
 /// </summary>
 public static class ReminderCommand
 {
-    private const string Dur = @"(?:\d+(?:[.,]\d+)?\s*(?:hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b\s*)+";
-    private const string Time = @"\d{1,2}(?:[:.]\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)?";
+    private const string Dur = @"(?:[0-9]+(?:[.,][0-9]+)?\s*(?:hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b\s*)+";
+    private const string Time = @"[0-9]{1,2}(?:[:.][0-9]{2})?\s*(?:a\.?m\.?|p\.?m\.?)?";
     private const RegexOptions Opt = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
     private static readonly Regex InFirst = new($@"^remind(?: me)? in (?<dur>{Dur})(?:to )?(?<text>.+)$", Opt);
     private static readonly Regex AtFirst = new($@"^remind(?: me)? (?:(?<day>today|tomorrow) )?(?:at )?(?<time>{Time})(?: (?<day2>today|tomorrow))? (?:to )?(?<text>.+)$", Opt);
     private static readonly Regex InLast = new($@"^remind(?: me)? (?:to )?(?<text>.+?) in (?<dur>{Dur})$", Opt);
     private static readonly Regex AtLast = new($@"^remind(?: me)? (?:to )?(?<text>.+?) (?:(?<day>today|tomorrow) )?at (?<time>{Time})(?: (?<day2>today|tomorrow))?$", Opt);
-    private static readonly Regex TimeParts = new(@"^(\d{1,2})(?:[:.](\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?$", Opt);
+    private static readonly Regex TimeParts = new(@"^([0-9]{1,2})(?:[:.]([0-9]{2}))?\s*(a\.?m\.?|p\.?m\.?)?$", Opt);
 
     public sealed record Reminder(DateTime When, string Text);
 

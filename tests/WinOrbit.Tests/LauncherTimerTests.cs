@@ -6,6 +6,21 @@ namespace WinOrbit.Tests;
 
 public class LauncherTimerTests
 {
+    /// <summary>The launcher reads every line as it is typed, so no line may throw.</summary>
+    [Theory]
+    [InlineData("timer 99999999999999 h")]
+    [InlineData("timer \u0665 min")]
+    [InlineData("\uFF15 minutes")]
+    [InlineData("focus \u0665")]
+    [InlineData("remind me in 99999999999999 hours to rest")]
+    [InlineData("remind me in \u0665 min to rest")]
+    [InlineData("remind me at \u0665 to rest")]
+    public void Odd_numbers_are_no_command_and_do_not_throw(string line)
+    {
+        Assert.Null(TimerCommand.Parse(line));
+        Assert.Null(ReminderCommand.Parse(line, new DateTime(2026, 12, 24, 12, 0, 0)));
+    }
+
     [Theory]
     [InlineData("timer 5 min", 300)]
     [InlineData("timer 5m", 300)]

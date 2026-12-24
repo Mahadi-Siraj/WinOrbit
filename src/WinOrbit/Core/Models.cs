@@ -640,6 +640,8 @@ public sealed class CalendarEvent
     public string? Source { get; set; }
     /// <summary>A reminder set from the launcher ("remind me in 20 min to …"): one card at the time, no 10-minute heads-up.</summary>
     public bool AtTimeOnly { get; set; }
+    /// <summary>Minutes it takes to get there; 0 = none. With travel, the island counts down to the leaving time instead of the start.</summary>
+    public int TravelMinutes { get; set; }
 
     [JsonIgnore] public DateTime? Start => Time is { } t ? Date.Date + t : null;
 }

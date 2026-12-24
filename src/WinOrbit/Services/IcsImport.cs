@@ -238,6 +238,14 @@ public static class IcsImport
     public static int Merge(List<CalendarEvent> all, IReadOnlyList<CalendarEvent> imported)
     {
         var uids = imported.Where(e => e.Uid is not null).Select(e => e.Uid!).ToHashSet(StringComparer.Ordinal);
+        // Travel time was set here, not in the file, so it stays: with its day, or with the event when it has only one and moved.
+        var travel = all.Where(e => e.Uid is not null && uids.Contains(e.Uid)).ToLookup(e => e.Uid!);
+        foreach (var e in imported)
+            if (e.Uid is not null && (travel[e.Uid].FirstOrDefault(x => x.Date == e.Date) ?? (travel[e.Uid].Count() == 1 ? travel[e.Uid].First() : null)) is { } old)
+            {
+                e.TravelMinutes = old.TravelMinutes;
+                if (old.Start == e.Start && old.Date == e.Date) e.Id = old.Id;   // the same event: its card isn't shown a second time
+            }
         all.RemoveAll(e => e.Uid is not null && uids.Contains(e.Uid));
         // Events without a UID: skip exact repeats of what is already there.
         var added = 0;

@@ -591,7 +591,7 @@ public partial class IslandWindow : Window
         CTime.Text = Fmt.Time(now, Hub.Settings.General.Use24Hour);
         CDate.Text = now.ToString("ddd d MMM", CultureInfo.CurrentCulture);
         if (_expanded && _tab == "calendar") UpdateCalendar();
-        if (!_expanded) FitCompact();
+        if (!_expanded) { if (_leave is not null || LeaveNext() is not null) RefreshCompact(); else FitCompact(); }
         Hub.Island.Feedback.CheckTasks(now);
         CheckReminders(now);
     }
@@ -604,19 +604,22 @@ public partial class IslandWindow : Window
         var showMedia = S.ShowMedia && media.HasTrack;
         var showRec = RecActive;
         var showCall = CallActive && !showRec;
-        var showTimer = S.ShowTimer && timers.IsActive && !showCall && !showRec;
-        var showDownload = S.WatchDownloads && _downloads.Active is not null && !showTimer && !showCall && !showRec;
+        _leave = LeaveNext();
+        var showLeave = _leave is not null && !showCall && !showRec;
+        var showTimer = S.ShowTimer && timers.IsActive && !showLeave && !showCall && !showRec;
+        var showDownload = S.WatchDownloads && _downloads.Active is not null && !showTimer && !showLeave && !showCall && !showRec;
         var apps = ActivityCount;
-        var showApp = apps > 0 && !showDownload && !showTimer && !showCall && !showRec;
+        var showApp = apps > 0 && !showDownload && !showTimer && !showLeave && !showCall && !showRec;
 
-        // One live activity in the capsule keeps it calm: recording > microphone > timer > download > app activity > media.
+        // One live activity in the capsule keeps it calm: recording > microphone > time to leave > timer > download > app activity > media.
         // The next one in line gets the side bubble (Split.cs).
         UpdateRec(showRec);
         UpdateCall(showCall);
+        UpdateLeave(showLeave);
         CTimer.Visibility = showTimer ? Visibility.Visible : Visibility.Collapsed;
         CDownload.Visibility = showDownload ? Visibility.Visible : Visibility.Collapsed;
         UpdateAppActivity(showApp);
-        CMedia.Visibility = showMedia && !showTimer && !showDownload && !showApp && !showCall && !showRec ? Visibility.Visible : Visibility.Collapsed;
+        CMedia.Visibility = showMedia && !showTimer && !showDownload && !showApp && !showLeave && !showCall && !showRec ? Visibility.Visible : Visibility.Collapsed;
         if (showTimer) { CTimerText.Rolls = FinalSeconds(timers.Mode, timers.Remaining); CTimerText.Text = timers.Display; }
         if (showDownload) CDownloadText.Text = _downloads.Active!.Value.Name;
         if (CMedia.Visibility == Visibility.Visible)
@@ -627,7 +630,7 @@ public partial class IslandWindow : Window
         }
         UpdateEqualizerDrive();
 
-        var activity = showRec || showCall || showTimer || showDownload || showApp || CMedia.Visibility == Visibility.Visible;
+        var activity = showRec || showCall || showLeave || showTimer || showDownload || showApp || CMedia.Visibility == Visibility.Visible;
         var parts = GlanceParts(Glance, S.ShowTime, S.ShowDate, S.ShowSystem, activity);
         CTime.Visibility = parts.Time ? Visibility.Visible : Visibility.Collapsed;
         CDate.Visibility = parts.Date ? Visibility.Visible : Visibility.Collapsed;
@@ -640,7 +643,7 @@ public partial class IslandWindow : Window
         UpdateMonitorSubscription();
         FitCompact();
         UpdateArtWash();
-        var (_, second) = Activities(showRec, CallActive, S.ShowTimer && timers.IsActive, S.WatchDownloads && _downloads.Active is not null, apps, showMedia);
+        var (_, second) = Activities(showRec, CallActive, S.ShowTimer && timers.IsActive, S.WatchDownloads && _downloads.Active is not null, apps, showMedia, _leave is not null);
         SetSecond(second);
     }
 
@@ -650,7 +653,7 @@ public partial class IslandWindow : Window
     {
         if (_expanded) return;
         // Children that just became visible may not have been measured yet; measure fresh, then re-check once layout settles.
-        foreach (var fe in new FrameworkElement[] { CTitle, CMedia, CCallText, CCall, CRec, CRecText, CTimer, CDownload, CApp, CAppTitle, CAppValue, CSys, CTime, CDate, CNormal, CPeek, Compact }) fe.InvalidateMeasure();
+        foreach (var fe in new FrameworkElement[] { CTitle, CMedia, CCallText, CCall, CRec, CRecText, CLeave, CLeaveText, CTimer, CDownload, CApp, CAppTitle, CAppValue, CSys, CTime, CDate, CNormal, CPeek, Compact }) fe.InvalidateMeasure();
         if (!_refitQueued)
         {
             _refitQueued = true;
@@ -717,7 +720,7 @@ public partial class IslandWindow : Window
         if (S.PeekOnMediaChange && S.ShowMedia && !string.IsNullOrWhiteSpace(Hub.Media.Title))
             ShowMediaCard();
     }
-    private void OnTimerChanged() { if (!_expanded) RefreshCompact(); else if (_tab == "focus") UpdateFocus(); }
+    private void OnTimerChanged() { if (!_expanded) RefreshCompact(); else if (_tab == "focus") UpdateFocus(); CheckOverrun(); }
     private void OnTimerCompleted(TimerMode mode)
     {
         var (title, sub) = TimerDoneText(mode, Hub.Timers.Total, Hub.Timers.BreakMinutes, Hub.Timers.MinutesToday);

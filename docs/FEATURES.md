@@ -56,6 +56,7 @@ Can't be done within the rules (say so in the guide): other apps' tray icons and
 - [x] Microphone pill during calls
 - [x] Swipe to skip
 - [x] Calendar with events, reminders and `.ics` import
+- [x] Travel time on events: a countdown to the leaving time, then one card
 - [x] Weather and "rain soon" (opt-in)
 - [x] Focus timer, quick notes, system monitor
 - [x] One Lap: a small dot goes once round the edge of the screen in the length of a focus block, with a notch for the next event (opt-in) *(2.1)*
@@ -96,6 +97,7 @@ Can't be done within the rules (say so in the guide): other apps' tray icons and
 - [x] Apps, settings, actions, recent files
 - [x] Calculator, unit conversion, world time
 - [x] Timers, reminders, clipboard search
+- [x] Plans in plain words ("dentist fri 3pm") into the calendar
 - [x] Learns your favourites, on this PC
 - [x] Settings from a plain sentence, with a switch and Undo in the list for the simple ones *(2.1)*
 
@@ -331,7 +333,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Focus profile: quiet island, timer as glance, rim fills with time, held cards shown as one summary at the end
 - [ ] Pomodoro, countdown, open-ended; task name in the pill
 - [ ] Daily focus total and a 7-day chart (local, no streaks)
-- [ ] Warn when a calendar event starts before a focus session ends
+- [x] Warn when a calendar event starts before a focus session ends
 - [ ] Gaming profile: hidden or minimal pill, only calls/battery/music
 - [ ] Optional local playtime per game
 - [ ] FAQ entry: why WinOrbit is anti-cheat safe

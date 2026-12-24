@@ -168,7 +168,7 @@ public partial class IslandWindow
             case "media": UpdateMedia(); LoadVolume(); break;
             case "controls": LoadVolume(); LoadBrightness(); RefreshQuick(); UpdateNowPlaying(); IntroQuick(); break;
             case "focus": UpdateFocus(); break;
-            case "calendar": _calDay = DateTime.Today; CalView.Select(_calDay); UpdateCalendar(); break;
+            case "calendar": _calDay = DateTime.Today; CalAddHint.Text = AddHint; CalView.Select(_calDay); UpdateCalendar(); break;
             case "weather": ShowWeather(); break;
             case "clipboard": RenderClipboard(); break;
             case "shelf": RenderShelf(); break;

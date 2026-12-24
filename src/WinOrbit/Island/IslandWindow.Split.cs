@@ -35,7 +35,7 @@ public partial class IslandWindow
     /// <summary>The capsule is showing a live activity that a short alert shouldn't push aside.</summary>
     private bool PillBusy => S.SplitAlerts && !_expanded && !_card && IsVisible && Pill.ActualWidth > 0
         && CNormal.Visibility == Visibility.Visible && CHud.Visibility != Visibility.Visible && CPeek.Visibility != Visibility.Visible
-        && (CMedia.Visibility == Visibility.Visible || CCall.Visibility == Visibility.Visible || CTimer.Visibility == Visibility.Visible || CDownload.Visibility == Visibility.Visible);
+        && (CMedia.Visibility == Visibility.Visible || CCall.Visibility == Visibility.Visible || CLeave.Visibility == Visibility.Visible || CTimer.Visibility == Visibility.Visible || CDownload.Visibility == Visibility.Visible);
 
     private void InitSplit()
     {
@@ -307,14 +307,15 @@ public partial class IslandWindow
 
     /// <summary>
     /// Which ongoing activities the capsule and the bubble show, most important first: a screen recording, a call, a
-    /// timer, a download, activities from scripts and apps (<paramref name="apps"/> of them), then music. The capsule takes
+    /// leaving time, a timer, a download, activities from scripts and apps (<paramref name="apps"/> of them), then music. The capsule takes
     /// the first; the bubble the second (when two-activity mode is on).
     /// </summary>
-    internal static (string? First, string? Second) Activities(bool rec, bool call, bool timer, bool download, int apps, bool media)
+    internal static (string? First, string? Second) Activities(bool rec, bool call, bool timer, bool download, int apps, bool media, bool leave = false)
     {
-        var list = new List<string>(7);
+        var list = new List<string>(8);
         if (rec) list.Add("rec");
         if (call) list.Add("call");
+        if (leave) list.Add("leave");
         if (timer) list.Add("timer");
         if (download) list.Add("download");
         if (apps > 0) list.Add("app");
@@ -326,7 +327,7 @@ public partial class IslandWindow
     /// <summary>The island tab a second activity's bubble opens: its own, if you keep that tab.</summary>
     internal static string? SecondTab(string? second, IReadOnlyCollection<string> tabs)
     {
-        var tab = second switch { "media" => "media", "timer" => "focus", _ => null };
+        var tab = second switch { "media" => "media", "timer" => "focus", "leave" => "calendar", _ => null };
         return tab is not null && tabs.Contains(tab) ? tab : null;
     }
 
@@ -354,9 +355,9 @@ public partial class IslandWindow
         SatGlyph.Visibility = Visibility.Collapsed;
         SatText.Visibility = Visibility.Collapsed;
         SatActivity.Visibility = Visibility.Visible;
-        SatRing.Visibility = id is "timer" ?   // a download's full size is not known, so it gets no ring
+        SatRing.Visibility = id is "timer" or "leave" ?   // a download's full size is not known, so it gets no ring
             Visibility.Visible : Visibility.Collapsed;
-        SatRing.SetResourceReference(Ring.InkProperty, "T.Own.timer");
+        SatRing.SetResourceReference(Ring.InkProperty, id == "leave" ? "T.Own.calendar" : "T.Own.timer");
         string tip;
         switch (id)
         {
@@ -372,6 +373,13 @@ public partial class IslandWindow
                 SatActGlyph.Text = Glyph.Stopwatch;
                 SatActGlyph.Visibility = Visibility.Visible;
                 tip = $"{timers.ModeLabel} · {timers.Display}{(timers.Running ? "" : " (paused)")}";
+                break;
+            case "leave":
+                SatArt.Background = null;
+                SatRing.Value = (_leave?.Minutes ?? 0) / (double)LeaveBy.Ahead;
+                SatActGlyph.Text = Glyph.Calendar;
+                SatActGlyph.Visibility = Visibility.Visible;
+                tip = LeaveTip();
                 break;
             case "download":
                 SatArt.Background = null;
