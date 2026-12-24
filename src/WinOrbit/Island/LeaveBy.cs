@@ -39,8 +39,8 @@ internal static class LeaveBy
         var soonest = TimeSpan.MaxValue;
         foreach (var e in all)
         {
-            if (At(e, zone) is not { } at || at - utcNow is var lead && (lead <= Early || lead >= soonest)) continue;
-            var minutes = (int)Math.Ceiling((at - utcNow).TotalMinutes - 0.05);
+            if (At(e, zone) is not { } at || at - utcNow is var lead && (lead <= TimeSpan.FromSeconds(1) || lead >= soonest)) continue;
+            var minutes = Math.Max(1, (int)Math.Ceiling((at - utcNow).TotalMinutes - 0.05));
             if (minutes <= Ahead) (next, soonest) = ((e, minutes), at - utcNow);
         }
         return next;

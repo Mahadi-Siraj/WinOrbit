@@ -602,7 +602,8 @@ public sealed class TimerService
         _tick.Tick += (_, _) => OnTick();
     }
 
-    public void SetMode(TimerMode mode, int? minutes = null)
+    /// <summary><paramref name="remember"/>: a focus length given here becomes the usual one.</summary>
+    public void SetMode(TimerMode mode, int? minutes = null, bool remember = true)
     {
         Stop(false);
         Mode = mode;
@@ -614,8 +615,15 @@ public sealed class TimerService
             TimerMode.Countdown => TimeSpan.FromMinutes(minutes ?? 10),
             _ => TimeSpan.Zero
         };
-        if (mode == TimerMode.Focus && minutes is { } m) FocusMinutes = m;
+        if (remember && mode == TimerMode.Focus && minutes is { } m) FocusMinutes = m;
         Changed?.Invoke();
+    }
+
+    /// <summary>The − and + buttons. In "10 more" they change that one block, not your usual length.</summary>
+    public void Adjust(int delta)
+    {
+        if (Mode == TimerMode.Stopwatch || Running) return;
+        SetMode(Mode, Math.Clamp((int)Math.Round(Total.TotalMinutes) + delta, 5, 180), Total == TimeSpan.FromMinutes(FocusMinutes));
     }
 
     /// <summary>A countdown of any length from 1 second to 24 hours (the launcher's "timer 90s", "timer 1h 30m").</summary>
@@ -628,7 +636,7 @@ public sealed class TimerService
         Changed?.Invoke();
     }
 
-    public void Toggle() { if (Running) Stop(false); else Start(); }
+    public void Toggle() { if (Running) Stop(); else Start(); }
 
     public void Start()
     {

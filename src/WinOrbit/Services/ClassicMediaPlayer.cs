@@ -46,6 +46,7 @@ public sealed class ClassicMediaPlayer : IDisposable
                 UseShellExecute = false,
                 RedirectStandardInput = true,
                 RedirectStandardOutput = true,
+                StandardOutputEncoding = System.Text.Encoding.UTF8,   // what the helper writes; the PC's own code page garbles é and の
                 CreateNoWindow = true,
             };
             var p = Process.Start(psi);

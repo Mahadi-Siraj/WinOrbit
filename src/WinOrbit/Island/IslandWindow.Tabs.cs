@@ -533,12 +533,7 @@ public partial class IslandWindow
     private void OnFocusReset(object s, RoutedEventArgs e) => Hub.Timers.Reset();
     private void OnFocusLess(object s, RoutedEventArgs e) => Adjust(-5);
     private void OnFocusMore(object s, RoutedEventArgs e) => Adjust(5);
-    private static void Adjust(int delta)
-    {
-        var t = Hub.Timers;
-        if (t.Mode == TimerMode.Stopwatch || t.Running) return;
-        t.SetMode(t.Mode, Math.Clamp((int)Math.Round(t.Total.TotalMinutes) + delta, 5, 180));
-    }
+    private static void Adjust(int delta) => Hub.Timers.Adjust(delta);
 
     // ----- notes -----
     private void OnNotesMouseDown(object sender, MouseButtonEventArgs e) => SetInteractive(true);

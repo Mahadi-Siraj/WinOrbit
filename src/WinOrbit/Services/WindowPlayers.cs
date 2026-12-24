@@ -57,7 +57,7 @@ public sealed class WindowPlayers : IDisposable
     private readonly Func<int, double> _peak;
     private readonly Native.WinEventProc _proc;
     private IntPtr _hookName, _hookDestroy, _hookShow;
-    private readonly Dictionary<int, Known?> _byPid = new();
+    private readonly Dictionary<int, (Known? Player, long At)> _byPid = new();
     private readonly DispatcherTimer _levelTimer;
     private DateTime _lastSound = DateTime.MinValue;
 
@@ -96,7 +96,7 @@ public sealed class WindowPlayers : IDisposable
         if (idObject != 0 || idChild != 0 || hwnd == IntPtr.Zero) return;   // window objects only
         if (evt == 0x8001) { if (Current is not null && hwnd == Current.Hwnd) { if (Current.App == ClassicName) _wmpHwnd = IntPtr.Zero; ScanAll(); } return; }
         if (GetAncestor(hwnd, 2) != hwnd) return;                           // top-level windows only (GA_ROOT)
-        if (Current is not null && hwnd == Current.Hwnd) { Set(Read(hwnd)); return; }
+        if (Current is not null && hwnd == Current.Hwnd) { if (Read(hwnd) is { } now) Set(now); else ScanAll(); return; }
         if (Read(hwnd) is { } p) Set(p);
     }
 
@@ -104,7 +104,9 @@ public sealed class WindowPlayers : IDisposable
     {
         Native.GetWindowThreadProcessId(hwnd, out var upid);
         pid = (int)upid;
-        if (_byPid.TryGetValue(pid, out var known)) return known;
+        // Only for a minute: Windows gives a closed app's number to the next one.
+        if (_byPid.TryGetValue(pid, out var seen) && Environment.TickCount64 - seen.At < 60_000) return seen.Player;
+        Known? known;
         try
         {
             using var proc = Process.GetProcessById(pid);
@@ -113,7 +115,7 @@ public sealed class WindowPlayers : IDisposable
         }
         catch { known = null; }
         if (_byPid.Count > 500) _byPid.Clear();
-        _byPid[pid] = known;
+        _byPid[pid] = (known, Environment.TickCount64);
         return known;
     }
 
@@ -122,6 +124,7 @@ public sealed class WindowPlayers : IDisposable
         var known = PlayerFor(hwnd, out var pid);
         if (known is null) return null;
         if (known.App == ClassicName) return ReadClassic(hwnd, pid);
+        if (known.Suffix is null && Native.GetWindow(hwnd, 4) != IntPtr.Zero) return null;   // GW_OWNER: one of its dialogs, not the player
         var parsed = ParseTitle(Native.WindowText(hwnd), known.Suffix, known.App);
         if (parsed is null) return null;
         var read = new WindowPlayer(hwnd, pid, known.App, parsed.Value.Title, parsed.Value.Artist, Current?.Hwnd == hwnd && Current.Playing);

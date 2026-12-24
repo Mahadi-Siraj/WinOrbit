@@ -46,7 +46,7 @@ public sealed class RainAlerts
             var generation = _generation;
             var report = await Hub.Weather.GetAsync();
             if (!_timer.IsEnabled || generation != _generation) return;
-            if (report is null || Soon(report, DateTime.Now.Minute) is not { } soon) return;
+            if (report is null || Soon(report, (int)(report.Fetched.Minute + (DateTime.Now - report.Fetched).TotalMinutes)) is not { } soon) return;
             // One alert per spell of rain: the hour it starts, not again for three hours after that.
             var starts = DateTime.Now.AddMinutes(soon.Minutes);
             if (Math.Abs((starts - _alertedFor).TotalHours) < 3) return;
@@ -60,16 +60,18 @@ public sealed class RainAlerts
     internal static bool IsWet(int code) => code is >= 51 and <= 67 or >= 71 and <= 77 or >= 80 and <= 86 or >= 95;
 
     /// <summary>
-    /// Whether rain is likely within about two hours while it is dry now. <paramref name="minuteOfHour"/> is how far
-    /// into the current hour we are; the first forecast hour is the current one.
+    /// Whether rain is likely within about two hours while it is dry now. <paramref name="minutes"/> counts from the start
+    /// of the forecast's first hour, which may be over: a report is up to half an hour old.
     /// </summary>
-    internal static (int Minutes, int Chance, string What)? Soon(WeatherReport r, int minuteOfHour)
+    internal static (int Minutes, int Chance, string What)? Soon(WeatherReport r, int minutes)
     {
-        if (IsWet(r.Code) || r.Hours.Count < 2) return null;
-        if (r.Hours[0].RainChance >= 70 || IsWet(r.Hours[0].Code)) return null;   // already as good as raining: nothing new to say
-        for (var i = 1; i <= 2 && i < r.Hours.Count; i++)
+        var hours = r.Hours.Skip(Math.Max(0, minutes) / 60).ToList();
+        var minuteOfHour = Math.Max(0, minutes) % 60;
+        if (IsWet(r.Code) || hours.Count < 2) return null;
+        if (hours[0].RainChance >= 70 || IsWet(hours[0].Code)) return null;   // already as good as raining: nothing new to say
+        for (var i = 1; i <= 2 && i < hours.Count; i++)
         {
-            var h = r.Hours[i];
+            var h = hours[i];
             var likely = IsWet(h.Code) ? h.RainChance is < 0 or >= 40 : h.RainChance >= 70;
             if (!likely) continue;
             var what = IsWet(h.Code) ? WeatherService.Describe(h.Code).Text : "Rain";

@@ -327,6 +327,14 @@ public class MotionAndDeviceTests
         Assert.Null(RainAlerts.Soon(Forecast(0), 0));                                // no hourly data
     }
 
+    [Fact]
+    public void A_forecast_from_before_the_hour_does_not_make_the_rain_late()
+    {
+        // Fetched at 14:45, read at 15:15: rain at 16:00 is 45 minutes away, not 105.
+        Assert.Equal(45, RainAlerts.Soon(Forecast(2, (2, 10), (2, 10), (61, 80)), 75)!.Value.Minutes);
+        Assert.Null(RainAlerts.Soon(Forecast(2, (2, 10), (61, 80), (2, 10)), 75));   // that hour has begun
+    }
+
     [Theory]
     [InlineData("settings.json", true)]
     [InlineData("data.json", true)]

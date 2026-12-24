@@ -88,7 +88,7 @@ public partial class IslandWindow
     private void OnTimeChanged() { UpdateClock(); AlignClock(); }
 
     /// <summary>With the screen off or the PC locked nobody sees the bars, so they rest.</summary>
-    private void OnScreenForLive() => Dispatcher.BeginInvoke(() => { UpdateEqualizerDrive(); UpdateCallDrive(); UpdateGlanceLife(); });
+    private void OnScreenForLive() => Dispatcher.BeginInvoke(() => { UpdateEqualizerDrive(); UpdateCallDrive(); UpdateGlanceLife(); CheckReminders(DateTime.Now); });
 
     private void CleanupLive()
     {
@@ -526,6 +526,7 @@ public partial class IslandWindow
 
     // ------------------------------------------------------------------ now-playing card
     private bool _cardIsMedia;
+    private bool _cardStays;   // "Time to leave" comes only once: a song or a finished timer waits for it
 
     /// <summary>A new song: the island grows into a card with the artwork as its tile, the title and the artist.</summary>
     private void ShowMediaCard(double seconds = 3.4)
@@ -633,9 +634,9 @@ public partial class IslandWindow
                 _lyricIndex = i;
                 if (line is not null) { CTitle.Opacity = 0.25; Motion.To(CTitle, OpacityProperty, 1, 220); }
             }
-            if (m.IsPlaying && i + 1 < lines.Count)
+            if (m.IsPlaying && m.Rate > 0 && i + 1 < lines.Count)
             {
-                var wait = lines[i + 1].At - pos;
+                var wait = (lines[i + 1].At - pos) / m.Rate;
                 _lyricTimer!.Interval = wait < TimeSpan.FromMilliseconds(40) ? TimeSpan.FromMilliseconds(40) : wait;
                 _lyricTimer.Start();
             }

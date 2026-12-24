@@ -25,7 +25,7 @@ public sealed class LyricsService
             new(title.Trim(), artist.Trim(), album?.Trim() ?? "", (long)Math.Round(duration.TotalSeconds));
     }
 
-    private readonly Dictionary<Recording, List<LyricLine>?> _cache = new();
+    private readonly OrderedDictionary<Recording, List<LyricLine>?> _cache = new();   // in order, so the first is the oldest
     private readonly Dictionary<Recording, string> _plain = new();
     /// <summary>Words that are the song's, but timed to a recording of another length: shown once the sound says where they go.</summary>
     private readonly Dictionary<Recording, List<LyricLine>> _loose = new();

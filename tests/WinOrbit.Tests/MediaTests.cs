@@ -6,6 +6,14 @@ namespace WinOrbit.Tests;
 public class MediaTests
 {
     [Fact]
+    public void A_player_that_reports_no_time_is_not_centuries_into_the_song()
+    {
+        Assert.Equal(default, MediaService.Reported(DateTimeOffset.FromFileTime(0)));
+        var now = DateTimeOffset.UtcNow;
+        Assert.Equal(now, MediaService.Reported(now));
+    }
+
+    [Fact]
     public void A_timeline_or_play_pause_update_keeps_a_cover_that_is_still_loading()
     {
         var fetch = MediaService.NextDetailsVersion(0, writesDetails: true);   // title and cover start loading

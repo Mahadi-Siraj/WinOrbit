@@ -67,7 +67,7 @@ public partial class IslandWindow
     /// <summary>Shows an ending now, or once the island closes or comes back, so that one you could not see is not lost.</summary>
     private void ShowOrOwe(Action show)
     {
-        if (_expanded || !IsVisible) Owe(show);
+        if (_expanded || !IsVisible || _card && _cardStays) Owe(show);
         else show();
     }
 

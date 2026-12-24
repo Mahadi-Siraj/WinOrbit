@@ -126,6 +126,9 @@ public sealed class MediaService : IPlayer
         catch (Exception ex) { Log.Error("Media sessions", ex); }
     }
 
+    /// <summary>When a position was reported. A player that never reports one gives the year 1601: then there is nothing to count on from.</summary>
+    internal static DateTimeOffset Reported(DateTimeOffset time) => time.Year < 2000 ? default : time;
+
     private static bool SessionPlaying(GlobalSystemMediaTransportControlsSession s)
     {
         try { return s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing; }
@@ -141,7 +144,7 @@ public sealed class MediaService : IPlayer
         var list = _all.Select(s => (s.SourceAppUserModelId ?? "", SessionPlaying(s))).ToList();
         var i = PickSession(list, current?.SourceAppUserModelId, _session?.SourceAppUserModelId, Pinned);
         var best = i >= 0 ? _all[i] : current;
-        var changed = !ReferenceEquals(best, _session) && best?.SourceAppUserModelId != _session?.SourceAppUserModelId;
+        var changed = !ReferenceEquals(best, _session);   // two windows of one app are two sessions with the same id
         _session = best;
         _ = RefreshAsync(changed || forceRefresh);
     }
@@ -305,7 +308,7 @@ public sealed class MediaService : IPlayer
             {
                 Duration = tl.EndTime - tl.StartTime;
                 _position = tl.Position;
-                _positionAt = tl.LastUpdatedTime;
+                _positionAt = Reported(tl.LastUpdatedTime);
             }
             Source = FriendlySource(session.SourceAppUserModelId);
 

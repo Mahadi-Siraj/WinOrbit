@@ -206,7 +206,9 @@ public partial class IslandWindow
     /// <summary>Runs on the minute: shows a card for an event about to start (or just started), or one it is time to leave for.</summary>
     private void CheckReminders(DateTime now)
     {
-        if (!S.EventReminders || _expanded || !IsVisible) return;   // shown later (up to 5 minutes) if the island is busy or hidden
+        // Shown later (up to 5 minutes, and time to leave until the start) if the island is busy or hidden, or nobody can see the screen.
+        if (!S.EventReminders || _expanded || !IsVisible || Hub.Power.Locked || Hub.Power.Display == 0) return;
+        if (_card && CardActions.Children.Count > 0) { Owe(() => CheckReminders(DateTime.Now)); return; }   // its buttons get their time first
         // Anything starting in the next quarter hour or the last few minutes — across midnight too.
         foreach (var ev in Events.Where(e => LeaveBy.Travels(e) || e.Start is { } s && s > now.AddMinutes(-6) && s < now.AddMinutes(15)).OrderBy(e => e.Start))
         {
@@ -290,7 +292,7 @@ public partial class IslandWindow
             try { System.Media.SystemSounds.Asterisk.Play(); } catch { }
             return;
         }
-        if (LeaveBy.Travels(ev)) { ShowCard(Glyph.Calendar, "Time to leave", $"{ev.Title} {at}", EventRed, 10); return; }
+        if (LeaveBy.Travels(ev)) { ShowCard(Glyph.Calendar, "Time to leave", $"{ev.Title} {at}", EventRed, 10); _cardStays = _card; return; }
         var minutes = (int)Math.Ceiling((start - now).TotalMinutes - 0.05);
         var sub = minutes >= 2 ? $"In {minutes} minutes · {at}" : now < start ? $"In a minute · {at}" : "Now · " + at;
         ShowCard(Glyph.Calendar, ev.Title, sub, EventRed, minutes >= 2 ? 5 : 7);

@@ -61,7 +61,11 @@ public partial class IslandWindow
     }
 
     private void InitActivities() =>
-        IsVisibleChanged += (_, _) => UpdateAppClock(CApp.Visibility == Visibility.Visible ? Hub.Island?.Activities.Items.FirstOrDefault(x => x.Sender + "/" + x.Id == _appShownKey) : null);
+        IsVisibleChanged += (_, _) => UpdateAppClock(ShownActivity());
+
+    /// <summary>The app activity in the capsule, if one is there.</summary>
+    private AppActivity? ShownActivity() =>
+        CApp.Visibility == Visibility.Visible ? Hub.Island?.Activities.Items.FirstOrDefault(x => x.Sender + "/" + x.Id == _appShownKey) : null;
 
     public void OnActivitiesChanged()
     {
@@ -81,7 +85,6 @@ public partial class IslandWindow
             _appShownKey = key;
         }
         _appShown = a is not null;
-        UpdateAppClock(a);
     }
 
     private void DrawAppActivity(AppActivity a, bool changed = false)
@@ -114,7 +117,7 @@ public partial class IslandWindow
     /// <summary>A countdown ticks once a second, only while it is on screen in the capsule or the bubble.</summary>
     private void UpdateAppClock(AppActivity? shown)
     {
-        var countdown = shown?.Look == ActivityLook.Countdown || (_second is "app" or "app2" && Hub.Island.Activities.Items.Any(x => x.Look == ActivityLook.Countdown));
+        var countdown = shown?.Look == ActivityLook.Countdown || (_second is "app" or "app2" && Hub.Island.Activities.Items.Any(x => x.Look == ActivityLook.Countdown && ActivityAllowed(x)));
         var run = countdown && IsVisible && !_expanded && !_card;
         if (run)
         {
@@ -127,7 +130,7 @@ public partial class IslandWindow
     private void TickAppClock()
     {
         if (_expanded || !IsVisible || _card) { _appClock?.Stop(); return; }
-        if (CApp.Visibility == Visibility.Visible && Hub.Island.Activities.Items.FirstOrDefault(x => x.Sender + "/" + x.Id == _appShownKey) is { } a)
+        if (ShownActivity() is { } a)
         {
             var before = CAppValue.Text.Length;
             DrawAppActivity(a);

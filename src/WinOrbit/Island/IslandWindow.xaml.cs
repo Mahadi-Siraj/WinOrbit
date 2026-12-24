@@ -645,6 +645,7 @@ public partial class IslandWindow : Window
         UpdateArtWash();
         var (_, second) = Activities(showRec, CallActive, S.ShowTimer && timers.IsActive, S.WatchDownloads && _downloads.Active is not null, apps, showMedia, _leave is not null);
         SetSecond(second);
+        UpdateAppClock(ShownActivity());
     }
 
     private bool _refitQueued;
@@ -717,7 +718,7 @@ public partial class IslandWindow : Window
         // New song: title and artwork glide in rather than snapping.
         if (_expanded && _tab == "media") { Arrive(MTitle, 8, 300); Arrive(MArtist, 10, 360); Arrive(MArt, 6, 320); }
         else if (CMedia.Visibility == Visibility.Visible) Arrive(CMedia, 6, 280);
-        if (S.PeekOnMediaChange && S.ShowMedia && !string.IsNullOrWhiteSpace(Hub.Media.Title))
+        if (S.PeekOnMediaChange && S.ShowMedia && !(_card && _cardStays) && !string.IsNullOrWhiteSpace(Hub.Media.Title))
             ShowMediaCard();
     }
     private void OnTimerChanged() { if (!_expanded) RefreshCompact(); else if (_tab == "focus") UpdateFocus(); CheckOverrun(); }

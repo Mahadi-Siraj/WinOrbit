@@ -28,6 +28,7 @@ public class LeaveByTests
         Assert.Equal(12, Left(e, "2026-12-29 15:28", Utc));
         Assert.Equal(12, Left(e, "2026-12-29 15:28:01", Utc));     // the clock wakes a little after the minute
         Assert.Equal(1, Left(e, "2026-12-29 15:39", Utc));
+        Assert.Equal(1, Left(e, "2026-12-29 15:39:58", Utc));      // a running timer looks every second
         Assert.Null(Left(e, "2026-12-29 15:40", Utc));             // the card's turn
         Assert.Null(Left(Ev("2026-12-29 16:00"), "2026-12-29 15:50", Utc));
     }

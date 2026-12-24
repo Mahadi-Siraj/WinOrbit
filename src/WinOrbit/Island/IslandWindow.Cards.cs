@@ -50,7 +50,7 @@ public partial class IslandWindow
         _card = true;
         _cardId++;
         UpdateEqualizerDrive();
-        _cardIsMedia = false;
+        _cardIsMedia = _cardStays = false;
         SetCardActions(onClick, files, actions);
         _hudTimer?.Stop(); _peekTimer.Stop();
         CHud.Visibility = Visibility.Collapsed; CPeek.Visibility = Visibility.Collapsed; CNormal.Visibility = Visibility.Visible;
@@ -249,7 +249,7 @@ public partial class IslandWindow
     {
         if (!_card) return;
         _card = false;
-        _cardIsMedia = false;
+        _cardIsMedia = _cardStays = false;
         SetCardActions(null, null, null);
         _cardTimer?.Stop();
         _switchDelay?.Stop();

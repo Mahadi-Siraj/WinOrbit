@@ -60,7 +60,14 @@ public partial class IslandWindow
         }
         catch (Exception ex)
         {
-            if (shown is null && _tab == "weather") WeatherMessage(LineIcons.Cloud, "Weather unavailable", ex.Message);
+            if (_tab != "weather") return;
+            if (shown is null) WeatherMessage(LineIcons.Cloud, "Weather unavailable", ex.Message);
+            else if (DateTime.Now - shown.Fetched > TimeSpan.FromHours(1))   // an hour-old sky is no longer "now"
+            {
+                var h24 = Hub.Settings.General.Use24Hour;
+                WeatherMessage(LineIcons.Cloud, "Weather unavailable", "Last updated " + (shown.Fetched.Date == DateTime.Today ? "" : shown.Fetched.ToString("ddd ", CultureInfo.CurrentCulture)) + Fmt.Time(shown.Fetched, h24));
+                SetSky(null);
+            }
         }
     }
 

@@ -206,6 +206,39 @@ public class OneLapTests
     }
 
     [Fact]
+    public void Pausing_tells_everyone() => SettingsDesk.Run(() =>
+    {
+        var t = Hub.Timers;
+        t.SetMode(TimerMode.Focus);
+        t.Toggle();
+        var told = 0;
+        void Count() => told++;
+        t.Changed += Count;
+        try { t.Toggle(); Assert.Equal((false, 1), (t.Running, told)); }
+        finally { t.Changed -= Count; t.Reset(); }
+    });
+
+    [Fact]
+    public void Changing_ten_more_changes_only_that_block() => SettingsDesk.Run(() =>
+    {
+        var t = Hub.Timers;
+        var usual = t.FocusMinutes;
+        try
+        {
+            t.SetMode(TimerMode.Focus, 50);
+            t.Adjust(5);
+            Assert.Equal(55, t.FocusMinutes);
+            t.SetMode(TimerMode.Break);
+            t.MoreFocus(10);
+            t.Toggle();
+            t.Adjust(5);
+            t.Adjust(5);
+            Assert.Equal((TimeSpan.FromMinutes(20), 55), (t.Total, t.FocusMinutes));
+        }
+        finally { t.SetMode(TimerMode.Focus, usual); }
+    });
+
+    [Fact]
     public void Ten_more_is_focus_of_its_own_and_keeps_the_usual_length() => SettingsDesk.Run(() =>
     {
         var t = Hub.Timers;

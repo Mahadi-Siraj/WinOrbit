@@ -58,6 +58,22 @@ public class LyricsSessionTests
     }
 
     [Fact]
+    public async Task The_newest_song_stays_remembered_after_hundreds()
+    {
+        var fake = new Responses();
+        using var client = new HttpClient(fake);
+        var service = new LyricsService(new NetworkGate(() => _settings, client), () => _settings);
+        for (var i = 0; i < 205; i++)
+        {
+            var ask = service.GetAsync("Song " + i, "Artist", "Album", Duration);
+            fake.Reply(i, "line");
+            await ask;
+        }
+        await service.GetAsync("Song 203", "Artist", "Album", Duration);
+        Assert.Equal(205, fake.Calls.Count);
+    }
+
+    [Fact]
     public async Task Shared_lookup_distinguishes_album_duration_and_return_to_first_track()
     {
         var fake = new Responses();
