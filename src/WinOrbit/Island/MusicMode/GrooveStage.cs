@@ -89,7 +89,7 @@ internal sealed class GrooveStage : SceneStage
     protected override int Behind => 2;
     // Dots would stand on the label; here the next line can be seen coming to the needle instead.
     protected override bool Counts => Still;
-    protected override double Comes(int line) => line == 0 || LyricTiming.Pause(Maps, line - 1) is not null && Still ? base.Comes(line) : Maps[line - 1].At;
+    protected override double Comes(int line) => line == 0 || Still ? base.Comes(line) : Maps[line - 1].At;
     protected override double Over(int line) => (line + 1 < Maps.Count ? Turn(line + 1) : Turn(line)) + Slide;
     protected override Scene Make(int line) => new Ring(this, line);
 
@@ -135,7 +135,7 @@ internal sealed class GrooveStage : SceneStage
         if (!Still && _plan.Length > 0 && at < _plan[^1].At + 0.3)
             if (at >= _plan[0].At - 0.3) Moving(); else Phase(at, _plan[0].At - 0.3, 0);
         _label.Angle = (_rtl ? 1 : -1) * turned * 180 / Math.PI;
-        if (_needle is not null) _needle.Opacity = _plan.Length == 0 ? 0 : Phase(at, Comes(0), 0.6);   // nothing to read before the first line
+        if (_needle is not null) _needle.Opacity = _plan.Length == 0 || Still ? 0 : Phase(at, Comes(0), 0.6);   // nothing to read before the first line
         base.Draw(at);
     }
 
