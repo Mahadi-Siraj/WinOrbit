@@ -502,6 +502,21 @@ public partial class IslandWindow
             rb.Checked += (_, _) => { if (!_loadingUi) Hub.Timers.SetMode((TimerMode)rb.Tag); };
             FModes.Children.Add(rb);
         }
+        FSounds.Children.Clear();
+        foreach (var kind in Ambience.Kinds.Prepend("Off"))
+        {
+            var rb = new RadioButton { Content = kind == "Off" ? "Quiet" : kind, GroupName = "IslandSound" + GetHashCode(), Tag = kind, Padding = new Thickness(9, 4, 9, 4), FontSize = 12 };
+            rb.SetResourceReference(StyleProperty, "Segment");
+            rb.Click += (_, _) => PickSound(kind);      // a click on the chosen one plays it again
+            rb.Checked += (_, _) => { if (!_loadingUi && S.FocusSound != kind) PickSound(kind); };   // the arrow keys
+            FSounds.Children.Add(rb);
+        }
+    }
+
+    private static void PickSound(string kind)
+    {
+        if (S.FocusSound != kind) { S.FocusSound = kind; Hub.Store.Save(); }
+        Hub.FocusSound.Preview(kind);
     }
 
     private void UpdateFocus()
@@ -516,6 +531,7 @@ public partial class IslandWindow
         FLap.IsChecked = S.OneLap;
         var shown = t.Mode == TimerMode.Break ? TimerMode.Focus : t.Mode;
         foreach (var rb in FModes.Children.OfType<RadioButton>()) rb.IsChecked = (TimerMode)rb.Tag == shown;
+        foreach (var rb in FSounds.Children.OfType<RadioButton>()) rb.IsChecked = (string)rb.Tag == S.FocusSound;
         _loadingUi = false;
     }
 

@@ -144,7 +144,7 @@ public class IslandTabFitTests
     public void The_focus_ring_grows_but_never_crowds_the_controls_beside_it()
     {
         Assert.Equal(140, WinOrbit.Island.IslandWindow.FocusRing(290, 460));
-        Assert.Equal(140, WinOrbit.Island.IslandWindow.FocusRing(520, 420));     // narrow: stays 140
+        Assert.Equal(124, WinOrbit.Island.IslandWindow.FocusRing(520, 420));     // narrow: the buttons beside it need the room
         Assert.Equal(207, WinOrbit.Island.IslandWindow.FocusRing(400, 620));
     }
 }

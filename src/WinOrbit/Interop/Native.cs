@@ -270,6 +270,9 @@ public static partial class Native
     public static readonly Guid IID_IAudioCaptureClient = new("C8ADBD64-E71E-48a0-A4DE-185C395CD317");
     /// <summary>IAudioClient::Initialize: shared mode, and loopback (record what an output device plays).</summary>
     public const int AUDCLNT_SHAREMODE_SHARED = 0, AUDCLNT_STREAMFLAGS_LOOPBACK = 0x00020000, AUDCLNT_BUFFERFLAGS_SILENT = 0x2, CLSCTX_ALL = 23;
+    /// <summary>AUTOCONVERTPCM and SRC_DEFAULT_QUALITY: play in a format of your own, and Windows converts it to the device's.</summary>
+    public const int AUDCLNT_STREAMFLAGS_CONVERT = unchecked((int)0x88000000);
+    public static readonly Guid IID_IAudioRenderClient = new("F294ACFC-3146-4483-A7BF-ADDCA7C260E2");
 
     public const uint GW_HWNDPREV = 3;
     public const int DISPLAY_DEVICE_ACTIVE = 0x1, DISPLAY_DEVICE_ATTACHED_TO_DESKTOP = 0x1;
@@ -974,7 +977,7 @@ internal interface IAudioMeterInformation
     [PreserveSig] int GetPeakValue(out float peak);
 }
 
-/// <summary>An audio stream on a device. WinOrbit opens one only to record what the speakers play (loopback) during a screen recording.</summary>
+/// <summary>An audio stream on a device. WinOrbit opens one to record what the speakers play (loopback) during a screen recording, and to play a focus sound.</summary>
 [ComImport, Guid("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 internal interface IAudioClient
 {
@@ -991,6 +994,13 @@ internal interface IAudioClient
     [PreserveSig] int Reset();
     [PreserveSig] int SetEventHandle(IntPtr handle);
     [PreserveSig] int GetService(ref Guid iid, [MarshalAs(UnmanagedType.IUnknown)] out object service);
+}
+
+[ComImport, Guid("F294ACFC-3146-4483-A7BF-ADDCA7C260E2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IAudioRenderClient
+{
+    [PreserveSig] int GetBuffer(uint frames, out IntPtr data);
+    [PreserveSig] int ReleaseBuffer(uint frames, uint flags);
 }
 
 [ComImport, Guid("C8ADBD64-E71E-48a0-A4DE-185C395CD317"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

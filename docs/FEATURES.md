@@ -290,7 +290,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [x] Wallpaper tab on the island: folder thumbnails, previous/shuffle/next (or the Windows slideshow), one screen or all, undo (off by default)
 - [ ] Wallpaper per profile and per time of day (Windows' wallpaper API)
 - [ ] Dim the wallpaper only (darkened copy) in Focus and Night
-- [ ] Small built-in ambient sounds for Focus (rain, brown noise, café; CC0, under 5 MB)
+- [x] Ambient sounds for Focus: rain, sea, fire and a deep hum, made while they play (opt-in) *(2.1)*
 - [x] Sleep timer that pauses any player *(2.1)*
 
 ### Music player — [12 §48](research/12-design-activities-controls-widgets.md#48-the-standard-music-player)

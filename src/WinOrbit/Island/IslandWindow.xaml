@@ -383,12 +383,15 @@
                                     <Button Style="{StaticResource Button.Icon}" Content="&#xE738;" Margin="8,0,0,0" ToolTip="5 minutes less" AutomationProperties.Name="Five minutes less" Click="OnFocusLess"/>
                                     <Button Style="{StaticResource Button.Icon}" Content="&#xE710;" ToolTip="5 minutes more" AutomationProperties.Name="Five minutes more" Click="OnFocusMore"/>
                                 </StackPanel>
-                                <TextBlock x:Name="FStats" Style="{StaticResource Text.Caption}" Margin="0,14,0,0"/>
-                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0" ToolTip="While you focus, one small dot goes once round the edge of the screen. It is home when the block ends.">
+                                <TextBlock x:Name="FStats" Style="{StaticResource Text.Caption}" Margin="0,10,0,0"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,6,0,0" ToolTip="While you focus, one small dot goes once round the edge of the screen. It is home when the block ends.">
                                     <ToggleButton x:Name="FLap" Style="{StaticResource Switch}" AutomationProperties.Name="One Lap" Checked="OnLapSwitch" Unchecked="OnLapSwitch"/>
                                     <TextBlock Text="One Lap" Style="{StaticResource Text.Body}" Margin="10,0,4,0" VerticalAlignment="Center"/>
                                     <Button Style="{StaticResource Button.Icon}" Content="&#xE768;" Width="30" Height="30" FontSize="12" ToolTip="Show a lap in 20 seconds" AutomationProperties.Name="Preview One Lap" Click="OnLapPreview"/>
                                 </StackPanel>
+                                <Border Background="{DynamicResource T.Input}" CornerRadius="10" Padding="1" HorizontalAlignment="Left" Margin="0,8,0,0" ToolTip="What a focus block sounds like. When it goes quiet, the block is over.">
+                                    <d:SelectionTrack Radius="8"><StackPanel x:Name="FSounds" Orientation="Horizontal" AutomationProperties.Name="Focus sound"/></d:SelectionTrack>
+                                </Border>
                             </StackPanel>
                         </Grid>
 

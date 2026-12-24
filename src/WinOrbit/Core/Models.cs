@@ -220,6 +220,10 @@ public sealed class IslandSettings
     public bool ShowTimer { get; set; } = true;
     /// <summary>One small dot goes once round the edge of the screen during a focus session.</summary>
     public bool OneLap { get; set; }
+    /// <summary>What a focus block sounds like: "Off", or one of <see cref="Services.Ambience.Kinds"/>.</summary>
+    public string FocusSound { get; set; } = "Off";
+    /// <summary>Its loudness, 0..1, on top of the PC's volume.</summary>
+    public double FocusSoundLevel { get; set; } = 0.5;
     public bool ShowSystem { get; set; }
     /// <summary>
     /// What the collapsed capsule shows when nothing is happening: "clock" (time and date, as set above), "system"

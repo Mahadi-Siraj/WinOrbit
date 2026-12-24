@@ -37,9 +37,9 @@ public partial class IslandWindow
         return (art, art >= 140 ? 20 : art >= 116 ? 18.5 : 17);
     }
 
-    /// <summary>The focus ring's size: 140 at the standard size, growing with the panel (never wider than a third of it).</summary>
+    /// <summary>The focus ring's size: 140 at the standard size, growing with the panel (never wider than a third of it). On a narrow one it makes room for the buttons beside it.</summary>
     internal static double FocusRing(double panelHeight, double panelWidth) =>
-        Math.Clamp(Math.Round(panelHeight - 24 - 38 - 88), 140, Math.Max(140, Math.Round(panelWidth / 3)));
+        Math.Min(Math.Clamp(Math.Round(panelHeight - 24 - 38 - 88), 140, Math.Max(140, Math.Round(panelWidth / 3))), Math.Max(90, panelWidth - 296));   // 296: the sounds and the space around them
 
     /// <summary>Every tab there is, in its usual order (Settings › Island layout lists them).</summary>
     internal static IReadOnlyList<(string Id, string Glyph, string Name)> TabList => AllTabs;
