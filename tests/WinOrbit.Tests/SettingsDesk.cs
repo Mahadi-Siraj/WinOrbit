@@ -22,6 +22,8 @@ internal sealed class SettingsDesk : IDisposable
     private readonly string _original = Paths.Root;
     private readonly string _root = Directory.CreateTempSubdirectory("winorbit-test-").FullName;
 
+    private readonly double _motion = Motion.Intensity;
+
     private SettingsDesk()
     {
         Paths.OverrideRoot(_root);
@@ -51,6 +53,7 @@ internal sealed class SettingsDesk : IDisposable
         Hub.Devices = new DeviceEvents(ui, () => Hub.Settings.Island);
         Hub.Theme.Load();
         Hub.Theme.Apply();
+        Motion.Intensity = 1;   // not whatever this PC's Windows says: build machines have animations off
         Hub.Island = new IslandController(ui);
         Hub.Widgets = new WidgetManager(ui);
         Hub.Profiles = new ProfileService();
@@ -66,6 +69,7 @@ internal sealed class SettingsDesk : IDisposable
     public void Dispose()
     {
         Hub.Foreground.Dispose();
+        Motion.Intensity = _motion;
         SettingsSearch.Forget();
         Hub.Store = null!;
         Dispatcher.CurrentDispatcher.InvokeShutdown();
