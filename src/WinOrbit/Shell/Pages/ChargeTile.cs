@@ -84,7 +84,7 @@ internal sealed class ChargeTile : RadioButton
 
     private void Move()
     {
-        if (_scene is null || Motion.Intensity <= 0.01 || !SystemParameters.ClientAreaAnimation) return;
+        if (_scene is null || Motion.Intensity <= 0.01) return;
         _at = 0;
         _frames.Run(true);
     }

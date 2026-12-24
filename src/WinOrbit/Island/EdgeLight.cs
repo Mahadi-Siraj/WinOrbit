@@ -122,7 +122,7 @@ internal sealed class EdgeLight
     }
 
     /// <summary>Whether the light stands still: Reduced Motion, or Windows' own animations are off.</summary>
-    internal static bool Still => Motion.Intensity <= 0.01 || !SystemParameters.ClientAreaAnimation;
+    internal static bool Still => Motion.Intensity <= 0.01;
 
     /// <summary>With Reduced Motion the scene is one still picture, long enough to read the figure.</summary>
     private const double StillScene = 2.4;
