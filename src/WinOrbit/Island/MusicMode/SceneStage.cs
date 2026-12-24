@@ -87,6 +87,7 @@ internal abstract class SceneStage : LyricStage
     protected abstract class Scene
     {
         internal readonly ContainerVisual Root = new();
+        internal int Line;
         internal abstract void Set(double at);
     }
 
@@ -100,6 +101,21 @@ internal abstract class SceneStage : LyricStage
     internal override void Relayout() { _shown.Clear(); Visuals.Clear(); }
 
     protected abstract Scene Make(int line);
+    /// <summary>Puts a scene in view or takes it away, for looks that keep their scenes inside something else.</summary>
+    protected virtual void Place(Scene scene, bool there)
+    {
+        if (!there) Visuals.Remove(scene.Root);
+        else if (Later(scene) is { } later) Visuals.Insert(Visuals.IndexOf(later.Root), scene.Root);
+        else Visuals.Add(scene.Root);
+    }
+
+    /// <summary>The next line in view after this one. There is one when the song is moved back, and it stays on top.</summary>
+    protected Scene? Later(Scene scene)
+    {
+        Scene? later = null;
+        foreach (var s in _shown.Values) if (s.Line > scene.Line && (later is null || s.Line < later.Line)) later = s;
+        return later;
+    }
     /// <summary>How many finished lines stay in view.</summary>
     protected virtual int Behind => 1;
     protected virtual double Comes(int line) => SceneTiming.Comes(Maps, line);
@@ -113,11 +129,11 @@ internal abstract class SceneStage : LyricStage
         int first = Math.Max(0, now - Behind), last = Math.Min(Maps.Count - 1, now + 1);
         _old.Clear();
         foreach (var k in _shown.Keys) if (k < first || k > last || at < Comes(k) || at >= Over(k)) _old.Add(k);
-        foreach (var k in _old) if (_shown.Remove(k, out var gone)) Visuals.Remove(gone.Root);
+        foreach (var k in _old) if (_shown.Remove(k, out var gone)) Place(gone, false);
         for (var i = first; i <= last; i++)
         {
             if (Phase(at, Comes(i), 0) < 1 || at >= Over(i)) continue;
-            if (!_shown.TryGetValue(i, out var scene)) { _shown[i] = scene = Make(i); Visuals.Add(scene.Root); }
+            if (!_shown.TryGetValue(i, out var scene)) { _shown[i] = scene = Make(i); scene.Line = i; Place(scene, true); }
             Phase(at, Over(i), 0);
             scene.Set(at);
         }

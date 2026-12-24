@@ -258,7 +258,27 @@ public sealed class IslandPage : PageBase
         var o = Hub.Settings.MusicMode;
         void Keep() { Hub.Store.Save(); WinOrbit.Island.MusicMode.SettingsChanged(); }
         var looks = WinOrbit.Island.MusicLook.All;
-        var grounds = new[] { "aura", "cover", "black" };
+        var grounds = new[] { "aura", "cover", "picture", "black" };
+        var file = new TextBlock { FontSize = 12, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 240 };
+        file.SetResourceReference(TextBlock.ForegroundProperty, "T.Text2");
+        FrameworkElement? own = null;
+        void Say(string text) { file.Text = text; System.Windows.Automation.AutomationProperties.SetName(file, "Music Mode picture: " + text); }
+        async void Own()
+        {
+            string path = o.Picture, name = System.IO.Path.GetFileName(path);
+            own!.Visibility = o.Background == "picture" ? Visibility.Visible : Visibility.Collapsed;
+            Say(path.Length == 0 ? "None chosen" : name);
+            // A drive that is gone can take seconds to say so.
+            if (o.Background == "picture" && path.Length > 0 && !await Task.Run(() => System.IO.File.Exists(path)) && path == o.Picture) Say("Not found: " + name);
+        }
+        own = Kit.Row("Your picture", "It is darkened so that the words stay easy to read. You can also drop a picture on Music Mode.", Kit.Buttons(file, Kit.Btn("Choose…", () =>
+        {
+            if (WinOrbit.Island.MusicBackdrop.Choose(Window.GetWindow(file)) is not { } chosen) return;
+            o.Picture = chosen;
+            Own();
+            Keep();
+        }, tooltip: "Choose the picture for Music Mode")));
+        Own();
         return Kit.Group(
             Kit.ToggleRow("Music Mode", "The song fills the screen: its words as they are sung, over the cover's own colours. Open it from the island's media tab or the launcher.",
                 o.Enabled, v =>
@@ -273,8 +293,9 @@ public sealed class IslandPage : PageBase
             Kit.Row("Look", "See them all with your song before you choose.", Kit.Buttons(
                 Kit.Combo(looks.Select(l => l.Name), Math.Max(0, Array.FindIndex(looks, l => l.Id == o.Style)), i => { o.Style = looks[i].Id; Keep(); }, 150),
                 Kit.Btn("Compare", () => WinOrbit.Island.MusicMode.Preview(looks: true)))),
-            Kit.Row("Background", "Aura drifts in the cover's colours. Cover is the picture itself, blurred.",
-                Kit.Segmented(new[] { "Aura", "Cover", "Black" }, Math.Max(0, Array.IndexOf(grounds, o.Background)), i => { o.Background = grounds[i]; Keep(); }, "Music Mode background")),
+            Kit.Row("Background", "Aura drifts in the cover's colours. Cover is the cover itself, blurred. Picture is one of your own.",
+                Kit.Segmented(new[] { "Aura", "Cover", "Picture", "Black" }, Math.Max(0, Array.IndexOf(grounds, o.Background)), i => { o.Background = grounds[i]; Own(); Keep(); }, "Music Mode background")),
+            own,
             Kit.ToggleRow("Edge light", "A light in the cover's colours goes round the edge, a little brighter when the music is louder.", o.EdgeLight, v => { o.EdgeLight = v; Keep(); }),
             Kit.Adv(Kit.ToggleRow("Lite mode", "No drifting, no glow, no opening animation. WinOrbit does this by itself on battery and on PCs with weak graphics.", o.Lite, v => { o.Lite = v; Keep(); })),
             Kit.Adv(SettingsPage.HotkeyRow("Shortcut to open or close it", Hub.Settings.General.HotkeyMusic, v => Hub.Settings.General.HotkeyMusic = v, about: "None until you choose one: click the box, then press the keys together.")),

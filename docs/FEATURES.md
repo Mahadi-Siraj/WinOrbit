@@ -26,7 +26,7 @@ Last updated 24 December 2026. 2.0 is released; everything marked *(2.1)* is bui
 - [x] Now playing with album art, an equaliser that follows the audio, seek bar and ±10 s
 - [x] Classic players: VLC, foobar2000, Winamp, PotPlayer, MPC, mpv
 - [x] Synced lyrics (opt-in)
-- [x] Music Mode: the words full screen or in a window, nine looks (Constellation, Big Word, Lines, Ember, Front Page, Slam, Terminal, Departures, Groove) to compare with your own song, dots that count you in after a pause, edge light, opening from the island, seek, shuffle, repeat, choice of player *(2.1)*
+- [x] Music Mode: the words full screen or in a window, twenty looks (Constellation, Big Word, Lines, Ember, Front Page, Slam, Terminal, Departures, Groove, Trampoline, Orbit, Warp, Tide, Acted Out, Room Light, Manga, Colour Comic, Night Drive, Storybook, Messages) to compare with your own song, your own picture as the background, dots that count you in after a pause, edge light, opening from the island, seek, shuffle, repeat, choice of player *(2.1)*
 - [x] Album colours on the glass, and an Album rim
 - [x] Liquid spring motion; Calm (default) and Lively feels *(Calm in 2.1)*
 - [x] Shapes: Capsule, Rounded, Square, Notch, Drop; sizes Slim, Regular, Tall

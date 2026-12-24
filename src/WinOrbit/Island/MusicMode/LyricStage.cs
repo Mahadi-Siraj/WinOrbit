@@ -42,6 +42,8 @@ internal abstract class LyricStage : FrameworkElement
     internal ImageSource? Art { get; set; }
     /// <summary>Where the song card stands, for looks that need to keep clear of it.</summary>
     internal virtual Rect Card { get; set; }
+    /// <summary>The top of the row of buttons, or 0 where there are none.</summary>
+    internal double Floor { get; set; }
     /// <summary>Asks the window to draw the current moment again.</summary>
     internal event Action? Redraw;
     protected void Ask() => Redraw?.Invoke();
@@ -101,6 +103,9 @@ internal abstract class LyricStage : FrameworkElement
     /// <summary>Something moves on its own: draw the next frame too.</summary>
     protected void Moving() => _wait = 0;
 
+    /// <summary>Whether what is shown now reaches up to where the clock is.</summary>
+    internal virtual bool Covers => false;
+
     // ----- the count-in -----
 
     private ContainerVisual? _count;
@@ -124,14 +129,15 @@ internal abstract class LyricStage : FrameworkElement
         }
         _count.Opacity = shown;
         double r = Unit * 7, gap = Unit * 34;
-        if (_countAt != (ActualWidth, ActualHeight))
+        if (_countAt != (ActualWidth, ActualHeight, Floor))
         {
-            _countAt = (ActualWidth, ActualHeight);
+            _countAt = (ActualWidth, ActualHeight, Floor);
+            var y = Math.Min(ActualHeight * 0.87, Floor > 0 ? Floor - 24 * Unit : ActualHeight);
             for (var i = 0; i < _dots.Length; i++)
             {
                 var dot = (DrawingVisual)_count.Children[i];
                 using (var dc = dot.RenderOpen()) dc.DrawEllipse(Frozen(new SolidColorBrush(CountInk)), null, default, r, r);
-                dot.Transform = new TransformGroup { Children = { _dots[i], new TranslateTransform(ActualWidth / 2 + (i - 1) * gap, ActualHeight * 0.87) } };
+                dot.Transform = new TransformGroup { Children = { _dots[i], new TranslateTransform(ActualWidth / 2 + (i - 1) * gap, y) } };
             }
         }
         for (var i = 0; i < _dots.Length; i++)
@@ -141,7 +147,7 @@ internal abstract class LyricStage : FrameworkElement
             _dots[i].ScaleX = _dots[i].ScaleY = Mix(0.7, 1.1, lit <= 0 ? 0 : Back(lit));
         }
     }
-    private (double, double) _countAt;
+    private (double, double, double) _countAt;
 
     /// <summary>How far a movement is (0 to 1), remembering when it next needs drawing.</summary>
     protected double Phase(double at, double start, double seconds)
@@ -230,6 +236,14 @@ internal sealed class StageWord
         if (text.Length == 0) return false;
         foreach (var c in text) if (c >= 0x530 && c is < '\u2000' or > '\u206F' || c is >= '\u0300' and <= '\u036F') return false;
         return true;
+    }
+
+    /// <summary>The outline of the letters, for looks that draw round them.</summary>
+    internal Geometry Shape()
+    {
+        var shape = _run?.BuildGeometry() ?? _text!.BuildGeometry(new Point(_text.FlowDirection == FlowDirection.RightToLeft ? Width / 2 : -Width / 2, Size * 0.35 - _text.Baseline));
+        if (shape.CanFreeze) shape.Freeze();
+        return shape;
     }
 
     internal void Draw(DrawingContext dc, Brush? ink = null)

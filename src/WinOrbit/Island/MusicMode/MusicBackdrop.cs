@@ -11,7 +11,8 @@ using WinOrbit.Wallpaper;
 namespace WinOrbit.Island;
 
 /// <summary>
-/// What is behind the words: "aura" (the cover melted into drifting light), "cover" (the cover, blurred) or "black".
+/// What is behind the words: "aura" (the cover melted into drifting light), "cover" (the cover, blurred), "picture" (one of
+/// your own) or "black".
 /// However bright the cover, the result is dark enough for white words to stand out at 7:1.
 /// </summary>
 internal sealed class MusicBackdrop : Grid
@@ -67,12 +68,54 @@ internal sealed class MusicBackdrop : Grid
         Children.Add(new Rectangle { Fill = Grain() });   // hides the steps between very dark colours
     }
 
-    /// <summary>Fade to another cover or kind of background.</summary>
-    internal async void Show(BitmapSource? cover, string kind, bool still)
+    internal const string PictureFilter = "Pictures|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff;*.webp;*.heic;*.jfif";
+    /// <summary>Whether a file is a picture that can go behind the words, by its name.</summary>
+    internal static bool IsPicture(string file) => System.IO.Path.GetExtension(file) is { Length: > 1 } end && PictureFilter.Contains("*" + end.ToLowerInvariant() + ";", StringComparison.Ordinal) || file.EndsWith(".jfif", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Lets the user choose a picture, or null when they change their mind.</summary>
+    internal static string? Choose(Window? owner)
     {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Choose a picture for Music Mode", Filter = PictureFilter };
+        if (dialog.ShowDialog(owner) != true) return null;
+        Chosen++;
+        return dialog.FileName;
+    }
+
+    /// <summary>Counts the pictures chosen: the same file chosen again may have changed, and is read again.</summary>
+    internal static int Chosen;
+    private (string Kind, object? What) _showing;
+
+    /// <summary>Your own picture can't be shown.</summary>
+    internal bool Failed { get; private set; }
+    /// <summary>That has just turned out, for a picture that wasn't tried before.</summary>
+    internal event Action? Missed;
+    private string? _missed;
+
+    /// <summary>Fade to another cover or kind of background.</summary>
+    /// <param name="file">The picture to show when the kind is "picture". Aura takes its place when it can't be read.</param>
+    internal async void Show(BitmapSource? cover, string kind, bool still, string file = "")
+    {
+        // The next song doesn't change a picture of your own.
+        (string, object?) wanted = (kind, kind == "picture" ? $"{Chosen} {file}" : kind == "black" ? null : cover);
+        if (_showing.Equals(wanted) && _version > 0) return;
+        _showing = wanted;
         var version = ++_version;
         BitmapSource? picture = null, swirl = null;
-        if (kind != "black")
+        if (kind == "picture")
+        {
+            var dpi = VisualTreeHelper.GetDpi(this);
+            int wide = (int)(Math.Max(SystemParameters.PrimaryScreenWidth, ActualWidth) * dpi.DpiScaleX), high = (int)(Math.Max(SystemParameters.PrimaryScreenHeight, ActualHeight) * dpi.DpiScaleY);
+            try { picture = await Task.Run(() => Own(file, wide, high)); }
+            catch (Exception ex) { Log.WarnOnce("Music background picture", ex); }
+            if (version != _version) return;
+            if (picture is null)
+            {
+                (kind, _showing, Failed) = ("aura", default, true);   // tried again when anything changes
+                if (_missed != (string)wanted.Item2!) { _missed = (string)wanted.Item2!; Missed?.Invoke(); }
+            }
+            else (Failed, _missed) = (false, null);
+        }
+        if (kind is not ("black" or "picture"))
         {
             try
             {
@@ -91,7 +134,7 @@ internal sealed class MusicBackdrop : Grid
         _drift.Clear();
         if (picture is not null)
         {
-            layer.Children.Add(Picture(picture, kind == "cover" ? 1 : 1.3));
+            layer.Children.Add(Picture(picture, kind switch { "cover" => 1, "picture" => 1.1, _ => 1.3 }));
             if (swirl is not null) layer.Children.Add(Swirl(swirl));
         }
         var old = _pictures.Children.Cast<UIElement>().ToList();
@@ -114,8 +157,8 @@ internal sealed class MusicBackdrop : Grid
             RenderTransformOrigin = new(0.5, 0.5), RenderTransform = new TransformGroup { Children = { new ScaleTransform(scale, scale), at } } };
         if (scale > 1)
         {
-            Sway(at, TranslateTransform.XProperty, () => ActualWidth * 0.06, 35);
-            Sway(at, TranslateTransform.YProperty, () => ActualHeight * 0.05, 45);
+            Sway(at, TranslateTransform.XProperty, () => ActualWidth * 0.2 * (scale - 1), 35);
+            Sway(at, TranslateTransform.YProperty, () => ActualHeight * 0.16 * (scale - 1), 45);
         }
         return image;
     }
@@ -171,6 +214,46 @@ internal sealed class MusicBackdrop : Grid
         _leaving.Clear();
     }
 
+    /// <summary>How much smaller a picture can be read and still fill the screen sharply.</summary>
+    internal static double Shrunk(double width, double height, double wide, double high)
+    {
+        const double most = 12_000_000;   // pixels, for enormous screens and very long panoramas
+        return Math.Min(Math.Min(1, 1.1 * Math.Max(wide / width, high / height)), Math.Sqrt(most / (width * height)));
+    }
+
+    /// <summary>A picture from a file, no larger than a screen needs, the right way up and dark enough for white words.</summary>
+    internal static BitmapSource Own(string file, int wide = 1920, int high = 1080)
+    {
+        var turn = 0;
+        int width, height;
+        using (var stream = System.IO.File.OpenRead(file))
+        {
+            var frame = BitmapFrame.Create(stream, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None);
+            (width, height) = (frame.PixelWidth, frame.PixelHeight);
+            // Phones save pictures lying down and only note which way is up.
+            try { if (frame.Metadata is BitmapMetadata about && about.GetQuery("System.Photo.Orientation") is ushort way) turn = way switch { 3 => 180, 6 => 90, 8 => 270, _ => 0 }; }
+            catch (Exception ex) when (ex is NotSupportedException or ArgumentException or InvalidOperationException or System.IO.IOException) { }   // a kind of file without such notes
+        }
+        using var again = System.IO.File.OpenRead(file);
+        var small = new BitmapImage();
+        small.BeginInit();
+        small.CacheOption = BitmapCacheOption.OnLoad;
+        small.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+        small.StreamSource = again;
+        var part = turn is 90 or 270 ? Shrunk(width, height, high, wide) : Shrunk(width, height, wide, high);
+        if (part < 1) small.DecodePixelWidth = Math.Max(1, (int)Math.Round(width * part));
+        small.EndInit();
+        BitmapSource upright = turn == 0 ? small : new TransformedBitmap(small, new RotateTransform(turn));
+        // A see-through picture lies on black.
+        var flat = new FormatConvertedBitmap(upright, PixelFormats.Pbgra32, null, 0);
+        var px = new byte[flat.PixelWidth * flat.PixelHeight * 4];
+        flat.CopyPixels(px, flat.PixelWidth * 4, 0);
+        Treat(px, flat.PixelWidth, flat.PixelHeight, 0, 1.1, soft: true);
+        var made = BitmapSource.Create(flat.PixelWidth, flat.PixelHeight, 96, 96, PixelFormats.Bgr32, null, px, flat.PixelWidth * 4);
+        made.Freeze();
+        return made;
+    }
+
     /// <summary>The cover at a small size, or soft colours of its own when the song has none.</summary>
     private static (byte[] Pixels, int Width, int Height) Pixels(BitmapSource? cover, int size)
     {
@@ -196,10 +279,11 @@ internal sealed class MusicBackdrop : Grid
     }
 
     /// <summary>Blur, enrich and darken a picture in place. No pixel ends up brighter than <see cref="Brightest"/>.</summary>
-    internal static void Treat(byte[] px, int width, int height, int blur, double colour)
+    /// <param name="soft">Keeps the steps between light and dark, for a picture meant to be recognised.</param>
+    internal static void Treat(byte[] px, int width, int height, int blur, double colour, bool soft = false)
     {
         var line = new byte[Math.Max(width, height) * 4];
-        for (var pass = 0; pass < 3; pass++)   // three box blurs are as good as a Gaussian
+        for (var pass = 0; pass < 3 && blur > 0; pass++)   // three box blurs are as good as a Gaussian
         {
             for (var y = 0; y < height; y++) Box(px, line, y * width * 4, 4, width, blur);
             for (var x = 0; x < width; x++) Box(px, line, x * 4, width * 4, height, blur);
@@ -212,7 +296,7 @@ internal sealed class MusicBackdrop : Grid
             g *= 1 - 0.34 * Math.Max(0, Math.Min(r, g) - b) / 255;
             var light = ColorMath.Luminance(Color.FromRgb((byte)r, (byte)g, (byte)b));
             // Bends bright parts down towards the limit and leaves dark ones nearly as they are.
-            var k = light <= 0.0001 ? 1 : Math.Pow(Brightest * (1 - Math.Exp(-light / Brightest)) / light, 1 / 2.4);
+            var k = light <= 0.0001 ? 1 : Math.Pow((soft ? Brightest * 1.25 / (light + 0.25) : Brightest * (1 - Math.Exp(-light / Brightest)) / light), 1 / 2.4);
             (px[i], px[i + 1], px[i + 2], px[i + 3]) = ((byte)(b * k), (byte)(g * k), (byte)(r * k), 255);
         }
     }

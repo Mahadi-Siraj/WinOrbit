@@ -127,10 +127,10 @@ public class MusicPickerTests
     public void No_lines_is_no_problem() => Assert.Equal(0, MusicPicker.Moment([], 5, true, 5));
 
     [Theory]
-    [InlineData(752, 420, true)]     // the smallest window
+    [InlineData(752, 420, false)]    // the smallest window: they scroll
     [InlineData(1300, 600, true)]
     [InlineData(2600, 1200, true)]
-    [InlineData(460, 900, true)]     // tall
+    [InlineData(460, 900, false)]    // tall: they scroll
     [InlineData(400, 200, false)]    // no room: they scroll
     public void The_cards_fit(double room, double height, bool all)
     {

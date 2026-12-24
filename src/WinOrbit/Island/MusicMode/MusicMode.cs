@@ -96,7 +96,7 @@ public sealed class MusicMode : Window
     private readonly MusicPicker _picker;
     private readonly TextBlock _look;
     private readonly TextBlock _nudge, _estimated, _playerName;
-    private readonly Button _ownFile;
+    private readonly Button _ownFile, _picture;
 
     private readonly DispatcherTimer _wake = new(DispatcherPriority.Send), _idle = new() { Interval = TimeSpan.FromSeconds(3) },
         _minute = new(), _slow = new() { Interval = TimeSpan.FromMilliseconds(500) }, _hintTimer = new() { Interval = TimeSpan.FromSeconds(3) };
@@ -125,7 +125,7 @@ public sealed class MusicMode : Window
             if (_stages.TryGetValue(look.Id, out var stage)) return stage;
             _stages[look.Id] = stage = look.Make();
             stage.Redraw += Frame;
-            stage.Card = _cardSpace;
+            (stage.Card, stage.Floor) = (_cardSpace, _floor);
             Dress(stage);
             return stage;
         }
@@ -153,6 +153,7 @@ public sealed class MusicMode : Window
 
         _edge = new MusicEdge(source is SamplePlayer ? () => 0.5 : () => Math.Sqrt(Hub.Audio.Peak()));   // the sample makes no sound
         _scene.Children.Add(_backdrop);
+        _backdrop.Missed += () => { if (_closing) return; ShowPanel(); if (S.Picture.Length > 0) Hint("Your picture can’t be opened, so this is Aura. Choose another one in the options"); };
         _scene.Children.Add(_edge);
         _scene.Children.Add(_stageHost);
         _scene.Children.Add(_hud);
@@ -221,7 +222,15 @@ public sealed class MusicMode : Window
         _controls.Children.Add(_corner);
 
         // ---- the options panel
-        _background = new Choice(id => { S.Background = id; Hub.Store.Save(); ShowBackdrop(); }, ("aura", "Aura"), ("cover", "Cover"), ("black", "Black"));
+        _background = new Choice(id =>
+        {
+            if (id == "picture" && S.Picture.Length == 0) { ChoosePicture(); return; }
+            S.Background = id;
+            Hub.Store.Save();
+            ShowBackdrop();
+            ShowPanel();
+        }, ("aura", "Aura"), ("cover", "Cover"), ("picture", "Picture"), ("black", "Black"));
+        _picture = Button("", "Choose a picture", ChoosePicture, 34).With(b => { b.Background = Veil; b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 8, 0, 0); });
         _nudge = Label("", 13, FontWeights.SemiBold).With(t => { t.MinWidth = 62; t.TextAlignment = TextAlignment.Center; t.VerticalAlignment = VerticalAlignment.Center; });
         _estimated = Label("", 12, FontWeights.Normal, 0.72).With(t => { t.TextWrapping = TextWrapping.Wrap; t.Margin = new Thickness(0, 6, 0, 0); });
         _volume = new Bar("Volume") { Margin = new Thickness(0, 4, 0, 0) };
@@ -234,13 +243,13 @@ public sealed class MusicMode : Window
         static TextBlock Head(string text) => Label(text, 12, FontWeights.SemiBold, 0.72).With(t => t.Margin = new Thickness(0, 16, 0, 7));
         _panel = new Border
         {
-            Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 54), Width = 288,
+            Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 54), Width = 314,
             Padding = new Thickness(18, 2, 18, 18), CornerRadius = new CornerRadius(20), Background = Sheet, BorderBrush = Edge, BorderThickness = new Thickness(1),
             Child = new StackPanel
             {
                 Children =
                 {
-                    Head("Background"), _background.With(b => b.HorizontalAlignment = HorizontalAlignment.Left),
+                    Head("Background"), _background.With(b => b.HorizontalAlignment = HorizontalAlignment.Left), _picture,
                     Head("Word timing for this song"),
                     new StackPanel { Orientation = Orientation.Horizontal, Children =
                     {
@@ -429,9 +438,9 @@ public sealed class MusicMode : Window
         var big = Math.Clamp(h * 0.34, 120, 300);
         _bigCover.Width = _bigCover.Height = big;
         _cardSpace = new Rect(0, ActualHeight - (bottom + 74 + 14) * scale, (side + 74 + 14 + 250) * scale, (bottom + 74 + 14) * scale);
-        foreach (var s in _stages.Values) s.Card = _cardSpace;
         // On top of the card and the buttons, which stand in one row, or in two when it is narrow.
         _floor = ActualHeight - (bottom + (narrow ? 162 : 80)) * scale;
+        foreach (var s in _stages.Values) (s.Card, s.Floor) = (_cardSpace, _floor);
         _fall.Snap();
         Frame();
     }
@@ -501,7 +510,7 @@ public sealed class MusicMode : Window
     {
         if (!_seen || _closing) return;
         var stage = Stage;
-        if (_quietOnly) { Animate(false); _wake.Stop(); return; }
+        if (_quietOnly) { ShowClock(true); Animate(false); _wake.Stop(); return; }
         var playing = _m.IsPlaying;
         var at = _clock.Tick(_m.Position.TotalSeconds - Shift, _watch.Elapsed.TotalSeconds, playing, _m.Rate);
         var moved = !playing && _fall.Away && Math.Abs(_m.Position.TotalSeconds - _fellAt) > 0.25;   // moved on while paused
@@ -509,6 +518,7 @@ public sealed class MusicMode : Window
         var wait = stage.Update(at);
         // Some players say "paused" first and where a moment later: those are the words that should fall.
         if (moved && _watch.Elapsed.TotalSeconds - _fellWhen < 1) LetFall();
+        ShowClock(!stage.Covers);
         if (Intro(at) is var until and > 0) wait = Math.Min(wait, until);
         Speak(at);
         wait = _m.Rate > 0 ? wait / _m.Rate : double.PositiveInfinity;   // song seconds to real ones
@@ -654,7 +664,22 @@ public sealed class MusicMode : Window
         catch (Exception ex) { Log.WarnOnce("Music glow", ex); return (Colors.White, Colors.White); }
     }
 
-    private void ShowBackdrop() => _backdrop.Show(_m.Art as BitmapSource, S.Background, Still);
+    private void ShowBackdrop() => _backdrop.Show(_m.Art as BitmapSource, S.Background, Still, S.Picture);
+
+    private void ChoosePicture()
+    {
+        if (MusicBackdrop.Choose(this) is { } file) UsePicture(file); else ShowPanel();   // the choice goes back to what is shown
+    }
+
+    private void UsePicture(string file)
+    {
+        if (_closing) return;
+        MusicBackdrop.Chosen++;
+        (S.Background, S.Picture) = ("picture", file);
+        Hub.Store.Save();
+        ShowBackdrop();
+        ShowPanel();
+    }
 
     // ------------------------------------------------------------------ the words
 
@@ -743,6 +768,15 @@ public sealed class MusicMode : Window
         Motion.To(_quiet, OpacityProperty, on ? 1 : 0, on ? 400 : 700);
     }
 
+    /// <summary>The clock makes room for looks that fill the screen, and comes back in long pauses.</summary>
+    private void ShowClock(bool on)
+    {
+        if (on == _clockShown) return;
+        _clockShown = on;
+        Motion.To(_clockBox, OpacityProperty, on ? 1 : 0, on ? 500 : 250);
+    }
+    private bool _clockShown = true;
+
     private void PickStyle(string style)
     {
         S.Style = style;
@@ -796,9 +830,9 @@ public sealed class MusicMode : Window
         ShowPanel();
     }
 
-    /// <summary>The one lyrics file being dragged in, if that is what it is.</summary>
+    /// <summary>The one lyrics file or picture being dragged in, if that is what it is.</summary>
     private static string? Dropped(DragEventArgs e) =>
-        e.Data.GetData(DataFormats.FileDrop) is string[] { Length: 1 } files && (System.IO.Path.GetExtension(files[0]).ToLowerInvariant() is ".lrc" or ".txt") ? files[0] : null;
+        e.Data.GetData(DataFormats.FileDrop) is string[] { Length: 1 } files && (System.IO.Path.GetExtension(files[0]).ToLowerInvariant() is ".lrc" or ".txt" || MusicBackdrop.IsPicture(files[0])) ? files[0] : null;
 
     protected override void OnDragOver(DragEventArgs e)
     {
@@ -812,7 +846,8 @@ public sealed class MusicMode : Window
         base.OnDrop(e);
         e.Handled = true;
         if (Dropped(e) is not { } file) return;
-        if (CanOwn) AddOwn(_m.Title, _m.Artist, _m.DisplayTitle, file); else HintNoSong();
+        if (MusicBackdrop.IsPicture(file)) UsePicture(file);
+        else if (CanOwn) AddOwn(_m.Title, _m.Artist, _m.DisplayTitle, file); else HintNoSong();
     }
 
     // ------------------------------------------------------------------ buttons, keys and hints
@@ -889,6 +924,7 @@ public sealed class MusicMode : Window
             ShowPicker();
             Stir();
             Motion.Enter(_picker, 10, 220);
+            Dispatcher.BeginInvoke(_picker.Reveal, DispatcherPriority.Loaded);
             if (InputManager.Current.MostRecentInputDevice is not (MouseDevice or StylusDevice)) Dispatcher.BeginInvoke(() => _picker.FocusOn(S.Style), DispatcherPriority.Input);
         }
         Dim();
@@ -899,6 +935,9 @@ public sealed class MusicMode : Window
     {
         if (!_panel.IsVisible) return;
         _background.Pick(S.Background);
+        _picture.Visibility = S.Background == "picture" ? Visibility.Visible : Visibility.Collapsed;
+        _picture.Content = _backdrop.Failed ? "Can’t open it. Choose another…" : "Choose another picture…";
+        AutomationProperties.SetName(_picture, (string)_picture.Content);
         _nudge.Text = NudgeText(CurrentNudge);
         _estimated.Text = _lines.Count == 0 ? "" : _lines.Count(l => l.Exact) * 2 > _lines.Count ? "This song’s lyrics say when each word is sung." : "Word timing is estimated: these lyrics only say when each line starts.";
         _estimated.Visibility = _lines.Count == 0 ? Visibility.Collapsed : Visibility.Visible;

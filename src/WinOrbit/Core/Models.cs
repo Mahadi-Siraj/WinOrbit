@@ -486,8 +486,10 @@ public sealed class MusicModeSettings
     public bool Enabled { get; set; } = true;
     /// <summary>The look: one of the names in MusicLook.All.</summary>
     public string Style { get; set; } = "constellation";
-    /// <summary>"aura" (the cover's colours, drifting), "cover" (blurred) or "black".</summary>
+    /// <summary>"aura" (the cover's colours, drifting), "cover" (blurred), "picture" (a file of your own) or "black".</summary>
     public string Background { get; set; } = "aura";
+    /// <summary>The file behind the words when <see cref="Background"/> is "picture". It is only read, never copied.</summary>
+    public string Picture { get; set; } = "";
     /// <summary>A light in the cover's colours that goes round the edge.</summary>
     public bool EdgeLight { get; set; } = true;
     /// <summary>Nothing drifts or glows. Without it, that happens by itself on battery and with weak graphics.</summary>

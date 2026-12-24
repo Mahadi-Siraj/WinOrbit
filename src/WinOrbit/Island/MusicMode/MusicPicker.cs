@@ -97,6 +97,9 @@ internal sealed class MusicPicker : Border
         foreach (var c in _cards)
         {
             c.Small.ScaleX = c.Small.ScaleY = (w - 4) / StageWidth;
+            // Pictures that fill the card keep its round corners, and a long line under it doesn't make it wider.
+            c.Frame.Child.Clip = new RectangleGeometry(new Rect(0, 0, StageWidth, StageHeight), 12 / c.Small.ScaleX, 12 / c.Small.ScaleX);
+            ((FrameworkElement)c.Button.Content).Width = w;
             (c.Frame.Width, c.Frame.Height) = (w, (w - 4) * StageHeight / StageWidth + 4);
         }
         _note.MaxWidth = _row.Width - 24;
@@ -161,6 +164,8 @@ internal sealed class MusicPicker : Border
         var to = _cards.FindIndex(c => c.Button.IsKeyboardFocused) + by * (row ? _columns : 1);
         if (to >= 0 && to < _cards.Count) _cards[to].Button.Focus();
     }
+    /// <summary>In a small window the looks scroll, and the chosen one may be further down.</summary>
+    internal void Reveal() => _cards.Find(c => c.Id == _chosen).Button?.BringIntoView();
     internal void FocusOn(string id) => _cards.Find(c => c.Id == MusicLook.Find(id).Id).Button?.Focus();
 
     /// <summary>
