@@ -201,7 +201,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Whole-line reveal for fast songs, automatically
 - [x] Lyrics offset per track (±5 s), remembered *(2.1)*
 - [x] Import `.lrc` files; word timing from enhanced LRC; "estimated" label otherwise *(2.1)*
-- [ ] "Wrong lyrics?" button: next match, offset, or hide for this song
+- [x] "Wrong lyrics?" button: next match, offset, or hide for this song
 - [ ] Translation line from the user's own file
 - [ ] Background and duet vocals when the lyric file marks them
 - [ ] Tap-to-sync lyric editor (later)

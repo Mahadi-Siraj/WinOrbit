@@ -25,6 +25,7 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 - 🥛 **Your day on the desktop**: the whole page as a widget, or small ones for one thing each: a glass that fills, hills that grow to your goals, what runs now, your week, or just the line. All in step with the island
 - 🍂 **Pause, and the words let go**: they fall, bounce once and pile up at the bottom of Music Mode. Press play and they fly back into place. The light round the edge sets off and rolls out with them, and now carries two of the cover's colours
 - ⏭️ **Skip to the good part**: press C in Music Mode and the song jumps to its next chorus. WinOrbit finds it from the words that come back, and marks each one under the position bar
+- 💿 **A cover for songs that have none**: drawn from the song's name, one arc for each letter, in the artist's own colours
 - 🚪 **When you step away**: leave with music on and Music Mode fills the screen by itself, then goes the moment you're back (off until you choose a time)
 - 🌙 **Fall asleep to your music**: pick a time, or "after this song", in Music Mode or the launcher. Sound and light go down together, whatever plays is paused, and your volume is back in the morning
 - 🔁 **Not the right words?** Music Mode can now look for other words for a song, or hide them for just that song, and remembers it

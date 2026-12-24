@@ -203,13 +203,41 @@ public sealed class MediaService : IPlayer
     private byte[]? _picture;
     private ImageSource? _large;
 
-    private void SetArt(ImageSource? art, ImageSource? large = null, byte[]? picture = null) => (Art, _large, _picture) = (art, large, picture);
+    private DispatcherTimer? _bare;
+    private string? _madeFor;
+
+    /// <summary>A song without a cover gets a drawn one, but only after a while: many players send theirs a moment after the name.</summary>
+    private void SetArt(ImageSource? art, ImageSource? large = null, byte[]? picture = null)
+    {
+        _bare?.Stop();
+        if (art is null && Title.Length > 0)
+        {
+            if (_madeFor == Title + "|" + Artist) { if (!_made) Make(); return; }   // told again about the same song
+            if (_bare is null)
+            {
+                _bare = new DispatcherTimer(DispatcherPriority.Background, _ui) { Interval = TimeSpan.FromSeconds(2) };
+                _bare.Tick += (_, _) => { _bare.Stop(); if (Art is null && Title.Length > 0) { Make(); Changed?.Invoke(); } };
+            }
+            _bare.Start();
+        }
+        (Art, _large, _picture, _made) = (art, large, picture, false);
+    }
+
+    /// <summary>The cover on show was drawn here (<see cref="Design.MadeCover"/>); the song has none.</summary>
+    private bool _made;
+
+    private void Make()
+    {
+        _madeFor = Title + "|" + Artist;
+        (Art, _large, _picture, _made) = (Design.MadeCover.Draw(Title, Artist, SmallCover), null, null, true);
+    }
 
     /// <summary>The cover for Music Mode's big one, read only when that asks for it.</summary>
     public ImageSource? LargeArt
     {
         get
         {
+            if (_made) return _large ??= Design.MadeCover.Draw(Title, Artist, LargeCover);
             if (_large is not null || _picture is not { } picture) return _large ?? Art;
             _picture = null;
             try { return _large = Cover(picture, LargeCover); }
@@ -273,7 +301,7 @@ public sealed class MediaService : IPlayer
                 // These players don't share artwork; take the embedded cover from the file being played (what Explorer shows).
                 // The file may be known a little late, so a missing cover is looked for a few times.
                 if (!sameTrack) { _coverTries = 0; SetArt(null); }
-                if (Art is null && _coverFor != wp.Title && _coverTries++ < 5) _ = FindCoverAsync(wp);
+                if ((Art is null || _made) && _coverFor != wp.Title && _coverTries++ < 5) _ = FindCoverAsync(wp);
                 Duration = wp.Duration; _position = wp.Position; _rate = wp.Rate;
                 _positionAt = wp.Playing && wp.Duration > TimeSpan.Zero ? wp.At : default;
                 HasSession = true;
