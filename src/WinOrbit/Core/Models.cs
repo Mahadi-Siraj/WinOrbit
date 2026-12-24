@@ -147,6 +147,8 @@ public sealed class IslandSettings
     public bool EventReminders { get; set; } = true;
     /// <summary>Equaliser bars follow what is actually playing (Windows' output meter) instead of a loop.</summary>
     public bool AudioReactive { get; set; } = true;
+    /// <summary>The line under a song shows how loud it was where you have heard it.</summary>
+    public bool SongRelief { get; set; } = true;
     /// <summary>Show a dot while an app uses the microphone or camera, like phones do.</summary>
     public bool PrivacyDot { get; set; } = true;
     /// <summary>While an app uses the microphone, the capsule shows it with your voice level and a mute button.</summary>
@@ -179,6 +181,8 @@ public sealed class IslandSettings
     public bool NotificationText { get; set; } = true;
     /// <summary>Apps whose notifications don't pop up on the island (display names or app ids).</summary>
     public List<string> NotificationMuted { get; set; } = new();
+    /// <summary>Apps whose music and videos WinOrbit doesn't show, by the name on the music tab.</summary>
+    public List<string> HiddenPlayers { get; set; } = new();
     /// <summary>How wide the island opens, in DIPs before Scale (400 to 720; 460 is the standard size).</summary>
     public double PanelWidth { get; set; } = 460;
     /// <summary>How tall the island opens (250 to 520; 290 is standard). Control Centre is 76 taller for its tiles.</summary>

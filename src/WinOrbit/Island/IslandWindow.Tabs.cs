@@ -26,7 +26,15 @@ public partial class IslandWindow
         var has = m.HasTrack;
         MediaEmpty.Visibility = has ? Visibility.Collapsed : Visibility.Visible;
         MediaBody.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
-        if (!has) { _mediaTick.Stop(); return; }
+        if (!has)
+        {
+            var hidden = m.HiddenAndOpen;
+            MEmptyNote.Text = hidden is null ? "Start music or a video in any app and it appears here." : $"You chose not to show {hidden} in WinOrbit.";
+            MShowHidden.Content = $"Show {hidden} again";
+            MShowHidden.Visibility = hidden is null ? Visibility.Collapsed : Visibility.Visible;
+            _mediaTick.Stop();
+            return;
+        }
         MTitle.Text = m.DisplayTitle;
         MArtist.Text = string.IsNullOrWhiteSpace(m.Album) ? m.Artist : $"{m.Artist} · {m.Album}";
         MSource.Text = m.Source.ToUpperInvariant();
@@ -88,6 +96,7 @@ public partial class IslandWindow
     private void OnNext(object s, RoutedEventArgs e) => Hub.Media.Next();
     private void OnPlay(object s, RoutedEventArgs e) => Hub.Media.PlayPause();
     private void OnMusicView(object s, RoutedEventArgs e) { e.Handled = true; if (Hub.Settings.MusicMode.Enabled) MusicMode.Open(); }
+    private void OnShowHidden(object s, RoutedEventArgs e) { if (Hub.Media.HiddenAndOpen is { } name) Hub.Media.Hide(name, false); }
     private void OnMediaSource(object s, MouseButtonEventArgs e) { e.Handled = true; MusicMode.ShowPlayers(MSource); }
 
     // ----- volume / brightness -----

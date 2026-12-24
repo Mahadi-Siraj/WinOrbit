@@ -118,6 +118,9 @@ internal static class MusicParts
         private readonly double _thin;
         private double _value;
         private IReadOnlyList<(double From, double To)> _marks = [];
+        private readonly SongLine.Outline _outline = new();
+        /// <summary>The song's own shape instead of a plain bar.</summary>
+        internal bool OfSong { get; init; }
         internal bool IsDragging { get; private set; }
         internal bool Interactive { get; set; } = true;
         internal event Action<double>? Dragging;
@@ -155,11 +158,26 @@ internal static class MusicParts
         protected override void OnRender(DrawingContext dc)
         {
             base.OnRender(dc);
+            var shape = OfSong ? Hub.SongReliefs?.Current : null;
+            _track.Visibility = _fill.Visibility = shape is null ? Visibility.Visible : Visibility.Hidden;
+            if (shape is not null)
+            {
+                const double tall = 12;   // the chorus marks lie right under it
+                dc.PushTransform(new TranslateTransform(0, (ActualHeight - tall) / 2));
+                _outline.Draw(dc, shape, ActualWidth, tall, _track.Height, 0, _value, White, Faint);
+                dc.Pop();
+            }
             foreach (var (from, to) in _marks)
                 dc.DrawRoundedRectangle(MarkInk, null, new Rect(from * ActualWidth, ActualHeight / 2 + 6, Math.Max(3, (to - from) * ActualWidth), 2), 1, 1);
         }
 
-        private void Thicken() => _track.Height = _fill.Height = Interactive && (IsMouseOver || IsDragging || IsKeyboardFocused) ? 7 : _thin;
+        private static readonly Brush Faint = Paint(0x48, 255, 255, 255);
+
+        private void Thicken()
+        {
+            _track.Height = _fill.Height = Interactive && (IsMouseOver || IsDragging || IsKeyboardFocused) ? 7 : _thin;
+            if (OfSong) InvalidateVisual();
+        }
 
         protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 
@@ -203,7 +221,11 @@ internal static class MusicParts
             Dragging?.Invoke(_value);
         }
 
-        private void Fill() => _fill.Width = Math.Max(_thin, ActualWidth * _value);
+        private void Fill()
+        {
+            _fill.Width = Math.Max(_thin, ActualWidth * _value);
+            if (OfSong) InvalidateVisual();
+        }
 
         /// <summary>Screen readers see a slider from 0 to 100.</summary>
         private sealed class Peer(Bar bar) : FrameworkElementAutomationPeer(bar), IRangeValueProvider

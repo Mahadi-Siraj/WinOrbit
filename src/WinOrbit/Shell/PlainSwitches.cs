@@ -49,6 +49,7 @@ internal static class PlainSwitches
         new("island", "One Lap", s => s.Island.OneLap),
         new("island", "Announce track changes", s => s.Island.PeekOnMediaChange),
         new("island", "Album colours", s => s.Island.AlbumTint),
+        new("island", "The line remembers the song", s => s.Island.SongRelief),
         new("island", "Bars follow the music", s => s.Island.AudioReactive),
         new("island", "Swipe to skip tracks", s => s.Island.SwipeToSkip),
         new("island", "Two live activities", s => s.Island.TwoActivities),

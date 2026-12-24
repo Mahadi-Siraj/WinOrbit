@@ -199,6 +199,7 @@ public partial class App : Application
         Hub.Profiles = new ProfileService();
         Hub.Profiles.Load();
         DesktopSets.Load();
+        Hub.SongReliefs = new SongReliefs();
         Hub.Media.Start();
         Hub.Audio.Start();
         Hub.Privacy.Start();

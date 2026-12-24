@@ -265,7 +265,8 @@
                                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                     <TextBlock Text="&#xE8D6;" Style="{StaticResource Icon}" FontSize="30" Foreground="{DynamicResource T.Text3}"/>
                                     <TextBlock Text="Nothing is playing" Style="{StaticResource Text.Sub}" HorizontalAlignment="Center" Margin="0,10,0,2"/>
-                                    <TextBlock Text="Start music or a video in any app and it appears here." Style="{StaticResource Text.Caption}" HorizontalAlignment="Center"/>
+                                    <TextBlock x:Name="MEmptyNote" Text="Start music or a video in any app and it appears here." Style="{StaticResource Text.Caption}" HorizontalAlignment="Center"/>
+                                    <Button x:Name="MShowHidden" Style="{StaticResource Button.Ghost}" HorizontalAlignment="Center" Margin="0,10,0,0" Visibility="Collapsed" Click="OnShowHidden"/>
                                 </StackPanel>
                             </Grid>
                             <Grid x:Name="MediaBody">
@@ -298,7 +299,7 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock x:Name="MPos" Text="0:00" Style="{StaticResource Text.Caption}" FontSize="11" MinWidth="32"/>
-                                    <Slider x:Name="MSeek" Grid.Column="1" Minimum="0" Maximum="1" Margin="6,0" VerticalAlignment="Center" AutomationProperties.Name="Position in track"
+                                    <Slider x:Name="MSeek" Style="{StaticResource Slider.Song}" Grid.Column="1" Minimum="0" Maximum="1" Margin="6,0" VerticalAlignment="Center" AutomationProperties.Name="Position in track"
                                             ValueChanged="OnSeekChanged" Thumb.DragStarted="OnSeekDragStarted" Thumb.DragCompleted="OnSeekDragCompleted"/>
                                     <TextBlock x:Name="MDur" Grid.Column="2" Text="0:00" Style="{StaticResource Text.Caption}" FontSize="11" MinWidth="32" TextAlignment="Right"/>
                                 </Grid>

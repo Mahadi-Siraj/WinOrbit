@@ -637,12 +637,23 @@ public sealed class IslandPage : PageBase
             Kit.ToggleRow("Privacy dots", "Orange while any app uses your microphone, green for the camera, blue for your location — hover to see which app. Read locally from Windows' own privacy records.", S.PrivacyDot, v => { S.PrivacyDot = v; Save(); }, true, Glyph.Shield),
             Kit.Adv(Kit.ToggleRow("Microphone pill", "During a call (or whenever an app uses your microphone) the capsule shows the app, bars that follow your voice and a mute button. Mute is Windows' own microphone mute, so it works in every app. The level is read from Windows' meter; WinOrbit never records or opens the microphone itself.", S.CallPill, v => { S.CallPill = v; Save(); }, true, GlyphMicRow)),
             Try(("Microphone pill", "call"))));
+        var hiddenPlayers = new StackPanel();
+        void ShowHiddenPlayers()
+        {
+            hiddenPlayers.Children.Clear();
+            if (S.HiddenPlayers.Count == 0) hiddenPlayers.Children.Add(Kit.Row("Hidden apps", "To hide one, click the app's name above the song on the island's music tab.", Ui.Text("None", "Text.Sub")));
+            foreach (var app in S.HiddenPlayers.ToList())
+                hiddenPlayers.Children.Add(Kit.Row(app, "Hidden: its music and videos don't show in WinOrbit.", Kit.Btn("Show again", () => { Hub.Media.Hide(app, false); ShowHiddenPlayers(); })));
+        }
+        ShowHiddenPlayers();
         Children.Add(Kit.Fold(Glyph.Music, "Music on the island", "Album colours, lyrics, moving bars and new songs.", null, Kit.FoldState.Count,
             Kit.ToggleRow("Announce track changes", "Briefly shows the new song in the capsule.", S.PeekOnMediaChange, v => { S.PeekOnMediaChange = v; Save(); }),
             Kit.ToggleRow("Album colours", "While a song plays, the glass glows with the colours of its artwork and cross-fades when the track changes. The Album rim uses them too. Worked out on this PC from the artwork Windows already has.", S.AlbumTint, v => { S.AlbumTint = v; Save(); }, true, Glyph.Color),
+            Kit.ToggleRow("The line remembers the song", "The line under a song shows how loud it was where you have heard it: thin in the verse, full in the chorus. Play it again and you see the chorus coming. Kept in memory for the last 40 songs, never saved.", S.SongRelief, v => { S.SongRelief = v; Save(); Hub.SongReliefs?.Update(); }, true, Glyph.Music),
             Kit.ToggleRow("Bars follow the music", "The equaliser in the capsule moves with what's actually playing, tinted by the album art. Reads Windows' output level 20 times a second, only while music plays.", S.AudioReactive, v => { S.AudioReactive = v; Save(); }, true, Glyph.Music),
             Kit.ToggleRow("Lyrics in the capsule", Hub.Settings.Privacy.LyricsEnabled ? "Shows the line being sung instead of the song title." : "Turn on Synced lyrics in Settings › Privacy & network first.", S.LyricsInCapsule, v => { S.LyricsInCapsule = v; Save(); }, true, Glyph.Note),
             Kit.ToggleRow("Swipe to skip tracks", "Swipe sideways on the island with two fingers on a touchpad, or tilt the mouse wheel, to go to the next or previous track.", S.SwipeToSkip, v => { S.SwipeToSkip = v; Save(); }, true, Glyph.Music),
+            hiddenPlayers,
             Try(("New song", "song"), ("Music Mode", "music"))));
         Children.Add(Kit.Fold(Glyph.Tiles, "Two things at once", "What happens when a second activity or alert arrives.", null, Kit.FoldState.Count,
             Kit.ToggleRow("Two live activities", "When two things run at once (a timer and music, a download and a call), the capsule shows the more important one and the other waits in a round bubble beside it: the album art, or a ring that empties as the timer runs. Click the bubble to open its tab. Off: the capsule shows one at a time.", S.TwoActivities, v => { S.TwoActivities = v; Save(); }, true, ""),

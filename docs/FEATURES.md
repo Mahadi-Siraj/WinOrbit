@@ -136,8 +136,8 @@ Last updated 24 December 2026. 2.0 is released; everything marked *(2.1)* is bui
 ### Features
 - [ ] Music Mode presets
 - [ ] Media: playback speed
-- [ ] Media: hide media from chosen apps
-- [ ] Media: optional wavy progress bar
+- [x] Media: hide media from chosen apps
+- [x] Media: a progress line that shows how loud the song was where you have heard it
 - [x] Microphone mute shortcut, with the call's length in the pill *(2.1)*
 - [ ] Option to keep the island behind maximised windows
 - [ ] Island follows the pointer between monitors

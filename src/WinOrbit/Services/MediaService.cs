@@ -140,10 +140,12 @@ public sealed class MediaService : IPlayer
     {
         GlobalSystemMediaTransportControlsSession? current = null;
         try { current = _manager?.GetCurrentSession(); } catch { }
-        if (Pinned is not null && !_all.Any(s => s.SourceAppUserModelId == Pinned)) Pinned = null;   // that app closed
-        var list = _all.Select(s => (s.SourceAppUserModelId ?? "", SessionPlaying(s))).ToList();
+        if (current is not null && IsHidden(FriendlySource(current.SourceAppUserModelId))) current = null;
+        var open = _all.Where(s => !IsHidden(FriendlySource(s.SourceAppUserModelId))).ToList();
+        if (Pinned is not null && !open.Any(s => s.SourceAppUserModelId == Pinned)) Pinned = null;   // that app closed
+        var list = open.Select(s => (s.SourceAppUserModelId ?? "", SessionPlaying(s))).ToList();
         var i = PickSession(list, current?.SourceAppUserModelId, _session?.SourceAppUserModelId, Pinned);
-        var best = i >= 0 ? _all[i] : current;
+        var best = i >= 0 ? open[i] : current;
         var changed = !ReferenceEquals(best, _session);   // two windows of one app are two sessions with the same id
         _session = best;
         _ = RefreshAsync(changed || forceRefresh);
@@ -166,6 +168,22 @@ public sealed class MediaService : IPlayer
         return sessions.Count > 0 ? 0 : -1;
     }
 
+    internal static bool IsHidden(string name) => Hub.Settings.Island.HiddenPlayers.Contains(name, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Leave an app out of everything WinOrbit shows about music, or bring it back. "Pause everything" still pauses it.</summary>
+    internal void Hide(string name, bool hide)
+    {
+        if (name.Length == 0) return;
+        var hidden = Hub.Settings.Island.HiddenPlayers;
+        hidden.RemoveAll(n => n.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (hide) hidden.Add(name);
+        Hub.Store.Save();
+        Choose(true);
+    }
+
+    /// <summary>A hidden app that is open right now, so an empty music tab can say why it is empty.</summary>
+    internal string? HiddenAndOpen => _all.Select(s => FriendlySource(s.SourceAppUserModelId)).Append(_players?.Current?.App ?? "").FirstOrDefault(n => n.Length > 0 && IsHidden(n));
+
     /// <summary>Follow this app (an id from <see cref="PlayersAsync"/>), or every app again with null.</summary>
     public void Follow(string? appId)
     {
@@ -180,6 +198,7 @@ public sealed class MediaService : IPlayer
         foreach (var s in _all.ToList())
         {
             var id = s.SourceAppUserModelId ?? "";
+            if (IsHidden(FriendlySource(id))) continue;
             if (list.Any(p => p.Id == id)) continue;   // several tabs of one browser: one entry
             string title = "", artist = "";
             try
@@ -384,7 +403,7 @@ public sealed class MediaService : IPlayer
     private bool UseWindowPlayer(GlobalSystemMediaTransportControlsSession? session, out WindowPlayer wp)
     {
         wp = _players?.Current!;
-        if (wp is null) return false;
+        if (wp is null || IsHidden(wp.App)) return false;
         if (session is null) return true;
         bool sessionPlaying;
         try { sessionPlaying = session.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing; }

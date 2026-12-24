@@ -207,7 +207,7 @@ public sealed class MusicMode : Window
         _title = Label("", 17, FontWeights.SemiBold);
         _artist = Label("", 13, FontWeights.Normal, 0.78).With(t => t.Margin = new Thickness(0, 1, 0, 3));
         _times = Label("", 11.5, FontWeights.SemiBold, 0.8).With(t => { t.VerticalAlignment = VerticalAlignment.Center; t.Margin = new Thickness(10, 0, 0, 0); System.Windows.Documents.Typography.SetNumeralAlignment(t, FontNumeralAlignment.Tabular); });
-        _seek = new Bar("Position in song", 2) { Width = 150 };
+        _seek = new Bar("Position in song", 2) { Width = 150, OfSong = true };
         _seek.Dragging += v => { ShowTimes(TimeSpan.FromSeconds(_m.Duration.TotalSeconds * v)); Stir(); };
         _seek.Committed += v => Seek(_m.Duration.TotalSeconds * v);
         _card = new Grid
@@ -1147,6 +1147,17 @@ public sealed class MusicMode : Window
             menu.Items.Add(item);
         }
         if (players.Count == 0) menu.Items.Add(new MenuItem { Header = "No other apps are playing", IsEnabled = false });
+        var hidden = Hub.Settings.Island.HiddenPlayers.ToList();
+        var shown = Hub.Media.HasSession ? Hub.Media.Source : "";
+        if (shown.Length > 0 || hidden.Count > 0) menu.Items.Add(new Separator());
+        if (shown.Length > 0) Choice($"Don’t show {shown} in WinOrbit", shown, true);
+        foreach (var name in hidden) Choice($"Show {name} again", name, false);
+        void Choice(string text, string name, bool hide)
+        {
+            var item = new MenuItem { Header = text };
+            item.Click += (_, _) => Hub.Media.Hide(name, hide);
+            menu.Items.Add(item);
+        }
         menu.IsOpen = true;
     }
 }

@@ -23,6 +23,7 @@ public static class Hub
     public static SleepTimer Sleep { get; set; } = null!;
     internal static StepAway StepAway { get; set; } = null!;
     internal static FocusSound FocusSound { get; set; } = null!;
+    internal static SongReliefs? SongReliefs { get; set; }
     internal static DayBook Day { get; set; } = null!;
     public static ForegroundWatcher Foreground { get; set; } = null!;
     public static NetworkGate Net { get; set; } = null!;
