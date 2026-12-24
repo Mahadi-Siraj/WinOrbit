@@ -293,7 +293,7 @@ public sealed class IslandPage : PageBase
         var o = Hub.Settings.MusicMode;
         void Keep() { Hub.Store.Save(); WinOrbit.Island.MusicMode.SettingsChanged(); }
         var looks = WinOrbit.Island.MusicLook.All;
-        var grounds = new[] { "aura", "cover", "picture", "black" };
+        var grounds = new[] { "aura", "cover", "spill", "picture", "black" };
         var file = new TextBlock { FontSize = 12, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 240 };
         file.SetResourceReference(TextBlock.ForegroundProperty, "T.Text2");
         FrameworkElement? own = null;
@@ -328,8 +328,8 @@ public sealed class IslandPage : PageBase
             Kit.Row("Look", "See them all with your song before you choose.", Kit.Buttons(
                 Kit.Combo(looks.Select(l => l.Name), Math.Max(0, Array.FindIndex(looks, l => l.Id == o.Style)), i => { o.Style = looks[i].Id; Keep(); }, 150),
                 Kit.Btn("Compare", () => WinOrbit.Island.MusicMode.Preview(looks: true)))),
-            Kit.Row("Background", "Aura drifts in the cover's colours. Cover is the cover itself, blurred. Picture is one of your own.",
-                Kit.Segmented(new[] { "Aura", "Cover", "Picture", "Black" }, Math.Max(0, Array.IndexOf(grounds, o.Background)), i => { o.Background = grounds[i]; Own(); Keep(); }, "Music Mode background")),
+            Kit.Row("Background", "Aura drifts in the cover's colours. Cover is the cover itself, blurred. Spill lets its colours run out to the sides. Picture is one of your own.",
+                Kit.Segmented(new[] { "Aura", "Cover", "Spill", "Picture", "Black" }, Math.Max(0, Array.IndexOf(grounds, o.Background)), i => { o.Background = grounds[i]; Own(); Keep(); }, "Music Mode background")),
             own,
             Kit.ToggleRow("Edge light", "A light in the cover's colours goes round the edge, a little brighter when the music is louder.", o.EdgeLight, v => { o.EdgeLight = v; Keep(); }),
             Kit.Adv(Kit.ToggleRow("Lite mode", "No drifting, no glow, no opening animation. WinOrbit does this by itself on battery and on PCs with weak graphics.", o.Lite, v => { o.Lite = v; Keep(); })),

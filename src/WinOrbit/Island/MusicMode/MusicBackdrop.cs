@@ -11,7 +11,8 @@ using WinOrbit.Wallpaper;
 namespace WinOrbit.Island;
 
 /// <summary>
-/// What is behind the words: "aura" (the cover melted into drifting light), "cover" (the cover, blurred), "picture" (one of
+/// What is behind the words: "aura" (the cover melted into drifting light), "cover" (the cover, blurred), "spill" (its
+/// colours running out of the middle in long streaks), "picture" (one of
 /// your own) or "black".
 /// However bright the cover, the result is dark enough for white words to stand out at 7:1.
 /// </summary>
@@ -119,12 +120,13 @@ internal sealed class MusicBackdrop : Grid
         {
             try
             {
-                var (px, w, h) = Pixels(cover, kind == "cover" ? 320 : 96);
-                await Task.Run(() => Treat(px, w, h, kind == "cover" ? 5 : 9, kind == "cover" ? 1.15 : 1.6));
+                var (px, w, h) = Pixels(cover, kind == "aura" ? 96 : 320);
+                await Task.Run(() => Treat(px, w, h, kind switch { "cover" => 5, "spill" => 1, _ => 9 }, kind == "cover" ? 1.15 : 1.6, kind == "spill", kind == "spill" ? 40 : 0));
                 if (version != _version) return;
+                if (kind == "spill") (px, w) = (Loop(px, w, h), w * 3);
                 picture = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, px, w * 4);
                 picture.Freeze();
-                if (kind != "cover") swirl = Soft(px, w, h);
+                if (kind == "aura") swirl = Soft(px, w, h);
             }
             catch (Exception ex) { Log.WarnOnce("Music background", ex); }
             if (version != _version) return;
@@ -134,7 +136,8 @@ internal sealed class MusicBackdrop : Grid
         _drift.Clear();
         if (picture is not null)
         {
-            layer.Children.Add(Picture(picture, kind switch { "cover" => 1, "picture" => 1.1, _ => 1.3 }));
+            if (kind == "spill") Spill(layer, picture);
+            else layer.Children.Add(Picture(picture, kind switch { "cover" => 1, "picture" => 1.1, _ => 1.3 }));
             if (swirl is not null) layer.Children.Add(Swirl(swirl));
         }
         var old = _pictures.Children.Cast<UIElement>().ToList();
@@ -148,6 +151,36 @@ internal sealed class MusicBackdrop : Grid
         if (still || old.Count == 0) Clear();
         else { layer.Opacity = 0; Motion.To(layer, OpacityProperty, 1, 900, Motion.EaseInOut, Clear); }
         if (_moving) foreach (var d in _drift) d.Run(true);
+    }
+
+    /// <summary>How much of the cover's width each half of the screen shows.</summary>
+    private const double Band = 0.5;
+
+    /// <summary>The cover, its mirror image and the cover again: after two of the three it starts over without a seam.</summary>
+    internal static byte[] Loop(byte[] px, int width, int height)
+    {
+        var loop = new byte[px.Length * 3];
+        for (var y = 0; y < height; y++)
+            for (var x = 0; x < width * 3; x++)
+                px.AsSpan((y * width + (x / width == 1 ? width - 1 - x % width : x % width)) * 4, 4).CopyTo(loop.AsSpan((y * width * 3 + x) * 4, 4));
+        return loop;
+    }
+
+    /// <summary>The cover's colours run out of the middle to both sides.</summary>
+    private void Spill(Grid layer, BitmapSource loop)
+    {
+        for (var side = 0; side < 2; side++)
+        {
+            layer.ColumnDefinitions.Add(new ColumnDefinition());
+            var at = new TranslateTransform();
+            var bands = new Image { Source = loop, Stretch = Stretch.Fill, RenderTransform = new TransformGroup { Children = { new ScaleTransform(3 / Band, 1), at } } };
+            _drift.Add(new(at, TranslateTransform.XProperty, () => new DoubleAnimation(-2 / Band * ActualWidth / 2, 0, TimeSpan.FromSeconds(200)) { RepeatBehavior = RepeatBehavior.Forever }, 20));
+            // A pixel wider than its half, so that no line shows between the two.
+            var half = new Grid { ClipToBounds = true, Margin = new Thickness(0, 0, -1, 0), Children = { bands } };
+            if (side == 0) (half.RenderTransformOrigin, half.RenderTransform, half.Margin) = (new(0.5, 0.5), new ScaleTransform(-1, 1), default);
+            SetColumn(half, side);
+            layer.Children.Add(half);
+        }
     }
 
     private Image Picture(BitmapSource picture, double scale)
@@ -279,13 +312,14 @@ internal sealed class MusicBackdrop : Grid
     }
 
     /// <summary>Blur, enrich and darken a picture in place. No pixel ends up brighter than <see cref="Brightest"/>.</summary>
+    /// <param name="sideways">Blurs this much more to the sides, which pulls the picture into streaks.</param>
     /// <param name="soft">Keeps the steps between light and dark, for a picture meant to be recognised.</param>
-    internal static void Treat(byte[] px, int width, int height, int blur, double colour, bool soft = false)
+    internal static void Treat(byte[] px, int width, int height, int blur, double colour, bool soft = false, int sideways = 0)
     {
         var line = new byte[Math.Max(width, height) * 4];
         for (var pass = 0; pass < 3 && blur > 0; pass++)   // three box blurs are as good as a Gaussian
         {
-            for (var y = 0; y < height; y++) Box(px, line, y * width * 4, 4, width, blur);
+            for (var y = 0; y < height; y++) Box(px, line, y * width * 4, 4, width, blur + sideways);
             for (var x = 0; x < width; x++) Box(px, line, x * 4, width * 4, height, blur);
         }
         for (var i = 0; i < px.Length; i += 4)
@@ -293,7 +327,7 @@ internal sealed class MusicBackdrop : Grid
             double b = px[i], g = px[i + 1], r = px[i + 2], grey = 0.114 * b + 0.587 * g + 0.299 * r;
             b = Math.Clamp(grey + (b - grey) * colour, 0, 255); g = Math.Clamp(grey + (g - grey) * colour, 0, 255); r = Math.Clamp(grey + (r - grey) * colour, 0, 255);
             // Yellow made dark turns olive; leaning it towards orange keeps it golden.
-            g *= 1 - 0.34 * Math.Max(0, Math.Min(r, g) - b) / 255;
+            g *= 1 - (sideways > 0 ? 0.6 : 0.34) * Math.Max(0, Math.Min(r, g) - b) / 255;
             var light = ColorMath.Luminance(Color.FromRgb((byte)r, (byte)g, (byte)b));
             // Bends bright parts down towards the limit and leaves dark ones nearly as they are.
             var k = light <= 0.0001 ? 1 : Math.Pow((soft ? Brightest * 1.25 / (light + 0.25) : Brightest * (1 - Math.Exp(-light / Brightest)) / light), 1 / 2.4);

@@ -62,6 +62,14 @@ public class LampAndDrumTests
     public void The_marks_go_round_for_ever(double angle, double same) => Assert.Equal(same, DrumStage.Around(angle, 228), 6);
 
     [Fact]
+    public void The_spilling_colours_start_over_without_a_seam()
+    {
+        byte[] cover = [1, 1, 1, 255, 2, 2, 2, 255, 3, 3, 3, 255, /* second row */ 4, 4, 4, 255, 5, 5, 5, 255, 6, 6, 6, 255];
+        var loop = MusicBackdrop.Loop(cover, 3, 2);
+        Assert.Equal([1, 2, 3, 3, 2, 1, 1, 2, 3, 4, 5, 6, 6, 5, 4, 4, 5, 6], loop.Where((_, i) => i % 4 == 0).Select(b => (int)b));
+    }
+
+    [Fact]
     public void The_clock_stays_until_the_lamp_hangs_there() => WpfTest.Run(() =>
     {
         SungLine line = new(10, 14, [new SungWord("Hello", 10, 11), new SungWord("you", 11, 12)], true);

@@ -229,7 +229,7 @@ public sealed class MusicMode : Window
             Hub.Store.Save();
             ShowBackdrop();
             ShowPanel();
-        }, ("aura", "Aura"), ("cover", "Cover"), ("picture", "Picture"), ("black", "Black"));
+        }, ("aura", "Aura"), ("cover", "Cover"), ("spill", "Spill"), ("picture", "Picture"), ("black", "Black"));
         _picture = Button("", "Choose a picture", ChoosePicture, 34).With(b => { b.Background = Veil; b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 8, 0, 0); });
         _nudge = Label("", 13, FontWeights.SemiBold).With(t => { t.MinWidth = 62; t.TextAlignment = TextAlignment.Center; t.VerticalAlignment = VerticalAlignment.Center; });
         _estimated = Label("", 12, FontWeights.Normal, 0.72).With(t => { t.TextWrapping = TextWrapping.Wrap; t.Margin = new Thickness(0, 6, 0, 0); });
@@ -243,7 +243,7 @@ public sealed class MusicMode : Window
         static TextBlock Head(string text) => Label(text, 12, FontWeights.SemiBold, 0.72).With(t => t.Margin = new Thickness(0, 16, 0, 7));
         _panel = new Border
         {
-            Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 54), Width = 314,
+            Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 54), Width = 392,
             Padding = new Thickness(18, 2, 18, 18), CornerRadius = new CornerRadius(20), Background = Sheet, BorderBrush = Edge, BorderThickness = new Thickness(1),
             Child = new StackPanel
             {

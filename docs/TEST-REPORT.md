@@ -67,7 +67,7 @@ WinOrbit was measured on the owner's setup with live glass off for the recording
 
 Re-check after adding live activities (volume meter, privacy dot, reactive bars, lyrics, clipboard/shelf), release build, 60 s sampled 20 s after start: **0.113 % CPU, 56 MB average working set (max 65 MB), 18 threads, 0 TCP / 0 UDP**. Short sample, so it includes the tail of start-up, and the reactive bars run while music plays; the 5-minute figure above remains the reference.
 
-## 2. Automated tests — 2,372 passing (25 Dec 2026; 1,377 on 23 Dec, 833 on 11 Dec, 322 on 20 Nov, 85 at 1.0)
+## 2. Automated tests — 2,373 passing (25 Dec 2026; 1,377 on 23 Dec, 833 on 11 Dec, 322 on 20 Nov, 85 at 1.0)
 
 **23 December 2026:** all 1,377 tests passed on the 2.1 branch, with Music Mode and the higher frame rates in. One timing test (`Short_waits_end_on_time`) had failed once while the PC was busy; it now allows for a busy PC.
 
@@ -160,6 +160,8 @@ The 2.1 features were tried on screen on the test machine while they were built 
 
 | What | How | Result |
 |---|---|---|
+| Every edge, dark and light (25 Dec) | A portable copy of the release build with the owner's settings: top and right in dark, bottom and left in light. Six previews on each edge, every island tab, and on top and bottom all 12 settings pages | ✅ All tabs and pages open, no button, box, slider or list without a name for screen readers, a clean quit each time, and no warning or error in the log |
+| Security review (25 Dec) | Everything new since 2.0 read by independent reviewers, each finding checked by another | ✅ 11 findings confirmed and fixed, each with a limit or a test where one fits: sizes of lyrics, answers and downloads, pictures on network paths in a backup, private words in shared desktop sets, listening that stops at once, and file names in the log |
 | Everything at once (24 Dec) | 34 widgets, Live glass on full effort, the rainbow rim and a large moving window behind them, on a GTX 1660 SUPER and an i5-12400F at 1920×1080 and 60 Hz; then an alert every second for 30 s | ✅ 60 frames a second, none late; 9 % of the processor, 20 % of the graphics card, 443 MB private; 2 of 757 checks found WinOrbit busy for more than 50 ms, the longest 75 ms (94 ms with alerts). At rest afterwards 1.4 % and 324 MB, with nothing in the log |
 | Endurance (24 Dec) | The same settings for 8 minutes with 262 previews one after another (alerts, calls, tabs, Music Mode opening and closing) | ✅ Private memory 376 MB at the start, between 453 and 551 MB during it, 395 MB 45 s after; handles 1,550 → 1,546; nothing in the log |
 | Is it the PC? (24 Dec) | A bare WPF test window, WinOrbit closed | ⚠️ On this PC (Windows 11 preview 26300, NVIDIA 621.24) a window drawn straight by the graphics card stays blank and runs at 5.5 frames a second; the same window drawn as a layered window runs at 58 to 60. The fault is there without WinOrbit, which already draws its own windows the second way |
