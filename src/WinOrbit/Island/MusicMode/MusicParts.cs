@@ -13,7 +13,7 @@ namespace WinOrbit.Island;
 /// <summary>The buttons, labels and bars of Music Mode: white on the song's own dark colours, whatever the theme.</summary>
 internal static class MusicParts
 {
-    internal static readonly SolidColorBrush White = Paint(255, 255, 255, 255), Ink = Paint(255, 0x10, 0x10, 0x14),
+    internal static readonly SolidColorBrush White = Paint(255, 255, 255, 255), MarkInk = Paint(0xA0, 255, 255, 255), Ink = Paint(255, 0x10, 0x10, 0x14),
         Veil = Paint(0x26, 255, 255, 255), VeilOver = Paint(0x40, 255, 255, 255), Sheet = Paint(0xE6, 0x12, 0x12, 0x16), Edge = Paint(0x2E, 255, 255, 255);
 
     internal static SolidColorBrush Paint(byte a, byte r, byte g, byte b)
@@ -117,6 +117,7 @@ internal static class MusicParts
         private readonly Border _track, _fill;
         private readonly double _thin;
         private double _value;
+        private IReadOnlyList<(double From, double To)> _marks = [];
         internal bool IsDragging { get; private set; }
         internal bool Interactive { get; set; } = true;
         internal event Action<double>? Dragging;
@@ -142,6 +143,20 @@ internal static class MusicParts
             GotKeyboardFocus += (_, _) => Thicken();
             LostKeyboardFocus += (_, _) => Thicken();
             LostMouseCapture += (_, _) => { IsDragging = false; Thicken(); };
+        }
+
+        /// <summary>Stretches of the song to point out, as shares of it: thin lines under the bar.</summary>
+        internal IReadOnlyList<(double From, double To)> Marks
+        {
+            get => _marks;
+            set { if (_marks.SequenceEqual(value)) return; _marks = value; InvalidateVisual(); }
+        }
+
+        protected override void OnRender(DrawingContext dc)
+        {
+            base.OnRender(dc);
+            foreach (var (from, to) in _marks)
+                dc.DrawRoundedRectangle(MarkInk, null, new Rect(from * ActualWidth, ActualHeight / 2 + 6, Math.Max(3, (to - from) * ActualWidth), 2), 1, 1);
         }
 
         private void Thicken() => _track.Height = _fill.Height = Interactive && (IsMouseOver || IsDragging || IsKeyboardFocused) ? 7 : _thin;

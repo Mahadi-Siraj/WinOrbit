@@ -204,6 +204,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Rise / Drift / Wave word entrances; heavier weight on louder sections (variable font)
 - [ ] Echo for repeated words ("oh, oh, oh")
 - [x] **Big Word** lyrics: one huge word at a time *(2.1)*
+- [x] **C** jumps to the next chorus, with marks under the position bar *(2.1)*
 - [x] Edge light in the cover's colours, brighter with the music, never flashing *(2.1)*
 - [x] Lite mode, by itself on battery, weak graphics and while another app fills a screen *(2.1)*
 - [ ] Whole-line reveal for fast songs, automatically

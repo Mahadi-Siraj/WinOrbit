@@ -107,6 +107,7 @@ public sealed class MusicMode : Window
     private MonitorInfo _screen;
 
     private IReadOnlyList<SungLine> _lines = [];
+    private IReadOnlyList<SongShape.Part> _chorus = [];
     private string? _plain;
     private LyricsService.Recording? _lyricsSong;
     private Task<List<LyricLine>?>? _lyricsWords;
@@ -545,7 +546,8 @@ public sealed class MusicMode : Window
         var known = _m.HasTrack && _m.Duration > TimeSpan.Zero;
         _seek.Visibility = _times.Visibility = known ? Visibility.Visible : Visibility.Hidden;
         _seek.Interactive = _m.CanSeek;
-        _seek.ToolTip = _m.CanSeek ? null : $"{_m.Source} doesn't let other apps change the position";
+        _seek.ToolTip = !_m.CanSeek ? $"{_m.Source} doesn't let other apps change the position" : _chorus.Count > 0 ? "C goes to the next chorus" : null;
+        _seek.Marks = known ? SongShape.Marks(_chorus, Shift, _m.Duration.TotalSeconds) : [];
         if (!known || _seek.IsDragging) return;
         _seek.Value = _m.Position.TotalSeconds / _m.Duration.TotalSeconds;
         ShowTimes(_m.Position);
@@ -677,6 +679,7 @@ public sealed class MusicMode : Window
     private void SetWords(IReadOnlyList<SungLine> lines, string? plain)
     {
         _lines = lines;
+        _chorus = SongShape.Chorus(lines);
         _plain = plain;
         _clock = new SongClock();
         _quietOnly = lines.Count == 0 && plain is null;
@@ -898,6 +901,7 @@ public sealed class MusicMode : Window
             case Key.Right: Seek(_m.Position.TotalSeconds + Jump); break;
             case Key.Up: Line(-1); break;
             case Key.Down: Line(1); break;
+            case Key.C: Chorus(); break;
             case Key.S: _shuffle.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); break;
             case Key.R: _repeat.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); break;
             case Key.F: _size.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); break;
@@ -915,6 +919,14 @@ public sealed class MusicMode : Window
         if (_lines.Count == 0) return;
         var now = LyricTiming.LineAt(_lines, _m.Position.TotalSeconds - Shift);
         Seek(_lines[Math.Clamp(now + by, 0, _lines.Count - 1)].At + Shift);
+    }
+
+    /// <summary>Skip to the good part.</summary>
+    private void Chorus()
+    {
+        if (!_m.CanSeek) { if (_m.HasTrack) Hint($"{_m.Source} doesn't let other apps change the position"); return; }
+        if (SongShape.Next(_chorus, _m.Position.TotalSeconds - Shift) is { } at) Seek(at + Shift);
+        else Hint(_lines.Count > 0 ? "No part of this song clearly comes back" : "The chorus is found from the song’s timed words, and there are none");
     }
 
     /// <summary>The player switcher: follow whichever app plays, or stick with one (also used by the island's media tab).</summary>
