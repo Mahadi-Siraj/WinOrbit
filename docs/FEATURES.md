@@ -109,6 +109,7 @@ Can't be done within the rules (say so in the guide): other apps' tray icons and
 - [x] Live glass (Windows 11, opt-in)
 - [x] Curved edges and the liquid lens
 - [x] 13 themes and the Liquid Glass Editor
+- [x] A look spreads from the click, and undo closes it again *(2.1)*
 - [x] Surfaces: Glass, Gradient, Smoked, Solid, Black
 - [x] Colour palettes: Catppuccin, Nord, Dracula, Tokyo Night, Gruvbox, Rosé Pine, Solarized *(2.1)*
 - [x] Touch physics on switches and sliders *(2.1)*

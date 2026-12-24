@@ -169,7 +169,7 @@ public sealed class HomePage : PageBase
         quick.Children.Add(Kit.ToggleRow("Wallpaper colours", null, Hub.Settings.WallpaperAutoExtract, v => { Hub.Settings.WallpaperAutoExtract = v; Hub.Store.Save(); Hub.Theme.Apply(); }, true, Glyph.Color));
         var modes = new[] { ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Light };
         quick.Children.Add(Ui.Text("MODE", "Text.Label").With(t => t.Margin = new Thickness(0, 14, 0, 8)));
-        quick.Children.Add(Kit.Segmented(new[] { "Auto", "Dark", "Light" }, Math.Max(0, Array.IndexOf(modes, Hub.Theme.Current.Mode)), i => Hub.Theme.Edit(t => t.Mode = modes[i]), "Theme mode"));
+        quick.Children.Add(Kit.Segmented(new[] { "Auto", "Dark", "Light" }, Math.Max(0, Array.IndexOf(modes, Hub.Theme.Current.Mode)), i => ThemeSpread.Change(() => Hub.Theme.Edit(t => t.Mode = modes[i])), "Theme mode"));
         quick.Children.Add(Ui.Text("PALETTE", "Text.Label").With(t => t.Margin = new Thickness(0, 16, 0, 8)));
         quick.Children.Add(PaletteStrip(26));
         hero.Children.Add(Kit.Card(quick, new Thickness(20, 16, 20, 18)).At(0, 2));
@@ -395,7 +395,7 @@ public sealed class AppearancePage : PageBase
             Kit.Row("Colour mode", "Auto follows Windows' app mode and updates the moment you change it.",
                 Kit.Segmented(new[] { "Auto", "Dark", "Light", "Scheduled" }, Math.Max(0, Array.IndexOf(modes, t.Mode)), i =>
                 {
-                    Hub.Theme.Edit(x => x.Mode = modes[i]);
+                    ThemeSpread.Change(() => Hub.Theme.Edit(x => x.Mode = modes[i]));
                     scheduleRow.Visibility = modes[i] == ThemeMode.Scheduled ? Visibility.Visible : Visibility.Collapsed;
                 }, "Colour mode"), false),
             scheduleRow)));
@@ -416,11 +416,11 @@ public sealed class AppearancePage : PageBase
             pick.SetResourceReference(StyleProperty, "Button.Icon");
             System.Windows.Automation.AutomationProperties.SetName(pick, preset.Name + " accent");
             var chosen = preset;
-            pick.Click += (_, _) => Hub.Theme.Edit(x =>
+            pick.Click += (_, _) => ThemeSpread.Change(() => Hub.Theme.Edit(x =>
             {
                 x.AccentFromWallpaper = false; x.AccentDark = chosen.Dark; x.AccentLight = chosen.Light;
                 darkAccent.Color = ColorMath.Parse(chosen.Dark); lightAccent.Color = ColorMath.Parse(chosen.Light); custom.Visibility = Visibility.Visible;
-            });
+            }));
             presets.Children.Add(pick);
         }
         Children.Add(Kit.Open(Kit.Fold(Glyph.Personalize, "Accent colour", "Controls, progress and the glow in glass.", null, Kit.FoldState.None,
@@ -439,11 +439,11 @@ public sealed class AppearancePage : PageBase
                 custom.Visibility = v ? Visibility.Collapsed : Visibility.Visible;
             }, false),
             custom,
-            Kit.Row("Use a wallpaper colour", "Click a swatch to make it your accent.", HomePage.PaletteStrip(24, c => Hub.Theme.Edit(x =>
+            Kit.Row("Use a wallpaper colour", "Click a swatch to make it your accent.", HomePage.PaletteStrip(24, c => ThemeSpread.Change(() => Hub.Theme.Edit(x =>
             {
                 x.AccentFromWallpaper = false; x.AccentDark = ColorMath.Hex(ColorMath.ForMode(c, true)); x.AccentLight = ColorMath.Hex(ColorMath.ForMode(c, false));
                 darkAccent.Color = ColorMath.Parse(x.AccentDark); lightAccent.Color = ColorMath.Parse(x.AccentLight); custom.Visibility = Visibility.Visible;
-            }))))));
+            })))))));
 
         var fontIndex = Math.Max(0, Array.FindIndex(Fonts, f => f == t.FontFamily));
         var installed = new HashSet<string>(System.Windows.Media.Fonts.SystemFontFamilies.Select(f => f.Source), StringComparer.OrdinalIgnoreCase);
@@ -546,8 +546,7 @@ public sealed class AppearancePage : PageBase
             pick.Click += (_, _) =>
             {
                 var keyboard = pick.IsKeyboardFocusWithin;
-                Hub.Theme.Use(theme.Id);
-                Rebuild();
+                ThemeSpread.Change(() => { Hub.Theme.Use(theme.Id); Rebuild(); });
                 if (keyboard)
                     SettingsSearch.Walk(this).OfType<Button>().FirstOrDefault(b => Equals(b.Tag, theme.Id))?.Focus();
             };
@@ -702,8 +701,8 @@ public sealed class StudioPage : PageBase
         _name = Ui.Text(Hub.Theme.Current.Name, "Text.Sub", 15);
         nameSp.Children.Add(_name);
         bar.Children.Add(nameSp);
-        _undo = Ui.IconButton(Glyph.Undo, "Undo (Ctrl+Z)", () => { Hub.Theme.Undo(); RefreshAll(); });
-        _redo = Ui.IconButton(Glyph.Redo, "Redo (Ctrl+Y)", () => { Hub.Theme.Redo(); RefreshAll(); });
+        _undo = Ui.IconButton(Glyph.Undo, "Undo (Ctrl+Z)", Undo);
+        _redo = Ui.IconButton(Glyph.Redo, "Redo (Ctrl+Y)", Redo);
         var tools = Kit.Buttons(_undo, _redo,
             Kit.Btn("Reset", () => { if (Dialogs.Confirm("Reset to default?", "This returns the glass, colours and shape to the original built-in values. You can undo it.", "Reset")) { Hub.Theme.ResetToBase(); RefreshAll(); } }, Glyph.Refresh),
             Kit.Btn("Save as…", SaveAs, Glyph.Save),
@@ -788,11 +787,21 @@ public sealed class StudioPage : PageBase
         UpdateHistory();
     }
 
+    private void Undo()
+    {
+        if (Hub.Theme.CanUndo) ThemeSpread.Change(() => { Hub.Theme.Undo(); RefreshAll(); }, closing: true);
+    }
+
+    private void Redo()
+    {
+        if (Hub.Theme.CanRedo) ThemeSpread.Change(() => { Hub.Theme.Redo(); RefreshAll(); });
+    }
+
     public override void OnKey(KeyEventArgs e)
     {
         if (Keyboard.Modifiers != ModifierKeys.Control || Keyboard.FocusedElement is TextBox) return;
-        if (e.Key == Key.Z) { Hub.Theme.Undo(); RefreshAll(); e.Handled = true; }
-        else if (e.Key == Key.Y) { Hub.Theme.Redo(); RefreshAll(); e.Handled = true; }
+        if (e.Key == Key.Z) { Undo(); e.Handled = true; }
+        else if (e.Key == Key.Y) { Redo(); e.Handled = true; }
     }
 
     private void SaveAs()

@@ -263,20 +263,20 @@ public sealed class WelcomeFlow : Border
 
         var modes = new[] { ThemeMode.Dark, ThemeMode.Light, ThemeMode.Auto };
         root.Children.Add(Kit.Row("Dark or light", "Auto follows Windows.",
-            Kit.Segmented(new[] { "Dark", "Light", "Auto" }, Math.Max(0, Array.IndexOf(modes, Hub.Theme.Current.Mode)), i => { Hub.Theme.Edit(t => t.Mode = modes[i]); Render(); }, "Dark or light"), false, Glyph.Moon));
+            Kit.Segmented(new[] { "Dark", "Light", "Auto" }, Math.Max(0, Array.IndexOf(modes, Hub.Theme.Current.Mode)), i => ThemeSpread.Change(() => { Hub.Theme.Edit(t => t.Mode = modes[i]); Render(); }), "Dark or light"), false, Glyph.Moon));
         root.Children.Add(SettingsPage.EffortRow());
         if (!solid && PcFit.Level != Effort.Light) root.Children.Add(AppearancePage.LiveGlassRow());
         return root;
     }
 
     /// <summary>Puts a look on and keeps dark or light as it was.</summary>
-    private void Wear(Action change)
+    private void Wear(Action change) => ThemeSpread.Change(() =>
     {
         var mode = Hub.Theme.Current.Mode;
         change();
         if (Hub.Theme.Current.Mode != mode) Hub.Theme.Edit(t => t.Mode = mode);
         Render();
-    }
+    });
 
     /// <summary>Show the sample in the surface picked (Glass keeps the stage's own wallpaper slice).</summary>
     private static void Dress(GlassSurface g, string material)

@@ -38,7 +38,7 @@ public sealed class WallpaperPage : PageBase
         info.Children.Add(Ui.Text(liveName ?? (string.IsNullOrEmpty(path) ? "Solid colour" : Path.GetFileName(path)), "Text.Sub", 15).With(t => { t.Margin = new Thickness(0, 4, 0, 2); t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; }));
         info.Children.Add(Ui.Text((Hub.Wallpaper.UsingLiveCapture ? $"Snapshot {Hub.Wallpaper.LastCapture:HH:mm} · " : $"Fit: {Hub.Wallpaper.Fit} · ") + $"{(Hub.Wallpaper.Palette.AverageLuminance > 0.5 ? "bright" : "dark")} image" + (Monitors.All().Count > 1 ? $" · {Monitors.All().Count} displays" : ""), "Text.Caption", 12));
         info.Children.Add(Ui.Text("EXTRACTED PALETTE", "Text.Label").With(t => t.Margin = new Thickness(0, 18, 0, 8)));
-        info.Children.Add(HomePage.PaletteStrip(30, c => Hub.Theme.Edit(x => { x.AccentFromWallpaper = false; x.AccentDark = ColorMath.Hex(ColorMath.ForMode(c, true)); x.AccentLight = ColorMath.Hex(ColorMath.ForMode(c, false)); })));
+        info.Children.Add(HomePage.PaletteStrip(30, c => ThemeSpread.Change(() => Hub.Theme.Edit(x => { x.AccentFromWallpaper = false; x.AccentDark = ColorMath.Hex(ColorMath.ForMode(c, true)); x.AccentLight = ColorMath.Hex(ColorMath.ForMode(c, false)); }))));
         info.Children.Add(Ui.Text("Click a colour to use it as your accent.", "Text.Caption", 11.5));
         info.Children.Add(Kit.Buttons(
             Kit.Btn("Change wallpaper", () => Island.IslandWindow.OpenUri("ms-settings:personalization-background"), Glyph.Picture),

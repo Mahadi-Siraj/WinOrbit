@@ -228,6 +228,30 @@ public sealed class ThemeEngine
             : ColorMath.Parse(dark ? t.AccentDark : t.AccentLight, palette.Accent);
         Accent = ColorMath.ForMode(accentBase, dark);
 
+        // All at once: told about a hundred resources one by one, every open window looks each of them up again.
+        _resources.BeginInit();
+        try { Fill(_resources, t, g, palette, dark); }
+        finally { _resources.EndInit(); }
+
+        Motion.Intensity = SurfaceTokens.MotionLevel(t.Animation, _store.Settings.General.ReducedMotion,
+            SystemParameters.ClientAreaAnimation, SystemParameters.HighContrast);
+
+        _wallpaper.SetGlass(g.Blur, g.BackdropSaturation);
+        Applied?.Invoke();
+    }
+
+    /// <summary>Refills a small set of colours with one notice, or empties it. Emptying is never part of the one notice:
+    /// that only names what the set holds afterwards, so what went would stay on the screen.</summary>
+    internal static void Swap(ResourceDictionary set, Action<ResourceDictionary>? fill)
+    {
+        if (fill is null) { set.Clear(); return; }
+        set.BeginInit();
+        try { fill(set); }
+        finally { set.EndInit(); }
+    }
+
+    private void Fill(ResourceDictionary r, Theme t, GlassParams g, Palette palette, bool dark)
+    {
         var ink = dark ? Colors.White : Colors.Black;
 
         // Readability guard: if the wallpaper is too bright (dark mode) or too dark (light mode) for the
@@ -237,7 +261,6 @@ public sealed class ThemeEngine
         var liquid = EffectiveLiquid(g.Liquid, _store.Settings.General.LiquidGlass);
         var tintOpacity = ReadableTintOpacity(_wallpaper.Palette.AverageLuminance, ColorMath.Luminance(tint), g.TintOpacity, dark, liquid);
 
-        var r = _resources;
         void B(string key, Color c) { var b = new SolidColorBrush(c); b.Freeze(); r[key] = b; }
 
         B("T.Text", text);
@@ -245,16 +268,9 @@ public sealed class ThemeEngine
         B("T.Text2", text.Alpha(secondaryAlpha));
         B("T.Text3", text.Alpha(faintAlpha));
         SetAccent(r, Accent, dark);
-        SettingsAccent.Clear();
-        ChosenAccent.Clear();
-        if (SettingsColours.Accent(Accent, dark, tint) is { } own)
-        {
-            foreach (var (set, colour) in new[] { (SettingsAccent, own), (ChosenAccent, Accent) })
-            {
-                SetAccent(set, colour, dark);
-                SurfaceTokens.ApplySelection(set, dark, colour);
-            }
-        }
+        var own = SettingsColours.Accent(Accent, dark, tint);
+        foreach (var (set, colour) in new[] { (SettingsAccent, own), (ChosenAccent, own is null ? (Color?)null : Accent) })
+            Swap(set, colour is { } c ? d => { SetAccent(d, c, dark); SurfaceTokens.ApplySelection(d, dark, c); } : null);
         foreach (var (key, colour) in SettingsColours.Icons) B(key, Readable(colour, dark, tint));
         var chosen = _store.Settings.General.SubjectColours;
         foreach (var s in SubjectColours.All)
@@ -347,12 +363,6 @@ public sealed class ThemeEngine
         r["F.Sub"] = 16.0 * fs;
         r["F.Title"] = 22.0 * fs;
         r["F.Display"] = 34.0 * fs;
-
-        Motion.Intensity = SurfaceTokens.MotionLevel(t.Animation, _store.Settings.General.ReducedMotion,
-            SystemParameters.ClientAreaAnimation, SystemParameters.HighContrast);
-
-        _wallpaper.SetGlass(g.Blur, g.BackdropSaturation);
-        Applied?.Invoke();
     }
 
     /// <summary>
