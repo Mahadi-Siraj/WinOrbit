@@ -324,6 +324,17 @@ public static partial class Native
     [LibraryImport(User32)] public static partial IntPtr GetWindow(IntPtr hWnd, uint cmd);
     [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool IsIconic(IntPtr hWnd);
     [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool IsWindow(IntPtr hWnd);
+    [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool GetWindowPlacement(IntPtr hWnd, ref WINDOWPLACEMENT place);
+    [LibraryImport(User32, SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool SetWindowPlacement(IntPtr hWnd, ref WINDOWPLACEMENT place);
+    public const uint SW_SHOWNORMAL = 1, SW_SHOWMINIMIZED = 2, SW_SHOWMAXIMIZED = 3, SW_SHOWNOACTIVATE = 4, SW_SHOWMINNOACTIVE = 7, WPF_ASYNCWINDOWPLACEMENT = 4;
+    [StructLayout(LayoutKind.Sequential)]
+    public struct WINDOWPLACEMENT
+    {
+        public uint length, flags, showCmd;
+        public POINT ptMinPosition, ptMaxPosition;
+        public RECT rcNormalPosition;
+        public static WINDOWPLACEMENT New() => new() { length = (uint)Marshal.SizeOf<WINDOWPLACEMENT>() };
+    }
     [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool ShowWindowAsync(IntPtr hWnd, int command);
     [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool ScreenToClient(IntPtr hWnd, ref POINT point);
     [LibraryImport(User32, EntryPoint = "PostMessageW", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
@@ -599,7 +610,42 @@ public static partial class Native
         finally { Marshal.Release(p); }
     }
 
+    [LibraryImport(Shell32)] private static partial int SHGetPropertyStoreForWindow(IntPtr hWnd, in Guid iid, out IntPtr store);
+
+    /// <summary>The app id a window says it belongs to (a Store app inside its frame), or null.</summary>
+    internal static string? AppIdOfWindow(IntPtr hWnd)
+    {
+        if (SHGetPropertyStoreForWindow(hWnd, typeof(IPropertyStore).GUID, out var p) != 0 || p == IntPtr.Zero) return null;
+        IPropertyStore store;
+        try { store = (IPropertyStore)Marshal.GetObjectForIUnknown(p); }
+        finally { Marshal.Release(p); }
+        try
+        {
+            var key = new PropertyKey { fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), pid = 5 };     // PKEY_AppUserModel_ID
+            if (store.GetValue(ref key, out var v) != 0) return null;
+            try { return v.Type == 31 /* VT_LPWSTR */ ? Marshal.PtrToStringUni(v.Pointer) : null; }
+            finally { PropVariantNative.PropVariantClear(ref v); }
+        }
+        finally { Marshal.ReleaseComObject(store); }
+    }
+
     // ======================================================================================== kernel32
+
+    [LibraryImport(Kernel32, StringMarshalling = StringMarshalling.Utf16)] private static partial int GetApplicationUserModelId(IntPtr process, ref uint length, Span<char> id);
+
+    /// <summary>The id of an app that came as a package (Notepad, Terminal), or null for an ordinary program.</summary>
+    internal static string? AppIdOfProcess(uint pid)
+    {
+        var h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (h == IntPtr.Zero) return null;
+        try
+        {
+            Span<char> buffer = stackalloc char[256];
+            var length = (uint)buffer.Length;
+            return GetApplicationUserModelId(h, ref length, buffer) == 0 && length > 1 ? new string(buffer[..(int)(length - 1)]) : null;
+        }
+        finally { CloseHandle(h); }
+    }
 
     [LibraryImport(Kernel32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool GetSystemTimes(out FILETIME idle, out FILETIME kernel, out FILETIME user);
     [LibraryImport(Kernel32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX status);

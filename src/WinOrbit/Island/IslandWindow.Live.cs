@@ -151,7 +151,7 @@ public partial class IslandWindow
 
     private static readonly Color Neutral = Color.FromRgb(0xA1, 0xA1, 0xAA), KeyLit = Color.FromRgb(0xF4, 0xF4, 0xF5);
 
-    private Color AccentColor() => (TryFindResource("T.Accent") as SolidColorBrush)?.Color ?? BtBlue;
+    internal Color AccentColor() => (TryFindResource("T.Accent") as SolidColorBrush)?.Color ?? BtBlue;
 
     private void OnLockKey(DeviceEvents.LockKey key, bool on)
     {

@@ -258,6 +258,29 @@ public sealed class LauncherWord
     public List<string> Steps { get; set; } = new();
 }
 
+/// <summary>Where the windows of some apps were, under a name. What the windows showed or were called is not kept.</summary>
+public sealed class SavedDesk
+{
+    public string Name { get; set; } = "";
+    /// <summary>Front-most first.</summary>
+    public List<DeskWindow> Windows { get; set; } = new();
+}
+
+public sealed class DeskWindow
+{
+    /// <summary>The path of the program, or the id of an app from the Store.</summary>
+    public string App { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Screen { get; set; } = "";
+    /// <summary>Parts of the screen's usable area, 0 to 1.</summary>
+    public double X { get; set; }
+    public double Y { get; set; }
+    public double Width { get; set; } = 0.5;
+    public double Height { get; set; } = 0.5;
+    /// <summary>Maximised; the other numbers are its size when it is made smaller again.</summary>
+    public bool Full { get; set; }
+}
+
 public sealed class WidgetInstance
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..10];
@@ -440,6 +463,8 @@ public sealed class GeneralSettings
     public bool LauncherFiles { get; set; } = true;
     /// <summary>Words of your own in the launcher, each opening one or more things.</summary>
     public List<LauncherWord> LauncherWords { get; set; } = new();
+    /// <summary>Saved places of windows, opened with "desk" and a name in the launcher.</summary>
+    public List<SavedDesk> Desks { get; set; } = new();
     /// <summary>The welcome card (choose a starting style) was completed or dismissed.</summary>
     public bool WelcomeDone { get; set; }
     /// <summary>Main window material: "acrylic" (blurs what is behind), "mica" (wallpaper tint) or "glass" (WinOrbit's own).</summary>

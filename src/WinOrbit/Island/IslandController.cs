@@ -269,6 +269,12 @@ public sealed class IslandController
     }
     /// <summary>One of WinOrbit's own cards (an update is out, say); clicking it runs <paramref name="onClick"/>.</summary>
     public void Card(string glyph, string title, string subtitle, Color color, double seconds, Action onClick) { foreach (var w in _windows) w.ShowCard(glyph, title, subtitle, color, seconds, onClick: onClick); }
+    /// <summary>A desk being saved or put back: its picture on every island, each pane filling as its window lands.</summary>
+    internal void DeskCard(Services.WindowPlaces.Run run, string title, string subtitle, double seconds, (string Name, Action Do)? action = null)
+    {
+        foreach (var w in _windows)
+            w.ShowCard(Design.Glyph.Tiles, title, subtitle, w.AccentColor(), seconds, picture: new Design.DeskMap(run, 78, 44), actions: action is { } a ? [("", a.Name, a.Do)] : null);
+    }
     /// <summary>A screenshot or recording WinOrbit made: its card on every island. False when no island is showing.</summary>
     public bool Captured(string? path, ImageSource? thumb, bool video, string detail, bool copied = false)
     {

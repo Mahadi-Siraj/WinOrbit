@@ -19,6 +19,7 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 - 🔍 **Magnifying lens**: a round glass flies out of the island to your pointer and enlarges the live screen under it. Clicks go through it; Ctrl + wheel zooms
 - 🔎 **The launcher finds your files**: type part of a name. It uses the index Windows already keeps, so nothing leaves your PC. `file budget` looks among files only
 - 🪄 **Words of your own**: `study` opens your folder, starts your music app and a 50-minute timer; `yt lofi` searches YouTube. Make them in Settings, and see how each line was understood before you save
+- 🧩 **Put my windows back**: type `save desk study` once. Later `desk study` opens the missing apps and puts every window where it was, while a little map in the island fills in. Undo is one click
 - 🌕 **Tonight's moon on your desktop**: a new widget draws the real moon, with its seas, its craters and the true edge of its night. Slide along the month and watch the shadow cross it. Type `full moon` in the launcher for the date. Worked out on your PC
 - ⏳ **A countdown made of lights**: one light for every day until your exam, trip or birthday, and one goes out each midnight. Type `days until 12 june` in the launcher, or `days until ramadan`, and Enter puts it on the desktop
 - 🤫 **Quiet for an hour**: right-click the island, or type `quiet 2h`. Pop-ups stay away, and one line at the end tells you what there was. You can also hide the island for a while; it comes back by itself

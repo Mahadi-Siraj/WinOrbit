@@ -226,6 +226,7 @@ public sealed partial class SettingsPage : PageBase
             Kit.Adv(HotkeyRow("Open WinOrbit", G.HotkeyMain, v => G.HotkeyMain = v))));
 
         Children.Add(OwnWordsFold());
+        Children.Add(DesksFold());
 
         var C = Hub.Settings.Capture;
         Children.Add(Kit.Fold(Glyph.Photo, "Screenshots & screen recording", "What the capture bar saves and shows.",

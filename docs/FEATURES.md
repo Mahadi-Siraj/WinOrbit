@@ -387,7 +387,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [x] Screenshot annotation *(2.1)*: arrows, boxes, pen, marker, numbers, text, glass that really hides, and one button that finds private details
 - [ ] PC health card: disk space, uptime, battery health, pending restart
 - [ ] Network details (adapter, IP, gateway, DNS) shown locally
-- [ ] "Open these apps in these positions" as a launcher command
+- [x] "Open these apps in these positions" as a launcher command *(2.1)*: `save desk study`, then `desk study`, with a map that fills in as the windows land
 - [ ] Small milestone moments (first focus week): a quiet check, no confetti
 
 ### Curate existing features — [14 §68](research/14-feature-decisions-and-inventory.md#68-existing-features-keep-redesign-merge-or-remove)

@@ -21,6 +21,7 @@ public static class Hub
     public static MediaService Media { get; set; } = null!;
     public static TimerService Timers { get; set; } = null!;
     public static SleepTimer Sleep { get; set; } = null!;
+    internal static WindowPlaces Desks { get; } = new();
     internal static StepAway StepAway { get; set; } = null!;
     internal static FocusSound FocusSound { get; set; } = null!;
     internal static SongReliefs? SongReliefs { get; set; }

@@ -96,7 +96,7 @@ internal static partial class OwnWords
 
     /// <summary>The phrases and actions a line can name. The words that open a dialog or need a pointer are left to the launcher.</summary>
     private static LauncherItem? Action(string step, IReadOnlyList<LauncherItem> snapshot) =>
-        GlowCommand.Item(step) ?? DayCommand.Item(step) ?? SleepCommand.Item(step, Hub.Sleep, Hub.Media.IsPlaying) ?? LevelCommand.Item(step) ?? RestCommand.Item(step) ?? TimerCommand.Item(step, Hub.Timers)
+        GlowCommand.Item(step) ?? DayCommand.Item(step) ?? SleepCommand.Item(step, Hub.Sleep, Hub.Media.IsPlaying) ?? LevelCommand.Item(step) ?? RestCommand.Item(step) ?? DeskCommand.Item(step, true) ?? TimerCommand.Item(step, Hub.Timers)
         ?? snapshot.FirstOrDefault(i => i.Title.Equals(step, StringComparison.OrdinalIgnoreCase));
 
     private static bool Settled(string step) => Pairs.Any(p => p.Contains(step, StringComparer.OrdinalIgnoreCase));
@@ -106,7 +106,7 @@ internal static partial class OwnWords
 
     /// <summary>What can be picked instead of typed: the actions there are now, and the other half of each pair.</summary>
     internal static IReadOnlyList<string> Offered() =>
-        [.. LauncherIndex.Snapshot().Where(i => i.Kind == ItemKind.Action && i.Key != NewKey && !i.Key.StartsWith("act:timer-stop") && !i.Key.StartsWith("act:record-stop")).Select(i => i.Title)
+        [.. LauncherIndex.Snapshot().Where(i => i.Kind == ItemKind.Action && i.Key != NewKey && !i.Key.StartsWith("act:desk-") && !i.Key.StartsWith("act:timer-stop") && !i.Key.StartsWith("act:record-stop")).Select(i => i.Title)
             .Concat(Pairs.SelectMany(p => p)).Distinct().Order(StringComparer.CurrentCultureIgnoreCase)];
 
     internal const string NewKey = "act:word-new";

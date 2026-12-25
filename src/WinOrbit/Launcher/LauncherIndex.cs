@@ -40,6 +40,7 @@ public static class LauncherIndex
     internal static Task RefreshApps() => Apps.Refresh();
     internal static Task RefreshRecent() => Recent.Refresh();
     internal static LauncherItem? AppNamed(string name) => Apps.Items.FirstOrDefault(i => i.Title.Equals(name, StringComparison.OrdinalIgnoreCase));
+    internal static LauncherItem? AppWithId(string id) => Apps.Items.FirstOrDefault(i => id.Equals(i.AppId, StringComparison.OrdinalIgnoreCase));
     internal static IReadOnlyList<string> AppNames() => [.. Apps.Items.Select(i => i.Title).Order(StringComparer.CurrentCultureIgnoreCase)];
     /// <summary>The actions that ask for a second Enter, also as a step of a word of your own.</summary>
     internal static readonly string[] AsksFirst = ["Lock the PC", "Sleep"];
@@ -155,6 +156,7 @@ public static class LauncherIndex
             Design.Glyph.Music, () => Island.MusicMode.Preview());
         yield return Act("widgets", Hub.Settings.Layout.WidgetsVisible ? "Hide widgets" : "Show widgets", "WinOrbit", "widgets desktop toggle", Design.Glyph.Tiles, () => Hub.Widgets.ToggleAll());
         foreach (var rest in RestCommand.Always()) yield return rest;
+        foreach (var desk in DeskCommand.Always()) yield return desk;
         yield return Act("centre", "Centre the island", "Dynamic Island", "center centre island notch middle", Design.Glyph.More, () => Hub.Island.Centre());
         yield return Act("preview-charging", "Preview: charging animation", "Dynamic Island", "preview demo charging battery", Design.Glyph.Battery, () => Hub.Island.Feedback.PreviewCharging());
         yield return Act("preview-low", "Preview: low battery", "Dynamic Island", "preview demo battery low", Design.Glyph.Warning, () => Hub.Island.Demo("low"));
@@ -260,6 +262,7 @@ public static class LauncherIndex
         if (SleepCommand.Item(q, Hub.Sleep, Hub.Media.IsPlaying) is { } sleep) results.Add(sleep);
         if (LevelCommand.Item(q) is { } level) results.Add(level);
         if (RestCommand.Item(q) is { } rest) results.Add(rest);
+        if (DeskCommand.Item(q) is { } desk) { results.Add(desk); candidates = candidates.Where(i => i.Key != desk.Key); }
         if (TimerCommand.Item(q, Hub.Timers) is { } timer) results.Add(timer);
         if (ReminderCommand.Item(q) is { } reminder) results.Add(reminder);
         if (PrayerCommand.Item(q) is { } prayer) results.Add(prayer);

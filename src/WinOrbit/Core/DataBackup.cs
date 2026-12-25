@@ -251,7 +251,7 @@ internal static class DataBackup
             var settings = JsonSerializer.Deserialize<AppSettings>(input, Json.ReadOptions);
             if (settings?.Island is null || settings.General is null) throw new InvalidDataException("Invalid settings.");
             var aiPaused = KeepAccess(settings, current);
-            leftOut += Launcher.OwnWords.DropRemote(settings.General.LauncherWords, current.General.LauncherWords) + DropPicture(settings.MusicMode, current.MusicMode) + DropRemote(settings.Island, settings.Widgets, current) + (settings.Previous is { } before ? DropRemote(before.Island, before.Widgets, current) : 0);
+            leftOut += Launcher.OwnWords.DropRemote(settings.General.LauncherWords, current.General.LauncherWords) + Services.WindowPlaces.DropRemote(settings.General.Desks, current.General.Desks) + DropPicture(settings.MusicMode, current.MusicMode) + DropRemote(settings.Island, settings.Widgets, current) + (settings.Previous is { } before ? DropRemote(before.Island, before.Widgets, current) : 0);
             if (!Json.Write(file, settings)) throw new IOException("Cannot prepare restored settings.");
             return aiPaused;
         }
