@@ -253,14 +253,45 @@ internal sealed class DayBoard : Grid
     }
 
     /// <summary>Puts something at a time of a day, or moves it there, and says so.</summary>
-    internal static string Plan(string title, DateTime when, CalendarEvent? moved = null, bool dropped = false) =>
-        Kept(DayNow.Plan(Hub.Store.Data.Events, title, when, DateTime.Now, moved, dropped));
-
-    private static string Kept(CalendarEvent ev)
+    internal static string Plan(string title, DateTime when, CalendarEvent? moved = null, bool dropped = false)
     {
+        var events = Hub.Store.Data.Events;
+        var was = events.ConvertAll(e => (Event: e, e.Date, e.Time));
+        var ev = DayNow.Plan(events, title, when, DateTime.Now, moved is null ? null : Now(moved), dropped);
+        var old = was.FindIndex(w => ReferenceEquals(w.Event, ev));
+        if (old < 0) return Kept(ev);
+        return Kept(ev, () => (ev.Date, ev.Time) = (was[old].Date, was[old].Time));
+    }
+
+    /// <summary>The event as it is in the calendar: an import puts a new one, with the same id, in the place of the old.</summary>
+    internal static CalendarEvent Now(CalendarEvent e)
+    {
+        var events = Hub.Store.Data.Events;
+        return events.Contains(e) ? e : events.FirstOrDefault(o => o.Id == e.Id) ?? e;
+    }
+
+    /// <summary>Takes an event out of the calendar; undo puts it back.</summary>
+    internal static void Remove(CalendarEvent ev)
+    {
+        ev = Now(ev);
+        var at = Hub.Store.Data.Events.IndexOf(ev);
+        if (at < 0) return;
+        Hub.Store.Data.Events.RemoveAt(at);
+        Changed(() => Hub.Store.Data.Events.Insert(Math.Min(at, Hub.Store.Data.Events.Count), ev));
+    }
+
+    /// <param name="back">How it was before; null: it was not there.</param>
+    private static string Kept(CalendarEvent ev, Action? back = null)
+    {
+        Changed(back ?? (() => Hub.Store.Data.Events.Remove(ev)));
+        return Lang.F($"In your calendar: {ev.Title}, {DayNow.When(ev, DateTime.Now, Hub.Settings.General.Use24Hour)}");
+    }
+
+    private static void Changed(Action back)
+    {
+        Hub.Day.Changing(() => { back(); Hub.Island?.RefreshCalendar(); });
         Hub.Store.SaveData();
         Hub.Island?.RefreshCalendar();
-        return Lang.F($"In your calendar: {ev.Title}, {DayNow.When(ev, DateTime.Now, Hub.Settings.General.Use24Hour)}");
     }
 
     /// <summary>Does it and says what is so now.</summary>

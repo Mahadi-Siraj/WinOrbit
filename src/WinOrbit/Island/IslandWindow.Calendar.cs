@@ -120,8 +120,7 @@ public partial class IslandWindow
         System.Windows.Automation.AutomationProperties.SetName(remove, Lang.F($"Remove {ev.Title}"));
         remove.Click += (_, _) =>
         {
-            Events.Remove(ev);
-            Hub.Store.SaveData();
+            Day.DayBoard.Remove(ev);
             UpdateCalendar();
             CalView.Build();
         };

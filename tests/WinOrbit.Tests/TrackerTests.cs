@@ -278,6 +278,11 @@ public class TrackerTests
         Assert.Equal((-8.5, "lunch"), (spent.Amount, spent.Note));
         Assert.Null(DayWords.Read("reading about ships", kinds, false));
         Assert.Null(DayWords.Read("water", kinds, false, water: false));
+        // A time of day is an event, not an amount.
+        kinds.Add(new() { Id = "sleep", Name = "Sleep", Measure = Trackers.Number, Unit = "h" });
+        foreach (var at in new[] { "sleep 10 PM", "sleep 10pm", "sleep 10:30", "sleep 10 p.m.", "money 5 pm talk", "sleep 9 am tomorrow" }) Assert.Null(DayWords.Read(at, kinds, false));
+        Assert.Equal(7.5, DayWords.Read("sleep 7.5 h", kinds, false)!.Amount);
+        Assert.Equal("amber beads", DayWords.Read("money 5 amber beads", kinds, false)!.Note);
     }
 
     // ----- old files, and the desk -----
@@ -347,6 +352,54 @@ public class TrackerTests
         day.Delete("read");
         Assert.False(day.Used("read"));
         Assert.DoesNotContain("read", day.Shown.Select(k => k.Id));
+    });
+
+    /// <summary>A press by mistake, taken back, leaves nothing behind: what the tracker measures can still be chosen.</summary>
+    [Fact]
+    public void A_press_taken_back_was_never_there() => SettingsDesk.Run(() =>
+    {
+        var day = Hub.Day;
+        day.Arrange(s => Trackers.Use(s, ["gym", "money"]));
+        day.Press(day.Kind("gym"), DateTime.Today);
+        Assert.True(day.Used("gym"));
+        day.Press(day.Kind("gym"), DateTime.Today);
+        Assert.False(day.Used("gym"));
+        day.Undo();
+        Assert.True(day.Used("gym"));
+        day.Note(day.Kind("money"), 5, DateTime.Today);
+        day.Forget(day.Kind("money"), day.LastNote(day.Kind("money"), DateTime.Today)!);
+        Assert.False(day.Used("money"));
+        day.Undo();
+        Assert.Equal(5, day.LastNote(day.Kind("money"), DateTime.Today)!.Amount);
+    });
+
+    [Fact]
+    public void An_event_that_was_moved_made_or_removed_can_be_put_back() => SettingsDesk.Run(() =>
+    {
+        var events = Hub.Store.Data.Events;
+        events.Clear();
+        var today = DateTime.Today;
+        CalendarEvent first = new() { Title = "First", Date = today.AddDays(1), Time = TimeSpan.FromHours(9) }, last = new() { Title = "Last", Date = today.AddDays(2) };
+        events.AddRange([first, last]);
+        DayBoard.Plan("First", today.AddDays(1).AddHours(15), first);
+        Assert.Equal(TimeSpan.FromHours(15), first.Time);
+        Hub.Day.Undo();
+        Assert.Equal(TimeSpan.FromHours(9), first.Time);
+        DayBoard.Remove(first);
+        Assert.Equal([last], events);
+        Hub.Day.Undo();
+        Assert.Equal([first, last], events);
+        DayBoard.Plan("New", today.AddDays(1).AddHours(12));
+        Assert.Equal(3, events.Count);
+        Hub.Day.Undo();
+        Assert.Equal([first, last], events);
+        // An import replaces its events; the one with the same id is the one that is meant.
+        var again = new CalendarEvent { Id = first.Id, Title = "First", Date = first.Date, Time = first.Time };
+        events[0] = again;
+        DayBoard.Remove(first);
+        Assert.Equal([last], events);
+        Hub.Day.Undo();
+        Assert.Equal([again, last], events);
     });
 
     [Fact]

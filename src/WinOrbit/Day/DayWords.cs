@@ -16,6 +16,9 @@ internal static partial class DayWords
     private static partial Regex Water();
     [GeneratedRegex(@"^(?:start|begin|track|stop|end|finish)(?=\s|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Verb();
+    /// <summary>What follows a number that is a time of day: ":30", "pm", "a.m.".</summary>
+    [GeneratedRegex(@"^(?::\d|[ap]\.?m\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Clock();
 
     /// <summary>
     /// Null unless the whole line is an order: "study maths" and "buy water" are things to do, not orders.
@@ -54,6 +57,8 @@ internal static partial class DayWords
             if (text.Equals(name, StringComparison.OrdinalIgnoreCase)) return one ? new(DayAct.Note, kind.Id, Amount: 1) : null;
             if (kind.Measure == Trackers.Tick || !text.StartsWith(name + " ", StringComparison.OrdinalIgnoreCase)) continue;
             if (Trackers.Read(kind, text[(name.Length + 1)..]) is not { } read) continue;
+            // "sleep 10 PM" is for the calendar.
+            if (Clock().IsMatch(read.Note)) continue;
             // "reading 3 books by May" is something to do; money and values may have words with them.
             if (read.Note.Length > 0 && kind.Measure is not (Trackers.Money or Trackers.Number)) continue;
             return new(DayAct.Note, kind.Id, Amount: read.Amount, Note: read.Note);

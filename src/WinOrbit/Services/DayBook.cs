@@ -395,6 +395,9 @@ internal sealed class DayBook
 
     internal bool CanUndo => _undo is not null;
 
+    /// <summary>Something else of the day was changed, such as an event: this is how it goes back.</summary>
+    internal void Changing(Action back) => _undo = back;
+
     internal void Undo()
     {
         if (_undo is not { } undo) return;
@@ -442,6 +445,9 @@ internal sealed class DayBook
 
     private List<DayMark> Marks(string id) => Data.Marks.TryGetValue(id, out var m) && m is not null ? m : [];
 
+    /// <summary>Without marks there is nothing to keep, and the tracker counts as unused.</summary>
+    private void Keep(string id, List<DayMark>? marks) { if (marks is { Count: > 0 }) Data.Marks[id] = marks; else Data.Marks.Remove(id); }
+
     internal bool Light(DateTime day) => Data.LightDays.Contains(DayMath.Key(day));
 
     /// <summary>A light day: half the goal is enough, and the streak goes on.</summary>
@@ -482,8 +488,8 @@ internal sealed class DayBook
         var next = Trackers.Noted(kind.Measure, had ? was! : [], amount, day.Date + DateTime.Now.TimeOfDay, note);
         // None left to take back, or ticked already: there is nothing to undo either.
         if (kind.Measure is not (Trackers.Number or Trackers.Money) && Trackers.On(next, day) == (had ? Trackers.On(was!.Where(m => m is not null), day) : 0)) return;
-        Data.Marks[kind.Id] = next;
-        _undo = () => { if (had) Data.Marks[kind.Id] = was!; else Data.Marks.Remove(kind.Id); };
+        Keep(kind.Id, next);
+        _undo = () => Keep(kind.Id, was);
         Raise();
     }
 
@@ -494,8 +500,8 @@ internal sealed class DayBook
     {
         var was = Marks(kind.Id);
         if (!was.Contains(mark)) return;
-        Data.Marks[kind.Id] = was.Where(m => m != mark).ToList();
-        _undo = () => Data.Marks[kind.Id] = was;
+        Keep(kind.Id, was.Where(m => m != mark).ToList());
+        _undo = () => Keep(kind.Id, was);
         Raise();
     }
 

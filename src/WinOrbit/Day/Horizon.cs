@@ -358,6 +358,7 @@ internal sealed class Horizon : Canvas
     private static void Fill(ContextMenu menu, CalendarEvent e, DateTime now)
     {
         menu.Items.Clear();
+        e = DayBoard.Now(e);
         void Item(string text, Action act)
         {
             var i = new MenuItem { Header = text };
@@ -380,7 +381,7 @@ internal sealed class Horizon : Canvas
             Item(counted ? Lang.T("Don't count down to it") : Lang.T("Count down to it"), () => { RunwayMath.Count(Hub.Store.Data.Events, e, !counted, DateTime.Today); Hub.Store.SaveData(); });
         }
         if (menu.Items.Count > 0) menu.Items.Add(new Separator());
-        Item(Lang.T("Remove"), () => { Hub.Store.Data.Events.Remove(e); Hub.Store.SaveData(); Hub.Island?.RefreshCalendar(); });
+        Item(Lang.T("Remove"), () => DayBoard.Remove(e));
     }
 
     /// <summary>What does not move: the ranges of the days before, the sun's way and the sun, and the threads.</summary>
