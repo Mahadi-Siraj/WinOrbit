@@ -279,7 +279,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Mic and speaker test (level meter + test tone)
 - [ ] Scroll on island = volume, Shift+scroll = brightness, Ctrl+scroll = current app's volume
 - [ ] Option to show nothing on volume changes
-- [ ] Device name on the volume pill when there are several outputs
+- [x] The volume pill shows which output is playing (headphones, screen or speakers) when there are several *(2.1)*
 
 ### Widgets, clocks and desktop — [12 §43–47](research/12-design-activities-controls-widgets.md#43-widgets)
 - [ ] Widget edit mode (right-click → Edit widgets), group move, gallery

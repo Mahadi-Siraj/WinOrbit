@@ -18,6 +18,11 @@ public sealed class AudioWatcher : IDisposable
     /// <summary>An output came or went, or another one is the default now. On the UI thread.</summary>
     internal event Action? OutputsChanged;
 
+    private string? _output;
+    /// <summary>What the sound comes out of, when there is a choice; "" with a single output. Asked for once per change.</summary>
+    internal string Output => _output ??= AudioDevices.List() is { Count: > 1 } all && all.Find(d => d.IsDefault) is { } now ? now.Name : "";
+    private void Changed() { _output = null; OutputsChanged?.Invoke(); }
+
     private readonly Dispatcher _ui;
     private IMMDeviceEnumerator? _enumerator;
     private IAudioEndpointVolume? _volume;
@@ -138,7 +143,7 @@ public sealed class AudioWatcher : IDisposable
         public int OnDeviceStateChanged(string id, int state)
         {
             MicMeter.Stale();
-            _owner._ui.BeginInvoke(() => _owner.OutputsChanged?.Invoke());
+            _owner._ui.BeginInvoke(_owner.Changed);
             return 0;
         }
         public int OnDeviceAdded(string id) => 0;
@@ -146,7 +151,7 @@ public sealed class AudioWatcher : IDisposable
         public int OnDefaultDeviceChanged(int flow, int role, string? id)
         {
             if (flow == 1) MicMeter.Stale();   // eCapture
-            if (flow == 0 && role == 1) _owner._ui.BeginInvoke(() => { _owner.Attach(); _owner.OutputsChanged?.Invoke(); });   // eRender, eMultimedia
+            if (flow == 0 && role == 1) _owner._ui.BeginInvoke(() => { _owner.Attach(); _owner.Changed(); });   // eRender, eMultimedia
             return 0;
         }
         public int OnPropertyValueChanged(string id, PropertyKey key) => 0;

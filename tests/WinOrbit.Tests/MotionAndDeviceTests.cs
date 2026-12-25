@@ -1,4 +1,5 @@
 using WinOrbit.Design;
+using WinOrbit.Island;
 using WinOrbit.Services;
 using Xunit;
 
@@ -574,4 +575,14 @@ public class MotionAndDeviceTests
     [InlineData("USB Composite Device", true)]
     [InlineData("SanDisk Ultra", false)]
     public void Generic_usb_parts_are_not_announced(string name, bool generic) => Assert.Equal(generic, DeviceEvents.IsGeneric(name));
+
+    [Fact]
+    public void The_volume_meter_shows_where_the_sound_goes()
+    {
+        Assert.Equal(Glyph.Volume, IslandWindow.VolumeGlyph(0.4, false, ""));   // one output: nothing to tell apart
+        Assert.Equal(IslandWindow.DeviceGlyph("Headphones"), IslandWindow.VolumeGlyph(0.4, false, "Headphones (Realtek(R) Audio)"));
+        Assert.Equal(IslandWindow.DeviceGlyph("Speakers"), IslandWindow.VolumeGlyph(1, false, "Speakers (Realtek(R) Audio)"));
+        Assert.Equal(Glyph.Mute, IslandWindow.VolumeGlyph(0.4, true, "Headphones"));
+        Assert.Equal(Glyph.Mute, IslandWindow.VolumeGlyph(0, false, "Headphones"));
+    }
 }

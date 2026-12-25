@@ -319,7 +319,7 @@ public partial class IslandWindow
         {
             case "charging": ShowCharging(Hub.Power.Battery ?? FeedbackRules.PreviewLevel); break;
             case "low": ShowHud(Glyph.Warning, 0.18, Lang.T("Battery low · 18%"), Low, 4); break;
-            case "volume": ShowHud(Glyph.Volume, 0.42, "42"); break;
+            case "volume": ShowHud(VolumeGlyph(0.42, false, Hub.Audio.Output), 0.42, "42", subject: Glyph.Volume); break;
             case "mic": Peek(GlyphMic, Lang.T("Teams is using your microphone"), 3); break;
             case "call": DemoCall(); break;
             case "record": DemoRecord(); break;
@@ -396,10 +396,14 @@ public partial class IslandWindow
     private void OnVolumeEvent(double level, bool muted)
     {
         if (!S.VolumeHud || _expanded || !IsVisible) return;
-        ShowHud(muted || level < 0.005 ? Glyph.Mute : Glyph.Volume, muted ? 0 : level, muted ? Lang.T("Muted") : $"{level * 100:0}");
+        ShowHud(VolumeGlyph(level, muted, Hub.Audio.Output), muted ? 0 : level, muted ? Lang.T("Muted") : $"{level * 100:0}", subject: Glyph.Volume);
     }
 
-    private void ShowHud(string glyph, double fraction, string text, Color? color = null, double? seconds = null, bool fillFromEmpty = false)
+    /// <summary>With several outputs the picture says which one is playing: headphones, a screen or speakers.</summary>
+    internal static string VolumeGlyph(double level, bool muted, string output) =>
+        muted || level < 0.005 ? Glyph.Mute : output.Length > 0 ? DeviceGlyph(output) : Glyph.Volume;
+
+    private void ShowHud(string glyph, double fraction, string text, Color? color = null, double? seconds = null, bool fillFromEmpty = false, string? subject = null)
     {
         EndCard();
         var first = CHud.Visibility != Visibility.Visible;
@@ -413,7 +417,7 @@ public partial class IslandWindow
         }
         else
         {
-            var key = SubjectColours.KeyFor(glyph);
+            var key = SubjectColours.KeyFor(subject ?? glyph);
             CHudFill.SetResourceReference(Border.BackgroundProperty, key);
             CHudGlyph.SetResourceReference(TextBlock.ForegroundProperty, key);
         }
