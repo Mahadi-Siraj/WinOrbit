@@ -53,7 +53,8 @@ internal static class ResultActions
     {
         if (!File.Exists(path) && !Directory.Exists(path)) { Hub.Island.Peek(Glyph.Folder, Lang.T("It isn't there any more")); return; }
         var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
-        Process.Start(explorer, $"/select,\"{Path.TrimEndingDirectorySeparator(path)}\"")?.Dispose();
+        try { Process.Start(explorer, $"/select,\"{Path.TrimEndingDirectorySeparator(path)}\"")?.Dispose(); }
+        catch (Win32Exception ex) { Log.Warn("Show in folder: " + ex.Message); }
     }
 
     private static async void Copy(string path)

@@ -100,15 +100,7 @@ public partial class IslandWindow
         catch (Exception ex) { Log.Warn("Open file: " + ex.Message); }
     }
 
-    private static void ShowInFolder(string path)
-    {
-        try
-        {
-            if (File.Exists(path)) Process.Start("explorer.exe", $"/select,\"{path}\"");
-            else if (Path.GetDirectoryName(path) is { } dir && Directory.Exists(dir)) Process.Start("explorer.exe", $"\"{dir}\"");
-        }
-        catch (Exception ex) { Log.Warn("Show in folder: " + ex.Message); }
-    }
+    private static void ShowInFolder(string path) => Launcher.ResultActions.ShowInFolder(path);
 
     /// <summary>Preview: the newest picture in the Screenshots folder, or a sample card when there is none.</summary>
     private void DemoScreenshot()

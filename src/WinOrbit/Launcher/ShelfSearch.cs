@@ -60,7 +60,6 @@ internal static class ShelfSearch
             Hub.Island.Peek(Glyph.Folder, Lang.T("Shelf item unavailable"));
             return;
         }
-        var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
-        Process.Start(explorer, $"/select,\"{Path.TrimEndingDirectorySeparator(path)}\"")?.Dispose();
+        ResultActions.ShowInFolder(path);
     }
 }

@@ -206,7 +206,7 @@ public partial class IslandWindow
     private FrameworkElement ShelfChip(ShelfItem item)
     {
         var text = item.Kind == ShelfKind.Text;
-        var link = text && FileShelf.IsLink(item.Text);
+        var link = text && ClipboardHistory.IsLink(item.Text);
         var chip = new ShelfPart(AutomationControlType.ListItem) { Width = 96, Height = 88, Margin = new Thickness(4), CornerRadius = new CornerRadius(12), Cursor = Cursors.Hand, Padding = new Thickness(6) };
         chip.SetResourceReference(Border.BackgroundProperty, "T.Card");
         chip.ToolTip = text ? (item.Text.Length > 400 ? item.Text[..400] + "…" : item.Text) : item.Path;
@@ -376,7 +376,7 @@ public partial class IslandWindow
     /// <summary>Only web addresses (http/https) are ever opened, in the default browser, and only on a double-click.</summary>
     internal static void OpenLink(string url)
     {
-        if (!FileShelf.IsLink(url)) return;
+        if (!ClipboardHistory.IsLink(url)) return;
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
         catch (Exception ex) { Log.Warn("Shelf link: " + ex.Message); }
     }

@@ -19,7 +19,7 @@ public sealed partial class SettingsPage
             ? string.Join(" · ", t.Select((at, i) => $"{PrayerTimes.Name((Prayer)i, at.DayOfWeek)} {Prayers.Time(at)}"))
             : Here.Place is null ? Lang.T("Choose a place to see today's times.") : Lang.T("The sun does not rise or set here today.");
         var methods = PrayerTimes.Methods;
-        var auto = PrayerTimes.Methods.First(m => m.Id == PrayerTimes.MethodFor("auto", Region()).Id);
+        var auto = PrayerTimes.Methods.First(m => m.Id == PrayerTimes.MethodFor("auto", Prayers.Region()).Id);
         var names = methods.Select(m => m.Name).Prepend(Lang.F($"Automatic ({auto.Name})")).ToList();
         var chosen = Math.Max(0, Array.FindIndex(methods, m => m.Id == s.Method) + 1);
         var corrections = s.Corrections.Count == 5 && s.Corrections.Any(c => c != 0) ? string.Join("  ", s.Corrections.Select(c => c > 0 ? $"+{c}" : c.ToString())) : "None";
@@ -40,10 +40,5 @@ public sealed partial class SettingsPage
             })),
             Kit.Row("Hijri date", PrayerTimes.Hijri(DateTime.Now, s.HijriShift)?.Text ?? "Not known for this year.", Kit.Segmented([Lang.T("A day earlier"), Lang.T("As calculated"), Lang.T("A day later")], Math.Clamp(s.HijriShift, -1, 1) + 1, i => { s.HijriShift = i - 1; Changed(); }, "Hijri date")),
             Kit.ToggleRow("Say it on the island", "A quiet card when a prayer's time begins. No sound.", s.Remind, v => { s.Remind = v; Hub.Store.Save(); }));
-    }
-
-    private static string Region()
-    {
-        try { return System.Globalization.RegionInfo.CurrentRegion.TwoLetterISORegionName; } catch (ArgumentException) { return ""; }
     }
 }

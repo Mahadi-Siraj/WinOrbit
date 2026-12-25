@@ -403,7 +403,6 @@ public partial class App : Application
 
     private Launcher.LauncherWindow? _launcher;
 
-    /// <summary>Open the launcher, or close it if it's already open.</summary>
     /// <summary>Screenshot with WinOrbit in it, a moment after the tray menu has gone.</summary>
     private void TakeSnapshot() => TakeSnapshot(null);
     private void TakeSnapshot(string? folder)
@@ -413,6 +412,7 @@ public partial class App : Application
         t.Start();
     }
 
+    /// <summary>Open the launcher, or close it if it's already open.</summary>
     public void ToggleLauncher()
     {
         _launcher ??= new Launcher.LauncherWindow();

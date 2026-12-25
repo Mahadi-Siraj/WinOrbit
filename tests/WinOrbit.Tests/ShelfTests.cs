@@ -78,8 +78,9 @@ public class ShelfTests
     [InlineData("http://x.org", true)]
     [InlineData("ftp://x.org", false)]
     [InlineData("see https://x.org", false)]
+    [InlineData("https://x.org and more", false)]
     [InlineData("https://a.com\nhttps://b.com", false)]
-    public void Links_are_single_web_addresses(string text, bool link) => Assert.Equal(link, FileShelf.IsLink(text));
+    public void Links_are_single_web_addresses(string text, bool link) => Assert.Equal(link, ClipboardHistory.IsLink(text));
 
     [Fact]
     public void Only_files_the_shelf_made_are_ever_tidied_away()

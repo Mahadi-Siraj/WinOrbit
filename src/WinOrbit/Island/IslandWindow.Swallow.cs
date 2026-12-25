@@ -35,7 +35,7 @@ public partial class IslandWindow
     {
         if (files is { Count: > 1 }) return Lang.F($"Release to park {files.Count} files");
         if (files is { Count: 1 }) return Lang.F($"Release to park · {Path.GetFileName(files[0].TrimEnd('\\', '/'))}");
-        return (text is not null && FileShelf.IsLink(text) ? Lang.T("Release to park the link") : Lang.T("Release to park the text"));
+        return (text is not null && ClipboardHistory.IsLink(text) ? Lang.T("Release to park the link") : Lang.T("Release to park the text"));
     }
 
     /// <param name="files">What is held, and <paramref name="tiles"/> the other things that could be done with it.</param>

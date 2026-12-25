@@ -298,9 +298,6 @@ public sealed partial class FileShelf
         return string.IsNullOrEmpty(root) || dirExists(root);
     }
 
-    internal static bool IsLink(string text) =>
-        !text.Contains('\n') && Uri.TryCreate(text, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps);
-
     /// <summary>Pictures (HEIC/HEIF, WebP and AVIF need Windows' free image extensions; without them the thumbnail and converting just don't work).</summary>
     internal static bool IsImage(string path) =>
         System.IO.Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".gif" or ".webp" or ".bmp" or ".heic" or ".heif" or ".tif" or ".tiff" or ".avif";

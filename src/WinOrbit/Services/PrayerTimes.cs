@@ -217,14 +217,12 @@ internal static class Prayers
     private static string _key = "";
     private static readonly Dictionary<DateTime, DateTime[]?> Kept = [];
 
-    internal static PrayerMethod Method
+    internal static PrayerMethod Method => PrayerTimes.MethodFor(S.Method, Region());
+
+    /// <summary>The country this PC is set to, "" when Windows has none.</summary>
+    internal static string Region()
     {
-        get
-        {
-            string region;
-            try { region = RegionInfo.CurrentRegion.TwoLetterISORegionName; } catch (ArgumentException) { region = ""; }
-            return PrayerTimes.MethodFor(S.Method, region);
-        }
+        try { return RegionInfo.CurrentRegion.TwoLetterISORegionName; } catch (ArgumentException) { return ""; }
     }
 
     /// <summary>The six times of a day on this PC's clock. Null without a place, or where the sun does not set.</summary>
