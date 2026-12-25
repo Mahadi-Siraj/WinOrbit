@@ -51,7 +51,7 @@ public static class LauncherIndex
     internal static LauncherItem? AppWithId(string id) => Apps.Items.FirstOrDefault(i => id.Equals(i.AppId, StringComparison.OrdinalIgnoreCase));
     internal static IReadOnlyList<string> AppNames() => [.. Apps.Items.Select(i => i.Title).Order(StringComparer.CurrentCultureIgnoreCase)];
     /// <summary>The actions that ask for a second Enter, also as a step of a word of your own.</summary>
-    internal static readonly string[] AsksFirst = ["Lock the PC", "Sleep"];
+    internal static readonly string[] AsksFirst = ["Lock the PC", "Sleep", "Restart the PC", "Shut down the PC", "Sign out"];
 
     private static List<LauncherItem> LoadApps()
     {
@@ -180,6 +180,10 @@ public static class LauncherIndex
         yield return Act(OwnWords.NewKey["act:".Length..], "Make a word of your own", "One word that opens apps, files, sites and more", "own word alias shortcut custom command macro routine keyword", Design.Glyph.Launch, () => OwnWordEditor.Open());
         yield return Act("lock", AsksFirst[0], "Press Enter again to lock", "lock screen away", Design.Glyph.Lock, () => Interop.Native.LockWorkStation(), true);
         yield return Act("sleep", AsksFirst[1], "Press Enter again to put the PC to sleep", "sleep suspend standby", Design.Glyph.Moon, () => Interop.Native.SetSuspendState(false, false, false), true);
+        yield return Act("restart", AsksFirst[2], "Press Enter again to restart. Apps can still ask you to save", "restart reboot", Design.Glyph.Refresh, () => PowerMoves.Do(PowerMoves.Move.Restart), true);
+        yield return Act("shutdown", AsksFirst[3], "Press Enter again to shut down. Apps can still ask you to save", "shut down shutdown turn off power off", Design.Glyph.System, () => PowerMoves.Do(PowerMoves.Move.ShutDown), true);
+        yield return Act("signout", AsksFirst[4], "Press Enter again to sign out of Windows", "sign out log off logout", Design.Glyph.Right, () => PowerMoves.Do(PowerMoves.Move.SignOut), true);
+        yield return Act("screenoff", "Turn the screen off", "Any key or move of the mouse brings it back", "screen off display off monitor off turn off screen", Design.Glyph.Monitor, PowerMoves.ScreenOff);
     }
 
     private static List<LauncherItem> RecentFiles()

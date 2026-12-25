@@ -269,7 +269,8 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Connect/disconnect paired Bluetooth audio devices
 - [ ] Wi-Fi network list
 - [ ] Timer tile; lock and display-off tiles
-- [ ] Shutdown, restart, sleep with press-twice confirmation
+- [x] Shutdown, restart, sleep, sign out with press-twice confirmation, and screen off (launcher)
+- [ ] The same as Control Centre tiles
 - [ ] Profile switcher tile
 - [ ] Mic and speaker test (level meter + test tone)
 - [ ] Scroll on island = volume, Shift+scroll = brightness, Ctrl+scroll = current app's volume

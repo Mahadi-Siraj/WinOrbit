@@ -337,6 +337,8 @@ public static partial class Native
     }
     [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool ShowWindowAsync(IntPtr hWnd, int command);
     [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool ScreenToClient(IntPtr hWnd, ref POINT point);
+    public const uint WM_SYSCOMMAND = 0x0112;
+    public static readonly IntPtr SC_MONITORPOWER = 0xF170, ScreensOff = 2;
     [LibraryImport(User32, EntryPoint = "PostMessageW", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
     [LibraryImport(User32)] public static partial IntPtr GetAncestor(IntPtr hWnd, uint flags);
     [LibraryImport(User32, EntryPoint = "FindWindowW", StringMarshalling = StringMarshalling.Utf16)]

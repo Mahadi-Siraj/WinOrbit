@@ -172,7 +172,7 @@ internal static partial class WhatsWrong
             found.Add(new(true, $"Memory is {memory * 100:0}% full", biggest is { } b ? $"{b.Name} uses about {Fmt.Size(b.Bytes)} of it. Enter opens Task Manager" : "Enter opens Task Manager", Glyph.Chip, Tasks));
         if (restart) found.Add(new(true, "Windows is waiting for a restart", "An update isn't finished until then. Enter opens Windows Update", Glyph.Refresh, Settings("windowsupdate")));
         found.AddRange(Space(drives).Where(d => d.Bad));
-        if (up.TotalDays >= 7) found.Add(new(true, $"Windows has been running for {(int)up.TotalDays} days", "Shutting down doesn't always start it afresh: choose Restart. Enter opens Task Manager", Glyph.Clock, Tasks));
+        if (up.TotalDays >= 7) found.Add(new(true, $"Windows has been running for {(int)up.TotalDays} days", "Shutting down doesn't always start it afresh, a restart does: type restart here when your work is saved", Glyph.Clock, Tasks));
         if (memory is { } m) found.Add(new(false, "Nothing stands out", $"Memory is {m * 100:0}% full and the drives have room. Enter opens Task Manager, which shows what is busy", Glyph.Check, Tasks));
         return found;
     }
