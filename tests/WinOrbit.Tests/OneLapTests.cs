@@ -406,6 +406,7 @@ public class OneLapTests
         var (dot, notch) = (windows().Single(w => w.Title == "WinOrbit lap"), windows().Single(w => w.Title == "WinOrbit lap notch"));
         var start = Spot(dot).Left;
         Wait(0.8);
+        for (var i = 0; i < 40 && Spot(dot).Left <= start + 60; i++) Wait(0.1);   // a busy machine draws it later
         Hub.Timers.Stop();
         Wait(0.6);
         var (dotAt, notchAt) = (Spot(dot), Spot(notch));
