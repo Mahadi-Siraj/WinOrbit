@@ -21,6 +21,7 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 - 🪄 **Words of your own**: `study` opens your folder, starts your music app and a 50-minute timer; `yt lofi` searches YouTube. Make them in Settings, and see how each line was understood before you save
 - 🧩 **Put my windows back**: type `save desk study` once. Later `desk study` opens the missing apps and puts every window where it was, while a little map in the island fills in. Undo is one click
 - 🌕 **Tonight's moon on your desktop**: a new widget draws the real moon, with its seas, its craters and the true edge of its night. Slide along the month and watch the shadow cross it. Type `full moon` in the launcher for the date. Worked out on your PC
+- 🌅 **A year of light on your desktop**: every day from midnight to midnight in the colours of its sky. Point along it for any day's sunrise and sunset, or type `golden hour` in the launcher
 - ⏳ **A countdown made of lights**: one light for every day until your exam, trip or birthday, and one goes out each midnight. Type `days until 12 june` in the launcher, or `days until ramadan`, and Enter puts it on the desktop
 - 🤫 **Quiet for an hour**: right-click the island, or type `quiet 2h`. Pop-ups stay away, and one line at the end tells you what there was. You can also hide the island for a while; it comes back by itself
 - 🪟 **Make way for windows** (off by default): the island stays on your desktop and slides away only while a window covers its place

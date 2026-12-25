@@ -267,6 +267,7 @@ public static class LauncherIndex
         if (ReminderCommand.Item(q) is { } reminder) results.Add(reminder);
         if (PrayerCommand.Item(q) is { } prayer) results.Add(prayer);
         if (MoonCommand.Item(q) is { } moon) results.Add(moon);
+        if (SunCommand.Item(q) is { } sun) results.Add(sun);
         if (DaysCommand.Item(q) is { } days) results.Add(days);
         if (WorldTime.Item(q) is { } worldTime) results.Add(worldTime);
         if (results.Count == 0 && PlanCommand.Item(q) is { } plan) results.Add(plan);   // only when nothing else read the line

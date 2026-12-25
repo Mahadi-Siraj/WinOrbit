@@ -684,7 +684,7 @@ public sealed class WidgetManager
     }
 
     /// <summary>Widgets that show the time or the date, redrawn at once when Windows' clock or time zone changes.</summary>
-    internal static bool ShowsTime(string kind) => kind is "clock" or "worldclock" or "calendar" or "prayer" or "moon" or "countdown";
+    internal static bool ShowsTime(string kind) => kind is "clock" or "worldclock" or "calendar" or "prayer" or "moon" or "sun" or "countdown";
 
     /// <summary>Windows' clock or time zone changed: redraw the clocks and calendars now instead of at their next tick.</summary>
     public void RefreshTime()

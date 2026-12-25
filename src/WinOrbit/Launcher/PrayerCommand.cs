@@ -6,7 +6,7 @@ namespace WinOrbit.Launcher;
 /// <summary>"prayer", "next prayer", "asr", "iftar" → when it is today, from the times worked out on this PC.</summary>
 internal static partial class PrayerCommand
 {
-    [GeneratedRegex(@"^(?:(?:next )?prayers?(?: times?)?|(?:when is )?(?<p>fajr|suhoor|sunrise|dh?uhr|zuhr|jumm?uah|asr|maghrib|iftar|isha)(?: (?:time|prayer))?)\??$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:(?:next )?prayers?(?: times?)?|(?:when is )?(?<p>fajr|suhoor|dh?uhr|zuhr|jumm?uah|asr|maghrib|iftar|isha)(?: (?:time|prayer))?)\??$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Words();
 
     /// <summary>The prayer asked for; null in Asked means the next one.</summary>
@@ -18,7 +18,6 @@ internal static partial class PrayerCommand
         {
             "" => null,
             "fajr" or "suhoor" => Prayer.Fajr,
-            "sunrise" => Prayer.Sunrise,
             "asr" => Prayer.Asr,
             "maghrib" or "iftar" => Prayer.Maghrib,
             "isha" => Prayer.Isha,
