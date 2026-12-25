@@ -283,9 +283,11 @@ public sealed class IslandController
     }
     /// <summary>Where the island on <paramref name="device"/> is (screen pixels), or null when that display has none showing.</summary>
     public Point? CapsuleOn(string device) => _windows.FirstOrDefault(w => w.Device == device)?.CapsuleCentre();
-    /// <summary>Some island is on screen, so it can show a recording's stop button.</summary>
+    /// <summary>The same, with its size.</summary>
+    internal Rect? PillOn(string device) => _windows.FirstOrDefault(w => w.Device == device)?.PillBounds();
     /// <summary>A small pulse of the island on that screen.</summary>
     internal void Nod(string device) => _windows.FirstOrDefault(w => w.Device == device)?.Nod();
+    /// <summary>Some island is on screen, so it can show a recording's stop button.</summary>
     public bool Showing => _windows.Any(w => w.IsVisible);
     public void Centre() { foreach (var w in _windows) w.Centre(); }
     public void Demo(string what)

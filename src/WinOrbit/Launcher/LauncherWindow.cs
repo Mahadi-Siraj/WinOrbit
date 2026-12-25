@@ -22,8 +22,9 @@ namespace WinOrbit.Launcher;
 /// </summary>
 public sealed class LauncherWindow : Window
 {
-    private const double Pad = 30, PanelWidth = 640;
+    private const double Pad = 30, PanelWidth = 640, SearchRow = 66;
     private readonly GlassSurface _glass = new() { SampleWallpaper = true, CornerRadius = new CornerRadius(26), ShadowSize = 30 };
+    private readonly LauncherStage _stage;
     private readonly TextBox _box = new();
     private readonly TextBlock _hint = new();
     private readonly StackPanel _list = new();
@@ -55,15 +56,14 @@ public sealed class LauncherWindow : Window
         ShowInTaskbar = false;
         Topmost = true;
         ResizeMode = ResizeMode.NoResize;
-        SizeToContent = SizeToContent.Height;
-        Width = PanelWidth + Pad * 2;
+        SizeToContent = SizeToContent.WidthAndHeight;
         UseLayoutRounding = true;
         SetResourceReference(FontFamilyProperty, "F.Family");
         SetResourceReference(ForegroundProperty, "T.Text");
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
 
         // search row
-        var search = new Grid { Height = 58, Margin = new Thickness(20, 4, 20, 4) };
+        var search = new Grid { Height = SearchRow - 8, Margin = new Thickness(20, 4, 20, 4) };
         search.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         search.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         search.Children.Add(Ui.Icon(Glyph.Search, 18, "T.Accent").With(t => { t.Margin = new Thickness(0, 0, 14, 0); }));
@@ -113,8 +113,7 @@ public sealed class LauncherWindow : Window
         _look.Tick += (_, _) => LookForFiles();
 
         var stack = new StackPanel { Children = { search, divider, _track, foot } };
-        _glass.Content = stack;
-        Content = new Grid { Margin = new Thickness(Pad), Children = { _glass } };
+        Content = _stage = new LauncherStage(_glass, stack, PanelWidth, Pad, SearchRow);
 
         Hub.Clipboard.Changed += RefreshClipboard;
         Hub.Shelf.Changed += RefreshShelf;
@@ -132,7 +131,10 @@ public sealed class LauncherWindow : Window
         SizeChanged += (_, _) => _glass.UpdateBackdrop();
     }
 
-    /// <summary>Open on the monitor under the mouse, a quarter of the way down, with the text selected.</summary>
+    /// <summary>
+    /// Open on the monitor under the mouse, a quarter of the way down, with the text selected. It grows out of that
+    /// monitor's island when there is one showing, and you can type from the first moment.
+    /// </summary>
     public void Open()
     {
         _snapshot = LauncherIndex.Snapshot();
@@ -143,10 +145,15 @@ public sealed class LauncherWindow : Window
         Native.GetCursorPos(out var cursor);
         var mon = Monitors.All().FirstOrDefault(m => cursor.X >= m.Bounds.Left && cursor.X < m.Bounds.Right && cursor.Y >= m.Bounds.Top && cursor.Y < m.Bounds.Bottom) ?? Monitors.Primary;
         var scale = mon.Scale <= 0 ? 1 : mon.Scale;
-        Left = (mon.Bounds.Left + mon.Bounds.Width / 2.0) / scale - Width / 2;
-        Top = (mon.Bounds.Top + mon.Bounds.Height * 0.2) / scale - Pad;
+        var home = new Point((mon.Bounds.Left + mon.Bounds.Width / 2.0) / scale - PanelWidth / 2, (mon.Bounds.Top + mon.Bounds.Height * 0.2) / scale);
+        var from = Motion.Intensity > 0.01 ? LauncherStage.Start(Hub.Island?.PillOn(mon.Device), new Rect(mon.Bounds.Left, mon.Bounds.Top, mon.Bounds.Width, mon.Bounds.Height)) : null;
+        if (from is { } pill) from = new Rect(pill.X / scale, pill.Y / scale, pill.Width / scale, pill.Height / scale);
+        var place = _stage.Set(from, home);
+        Left = place.X;
+        Top = place.Y;
         _armed = null;
         Refresh();
+        if (from is not null) _stage.Fly();
         Show();
         Activate();
         var hwnd = new WindowInteropHelper(this).Handle;
@@ -155,7 +162,9 @@ public sealed class LauncherWindow : Window
         _box.SelectAll();
         _glass.BeginAnimation(OpacityProperty, null);
         _glass.Opacity = 1;
-        if (Motion.Intensity > 0.01)
+        _glass.RenderTransform = Transform.Identity;
+        if (from is not null) Hub.Island?.Nod(mon.Device);
+        else if (Motion.Intensity > 0.01)
         {
             _glass.Opacity = 0;
             var st = new ScaleTransform(0.97, 0.97);
@@ -199,6 +208,7 @@ public sealed class LauncherWindow : Window
         _look.Stop();
         FileSearch.Clear();
         EndUndoOffer();
+        _stage.Stop();
         Hide();
         if (LocalQuery(_box.Text)) _box.Clear();
         _armed = null;

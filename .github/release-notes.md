@@ -17,6 +17,7 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 - ✂️ **Copy text from screen** (Ctrl+Alt+T): the screens freeze, the text on them lights up, drag over what you want and it's copied. Windows' own text recognition, on this PC
 - 🖍️ **Mark up screenshots**: arrows, boxes, numbers and words. **Hide private details** finds emails, phone numbers, cards and keys and puts glass over them that can't be taken off again (it can miss some, so check)
 - 🔍 **Magnifying lens**: a round glass flies out of the island to your pointer and enlarges the live screen under it. Clicks go through it; Ctrl + wheel zooms
+- 💧 **The launcher grows out of the island**: a drop leaves it, lands and spreads into the search bar, from whichever edge your island lives on. You can type from the first moment
 - 🔎 **The launcher finds your files**: type part of a name. It uses the index Windows already keeps, so nothing leaves your PC. `file budget` looks among files only
 - 🪄 **Words of your own**: `study` opens your folder, starts your music app and a 50-minute timer; `yt lofi` searches YouTube. Make them in Settings, and see how each line was understood before you save
 - 🧩 **Put my windows back**: type `save desk study` once. Later `desk study` opens the missing apps and puts every window where it was, while a little map in the island fills in. Undo is one click

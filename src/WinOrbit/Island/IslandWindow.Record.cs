@@ -104,6 +104,14 @@ public partial class IslandWindow
         catch { return null; }
     }
 
+    /// <summary>The glass as it is on the screen now, in pixels.</summary>
+    internal Rect? PillBounds()
+    {
+        if (!IsVisible || Pill.ActualWidth < 1) return null;
+        try { return new Rect(Pill.PointToScreen(new Point()), Pill.PointToScreen(new Point(Pill.ActualWidth, Pill.ActualHeight))); }
+        catch { return null; }
+    }
+
     /// <summary>A small pulse, when something starts from the island.</summary>
     internal void Nod() { if (IsVisible) Droplet(1); }
 
