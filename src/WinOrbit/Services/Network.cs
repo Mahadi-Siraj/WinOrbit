@@ -234,8 +234,8 @@ public sealed class WeatherService
         var ci = CultureInfo.InvariantCulture;
         var url = $"https://api.open-meteo.com/v1/forecast?latitude={p.WeatherLat.ToString("0.###", ci)}&longitude={p.WeatherLon.ToString("0.###", ci)}" +
                   "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day,relative_humidity_2m" +
-                  "&hourly=temperature_2m,weather_code,is_day,precipitation_probability&forecast_hours=12" +
-                  "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max&timezone=auto&forecast_days=4" +
+                  "&hourly=temperature_2m,weather_code,is_day,precipitation_probability&forecast_hours=25" +
+                  "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max&timezone=auto&forecast_days=7" +
                   (p.WeatherFahrenheit ? "&temperature_unit=fahrenheit&wind_speed_unit=mph" : "");
         try
         {
@@ -289,7 +289,7 @@ public sealed class WeatherService
         if (root.TryGetProperty("hourly", out var hourly))
         {
             var times = Dates(hourly, "time");
-            var temp = Numbers(hourly, "temperature_2m");
+            var temp = Numbers(hourly, "temperature_2m", double.NaN);   // a gap in the line, not a fall to 0°
             var code = Numbers(hourly, "weather_code");
             var day = Numbers(hourly, "is_day");
             var rain = Numbers(hourly, "precipitation_probability");
@@ -300,9 +300,9 @@ public sealed class WeatherService
     }
 
     // Missing or null values (Open-Meteo sends null for hours it has no model data for) read as 0 rather than failing.
-    private static double[] Numbers(JsonElement e, string name) =>
+    private static double[] Numbers(JsonElement e, string name, double missing = 0) =>
         e.TryGetProperty(name, out var a) && a.ValueKind == JsonValueKind.Array
-            ? a.EnumerateArray().Select(v => v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0).ToArray()
+            ? a.EnumerateArray().Select(v => v.ValueKind == JsonValueKind.Number ? v.GetDouble() : missing).ToArray()
             : Array.Empty<double>();
 
     private static DateTime[] Dates(JsonElement e, string name) =>

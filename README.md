@@ -164,7 +164,7 @@ A liquid-glass capsule at the top of your screen that comes alive:
 * **AI chat** (opt-in) — ask a model on your own PC (Ollama, LM Studio; nothing goes online) or Claude or OpenAI with your own key, kept in Windows Credential Manager.
 * **AI usage** (opt-in) — how much of Claude Code's 5-hour window you've used and when it resets, read offline from Claude Code's own files.
 * **Your tabs, your size** — choose and reorder the island's tabs, set how big it opens, and show two live activities at once (the second in the side bubble).
-* **Weather** (optional, off until you turn it on) — now, the next twelve hours and three days, while the glass takes on the sky's colours: blue on a clear day, slate in rain, indigo at night.
+* **Weather** (optional, off until you turn it on) — now, the next 24 hours as one line you can slide along, and the week, while the glass takes on the sky's colours: blue on a clear day, slate in rain, indigo at night.
 * Quick notes, system monitor. Drag it anywhere — it clicks into the exact centre.
 * **Any screen edge** — top, bottom (just above the taskbar) or either side; it opens away from its edge, and a notch or drop shape turns to face it. Drag it right up to another edge to move it there.
 * **Out of the way** — hides within about a tenth of a second when a game, video or presentation goes fullscreen, and drops back in after. Choose apps it keeps showing over, and apps it always hides for even in a window.

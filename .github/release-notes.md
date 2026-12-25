@@ -17,6 +17,7 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 - ✂️ **Copy text from screen** (Ctrl+Alt+T): the screens freeze, the text on them lights up, drag over what you want and it's copied. Windows' own text recognition, on this PC
 - 🖍️ **Mark up screenshots**: arrows, boxes, numbers and words. **Hide private details** finds emails, phone numbers, cards and keys and puts glass over them that can't be taken off again (it can miss some, so check)
 - 🔍 **Magnifying lens**: a round glass flies out of the island to your pointer and enlarges the live screen under it. Clicks go through it; Ctrl + wheel zooms
+- ⛅ **Slide through the weather**: the next 24 hours are one line, coloured by temperature, with the rain under it. Move along it and the big number and the sky behind the glass turn to that hour. One press shows the week
 - 🌅 **Prayer times**, worked out on your PC with no internet: a widget that draws the sun's real path over your town with each prayer on it, the next one in the island if you like, and "next prayer" in the launcher. Ten methods, both Asr times and corrections to match your mosque
 - 💧 **Pick a colour**: a glass drop magnifies whatever you point at and its rim takes the colour. Click to copy the code, or keep several and see how well they read together
 - 📸 **Screenshots and screen recording** (Ctrl+Alt+S): an area, a window or the whole screen. Photos are copied and fly into the island; videos are MP4 with your speakers' sound (never the microphone), with a stop button on the island

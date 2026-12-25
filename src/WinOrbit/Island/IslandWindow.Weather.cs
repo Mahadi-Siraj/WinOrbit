@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Media;
+using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Services;
 using WinOrbit.Wallpaper;
@@ -11,8 +11,9 @@ using WinOrbit.Wallpaper;
 namespace WinOrbit.Island;
 
 /// <summary>
-/// The weather page: now (big temperature, condition, feels-like, wind, humidity, the next sunrise or sunset), the
-/// next twelve hours and the next three days. While it is open the glass takes on the sky's colours — blue for a
+/// The weather page: now (big temperature, condition, feels-like, wind, humidity, the next sunrise or sunset), the next
+/// three days, and a line for the next day and night (or the week). Looking along the line turns the page, and the sky
+/// behind the glass, to that hour. While it is open the glass takes on the sky's colours — blue for a
 /// clear day, slate for rain, deep indigo at night. Weather needs the internet, so like the widget it stays off until
 /// it is switched on (with a place) in Settings › Privacy; it shares the widget's 30-minute cache.
 /// </summary>
@@ -92,42 +93,51 @@ public partial class IslandWindow
         return sp;
     }
 
+    private bool _weatherWeek;
+
     private void RenderWeather(WeatherReport r)
     {
         var p = Hub.Settings.Privacy;
         var h24 = Hub.Settings.General.Use24Hour;
         var ci = CultureInfo.CurrentCulture;
-        var wind = p.WeatherFahrenheit ? "mph" : "km/h";
-        var (text, icon) = WeatherService.Describe(r.Code, r.IsDay);
         TabWeather.Children.Clear();
 
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        // ---- now
+        // ---- now, or the hour or day being looked at
         var top = new Grid();
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        top.Children.Add(Ui.LineIcon(icon, 50, Ink(r.Code, r.IsDay), 1.4).With(v => { v.VerticalAlignment = VerticalAlignment.Center; v.Margin = new Thickness(2, 0, 14, 0); }));
-
+        var picture = new Border { Width = 50, Height = 50, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 14, 0) };
+        top.Children.Add(picture);
         var now = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        now.Children.Add(Ui.Text(p.WeatherPlace.ToUpper(ci), "Text.Label", 11).With(t => t.TextTrimming = TextTrimming.CharacterEllipsis));
-        now.Children.Add(new TextBlock { Text = $"{r.Temperature:0}°", FontSize = S.PanelHeight < 285 ? 32 : 40, FontWeight = FontWeights.SemiBold, Margin = new Thickness(-2, -4, 0, -4) });
-        now.Children.Add(Ui.Text($"{text} · feels {r.Feels:0}°", "Text.Body", 12.5));
-        var details = new List<string>();
-        if (r.Days.Count > 0) details.Add($"H {r.Days[0].Max:0}°  L {r.Days[0].Min:0}°");
-        details.Add($"{r.Wind:0} {wind}");
-        if (r.Humidity >= 0 && S.PanelWidth >= 440) details.Add($"{r.Humidity}%");
-        if (SunEvent(r) is { } sun) details.Add(sun);
-        now.Children.Add(Ui.Text(string.Join(" · ", details), "Text.Caption", 11.5).With(t => { t.Margin = new Thickness(0, 2, 0, 0); t.TextWrapping = TextWrapping.NoWrap; t.TextTrimming = TextTrimming.CharacterEllipsis; }));
+        var label = Ui.Text("", "Text.Label", 11).With(t => t.TextTrimming = TextTrimming.CharacterEllipsis);
+        var big = new TextBlock { FontSize = S.PanelHeight < 285 ? 32 : 40, FontWeight = FontWeights.SemiBold, Margin = new Thickness(-2, -4, 0, -4) };
+        var words = Ui.Text("", "Text.Body", 12.5).With(t => { t.TextWrapping = TextWrapping.NoWrap; t.TextTrimming = TextTrimming.CharacterEllipsis; });
+        var small = Ui.Text("", "Text.Caption", 11.5).With(t => { t.Margin = new Thickness(0, 2, 0, 0); t.TextWrapping = TextWrapping.NoWrap; t.TextTrimming = TextTrimming.CharacterEllipsis; });
+        now.Children.Add(label); now.Children.Add(big); now.Children.Add(words); now.Children.Add(small);
         Grid.SetColumn(now, 1);
         top.Children.Add(now);
 
-        // ---- next three days
-        var days = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+        var pictured = "";
+        void Say(WeatherGlimpse g)
+        {
+            (label.Text, big.Text, words.Text, small.Text) = (g.Label, g.Big, g.Words, g.Small);
+            var (_, icon) = WeatherService.Describe(g.Code, g.Day);
+            if (pictured != icon)
+            {
+                pictured = icon;
+                picture.Child = Ui.LineIcon(icon, 50, Ink(g.Code, g.Day), 1.4);
+            }
+            SetSky(g.Code, g.Day);
+        }
+        Say(WeatherGlimpse.Now(r, p, h24, S.PanelWidth >= 440));
+
+        // ---- the next three days; a press turns the line under them into the week and back
+        var days = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         foreach (var d in r.Days.Skip(1).Take(3))
         {
             var row = new Grid { Margin = new Thickness(0, 2, 0, 2) };
@@ -143,49 +153,44 @@ public partial class IslandWindow
             row.Children.Add(temps);
             days.Children.Add(row);
         }
+
+        // ---- the line
+        var line = new WeatherThread { Focusable = true, FocusVisualStyle = (Style)FindResource("Focus") };
+        line.Looking += i =>
+            Say(i < 0 || i == 0 && !line.Week ? WeatherGlimpse.Now(r, p, h24, S.PanelWidth >= 440)
+                : line.Week ? WeatherGlimpse.Of(r.Days[i], p, h24, i == 0) : WeatherGlimpse.Of(r.Hours[i], r, p, h24));
+        var turn = Ui.Text("", "Text.Caption", 11, FontWeights.SemiBold, "T.Text2");
         // Whose data this is: Open-Meteo's licence (CC BY 4.0) asks for it next to the forecast.
-        days.Children.Add(Ui.Text("Open-Meteo.com", "Text.Caption", 10, null, "T.Text3").With(t => { t.HorizontalAlignment = HorizontalAlignment.Right; t.Margin = new Thickness(0, 3, 0, 0); }));
-        Grid.SetColumn(days, 2);
-        top.Children.Add(days);
+        var foot = new DockPanel { Margin = new Thickness(0, 3, 0, 0) };
+        foot.Children.Add(Ui.Text("Open-Meteo.com", "Text.Caption", 10, null, "T.Text3").With(t => { t.Margin = new Thickness(10, 0, 0, 0); t.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(t, Dock.Right); }));
+        foot.Children.Add(turn);
+        days.Children.Add(foot);
+        Button press = null!;
+        press = Ui.Button("", () => { _weatherWeek = !_weatherWeek; Lay(true); }, "Button.Ghost")
+            .With(b => { b.Content = days; b.Padding = new Thickness(9, 5, 9, 6); b.Margin = new Thickness(8, 0, 0, 0); b.VerticalAlignment = VerticalAlignment.Center; });
+        void Lay(bool grow)
+        {
+            var week = _weatherWeek && r.Days.Count > 1 || r.Hours.Count < 2;
+            line.Show(r, week, h24, p.WeatherFahrenheit, grow);
+            turn.Text = week ? "‹ Hours" : "Week ›";
+            System.Windows.Automation.AutomationProperties.SetName(press, week ? "Show the next hours" : "Show the week");
+            press.ToolTip = week ? "Show the next hours" : "Show the week";
+        }
+        Lay(true);
+        Grid.SetColumn(press, 2);
+        if (r.Days.Count > 1) top.Children.Add(press);
         root.Children.Add(top);
 
-        // ---- the next twelve hours, every other hour
-        var hours = r.Hours.Skip(1).Where((_, i) => i % 2 == 0).Take(6).ToList();
-        if (hours.Count > 0)
+        if (r.Hours.Count > 1 || r.Days.Count > 1)
         {
-            var wet = hours.Any(h => h.RainChance >= 30);
-            var strip = new UniformGrid { Rows = 1, Columns = hours.Count };
-            foreach (var h in hours)
-            {
-                var cell = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
-                cell.Children.Add(Ui.Text(h.Time.ToString(h24 ? "HH:mm" : "h tt", ci), "Text.Caption", 11).With(t => t.HorizontalAlignment = HorizontalAlignment.Center));
-                cell.Children.Add(Ui.LineIcon(WeatherService.Describe(h.Code, h.IsDay).Icon, 18, Ink(h.Code, h.IsDay), 1.7).With(v => { v.HorizontalAlignment = HorizontalAlignment.Center; v.Margin = new Thickness(0, 4, 0, 3); }));
-                cell.Children.Add(new TextBlock { Text = $"{h.Temperature:0}°", FontSize = 12.5, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center });
-                // Rain chance only where it matters, in rain blue; an empty line keeps the cells level (none at all on a dry day).
-                var rain = new TextBlock { Text = h.RainChance >= 30 ? $"{h.RainChance}%" : " ", FontSize = 10, HorizontalAlignment = HorizontalAlignment.Center };
-                rain.Foreground = Frozen(new SolidColorBrush(ColorMath.ForMode(Color.FromRgb(0x5A, 0xA9, 0xFF), Hub.Theme.IsDark)));
-                if (wet) cell.Children.Add(rain);
-                strip.Children.Add(cell);
-            }
-            var card = new Border { Child = strip, Padding = new Thickness(6, 7, 6, 4), Margin = new Thickness(0, 10, 0, 0) };
+            var card = new Border { Child = line, Padding = new Thickness(4, 5, 4, 3), Margin = new Thickness(0, 8, 0, 0), MaxHeight = 220 };
             card.SetResourceReference(StyleProperty, "Card.Inset");
-            Grid.SetRow(card, 2);
+            card.Padding = new Thickness(4, 5, 4, 3);
+            Grid.SetRow(card, 1);
             root.Children.Add(card);
         }
         TabWeather.Children.Add(root);
         if (Motion.Intensity > 0.01) Motion.Enter(root, 6, 200);
-
-        SetSky(r);
-    }
-
-    /// <summary>"Sunset 16:07" by day, "Sunrise 07:25" by night (in the place's own time).</summary>
-    private static string? SunEvent(WeatherReport r)
-    {
-        var h24 = Hub.Settings.General.Use24Hour;
-        var placeNow = r.Hours.Count > 0 ? r.Hours[0].Time : DateTime.Now;
-        if (r.IsDay) return r.Days.FirstOrDefault()?.Sunset is { } set ? "Sunset " + Fmt.Time(set, h24) : null;
-        var rise = r.Days.Select(d => d.Sunrise).FirstOrDefault(s => s is { } v && v > placeNow);
-        return rise is { } v2 ? "Sunrise " + Fmt.Time(v2, h24) : null;
     }
 
     /// <summary>Each condition's icon colour: warm sun, pale moon, grey cloud, blue rain, icy snow, violet storm.</summary>
@@ -218,13 +223,60 @@ public partial class IslandWindow
 
     private void SetSky(WeatherReport? r)
     {
-        if (r is null) { _skyWash = null; _skyKey = ""; }
-        else
-        {
-            var (a, b, c) = SkyColors(r.Code, r.IsDay);
-            _skyWash = WashBrush(a, b, c);
-            _skyKey = $"sky:{r.Code}:{r.IsDay}";
-        }
+        if (r is not null) { SetSky(r.Code, r.IsDay); return; }
+        _skyWash = null; _skyKey = "";
         UpdateArtWash();
+    }
+
+    private void SetSky(int code, bool day)
+    {
+        var (a, b, c) = SkyColors(code, day);
+        var key = $"sky:{a}{b}{c}";
+        if (key == _skyKey && _skyWash is not null) { UpdateArtWash(); return; }
+        (_skyWash, _skyKey) = (WashBrush(a, b, c), key);
+        UpdateArtWash();
+    }
+}
+
+/// <summary>What the top of the weather page says about now, one hour or one day.</summary>
+internal sealed record WeatherGlimpse(string Label, string Big, string Words, string Small, int Code, bool Day)
+{
+    internal static WeatherGlimpse Now(WeatherReport r, PrivacySettings p, bool h24, bool roomy)
+    {
+        var details = new List<string>();
+        if (r.Days.Count > 0) details.Add($"H {r.Days[0].Max:0}°  L {r.Days[0].Min:0}°");
+        details.Add($"{r.Wind:0} {(p.WeatherFahrenheit ? "mph" : "km/h")}");
+        if (r.Humidity >= 0 && roomy) details.Add($"{r.Humidity}%");
+        if (SunEvent(r, h24) is { } sun) details.Add(sun);
+        return new(p.WeatherPlace.ToUpper(CultureInfo.CurrentCulture), $"{r.Temperature:0}°", $"{WeatherService.Describe(r.Code, r.IsDay).Text} · feels {r.Feels:0}°", string.Join(" · ", details), r.Code, r.IsDay);
+    }
+
+    internal static WeatherGlimpse Of(WeatherHour h, WeatherReport r, PrivacySettings p, bool h24)
+    {
+        var today = r.Hours.Count == 0 || h.Time.Date == r.Hours[0].Time.Date;
+        return new(((today ? "Today" : h.Time.ToString("dddd", CultureInfo.CurrentCulture)) + " · " + h.Time.ToString(h24 ? "HH:mm" : "h tt", CultureInfo.CurrentCulture)).ToUpper(CultureInfo.CurrentCulture),
+            double.IsNaN(h.Temperature) ? "–" : $"{h.Temperature:0}°", WeatherService.Describe(h.Code, h.IsDay).Text, Chance(h.RainChance, h.Code), h.Code, h.IsDay);
+    }
+
+    internal static WeatherGlimpse Of(WeatherDay d, PrivacySettings p, bool h24, bool today)
+    {
+        var small = new List<string>();
+        if (Chance(d.RainChance, d.Code) is { Length: > 0 } rain) small.Add(rain.Replace(" chance of", ""));   // next to the sun's times there is less room
+        if (d.Sunrise is { } up && d.Sunset is { } down && up > DateTime.MinValue && down > up) small.Add($"sun {Fmt.Time(up, h24)}–{Fmt.Time(down, h24)}");
+        return new((today ? "Today" : d.Date.ToString("dddd d MMMM", CultureInfo.CurrentCulture)).ToUpper(CultureInfo.CurrentCulture), $"{d.Max:0}°",
+            $"{WeatherService.Describe(d.Code).Text} · low {d.Min:0}°", string.Join(" · ", small), d.Code, true);
+    }
+
+    /// <summary>"60% chance of snow"; nothing when the forecast has no number.</summary>
+    internal static string Chance(int percent, int code) =>
+        percent < 0 ? "" : percent < 5 ? "Dry" : $"{percent}% chance of {(code is >= 71 and <= 77 or 85 or 86 ? "snow" : "rain")}";
+
+    /// <summary>"Sunset 16:07" by day, "Sunrise 07:25" by night (in the place's own time).</summary>
+    internal static string? SunEvent(WeatherReport r, bool h24)
+    {
+        var placeNow = r.Hours.Count > 0 ? r.Hours[0].Time : DateTime.Now;
+        if (r.IsDay) return r.Days.FirstOrDefault()?.Sunset is { } set ? "Sunset " + Fmt.Time(set, h24) : null;
+        var rise = r.Days.Select(d => d.Sunrise).FirstOrDefault(s => s is { } v && v > placeNow);
+        return rise is { } v2 ? "Sunrise " + Fmt.Time(v2, h24) : null;
     }
 }

@@ -876,7 +876,7 @@ public class PrivacyTests
         Assert.False(r.IsDay);
         Assert.Equal(79, r.Humidity);
         Assert.Equal(2, r.Hours.Count);
-        Assert.Equal(0, r.Hours[1].Temperature);   // a null hour reads as 0 instead of failing the whole report
+        Assert.True(double.IsNaN(r.Hours[1].Temperature));   // a null hour is a gap instead of failing the whole report
         Assert.Equal(45, r.Hours[1].RainChance);
         Assert.Equal(new DateTime(2026, 11, 18, 17, 38, 0), r.Days[0].Sunset);
         Assert.Equal(5, r.Days[0].RainChance);

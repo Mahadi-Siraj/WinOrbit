@@ -97,7 +97,7 @@ internal sealed class WeatherWidget : WidgetView
 {
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(31) };
     private readonly StackPanel _body = new() { VerticalAlignment = VerticalAlignment.Center };
-    private const double ForecastHeight = 200;
+    private const double ForecastHeight = 200, LineHeight = 300;
 
     public WeatherWidget(WidgetInstance i) : base(i)
     {
@@ -143,13 +143,32 @@ internal sealed class WeatherWidget : WidgetView
             }
             _body.Children.Add(WidgetLook.Head(place));
             var top = Ui.Grid("auto,*");
-            top.Children.Add(Ui.LineIcon(icon, 38, "T.Accent", 1.5).With(v => v.VerticalAlignment = VerticalAlignment.Center));
+            var picture = new Border { Width = 38, Height = 38, VerticalAlignment = VerticalAlignment.Center, Child = Ui.LineIcon(icon, 38, "T.Accent", 1.5) };
+            top.Children.Add(picture);
             var sp = new StackPanel { Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            sp.Children.Add(WidgetLook.Big(40).With(t => t.Text = $"{r.Temperature:0}°"));
-            sp.Children.Add(Ui.Text($"{text} · feels {r.Feels:0}{unit}", "Text.Caption", 12).With(t => t.Margin = new Thickness(0, 3, 0, 0)));
+            var big = WidgetLook.Big(40).With(t => t.Text = $"{r.Temperature:0}°");
+            var words = Ui.Text($"{text} · feels {r.Feels:0}{unit}", "Text.Caption", 12).With(t => t.Margin = new Thickness(0, 3, 0, 0));
+            sp.Children.Add(big);
+            sp.Children.Add(words);
             top.Children.Add(sp.At(0, 1));
             _body.Children.Add(top);
             if (Instance.Height < ForecastHeight) return;   // Medium: the place and now; the next days need a taller widget
+            if (Instance.Height >= LineHeight && r.Hours.Count > 1)
+            {
+                // Large: the day ahead as a line. The pointer on it turns the picture and the number above to that hour.
+                var h24 = Hub.Settings.General.Use24Hour;
+                var line = new WeatherThread { Height = Math.Clamp(Instance.Height - 236, 70, 150), Margin = new Thickness(-6, 12, -6, 0) };
+                line.Looking += at =>
+                {
+                    var hour = r.Hours[Math.Max(0, at)];
+                    var (what, drawn) = at <= 0 ? (text, icon) : WeatherService.Describe(hour.Code, hour.IsDay);
+                    picture.Child = Ui.LineIcon(drawn, 38, "T.Accent", 1.5);
+                    big.Text = at <= 0 ? $"{r.Temperature:0}°" : double.IsNaN(hour.Temperature) ? "–" : $"{hour.Temperature:0}°";
+                    words.Text = at <= 0 ? $"{text} · feels {r.Feels:0}{unit}" : $"{hour.Time.ToString(h24 ? "ddd HH:mm" : "ddd h tt", CultureInfo.CurrentCulture)} · {what}";
+                };
+                line.Show(r, false, h24, p.WeatherFahrenheit, false);
+                _body.Children.Add(line);
+            }
             _body.Children.Add(new Shapes.Rectangle { Height = 1, Opacity = 0.7, Margin = new Thickness(0, 14, 0, 12) }.With(x => x.SetResourceReference(Shapes.Shape.FillProperty, "T.Track")));
             var days = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1 };
             foreach (var d in r.Days.Skip(1).Take(3))

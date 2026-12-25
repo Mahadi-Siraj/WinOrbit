@@ -344,9 +344,10 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 
 ### Weather, prayer times, devices — [13 §61–63](research/13-modes-ai-devices-edge-cases.md#61-weather)
 - [x] **Weather attribution line** ("Weather data by Open-Meteo.com", CC BY 4.0), in the weather page and About
-- [ ] Hourly line graph, 7-day forecast, wind, humidity, sunrise/sunset
+- [x] Hourly line graph, 7-day forecast, wind, humidity, sunrise/sunset
 - [ ] Several saved cities
-- [ ] Sky-gradient weather panel; animated icons (static with Reduced Motion)
+- [x] Sky-gradient weather panel, following the hour looked at
+- [ ] Animated weather icons (static with Reduced Motion)
 - [x] Prayer times module: calculated offline (no packages), methods and corrections, next-prayer glance, day widget with the sun's path, card at prayer time, launcher, Umm al-Qura's Ramadan Isha, Hijri date line
 - [ ] Prayer times: a sound of the user's own at prayer time
 - [ ] World clock rows with day/night shading; a "second city" glance
