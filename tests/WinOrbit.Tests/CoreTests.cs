@@ -786,8 +786,7 @@ public class LauncherTests
     public void Calculator_ignores_non_sums(string input) => Assert.False(WinOrbit.Launcher.Calculator.TryEvaluate(input, out _));
 
     [Fact]
-    public void Calculator_survives_a_page_of_brackets() => Refused(new string('(', 500_000) + "1");
-    private static void Refused(string input) => Assert.False(WinOrbit.Launcher.Calculator.TryEvaluate(input, out _));
+    public void Calculator_survives_a_page_of_brackets() => Calculator_ignores_non_sums(new string('(', 500_000) + "1");
 
     [Theory]
     [InlineData("10 km to mi", "6.213712 mi")]
@@ -843,14 +842,16 @@ public class PrivacyTests
     [Fact]
     public void Only_the_network_gate_creates_http_clients()
     {
-        // Static audit: no other source file may construct an HttpClient, WebClient, socket or WebRequest.
+        // Static audit: no other source file may name anything that can open a connection, whichever way it is written.
+        var ways = new System.Text.RegularExpressions.Regex(@"\b(Http(Client|MessageInvoker|WebRequest|ClientHandler|Listener)|SocketsHttpHandler|WebClient|WebRequest|FtpWebRequest|SmtpClient|TcpClient|TcpListener|UdpClient|ClientWebSocket|QuicConnection|Dns|Ping)\b|\bnew Socket\(|\bWindows\.Web\b|\bWindows\.Networking\.(Sockets|BackgroundTransfer)\b");
         var src = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "WinOrbit"));
         Assert.True(Directory.Exists(src), src);
         var offenders = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.EndsWith("Network.cs"))
-            .Where(f => File.ReadAllText(f) is var t && (t.Contains("new HttpClient") || t.Contains("WebClient") || t.Contains("new Socket(") || t.Contains("WebRequest.Create") || t.Contains("TcpClient")))
+            .SelectMany(f => File.ReadLines(f).Where(l => !l.TrimStart().StartsWith("//") && ways.IsMatch(l)).Select(l => Path.GetFileName(f) + ": " + l.Trim()))
             .ToList();
         Assert.Empty(offenders);
+        Assert.Contains(File.ReadLines(Path.Combine(src, "Services", "Network.cs")), l => ways.IsMatch(l));   // the search finds the one place that may
     }
 
     [Fact]
