@@ -6,7 +6,7 @@ using WinOrbit.WindowsIntegration;
 
 namespace WinOrbit.Launcher;
 
-public enum ItemKind { App, Setting, WinOrbit, Action, Recent, Calc, Web, Clip, Checklist, Shelf, Option }
+public enum ItemKind { App, Setting, WinOrbit, Action, Recent, Calc, Web, Clip, Checklist, Shelf, Option, File }
 
 public sealed class LauncherItem
 {
@@ -216,6 +216,14 @@ public static class LauncherIndex
         }
         if (TaskCommand.Matches(q)) return TaskCommand.Items(q, Hub.Settings, Hub.Store.Data, max);
         var candidates = Apps.Items.Concat(snapshot).Concat(Recent.Items);
+        // "file explorer" is still the app; everything under it is files, never a web search.
+        if (FileSearch.Enabled && FileSearch.Term(q) is { } name)
+        {
+            var apps = Matches(q, candidates.Where(i => i.Kind != ItemKind.Recent), Hub.Store.Data.LaunchCounts, Hub.Store.Data.LaunchedAt, DateTime.UtcNow)
+                .OrderByDescending(r => r.Score).Take(1).ToList();
+            var files = FileSearch.Items(name, max - apps.Count, []).ToList();
+            return files.Count + apps.Count > 0 ? [.. apps, .. files] : [FileSearch.None(name)];
+        }
         // Clipboard text next to the apps and settings of that name ("clip studio"), but never a web search.
         if (ClipSearch.Term(q) is { } clip)
             return ClipSearch.Combine(clip, ClipSearch.Items(q).ToList(), Matches(q, candidates, Hub.Store.Data.LaunchCounts, Hub.Store.Data.LaunchedAt, DateTime.UtcNow), max);
@@ -249,10 +257,17 @@ public static class LauncherIndex
         if (WorldTime.Item(q) is { } worldTime) results.Add(worldTime);
         if (results.Count == 0 && PlanCommand.Item(q) is { } plan) results.Add(plan);   // only when nothing else read the line
 
+        var said = results.Count > 0;   // a sum, a timer, a reminder: not something a file is called
         results.AddRange(Matches(q, candidates, Hub.Store.Data.LaunchCounts, Hub.Store.Data.LaunchedAt, DateTime.UtcNow));
         results = results.OrderByDescending(r => r.Score).ThenBy(r => r.Title.Length).Take(max).ToList();
         // Under everything else that was found, and never in the web search's place.
         results.AddRange(Options(q, Math.Min(3, max - results.Count - 1)));
+        if (!said && FileSearch.Enabled && FileSearch.Items(q, 3, results.Select(r => r.File?.Invoke()?.Path).OfType<string>()).ToList() is { Count: > 0 } found)
+        {
+            var above = Math.Min(results.Count, Math.Max(max - found.Count - 1, max - 3));   // two of them always fit, and the web search
+            results.RemoveRange(above, results.Count - above);
+            results.AddRange(found.Take(max - results.Count - 1));
+        }
         var engine = Hub.Settings.General.SearchEngine;
         var url = engine switch
         {
@@ -370,7 +385,7 @@ public static class LauncherIndex
 
     public static void Used(LauncherItem item)
     {
-        if (item.Kind is ItemKind.Calc or ItemKind.Web or ItemKind.Clip or ItemKind.Checklist or ItemKind.Shelf or ItemKind.Option) return;
+        if (item.Kind is ItemKind.Calc or ItemKind.Web or ItemKind.Clip or ItemKind.Checklist or ItemKind.Shelf or ItemKind.Option or ItemKind.File) return;
         var data = Hub.Store.Data;
         var counts = data.LaunchCounts;
         counts[item.Key] = counts.TryGetValue(item.Key, out var n) ? n + 1 : 1;

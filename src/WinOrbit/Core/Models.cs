@@ -427,6 +427,8 @@ public sealed class GeneralSettings
     public string HotkeyLens { get; set; } = "";
     /// <summary>Web search in the launcher opens this engine in the user's own browser: duckduckgo, google or bing.</summary>
     public string SearchEngine { get; set; } = "duckduckgo";
+    /// <summary>The launcher also finds files and folders by name, from Windows' own search index.</summary>
+    public bool LauncherFiles { get; set; } = true;
     /// <summary>The welcome card (choose a starting style) was completed or dismissed.</summary>
     public bool WelcomeDone { get; set; }
     /// <summary>Main window material: "acrylic" (blurs what is behind), "mica" (wallpaper tint) or "glass" (WinOrbit's own).</summary>

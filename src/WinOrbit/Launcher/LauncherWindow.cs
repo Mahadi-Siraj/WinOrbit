@@ -42,6 +42,7 @@ public sealed class LauncherWindow : Window
     private static readonly TimeSpan TypingPause = TimeSpan.FromMilliseconds(300), BetweenPages = TimeSpan.FromMilliseconds(15);
     private readonly DispatcherTimer _undoOffer = new() { Interval = UndoTime };
     private readonly DispatcherTimer _learn = new(DispatcherPriority.ApplicationIdle);
+    private readonly DispatcherTimer _look = new() { Interval = TimeSpan.FromMilliseconds(140) };   // a pause between letters
     private readonly Button _undo;
     private (PlainSwitch Setting, bool Was)? _flipped;
 
@@ -109,6 +110,7 @@ public sealed class LauncherWindow : Window
         var foot = new DockPanel { Height = 24, Margin = new Thickness(22, 0, 14, 7), Children = { _undo, _footer } };
         _undoOffer.Tick += (_, _) => EndUndoOffer();
         _learn.Tick += (_, _) => Learn();
+        _look.Tick += (_, _) => LookForFiles();
 
         var stack = new StackPanel { Children = { search, divider, _track, foot } };
         _glass.Content = stack;
@@ -120,6 +122,7 @@ public sealed class LauncherWindow : Window
         {
             EndSession();
             _learn.Stop();
+            _look.Stop();
             EndUndoOffer();
             Hub.Clipboard.Changed -= RefreshClipboard;
             Hub.Shelf.Changed -= RefreshShelf;
@@ -193,6 +196,8 @@ public sealed class LauncherWindow : Window
         if (!IsVisible) return;
         EndSession();
         _learn.Stop();
+        _look.Stop();
+        FileSearch.Clear();
         EndUndoOffer();
         Hide();
         if (LocalQuery(_box.Text)) _box.Clear();
@@ -217,6 +222,8 @@ public sealed class LauncherWindow : Window
         _navigated = false;
         _armed = null;
         _learn.Stop();
+        _look.Stop();
+        if (FileSearch.Enabled && AskFor(_box.Text) is not null) _look.Start();
         // The pages are read the first time someone types a sentence, and only once they pause.
         if (!SettingsSearch.Learned && !LocalQuery(_box.Text) && PlainWords.Read(_box.Text) is not null)
         {
@@ -224,6 +231,29 @@ public sealed class LauncherWindow : Window
             _learn.Start();
         }
         Render();
+    }
+
+    /// <summary>The name to look for among the files; null while typing a command, or too little.</summary>
+    internal static string? AskFor(string typed)
+    {
+        var q = typed.Trim();
+        var name = FileSearch.Term(q) ?? (LocalQuery(q) ? null : q);
+        return name is not null && FileSearch.Worth(name) ? name : null;
+    }
+
+    private async void LookForFiles()
+    {
+        _look.Stop();
+        if (AskFor(_box.Text) is not { } name || _session is not { } session) return;
+        try
+        {
+            var stop = session.Token;
+            if (!await FileSearch.Look(name, stop) || stop.IsCancellationRequested) return;
+            // A choice already made stays where it is.
+            if (IsVisible && !_navigated && _armed is null && AskFor(_box.Text) == name) Refresh();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Log.WarnOnce("Looking for files", new InvalidOperationException(ex.GetType().Name)); }
     }
 
     /// <summary>One page per tick, so a key pressed in between is never held up by more than one of them.</summary>
@@ -336,7 +366,7 @@ public sealed class LauncherWindow : Window
             bead.SetResourceReference(Border.BackgroundProperty, "T.Input");
             bead.Child = Ui.Icon(item.Glyph, 14, item.Kind is ItemKind.Calc ? "T.Accent" : "T.Text2");
             icon = new Grid { Children = { bead, picture } };
-            if (item.Kind == ItemKind.Recent && item.File?.Invoke() is { } file) ShowPicture(file.Path, picture, bead);
+            if (item.Kind is ItemKind.Recent or ItemKind.File && item.File?.Invoke() is { } file) ShowPicture(file.Path, picture, bead);
         }
         g.Children.Add(icon);
 
@@ -452,6 +482,7 @@ public sealed class LauncherWindow : Window
         {
             ItemKind.Web => "Web search",
             ItemKind.Recent => "Recent file",
+            ItemKind.File when item.File is not null => "File",
             ItemKind.Clip => "Clipboard result",
             ItemKind.Checklist => "Task result",
             ItemKind.Shelf => "Shelf result",

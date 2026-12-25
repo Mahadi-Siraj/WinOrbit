@@ -22,7 +22,7 @@ internal static class ResultActions
     internal static IReadOnlyList<string> Fitting(ItemKind kind, string? path, bool used)
     {
         var fit = new List<string>();
-        if (kind is ItemKind.App or ItemKind.Recent or ItemKind.Shelf && Plain(path))
+        if (kind is ItemKind.App or ItemKind.Recent or ItemKind.Shelf or ItemKind.File && Plain(path))
         {
             if (kind != ItemKind.Shelf) fit.Add("folder");   // Enter does that for the shelf
             fit.Add("path");
@@ -49,7 +49,7 @@ internal static class ResultActions
         })];
     }
 
-    private static void ShowInFolder(string path)
+    internal static void ShowInFolder(string path)
     {
         if (!File.Exists(path) && !Directory.Exists(path)) { Hub.Island.Peek(Glyph.Folder, "It isn't there any more"); return; }
         var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");

@@ -68,6 +68,7 @@ internal static class PlainSwitches
         new("widgets", "Snap to grid", s => s.Layout.SnapToGrid),
         new("settings", "Keep running when the window is closed", s => s.General.CloseToTray),
         new("settings", "24-hour clock", s => s.General.Use24Hour),
+        new("settings", "Files in the launcher", s => s.General.LauncherFiles),
         new("settings", "Pause during fullscreen apps", s => s.General.PauseInFullscreen),
     ];
 

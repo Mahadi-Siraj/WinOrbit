@@ -170,7 +170,7 @@ A liquid-glass capsule at the top of your screen that comes alive:
 * **Out of the way** — hides within about a tenth of a second when a game, video or presentation goes fullscreen, and drops back in after. Choose apps it keeps showing over, and apps it always hides for even in a window.
 
 ### 🔎 Launcher — <kbd>Alt</kbd>+<kbd>Space</kbd>
-Apps (desktop and Store, with icons), Windows and WinOrbit settings, actions (dark mode, lock, focus, profiles…), recent files, a calculator (`12*7`, `200*15%`), unit conversion (`10 km to mi`), timers (`timer 5 min`, `focus 50`, `stopwatch`) that count down in the island, reminders (`remind me in 20 min to stretch`, `remind me at 6pm to call mom`), world time (`time in Tokyo`, offline) and your clipboard history (`clip invoice`). Learns your favourites — on your PC only.
+Apps (desktop and Store, with icons), Windows and WinOrbit settings, actions (dark mode, lock, focus, profiles…), files and folders by name (from Windows' own search index), a calculator (`12*7`, `200*15%`), unit conversion (`10 km to mi`), timers (`timer 5 min`, `focus 50`, `stopwatch`) that count down in the island, reminders (`remind me in 20 min to stretch`, `remind me at 6pm to call mom`), world time (`time in Tokyo`, offline) and your clipboard history (`clip invoice`). Learns your favourites — on your PC only.
 
 ### 📸 Screen tools
 * **Copy text from screen** — <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>: the screens freeze, the text on them lights up, drag over what you want and it's copied. Read by Windows' own text recognition, on this PC.

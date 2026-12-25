@@ -302,7 +302,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Local "recently played" (opt-in)
 
 ### Launcher, clipboard and shelf — [13 §50–51](research/13-modes-ai-devices-edge-cases.md#50-the-launcher)
-- [ ] File search through the Windows Search index
+- [x] File search through the Windows Search index
 - [ ] Every WinOrbit setting and action searchable (command palette)
 - [x] Verbs: "timer 10m tea", "dark", "mute", "music mode", "profile study", "brightness 50", "volume 40", "louder", "spotify 30%", "next song" *(2.1)*
 - [ ] Custom commands (name + program/URL/script), including app groups

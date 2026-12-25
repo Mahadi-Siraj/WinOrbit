@@ -219,6 +219,7 @@ public sealed partial class SettingsPage : PageBase
             HotkeyRow("Screenshot or record the screen", G.HotkeyCapture, v => G.HotkeyCapture = v),
             HotkeyRow("Show or hide the game bar", G.HotkeyGameBar, v => G.HotkeyGameBar = v),
             HotkeyRow("Mute or unmute the microphone", G.HotkeyMic, v => G.HotkeyMic = v),
+            Kit.ToggleRow("Files in the launcher", "Finds files and folders by name with Windows' own search index. Nothing leaves this PC.", G.LauncherFiles, v => { G.LauncherFiles = v; Hub.Store.Save(); }),
             Kit.Adv(Kit.Row("Web search in the launcher", "When nothing matches, the launcher offers a web search that opens in your own browser. WinOrbit itself sends nothing.",
                 Kit.Combo(new[] { "DuckDuckGo", "Google", "Bing" }, Math.Max(0, Array.IndexOf(new[] { "duckduckgo", "google", "bing" }, G.SearchEngine)), i => { G.SearchEngine = new[] { "duckduckgo", "google", "bing" }[i]; Hub.Store.Save(); }, 150))),
             Kit.Adv(HotkeyRow("Show or hide widgets", G.HotkeyWidgets, v => G.HotkeyWidgets = v)),
