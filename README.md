@@ -70,11 +70,11 @@
     <td width="50%" align="center"><img src="docs/assets/widget-themes.gif" alt="A column of glass widgets (two clocks, a calendar, a focus timer, system rings, now playing, notes and a world clock) flowing through the Neon, Sakura, Midnight, Liquid Clear and Ember themes"></td>
   </tr>
   <tr>
-    <td><b>Seventeen clock skins</b><br><sub>All of them, from Orbit letters to an LED dot matrix, picked from a live gallery.</sub></td>
+    <td><b>Eighteen clock skins</b><br><sub>Seventeen of them here, from Orbit letters to an LED dot matrix, picked from a live gallery.</sub></td>
     <td><b>Glass widgets follow your theme</b><br><sub>Neon, Sakura, Midnight, Liquid Clear and Ember, recorded live.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/assets/shot-media.png" alt="Now playing: album art, title, artist, a seek bar, ±10 s, playback and volume controls; the glass takes on the cover's colours"></td>
+    <td width="50%"><img src="docs/assets/shot-media.png" alt="Now playing: album art, title, artist, a seek bar, skip buttons, playback and volume controls; the glass takes on the cover's colours"></td>
     <td width="50%"><img src="docs/assets/shot-controls.png" alt="Control Centre: volume and brightness sliders and twelve tiles for Wi-Fi, Bluetooth, airplane mode, Do not disturb, night light, dark mode, Energy saver, power mode, microphone, keep awake, focus and widgets"></td>
   </tr>
   <tr>
@@ -143,7 +143,7 @@ People stack half a dozen tools to make Windows feel modern — a Dynamic Island
 
 ### 🏝️ Dynamic Island
 A liquid-glass capsule at the top of your screen that comes alive:
-* **Now playing** with album art, an equaliser that moves with the real audio (tinted by the cover), a **seek bar** and ±10 s — Spotify, YouTube in Chrome/Brave/Edge, Apple Music, Media Player, and classic players like **VLC, foobar2000, Winamp, PotPlayer, MPC and mpv**.
+* **Now playing** with album art, an equaliser that moves with the real audio (tinted by the cover), a **seek bar** and skip buttons (±10 s for songs) — Spotify, YouTube in Chrome/Brave/Edge, Apple Music, Media Player, and classic players like **VLC, foobar2000, Winamp, PotPlayer, MPC and mpv**.
 * **Synced lyrics** (opt-in) — the line being sung, right in the capsule.
 * **Live activities** — volume and brightness meter, a green **charging** animation, low-battery warnings, Energy Saver, focus timer, downloads, **screenshots** (a thumbnail card you can click to open or drag straight into a chat), **Caps / Num / Scroll Lock**, the **keyboard language** switching, **Wi-Fi and Ethernet** connecting and dropping, the **Wi-Fi and Bluetooth radios** switching on or off, **dark / light mode**, **night light**, **airplane mode**, **Energy Saver**, **Bluetooth** devices (with their battery level, when the device reports it) and **USB** devices coming and going. Connections and radios open as a larger card (icon tile, name, state, and a switch that flips while you watch), and they arrive within a moment of the change.
 * **Liquid motion** — the island moves on real spring physics: it bounces open, squashes when pressed, bulges like a droplet when something new arrives, and can be redirected mid-motion without a jolt. Optional coloured rims (Prism, Aurora, Sunset, Ocean, Mono, Accent) with a soft glow. Reduced Motion turns all of it off.
@@ -184,7 +184,8 @@ Apps (desktop and Store, with icons), Windows and WinOrbit settings, actions (da
 ### 🧊 Liquid-glass desktop
 * **Liquid glass that moves** — the **Liquid Clear** and **Liquid Frosted** themes have a thick, rounded rim that bends the wallpaper beyond the glass's edge with a hint of prism, flexes when the island grows or shrinks, and sweeps light round the rim as it opens. Runs on the graphics card.
 * **Wallpaper-aware glass** that frosts your real wallpaper — including **Wallpaper Engine / Lively** live wallpapers. Optional **Live glass** (Windows 11) shows the windows behind it instead, and **curved edges** bend the light at the rim. Not a glass person? The island and widgets can be **Gradient**, Smoked, Solid or plain **Black** instead.
-* **26 widgets** with one design — four sizes that line up, the same margins and headers everywhere, big light numbers, monospaced data and segmented HUD meters, on a glass card or **bare** on the wallpaper (their text colour follows the wallpaper under them). **Seventeen clock styles**, among them desktop skins drawn in WinOrbit's own geometric **Orbit letters**, a poster numeral, a boxed label and an LED-style dot matrix, with a live gallery to pick from and text-only **matching pieces** (now playing, system, weather, recycle bin, launcher) that take the clock's lettering, plus calendar, world clock, system monitor, now playing, prayer times, moon, sun, countdown, focus, notes, tasks, launcher, recycle bin, weather and more.
+* **26 widgets** with one design — four sizes that line up, the same margins and headers everywhere, big light numbers, monospaced data and segmented HUD meters, on a glass card or **bare** on the wallpaper (their text colour follows the wallpaper under them). **Eighteen clock styles**, among them desktop skins drawn in WinOrbit's own geometric **Orbit letters**, a poster numeral, a boxed label and an LED-style dot matrix, with a live gallery to pick from and text-only **matching pieces** (now playing, system, weather, recycle bin, launcher) that take the clock's lettering, plus calendar, world clock, system monitor, now playing, prayer times, moon, sun, countdown, focus, notes, tasks, launcher, recycle bin, weather and more.
+* **Five languages** — English, Spanish, French, German and Brazilian Portuguese. It follows Windows, or choose one in Settings.
 * **13 themes** (Neon, Sakura and Ember among them), a live **Liquid Glass Editor**, dark / light / auto / scheduled modes, wallpaper-generated gradients.
 * **Colour palettes** — Catppuccin, Nord, Dracula, Tokyo Night, Gruvbox, Rosé Pine and Solarized, each with its own background, text and accent, and their light flavours by day.
 * **Desktop sets** — Orbit, Poster, Terminal, Heavy night and Hairline: a clock skin, its matching pieces, a theme and the island's glance in one click. Save your own desktop as a set and share it as a small `.winorbitset` file.
