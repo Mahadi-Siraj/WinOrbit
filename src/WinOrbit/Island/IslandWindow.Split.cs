@@ -327,6 +327,15 @@ public partial class IslandWindow
         return (list.Count > 0 ? list[0] : null, list.Count > 1 ? list[1] : null);
     }
 
+    /// <summary>Opens on this tab, if you keep it; else where it would have opened.</summary>
+    internal void ExpandOn(string tab)
+    {
+        var kept = ActiveTabs().Contains(tab);
+        if (kept && !_expanded) _tab = tab;
+        Expand(false);
+        if (kept && _expanded && _tab != tab) ShowTab(tab);
+    }
+
     /// <summary>The island tab a second activity's bubble opens: its own, if you keep that tab.</summary>
     internal static string? SecondTab(string? second, IReadOnlyCollection<string> tabs)
     {

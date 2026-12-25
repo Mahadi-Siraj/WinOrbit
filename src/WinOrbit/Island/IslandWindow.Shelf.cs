@@ -368,7 +368,7 @@ public partial class IslandWindow
     }
 
     /// <summary>Only web addresses (http/https) are ever opened, in the default browser, and only on a double-click.</summary>
-    private static void OpenLink(string url)
+    internal static void OpenLink(string url)
     {
         if (!FileShelf.IsLink(url)) return;
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }

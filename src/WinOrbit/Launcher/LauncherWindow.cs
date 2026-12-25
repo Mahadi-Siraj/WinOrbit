@@ -32,6 +32,7 @@ public sealed class LauncherWindow : Window
     private readonly List<(TextBlock Subtitle, TextBlock Enter, ToggleButton? Switch)> _labels = [];
     private CancellationTokenSource? _session;
     private readonly TextBlock _footer = new();
+    private int _opened;   // times, so there is something else to try each time
     private List<LauncherItem> _results = new();
     private List<LauncherItem> _snapshot = new();
     private int _selected;
@@ -138,6 +139,7 @@ public sealed class LauncherWindow : Window
     public void Open()
     {
         _snapshot = LauncherIndex.Snapshot();
+        _opened++;
         EndSession();
         _session = new();
         _ = RefreshAfterIndex(LauncherIndex.RefreshApps(), _session.Token);
@@ -285,11 +287,34 @@ public sealed class LauncherWindow : Window
         ShowHint();
         if (_results.Count == 0)
         {
-            _list.Children.Add(Ui.Text(_box.Text.Length == 0 ? "Start typing — the apps you open most will show up here." : "No matches.", "Text.Caption", 12.5).With(t => t.Margin = new Thickness(12, 6, 12, 8)));
+            _list.Children.Add(Ui.Text(_box.Text.Length == 0 ? "Start typing. The apps you open most will show up here. Or try one of these:" : "No matches.", "Text.Caption", 12.5).With(t => t.Margin = new Thickness(12, 6, 12, 8)));
+            if (_box.Text.Length == 0) _list.Children.Add(ToTry());
             return;
         }
-        for (var i = 0; i < _results.Count; i++) _list.Children.Add(Row(_results[i], i));
+        for (var i = 0; i < _results.Count; i++)
+        {
+            var row = Row(_results[i], i);
+            // A little air between what is going on now and what you usually open.
+            if (i > 0 && _results[i - 1].Kind is ItemKind.Now && _results[i].Kind is not (ItemKind.Now or ItemKind.File or ItemKind.Clip)) row.Margin = new Thickness(0, 7, 0, 1);
+            _list.Children.Add(row);
+        }
         SelectRow(_selected, true);
+    }
+
+    /// <summary>Lines to try while the launcher doesn't know you yet: one click types it.</summary>
+    private WrapPanel ToTry()
+    {
+        var panel = new WrapPanel { Margin = new Thickness(9, 0, 9, 6) };
+        foreach (var line in RightNow.ToTry)
+        {
+            var chip = Kit.Btn(line, () => { _box.Text = line; _box.CaretIndex = line.Length; _box.Focus(); });
+            chip.Margin = new Thickness(3);
+            chip.Padding = new Thickness(11, 5, 11, 5);
+            chip.FontSize = 12;
+            AutomationProperties.SetName(chip, "Try " + line);
+            panel.Children.Add(chip);
+        }
+        return panel;
     }
 
     private void ShowHint()
@@ -297,7 +322,7 @@ public sealed class LauncherWindow : Window
         var flip = Selected?.Switch is { } plain ? $"     Ctrl+Enter  Turn {(plain.IsOn(Hub.Settings) ? "off" : "on")}" : "";
         if (Selected is { } s && HasMore(s)) flip += "     Ctrl+K  More";
         var undo = UndoOffered ? "     Ctrl+Z  Undo" : "";
-        _footer.Text = _box.Text.Length == 0 && !UndoOffered ? "Try  /task   ·   shelf   ·   glow music" :
+        _footer.Text = _box.Text.Length == 0 && !UndoOffered ? (_results.Count == 0 ? "" : "Try  " + string.Join("   ·   ", RightNow.Three(_opened))) :
             $"↑ ↓  Choose     Enter  Select{flip}{undo}     Esc  Clear";
         _undo.Visibility = UndoOffered ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -374,7 +399,7 @@ public sealed class LauncherWindow : Window
             var picture = new Image { Width = 28, Height = 28, HorizontalAlignment = HorizontalAlignment.Left };
             var bead = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), HorizontalAlignment = HorizontalAlignment.Left };
             bead.SetResourceReference(Border.BackgroundProperty, "T.Input");
-            bead.Child = Ui.Icon(item.Glyph, 14, item.Kind is ItemKind.Calc ? "T.Accent" : "T.Text2");
+            bead.Child = Ui.Icon(item.Glyph, 14, item.Kind is ItemKind.Calc or ItemKind.Now ? "T.Accent" : "T.Text2");
             icon = new Grid { Children = { bead, picture } };
             if (item.Kind is ItemKind.Recent or ItemKind.File && item.File?.Invoke() is { } file) ShowPicture(file.Path, picture, bead);
         }

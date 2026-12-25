@@ -310,7 +310,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [x] Verbs: "timer 10m tea", "dark", "mute", "music mode", "profile study", "brightness 50", "volume 40", "louder", "spotify 30%", "next song" *(2.1)*
 - [x] Custom commands: words of your own that open apps, files, folders, sites and the launcher's own phrases, several at once *(2.1)*
 - [x] Result actions: open folder, run as admin, copy path; image thumbnails *(2.1)*
-- [ ] Time-of-day suggestions from local counts
+- [x] Time-of-day suggestions from local counts, under what is going on right now (next event, timer, new download, copied link, paused song)
 - [x] Open the launcher from the island (the island stretches into the search bar) *(2.1)*
 - [ ] Common-fix results (sound, network, Bluetooth troubleshooters)
 - [ ] Clipboard: pinned items saved after consent; snippets list; skip chosen apps; blur codes and keys until hovered

@@ -6,7 +6,7 @@ using WinOrbit.WindowsIntegration;
 
 namespace WinOrbit.Launcher;
 
-public enum ItemKind { App, Setting, WinOrbit, Action, Recent, Calc, Web, Clip, Checklist, Shelf, Option, File }
+public enum ItemKind { App, Setting, WinOrbit, Action, Recent, Calc, Web, Clip, Checklist, Shelf, Option, File, Now }
 
 public sealed class LauncherItem
 {
@@ -25,6 +25,13 @@ public sealed class LauncherItem
     /// <summary>A setting that can be flipped right in the list.</summary>
     internal Shell.PlainSwitch? Switch { get; init; }
     public double Score { get; set; }
+
+    /// <summary>The same result with another line under it, saying why it is here.</summary>
+    internal LauncherItem Because(string reason) => new()
+    {
+        Kind = Kind, Key = Key, Title = Title, Subtitle = reason, Keywords = Keywords, Glyph = Glyph, AppId = AppId, Run = Run,
+        File = File, Confirm = Confirm, Switch = Switch, Score = Score
+    };
 }
 
 /// <summary>
@@ -238,13 +245,17 @@ public static class LauncherIndex
         var results = new List<LauncherItem>();
         if (q.Length == 0)
         {
-            // Empty box: the things you use most.
+            // Empty box: what is going on now, then the things you use most, those of this time of day first.
+            results.AddRange(RightNow.Items(DateTime.Now));
+            var part = RightNow.Part(DateTime.Now);
             var data = Hub.Store.Data;
             var all = candidates.ToList();
             var now = DateTime.UtcNow;
             results.AddRange(data.LaunchCounts
-                .OrderByDescending(u => UsageBonus(u.Value, data.LaunchedAt.TryGetValue(u.Key, out var at) ? at : null, now))
-                .Select(u => all.FirstOrDefault(i => i.Key == u.Key)).OfType<LauncherItem>().Take(max));
+                .Select(u => (u.Key, Habit: RightNow.Habit(data.LaunchParts.GetValueOrDefault(u.Key), part), Bonus: UsageBonus(u.Value, data.LaunchedAt.TryGetValue(u.Key, out var at) ? at : null, now)))
+                .OrderByDescending(u => u.Bonus * (1 + u.Habit))
+                .Select(u => (Item: all.FirstOrDefault(i => i.Key == u.Key), u.Habit)).Where(u => u.Item is not null)
+                .Select(u => u.Habit >= RightNow.HabitCounts ? u.Item!.Because("You often open this around now") : u.Item!).Take(max - results.Count));
             return results;
         }
 
@@ -400,11 +411,12 @@ public static class LauncherIndex
 
     public static void Used(LauncherItem item)
     {
-        if (item.Kind is ItemKind.Calc or ItemKind.Web or ItemKind.Clip or ItemKind.Checklist or ItemKind.Shelf or ItemKind.Option or ItemKind.File) return;
+        if (item.Kind is ItemKind.Calc or ItemKind.Web or ItemKind.Clip or ItemKind.Checklist or ItemKind.Shelf or ItemKind.Option or ItemKind.File or ItemKind.Now) return;
         var data = Hub.Store.Data;
         var counts = data.LaunchCounts;
         counts[item.Key] = counts.TryGetValue(item.Key, out var n) ? n + 1 : 1;
         data.LaunchedAt[item.Key] = DateTime.UtcNow;
+        data.LaunchParts[item.Key] = RightNow.Opened(data.LaunchParts.GetValueOrDefault(item.Key), RightNow.Part(DateTime.Now));
         if (counts.Count > 300)
         {
             var now = DateTime.UtcNow;
@@ -413,6 +425,7 @@ public static class LauncherIndex
             data.LaunchedAt.Remove(weakest);
         }
         foreach (var stale in data.LaunchedAt.Keys.Where(k => !counts.ContainsKey(k)).ToList()) data.LaunchedAt.Remove(stale);
+        foreach (var stale in data.LaunchParts.Keys.Where(k => !counts.ContainsKey(k)).ToList()) data.LaunchParts.Remove(stale);
         Hub.Store.SaveData();
     }
 
@@ -421,6 +434,7 @@ public static class LauncherIndex
     {
         Hub.Store.Data.LaunchCounts.Remove(item.Key);
         Hub.Store.Data.LaunchedAt.Remove(item.Key);
+        Hub.Store.Data.LaunchParts.Remove(item.Key);
         Hub.Store.SaveData();
     }
 

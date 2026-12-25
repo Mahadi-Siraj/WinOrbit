@@ -90,7 +90,7 @@ public partial class IslandWindow
         ".zip", ".7z", ".rar", ".tar", ".gz",
     };
 
-    private static void OpenFile(string path)
+    internal static void OpenFile(string path)
     {
         try
         {

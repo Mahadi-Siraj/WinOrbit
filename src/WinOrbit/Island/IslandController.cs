@@ -27,6 +27,8 @@ public sealed class DownloadWatcher : IDisposable
     private readonly DispatcherTimer _stale;
 
     public (string Name, long Bytes)? Active { get; private set; }
+    /// <summary>The newest finished download since WinOrbit started, and when it was done.</summary>
+    internal (string Path, DateTime At)? Last { get; private set; }
     /// <summary>The full path of the file that has just finished, while <see cref="Changed"/> runs.</summary>
     public string? JustCompletedPath { get; private set; }
     public event Action? Changed;
@@ -41,7 +43,7 @@ public sealed class DownloadWatcher : IDisposable
     public void SetEnabled(bool on)
     {
         if (on == (_watcher is not null)) return;
-        if (!on) { _watcher?.Dispose(); _watcher = null; _active.Clear(); _stale.Stop(); Active = null; return; }
+        if (!on) { _watcher?.Dispose(); _watcher = null; _active.Clear(); _stale.Stop(); Active = null; Last = null; return; }
         try
         {
             var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
@@ -85,6 +87,7 @@ public sealed class DownloadWatcher : IDisposable
         if (moved is not null) { Touch(moved); return; }
         if (!known && completed is null) return;
         JustCompletedPath = completed;
+        if (completed is not null) Last = (completed, DateTime.Now);
         if (_active.Count == 0) { Active = null; _stale.Stop(); }
         else Name(_active.MaxBy(x => x.Value).Key);
         Changed?.Invoke();
@@ -254,6 +257,8 @@ public sealed class IslandController
         (_windows.FirstOrDefault(w => w.Device == device) ?? _windows[0]).Toggle(keyboard);
     }
 
+    /// <summary>Opens the island on this tab, or just opens it when the tab isn't among the user's own.</summary>
+    internal void OpenTab(string tab) { if (_windows.Count > 0) _windows[0].ExpandOn(tab); }
     public void Expand() { if (_windows.Count > 0) _windows[0].Expand(false); }
     public void Peek(string glyph, string text) { foreach (var w in _windows) w.Peek(glyph, text); }
     /// <summary>Windows' microphone mute on or off, and every island says so. When none can, two notes do.</summary>
