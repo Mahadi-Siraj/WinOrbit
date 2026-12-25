@@ -288,7 +288,8 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [x] Liquid clock *(2.1: the Water style; numerals that fill with the hour and answer to the pointer)*
 - [ ] Clock extras: greeting, time-of-day colour, one secondary line (event, weather or prayer)
 - [x] Sun widget: a year of light over your place, sunrise and sunset of any day, launcher answers *(2.1)*
-- [ ] New widgets: Agenda, Devices, Day progress, Sticky note, Shortcuts
+- [x] Agenda widget: what is next as tickets whose stub tears off when it starts *(2.1)*
+- [ ] New widgets: Devices, Day progress, Sticky note, Shortcuts
 - [x] Photo pile widget *(2.1: prints you click through, "on this day" first)*
 - [x] Countdown widget (exam/deadline) and `days until …` in the launcher
 - [ ] Desktop sets: Minimal Pro, Late Night, Terminal, Mono Luxe, Soft Ambient, Music Desk

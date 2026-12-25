@@ -36,6 +36,7 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 - 🤫 **Quiet for an hour**: right-click the island, or type `quiet 2h`. Pop-ups stay away, and one line at the end tells you what there was. You can also hide the island for a while; it comes back by itself
 - 🪟 **Make way for windows** (off by default): the island stays on your desktop and slides away only while a window covers its place
 - 💿 **A record player on your desktop**: the cover is the sleeve, and the record slides out and turns while your music plays. Turn it by hand to move through the song
+- 🎟️ **What is next, as tickets**: the new Agenda widget shows your coming events. When one starts, the stub with the time tears off, and the next ticket lights up
 - 📸 **Your photos as a pile of prints**: drop pictures or a folder on the new widget. Click and the top one slides to the back, and what you took on this day in earlier years comes first: "3 years ago today"
 - 🌊 **A clock you can stir**: the new Water style fills with the hour. Move the pointer through it and it ripples, carry it and it sloshes, and every new minute a drop falls in
 - 🌍 **A world clock that shows when to call**: every city has a strip of its next 24 hours in the colours of its own sky. Point along one and all the cities move to that moment. You can add any big city by name
