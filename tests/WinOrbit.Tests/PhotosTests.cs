@@ -129,11 +129,12 @@ public class PhotosTests
                 w.Add([folder]);
                 Until(() => Prints() is { Count: 3 } p && p.All(x => x.EndsWith(".png")));
                 Assert.Equal(memory, Prints()[0]);
-                Assert.Contains("4 years ago today. 1 of 3", AutomationProperties.GetName(w));
+                Assert.Contains("4 years ago today. 1 of ", AutomationProperties.GetName(w));   // the broken one counts until its turn comes
 
                 w.Click();
                 Until(() => Prints() is { Count: 3 } p && p[0] != memory && p[2] == memory);
                 Assert.Equal("1", i.Opt("at"));
+                Assert.EndsWith("2 of 3", AutomationProperties.GetName(w));
 
                 var own = Picture(folder, "own.png", 40, 60);
                 w.Add([own]);

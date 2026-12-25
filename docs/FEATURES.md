@@ -208,7 +208,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Soften explicit words (option, no guarantee)
 - [ ] Backgrounds: album art (default), wallpaper snapshot, image, MP4, colour, gradient; blur/brightness/saturation/speed sliders
 - [x] Generated cover for songs without art (gradient + title)
-- [ ] Vinyl art style that rotates slowly (option)
+- [x] Vinyl art style that rotates slowly: the Record style of Now playing, turned by hand to seek *(2.1)*
 - [ ] Ring visualiser around the art; music line as the Minimal visualiser
 - [ ] "Glass ripple" visualiser (the lens ripples with the music)
 - [ ] Film grain and letterboxing in cinematic presets

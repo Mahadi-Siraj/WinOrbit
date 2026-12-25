@@ -12,7 +12,7 @@ public static class WidgetCatalog
         new("calendar", "Calendar", "Month view with today highlighted.", Glyph.Calendar, "Time", 336, 336, 230, 236, i => new CalendarWidget(i)),
         new("worldclock", "World clock", "Up to five cities, each with its daylight for the next 24 hours. Point along it to see what time it will be everywhere.", Glyph.Globe, "Time", 336, 160, 200, 96, i => new WorldClockWidget(i)),
         new("system", "System monitor", "CPU, memory, GPU, network and disk at a glance.", Glyph.Chip, "System", 336, 336, 220, 130, i => new SystemWidget(i)),
-        new("media", "Now playing", "Artwork, track details and playback controls.", Glyph.Music, "Media", 336, 160, 260, 112, i => new MediaWidget(i)),
+        new("media", "Now playing", "Artwork, track details and playback controls.", Glyph.Music, "Media", 336, 160, 260, 112, i => i.Variant == "record" ? new RecordWidget(i) : new MediaWidget(i)),
         new("focus", "Focus timer", "Pomodoro, countdown and stopwatch with today's session count.", Glyph.Stopwatch, "Productivity", 336, 336, 220, 240, i => new FocusWidget(i)),
         new("notes", "Notes", "A sticky note that saves as you type. Stored only on this PC.", Glyph.Note, "Productivity", 336, 160, 160, 120, i => new NotesWidget(i)),
         new("tasks", "Tasks", "A checklist for tasks or daily objectives.", Glyph.List, "Productivity", 336, 336, 220, 160, i => new TasksWidget(i)),
@@ -42,6 +42,7 @@ public static class WidgetCatalog
     /// </summary>
     public static readonly (string Kind, string Variant, string Name, string About, string Size)[] Companions =
     {
+        ("media", "record", "Now playing · Record", "The cover is the sleeve, and the record slides out and turns. Turn it by hand to move through the song.", "m"),
         ("media", "caption", "Now playing · Caption", "The song between two hairlines, centred. Controls show on hover.", "m"),
         ("media", "listening", "Now you're listening", "The artist and the song under a spaced heading, the song in the accent colour.", "w"),
         ("visualiser", "", "Music line", "A thin line that moves with what's playing. Rests flat when nothing plays.", "m"),

@@ -146,9 +146,14 @@ internal sealed class MediaWidget : WidgetView
 
     protected override void OnStart() { Hub.Media.Changed += Update; Update(); }
     protected override void OnStop() => Hub.Media.Changed -= Update;
-    public override void BuildMenu(ItemCollection items)
+    internal static readonly (string Label, string Value)[] Styles =
+        [("Artwork and controls", ""), ("Record", "record"), ("Caption", "caption"), ("Now you're listening", "listening")];
+
+    public override void BuildMenu(ItemCollection items) => StyleMenu(items, Choice("Style", "variant", Styles));
+
+    internal static void StyleMenu(ItemCollection items, MenuItem styles)
     {
-        items.Add(Choice("Style", "variant", ("Artwork and controls", ""), ("Caption", "caption"), ("Now you're listening", "listening")));
+        items.Add(styles);
         items.Add(Item("Open sound output settings", () => Island.IslandWindow.OpenUri("ms-settings:sound")));
     }
 }
