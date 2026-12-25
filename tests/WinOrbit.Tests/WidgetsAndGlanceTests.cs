@@ -159,7 +159,8 @@ public class WidgetLookTests
     [InlineData(17, true)]
     [InlineData(18, false)]
     [InlineData(0, false)]
-    public void World_clock_marks_daytime_from_six_to_six(int hour, bool day) => Assert.Equal(day, WorldClockWidget.IsDaytime(new DateTime(2026, 11, 25, hour, 30, 0)));
+    public void World_clock_marks_daytime_from_six_to_six_where_the_place_is_not_known(int hour, bool day) =>
+        Assert.Equal(day, WorldClockWidget.Sun(new("UTC", "UTC"), TimeZoneInfo.Utc, new DateTime(2026, 11, 25, hour, 30, 0, DateTimeKind.Utc)) > WinOrbit.Services.SunMath.Rise);
 
     [Fact]
     public void World_clock_says_how_far_ahead_or_behind_a_city_is()

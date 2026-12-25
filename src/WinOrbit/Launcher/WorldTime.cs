@@ -66,6 +66,38 @@ public static class WorldTime
         ("New Zealand Standard Time", "auckland,wellington,new zealand"),
     };
 
+    /// <summary>Where the best-known of these cities are, for their sunrise and sunset. A country has no one place.</summary>
+    private static readonly Dictionary<string, (double Lat, double Lon)> Spots = new()
+    {
+        ["honolulu"] = (21.31, -157.86), ["anchorage"] = (61.22, -149.9), ["los angeles"] = (34.05, -118.24), ["la"] = (34.05, -118.24), ["san francisco"] = (37.77, -122.42),
+        ["seattle"] = (47.61, -122.33), ["vancouver"] = (49.28, -123.12), ["las vegas"] = (36.17, -115.14), ["phoenix"] = (33.45, -112.07), ["denver"] = (39.74, -104.99),
+        ["calgary"] = (51.05, -114.07), ["edmonton"] = (53.55, -113.49), ["chicago"] = (41.88, -87.63), ["dallas"] = (32.78, -96.8), ["houston"] = (29.76, -95.37),
+        ["austin"] = (30.27, -97.74), ["mexico city"] = (19.43, -99.13), ["new york"] = (40.71, -74.01), ["nyc"] = (40.71, -74.01), ["boston"] = (42.36, -71.06),
+        ["washington"] = (38.91, -77.04), ["washington dc"] = (38.91, -77.04), ["miami"] = (25.76, -80.19), ["atlanta"] = (33.75, -84.39), ["toronto"] = (43.65, -79.38),
+        ["montreal"] = (45.5, -73.57), ["ottawa"] = (45.42, -75.7), ["halifax"] = (44.65, -63.57), ["bogota"] = (4.71, -74.07), ["lima"] = (-12.05, -77.04),
+        ["sao paulo"] = (-23.55, -46.63), ["rio de janeiro"] = (-22.91, -43.17), ["buenos aires"] = (-34.6, -58.38), ["santiago"] = (-33.45, -70.67),
+        ["london"] = (51.51, -0.13), ["edinburgh"] = (55.95, -3.19), ["manchester"] = (53.48, -2.24), ["dublin"] = (53.35, -6.26), ["lisbon"] = (38.72, -9.14),
+        ["berlin"] = (52.52, 13.41), ["munich"] = (48.14, 11.58), ["frankfurt"] = (50.11, 8.68), ["amsterdam"] = (52.37, 4.9), ["rome"] = (41.9, 12.5), ["milan"] = (45.46, 9.19),
+        ["vienna"] = (48.21, 16.37), ["stockholm"] = (59.33, 18.07), ["oslo"] = (59.91, 10.75), ["zurich"] = (47.38, 8.54), ["paris"] = (48.86, 2.35), ["madrid"] = (40.42, -3.7),
+        ["barcelona"] = (41.39, 2.17), ["brussels"] = (50.85, 4.35), ["copenhagen"] = (55.68, 12.57), ["warsaw"] = (52.23, 21.01), ["prague"] = (50.08, 14.44),
+        ["budapest"] = (47.5, 19.04), ["athens"] = (37.98, 23.73), ["bucharest"] = (44.43, 26.1), ["helsinki"] = (60.17, 24.94), ["kyiv"] = (50.45, 30.52), ["istanbul"] = (41.01, 28.98),
+        ["ankara"] = (39.93, 32.86), ["moscow"] = (55.76, 37.62), ["jerusalem"] = (31.77, 35.21), ["tel aviv"] = (32.09, 34.78), ["cairo"] = (30.04, 31.24),
+        ["johannesburg"] = (-26.2, 28.05), ["cape town"] = (-33.92, 18.42), ["lagos"] = (6.52, 3.38), ["nairobi"] = (-1.29, 36.82), ["addis ababa"] = (9.03, 38.74),
+        ["casablanca"] = (33.57, -7.59), ["riyadh"] = (24.71, 46.68), ["jeddah"] = (21.49, 39.19), ["mecca"] = (21.39, 39.86), ["kuwait"] = (29.38, 47.98), ["doha"] = (25.29, 51.53),
+        ["dubai"] = (25.2, 55.27), ["abu dhabi"] = (24.45, 54.38), ["muscat"] = (23.59, 58.38), ["tehran"] = (35.69, 51.39), ["kabul"] = (34.56, 69.21), ["karachi"] = (24.86, 67.0),
+        ["lahore"] = (31.55, 74.34), ["islamabad"] = (33.68, 73.05), ["mumbai"] = (19.08, 72.88), ["delhi"] = (28.61, 77.21), ["new delhi"] = (28.61, 77.21),
+        ["bangalore"] = (12.97, 77.59), ["bengaluru"] = (12.97, 77.59), ["kolkata"] = (22.57, 88.36), ["chennai"] = (13.08, 80.27), ["hyderabad"] = (17.39, 78.49),
+        ["colombo"] = (6.93, 79.85), ["kathmandu"] = (27.72, 85.32), ["dhaka"] = (23.81, 90.41), ["yangon"] = (16.87, 96.2), ["bangkok"] = (13.76, 100.5), ["jakarta"] = (-6.2, 106.85),
+        ["hanoi"] = (21.03, 105.85), ["ho chi minh city"] = (10.82, 106.63), ["singapore"] = (1.35, 103.82), ["kuala lumpur"] = (3.14, 101.69), ["manila"] = (14.6, 120.98),
+        ["beijing"] = (39.9, 116.41), ["shanghai"] = (31.23, 121.47), ["hong kong"] = (22.32, 114.17), ["taipei"] = (25.03, 121.57), ["tokyo"] = (35.68, 139.69), ["osaka"] = (34.69, 135.5),
+        ["kyoto"] = (35.01, 135.77), ["seoul"] = (37.57, 126.98), ["perth"] = (-31.95, 115.86), ["adelaide"] = (-34.93, 138.6), ["brisbane"] = (-27.47, 153.03),
+        ["sydney"] = (-33.87, 151.21), ["melbourne"] = (-37.81, 144.96), ["canberra"] = (-35.28, 149.13), ["auckland"] = (-36.85, 174.76), ["wellington"] = (-41.29, 174.78),
+    };
+
+    /// <summary>Where a city is, when it is one of those above.</summary>
+    internal static (double Lat, double Lon)? Where(string city) => Spots.TryGetValue(Key(city), out var at) ? at : null;
+    internal static IEnumerable<KeyValuePair<string, (double Lat, double Lon)>> AllSpots => Spots;
+
     internal static IEnumerable<string> TableZones => Table.Select(t => t.Zone);
 
     private static readonly Regex[] Forms =

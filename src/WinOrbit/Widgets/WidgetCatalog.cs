@@ -10,7 +10,7 @@ public static class WidgetCatalog
     {
         new("clock", "Clock", "Seventeen styles, from minimal to Orbit letters, posters and dot matrix. Pick one under Clocks above, or right-click › Style.", Glyph.Clock, "Time", 336, 160, 120, 80, i => new ClockWidget(i)),
         new("calendar", "Calendar", "Month view with today highlighted.", Glyph.Calendar, "Time", 336, 336, 230, 236, i => new CalendarWidget(i)),
-        new("worldclock", "World clock", "Up to five cities with their offset from you.", Glyph.Globe, "Time", 336, 160, 200, 96, i => new WorldClockWidget(i)),
+        new("worldclock", "World clock", "Up to five cities, each with its daylight for the next 24 hours. Point along it to see what time it will be everywhere.", Glyph.Globe, "Time", 336, 160, 200, 96, i => new WorldClockWidget(i)),
         new("system", "System monitor", "CPU, memory, GPU, network and disk at a glance.", Glyph.Chip, "System", 336, 336, 220, 130, i => new SystemWidget(i)),
         new("media", "Now playing", "Artwork, track details and playback controls.", Glyph.Music, "Media", 336, 160, 260, 112, i => new MediaWidget(i)),
         new("focus", "Focus timer", "Pomodoro, countdown and stopwatch with today's session count.", Glyph.Stopwatch, "Productivity", 336, 336, 220, 240, i => new FocusWidget(i)),

@@ -350,7 +350,8 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Animated weather icons (static with Reduced Motion)
 - [x] Prayer times module: calculated offline (no packages), methods and corrections, next-prayer glance, day widget with the sun's path, card at prayer time, launcher, Umm al-Qura's Ramadan Isha, Hijri date line
 - [ ] Prayer times: a sound of the user's own at prayer time
-- [ ] World clock rows with day/night shading; a "second city" glance
+- [x] World clock rows with day/night shading
+- [ ] A "second city" glance
 - [ ] Devices view: Bluetooth devices by type with battery where reported, rename devices
 - [ ] External drives with free space and safe eject; monitor list with resolution and refresh rate
 
