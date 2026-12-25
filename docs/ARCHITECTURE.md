@@ -40,7 +40,7 @@ src/WinOrbit
 │                         (Windows.Graphics.Capture → Windows' own H.264/AAC encoder, speaker loopback only)
 ├─ Game/                  Game bar: a click-through stats pill, left out of captures, no FPS
 ├─ Launcher/              Alt+Space launcher: app index, icons, calculator, unit conversion, typed commands
-├─ Widgets/               Widget host window (drag/snap/resize/z-order), manager, 13 widget kinds, clock skins,
+├─ Widgets/               Widget host window (drag/snap/resize/z-order), manager, the widget kinds, clock skins,
 │                         WidgetLook (the shared widget design), Orbit letters
 ├─ Rainmeter/             Detection, read-only INI/skin scanning, documented bangs, .rmskin inspection
 ├─ WindowsIntegration/    Per-user appearance tweaks with backup/revert, accent colour, start-up entry, third-party info

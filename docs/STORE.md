@@ -137,7 +137,7 @@ Change `VERSION` as usual, run `.\tools\build-msix.ps1`, and upload the new `.ms
 
 > WinOrbit brings a Dynamic Island to the top of your screen. It shows what's playing with the album's colours, your volume and brightness, charging, timers, calendar reminders, connected headphones and more, then gets out of the way. Click it to open a Control Centre with Wi-Fi, Bluetooth, dark mode, night light, volume by app and a focus timer.
 >
-> Desktop widgets sit right on your wallpaper: clocks in 17 skins, now playing, a music line, system meters, weather, notes and tasks. Pick a ready-made desktop set or arrange your own; every widget lines up on the same grid.
+> Desktop widgets sit right on your wallpaper: clocks in 18 skins, now playing, a music line, system meters, weather, notes and tasks. Pick a ready-made desktop set or arrange your own; every widget lines up on the same grid.
 >
 > The glass is the point. Liquid glass bends your wallpaper round its thick, rounded rim like a real lens, and on Windows 11 it can show the windows behind it as well. Themes follow your wallpaper's colours, or design your own in the Liquid Glass Editor.
 >
@@ -155,7 +155,7 @@ Change `VERSION` as usual, run `.\tools\build-msix.ps1`, and upload the new `.ms
 * Control Centre: Wi-Fi, Bluetooth, dark mode, night light, volume by app
 * Liquid glass that bends your wallpaper like a lens
 * Desktop widgets and ready-made desktop sets
-* 17 clock skins
+* 18 clock skins
 * Launcher with calculator, unit conversion, timers and reminders
 * Themes that follow your wallpaper, and a theme editor
 * Windows tweaks with one-click revert

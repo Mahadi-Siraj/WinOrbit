@@ -15,7 +15,7 @@ You need Windows 10 (2004+) or 11 and the [.NET 10 SDK](https://dotnet.microsoft
 ```powershell
 Get-Process WinOrbit -ErrorAction SilentlyContinue | Stop-Process   # a running copy locks the exe
 dotnet build WinOrbit.sln
-dotnet test tests\WinOrbit.Tests        # 833 tests, must stay green
+dotnet test tests\WinOrbit.Tests        # must stay green
 .\tools\build-release.ps1               # optional: installer + portable zip (needs Inno Setup 6)
 ```
 

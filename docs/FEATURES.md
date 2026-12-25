@@ -88,7 +88,7 @@ Last updated 24 December 2026. 2.0 is released; everything marked *(2.1)* is bui
 - [x] Settings from a plain sentence, with a switch and Undo in the list for the simple ones *(2.1)*
 
 ### Widgets and desktop
-- [x] 18 widgets on one grid (four sizes), glass or bare
+- [x] 26 widgets on one grid (four sizes), glass or bare
 - [x] Eighteen clock styles with a live gallery; Orbit letters
 - [x] Matching pieces (now playing, system, weather, recycle bin, launcher, battery, drive space, quote, music line, words)
 - [x] Desktop sets: five built in, save and share `.winorbitset`
@@ -157,7 +157,7 @@ Last updated 24 December 2026. 2.0 is released; everything marked *(2.1)* is bui
 
 ## Research candidates (15 Dec 2026)
 
-Everything worth implementing later that came out of the Feature, UI/UX & Design Research Inventory, the three new competitors and the inspiration research. **Nothing here is approved or built.** Each item still has to pass the [feature admission test](PLAYBOOK.md#feature-admission-test) and the [scoring card](research/14-feature-decisions-and-inventory.md#74-feature-comparison-framework); the owner asked for everything with even a tiny benefit to be listed, so some are small. The link after each group is where the reasoning is.
+Everything worth implementing later that came out of the Feature, UI/UX & Design Research Inventory, the three new competitors and the inspiration research. **An open box is neither approved nor built.** Each item still has to pass the [feature admission test](PLAYBOOK.md#feature-admission-test) and the [scoring card](research/14-feature-decisions-and-inventory.md#74-feature-comparison-framework); the owner asked for everything with even a tiny benefit to be listed, so some are small. The link after each group is where the reasoning is.
 
 ### Island look and motion — [10](research/10-island-motion-and-glass.md)
 - [ ] Collapsed default: the time plus two optional glance slots (left/right)
@@ -187,7 +187,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Presets, first two: **Album Glow** (default) and **Minimal Mono** (big clock, low power)
 - [x] **Constellation** lyrics (a star per word, a seeded shape per line) *(2.1)*
 - [ ] Prototype: **Ink** liquid colour background reacting to bass and to phrases arriving
-- [ ] Prototype: **Orbit** lyrics (phrases circling the art)
+- [x] **Orbit** lyrics (the line circles the cover)
 - [ ] Aurora background (may merge with Ink)
 - [ ] Layouts: Lyrics, Artwork, Visual, Clock & music; landscape, portrait and ultrawide variants
 - [x] Controls that appear on mouse move and hide after 3 s; full keyboard control *(2.1)*
@@ -388,7 +388,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Measured cost shown next to expensive options
 - [ ] "What's using resources" panel
 - [ ] "Reduce effects" in the Control Centre and tray
-- [ ] Live glass updates less when the background is still
+- [x] Live glass updates less when the background is still
 - [ ] Visualiser frame cap (30/60)
 
 ### Small utilities — [14 §71](research/14-feature-decisions-and-inventory.md#71-utility-candidates)
