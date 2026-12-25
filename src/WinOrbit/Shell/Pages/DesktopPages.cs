@@ -250,11 +250,47 @@ public sealed class IslandPage : PageBase
                 Kit.Btn("Automatic", () => { S.WallpaperFolder = ""; FolderNote(); Save(); }, tooltip: "Let the Wallpaper tab pick the folder")));
         System.Windows.Automation.AutomationProperties.SetName(folder, "Wallpaper tab folder");
         return Kit.Fold(Glyph.Tiles, "Island layout", "Which tabs it has, in which order, and how big it opens.", "Keep only what you use, in the order you like, at the size you like. On the island, ←/→ or the number keys switch between tabs.", Kit.FoldState.None,
-            size, tabs, wallpaperRow,
+            size, tabs, wallpaperRow, ControlTilesRow(),
             Kit.Row("Reset", "Standard size, every tab back in its usual order.", Kit.Btn("Reset layout", () => { S.TabOrder.Clear(); Resize(460, 290); Rebuild(); }), false));
     }
 
     private static void Save() { Hub.Store.Save(); Hub.Island.Apply(); }
+
+    /// <summary>Which switches the Control Centre has. Eight fit; while all places are taken the others wait.</summary>
+    private static UIElement ControlTilesRow()
+    {
+        var boxes = new WrapPanel { Margin = new Thickness(0, 2, 0, 10) };
+        var note = Ui.Text("", "Text.Caption");
+        void Refresh()
+        {
+            var shown = Island.ControlTiles.Shown(S.ControlTiles);
+            var full = shown.Count >= Island.ControlTiles.Most;
+            foreach (var box in boxes.Children.OfType<CheckBox>())
+            {
+                var on = shown.Contains((string)box.Tag);
+                box.IsChecked = on;
+                box.IsEnabled = on ? shown.Count > 1 : !full;
+            }
+            note.Text = full ? "All eight places are taken. Switch one off to swap it for another." : $"{shown.Count} of eight places used. A new one goes to the end.";
+        }
+        foreach (var (id, name) in Island.ControlTiles.All)
+        {
+            var box = new CheckBox { Content = name, Tag = id, Width = 140, Margin = new Thickness(0, 5, 8, 5) };
+            box.Click += (_, _) =>
+            {
+                if (Island.ControlTiles.With(S.ControlTiles, id, box.IsChecked == true) is { } now) { S.ControlTiles = now; Save(); }
+                Refresh();
+            };
+            boxes.Children.Add(box);
+        }
+        Refresh();
+        var all = new StackPanel();
+        all.Children.Add(Kit.Row("Control Centre switches", "The eight under the sliders. Wi-Fi, Bluetooth, Airplane and Don't disturb always stay.",
+            Kit.Btn("The usual eight", () => { S.ControlTiles = new(); Save(); Refresh(); }), false));
+        all.Children.Add(note);
+        all.Children.Add(boxes);
+        return all;
+    }
 
     /// <summary>The Day tab: its three kinds with a goal each, and water.</summary>
     private static UIElement DaySection()

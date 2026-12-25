@@ -175,6 +175,8 @@ public sealed class IslandSettings
     public bool ColourfulControls { get; set; } = true;
     /// <summary>Names and states under the Control Centre switches; off shows round icon buttons only, like a phone.</summary>
     public bool ControlLabels { get; set; } = true;
+    /// <summary>The Control Centre switches to show, in order. Empty means the usual eight.</summary>
+    public List<string> ControlTiles { get; set; } = new();
     /// <summary>Windows notifications pop up on the island and list in a Notifications tab. Off by default.</summary>
     public bool Notifications { get; set; }
     /// <summary>Show a notification's message on the island; off shows only the app and "New notification".</summary>

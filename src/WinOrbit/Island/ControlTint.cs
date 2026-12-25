@@ -30,6 +30,7 @@ internal static class ControlTint
         "awake" => Rgb(0x96, 0x55, 0x2A),
         "focus" => Rgb(0x4B, 0x49, 0xD6),
         "widgets" => Rgb(0x0A, 0x6C, 0xDB),
+        "timer" => Rgb(0xA8, 0x62, 0x00),
         _ => null,
     };
 

@@ -361,7 +361,7 @@ public partial class IslandWindow : Window
         Height = wh * scale;
         Expanded.Width = ExpandedWidth - 28;
         FitTabsToSize();
-        if (_builtLabels is { } built && built != S.ControlLabels)
+        if (_builtLabels is { } built && (built != S.ControlLabels || !_builtTiles.SequenceEqual(ControlTiles.Shown(S.ControlTiles))))
         {
             BuildShortcuts();
             if (_expanded && _tab == "controls") { LoadVolume(); LoadBrightness(); RefreshQuick(); UpdateNowPlaying(); }

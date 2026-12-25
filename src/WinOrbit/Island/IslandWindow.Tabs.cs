@@ -232,6 +232,7 @@ public partial class IslandWindow
     private Border? _nowPlaying;
     private bool _quickHooked;
     private bool? _builtLabels;
+    private List<string> _builtTiles = [];
 
     /// <summary>
     /// Control Centre, laid out like a phone's: a connectivity block of round buttons, the music that's playing,
@@ -272,12 +273,15 @@ public partial class IslandWindow
         QShortcuts.Children.Add(tiles.At(2, 0));
         var labels = S.ControlLabels;
         _builtLabels = labels;
+        _builtTiles = ControlTiles.Shown(S.ControlTiles);
+        var made = new Dictionary<string, QuickTile>();
         // Without names the discs have the room their labels had, so they grow, like a phone's.
         var disc = labels ? Math.Clamp(ExpandedWidth * 0.1, 42, 60) : Math.Clamp(ExpandedWidth * 0.12, 48, 70);
 
         void Add(string id, string glyph, string label, Action toggle, Action secondary)
         {
             IQuickToggle t;
+            if (id is not ("wifi" or "bt" or "airplane" or "dnd") && !_builtTiles.Contains(id)) return;
             if (id is "wifi" or "bt" or "airplane" or "dnd")
             {
                 var r = new RoundToggle(glyph, label, disc) { Status = "…", ShowLabel = labels };
@@ -287,11 +291,11 @@ public partial class IslandWindow
             else
             {
                 var tile = new QuickTile { Glyph = glyph, Label = label, Status = "…", Compact = !labels };
-                tiles.Children.Add(tile);
+                made[id] = tile;
                 t = tile;
             }
             t.Toggled += toggle;
-            t.Secondary += () => { secondary(); if (id != "focus") Collapse(); };
+            t.Secondary += () => { secondary(); if (id is not ("focus" or "timer")) Collapse(); };
             _quick[id] = t;
         }
         Add("wifi", LineIcons.WiFi, "Wi-Fi", () => ToggleRadio("wifi", RadioKind.WiFi), () => OpenUri("ms-settings:network-wifi"));
@@ -345,7 +349,28 @@ public partial class IslandWindow
             Hub.Widgets.Apply();
             RefreshQuick();
         }, () => App.Current.ShowMain("widgets"));
+        Add("timer", LineIcons.Clock, "Timer", () =>
+        {
+            // One that is set stops or goes on here; without one the tab opens to set it.
+            var t = Hub.Timers;
+            if (t.IsActive && t.Mode == TimerMode.Countdown) { t.Toggle(); return; }
+            if (!t.IsActive) t.SetMode(TimerMode.Countdown);
+            ShowTab("focus");
+        }, () => { if (!Hub.Timers.IsActive) Hub.Timers.SetMode(TimerMode.Countdown); ShowTab("focus"); });
+        AddAction("photo", LineIcons.Frame, "Screenshot", "Pick an area", () => Capture.ScreenCapture.StartSoon("photo"));
+        AddAction("lock", LineIcons.Lock, "Lock", "This PC", () => Interop.Native.LockWorkStation());
+        AddAction("screenoff", LineIcons.Screen, "Screen off", "Until you move", PowerMoves.ScreenOff);
+        AddAction("music", LineIcons.Note, "Music Mode", "Full screen", () => MusicMode.Open());
+        AddAction("skylight", LineIcons.Star, "Skylight", "Full screen", () => Skylight.Skylight.Open());
 
+        // Does something once, so it never lights up.
+        void AddAction(string id, string glyph, string label, string about, Action run)
+        {
+            Add(id, glyph, label, () => { Collapse(); run(); }, run);
+            SetTile(id, false, about);
+        }
+
+        foreach (var id in _builtTiles) tiles.Children.Add(made[id]);
         RetintQuick();
         if (!_quickHooked)
         {
@@ -455,6 +480,8 @@ public partial class IslandWindow
         var t = Hub.Timers;
         var on = t.Running && t.Mode == TimerMode.Focus;
         SetTile("focus", on, on ? $"{t.Display} left" : t.Running ? t.ModeLabel : $"{t.FocusMinutes} min");
+        var set = t.IsActive && t.Mode == TimerMode.Countdown;
+        SetTile("timer", set && t.Running, !set ? "Set one" : t.Running ? $"{t.Display} left" : $"Paused · {t.Display}");
     }
 
     private async void RefreshQuick()

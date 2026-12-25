@@ -25,6 +25,11 @@ public static class LineIcons
     public const string Gpu = "M3,6.5 L21,6.5 L21,16.5 L3,16.5 Z M6.2,11.5 A2.9,2.9 0 1 1 12,11.5 A2.9,2.9 0 1 1 6.2,11.5 Z M15,9.6 L18.2,9.6 M15,13.4 L18.2,13.4 M5.5,16.5 L5.5,19.5 L11,19.5 L11,16.5";
     public const string Network = "M8,19.2 L8,4.8 M4.6,8.2 L8,4.8 L11.4,8.2 M16,4.8 L16,19.2 M12.6,15.8 L16,19.2 L19.4,15.8";
     public const string Disk = "M5,6.4 A7,2.6 0 1 0 19,6.4 A7,2.6 0 1 0 5,6.4 Z M5,6.4 L5,17.6 A7,2.6 0 0 0 19,17.6 L19,6.4 M5,12 A7,2.6 0 0 0 19,12";
+    public const string Lock = "M5.8,10.8 L18.2,10.8 L18.2,20 L5.8,20 Z M8.4,10.8 L8.4,7.6 A3.6,3.6 0 0 1 15.6,7.6 L15.6,10.8 M12,14.2 L12,16.6";
+    public const string Screen = "M3.2,4.8 L20.8,4.8 L20.8,16 L3.2,16 Z M12,16 L12,19.8 M8.2,19.8 L15.8,19.8";
+    public const string Frame = "M4,8.4 L4,4 L8.4,4 M15.6,4 L20,4 L20,8.4 M20,15.6 L20,20 L15.6,20 M8.4,20 L4,20 L4,15.6 M12,9.2 A2.8,2.8 0 1 1 11.99,9.2 Z";
+    public const string Note = "M9.4,17.2 A2.6,2.6 0 1 1 9.39,17 Z M9.4,17 L9.4,5.6 L19.2,3.8 L19.2,14.8 M19.2,15 A2.6,2.6 0 1 1 19.19,14.8 Z";
+    public const string Star = "M12,3.4 C12.6,8.6 15.4,11.4 20.6,12 C15.4,12.6 12.6,15.4 12,20.6 C11.4,15.4 8.6,12.6 3.4,12 C8.6,11.4 11.4,8.6 12,3.4 Z";
     public const string Clock = "M12,3.8 A8.2,8.2 0 1 1 11.99,3.8 Z M12,7.4 L12,12 L15.2,14";
 
     // ---- weather (drawn, so every condition shows — some weather glyphs are missing from the system icon font)

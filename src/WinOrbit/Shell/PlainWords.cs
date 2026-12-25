@@ -62,6 +62,7 @@ internal static class PlainWords
     private static readonly Dictionary<string, string> Extra = new()
     {
         ["island/Show the Dynamic Island"] = "notch",
+        ["island/Control Centre switches"] = "tiles buttons toggles choose add remove lock screen off timer screenshot",
         ["island/Display"] = "monitor screen island second both",
         ["island/Charging on the island"] = "battery low warning percent level",
         ["island/CPU and memory"] = "usage ram performance island",

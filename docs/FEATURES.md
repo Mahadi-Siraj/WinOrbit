@@ -263,15 +263,15 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 ### Control Centre and quick controls — [12 §40–42](research/12-design-activities-controls-widgets.md#40-control-centre)
 - [ ] Two tile sizes; "↗" on tiles that only open Settings
 - [ ] Now-playing row at the top
-- [ ] Edit mode to rearrange, add and remove tiles
+- [ ] Edit mode on the island itself to rearrange tiles (adding and removing is in settings)
 - [ ] Hotkey for the Control Centre (rebindable)
 - [ ] Microphone input selector
 - [ ] Projection mode button (Win+P panel)
 - [ ] Connect/disconnect paired Bluetooth audio devices
 - [ ] Wi-Fi network list
-- [ ] Timer tile; lock and display-off tiles
+- [x] Timer tile; lock and display-off tiles; choose which eight tiles show *(2.1)*
 - [x] Shutdown, restart, sleep, sign out with press-twice confirmation, and screen off (launcher)
-- [ ] The same as Control Centre tiles
+- [x] Lock and screen off as Control Centre tiles too (restart, shut down and sign out stay in the launcher, where they ask twice)
 - [ ] Profile switcher tile
 - [ ] Mic and speaker test (level meter + test tone)
 - [ ] Scroll on island = volume, Shift+scroll = brightness, Ctrl+scroll = current app's volume
