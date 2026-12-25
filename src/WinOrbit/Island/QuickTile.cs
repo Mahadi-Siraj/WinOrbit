@@ -93,7 +93,7 @@ public sealed class QuickTile : Grid, IQuickToggle
             _on = value;
             if (was != value && UIElementAutomationPeer.FromElement(this) is TilePeer peer)
                 peer.RaisePropertyChangedEvent(TogglePatternIdentifiers.ToggleStateProperty, was ? ToggleState.On : ToggleState.Off, value ? ToggleState.On : ToggleState.Off);
-            var reveal = was != value && Environment.TickCount64 < _revealUntil && Motion.Intensity > 0.01 && ActualWidth > 1;
+            var reveal = was != value && Environment.TickCount64 < _revealUntil && !Motion.Still && ActualWidth > 1;
             if (reveal) { _revealUntil = 0; Reveal(_revealAt, value); }
             else Motion.To(_fill, OpacityProperty, value ? 1 : 0, 300, Motion.Settle);
             Motion.To(_sheen, OpacityProperty, value ? 0.95 : 0.55, 300);
@@ -341,7 +341,7 @@ public sealed class QuickTile : Grid, IQuickToggle
 
     private void Ripple(Point at, Color color)
     {
-        if (Motion.Intensity <= 0.01) return;
+        if (Motion.Still) return;
         var size = Math.Max(ActualWidth, ActualHeight) * 2.4;
         var dot = new Ellipse
         {

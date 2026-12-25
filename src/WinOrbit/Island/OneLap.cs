@@ -59,7 +59,6 @@ internal sealed class OneLap
     }
 
     private static bool On => Hub.Settings.Island is { Enabled: true, OneLap: true };
-    private static bool Still => EdgeLight.Still;
     internal bool Showing => _window is not null;
 
     /// <summary>The switch, the island's place or the screens may have changed.</summary>
@@ -157,7 +156,7 @@ internal sealed class OneLap
         if (_start(_device) is not { } from || Covered(from.Screen.Device)) { if (_preview is not null) EndPreview(); return false; }
         (_from, _device, _paused) = (from, from.Screen.Device, !session.Running);
         // Fresh from Start it leaves the island. When it was only out of sight, it is simply there again.
-        var launch = session.Running && session.Elapsed < TimeSpan.FromSeconds(1.5) && !Still;
+        var launch = session.Running && session.Elapsed < TimeSpan.FromSeconds(1.5) && !Motion.Still;
         _gone = 0;
         if (launch) Glide(session, LapPath.Launch, LapGlide.Out); else _glide = default;
         try
@@ -192,15 +191,15 @@ internal sealed class OneLap
     {
         var path = _from!.Path;
         if (_home) return path.Round;
-        var at = Still ? LapPath.StillTime(session.Elapsed, session.Step) : session.Elapsed;
+        var at = Motion.Still ? LapPath.StillTime(session.Elapsed, session.Step) : session.Elapsed;
         var gone = path.Gone(session.Share(at));
-        return _paused && !Still ? Math.Min(path.Gone(1), gone + LapPath.Coast(path.Speed(session.Total))) : gone;
+        return _paused && !Motion.Still ? Math.Min(path.Gone(1), gone + LapPath.Coast(path.Speed(session.Total))) : gone;
     }
 
     /// <summary>From where it is to where it belongs. That may move on meanwhile, so the dot leaves at the right speed.</summary>
     private void Glide(Session session, double seconds, Func<double, double> ease)
     {
-        if (Still) { _glide = default; return; }
+        if (Motion.Still) { _glide = default; return; }
         _glide = new(_gone - Target(session), seconds * Motion.TimeScale, ease);
         _clock.Restart();
     }
@@ -242,7 +241,7 @@ internal sealed class OneLap
     private void GoHome()
     {
         if (_window is null || _home) return;
-        if (Still) { Arrived(); return; }
+        if (Motion.Still) { Arrived(); return; }
         _gone = _from!.Path.Gone(1);
         _home = true;
         _notch?.Close();
@@ -272,11 +271,11 @@ internal sealed class OneLap
 
         var path = _from!.Path;
         var speed = path.Speed(session.Total);
-        var frames = !over || session.Running && !Still && speed > LapPath.Smooth;
+        var frames = !over || session.Running && !Motion.Still && speed > LapPath.Smooth;
         _frames.Run(frames);
         _next.Stop();
         if (frames || !session.Running) return;
-        var wait = Still ? session.Step - (session.Elapsed - LapPath.StillTime(session.Elapsed, session.Step)) + TimeSpan.FromMilliseconds(20)
+        var wait = Motion.Still ? session.Step - (session.Elapsed - LapPath.StillTime(session.Elapsed, session.Step)) + TimeSpan.FromMilliseconds(20)
             : path.Next(_gone, speed, PcFit.Saving);
         if (wait is not { } w) return;
         _next.Interval = w;
@@ -290,7 +289,7 @@ internal sealed class OneLap
         // Past the island on the short way round: the same place, counted from the other side.
         gone = Math.Floor(gone + 0.001);
         if (gone < 0 || gone > path.Round) gone -= Math.Floor(gone / path.Round) * path.Round;
-        _dot!.Draw(path, gone, Still || _paused && _glide.Over(_clock.Elapsed.TotalSeconds) ? 0 : LapPath.Tail * screen.Scale, screen.Bounds);
+        _dot!.Draw(path, gone, Motion.Still || _paused && _glide.Over(_clock.Elapsed.TotalSeconds) ? 0 : LapPath.Tail * screen.Scale, screen.Bounds);
     }
 
     private Int32Rect Place() => LapPath.Box(_dot!.At, _dot.Size, _from!.Screen.Bounds);

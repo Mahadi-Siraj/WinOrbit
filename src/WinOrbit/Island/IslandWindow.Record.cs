@@ -77,8 +77,8 @@ public partial class IslandWindow
         }
         // A camera's REC light: on for a second, off for half a second. Reduce motion keeps it lit.
         _recBlink = !_recBlink;
-        var target = _recBlink || Motion.Intensity <= 0.01 ? 1.0 : 0.25;
-        if (Motion.Intensity > 0.01) Motion.To(CRecDot, OpacityProperty, target, 220);
+        var target = _recBlink || Motion.Still ? 1.0 : 0.25;
+        if (!Motion.Still) Motion.To(CRecDot, OpacityProperty, target, 220);
         else CRecDot.Opacity = target;
     }
 

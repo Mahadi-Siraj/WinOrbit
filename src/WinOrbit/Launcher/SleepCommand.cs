@@ -18,7 +18,7 @@ internal static class SleepCommand
         if (q.Length is 0 or > 60) return null;
         if (q is "sleep timer" or "music sleep timer") return new(TimeSpan.FromMinutes(30));
         if (Regex.IsMatch(q, @"^(?:sleep timer off|(?:stop|cancel|end) (?:the )?sleep timer)$")) return new(null, true);
-        if (Regex.IsMatch(q, $@"^(?:{Music}|sleep timer|sleep) (?:after|at the end of) (?:this|the) (?:song|track|video)$")) return new((TimeSpan?)null);
+        if (Regex.IsMatch(q, $@"^(?:{Music}|sleep timer|sleep) (?:after|at the end of) (?:this|the) (?:song|track|video)$")) return new(null);
         var m = Regex.Match(q, $@"^(?:{Music} (?:in|after)|sleep timer(?: for| in| of)?) (.+)$");
         if (!m.Success) m = Regex.Match(q, @"^(.+?)[ -]sleep timer$");
         if (!m.Success) return null;

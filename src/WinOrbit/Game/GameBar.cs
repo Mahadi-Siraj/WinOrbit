@@ -230,7 +230,7 @@ internal sealed class GameBarWindow : Window
             {
                 cell.Meter.SetResourceReference(Border.BackgroundProperty, stat.Level == 0 ? "T.Accent" : ink);
                 var width = Math.Max(0, cell.Box.ActualWidth > 0 ? cell.Box.ActualWidth : cell.Box.MinWidth) * Math.Clamp(stat.Fraction, 0, 1);
-                if (Motion.Intensity <= 0 || !IsVisible) cell.Meter.Width = width;
+                if (Motion.Still || !IsVisible) cell.Meter.Width = width;
                 else cell.Meter.BeginAnimation(WidthProperty, new DoubleAnimation(width, TimeSpan.FromMilliseconds(400)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
             }
         }
@@ -249,7 +249,7 @@ internal sealed class GameBarWindow : Window
             Opacity = 0;
             Show();
             Reposition();
-            var calm = Motion.Intensity <= 0;
+            var calm = Motion.Still;
             BeginAnimation(OpacityProperty, calm ? null : new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
             if (calm) Opacity = 1;
             else
@@ -268,7 +268,7 @@ internal sealed class GameBarWindow : Window
         _closing = true;
         _feed?.Dispose();
         _feed = null;
-        if (Motion.Intensity <= 0) { Hide(); return; }
+        if (Motion.Still) { Hide(); return; }
         var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(150));
         fade.Completed += (_, _) => { if (_closing) { Hide(); BeginAnimation(OpacityProperty, null); } };
         BeginAnimation(OpacityProperty, fade);

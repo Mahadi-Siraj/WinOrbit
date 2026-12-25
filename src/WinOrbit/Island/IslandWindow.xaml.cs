@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
@@ -310,7 +309,7 @@ public partial class IslandWindow : Window
         UpdateClock();
         AlignClock();
         WarmUp();
-        if (Motion.Intensity > 0.01)
+        if (!Motion.Still)
         {
             Pill.Opacity = 0;
             PlaceOut(30);
@@ -592,7 +591,7 @@ public partial class IslandWindow : Window
             Show();
             Place();
             UpdateEqualizerDrive();
-            if (Motion.Intensity > 0.01 && !_autoHidden)   // an auto-hidden island stays tucked away until the pointer calls it
+            if (!Motion.Still && !_autoHidden)   // an auto-hidden island stays tucked away until the pointer calls it
             {
                 // Comes back the way it first arrived: dropping in from its edge with a little bounce.
                 Springs.To(Pill, OpacityProperty, 0, 0);

@@ -51,7 +51,7 @@ public static class Springs
     public static void To(DependencyObject target, DependencyProperty property, double to, double response = 0.42, double damping = Snappy, Action? done = null, int delayMs = 0)
     {
         var key = new RefKey(target, property);
-        if (Motion.Intensity <= 0.01 || response <= 0)
+        if (Motion.Still || response <= 0)
         {
             Active.Remove(key);
             (target as IAnimatable)?.BeginAnimation(property, null);
@@ -86,7 +86,7 @@ public static class Springs
     /// <summary>Push a value with a velocity impulse (units per second); it wobbles and returns to <paramref name="rest"/>.</summary>
     public static void Kick(DependencyObject target, DependencyProperty property, double velocity, double rest, double response = 0.34, double damping = 0.5)
     {
-        if (Motion.Intensity <= 0.01) return;
+        if (Motion.Still) return;
         var s = Begin(new RefKey(target, property));
         s.Delay = 0;
         s.To = rest;
@@ -189,7 +189,7 @@ public static class Springs
         foreach (var (key, s) in ThisFrame)
         {
             if (!Active.TryGetValue(key, out var current) || current != s) continue;
-            var snap = Motion.Intensity <= 0.01;
+            var snap = Motion.Still;
             if (!snap && s.Delay > 0 && (s.Delay -= dt) > 0) continue;
             if (!snap) Step(s, dt);
             if (snap || (Math.Abs(s.X - s.To) < s.Rest && Math.Abs(s.V) < s.Rest * 12))

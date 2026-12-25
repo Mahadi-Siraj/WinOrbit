@@ -269,7 +269,7 @@ public partial class MainWindow : Window
     {
         if (e.OriginalSource != Scroller) return;
         e.Handled = true;
-        var y = Motion.Intensity <= 0.01 ? 0 : Physics.RubberBand(e.BoundaryFeedback.Translation.Y, 22);
+        var y = Motion.Still ? 0 : Physics.RubberBand(e.BoundaryFeedback.Translation.Y, 22);
         SurfaceTokens.Follow.Move(PagePull, TranslateTransform.YProperty, y);
     }
 
@@ -279,7 +279,7 @@ public partial class MainWindow : Window
     private void OnTheme()
     {
         ApplyBackdrop();
-        if (Motion.Intensity <= 0.01) Springs.To(PagePull, TranslateTransform.YProperty, 0, 0);
+        if (Motion.Still) Springs.To(PagePull, TranslateTransform.YProperty, 0, 0);
         UpdateProfileChip();
     }
 

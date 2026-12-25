@@ -1,16 +1,13 @@
 using System.Diagnostics;
-using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
-using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Interop;
 using WinOrbit.Island;
@@ -44,7 +41,7 @@ public sealed class Skylight : ScreenWindow
     {
         MusicMode.Shut();
         _open = v;
-        ((Window)v).Show();
+        v.Show();
         v.Activate();
     }
 
@@ -92,7 +89,6 @@ public sealed class Skylight : ScreenWindow
     /// <summary>How far the sky shown is from now, in minutes.</summary>
     private double Shift { get => (double)GetValue(ShiftProperty); set => SetValue(ShiftProperty, value); }
 
-    private static bool Still => Motion.Intensity <= 0.01;
     private static Brush Faded(byte alpha) { var b = new SolidColorBrush(Color.FromArgb(alpha, 255, 255, 255)); b.Freeze(); return b; }
 
     private Skylight(bool away) : base(Lang.T("Skylight · WinOrbit"), Lang.T("Skylight"))
@@ -110,7 +106,7 @@ public sealed class Skylight : ScreenWindow
         _day = Line(FontWeights.SemiBold, 0xF2);
         _next = Line(FontWeights.Normal, 0xC8);
         _hint = Line(FontWeights.Normal, 0xC8);
-        _hint.Text = Still ? Lang.T("Drag, or use the arrow keys, to move through the day. Point at a light, or press N, for its name. Esc closes.")
+        _hint.Text = Motion.Still ? Lang.T("Drag, or use the arrow keys, to move through the day. Point at a light, or press N, for its name. Esc closes.")
             : Lang.T("Drag to move through the day. Space plays all of it. Point at a light, or press N, for its name. Esc closes.");
         _name = new TextBlock { FontWeight = FontWeights.SemiBold, FontSize = 14, Foreground = Brushes.White };
         _about = new TextBlock { FontSize = 12, Foreground = Faded(0xD0), Margin = new Thickness(0, 1, 0, 0) };
@@ -253,7 +249,7 @@ public sealed class Skylight : ScreenWindow
         var dark = OnDark(SkyPaint.At(_now!, Aim.At(_view!.Bearing, 9)), _dark);
         if (dark == _dark && _ink.HasAnimatedProperties) return;
         var to = dark ? Colors.White : ColorMath.Lerp(SkyGround.Soil(_now!.Sun.Height), Colors.Black, 0.2);
-        if (dark == _dark || Still) { _ink.BeginAnimation(SolidColorBrush.ColorProperty, null); _ink.Color = to; }
+        if (dark == _dark || Motion.Still) { _ink.BeginAnimation(SolidColorBrush.ColorProperty, null); _ink.Color = to; }
         else _ink.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(to, TimeSpan.FromMilliseconds(500)) { FillBehavior = FillBehavior.HoldEnd });
         _dark = dark;
     }
@@ -333,7 +329,7 @@ public sealed class Skylight : ScreenWindow
     private void Play()
     {
         if (_running) { Run(false); Hold(Shift); Paint(quick: false); return; }
-        if (Still) { By(60); return; }
+        if (Motion.Still) { By(60); return; }
         Hold(Shift);
         _started = Shift;
         _play.Restart();

@@ -222,7 +222,7 @@ public sealed class WidgetWindow : Window
             ApplyAppearance();
             _view.Start();
             if (Hub.Ready) Hub.Wallpaper.BackdropsChanged += UpdateBareInk;
-            if (Motion.Intensity > 0.01)
+            if (!Motion.Still)
             {
                 _frame.Opacity = 0;
                 Springs.To(_frame, OpacityProperty, Math.Clamp(Instance.Opacity, 0.2, 1), 0.3, Springs.Smooth);
@@ -546,10 +546,10 @@ public sealed class WidgetWindow : Window
     }
 
     /// <summary>How far a dragged card leans, in degrees: into the movement, never past 1.1.</summary>
-    internal static double DragTilt(double speed) => Motion.Intensity > 0.01 ? Physics.RubberBand(speed / 400, 1.1) : 0;
+    internal static double DragTilt(double speed) => !Motion.Still ? Physics.RubberBand(speed / 400, 1.1) : 0;
 
     /// <summary>A lifted card is slightly larger; with Reduced Motion it keeps its size.</summary>
-    internal static double LiftScale(bool dragging) => dragging && Motion.Intensity > 0.01 ? 1.016 : 1;
+    internal static double LiftScale(bool dragging) => dragging && !Motion.Still ? 1.016 : 1;
 
     private void Tilt(double angle) => SurfaceTokens.Follow.Move(_tilt, RotateTransform.AngleProperty, angle);
 

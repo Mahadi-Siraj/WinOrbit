@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -72,7 +71,7 @@ internal sealed class EdgeLight
     {
         Clear();
         if (!GlowEffect.Available) { ripple = false; scene = null; }
-        bool still = Still;
+        bool still = Motion.Still;
         var light = still ? TimeSpan.FromSeconds(1.15) : Length(false);
         var length = scene is null ? light : still ? TimeSpan.FromSeconds(StillScene) : Length(true);
         ripple &= !still;
@@ -121,8 +120,6 @@ internal sealed class EdgeLight
         }
     }
 
-    /// <summary>Whether the light stands still: Reduced Motion, or Windows' own animations are off.</summary>
-    internal static bool Still => Motion.Intensity <= 0.01;
 
     /// <summary>With Reduced Motion the scene is one still picture, long enough to read the figure.</summary>
     private const double StillScene = 2.4;

@@ -9,7 +9,6 @@ using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Launcher;
 using WinOrbit.Services;
-using WinOrbit.Shell;
 using WinOrbit.Wallpaper;
 using Shapes = System.Windows.Shapes;
 

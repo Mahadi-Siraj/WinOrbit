@@ -143,12 +143,12 @@ internal sealed class OrbitText : Grid
 {
     private readonly Shapes.Path _path = new() { StrokeStartLineCap = PenLineCap.Flat, StrokeEndLineCap = PenLineCap.Flat, StrokeLineJoin = PenLineJoin.Miter, StrokeMiterLimit = 3, SnapsToDevicePixels = false };
     private readonly TextBlock _fallback = new() { TextWrapping = TextWrapping.NoWrap };
-    private readonly double _size, _tracking, _weight;
+    private readonly double _size, _tracking;
     private string _text = "";
 
     public OrbitText(double size, double tracking, double weight = 1.2, string brush = "T.Text")
     {
-        _size = size; _tracking = tracking; _weight = weight;
+        _size = size; _tracking = tracking;
         _path.StrokeThickness = weight * size / OrbitType.CapHeight;
         _path.SetResourceReference(Shapes.Shape.StrokeProperty, brush);
         _fallback.FontSize = size * 1.3;

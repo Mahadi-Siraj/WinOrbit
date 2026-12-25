@@ -90,7 +90,7 @@ public partial class App : Application
             try { File.WriteAllText(ActivationFile, requestedPage ?? ""); } catch (Exception ex) { Log.WarnOnce("Passing the page to the running copy", ex); }
             // This launch came from the user (Start menu, shortcut), so it may hand foreground rights to the running copy.
             Interop.Native.AllowSetForegroundWindow(-1);
-            try { EventWaitHandle.OpenExisting(ShowEventName).Set(); } catch { }   // the running copy may be closing; it shows itself on its next start
+            try { using var show = EventWaitHandle.OpenExisting(ShowEventName); show.Set(); } catch { }   // the running copy may be closing; it shows itself on its next start
             Shutdown();
             return;
         }

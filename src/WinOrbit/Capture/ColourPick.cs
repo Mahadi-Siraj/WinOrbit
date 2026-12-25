@@ -173,7 +173,7 @@ internal sealed class ColourOverlay : FrozenWindow
     /// <summary>The drop springs back to its size from <paramref name="from"/> of it.</summary>
     private void Swell(double from)
     {
-        if (Motion.Intensity <= 0.01) return;
+        if (Motion.Still) return;
         foreach (var p in new[] { ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty })
         {
             _scale.BeginAnimation(p, null);
@@ -229,10 +229,9 @@ internal sealed class ColourOverlay : FrozenWindow
     {
         var all = new int[across * across];
         int left = x - across / 2, top = y - across / 2;
-        var part = Int32Rect.Empty;
         int x0 = Math.Max(0, left), y0 = Math.Max(0, top), x1 = Math.Min(picture.PixelWidth, left + across), y1 = Math.Min(picture.PixelHeight, top + across);
         if (x1 <= x0 || y1 <= y0) return all;
-        part = new Int32Rect(x0, y0, x1 - x0, y1 - y0);
+        var part = new Int32Rect(x0, y0, x1 - x0, y1 - y0);
         BitmapSource bgr = new CroppedBitmap(picture, part);
         if (bgr.Format != PixelFormats.Bgr32) bgr = new FormatConvertedBitmap(bgr, PixelFormats.Bgr32, null, 0);
         bgr.CopyPixels(new Int32Rect(0, 0, part.Width, part.Height), all, across * 4, (y0 - top) * across + (x0 - left));
@@ -327,7 +326,7 @@ internal sealed class ColourOverlay : FrozenWindow
             if (IsLoaded) Say(Lang.T("Couldn't reach the clipboard — try again"));
             return;
         }
-        if (Motion.Intensity > 0.01 && Hub.Island?.CapsuleOn(Mon.Device) is { } island) await FlyTo(PointFromScreen(island));
+        if (!Motion.Still && Hub.Island?.CapsuleOn(Mon.Device) is { } island) await FlyTo(PointFromScreen(island));
         if (IsLoaded) ColourPick.Copied(text, colour);
     }
 

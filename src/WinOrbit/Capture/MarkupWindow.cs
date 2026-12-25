@@ -9,7 +9,6 @@ using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Interop;
 using WinOrbit.Services;
-using WinOrbit.WindowsIntegration;
 
 namespace WinOrbit.Capture;
 

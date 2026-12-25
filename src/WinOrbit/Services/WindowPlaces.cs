@@ -1,7 +1,5 @@
 using System.Diagnostics;
 using System.IO;
-using System.Runtime.InteropServices;
-using System.Windows.Threading;
 using WinOrbit.Core;
 using WinOrbit.Interop;
 

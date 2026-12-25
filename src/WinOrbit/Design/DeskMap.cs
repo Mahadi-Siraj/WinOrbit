@@ -63,7 +63,7 @@ internal sealed class DeskMap : Canvas
             if (_shown[i] == _run.Landed[i]) continue;
             _shown[i] = _run.Landed[i];
             var to = _shown[i] ? 1.0 : 0.0;
-            if (!moving || Motion.Intensity <= 0.01) { _panes[i].Grow.ScaleX = _panes[i].Grow.ScaleY = to; continue; }
+            if (!moving || Motion.Still) { _panes[i].Grow.ScaleX = _panes[i].Grow.ScaleY = to; continue; }
             Springs.To(_panes[i].Grow, ScaleTransform.ScaleXProperty, to, 0.34, 0.72);
             Springs.To(_panes[i].Grow, ScaleTransform.ScaleYProperty, to, 0.34, 0.72);
         }

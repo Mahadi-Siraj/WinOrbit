@@ -60,7 +60,7 @@ internal sealed class WordsWidget : WidgetView
     private IPlayer Player => _sample ?? (IPlayer)Hub.Media;
     private static MusicModeSettings S => Hub.Settings.MusicMode;
     /// <summary>Lines change in place: Reduced Motion, and wherever small movements are saved on.</summary>
-    private static bool Still => Motion.Intensity <= 0.01 || S.Lite || PcFit.Saving;
+    private static bool Still => Motion.Still || S.Lite || PcFit.Saving;
 
     // ------------------------------------------------------------------ which words
 

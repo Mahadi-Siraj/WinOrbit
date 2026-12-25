@@ -12,7 +12,6 @@ using WinOrbit.Design;
 using WinOrbit.Island;
 using WinOrbit.Launcher;
 using WinOrbit.Services;
-using WinOrbit.Shell;
 
 namespace WinOrbit.Widgets;
 
@@ -367,7 +366,7 @@ internal sealed class PhotoPrint : FrameworkElement
     /// <summary>Slips in at the bottom of the pile.</summary>
     internal void Arrive()
     {
-        if (Motion.Intensity <= 0.01) return;
+        if (Motion.Still) return;
         Opacity = 0;
         Motion.To(this, OpacityProperty, 1, 260);
         _grow.ScaleX = _grow.ScaleY = 0.92;
@@ -378,7 +377,7 @@ internal sealed class PhotoPrint : FrameworkElement
     /// <summary>Flicked off the top, to the side it leans to.</summary>
     internal void Leave(Action gone)
     {
-        if (Motion.Intensity <= 0.01) { gone(); return; }
+        if (Motion.Still) { gone(); return; }
         var side = Lean < 0 ? -1 : 1;
         Springs.To(_move, TranslateTransform.XProperty, side * Width * 0.62, 0.5, 1);
         Springs.To(_turn, RotateTransform.AngleProperty, side * 13, 0.5, 1);
@@ -388,7 +387,7 @@ internal sealed class PhotoPrint : FrameworkElement
     /// <summary>The picture comes up out of the dark film.</summary>
     internal void Develop()
     {
-        if (Motion.Intensity <= 0.01) return;
+        if (Motion.Still) return;
         SetValue(RawProperty, 1.0);
         Motion.To(this, RawProperty, 0, 2600);
     }

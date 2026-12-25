@@ -30,13 +30,13 @@ public class LiveGlassTests
     }
 
     private static MonitorInfo Mon(int handle, string device, int left) =>
-        new((IntPtr)handle, device, new Native.RECT { Left = left, Right = left + 1920, Bottom = 1080 }, new Native.RECT { Left = left, Right = left + 1920, Bottom = 1040 }, left == 0, 1);
+        new(handle, device, new Native.RECT { Left = left, Right = left + 1920, Bottom = 1080 }, new Native.RECT { Left = left, Right = left + 1920, Bottom = 1040 }, left == 0, 1);
 
     [Fact]
     public void Only_screens_showing_glass_are_captured()
     {
         var monitors = new[] { Mon(1, "DISPLAY1", 0), Mon(2, "DISPLAY2", 1920) };
-        var want = LiveGlass.Wanted(monitors, new[] { (IntPtr)2, (IntPtr)2 }, screenOn: true);
+        var want = LiveGlass.Wanted(monitors, new[] { 2, (IntPtr)2 }, screenOn: true);
         Assert.Equal(new[] { "DISPLAY2" }, want);
         Assert.Empty(LiveGlass.Wanted(monitors, Array.Empty<IntPtr>(), true));
     }
@@ -45,7 +45,7 @@ public class LiveGlassTests
     public void Nothing_is_captured_with_the_screen_off_or_under_a_fullscreen_app()
     {
         var monitors = new[] { Mon(1, "DISPLAY1", 0), Mon(2, "DISPLAY2", 1920) };
-        var both = new[] { (IntPtr)1, (IntPtr)2 };
+        var both = new[] { 1, (IntPtr)2 };
         Assert.Empty(LiveGlass.Wanted(monitors, both, screenOn: false));
         Assert.Equal(new[] { "DISPLAY2" }, LiveGlass.Wanted(monitors, both, true, "display1", null));
         Assert.Empty(LiveGlass.Wanted(monitors, both, true, "display1", "DISPLAY2"));   // a game on one screen, Music Mode on the other

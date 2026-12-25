@@ -154,7 +154,7 @@ public partial class IslandWindow
         if (!SatelliteShowing) return;
         _satTimer?.Stop();
         var inside = -AlongSize(Satellite.Width);
-        if (immediate || Motion.Intensity <= 0.01 || !IsVisible)
+        if (immediate || Motion.Still || !IsVisible)
         {
             Springs.To(this, SplitGapProperty, inside, 0);
             HideSatellite();
@@ -235,7 +235,7 @@ public partial class IslandWindow
     private void DrawNeck()
     {
         var gap = SplitGap;
-        if (!SatelliteShowing || Motion.Intensity <= 0.01 || gap >= NeckReach || gap <= -AlongSize(Satellite.Width) * 0.7 || Satellite.ActualWidth < 1)
+        if (!SatelliteShowing || Motion.Still || gap >= NeckReach || gap <= -AlongSize(Satellite.Width) * 0.7 || Satellite.ActualWidth < 1)
         {
             Bridge.Visibility = Visibility.Collapsed;
             return;

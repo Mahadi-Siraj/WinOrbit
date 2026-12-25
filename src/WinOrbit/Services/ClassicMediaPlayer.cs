@@ -189,9 +189,9 @@ public sealed class ClassicMediaPlayer : IDisposable
                     Text = "WinOrbit Media Player link",
                 };
                 _host = new RemoteHost();
-                ((System.ComponentModel.ISupportInitialize)_host).BeginInit();
+                _host.BeginInit();
                 _form.Controls.Add(_host);
-                ((System.ComponentModel.ISupportInitialize)_host).EndInit();
+                _host.EndInit();
                 _form.Show();   // stays shown (off-screen, tool window, never activated): the control must stay in-place active
                 _player = _host.Player;
                 if (_player is null) { Log.Warn("Classic Media Player link: control not ready (" + (_host.LastError ?? "no site") + ")"); return false; }

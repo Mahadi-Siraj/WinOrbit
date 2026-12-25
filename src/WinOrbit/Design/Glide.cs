@@ -73,7 +73,7 @@ internal sealed class Glide
         if (Math.Abs(to - _to) < 0.5 && Math.Abs(past) > 0 && now - _turned > KeepMs && Around(_view)) return false;
         _turned = now;
         _to = to;
-        if (Motion.Intensity <= 0.01) { Stop(); _view.ScrollToVerticalOffset(to); return true; }
+        if (Motion.Still) { Stop(); _view.ScrollToVerticalOffset(to); return true; }
 
         // A touchpad sends many small turns that are smooth already: follow those closely.
         _period = Math.Abs(delta) < 120 ? FinePeriod : Period;

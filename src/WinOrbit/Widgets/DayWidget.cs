@@ -1,7 +1,6 @@
 using System.Windows.Controls;
 using WinOrbit.Core;
 using WinOrbit.Day;
-using WinOrbit.Services;
 
 namespace WinOrbit.Widgets;
 

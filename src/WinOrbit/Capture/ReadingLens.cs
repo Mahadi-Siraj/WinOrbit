@@ -159,7 +159,6 @@ internal sealed class LensWindow : Window
     private long _changed;   // when the glass last showed something new
 
     private static CaptureSettings Options => Hub.Settings.Capture;
-    private static bool Still => Motion.Intensity <= 0.01;
 
     internal LensWindow(MonitorInfo screen, Point? home)
     {
@@ -218,9 +217,9 @@ internal sealed class LensWindow : Window
 
         _pointer = Pointer();
         _from = _home ?? _pointer;
-        _at = Still ? _pointer : _from;
-        _arrived = Still;
-        _along = Still ? 1 : 0;
+        _at = Motion.Still ? _pointer : _from;
+        _arrived = Motion.Still;
+        _along = Motion.Still ? 1 : 0;
         Dress();
         HwndSource.FromHwnd(_hwnd)?.AddHook(OnMessage);
         Native.RegisterHotKey(_hwnd, EscId, 0, Native.VK_ESCAPE);
@@ -251,7 +250,7 @@ internal sealed class LensWindow : Window
     internal void Leave()
     {
         if (_leaving || _closed) return;
-        if (Still) { Close(); return; }
+        if (Motion.Still) { Close(); return; }
         _leaving = true; _arrived = false; _time = 0;
         _from = _at;
         Motion.To(_label, OpacityProperty, 0, 90);
@@ -298,12 +297,12 @@ internal sealed class LensWindow : Window
                 _at = LensMath.Way(_from, _pointer, _along);
                 _arrived = share >= 1;
             }
-            else _at = Still || (_pointer - _at).Length < 0.4 ? _pointer : _at + (_pointer - _at) * (1 - Math.Exp(-dt / 0.026));   // a breath behind the hand
+            else _at = Motion.Still || (_pointer - _at).Length < 0.4 ? _pointer : _at + (_pointer - _at) * (1 - Math.Exp(-dt / 0.026));   // a breath behind the hand
 
             _zoom = Settle(_zoom, _wantZoom, dt, 0.002);
             _size = Settle(_size, _wantSize, dt, 0.2);
             var speed = dt > 0 ? (_at - before).Length / dt / _screen.Scale : 0;
-            var flex = Still ? 0 : Math.Clamp((speed - 300) / 3200, 0, LiquidLensEffect.MaxFlex);
+            var flex = Motion.Still ? 0 : Math.Clamp((speed - 300) / 3200, 0, LiquidLensEffect.MaxFlex);
             _flex = Math.Abs(flex - _flex) < 0.004 ? flex : _flex + (flex - _flex) * (1 - Math.Exp(-dt / 0.07));
 
             Follow();
@@ -324,7 +323,7 @@ internal sealed class LensWindow : Window
     }
 
     private static double Settle(double from, double to, double dt, double near) =>
-        Still || Math.Abs(to - from) < near ? to : from + (to - from) * (1 - Math.Exp(-dt / 0.06));
+        Motion.Still || Math.Abs(to - from) < near ? to : from + (to - from) * (1 - Math.Exp(-dt / 0.06));
 
     private double Across(double size) => (size + (_lens is null ? 0 : Pad * 2)) * _screen.Scale;
 

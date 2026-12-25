@@ -1,4 +1,3 @@
-using System.Globalization;
 using WinOrbit.Services;
 
 namespace WinOrbit.Island;

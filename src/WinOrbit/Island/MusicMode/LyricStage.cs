@@ -4,7 +4,6 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Media;
 using WinOrbit.Core;
-using WinOrbit.Design;
 
 namespace WinOrbit.Island;
 

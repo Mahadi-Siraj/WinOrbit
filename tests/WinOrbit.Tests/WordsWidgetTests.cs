@@ -1,9 +1,7 @@
 using System.Windows;
-using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Media;
 using WinOrbit.Core;
-using WinOrbit.Services;
 using WinOrbit.Widgets;
 using Xunit;
 

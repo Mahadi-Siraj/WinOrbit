@@ -28,7 +28,7 @@ public sealed class Dashboard : ScreenWindow
         MusicMode.Shut();
         Skylight.Skylight.Shut();
         _open = new Dashboard();
-        ((Window)_open).Show();
+        _open.Show();
         _open.Activate();
     }
 
@@ -389,7 +389,7 @@ public sealed class Dashboard : ScreenWindow
         _day = day;
         _box.Ask(null);
         Render();
-        if (Motion.Intensity <= 0.01) return;
+        if (Motion.Still) return;
         if (_horizon.RenderTransform is not TranslateTransform slide || slide.IsFrozen) _horizon.RenderTransform = slide = new TranslateTransform();
         slide.X = 70 * side;
         _horizon.Opacity = 0.25;
@@ -484,7 +484,7 @@ public sealed class Dashboard : ScreenWindow
         _ahead.Visibility = today ? Visibility.Visible : Visibility.Collapsed;
         _sum.Text = DayNow.Sum(DayMath.Time(pieces), today ? Hub.Day.Streak() : 0, false);
         _undo.Visibility = Hub.Day.CanUndo ? Visibility.Visible : Visibility.Collapsed;
-        Whole(now);
+        Whole();
         _runway.Show(Hub.Store.Data.Events, now);
         _horizon.Show(now, _day);
         Columns();
@@ -506,7 +506,7 @@ public sealed class Dashboard : ScreenWindow
     }
 
     /// <summary>What lasts the whole day has no hour to hang from, so it stands under the date.</summary>
-    private void Whole(DateTime now)
+    private void Whole()
     {
         var events = Hub.Store.Data.Events.Where(e => e.Date.Date == _day && e.Time is null && !string.IsNullOrWhiteSpace(e.Title)).ToList();
         var what = $"{_day:d}\n" + string.Join('\n', events.Select(e => $"{e.Id} {e.Title}"));

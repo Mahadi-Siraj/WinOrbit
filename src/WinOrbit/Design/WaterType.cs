@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
-using System.Windows.Input;
 using System.Windows.Media;
 
 namespace WinOrbit.Design;
@@ -51,7 +50,6 @@ internal sealed class WaterType : FrameworkElement
         return p;
     }
 
-    private static bool Still => Motion.Intensity <= 0.01;
     internal bool Moving => _loop.Running;
 
     /// <summary>The time, and how full the numerals are (0 to 1).</summary>
@@ -71,10 +69,10 @@ internal sealed class WaterType : FrameworkElement
             _digits = shape;
             AutomationProperties.SetName(this, text);
             InvalidateMeasure();
-            if (!first && !Still && IsVisible) { _drop = -10; _fall = 0; }
+            if (!first && !Motion.Still && IsVisible) { _drop = -10; _fall = 0; }
         }
         _level = Math.Clamp(level, 0, 1);
-        if (Still || !IsVisible) _shown = _level;
+        if (Motion.Still || !IsVisible) _shown = _level;
         else _loop.Run(true);
         InvalidateVisual();
     }
@@ -97,7 +95,7 @@ internal sealed class WaterType : FrameworkElement
     /// <summary>A hand moving through the water: it rises in front of it and falls behind it.</summary>
     internal void Push(double where, double by)
     {
-        if (Still) return;
+        if (Motion.Still) return;
         Stroke(_speed, where, by);
         _loop.Run(true);
     }
@@ -117,7 +115,7 @@ internal sealed class WaterType : FrameworkElement
     {
         if (_window is null) return;
         var now = new Point(_window.Left, _window.Top);
-        if (_spot is { } was && !Still && IsVisible)
+        if (_spot is { } was && !Motion.Still && IsVisible)
         {
             Slosh(_speed, now.X - was.X);
             _loop.Run(true);

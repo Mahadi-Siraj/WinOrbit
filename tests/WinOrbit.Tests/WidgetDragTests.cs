@@ -1,7 +1,6 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Widgets;

@@ -47,7 +47,7 @@ public static class Dialogs
             Loaded += (_, _) =>
             {
                 Motion.Enter(card, 12, 250);
-                if (Motion.Intensity <= 0.01) return;
+                if (Motion.Still) return;
                 var scale = new ScaleTransform(0.964, 0.964);
                 stack.RenderTransformOrigin = new Point(0.5, 0.5);
                 stack.RenderTransform = scale;

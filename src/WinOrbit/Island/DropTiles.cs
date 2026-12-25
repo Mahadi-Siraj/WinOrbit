@@ -4,7 +4,6 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Media;
-using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Services;
 
@@ -96,7 +95,7 @@ internal sealed class DropTiles : Canvas
             var tile = Make(what[i], files, places[i], hits[i], colour);
             _tiles.Add(tile);
             Children.Add(tile.Look);
-            if (Motion.Intensity <= 0.01) continue;
+            if (Motion.Still) continue;
             tile.Look.Opacity = 0;
             tile.Size.ScaleX = tile.Size.ScaleY = 0.92;
             Motion.To(tile.Look, OpacityProperty, 1, 150);
@@ -126,7 +125,7 @@ internal sealed class DropTiles : Canvas
         if (now is null) return changed;
         now.Light.Center = now.Light.GradientOrigin = at - (Vector)now.Place.TopLeft;
         if (changed) Motion.To(now.Lit, OpacityProperty, 1, 120);
-        if (Motion.Intensity > 0.01) Tilt(now, Lean(now.Place, at));
+        if (!Motion.Still) Tilt(now, Lean(now.Place, at));
         return changed;
     }
 

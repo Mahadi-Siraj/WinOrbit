@@ -46,7 +46,7 @@ public partial class IslandWindow
     /// <param name="delayMs">Wait before fading in (Calm opens the glass a beat before the content arrives).</param>
     private void Pop(FrameworkElement el, double from = 0.88, double originY = 0.5, bool cache = false, double response = 0.34, double damping = 0.74, double originX = 0.5, int delayMs = 0)
     {
-        if (Motion.Intensity <= 0.01) { el.BeginAnimation(OpacityProperty, null); el.Opacity = 1; return; }
+        if (Motion.Still) { el.BeginAnimation(OpacityProperty, null); el.Opacity = 1; return; }
         var feel = Feel;
         from = feel.PopFrom(from);
         if (feel.IsCalm) damping = Math.Max(damping, 0.9);
@@ -77,7 +77,7 @@ public partial class IslandWindow
         el.BeginAnimation(OpacityProperty, null);
         // The resting value is 1, so anything that later clears the animation finds the element visible, not gone.
         el.Opacity = 1;
-        if (Motion.Intensity <= 0.01) return;
+        if (Motion.Still) return;
         var k = Motion.TimeScale;
         var wait = TimeSpan.FromMilliseconds(Math.Max(0, delayMs) * k);
         var end = wait + TimeSpan.FromMilliseconds(ms * k);
@@ -96,7 +96,7 @@ public partial class IslandWindow
     /// </summary>
     private static void BlurPass(UIElement el, double from, double to, double ms, int delayMs = 0)
     {
-        if (Motion.Intensity <= 0.01) return;
+        if (Motion.Still) return;
         var fx = new System.Windows.Media.Effects.BlurEffect { Radius = from, RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance };
         el.Effect = fx;
         var k = Motion.TimeScale;   // the same pace as fades and springs, so they stay in step

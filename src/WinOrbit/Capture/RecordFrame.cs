@@ -110,7 +110,7 @@ internal sealed class RecordFrame : Window
         private void Tick()
         {
             InvalidateVisual();
-            if (_ticking || Motion.Intensity <= 0.01) return;
+            if (_ticking || Motion.Still) return;
             _ticking = true;
             CompositionTarget.Rendering += OnFrame;
         }
@@ -125,7 +125,7 @@ internal sealed class RecordFrame : Window
         {
             var a = _owner.AreaDip();
             var full = new Rect(0, 0, ActualWidth, ActualHeight);
-            var t = Motion.Intensity > 0.01 ? Math.Clamp((_clock.Elapsed.TotalMilliseconds - _countAt) / 1000, 0, 1) : 1;
+            var t = !Motion.Still ? Math.Clamp((_clock.Elapsed.TotalMilliseconds - _countAt) / 1000, 0, 1) : 1;
             var red = Color.FromRgb(0xFF, 0x45, 0x3A);
             if (_count > 0)
             {
@@ -136,7 +136,7 @@ internal sealed class RecordFrame : Window
 
                 // A frosted disc with the number; it pops in, and a ring drains as the second passes.
                 var c = new Point(a.X + a.Width / 2, a.Y + a.Height / 2);
-                var pop = Motion.Intensity > 0.01 ? Physics(Math.Clamp(t / 0.35, 0, 1)) : 1;
+                var pop = !Motion.Still ? Physics(Math.Clamp(t / 0.35, 0, 1)) : 1;
                 var r = 62 * (0.82 + 0.18 * pop);
                 dc.DrawEllipse(Brush(Color.FromRgb(0x14, 0x14, 0x18), 0.72), new Pen(Brush(Colors.White, 0.22), 1), c, r, r);
                 var sweep = 1 - t;
@@ -153,7 +153,7 @@ internal sealed class RecordFrame : Window
             if (whole) return;   // the whole screen: the island (or the stop button) says it's recording
             // Viewfinder corners just outside the area.
             var len = Math.Min(22, Math.Min(a.Width, a.Height) / 4);
-            var grow = Motion.Intensity > 0.01 ? Physics(Math.Clamp(t / 0.4, 0, 1)) : 1;
+            var grow = !Motion.Still ? Physics(Math.Clamp(t / 0.4, 0, 1)) : 1;
             var pen = new Pen(Brush(red, 0.95), 3) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
             var o = 3.0;   // outside the edge, so they're never in the picture even without capture exclusion
             var l = len * grow;

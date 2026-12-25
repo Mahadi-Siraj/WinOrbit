@@ -195,7 +195,7 @@ public partial class IslandWindow
         // The dots breathe only while they're on screen (and not with Reduce motion).
         dots.IsVisibleChanged += (_, _) =>
         {
-            if (dots.IsVisible && Motion.Intensity > 0.01)
+            if (dots.IsVisible && !Motion.Still)
                 dots.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(1, 0.3, TimeSpan.FromSeconds(0.7)) { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever });
             else dots.BeginAnimation(OpacityProperty, null);
         };

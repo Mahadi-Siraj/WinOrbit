@@ -137,7 +137,7 @@ internal sealed class RecordWidget : WidgetView
     {
         if (_holding) return;   // a hand is on the record; what changed shows when it lets go
         var song = Song;
-        if (_song is not null && song != _song && !_changing && _slide.X > _places.Tucked + 4 && Motion.Intensity > 0.01)
+        if (_song is not null && song != _song && !_changing && _slide.X > _places.Tucked + 4 && !Motion.Still)
         {
             // Another song is another record: this one goes back into its sleeve first.
             _changing = true;
@@ -185,7 +185,7 @@ internal sealed class RecordWidget : WidgetView
     private void Drive()
     {
         var seen = Running && Hub.Power.IsScreenShowing;
-        var still = Motion.Intensity <= 0.01;
+        var still = Motion.Still;
         if (Running) Slide(seen && !still);
         _loop.Run(seen && !still && (Playing || _speed > 0));
         if (!_loop.Running) _speed = 0;
@@ -224,7 +224,7 @@ internal sealed class RecordWidget : WidgetView
     internal void Hold()
     {
         (_holding, _held, _from, _handTurn) = (true, _m.Position.TotalSeconds, _m.Position.TotalSeconds, 0);
-        Slide(Motion.Intensity > 0.01);
+        Slide(!Motion.Still);
     }
 
     private void Turn(object sender, MouseEventArgs e)

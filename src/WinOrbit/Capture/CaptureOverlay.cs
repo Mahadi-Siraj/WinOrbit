@@ -90,7 +90,7 @@ internal sealed class CaptureOverlay : Window
         {
             Place();
             _layer.Start();
-            if (Motion.Intensity > 0.01)
+            if (!Motion.Still)
             {
                 _bar.Opacity = 0;
                 var lift = new TranslateTransform(0, bottom ? 14 : -14);
@@ -489,7 +489,7 @@ internal sealed class CaptureOverlay : Window
     /// </summary>
     private async Task FlyAway(BitmapSource picture, Rect from)
     {
-        if (Motion.Intensity <= 0.01 || !IsLoaded) return;
+        if (Motion.Still || !IsLoaded) return;
         _layer.Flash(from);
         var target = Hub.Island?.CapsuleOn(_mon.Device) is { } c
             ? new Point((c.X - _mon.Bounds.Left) / PixelsPerDip, (c.Y - _mon.Bounds.Top) / PixelsPerDip)
@@ -615,7 +615,6 @@ internal sealed class CaptureOverlay : Window
 
         public Layer(CaptureOverlay owner) { _owner = owner; IsHitTestVisible = false; }
 
-        private static bool Animate => Motion.Intensity > 0.01;
 
         public void Start() { _clock.Start(); Tick(); }
         public void Stop() { _clock.Stop(); Untick(); }
@@ -645,7 +644,7 @@ internal sealed class CaptureOverlay : Window
         private void Tick()
         {
             InvalidateVisual();
-            if (!Animate || _ticking) return;
+            if (Motion.Still || _ticking) return;
             _ticking = true;
             CompositionTarget.Rendering += OnFrame;
         }
@@ -672,7 +671,7 @@ internal sealed class CaptureOverlay : Window
             var now = _clock.Elapsed.TotalMilliseconds;
             var full = new Rect(0, 0, w, h);
             var accent = ScreenText.Vivid((TryFindResource("T.Accent") as SolidColorBrush)?.Color ?? Color.FromRgb(0x5B, 0x9B, 0xF8));
-            var settle = Animate ? Math.Clamp(now / 180, 0, 1) : 1;
+            var settle = !Motion.Still ? Math.Clamp(now / 180, 0, 1) : 1;
 
             if (Selection is { } sel)
             {
@@ -685,7 +684,7 @@ internal sealed class CaptureOverlay : Window
             else if (HoverRect is { } target)
             {
                 // The light glides from the last window to this one.
-                var t = Animate && _hoverFrom is not null ? Ease(Math.Clamp((now - _hoverAt) / 160, 0, 1)) : 1;
+                var t = !Motion.Still && _hoverFrom is not null ? Ease(Math.Clamp((now - _hoverAt) / 160, 0, 1)) : 1;
                 var r = _hoverFrom is { } f ? Lerp(f, target, t) : target;
                 var radius = HoverWindow is { Maximized: false } && Environment.OSVersion.Version.Build >= 22000 ? 8 : 0;
                 var outside = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(full), new RectangleGeometry(r, radius, radius));

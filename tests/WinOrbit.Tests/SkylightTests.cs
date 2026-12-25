@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Windows.Media;
 using WinOrbit.Core;
-using WinOrbit.Design;
 using WinOrbit.Services;
 using WinOrbit.Skylight;
 using WinOrbit.Wallpaper;

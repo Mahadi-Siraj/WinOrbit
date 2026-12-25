@@ -1,11 +1,7 @@
-using System.Globalization;
-using System.Windows;
 using System.Windows.Controls;
-using Shapes = System.Windows.Shapes;
 using System.Windows.Threading;
 using WinOrbit.Core;
 using WinOrbit.Design;
-using WinOrbit.Services;
 
 namespace WinOrbit.Widgets;
 

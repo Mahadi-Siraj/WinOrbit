@@ -233,7 +233,7 @@ public class DayViewTests
     {
         Assert.Equal(("media", "day"), IslandWindow.Activities(false, false, false, false, 0, true, day: true, playing: true));
         Assert.Equal(("day", "media"), IslandWindow.Activities(false, false, false, false, 0, true, day: true, playing: false));
-        Assert.Equal(("day", (string?)null), IslandWindow.Activities(false, false, false, false, 0, false, day: true, playing: false));
+        Assert.Equal(("day", null), IslandWindow.Activities(false, false, false, false, 0, false, day: true, playing: false));
         Assert.Equal(("timer", "day"), IslandWindow.Activities(false, false, true, false, 0, false, day: true));
         Assert.True(IslandWindow.DayFirst(true, false, true));
         Assert.False(IslandWindow.DayFirst(true, true, true));

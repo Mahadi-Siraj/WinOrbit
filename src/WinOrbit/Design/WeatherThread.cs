@@ -65,7 +65,7 @@ internal sealed class WeatherThread : FrameworkElement
         _at = -1;
         AutomationProperties.SetName(this, week ? WeekWords(r.Days) : DayWords(r.Hours, h24));
         BeginAnimation(GrownProperty, null);
-        if (grow && Motion.Intensity > 0.01)
+        if (grow && !Motion.Still)
         {
             SetValue(GrownProperty, 0.0);
             Motion.To(this, GrownProperty, 1, 620, Motion.EaseOut);

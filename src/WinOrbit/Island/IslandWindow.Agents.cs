@@ -58,7 +58,7 @@ public partial class IslandWindow
         if (waiting == _breathing) return;
         _breathing = waiting;
         PillGlow.BeginAnimation(OpacityProperty, null);
-        if (!waiting || Motion.Intensity <= 0.01) return;
+        if (!waiting || Motion.Still) return;
         var breath = new System.Windows.Media.Animation.DoubleAnimation(WaitGlow, 0.25, TimeSpan.FromSeconds(1.25))
         {
             AutoReverse = true, RepeatBehavior = new System.Windows.Media.Animation.RepeatBehavior(8), FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop,

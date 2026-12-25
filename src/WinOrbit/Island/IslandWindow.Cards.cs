@@ -1,15 +1,10 @@
-using System.Globalization;
-using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Services;
-using WinOrbit.WindowsIntegration;
-using Windows.Devices.Radios;
 
 namespace WinOrbit.Island;
 
@@ -105,7 +100,7 @@ public partial class IslandWindow
         Springs.To(Pill, HeightProperty, CardHeight, feel.OpenResponse, feel.OpenDamping);
         Springs.To(this, RadiusProperty, CardHeight / 2, feel.OpenResponse, feel.OpenDamping);
 
-        if (Motion.Intensity > 0.01)
+        if (!Motion.Still)
         {
             if (fresh)
             {
@@ -229,7 +224,7 @@ public partial class IslandWindow
         CardKnob.Width = knob;
         CardKnobShift.X = on ? 0 : travel;
         _switchDelay?.Stop();
-        _switchDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Motion.Intensity > 0.01 ? 220 : 0) };
+        _switchDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(!Motion.Still ? 220 : 0) };
         _switchDelay.Tick += (_, _) =>
         {
             _switchDelay!.Stop();
@@ -243,7 +238,7 @@ public partial class IslandWindow
                 Springs.To(CardKnob, WidthProperty, knob, 0.34, bounce);
             });
             track.BeginAnimation(SolidColorBrush.ColorProperty,
-                new System.Windows.Media.Animation.ColorAnimation(on ? color : SwitchOff, TimeSpan.FromMilliseconds(Motion.Intensity > 0.01 ? 200 : 0)));
+                new System.Windows.Media.Animation.ColorAnimation(on ? color : SwitchOff, TimeSpan.FromMilliseconds(!Motion.Still ? 200 : 0)));
         };
         _switchDelay.Start();
     }

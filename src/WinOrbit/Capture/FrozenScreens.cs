@@ -4,7 +4,6 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Interop;
 using WinOrbit.Services;
@@ -106,7 +105,7 @@ internal abstract class FrozenWindow : Window
         Loaded += (_, _) =>
         {
             Place();   // again, after Windows has given the window its screen's DPI
-            if (Motion.Intensity <= 0.01) return;
+            if (Motion.Still) return;
             _hint.Opacity = 0;
             var lift = new TranslateTransform(0, _hint.VerticalAlignment == VerticalAlignment.Bottom ? 12 : -12);
             _hint.RenderTransform = lift;

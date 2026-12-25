@@ -264,7 +264,7 @@ public partial class IslandWindow
         var moved = p.X != _lastCursor.X || p.Y != _lastCursor.Y;
         if (moved) { _lastCursor = p; _cursorMovedAt = now; }
         var idle = (now - _cursorMovedAt).TotalSeconds;
-        var still = Motion.Intensity <= 0.01;
+        var still = Motion.Still;
 
         // Look towards the pointer, from the eyes' own place on the screen (physical pixels on both sides).
         var scale = PresentationSource.FromVisual(_eyes)?.CompositionTarget?.TransformToDevice.M11 ?? 1;

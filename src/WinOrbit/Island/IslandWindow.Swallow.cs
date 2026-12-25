@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
-using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Services;
 
@@ -58,7 +57,7 @@ public partial class IslandWindow
         if (ShelfList.Children.Count == 0) return;
         var place = new Border { Height = 88, Margin = new Thickness(4), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1.5), BorderBrush = ShelfZone.BorderBrush, Background = new SolidColorBrush(Color.FromArgb(0x1C, c.R, c.G, c.B)), IsHitTestVisible = false };
         ShelfList.Children.Insert(0, place);
-        if (Motion.Intensity <= 0.01) { place.Width = 96; return; }
+        if (Motion.Still) { place.Width = 96; return; }
         place.Width = 0;
         Springs.To(place, WidthProperty, 96, 0.34, 0.8);
     }
@@ -70,7 +69,7 @@ public partial class IslandWindow
         _mouth = at;
         if (ShelfMouth.Background is RadialGradientBrush light)
             light.Center = light.GradientOrigin = Pill.TranslatePoint(at, ShelfMouth);
-        if (Motion.Intensity <= 0.01 || _tilesOut) return;   // reaching would stretch the tiles away from the pointer
+        if (Motion.Still || _tilesOut) return;   // reaching would stretch the tiles away from the pointer
         var inward = Edge switch
         {
             "Bottom" => 1 - at.Y / Pill.ActualHeight,
@@ -95,7 +94,7 @@ public partial class IslandWindow
     private void Swallow(int count, Point from)
     {
         EndSwallow();
-        if (count <= 0 || Motion.Intensity <= 0.01 || !_expanded || _tab != "shelf" || ShelfList.Children.Count == 0) return;
+        if (count <= 0 || Motion.Still || !_expanded || _tab != "shelf" || ShelfList.Children.Count == 0) return;
         ShelfList.UpdateLayout();
         var chips = ShelfList.Children.OfType<FrameworkElement>().Take(Math.Min(count, 8)).ToList();
         var stage = (Visual)ShelfGhost.Parent;
@@ -158,7 +157,7 @@ public partial class IslandWindow
         ShelfZone.Margin = default;
         Expanded.UpdateLayout();
         // A page that is still arriving moves under the pointer: its tiles wait until it is there.
-        var wait = Motion.Intensity <= 0.01 ? 0 : (arriving ? 450 : 150) * Motion.TimeScale;
+        var wait = Motion.Still ? 0 : (arriving ? 450 : 150) * Motion.TimeScale;
         ShelfZone.Margin = ShelfTiles.Show(what, files, ShelfZone.RenderSize, Edge, ShelfColour, wait);
     }
 
@@ -191,7 +190,7 @@ public partial class IslandWindow
     {
         ShelfMouth.Visibility = Visibility.Collapsed;
         var place = ShelfTiles.Take();
-        if (Motion.Intensity <= 0.01 || !_expanded) { CloseMouth(); done(); return; }
+        if (Motion.Still || !_expanded) { CloseMouth(); done(); return; }
         var stage = (Visual)ShelfGhost.Parent;
         var start = Pill.TransformToDescendant(stage)?.Transform(from) ?? from;
         var end = ShelfTiles.TransformToVisual(stage).Transform(place.TopLeft + new Vector(place.Width / 2, place.Height / 2));

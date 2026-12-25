@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Windows.Media;
 using WinOrbit.Core;
 using WinOrbit.Interop;

@@ -178,7 +178,7 @@ public class ProfileBrightnessTests
         Assert.Equal((35, true, false), ProfileService.BrightnessPlan(35, null));    // Night: remember, then dim
         Assert.Equal((35, false, false), ProfileService.BrightnessPlan(35, 80));     // Night again: keep the first level
         Assert.Equal((80, false, true), ProfileService.BrightnessPlan(null, 80));    // Study after Night: back to 80
-        Assert.Equal(((int?)null, false, false), ProfileService.BrightnessPlan(null, null));   // nothing to do
+        Assert.Equal((null, false, false), ProfileService.BrightnessPlan(null, null));   // nothing to do
         Assert.Equal("lofi", ProfileService.Find(ProfileService.BuiltIn, "Lo-fi")!.Id);
         Assert.Equal("lofi", ProfileService.Find(ProfileService.BuiltIn, "LOFI")!.Id);
         Assert.Equal("night", ProfileService.Find(ProfileService.BuiltIn, " night ")!.Id);

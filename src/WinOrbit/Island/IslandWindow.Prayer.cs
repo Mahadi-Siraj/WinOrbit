@@ -1,6 +1,4 @@
-using System.Globalization;
 using System.Windows.Media;
-using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Services;
 

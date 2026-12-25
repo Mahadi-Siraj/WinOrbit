@@ -130,7 +130,7 @@ internal sealed class DayLine : FrameworkElement
         var lifts = live is not null && live != _live && IsVisible;
         (_pieces, _events, _sips, _now, _live) = (pieces, events, sips, now, live);
         if (_chosen >= pieces.Count) _chosen = -1;
-        if (lifts && Motion.Intensity > 0.01)
+        if (lifts && !Motion.Still)
         {
             // The line leaves the ground and settles in its lane.
             SetValue(LiftProperty, 0.0);
@@ -143,7 +143,7 @@ internal sealed class DayLine : FrameworkElement
     /// <summary>The line runs in from the morning up to now.</summary>
     internal void DrawIn()
     {
-        if (Motion.Intensity <= 0.01) return;
+        if (Motion.Still) return;
         SetValue(DrawnProperty, 0.0);
         Springs.To(this, DrawnProperty, 1, 0.75, Springs.Smooth);
         Breathe();
@@ -161,7 +161,7 @@ internal sealed class DayLine : FrameworkElement
 
     private bool _breathing;
 
-    private void Breathe() => Breathe(Breathes && _live is not null && IsVisible && Motion.Intensity > 0.01);
+    private void Breathe() => Breathe(Breathes && _live is not null && IsVisible && !Motion.Still);
 
     private void Breathe(bool want)
     {

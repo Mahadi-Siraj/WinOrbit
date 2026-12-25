@@ -358,7 +358,7 @@ internal sealed class VisualiserWidget : WidgetView
         Show();
     }
 
-    private bool ShouldRun => Running && Hub.Ready && Hub.Media.IsPlaying && Motion.Intensity > 0.01;
+    private bool ShouldRun => Running && Hub.Ready && Hub.Media.IsPlaying && !Motion.Still;
 
     private void Drive()
     {

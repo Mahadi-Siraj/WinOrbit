@@ -148,7 +148,7 @@ public sealed class LauncherWindow : Window
         var mon = Monitors.All().FirstOrDefault(m => cursor.X >= m.Bounds.Left && cursor.X < m.Bounds.Right && cursor.Y >= m.Bounds.Top && cursor.Y < m.Bounds.Bottom) ?? Monitors.Primary;
         var scale = mon.Scale <= 0 ? 1 : mon.Scale;
         var home = new Point((mon.Bounds.Left + mon.Bounds.Width / 2.0) / scale - PanelWidth / 2, (mon.Bounds.Top + mon.Bounds.Height * 0.2) / scale);
-        var from = Motion.Intensity > 0.01 ? LauncherStage.Start(Hub.Island?.PillOn(mon.Device), new Rect(mon.Bounds.Left, mon.Bounds.Top, mon.Bounds.Width, mon.Bounds.Height)) : null;
+        var from = !Motion.Still ? LauncherStage.Start(Hub.Island?.PillOn(mon.Device), new Rect(mon.Bounds.Left, mon.Bounds.Top, mon.Bounds.Width, mon.Bounds.Height)) : null;
         if (from is { } pill) from = new Rect(pill.X / scale, pill.Y / scale, pill.Width / scale, pill.Height / scale);
         var place = _stage.Set(from, home);
         Left = place.X;
@@ -166,7 +166,7 @@ public sealed class LauncherWindow : Window
         _glass.Opacity = 1;
         _glass.RenderTransform = Transform.Identity;
         if (from is not null) Hub.Island?.Nod(mon.Device);
-        else if (Motion.Intensity > 0.01)
+        else if (!Motion.Still)
         {
             _glass.Opacity = 0;
             var st = new ScaleTransform(0.97, 0.97);

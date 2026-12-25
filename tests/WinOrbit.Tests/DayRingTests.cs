@@ -1,5 +1,4 @@
 using System.Windows;
-using WinOrbit.Core;
 using WinOrbit.Island;
 using WinOrbit.Services;
 using Xunit;

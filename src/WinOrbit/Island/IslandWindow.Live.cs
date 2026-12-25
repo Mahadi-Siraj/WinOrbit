@@ -1,7 +1,5 @@
-using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -481,7 +479,7 @@ public partial class IslandWindow
     private void UpdateEqualizerDrive()
     {
         var run = CMedia.Visibility == Visibility.Visible && Hub.Media.IsPlaying && IsVisible && !_expanded && !_card && CNormal.Visibility == Visibility.Visible && Hub.Power.IsScreenShowing;
-        var reactive = S.AudioReactive && Motion.Intensity > 0.01;
+        var reactive = S.AudioReactive && !Motion.Still;
         if (CEq.External != reactive) { CEq.Set(false); CEq.External = reactive; }
         CEq.Set(run);
         _levelLoop?.Run(run && reactive);

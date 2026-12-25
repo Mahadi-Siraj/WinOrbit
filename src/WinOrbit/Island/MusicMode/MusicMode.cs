@@ -148,7 +148,7 @@ public sealed class MusicMode : Window
         }
     }
 
-    private void Dress(LyricStage s) { s.Still = Still; s.Lite = Lite; s.Glow = _glow; s.Accent = _accent; s.Art = _m.LargeArt ?? _m.Art; }
+    private void Dress(LyricStage s) { s.Still = Motion.Still; s.Lite = Lite; s.Glow = _glow; s.Accent = _accent; s.Art = _m.LargeArt ?? _m.Art; }
     private double Scale => Math.Clamp(ConstellationMap.Unit(ActualWidth, ActualHeight), 0.8, 2.2);
 
     // ---- opened by itself: where the pointer was and when the last input was, to notice a hand
@@ -404,7 +404,7 @@ public sealed class MusicMode : Window
     /// <summary>The first second: a star flies out of the island and the colours follow it, or a plain fade.</summary>
     private void Arrive()
     {
-        if (Still || Lite || InWindow || ActualWidth <= 0) { _rising = false; Motion.To(_root, OpacityProperty, 1, 360); Look(); return; }
+        if (Motion.Still || Lite || InWindow || ActualWidth <= 0) { _rising = false; Motion.To(_root, OpacityProperty, 1, 360); Look(); return; }
         var from = MusicOpening.Edge(Hub.Settings.Island.Edge, ActualWidth, ActualHeight);
         if (Hub.Island.CapsuleOn(_screen.Device) is { } island) { from = PointFromScreen(island); Hub.Island.Nod(_screen.Device); }
         _hud.Opacity = 0;
@@ -530,15 +530,14 @@ public sealed class MusicMode : Window
         // Out of sight, a slow look around stays on to notice when it can be seen again.
         if (playing || IsVisible && (!IsActive || _away)) _slow.Start(); else _slow.Stop();
         QuickControls.HoldAwake(playing && !_away && Hub.Power.OnAc != false);   // opened by itself, the screen still goes off when Windows is set to
-        var moves = playing && !Still && !Lite;
+        var moves = playing && !Motion.Still && !Lite;
         _backdrop.Move(moves);
         _edge.Visibility = S.EdgeLight ? Visibility.Visible : Visibility.Collapsed;
-        if (Still || Lite || !S.EdgeLight) _edge.Rest(); else _edge.Move(moves, _seen);
+        if (Motion.Still || Lite || !S.EdgeLight) _edge.Rest(); else _edge.Move(moves, _seen);
         _picker.Run(_seen && _picker.IsVisible);
         if (_seen) Frame(); else { Animate(false); _wake.Stop(); }
     }
 
-    private static bool Still => Motion.Intensity <= 0.01;
     private static bool Lite => S.Lite || PcFit.Saving || Hub.Foreground.IsFullscreen || RenderCapability.Tier >> 16 < 2 || RenderOptions.ProcessRenderMode == RenderMode.SoftwareOnly;
 
     /// <summary>The theme, the motion setting or the power source changed.</summary>
@@ -719,7 +718,7 @@ public sealed class MusicMode : Window
         catch (Exception ex) { Log.WarnOnce("Music glow", ex); return (Colors.White, Colors.White); }
     }
 
-    private void ShowBackdrop() => _backdrop.Show(_m.Art as BitmapSource, S.Background, Still, S.Picture);
+    private void ShowBackdrop() => _backdrop.Show(_m.Art as BitmapSource, S.Background, Motion.Still, S.Picture);
 
     private void ChoosePicture()
     {
@@ -984,7 +983,7 @@ public sealed class MusicMode : Window
         _played = _m.IsPlaying;
         if (_played) _fall.Lift();
         // Some players say "paused" for a moment between two songs.
-        else if (played && _m.HasTrack && _seen && !Still && !Lite && !_picker.IsVisible && (_m.Duration <= TimeSpan.Zero || _m.Duration - _m.Position > TimeSpan.FromSeconds(2)))
+        else if (played && _m.HasTrack && _seen && !Motion.Still && !Lite && !_picker.IsVisible && (_m.Duration <= TimeSpan.Zero || _m.Duration - _m.Position > TimeSpan.FromSeconds(2)))
         {
             _fellWhen = _watch.Elapsed.TotalSeconds;
             LetFall();
@@ -1028,7 +1027,7 @@ public sealed class MusicMode : Window
         Motion.To(_dusk, OpacityProperty, _controls.IsHitTestVisible ? 0 : Hub.Sleep.Down * 0.55, ms);
     }
 
-    private void ShowPicker() { if (_picker.IsVisible) _picker.Show(_lines, _glow, _accent, _m.Art, Still, _lyricsWords is { IsCompleted: false }); }
+    private void ShowPicker() { if (_picker.IsVisible) _picker.Show(_lines, _glow, _accent, _m.Art, Motion.Still, _lyricsWords is { IsCompleted: false }); }
 
     private void TogglePicker(bool open)
     {

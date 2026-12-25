@@ -1,4 +1,3 @@
-using WinOrbit.Island;
 using WinOrbit.Services;
 using Xunit;
 
@@ -187,8 +186,8 @@ public class TwoActivitiesTests
     [Fact]
     public void The_capsule_takes_the_most_important_and_the_bubble_the_next()
     {
-        Assert.Equal(((string?)null, (string?)null), WinOrbit.Island.IslandWindow.Activities(false, false, false, false, 0, false));
-        Assert.Equal(("media", (string?)null), WinOrbit.Island.IslandWindow.Activities(false, false, false, false, 0, true));
+        Assert.Equal((null, null), WinOrbit.Island.IslandWindow.Activities(false, false, false, false, 0, false));
+        Assert.Equal(("media", null), WinOrbit.Island.IslandWindow.Activities(false, false, false, false, 0, true));
         Assert.Equal(("timer", "media"), WinOrbit.Island.IslandWindow.Activities(false, false, true, false, 0, true));
         Assert.Equal(("call", "timer"), WinOrbit.Island.IslandWindow.Activities(false, true, true, true, 0, true));
         Assert.Equal(("download", "media"), WinOrbit.Island.IslandWindow.Activities(false, false, false, true, 0, true));

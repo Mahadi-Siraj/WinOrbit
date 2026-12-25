@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using WinOrbit.Design;
-using WinOrbit.Services;
 using WinOrbit.Wallpaper;
 
 namespace WinOrbit.Island;

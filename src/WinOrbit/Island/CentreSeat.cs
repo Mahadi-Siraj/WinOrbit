@@ -146,7 +146,7 @@ internal sealed class CentreSeat : Window
     /// <summary>One ring runs outwards and fades.</summary>
     internal void Ring()
     {
-        if (!IsVisible || Motion.Intensity <= 0.01) return;
+        if (!IsVisible || Motion.Still) return;
         Springs.Stop(this, SpreadProperty);
         SetValue(SpreadProperty, 0.0);
         Springs.To(this, SpreadProperty, 1, 0.62, Springs.Smooth);

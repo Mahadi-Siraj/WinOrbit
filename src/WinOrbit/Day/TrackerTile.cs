@@ -5,7 +5,6 @@ using System.Windows.Input;
 using System.Windows.Media;
 using WinOrbit.Core;
 using WinOrbit.Design;
-using WinOrbit.Services;
 using WinOrbit.Widgets;
 
 namespace WinOrbit.Day;
@@ -49,7 +48,7 @@ internal sealed class TrackerFace : FrameworkElement
     {
         _state = s;
         var level = Drawn(s);
-        if (!move || Motion.Intensity <= 0.01) { Rest(); SetValue(LevelProperty, level); }
+        if (!move || Motion.Still) { Rest(); SetValue(LevelProperty, level); }
         else Springs.To(this, LevelProperty, level, 0.5, 0.6);
         InvalidateVisual();
     }
@@ -78,7 +77,7 @@ internal sealed class TrackerFace : FrameworkElement
 
     private static void Faint(DrawingContext dc, double opacity, Action draw) { dc.PushOpacity(opacity); draw(); dc.Pop(); }
 
-    private static StreamGeometry Shape(bool filled, Action<StreamGeometryContext> draw)
+    private static StreamGeometry Shape(Action<StreamGeometryContext> draw)
     {
         var g = new StreamGeometry();
         using (var c = g.Open()) draw(c);
@@ -86,7 +85,7 @@ internal sealed class TrackerFace : FrameworkElement
         return g;
     }
 
-    private static StreamGeometry Hill(double w, double floor, double tall) => Shape(true, c =>
+    private static StreamGeometry Hill(double w, double floor, double tall) => Shape(c =>
     {
         c.BeginFigure(new Point(0, floor), true, false);
         c.BezierTo(new Point(w * 0.24, floor), new Point(w * 0.26, floor - tall), new Point(w * 0.5, floor - tall), true, true);
@@ -150,7 +149,7 @@ internal sealed class TrackerFace : FrameworkElement
             Faint(dc, 0.26, () => dc.DrawEllipse(ink, null, at, size, size));
             dc.DrawEllipse(null, line, at, size, size);
             var check = new Pen(ink, Math.Max(2, r / 7)) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
-            dc.DrawGeometry(null, check, Shape(false, c =>
+            dc.DrawGeometry(null, check, Shape(c =>
             {
                 c.BeginFigure(new Point(at.X - size * 0.4, at.Y + size * 0.03), false, false);
                 c.LineTo(new Point(at.X - size * 0.1, at.Y + size * 0.33), true, true);
@@ -179,7 +178,7 @@ internal sealed class TrackerFace : FrameworkElement
     {
         double flag = h * 0.2, wide = Math.Min(w - 12, h * 1.5), tall = h - flag - 4, x0 = (w - wide) / 2, y0 = h - 2;
         level = Math.Clamp(level, 0, 1);
-        StreamGeometry Flight(double from, double to, bool closed) => Shape(closed, c =>
+        StreamGeometry Flight(double from, double to, bool closed) => Shape(c =>
         {
             var p = Tread(from, wide, tall);
             c.BeginFigure(new Point(x0 + p.X, closed || from <= 0 ? y0 : y0 - p.Y), closed, closed);
@@ -200,7 +199,7 @@ internal sealed class TrackerFace : FrameworkElement
             dc.DrawGeometry(null, line, Flight(0, level, false));
         }
         var top = new Point(x0 + wide - wide / Treads / 2, y0 - tall);
-        void Flag() => dc.DrawGeometry(ink, line, Shape(true, c =>
+        void Flag() => dc.DrawGeometry(ink, line, Shape(c =>
         {
             c.BeginFigure(top, true, false);
             c.LineTo(new Point(top.X, top.Y - flag), true, true);
@@ -230,7 +229,7 @@ internal sealed class TrackerFace : FrameworkElement
         var (points, aim) = Plot(s.Values, s.Kind.Goal, wide, h);
         if (points.Length == 0)
         {
-            Faint(dc, 0.8, () => dc.DrawGeometry(null, dots, Shape(false, c =>
+            Faint(dc, 0.8, () => dc.DrawGeometry(null, dots, Shape(c =>
             {
                 c.BeginFigure(new Point(6, h * 0.7), false, false);
                 c.BezierTo(new Point(wide * 0.35, h * 0.1), new Point(wide * 0.6, h * 1.1), new Point(wide - 6, h * 0.3), true, true);
@@ -249,14 +248,14 @@ internal sealed class TrackerFace : FrameworkElement
                     c.BezierTo(new Point(mid, points[n - 1].Y), new Point(mid, points[n].Y), points[n], true, true);
                 }
             }
-            Faint(dc, 0.18, () => dc.DrawGeometry(ink, null, Shape(true, c =>
+            Faint(dc, 0.18, () => dc.DrawGeometry(ink, null, Shape(c =>
             {
                 c.BeginFigure(new Point(points[0].X, h - 1), true, true);
                 c.LineTo(points[0], false, false);
                 Along(c);
                 c.LineTo(new Point(points[^1].X, h - 1), false, false);
             })));
-            dc.DrawGeometry(null, line, Shape(false, c => { c.BeginFigure(points[0], false, false); Along(c); }));
+            dc.DrawGeometry(null, line, Shape(c => { c.BeginFigure(points[0], false, false); Along(c); }));
         }
         Faint(dc, 0.3, () => dc.DrawEllipse(ink, null, points[^1], 7.5, 7.5));
         dc.DrawEllipse(ink, null, points[^1], 3.8, 3.8);

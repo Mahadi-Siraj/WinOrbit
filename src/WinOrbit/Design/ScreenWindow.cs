@@ -6,7 +6,6 @@ using System.Windows.Media;
 using WinOrbit.Interop;
 using WinOrbit.Island;
 using WinOrbit.Services;
-using WinOrbit.WindowsIntegration;
 
 namespace WinOrbit.Design;
 

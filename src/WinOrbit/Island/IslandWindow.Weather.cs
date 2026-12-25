@@ -159,7 +159,7 @@ public partial class IslandWindow
         line.Looking += i =>
         {
             var g = i < 0 || i == 0 && !line.Week ? WeatherGlimpse.Now(r, p, h24, S.PanelWidth >= 440)
-                : line.Week ? WeatherGlimpse.Of(r.Days[i], p, h24, i == 0) : WeatherGlimpse.Of(r.Hours[i], r, p, h24);
+                : line.Week ? WeatherGlimpse.Of(r.Days[i], h24, i == 0) : WeatherGlimpse.Of(r.Hours[i], r, h24);
             Say(g);
             if (i >= 0 && line.IsKeyboardFocused) SearchFeedback.Announce(line, "WinOrbit.Weather.Line", $"{g.Label}, {g.Big}, {g.Words}, {g.Small}");
         };
@@ -194,7 +194,7 @@ public partial class IslandWindow
             root.Children.Add(card);
         }
         TabWeather.Children.Add(root);
-        if (Motion.Intensity > 0.01) Motion.Enter(root, 6, 200);
+        if (!Motion.Still) Motion.Enter(root, 6, 200);
     }
 
     /// <summary>Each condition's icon colour: warm sun, pale moon, grey cloud, blue rain, icy snow, violet storm.</summary>
@@ -255,14 +255,14 @@ internal sealed record WeatherGlimpse(string Label, string Big, string Words, st
         return new(p.WeatherPlace.ToUpper(CultureInfo.CurrentCulture), $"{r.Temperature:0}°", Lang.F($"{WeatherService.Describe(r.Code, r.IsDay).Text} · feels {r.Feels:0}°"), string.Join(" · ", details), r.Code, r.IsDay);
     }
 
-    internal static WeatherGlimpse Of(WeatherHour h, WeatherReport r, PrivacySettings p, bool h24)
+    internal static WeatherGlimpse Of(WeatherHour h, WeatherReport r, bool h24)
     {
         var today = r.Hours.Count == 0 || h.Time.Date == r.Hours[0].Time.Date;
         return new(((today ? Lang.T("Today") : h.Time.ToString("dddd", CultureInfo.CurrentCulture)) + " · " + h.Time.ToString(h24 ? "HH:mm" : "h tt", CultureInfo.CurrentCulture)).ToUpper(CultureInfo.CurrentCulture),
             double.IsNaN(h.Temperature) ? "–" : $"{h.Temperature:0}°", WeatherService.Describe(h.Code, h.IsDay).Text, Chance(h.RainChance, h.Code), h.Code, h.IsDay);
     }
 
-    internal static WeatherGlimpse Of(WeatherDay d, PrivacySettings p, bool h24, bool today)
+    internal static WeatherGlimpse Of(WeatherDay d, bool h24, bool today)
     {
         var small = new List<string>();
         if (Chance(d.RainChance, d.Code, true) is { Length: > 0 } rain) small.Add(rain);   // next to the sun's times there is less room

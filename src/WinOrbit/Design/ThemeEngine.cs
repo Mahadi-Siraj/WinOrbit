@@ -277,7 +277,7 @@ public sealed class ThemeEngine
         B("T.Text3", text.Alpha(faintAlpha));
         SetAccent(r, Accent, dark);
         var own = SettingsColours.Accent(Accent, dark, tint);
-        foreach (var (set, colour) in new[] { (SettingsAccent, own), (ChosenAccent, own is null ? (Color?)null : Accent) })
+        foreach (var (set, colour) in new[] { (SettingsAccent, own), (ChosenAccent, own is null ? null : Accent) })
             Swap(set, colour is { } c ? d => { SetAccent(d, c, dark); SurfaceTokens.ApplySelection(d, dark, c); } : null);
         foreach (var (key, colour) in SettingsColours.Icons) B(key, Readable(colour, dark, tint));
         var chosen = _store.Settings.General.SubjectColours;
@@ -598,6 +598,9 @@ public static class Motion
     /// <summary>The theme's "Animation intensity": 0 disables animation entirely; 1 is the designed motion; more is livelier.</summary>
     public static double Intensity { get; set; } = 1;
 
+    /// <summary>Reduced Motion, or a theme with no motion: show the end state at once.</summary>
+    public static bool Still => Intensity <= 0.01;
+
     /// <summary>
     /// How long motion takes compared with its design, for the current intensity: every duration and spring period is
     /// multiplied by this. Livelier is quicker, calmer is slower (see <see cref="TimeScaleFor"/>).
@@ -631,7 +634,7 @@ public static class Motion
             return;
         }
         if (target is DependencyObject d) Springs.Stop(d, property);
-        if (Intensity <= 0.01 || ms <= 0)
+        if (Still || ms <= 0)
         {
             target.BeginAnimation(property, null);
             ((DependencyObject)target).SetValue(property, to);
@@ -648,7 +651,7 @@ public static class Motion
     {
         el.BeginAnimation(UIElement.OpacityProperty, null);
         Springs.Stop(el, UIElement.OpacityProperty);
-        if (Intensity <= 0.01) { el.Opacity = 1; el.RenderTransform = Transform.Identity; return; }
+        if (Still) { el.Opacity = 1; el.RenderTransform = Transform.Identity; return; }
         var tt = new TranslateTransform(0, offsetY);
         el.RenderTransform = tt;
         el.Opacity = 0;
@@ -659,7 +662,7 @@ public static class Motion
     // Move only elements we own and only the first few visible sections. No timer or opacity override.
     internal static void Cascade(System.Windows.Controls.Panel panel)
     {
-        if (Intensity <= 0.01) return;
+        if (Still) return;
         int index = 0;
         foreach (UIElement item in panel.Children)
         {

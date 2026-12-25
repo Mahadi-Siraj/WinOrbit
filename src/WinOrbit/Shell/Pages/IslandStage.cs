@@ -94,7 +94,7 @@ internal sealed class IslandStage : Grid
     /// <summary>Plays once a slider has rested for a moment, instead of at every value it passes.</summary>
     internal void PlaySoon()
     {
-        if (Motion.Intensity <= 0.01) return;
+        if (Motion.Still) return;
         if (Now != Pose.Closed) Show(Pose.Closed);
         Next(Pose.Open, 0.45);
     }
@@ -219,7 +219,7 @@ internal sealed class IslandStage : Grid
         if (_size < 0.4) return;   // too small to read
         var c = Now switch { Pose.Sound => Sound(), Pose.Card => Done(), Pose.Open => Player(), _ => Clock(!_brief) };
         _content.Children.Add(c);
-        if (!fade || Motion.Intensity <= 0.01) return;
+        if (!fade || Motion.Still) return;
         c.Opacity = 0;
         Motion.To(c, OpacityProperty, 1, 220);
     }
@@ -380,7 +380,7 @@ internal static class LookDesk
         var s = stage = new IslandStage(() => Now, () => S.Edge) { Height = 150 };
         AutomationProperties.SetName(s, Lang.T("Preview of your island"));
         var pose = Kit.Segmented(IslandStage.Poses, 0, i => s.Show((IslandStage.Pose)i), "What the preview shows");
-        var segments = ((Panel)((Decorator)pose).Child).Children.OfType<Panel>().SelectMany(p => p.Children.OfType<RadioButton>()).ToArray();
+        var segments = ((Panel)pose.Child).Children.OfType<Panel>().SelectMany(p => p.Children.OfType<RadioButton>()).ToArray();
         s.Posed += p => segments[(int)p].IsChecked = true;
         var undo = Kit.Btn("Undo", () => Step(History.Undo), Glyph.Undo, tooltip: "Take back the last change of look");
         var redo = Kit.Btn("Redo", () => Step(History.Redo), Glyph.Redo, tooltip: "Put it back");

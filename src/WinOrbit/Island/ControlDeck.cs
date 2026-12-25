@@ -38,7 +38,7 @@ internal static class QuickIntro
 
     internal static void Play(UIElement el, ScaleTransform scale, int index)
     {
-        if (Motion.Intensity <= 0.01) return;
+        if (Motion.Still) return;
         var k = Motion.TimeScale;
         var delay = TimeSpan.FromMilliseconds(DelayMs(index) * k);
         el.BeginAnimation(UIElement.OpacityProperty, Hold(0, el.Opacity, delay, TimeSpan.FromMilliseconds(220 * k), Motion.EaseOut));
@@ -147,7 +147,7 @@ public sealed class RoundToggle : StackPanel, IQuickToggle
             _on = value;
             if (was != value && UIElementAutomationPeer.FromElement(this) is TogglePeer peer)
                 peer.RaisePropertyChangedEvent(TogglePatternIdentifiers.ToggleStateProperty, was ? ToggleState.On : ToggleState.Off, value ? ToggleState.On : ToggleState.Off);
-            if (was != value && value && Environment.TickCount64 < _userUntil && Motion.Intensity > 0.01)
+            if (was != value && value && Environment.TickCount64 < _userUntil && !Motion.Still)
             {
                 // Switched on by hand: the colour blooms out from the middle of the disc like a drop spreading.
                 Springs.Stop(_fillScale, ScaleTransform.ScaleXProperty);
@@ -204,7 +204,7 @@ public sealed class RoundToggle : StackPanel, IQuickToggle
         var was = _on;
         _userUntil = Environment.TickCount64 + 1500;   // the real state may arrive a moment later (radios answer asynchronously)
         Toggled?.Invoke();
-        if (_on != was && Motion.Intensity > 0.01)
+        if (_on != was && !Motion.Still)
         {
             Springs.Kick(_scale, ScaleTransform.ScaleXProperty, _on ? 1.1 : 0.94, 1, 0.34, 0.5);
             Springs.Kick(_scale, ScaleTransform.ScaleYProperty, _on ? 1.1 : 0.94, 1, 0.34, 0.5);
@@ -427,7 +427,7 @@ public sealed class PillSlider : Grid
         _level = level;
         _value.Text = $"{level:0}";
         AutomationProperties.SetItemStatus(this, $"{level:0}%");
-        if (instant || Motion.Intensity <= 0.01 || !IsLoaded) { Springs.Stop(this, ShownProperty); Shown = level; }
+        if (instant || Motion.Still || !IsLoaded) { Springs.Stop(this, ShownProperty); Shown = level; }
         else Springs.To(this, ShownProperty, level, 0.32, 0.92);
         if (byUser) ValueChanged?.Invoke(level);
     }

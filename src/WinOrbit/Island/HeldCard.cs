@@ -75,7 +75,7 @@ internal sealed class HeldCard : Window
         _cards.Opacity = 1;
         if (!IsVisible) Show();
         Place();
-        if (Motion.Intensity > 0.01)
+        if (!Motion.Still)
         {
             Springs.Stop(_size, ScaleTransform.ScaleXProperty); Springs.Stop(_size, ScaleTransform.ScaleYProperty);
             _size.ScaleX = _size.ScaleY = 0.86;
@@ -134,7 +134,7 @@ internal sealed class HeldCard : Window
     {
         _held = false;
         if (!IsVisible || !_running) { home(); return; }
-        if (Motion.Intensity <= 0.01) { Gone(); home(); return; }
+        if (Motion.Still) { Gone(); home(); return; }
         if (taken)
         {
             home();
@@ -183,7 +183,7 @@ internal sealed class HeldCard : Window
             var lift = Math.Sin(Math.Clamp(way, 0, 1) * Math.PI) * Math.Min(60, (_home - _from).Length * 0.15);
             _at = new(_from.X + (_home.X - _from.X) * way, _from.Y + (_home.Y - _from.Y) * way - lift);
         }
-        if (Motion.Intensity > 0.01)
+        if (!Motion.Still)
         {
             _speed = Physics.Velocity(_speed, _at.X - before.X, dt, 0.35);
             (_angle, _turning) = Physics.Swing(_angle, _turning, _speed / VisualTreeHelper.GetDpi(this).DpiScaleX, dt);

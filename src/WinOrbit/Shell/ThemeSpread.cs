@@ -9,7 +9,6 @@ using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Interop;
 using WinOrbit.Island;
-using WinOrbit.Services;
 using WinOrbit.Wallpaper;
 using WinOrbit.Widgets;
 
@@ -74,7 +73,7 @@ internal sealed class ThemeSpread : FrameworkElement
             Grid.SetRowSpan(spread, Math.Max(1, grid.RowDefinitions.Count));
         }
         host.Children.Add(spread);
-        if (Motion.Intensity <= 0.01) { spread.FadeOut(); return; }
+        if (Motion.Still) { spread.FadeOut(); return; }
         spread.Draw();
         spread._loop.Run(true);
         Others(window, host.PointToScreen(from));

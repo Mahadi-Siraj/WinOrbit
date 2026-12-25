@@ -47,7 +47,7 @@ public sealed class RollingText : FrameworkElement
     {
         _from = from;
         _way = Way(from, Text);
-        var roll = Rolls && IsVisible && Motion.Intensity > 0.01 && from.Any(char.IsAsciiDigit);
+        var roll = Rolls && IsVisible && !Motion.Still && from.Any(char.IsAsciiDigit);
         BeginAnimation(RollProperty, null);
         SetValue(RollProperty, roll ? 0.0 : 1.0);
         if (roll) Motion.To(this, RollProperty, 1, 280, new CubicEase { EasingMode = EasingMode.EaseOut });

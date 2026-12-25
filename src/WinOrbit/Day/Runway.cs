@@ -155,7 +155,7 @@ internal sealed class Runway : Canvas
         var left = HorizonMath.Spread([.. shown.Select(d => X(d.Days))], Wide, Gap, ActualWidth);
         for (int i = 0; i < shown.Count; i++)
         {
-            var post = Post(says[i].Event, says[i].Left, RunwayMath.At(shown[i].Days, far), now);
+            var post = Post(says[i].Event, says[i].Left, RunwayMath.At(shown[i].Days, far));
             SetLeft(post, left[i]);
             SetTop(post, Line + Fall);
             Children.Add(post);
@@ -164,10 +164,10 @@ internal sealed class Runway : Canvas
         }
         _still = false;
         (_road.Width, _road.Height) = (ActualWidth, Tall);
-        _road.Show(way, far, [.. shown.Select((d, i) => (X(d.Days), left[i] + Wide / 2))], [.. crowds.Where(c => c.From <= far).Select(c => (X(c.From), X(Math.Min(c.To, far)), Lang.F($"{c.Count} dates in {c.To - c.From + 1} days")))], X);
+        _road.Show(far, [.. shown.Select((d, i) => (X(d.Days), left[i] + Wide / 2))], [.. crowds.Where(c => c.From <= far).Select(c => (X(c.From), X(Math.Min(c.To, far)), Lang.F($"{c.Count} dates in {c.To - c.From + 1} days")))], X);
     }
 
-    private Press Post(CalendarEvent e, (string Figure, string Word) left, double at, DateTime now)
+    private Press Post(CalendarEvent e, (string Figure, string Word) left, double at)
     {
         var size = RunwayMath.Size(at);
         var figure = WidgetLook.Big(size).With(t => t.Text = left.Figure);
@@ -195,7 +195,6 @@ internal sealed class Runway : Canvas
     {
         private static readonly DependencyProperty InkProperty = DependencyProperty.Register("Ink", typeof(Brush), typeof(Road), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
         private static readonly DependencyProperty HotProperty = DependencyProperty.Register("Hot", typeof(Brush), typeof(Road), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
-        private double _way;
         private int _far;
         private List<(double At, double Label)> _posts = [];
         private List<(double From, double To, string Says)> _crowds = [];
@@ -208,9 +207,9 @@ internal sealed class Runway : Canvas
             SetResourceReference(HotProperty, "T.Own.calendar");
         }
 
-        internal void Show(double way, int far, List<(double, double)> posts, List<(double, double, string)> crowds, Func<double, double> x)
+        internal void Show(int far, List<(double, double)> posts, List<(double, double, string)> crowds, Func<double, double> x)
         {
-            (_way, _far, _posts, _crowds, _x) = (way, far, posts, crowds, x);
+            (_far, _posts, _crowds, _x) = (far, posts, crowds, x);
             InvalidateVisual();
         }
 

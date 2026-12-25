@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -223,7 +222,7 @@ public sealed partial class SettingsPage : PageBase
                 {
                     Hub.Settings.Rainmeter.PageVisibility = new[] { "auto", "always", "never" }[i];
                     Hub.Store.Save();
-                    (Owner as Shell.MainWindow)?.UpdateOptionalPages();
+                    Owner?.UpdateOptionalPages();
                 }, 170))))));
 
         var failures = App.HotkeyFailures;
@@ -617,7 +616,7 @@ public sealed class AboutPage : PageBase
             $"Windows {Environment.OSVersion.Version} · .NET {Environment.Version} · {Environment.ProcessorCount} logical CPUs",
             $"Displays: {string.Join("; ", m.Select(x => $"{x.Bounds.Width}x{x.Bounds.Height} @{x.Scale * 100:0}%{(x.Device == Monitors.Primary.Device ? " (primary)" : "")}"))}",
             $"Rendering: {(LowMemoryRunning ? "software (low memory mode)" : Hub.Settings.General.ForceSoftwareRendering ? "software (forced)" : Layered ? "hardware, settings window layered" : "hardware")} · GPU source: {Hub.Monitor.GpuSource}",
-            $"Island: {(i.Enabled ? "on" : "off")} · edge {i.Edge} · {i.Shape} {i.Thickness} · size {i.Scale * 100:0}% · {i.Material} · monitor {i.Monitor} · auto-hide {(i.AutoHide ? "on" : "off")} · hide in fullscreen {(i.HideInFullscreen ? "on" : "off")} · reduced motion {(Motion.Intensity <= 0.01 ? "on" : "off")}",
+            $"Island: {(i.Enabled ? "on" : "off")} · edge {i.Edge} · {i.Shape} {i.Thickness} · size {i.Scale * 100:0}% · {i.Material} · monitor {i.Monitor} · auto-hide {(i.AutoHide ? "on" : "off")} · hide in fullscreen {(i.HideInFullscreen ? "on" : "off")} · reduced motion {(Motion.Still ? "on" : "off")}",
             $"Live activities on: {string.Join(", ", on)}",
             $"Tabs: {string.Join(", ", i.Modules)}",
             $"Widgets: {Hub.Settings.Widgets.Count} · theme: {Hub.Theme.Current.Name} · Rainmeter: {(Hub.Rainmeter.Installed ? Hub.Rainmeter.Version : "not installed")}",

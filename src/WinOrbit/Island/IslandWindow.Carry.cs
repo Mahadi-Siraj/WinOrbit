@@ -1,7 +1,5 @@
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Media;
 using WinOrbit.Design;
 using WinOrbit.Interop;
 using WinOrbit.Services;
@@ -31,7 +29,6 @@ public partial class IslandWindow
     private (double Along, double Away)? _onItsWay;   // where it was gliding to when it was pressed
     private double _pressHand;                        // where the hand has the island when it is pressed: the magnet holds it nearer the middle
 
-    private bool Still => Motion.Intensity <= 0.01;
     private (double Along, double Away) Where => _live ?? Offset();
     private bool OffCentre => Math.Abs(Offset().X) >= 1;
 
@@ -183,7 +180,7 @@ public partial class IslandWindow
         var from = Offset();
         var mon = Monitors.Find(Device);
         var limit = AlongLimit(Edge, mon.Bounds, mon.Scale);
-        var (along, away) = Still ? (0.0, 0.0) : Math.Abs(_handAlongSpeed) >= Math.Abs(_handAwaySpeed) ? (_handAlongSpeed, 0.0) : (0.0, _handAwaySpeed);
+        var (along, away) = Motion.Still ? (0.0, 0.0) : Math.Abs(_handAlongSpeed) >= Math.Abs(_handAwaySpeed) ? (_handAlongSpeed, 0.0) : (0.0, _handAwaySpeed);
         var x = S.KeepCentred ? 0 : from.X == 0 && Math.Abs(along) < 900 ? 0 : Math.Round(Physics.Throw(from.X, along, -limit, limit, S.SnapToCentre && along != 0 ? MagnetReach : 0));
         var y = S.Shape == "Notch" ? Math.Round(from.Y) : Math.Round(Physics.Throw(Math.Clamp(from.Y, 0, MaxAway), away, 0, MaxAway, 0));
         (_alongSpeed, _awaySpeed) = (along, away);
@@ -198,7 +195,7 @@ public partial class IslandWindow
         SetOffset(along, away);
         Hub.Island.Lap.Apply();
         _announce = true;
-        if (Still || !IsVisible || from == (along, away)) { _live = null; Place(); Landed(false); return; }
+        if (Motion.Still || !IsVisible || from == (along, away)) { _live = null; Place(); Landed(false); return; }
         _live = from;
         (_carry ??= new FrameLoop(Carry, full: true)).Run(true);
     }
@@ -254,7 +251,7 @@ public partial class IslandWindow
         var y = Math.Clamp(Offset().Y, 0, MaxAway);
         _pressOffsetX = from.Along;
         _alongSpeed = _awaySpeed = 0;
-        if (!Still && IsVisible && from.Along != 0) ShowSeat();
+        if (!Motion.Still && IsVisible && from.Along != 0) ShowSeat();
         GlideTo(from, 0, y);
         Hub.Store.Save();
     }
@@ -290,7 +287,7 @@ public partial class IslandWindow
     /// </summary>
     private void Flow(double dt)
     {
-        var most = Still || _expanded ? 0 : MostFlow * (0.4 + 0.6 * Math.Min(1.5, Feel.Droplet));
+        var most = Motion.Still || _expanded ? 0 : MostFlow * (0.4 + 0.6 * Math.Min(1.5, Feel.Droplet));
         double omega = 2 * Math.PI / 0.3, damping = Feel.IsCalm ? 0.85 : 0.6;
         double along = Physics.Flow(_alongSpeed, most), away = Physics.Flow(_awaySpeed, most);
         Springs.Advance(ref _flowAlong, ref _flowAlongSpeed, along, omega, damping, dt);

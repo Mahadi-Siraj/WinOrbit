@@ -77,20 +77,20 @@ public class WeatherThreadTests
         Assert.Equal("LONDON", WeatherGlimpse.Now(r, p, true, true).Label);
         Assert.Contains("40%", WeatherGlimpse.Now(r, p, true, true).Small);
         Assert.DoesNotContain("40%", WeatherGlimpse.Now(r, p, true, false).Small);
-        var later = WeatherGlimpse.Of(r.Hours[1], r, p, true);
+        var later = WeatherGlimpse.Of(r.Hours[1], r, true);
         Assert.Equal("12°", later.Big);
         Assert.EndsWith("02:00", later.Label);
         Assert.DoesNotContain("TODAY", later.Label);
         Assert.Equal("35% chance of snow", later.Small);
-        Assert.Equal("–", WeatherGlimpse.Of(Hour(1, double.NaN), r, p, true).Big);
+        Assert.Equal("–", WeatherGlimpse.Of(Hour(1, double.NaN), r, true).Big);
     }
 
     [Fact]
     public void A_day_without_sun_times_or_rain_says_less_instead_of_nonsense()
     {
         var p = new PrivacySettings();
-        Assert.Equal("", WeatherGlimpse.Of(new WeatherDay(Noon.Date, 5, 9, 3), p, true, false).Small);
-        Assert.Equal("Dry · sun 05:10–20:40", WeatherGlimpse.Of(new WeatherDay(Noon.Date, 5, 9, 0, 0, Noon.Date.AddMinutes(310), Noon.Date.AddMinutes(1240)), p, true, true).Small);
-        Assert.Equal("Dry", WeatherGlimpse.Of(new WeatherDay(Noon.Date, 5, 9, 0, 0, DateTime.MinValue, DateTime.MinValue), p, true, true).Small);
+        Assert.Equal("", WeatherGlimpse.Of(new WeatherDay(Noon.Date, 5, 9, 3), true, false).Small);
+        Assert.Equal("Dry · sun 05:10–20:40", WeatherGlimpse.Of(new WeatherDay(Noon.Date, 5, 9, 0, 0, Noon.Date.AddMinutes(310), Noon.Date.AddMinutes(1240)), true, true).Small);
+        Assert.Equal("Dry", WeatherGlimpse.Of(new WeatherDay(Noon.Date, 5, 9, 0, 0, DateTime.MinValue, DateTime.MinValue), true, true).Small);
     }
 }

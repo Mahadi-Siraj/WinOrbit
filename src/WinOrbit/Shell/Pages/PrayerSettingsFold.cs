@@ -1,9 +1,6 @@
 using System.Windows;
-using System.Windows.Controls;
-using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Services;
-using WinOrbit.Widgets;
 
 namespace WinOrbit.Shell.Pages;
 

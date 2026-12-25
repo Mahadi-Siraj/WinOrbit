@@ -1,9 +1,7 @@
-using System.IO;
 using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Media;
 using System.Windows.Threading;
-using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Services;
 

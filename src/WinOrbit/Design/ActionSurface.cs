@@ -45,7 +45,7 @@ public sealed class ActionSurface : Decorator
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        if (_shift is null || !_over || !IsEnabled || Pressed || Motion.Intensity <= 0.01) return;
+        if (_shift is null || !_over || !IsEnabled || Pressed || Motion.Still) return;
         var p = e.GetPosition(this);
         var x = SurfaceTokens.Attraction(p.X, ActualWidth, SurfaceTokens.MagnetX);
         var y = SurfaceTokens.Attraction(p.Y, ActualHeight, SurfaceTokens.MagnetY);
@@ -57,7 +57,7 @@ public sealed class ActionSurface : Decorator
     private void React(bool reset = false)
     {
         if (Child is null) return;
-        var enabled = !reset && IsEnabled && Motion.Intensity > 0.01;
+        var enabled = !reset && IsEnabled && !Motion.Still;
         var down = enabled && Pressed;
         var hover = enabled && _over;
         if (_scale is null)

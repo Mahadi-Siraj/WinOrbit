@@ -1,4 +1,3 @@
-using System.Windows.Media;
 using WinOrbit.Island;
 using WinOrbit.Wallpaper;
 using Xunit;

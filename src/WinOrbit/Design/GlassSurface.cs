@@ -191,7 +191,7 @@ public class GlassSurface : ContentControl
         {
             if (shine > 0 && _reflection is null && TryFindResource("G.Glint") is RadialGradientBrush template)
                 _glint.BorderBrush = _reflection = template.Clone();
-            _glint.Opacity = Motion.Intensity <= 0.01 ? 0 : Math.Clamp(shine * OrnamentOpacity, 0, 1);
+            _glint.Opacity = Motion.Still ? 0 : Math.Clamp(shine * OrnamentOpacity, 0, 1);
             if (_reflection is not null)
             {
                 var focus = _pointer is { } p
@@ -217,7 +217,7 @@ public class GlassSurface : ContentControl
     protected override void OnMouseMove(System.Windows.Input.MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        if (OrnamentOpacity <= 0 || Motion.Intensity <= 0.01 || ActualWidth < 1 || ActualHeight < 1) return;
+        if (OrnamentOpacity <= 0 || Motion.Still || ActualWidth < 1 || ActualHeight < 1) return;
         _pointer = e.GetPosition(this);
         if (!_over) { _over = true; Glow(0.8, 220); }
         else UpdateLight();
@@ -238,7 +238,7 @@ public class GlassSurface : ContentControl
     /// </summary>
     public void Flare()
     {
-        if (OrnamentOpacity <= 0 || Motion.Intensity <= 0.01) return;
+        if (OrnamentOpacity <= 0 || Motion.Still) return;
         Springs.Stop(this, ShineProperty);
         SetValue(ShineProperty, 1.4);
         Glow(_over ? 0.8 : 0, 520);
@@ -251,7 +251,7 @@ public class GlassSurface : ContentControl
     /// </summary>
     public void Press(bool down)
     {
-        if (OrnamentOpacity <= 0 || Motion.Intensity <= 0.01) return;
+        if (OrnamentOpacity <= 0 || Motion.Still) return;
         if (down)
         {
             if (_liquid is not null) Springs.To(this, FlexProperty, 0.32, 0.14, 1);
@@ -270,7 +270,7 @@ public class GlassSurface : ContentControl
     /// </summary>
     public void Sweep(double strength = 1)
     {
-        if (_liquid is null || Motion.Intensity <= 0.01) return;
+        if (_liquid is null || Motion.Still) return;
         Springs.Kick(this, FlexProperty, 2.6 * strength, 0, 0.42, 0.4);
         Springs.Kick(this, TurnProperty, -18 * strength, 0, 0.72, 0.76);
     }
@@ -284,7 +284,7 @@ public class GlassSurface : ContentControl
         var now = Environment.TickCount64;
         var last = _lastSize; var lastAt = _lastSizeAt;
         _lastSize = size; _lastSizeAt = now;
-        if (_liquid is null || Motion.Intensity <= 0.01 || last.Width < 1 || now - lastAt > 120) return;
+        if (_liquid is null || Motion.Still || last.Width < 1 || now - lastAt > 120) return;
         var target = FlexForSpeed(Math.Max(Math.Abs(size.Width - last.Width), Math.Abs(size.Height - last.Height)), Math.Max(1, now - lastAt));
         if (target <= 0.01) return;
         Springs.To(this, FlexProperty, target, 0.12, 1);
@@ -346,7 +346,7 @@ public class GlassSurface : ContentControl
     private void OnTheme()
     {
         _reflection = null;
-        if (Motion.Intensity <= 0.01)
+        if (Motion.Still)
         {
             _over = false;
             _pointer = null;

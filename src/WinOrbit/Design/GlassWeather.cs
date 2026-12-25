@@ -358,7 +358,7 @@ internal sealed class GlassWeather : FrameworkElement
     protected override int VisualChildrenCount => 1;
     protected override Visual GetVisualChild(int index) => _drawing;
 
-    private static bool Still => Motion.Intensity <= 0.01 || PcFit.Level == Effort.Light;
+    private static bool Still => Motion.Still || PcFit.Level == Effort.Light;
     private Bowl Bowl => Bowl.Of(RenderSize, _corners);
     private bool HasRoom => RenderSize is { Width: >= 24, Height: >= 12 };
 

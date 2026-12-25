@@ -4,12 +4,10 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
-using System.Windows.Media;
 using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Services;
 using WinOrbit.Shell.Pages;
-using WinOrbit.Widgets;
 
 namespace WinOrbit.Day;
 

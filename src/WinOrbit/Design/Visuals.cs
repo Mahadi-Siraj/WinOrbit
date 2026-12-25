@@ -188,7 +188,7 @@ public sealed class Equalizer : StackPanel
         ReadOnlySpan<int> durations = [520, 380, 640];
         for (var i = 0; i < 3; i++)
         {
-            if (playing && Motion.Intensity > 0.01)
+            if (playing && !Motion.Still)
             {
                 var a = new DoubleAnimation(0.3, 1, TimeSpan.FromMilliseconds(durations[i] * Motion.TimeScale)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = Motion.EaseInOut };
                 Timeline.SetDesiredFrameRate(a, Services.PcFit.Saving ? 30 : 60);

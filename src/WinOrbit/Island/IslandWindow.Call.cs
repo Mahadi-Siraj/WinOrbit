@@ -66,7 +66,7 @@ public partial class IslandWindow
 
     private void PaintCall()
     {
-        var apps = CallDemo ? new[] { Lang.T("Teams") } : (IReadOnlyList<string>)Hub.Privacy.Microphone;
+        var apps = CallDemo ? new[] { Lang.T("Teams") } : Hub.Privacy.Microphone;
         CCallText.Text = MicMeter.Label(apps, _callMuted);
         CCallText.ToolTip = apps.Count > 0 ? Lang.F($"Using your microphone: {string.Join(", ", apps)}") : null;
         var c = _callMuted ? CallRed : CallOrange;
@@ -111,7 +111,7 @@ public partial class IslandWindow
         if (_callTimer is null) return;
         var run = _callShown && IsVisible && !_expanded && CNormal.Visibility == Visibility.Visible && !_card && Hub.Power.IsScreenShowing;
         // With Reduced Motion the bars rest still; the mute state is still kept current.
-        var still = Motion.Intensity <= 0.01;
+        var still = Motion.Still;
         _callLoop!.Run(run && !_callMuted && !still);
         if (still) CCallEq.Levels(0.5, 0.7, 0.5);
         if (!run) { _callTimer.Stop(); return; }

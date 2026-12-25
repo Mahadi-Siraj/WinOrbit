@@ -279,7 +279,7 @@ public partial class IslandWindow
                 if (loaded[k] is not { } bmp || !_wpTiles.TryGetValue(batch[k], out var tile)) continue;
                 var brush = new ImageBrush(bmp) { Stretch = Stretch.UniformToFill };
                 tile.Background = brush;
-                if (Motion.Intensity > 0.01)   // Reduced Motion: no fade-in
+                if (!Motion.Still)   // Reduced Motion: no fade-in
                     brush.BeginAnimation(Brush.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160 * Motion.TimeScale)));
             }
         }

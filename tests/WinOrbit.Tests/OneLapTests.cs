@@ -7,7 +7,6 @@ using WinOrbit.Core;
 using WinOrbit.Interop;
 using WinOrbit.Island;
 using WinOrbit.Services;
-using WinOrbit.Wallpaper;
 using Xunit;
 
 namespace WinOrbit.Tests;

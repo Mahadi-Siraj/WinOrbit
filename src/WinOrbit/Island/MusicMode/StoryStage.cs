@@ -230,7 +230,7 @@ internal sealed class StoryStage : WordStage
         {
             var i = _words.Length - 1;
             while (i > 0 && _words[i].Word.Sung.At > at) i--;
-            var (word, _, box, rtl) = _words[i];
+            var word = _words[i].Word;
             var k = Written(word, at);
             Point End(int n, double done)
             {
@@ -300,7 +300,7 @@ internal sealed class StoryStage : WordStage
         private readonly Rect _frame;
         private readonly Tale.Place _place;
         private readonly Color _tint;
-        private readonly double _unit, _w, _h, _hue, _full;
+        private readonly double _w, _h, _hue, _full;
         private readonly Tale.Hour _hour;
         private readonly TranslateTransform _go = new();
         private readonly ScaleTransform _far = new();
@@ -308,7 +308,7 @@ internal sealed class StoryStage : WordStage
 
         internal Pop(Rect frame, (Tale.Place Place, Tale.Hour Hour) tale, Color tint, uint luck, double unit)
         {
-            (_frame, _place, _hour, _tint, _luck, _unit, _w, _h) = (frame, tale.Place, tale.Hour, tint, luck, unit, frame.Width, frame.Height);
+            (_frame, _place, _hour, _tint, _luck, _w, _h) = (frame, tale.Place, tale.Hour, tint, luck, frame.Width, frame.Height);
             var (h, s, _) = ColorMath.ToHsl(tint);
             (_hue, _full) = (h, ColorMath.IsColourless(tint) ? 0.06 : Math.Clamp(s, 0.35, 0.8));
             var night = _hour == Tale.Hour.Night;

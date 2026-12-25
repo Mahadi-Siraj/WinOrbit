@@ -4,7 +4,6 @@ using System.IO;
 using System.Windows;
 using WinOrbit.Core;
 using WinOrbit.Design;
-using WinOrbit.Services;
 
 namespace WinOrbit.Launcher;
 

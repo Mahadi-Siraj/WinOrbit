@@ -29,7 +29,7 @@ internal sealed class GlassFace : FrameworkElement
     internal void Fill(double level, bool move)
     {
         level = Math.Clamp(level, 0, 1);
-        if (!move || Motion.Intensity <= 0.01) { Rest(); SetValue(LevelProperty, level); return; }
+        if (!move || Motion.Still) { Rest(); SetValue(LevelProperty, level); return; }
         Springs.To(this, LevelProperty, level, 0.42, 0.68);
         Springs.Kick(this, WaveProperty, 60, 0, 0.42, 0.16);
     }

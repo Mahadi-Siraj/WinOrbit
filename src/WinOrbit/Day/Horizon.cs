@@ -7,7 +7,6 @@ using System.Windows.Shapes;
 using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Services;
-using WinOrbit.Wallpaper;
 using WinOrbit.Widgets;
 
 namespace WinOrbit.Day;
@@ -244,7 +243,7 @@ internal sealed class Horizon : Canvas
     internal void Arrive()
     {
         _line.DrawIn();
-        if (Motion.Intensity <= 0.01) return;
+        if (Motion.Still) return;
         for (int i = 0; i < _tags.Count; i++)
         {
             var (tag, turn) = _tags[i];
@@ -304,7 +303,7 @@ internal sealed class Horizon : Canvas
             SetTop(tag, Ground + Fall);
             Children.Add(tag);
             _tags.Add((tag, turn));
-            if (e.Id == _landed && Motion.Intensity > 0.01) Springs.Kick(turn, RotateTransform.AngleProperty, 90, 0, 0.7, 0.28);
+            if (e.Id == _landed && !Motion.Still) Springs.Kick(turn, RotateTransform.AngleProperty, 90, 0, 0.7, 0.28);
             threads.Add((isLater ? ActualWidth - Side : X(e.Time!.Value), Side + left[i] + TagW / 2, lit, gone));
         }
         _landed = null;

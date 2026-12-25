@@ -1,13 +1,10 @@
 using System.Diagnostics;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using WinOrbit.Core;
 using WinOrbit.Design;
-using WinOrbit.Interop;
 using WinOrbit.Services;
 
 namespace WinOrbit.Capture;
@@ -245,7 +242,7 @@ internal sealed class TextOverlay : FrozenWindow
         }
         Log.Info($"Copy text from screen: copied {text.Length} characters");
         _layer.Flash(shown);
-        if (Motion.Intensity > 0.01) await Task.Delay(260);
+        if (!Motion.Still) await Task.Delay(260);
         if (IsLoaded) TextGrab.Copied(text);
     }
 
@@ -268,7 +265,6 @@ internal sealed class TextOverlay : FrozenWindow
         public Rect? Selection { get; private set; }
         public IReadOnlyList<ReadLine> Picked { get; private set; } = Array.Empty<ReadLine>();
 
-        private static bool Animate => Motion.Intensity > 0.01;
 
         public TextLayer() { IsHitTestVisible = false; }
 
@@ -312,7 +308,7 @@ internal sealed class TextOverlay : FrozenWindow
 
         private void Tick()
         {
-            if (!Animate) { InvalidateVisual(); return; }
+            if (Motion.Still) { InvalidateVisual(); return; }
             if (_ticking) return;
             _ticking = true;
             CompositionTarget.Rendering += OnFrame;
@@ -348,7 +344,7 @@ internal sealed class TextOverlay : FrozenWindow
             var full = new Rect(0, 0, w, h);
 
             // Dim the frozen screen a little (more outside a drag), so the overlay reads as a mode, not a frozen PC.
-            var settle = Animate ? Math.Clamp(now / 180, 0, 1) : 1;
+            var settle = !Motion.Still ? Math.Clamp(now / 180, 0, 1) : 1;
             if (Selection is { } sel && sel.Width > 0 && sel.Height > 0)
             {
                 var outside = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(full), new RectangleGeometry(sel, 6, 6));
@@ -357,7 +353,7 @@ internal sealed class TextOverlay : FrozenWindow
             else dc.DrawRectangle(Fill(Colors.Black, 0.22 * settle), null, full);
 
             // While the text is being found: a soft band of light sweeps down the screen.
-            if (_shownAt < 0 && Animate)
+            if (_shownAt < 0 && !Motion.Still)
             {
                 var y = (now % 1100) / 1100 * (h + 240) - 120;
                 var band = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
@@ -372,7 +368,7 @@ internal sealed class TextOverlay : FrozenWindow
             {
                 for (var i = 0; i < _lineBoxes.Count; i++)
                 {
-                    var t = Animate ? Math.Clamp((now - _shownAt - Math.Min(i, 40) * 9) / 220, 0, 1) : 1;
+                    var t = !Motion.Still ? Math.Clamp((now - _shownAt - Math.Min(i, 40) * 9) / 220, 0, 1) : 1;
                     if (t <= 0) continue;
                     var ease = 1 - Math.Pow(1 - t, 3);
                     var box = Grow(_lineBoxes[i], 3 + 3 * (1 - ease), 2);
@@ -400,7 +396,7 @@ internal sealed class TextOverlay : FrozenWindow
 
             if (_flashAt >= 0)
             {
-                var t = Animate ? Math.Clamp((now - _flashAt) / 260, 0, 1) : 0.4;
+                var t = !Motion.Still ? Math.Clamp((now - _flashAt) / 260, 0, 1) : 0.4;
                 var glow = Math.Sin(t * Math.PI);
                 foreach (var word in _flash)
                 {

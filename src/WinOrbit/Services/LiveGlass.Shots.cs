@@ -1,6 +1,3 @@
-using System.Runtime.InteropServices;
-using System.Threading;
-using System.Windows;
 using System.Windows.Threading;
 using WinOrbit.Core;
 using WinOrbit.Interop;

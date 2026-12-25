@@ -271,7 +271,7 @@ internal sealed class LinesStage : LyricStage
     private void Return(bool now = false)
     {
         _back.Stop();
-        if (now || Motion.Intensity <= 0.01) { Springs.Stop(this, ScrolledProperty); SetValue(ScrolledProperty, 0.0); }
+        if (now || Motion.Still) { Springs.Stop(this, ScrolledProperty); SetValue(ScrolledProperty, 0.0); }
         else Springs.To(this, ScrolledProperty, 0, 0.6, Springs.Smooth);
     }
 }

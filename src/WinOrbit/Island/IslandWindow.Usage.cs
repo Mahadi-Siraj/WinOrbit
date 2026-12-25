@@ -111,7 +111,7 @@ public partial class IslandWindow
         var used = block?.Tokens ?? 0;
         var scale = Math.Max(sum.Busiest, used);
         var ring = new Ring { Width = 96, Height = 96, Thickness = 6, Value = scale > 0 ? (double)used / scale : 0 };
-        if (Motion.Intensity > 0.01 && ring.Value > 0)
+        if (!Motion.Still && ring.Value > 0)
         {
             var to = ring.Value;
             ring.Value = 0;
@@ -201,7 +201,7 @@ public partial class IslandWindow
             track.SetResourceReference(Border.BackgroundProperty, "T.Input");
             var holder = new Grid { Width = 22, HorizontalAlignment = HorizontalAlignment.Center, Children = { track, bar } };
             holder.SizeChanged += (_, e) => bar.Height = Math.Max(tokens > 0 ? 4 : 0, e.NewSize.Height * share);
-            if (Motion.Intensity > 0.01)
+            if (!Motion.Still)
             {
                 var grow = new ScaleTransform(1, 0);
                 bar.RenderTransform = grow;

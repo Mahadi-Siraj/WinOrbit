@@ -1,5 +1,3 @@
-using WinOrbit.Core;
-using WinOrbit.Design;
 using WinOrbit.Island;
 using WinOrbit.Services;
 using Xunit;

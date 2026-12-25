@@ -1,5 +1,4 @@
 using System.Windows.Threading;
-using WinOrbit.Core;
 using WinOrbit.Interop;
 using WinOrbit.WindowsIntegration;
 

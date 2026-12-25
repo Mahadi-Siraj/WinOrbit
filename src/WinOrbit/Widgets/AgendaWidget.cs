@@ -77,7 +77,7 @@ internal sealed class AgendaWidget : WidgetView
         var now = Coming(Hub.Store.Data.Events, DateTime.Now, Hub.Settings.General.Use24Hour);
         if (_size == RenderSize && now.SequenceEqual(_shown)) return;
         var torn = now.Where(t => t.Now && _shown.Exists(o => o.Id == t.Id && !o.Now) && _stubs.ContainsKey(t.Id)).Select(t => _stubs[t.Id]).ToList();
-        if (torn.Count == 0 || Motion.Intensity <= 0.01) { Build(); return; }
+        if (torn.Count == 0 || Motion.Still) { Build(); return; }
         int falling = torn.Count;
         foreach (var stub in torn) Tear(stub, () => { if (--falling == 0) Build(); });
     }
@@ -118,7 +118,7 @@ internal sealed class AgendaWidget : WidgetView
 
         if (_shown.Count == 0) _body.Children.Add(Blank(width, each, top));
         // The first one has gone: the rest move up into its place.
-        bool up = before.Count > 0 && _shown.Count > 0 && before[0].Id != _shown[0].Id && before.Exists(b => b.Id == _shown[0].Id) && Motion.Intensity > 0.01;
+        bool up = before.Count > 0 && _shown.Count > 0 && before[0].Id != _shown[0].Id && before.Exists(b => b.Id == _shown[0].Id) && !Motion.Still;
         for (int i = 0; i < Math.Min(count, _shown.Count); i++)
         {
             var row = Draw(_shown[i], width, each, upright);

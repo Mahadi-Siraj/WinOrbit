@@ -1,5 +1,4 @@
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using WinOrbit.Design;
@@ -33,7 +32,7 @@ public partial class IslandWindow
         if (from is not { } start) return;
 
         var id = _cardId;
-        var still = Motion.Intensity <= 0.01;
+        var still = Motion.Still;
         var ink = new SolidColorBrush(still ? Done : start);
         CardRing.Ink = CardGlyph.Foreground = ink;
         CardRing.Value = still ? 1 : LastStretch;

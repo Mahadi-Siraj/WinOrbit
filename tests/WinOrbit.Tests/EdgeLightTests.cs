@@ -159,7 +159,7 @@ public class EdgeLightTests
         WpfTest.Run(() =>
         {
             // Without a GPU, or with Windows' animations off (as on a build server), there is no ripple, only the light.
-            int count = ripple && GlowEffect.Available && !EdgeLight.Still ? 5 : 4;
+            int count = ripple && GlowEffect.Available && !Motion.Still ? 5 : 4;
             // Exercise real HWNDs without putting a test effect over a contributor's desktop.
             int x = Monitors.All().Min(m => m.Bounds.Left) - 400;
             var rect = new Native.RECT { Left = x, Top = 0, Right = x + 320, Bottom = 180 };

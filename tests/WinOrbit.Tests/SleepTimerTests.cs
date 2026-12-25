@@ -313,7 +313,7 @@ public class SleepTimerTests
     [InlineData("stop the music after this song")]
     [InlineData("sleep after this song")]
     [InlineData("pause at the end of the song")]
-    public void Phrases_for_the_end_of_the_song(string text) => Assert.Equal(text.StartsWith("pause", StringComparison.Ordinal) ? null : new SleepCommand.Command((TimeSpan?)null), SleepCommand.Parse(text));
+    public void Phrases_for_the_end_of_the_song(string text) => Assert.Equal(text.StartsWith("pause", StringComparison.Ordinal) ? null : new SleepCommand.Command(null), SleepCommand.Parse(text));
 
     [Theory]
     [InlineData("sleep")]
