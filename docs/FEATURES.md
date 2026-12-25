@@ -324,7 +324,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 ### Modes and context — [13 §52–57](research/13-modes-ai-devices-edge-cases.md#52-focus-mode)
 - [ ] Focus profile: quiet island, timer as glance, rim fills with time, held cards shown as one summary at the end
 - [ ] Pomodoro, countdown, open-ended; task name in the pill
-- [ ] Daily focus total and a 7-day chart (local, no streaks)
+- [x] Daily focus total and a 7-day chart (local, no streaks) *(2.1)*
 - [x] Warn when a calendar event starts before a focus session ends
 - [ ] Gaming profile: hidden or minimal pill, only calls/battery/music
 - [ ] Optional local playtime per game

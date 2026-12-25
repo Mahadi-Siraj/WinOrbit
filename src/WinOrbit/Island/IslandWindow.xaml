@@ -386,7 +386,10 @@
                                     <Button Style="{StaticResource Button.Icon}" Content="&#xE738;" Margin="8,0,0,0" ToolTip="5 minutes less" AutomationProperties.Name="Five minutes less" Click="OnFocusLess"/>
                                     <Button Style="{StaticResource Button.Icon}" Content="&#xE710;" ToolTip="5 minutes more" AutomationProperties.Name="Five minutes more" Click="OnFocusMore"/>
                                 </StackPanel>
-                                <TextBlock x:Name="FStats" Style="{StaticResource Text.Caption}" Margin="0,10,0,0"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <d:FocusBars x:Name="FWeek" Ink="{DynamicResource T.Own.timer}" Track="{DynamicResource T.Input}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="FStats" Style="{StaticResource Text.Caption}" VerticalAlignment="Center"/>
+                                </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,6,0,0" ToolTip="While you focus, one small dot goes once round the edge of the screen. It is home when the block ends.">
                                     <ToggleButton x:Name="FLap" Style="{StaticResource Switch}" AutomationProperties.Name="One Lap" Checked="OnLapSwitch" Unchecked="OnLapSwitch"/>
                                     <TextBlock Text="One Lap" Style="{StaticResource Text.Body}" Margin="10,0,4,0" VerticalAlignment="Center"/>

@@ -21,6 +21,7 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 - 🕘 **The launcher knows what time it is**: before you type it shows your next event, a running timer, what you just downloaded or copied and the song you paused, then the apps you usually open at this hour. All counted on your PC and never sent anywhere.
 - 🧹 **Clipboard history can forget**: after 1, 8 or 24 hours, or each time you lock the PC. Pinned text stays
 - ⏻ **Restart, shut down, sign out and screen off** from the launcher. The first Enter only asks, and apps with unsaved work can still stop it
+- 📊 **Your focus week**: the Focus tab shows the last seven days of finished blocks as small bars
 - 📡 **No internet, and back online**: the island says when the Wi-Fi is still connected but the internet behind it is gone, and when it returns
 - 🩺 **Tell the launcher what's wrong**: type `no sound`, `wifi not working`, `pc slow` or `disk full` and it looks at your PC and says what it finds ("The sound is muted", "Memory is 91% full"), with the fix on Enter
 - 🔎 **The launcher finds your files**: type part of a name. It uses the index Windows already keeps, so nothing leaves your PC. `file budget` looks among files only

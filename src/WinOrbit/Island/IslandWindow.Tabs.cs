@@ -589,13 +589,23 @@ public partial class IslandWindow
         FMode.ToolTip = t.Mode == TimerMode.Countdown ? t.Label : null;
         FRing.Value = t.Mode == TimerMode.Stopwatch ? (t.Elapsed.TotalSeconds % 60) / 60.0 : 1 - t.Progress;
         FStart.Content = t.Running ? "Pause" : t.IsActive ? "Resume" : "Start";
-        FStats.Text = t.CompletedToday == 0 ? "No focus blocks completed today yet." : $"{t.CompletedToday} focus block{(t.CompletedToday == 1 ? "" : "s")} · {t.MinutesToday} min today";
+        var week = FocusBars.Count(Hub.Store.Data.Sessions, DateTime.Today);
+        FWeek.Show(week, DateTime.Today);
+        FWeek.Visibility = week.Any(m => m > 0) ? Visibility.Visible : Visibility.Collapsed;     // nothing to show yet: no empty bars
+        FStats.Text = FocusWords(t.CompletedToday, week);
         _loadingUi = true;
         FLap.IsChecked = S.OneLap;
         var shown = t.Mode == TimerMode.Break ? TimerMode.Focus : t.Mode;
         foreach (var rb in FModes.Children.OfType<RadioButton>()) rb.IsChecked = (TimerMode)rb.Tag == shown;
         foreach (var rb in FSounds.Children.OfType<RadioButton>()) rb.IsChecked = (string)rb.Tag == S.FocusSound;
         _loadingUi = false;
+    }
+
+    internal static string FocusWords(int blocks, int[] week)
+    {
+        var all = week.Sum();
+        var today = blocks == 0 ? "No focus blocks completed today yet" : $"{blocks} focus block{(blocks == 1 ? "" : "s")} · {LeaveBy.Length(week[^1])} today";
+        return all == week[^1] ? today : $"{today}\n{LeaveBy.Length(all)} in seven days";
     }
 
     private void OnLapSwitch(object s, RoutedEventArgs e)
