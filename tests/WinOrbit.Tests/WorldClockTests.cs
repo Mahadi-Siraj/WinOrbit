@@ -109,3 +109,9 @@ public class WorldClockTests
             var later = AutomationProperties.GetName(w);
             Assert.Contains(" here", later);
             Assert.NotEqual(now, later);
+            w.Look(0, -1);
+            Assert.DoesNotContain(" here", AutomationProperties.GetName(w));
+        }
+        finally { w.Stop(); }
+    });
+}
