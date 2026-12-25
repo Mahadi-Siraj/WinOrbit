@@ -384,6 +384,24 @@ public class MotionAndDeviceTests
     }
 
     [Fact]
+    public void Microphones_put_the_one_for_calls_second_and_show_what_they_are()
+    {
+        var list = AudioDevices.Order([new("a", "Microphone (Realtek(R) Audio)", false), new("b", "Headset (WH-1000XM4 Hands-Free)", false, true), new("c", "Microphone (HD Pro Webcam C920)", true)]);
+        Assert.Equal(["c", "b", "a"], list.Select(d => d.Id));
+        string[] glyphs = [.. list.Select(d => WinOrbit.Island.IslandWindow.MicrophoneGlyph(d.Name))];
+        Assert.Equal(["\uE714", "\uE7F6", "\uE720"], glyphs);
+    }
+
+    [Theory]
+    [InlineData(true, false, false, true)]     // muted: the next one is muted too, before it is taken
+    [InlineData(true, true, false, null)]
+    [InlineData(true, true, true, null)]
+    [InlineData(false, true, true, false)]     // muted here a while ago, and you can be heard now: so it can
+    [InlineData(false, true, false, null)]     // you muted it yourself, somewhere else
+    [InlineData(false, false, false, null)]
+    public void A_mute_goes_along_to_the_next_microphone(bool quiet, bool muted, bool mutedHere, bool? turn) => Assert.Equal(turn, Audio.TurnFor(quiet, muted, mutedHere));
+
+    [Fact]
     public void Rain_soon_title_reads_naturally()
     {
         Assert.Equal("Rain any minute now", RainAlerts.Title(5, "Rain"));

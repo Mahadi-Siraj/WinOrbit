@@ -329,7 +329,7 @@ public partial class IslandWindow
             if (muted is null) { OpenUri("ms-settings:sound"); return; }
             Hub.Island.ToggleMic(shown: true);
             RefreshQuick();
-        }, () => OpenUri("ms-settings:sound"));
+        }, () => { if (AudioDevices.List(microphones: true).Count > 1) ShowMixer(true); else OpenUri("ms-settings:sound"); });
         Add("awake", LineIcons.Cup, Lang.T("Keep awake"), () =>
         {
             if (!QuickControls.SetKeepAwake(!QuickControls.KeepAwake)) Peek(Glyph.Warning, Lang.T("Windows could not change Keep awake"));

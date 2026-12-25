@@ -5,33 +5,31 @@ using WinOrbit.Interop;
 namespace WinOrbit.Services;
 
 /// <summary>
-/// The playback devices (speakers, headphones, HDMI, Bluetooth…) and which one is the default, for the island's
-/// output picker. Listing uses the documented Core Audio API. Changing the default uses <see cref="IPolicyConfig"/>,
+/// The playback devices (speakers, headphones, HDMI, Bluetooth…), the microphones, and which one is the default, for the
+/// island's pickers. Listing uses the documented Core Audio API. Changing the default uses <see cref="IPolicyConfig"/>,
 /// which Windows doesn't document; if it fails, the picker opens Windows' Sound settings instead.
 /// </summary>
 public static class AudioDevices
 {
-    public sealed record Device(string Id, string Name, bool IsDefault);
+    /// <param name="ForCalls">Windows can keep another device for calls; then this is that one, and not the default.</param>
+    public sealed record Device(string Id, string Name, bool IsDefault, bool ForCalls = false);
 
-    private const int Render = 0, Active = 1, Multimedia = 1;
+    private const int Render = 0, Capture = 1, Active = 1, Multimedia = 1, Calls = 2;
     // PKEY_Device_FriendlyName: "Speakers (Realtek(R) Audio)".
     private static readonly PropertyKey FriendlyName = new() { fmtid = new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"), pid = 14 };
 
-    /// <summary>Active playback devices, default first, then by name.</summary>
-    public static List<Device> List()
+    /// <summary>Active playback devices (or microphones), default first, then by name.</summary>
+    public static List<Device> List(bool microphones = false)
     {
+        var flow = microphones ? Capture : Render;
         var list = new List<Device>();
         IMMDeviceEnumerator? en = null;
         try
         {
             en = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
-            string? defaultId = null;
-            if (en.GetDefaultAudioEndpoint(Render, Multimedia, out var def) == 0 && def is not null)
-            {
-                defaultId = IdOf(def);
-                Marshal.ReleaseComObject(def);
-            }
-            if (en.EnumAudioEndpoints(Render, Active, out var ptr) != 0 || ptr == IntPtr.Zero) return list;
+            var defaultId = DefaultOf(en, flow, Multimedia);
+            var callsId = DefaultOf(en, flow, Calls);
+            if (en.EnumAudioEndpoints(flow, Active, out var ptr) != 0 || ptr == IntPtr.Zero) return list;
             var all = (IMMDeviceCollection)Marshal.GetObjectForIUnknown(ptr);
             Marshal.Release(ptr);
             try
@@ -42,7 +40,7 @@ public static class AudioDevices
                     if (all.Item(i, out var d) != 0 || d is null) continue;
                     try
                     {
-                        if (IdOf(d) is { } id) list.Add(new Device(id, NameOf(d) ?? Lang.T("Audio device"), id == defaultId));
+                        if (IdOf(d) is { } id) list.Add(new Device(id, NameOf(d) ?? Lang.T("Audio device"), id == defaultId, id == callsId && id != defaultId));
                     }
                     finally { Marshal.ReleaseComObject(d); }
                 }
@@ -54,8 +52,15 @@ public static class AudioDevices
         return Order(list);
     }
 
+    private static string? DefaultOf(IMMDeviceEnumerator en, int flow, int role)
+    {
+        if (en.GetDefaultAudioEndpoint(flow, role, out var d) != 0 || d is null) return null;
+        try { return IdOf(d); }
+        finally { Marshal.ReleaseComObject(d); }
+    }
+
     internal static List<Device> Order(IEnumerable<Device> devices) =>
-        devices.OrderByDescending(d => d.IsDefault).ThenBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        devices.OrderByDescending(d => d.IsDefault).ThenByDescending(d => d.ForCalls).ThenBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
 
     /// <summary>"Speakers (Realtek(R) Audio)" → ("Speakers", "Realtek(R) Audio"); names without brackets stay whole.</summary>
     internal static (string Name, string Detail) Split(string friendly)

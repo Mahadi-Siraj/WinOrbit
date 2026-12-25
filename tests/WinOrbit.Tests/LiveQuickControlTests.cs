@@ -42,10 +42,12 @@ public class LiveQuickControlTests
     }
 
     /// <summary>Read-only, so it always runs: the real playback devices, through the same COM calls the picker uses.</summary>
-    [Fact]
-    public void Live_output_devices_are_listed_with_one_default()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Live_sound_devices_are_listed_with_one_default(bool microphones)
     {
-        var devices = WinOrbit.Services.AudioDevices.List();
+        var devices = WinOrbit.Services.AudioDevices.List(microphones);
         if (devices.Count == 0) return;   // no sound device (a server, a test runner)
         Assert.All(devices, d => Assert.False(string.IsNullOrWhiteSpace(d.Name)));
         Assert.All(devices, d => Assert.StartsWith("{", d.Id));

@@ -13,6 +13,7 @@ namespace WinOrbit.Island;
 /// Volume by app, in the Control Centre: the mixer button beside the volume slider swaps the tiles for one slider per
 /// app that has audio (the same sessions the Windows volume mixer lists). While it is open the list refreshes every
 /// 1.5 s, so apps that start or stop playing, and changes made elsewhere, show up; it stops when the island closes.
+/// Above the apps: where sound goes and which microphone is used, when there is more than one to choose from.
 /// </summary>
 public partial class IslandWindow
 {
@@ -59,19 +60,24 @@ public partial class IslandWindow
     {
         var apps = AppVolume.List();
         var devices = AudioDevices.List();
-        var shape = string.Join("|", devices.Select(d => d.Id + ":" + d.IsDefault)) + "#" + string.Join("|", apps.Select(a => a.Key + ":" + a.Active));
+        var mics = AudioDevices.List(microphones: true);
+        var shape = string.Join("|", devices.Concat(mics).Select(d => $"{d.Id}:{d.IsDefault}:{d.ForCalls}")) + "#" + string.Join("|", apps.Select(a => a.Key + ":" + a.Active));
         if (shape != _mixerShape)
         {
             _mixerShape = shape;
             _mixerRows.Clear();
             QMixer.Children.Clear();
-            // With two or more playback devices, pick where sound goes, above the apps.
             if (devices.Count > 1)
             {
                 QMixer.Children.Add(MixerHeading(Lang.T("Output")));
-                foreach (var d in devices) QMixer.Children.Add(DeviceRow(d));
-                QMixer.Children.Add(MixerHeading(Lang.T("Apps")));
+                foreach (var d in devices) QMixer.Children.Add(DeviceRow(d, false, devices.Any(o => o.ForCalls)));
             }
+            if (mics.Count > 1)
+            {
+                QMixer.Children.Add(MixerHeading(Lang.T("Microphone")));
+                foreach (var d in mics) QMixer.Children.Add(DeviceRow(d, true, mics.Any(o => o.ForCalls)));
+            }
+            if (QMixer.Children.Count > 0) QMixer.Children.Add(MixerHeading(Lang.T("Apps")));
             if (apps.Count == 0)
                 QMixer.Children.Add(Ui.Text(Lang.T("No apps are playing sound right now."), "Text.Caption", 12, brush: "T.Text3").With(t => t.Margin = new Thickness(4, 6, 0, 0)));
             foreach (var app in apps) QMixer.Children.Add(MixerRow(app));
@@ -99,24 +105,27 @@ public partial class IslandWindow
     private static FrameworkElement MixerHeading(string text) =>
         Ui.Text(text.ToUpperInvariant(), "Text.Caption", 10.5, FontWeights.SemiBold, "T.Text3").With(t => t.Margin = new Thickness(4, 2, 0, 4));
 
-    /// <summary>One playback device: a tick on the one in use; click another to send all sound there.</summary>
-    private FrameworkElement DeviceRow(AudioDevices.Device d)
+    /// <summary>One device: a tick on the one in use; click another to send all sound there, or to be heard through it.</summary>
+    /// <param name="split">Calls have a device of their own. Choosing one then makes it the one for everything.</param>
+    private FrameworkElement DeviceRow(AudioDevices.Device d, bool mic, bool split)
     {
+        var used = d.IsDefault || d.ForCalls;
         var (name, detail) = AudioDevices.Split(d.Name);
         var row = new Button { HorizontalContentAlignment = HorizontalAlignment.Stretch, Height = 34, Margin = new Thickness(0, 0, 0, 4), ToolTip = d.Name, Cursor = System.Windows.Input.Cursors.Hand };
         row.SetResourceReference(StyleProperty, "Button.Ghost");
-        System.Windows.Automation.AutomationProperties.SetName(row, (d.IsDefault ? Lang.T("In use: ") : Lang.T("Play sound on ")) + d.Name);
+        System.Windows.Automation.AutomationProperties.SetName(row, (d.ForCalls ? Lang.T("In use for calls: ") : used ? Lang.T("In use: ") : mic ? Lang.T("Use this microphone: ") : Lang.T("Play sound on ")) + d.Name);
         var g = new Grid();
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
-        var icon = new TextBlock { Text = DeviceGlyph(d.Name), FontSize = 15, FontFamily = (FontFamily)FindResource("F.Icons"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var icon = new TextBlock { Text = mic ? MicrophoneGlyph(d.Name) : DeviceGlyph(d.Name), FontSize = 15, FontFamily = (FontFamily)FindResource("F.Icons"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var text = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(4, 0, 6, 0) };
-        text.Inlines.Add(new System.Windows.Documents.Run(name) { FontWeight = d.IsDefault ? FontWeights.SemiBold : FontWeights.Normal });
+        text.Inlines.Add(new System.Windows.Documents.Run(name) { FontWeight = used ? FontWeights.SemiBold : FontWeights.Normal });
+        if (d.ForCalls) detail = Lang.T("for calls");
         if (detail.Length > 0) text.Inlines.Add(new System.Windows.Documents.Run("  " + detail) { FontSize = 11.5 }.With(r => r.SetResourceReference(TextElement.ForegroundProperty, "T.Text3")));
         text.SetResourceReference(TextBlock.ForegroundProperty, "T.Text");
         text.FontSize = 12.5;
-        var tick = new TextBlock { Text = d.IsDefault ? Glyph.Check : "", FontSize = 13, FontFamily = (FontFamily)FindResource("F.Icons"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var tick = new TextBlock { Text = used ? Glyph.Check : "", FontSize = 13, FontFamily = (FontFamily)FindResource("F.Icons"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         tick.SetResourceReference(TextBlock.ForegroundProperty, "T.Accent");
         Grid.SetColumn(text, 1); Grid.SetColumn(tick, 2);
         g.Children.Add(icon); g.Children.Add(text); g.Children.Add(tick);
@@ -124,8 +133,8 @@ public partial class IslandWindow
         row.Click += (_, _) =>
         {
             Poke();
-            if (d.IsDefault) return;
-            if (AudioDevices.SetDefault(d.Id)) { _mixerShape = ""; RenderMixer(); }
+            if (d.IsDefault && !split) return;
+            if (mic ? Audio.UseMicrophone(d.Id) : AudioDevices.SetDefault(d.Id)) { _mixerShape = ""; RenderMixer(); if (mic) RefreshQuick(); }
             else { Collapse(); OpenUri("ms-settings:sound"); }   // Windows refused: let the user pick it in Settings
         };
         return row;
@@ -139,6 +148,10 @@ public partial class IslandWindow
         if (n.Contains("hdmi") || n.Contains("display") || n.Contains("monitor") || n.Contains("tv") || n.Contains("nvidia high definition")) return "";
         return "";   // speakers
     }
+
+    /// <summary>A headset, a webcam or a plain microphone.</summary>
+    internal static string MicrophoneGlyph(string name) =>
+        name.Contains("cam", StringComparison.OrdinalIgnoreCase) ? GlyphCam : DeviceGlyph(name) is "\uE7F6" and var headset ? headset : GlyphMic;
 
     private FrameworkElement MixerRow(AppVolume.App app)
     {

@@ -195,8 +195,7 @@ public sealed class SystemMonitor : IDisposable
                 (_lastIdle, _lastKernel, _lastUser) = (idle.Value, kernel.Value, user.Value);
             }
 
-            var mem = new Native.MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<Native.MEMORYSTATUSEX>() };
-            if (Native.GlobalMemoryStatusEx(ref mem))
+            if (Native.Memory() is { } mem)
             {
                 s.RamTotalGb = mem.ullTotalPhys / 1073741824.0;
                 s.RamUsedGb = (mem.ullTotalPhys - mem.ullAvailPhys) / 1073741824.0;
@@ -424,9 +423,37 @@ public static class Audio
             ok &= mics.First(m => m.Id == id).Volume.SetMute(mute, ref ctx) == 0;
             if (mute) MutedHere.Add(id);
         }
-        if (!mute) MutedHere.Clear();
+        if (!mute) MutedHere.ExceptWith(mics.Select(m => m.Id));
         return ok;
     }
+
+    /// <summary>
+    /// Another microphone for everything. While you are muted the new one is muted first, so that changing it never lets
+    /// anybody hear you; and one that was muted here comes back live when you are not. False when Windows refused.
+    /// </summary>
+    public static bool UseMicrophone(string id)
+    {
+        var quiet = GetMicMute() == true;
+        try
+        {
+            var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
+            if (enumerator.GetDevice(id, out var device) != 0 || Volume(device) is not { } mic || mic.GetMute(out var off) != 0) return false;
+            var turn = TurnFor(quiet, off, MutedHere.Contains(id));
+            var ctx = Guid.Empty;
+            if (turn is { } to && mic.SetMute(to, ref ctx) != 0 && to) return false;
+            if (!AudioDevices.SetDefault(id))
+            {
+                if (turn is not null) mic.SetMute(off, ref ctx);
+                return false;
+            }
+            if (turn == true) MutedHere.Add(id); else if (turn == false) MutedHere.Remove(id);
+            return true;
+        }
+        catch (Exception ex) { Log.Warn("Changing the microphone: " + ex.Message); return false; }
+    }
+
+    /// <summary>What to do to the mute of the microphone that is taken next; null: leave it.</summary>
+    internal static bool? TurnFor(bool quiet, bool muted, bool mutedHere) => quiet ? (muted ? null : true) : muted && mutedHere ? false : null;
 
     /// <summary>A webcam's microphone that you keep muted stays muted when you come back to the call.</summary>
     internal static List<string> ToSwitch(IEnumerable<(string Id, bool Muted)> mics, IReadOnlySet<string> mutedHere, bool mute)

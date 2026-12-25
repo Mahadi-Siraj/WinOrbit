@@ -165,7 +165,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Shared-element morph: album art flies from the pill into the expanded view and Music Mode
 - [ ] Content condenses onto the glass (blur → sharp) when it changes
 - [ ] Closing at about 70 % of the opening time
-- [ ] Rolling/morphing digits for clocks, timers and percentages
+- [ ] Rolling digits for clocks (timers, calls, your day and percentages have them)
 - [ ] Adaptive glass opacity that keeps text at 4.5:1 contrast on any wallpaper
 - [ ] Light-facing rim highlight on the lens; subtle colour dispersion at the rim (option)
 - [ ] No-wallpaper fallback (flat black/white desktops still look like glass)
@@ -236,7 +236,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Settings Home: live preview, current profile, three sets, two relevant suggestions
 - [ ] Simple settings as a genuinely shorter page set
 - [ ] Ctrl+Z for appearance changes; hold-to-compare before/after
-- [ ] Settings search highlights the setting; Ctrl+F focuses search
+- [x] Settings search highlights the setting; Ctrl+F focuses search
 - [ ] "Needs Windows 11" style explanations on unavailable settings
 - [ ] Desktop page as a canvas: drag widgets on a scaled screen preview
 - [ ] Onboarding: island "hello" first, three visual questions, try-it steps, skip everywhere, replay from About
@@ -244,7 +244,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 
 ### Live activities and notifications — [12 §36–39](research/12-design-activities-controls-widgets.md#36-existing-live-activities)
 - [ ] Num/Scroll Lock cards off by default; theme-change cards off by default
-- [ ] Low battery escalation at 20 / 10 / 5 %
+- [x] Low battery escalation at 20 / 10 / 5 % *(2.1)*
 - [ ] Ethernet speed; Wi-Fi quality text only when poor
 - [ ] Keyboard language as a two-letter code, full name on hover
 - [ ] Per-activity duration (Short / Normal / Long)
@@ -260,7 +260,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Merge duplicates into one card with a counter
 - [ ] Notification history (local, opt-in, 1 h / 24 h / 7 days)
 - [ ] Hide notification text while sharing the screen
-- [ ] Per-app mute; "Quiet for 1 hour"
+- [x] Per-app mute; quiet for a while (right-click the island)
 - [ ] Check notifications on the Store (MSIX) build with package identity
 
 ### Control Centre and quick controls — [12 §40–42](research/12-design-activities-controls-widgets.md#40-control-centre)
@@ -268,7 +268,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Now-playing row at the top
 - [ ] Edit mode on the island itself to rearrange tiles (adding and removing is in settings)
 - [ ] Hotkey for the Control Centre (rebindable)
-- [ ] Microphone input selector
+- [x] Microphone selector beside the output one; a mute goes along to the next microphone *(2.1)*
 - [ ] Projection mode button (Win+P panel)
 - [ ] Connect/disconnect paired Bluetooth audio devices
 - [ ] Wi-Fi network list
@@ -384,7 +384,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Hot corners (optional)
 
 ### Performance as a feature — [13 §67](research/13-modes-ai-devices-edge-cases.md#67-performance-as-part-of-the-experience)
-- [ ] Visual quality: Efficient / Balanced / Full, picked from the GPU tier
+- [x] Visual quality: Light / Balanced / Full, picked for this PC or by you *(2.1)*
 - [ ] Measured cost shown next to expensive options
 - [ ] "What's using resources" panel
 - [ ] "Reduce effects" in the Control Centre and tray
