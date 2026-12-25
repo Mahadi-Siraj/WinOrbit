@@ -155,7 +155,7 @@ public sealed class DeviceEvents : IDisposable
         var before = _net;
         _net = now;
         if (!_netKnown || now == before) return;
-        if (before.Kind != NetKind.None && (now.Kind != before.Kind || now.Name != before.Name))
+        if (before.Kind != NetKind.None && (now.Kind != before.Kind || now.Name != before.Name) && !StillUp(before.Name))
             AnnounceNet(before.Kind, before.Name, false);
         if (now.Kind != NetKind.None) AnnounceNet(now.Kind, now.Name, true);
     }
@@ -344,6 +344,13 @@ public sealed class DeviceEvents : IDisposable
     }
 
     internal static NetKind KindOf(uint ianaType) => ianaType switch { 71 => NetKind.WiFi, 6 => NetKind.Ethernet, _ => NetKind.Other };
+
+    /// <summary>Another connection took over as the way to the internet (a cable, a VPN), but this one is still there.</summary>
+    private static bool StillUp(string name)
+    {
+        try { return NetworkInformation.GetConnectionProfiles().Any(p => p.ProfileName == name && p.GetNetworkConnectivityLevel() != NetworkConnectivityLevel.None); }
+        catch { return false; }
+    }
 
     private static (NetKind Kind, string Name) ReadNetwork()
     {

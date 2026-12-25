@@ -161,7 +161,7 @@ public static class DesktopSets
     public static void Apply(DesktopSet set)
     {
         var s = Hub.Settings;
-        Hub.Profiles.RememberCurrent();
+        Hub.Profiles.RememberCurrent(glass: set.LiquidGlass is not null);
         var mon = Monitors.Primary;
         var work = WorkArea(mon);
         var battery = HasBattery();

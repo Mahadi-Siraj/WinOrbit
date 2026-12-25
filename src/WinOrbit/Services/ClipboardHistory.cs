@@ -47,6 +47,7 @@ public sealed class ClipboardHistory
     private readonly List<ClipItem> _items = new();
     private HwndSource? _window;
     private bool _selfWrite;
+    private uint _own;   // the clipboard's number after WinOrbit's own last write
     private long _revision;
     private DispatcherTimer? _forget;
     private static readonly uint ExcludeFormat = RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing");
@@ -146,7 +147,7 @@ public sealed class ClipboardHistory
         if (msg == WmClipboardUpdate)
         {
             long revision = ++_revision;
-            if (_selfWrite) { _selfWrite = false; return IntPtr.Zero; }
+            if (_selfWrite || GetClipboardSequenceNumber() == _own) return IntPtr.Zero;   // one Copy can be announced more than once
             // Read slightly later: the copying app may still hold the clipboard open.
             Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => _ = CaptureAsync(revision)));
         }
@@ -184,16 +185,15 @@ public sealed class ClipboardHistory
                     var files = Clipboard.GetFileDropList().Cast<string>().ToArray();
                     if (files.Length > 0) item = new ClipItem { Kind = ClipKind.Files, Files = files };
                 }
+                // Text first: cells copied in Excel come with a picture of themselves.
+                else if (Clipboard.ContainsText() && Clipboard.GetText() is var text && !string.IsNullOrWhiteSpace(text))
+                {
+                    if (text.Length <= 100_000) item = new ClipItem { Kind = IsLink(text) ? ClipKind.Link : ClipKind.Text, Text = text };
+                }
                 else if (Clipboard.ContainsImage())
                 {
                     var img = Clipboard.GetImage();
                     if (img is not null) item = FromImage(img);
-                }
-                else if (Clipboard.ContainsText())
-                {
-                    var text = Clipboard.GetText();
-                    if (!string.IsNullOrWhiteSpace(text) && text.Length <= 100_000)
-                        item = new ClipItem { Kind = IsLink(text) ? ClipKind.Link : ClipKind.Text, Text = text };
                 }
                 if (item is not null && CanRead(_settings().ClipboardHistory, Listening, revision, _revision)) Add(item);
                 return;
@@ -224,12 +224,8 @@ public sealed class ClipboardHistory
 
     internal void Add(ClipItem item)
     {
-        // The same text again moves to the top instead of duplicating.
-        if (item.Kind is ClipKind.Text or ClipKind.Link)
-        {
-            var existing = _items.FirstOrDefault(i => i.Kind is ClipKind.Text or ClipKind.Link && i.Text == item.Text);
-            if (existing is not null) { _items.Remove(existing); existing.At = DateTime.Now; _items.Insert(0, existing); Changed?.Invoke(); return; }
-        }
+        // The same thing again moves to the top instead of duplicating.
+        if (_items.Find(i => Same(i, item)) is { } existing) { _items.Remove(existing); existing.At = DateTime.Now; _items.Insert(0, existing); Changed?.Invoke(); return; }
         _items.Insert(0, item);
         var images = _items.Where(i => i.Kind == ClipKind.Image && !i.Pinned).Skip(MaxImages).ToList();
         foreach (var i in images) _items.Remove(i);
@@ -237,6 +233,13 @@ public sealed class ClipboardHistory
         Changed?.Invoke();
         if (_forget?.IsEnabled != true) Expire();
     }
+
+    private static bool Same(ClipItem a, ClipItem b) => b.Kind switch
+    {
+        ClipKind.Files => a.Kind == ClipKind.Files && a.Files.SequenceEqual(b.Files, StringComparer.OrdinalIgnoreCase),
+        ClipKind.Image => a.Kind == ClipKind.Image && a.Png.AsSpan().SequenceEqual(b.Png),
+        _ => a.Kind is ClipKind.Text or ClipKind.Link && a.Text == b.Text
+    };
 
     /// <summary>Put an item back on the clipboard (it then pastes anywhere with Ctrl+V).</summary>
     public bool Copy(ClipItem item)
@@ -249,7 +252,7 @@ public sealed class ClipboardHistory
             {
                 case ClipKind.Files:
                     var list = new StringCollection(); list.AddRange(item.Files.Where(f => File.Exists(f) || Directory.Exists(f)).ToArray());
-                    if (list.Count == 0) { _selfWrite = false; return false; }
+                    if (list.Count == 0) return false;
                     Clipboard.SetFileDropList(list); break;
                 case ClipKind.Image when item.Png is not null:
                     using (var ms = new MemoryStream(item.Png))
@@ -264,7 +267,8 @@ public sealed class ClipboardHistory
             Changed?.Invoke();
             return true;
         }
-        catch (Exception ex) { _selfWrite = false; Log.Warn("Clipboard write: " + ex.GetType().Name); return false; }
+        catch (Exception ex) { Log.Warn("Clipboard write: " + ex.GetType().Name); return false; }
+        finally { _own = GetClipboardSequenceNumber(); _selfWrite = false; }
     }
 
     public void TogglePin(ClipItem item)

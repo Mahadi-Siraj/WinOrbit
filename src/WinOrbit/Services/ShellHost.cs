@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Input;
 using System.Windows.Interop;
 using WinOrbit.Core;
+using WinOrbit.Design;
 using WinOrbit.Interop;
 
 namespace WinOrbit.Services;
@@ -18,7 +19,8 @@ public sealed class ShellHost : IDisposable
     private readonly Dictionary<int, Action> _hotkeys = new();
     private readonly uint _taskbarCreated;
     private Native.NOTIFYICONDATA _tray;
-    private bool _trayAdded;
+    private bool _trayAdded, _trayWanted;
+    private int _trayTries;
     private IntPtr _icon;
     private int _nextId = 1;
 
@@ -62,7 +64,7 @@ public sealed class ShellHost : IDisposable
                 break;
             default:
                 // Explorer restarted: the tray forgot us, so add the icon again.
-                if (_taskbarCreated != 0 && (uint)msg == _taskbarCreated && _trayAdded) { _trayAdded = false; AddTray(_tray.szTip); }
+                if (_taskbarCreated != 0 && (uint)msg == _taskbarCreated && _trayWanted) { _trayAdded = false; AddTray(_tray.szTip); }
                 break;
         }
         return IntPtr.Zero;
@@ -129,11 +131,15 @@ public sealed class ShellHost : IDisposable
             szInfo = "",
             szInfoTitle = ""
         };
+        _trayWanted = true;
         _trayAdded = Native.Shell_NotifyIcon(Native.NIM_ADD, ref _tray);
+        // At sign-in the taskbar can be too busy to answer.
+        if (!_trayAdded && _trayTries++ < 10) Ui.After(3000, () => { if (_trayWanted && !_trayAdded) AddTray(tooltip); });
     }
 
     public void RemoveTray()
     {
+        _trayWanted = false;
         if (_trayAdded) { Native.Shell_NotifyIcon(Native.NIM_DELETE, ref _tray); _trayAdded = false; }
     }
 

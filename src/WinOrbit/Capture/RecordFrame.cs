@@ -88,7 +88,7 @@ internal sealed class RecordFrame : Window
         _layer.Corners(true);
         if (!stopButton) return;
         var a = AreaDip();
-        _stop = new StopPill(new Point(Left + a.X + a.Width / 2, Top + Math.Max(8, a.Y - 44)));
+        _stop = new StopPill(_mon, _area.X + _area.Width / 2, a.Y - 44);
         _stop.Show();
     }
 
@@ -208,8 +208,17 @@ internal sealed class RecordFrame : Window
         private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(0.5) };
         private readonly TextBlock _time;
 
-        public StopPill(Point centreTop)
+        /// <param name="centre">Where its middle goes, in the screen's own pixels from its left edge.</param>
+        /// <param name="top">Its top, in DIPs from the screen's upper edge.</param>
+        public StopPill(MonitorInfo mon, int centre, double top)
         {
+            // In pixels: the screen it goes to may be scaled differently from the one it is born on.
+            void Place()
+            {
+                var dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
+                Native.SetWindowPos(new WindowInteropHelper(this).Handle, Native.HWND_TOPMOST, mon.Bounds.Left + centre - (int)(ActualWidth * dpi / 2),
+                    mon.Bounds.Top + (int)(Math.Max(8, top) * dpi), 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+            }
             Title = Lang.T("Stop recording");
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
@@ -236,7 +245,8 @@ internal sealed class RecordFrame : Window
             };
             Content = pill;
             System.Windows.Automation.AutomationProperties.SetName(this, Lang.T("Stop recording"));
-            Loaded += (_, _) => { Left = centreTop.X - ActualWidth / 2; Top = centreTop.Y; };
+            Loaded += (_, _) => Place();
+            DpiChanged += (_, _) => Dispatcher.BeginInvoke(Place);   // it has its new size only after this
             SourceInitialized += (_, _) =>
             {
                 var hwnd = new WindowInteropHelper(this).Handle;

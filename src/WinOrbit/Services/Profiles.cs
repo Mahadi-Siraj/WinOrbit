@@ -17,22 +17,27 @@ public sealed class ProfileService
     public event Action? Changed;
 
     private readonly DispatcherTimer _timeRules = new();
-    private string? _beforeAutomaticId;      // profile to return to when a fullscreen/app rule stops matching
-    private bool _ruleActive;
-    private (string Id, DateTime Until)? _refused;   // you went back from this one: its rule leaves you alone for a while
+    private string? _rule;       // the profile the fullscreen/app rules last asked for; null while none of them matches
+    private readonly Dictionary<string, DateTime> _refused = [];   // you went back from these: their rules leave you alone until then
+    private TimeRule? _late;     // a time rule that fell due meanwhile: its turn comes when they end
+
+    // What a switch does beyond the settings; tests replace both.
+    internal Action Show = Hub.ApplyAll;
+    internal Action<int?> Dim;
 
     public ProfileService()
     {
-        _timeRules.Tick += (_, _) => EvaluateTimeRules();
+        Dim = ApplyBrightness;
+        _timeRules.Tick += (_, _) => EvaluateTimeRules(DateTime.Now);
     }
 
     public void Load()
     {
         UserProfiles.Clear();
         UserProfiles.AddRange(Hub.Store.LoadUserProfiles().Where(p => !p.BuiltIn));
-        _beforeAutomaticId = null;
-        _ruleActive = false;
-        _refused = null;
+        _rule = null;   // a desktop a rule replaced before WinOrbit closed is in Settings.BeforeRule
+        _late = null;
+        _refused.Clear();
         Hub.Foreground.FullscreenChanged -= EvaluateEventRules;
         Hub.Foreground.ForegroundChanged -= EvaluateEventRules;
         Hub.Foreground.FullscreenChanged += EvaluateEventRules;
@@ -110,23 +115,41 @@ public sealed class ProfileService
         return copy;
     }
 
-    /// <summary>Keep the desktop as it is now for "Restore previous desktop" (before a profile or a desktop set replaces it).</summary>
-    public void RememberCurrent()
+    /// <summary>
+    /// Keep the desktop as it is now for "Restore previous desktop" (before a profile or a desktop set replaces it). While
+    /// an app or fullscreen rule runs that is the one from before the rule, and the rule no longer brings it back.
+    /// </summary>
+    /// <param name="glass">Liquid glass is about to change too (a desktop set).</param>
+    public void RememberCurrent(bool glass = false)
     {
         var s = Hub.Settings;
-        s.Previous = Capture("Previous desktop");
-        s.Previous.Id = s.ActiveProfileId;
+        s.Previous = s.BeforeRule ?? Snapshot();
+        s.BeforeRule = null;
+        if (glass) s.Previous.LiquidGlass = s.General.LiquidGlass;
+    }
+
+    /// <summary>The desktop as it is now, edits included, and the profile it started from.</summary>
+    private static Profile Snapshot()
+    {
+        var now = Capture("Previous desktop");
+        now.Id = Hub.Settings.ActiveProfileId;
+        return now;
     }
 
     public void NotifyChanged() => Changed?.Invoke();
 
     /// <summary>Switch the whole desktop to a profile. The previous state is kept for "Restore previous".</summary>
+    public void Apply(Profile p)
+    {
+        if (p.Id != ActiveId) Refuse();
+        RememberCurrent();
+        Switch(p);
+    }
+
     /// <param name="why">What made a rule choose it; the island then says so and offers the way back.</param>
-    public void Apply(Profile p, bool automatic = false, string? why = null)
+    private void Switch(Profile p, string? why = null)
     {
         var s = Hub.Settings;
-        if (!automatic && p.Id != ActiveId) Refuse();
-        RememberCurrent();
         s.ActiveSetId = "";
         var copy = Json.Clone(p);
 
@@ -141,9 +164,9 @@ public sealed class ProfileService
         s.General.ReducedMotion = copy.ReducedMotion;
         s.ActiveProfileId = p.Id;
         Hub.Store.Save();
-        Hub.ApplyAll();
-        ApplyBrightness(copy.Brightness);
-        Log.Info($"Profile applied: {p.Name}{(automatic ? " (automation)" : "")}");
+        Show();
+        Dim(copy.Brightness);
+        Log.Info($"Profile applied: {p.Name}{(why is null ? "" : " (automation)")}");
         Changed?.Invoke();
         if (why is null) Hub.Island.Peek(Glyph.Profiles, Lang.F($"{p.Name} profile"));
         else Hub.Island.Card(Glyph.Profiles, Lang.F($"{p.Name} profile"), why, 7, (Lang.T("Go back"), RestorePrevious));
@@ -202,21 +225,21 @@ public sealed class ProfileService
         next.UsbAlerts = current.UsbAlerts;
         next.LanguageAlerts = current.LanguageAlerts;
         next.Looks = [.. current.Looks];   // looks belong to the person, not to one desktop
+        next.NotificationMuted = [.. current.NotificationMuted];   // so do the apps they silenced or hid
+        next.HiddenPlayers = [.. current.HiddenPlayers];
         return next;
     }
 
-    public bool CanRestorePrevious => Hub.Settings.Previous is not null;
+    public bool CanRestorePrevious => (Hub.Settings.BeforeRule ?? Hub.Settings.Previous) is not null;
 
     /// <summary>You chose something else while a rule had its way: it doesn't switch back at the next change of window.</summary>
     private void Refuse()
     {
-        if (!_ruleActive) return;
-        _refused = (ActiveId, DateTime.UtcNow + RefusalLasts);
-        _ruleActive = false;
+        if (_rule is not null) _refused[_rule] = DateTime.UtcNow + RefusalLasts;
     }
 
     internal static readonly TimeSpan RefusalLasts = TimeSpan.FromHours(1);
-    internal static bool Refused((string Id, DateTime Until)? no, string id, DateTime now) => no is { } r && r.Id == id && now < r.Until;
+    internal static bool Refused(IReadOnlyDictionary<string, DateTime> no, string id, DateTime now) => no.TryGetValue(id, out var until) && now < until;
 
     /// <summary>"photoshop.exe" as a reason to read: "Photoshop is in front".</summary>
     internal static string AppReason(string process)
@@ -228,21 +251,36 @@ public sealed class ProfileService
     public void RestorePrevious()
     {
         Refuse();
-        var prev = Hub.Settings.Previous;
-        if (prev is null) return;
         var s = Hub.Settings;
-        var current = Capture("Previous desktop");
-        current.Id = s.ActiveProfileId;
-        s.ActiveThemeId = prev.ThemeId;
-        s.Island = ForDesktop(prev.Island, s.Island);
-        s.Widgets = prev.Widgets;
-        s.Layout = prev.Layout;
-        s.General.ReducedMotion = prev.ReducedMotion;
-        s.ActiveProfileId = prev.Id;
+        if (s.BeforeRule is { } own) { EndRule(own); return; }   // the last switch was a rule's
+        if (s.Previous is not { } prev) return;
+        s.Previous = Snapshot();
+        if (prev.LiquidGlass is not null) s.Previous.LiquidGlass = s.General.LiquidGlass;
+        Return(prev);
+    }
+
+    private void EndRule(Profile own)
+    {
+        Hub.Settings.BeforeRule = null;
+        Return(own);
+        Log.Info("The desktop from before the rule is back");
+    }
+
+    /// <summary>Back to a desktop kept by <see cref="Snapshot"/>.</summary>
+    private void Return(Profile to)
+    {
+        var s = Hub.Settings;
+        s.ActiveThemeId = to.ThemeId;
+        s.Island = ForDesktop(to.Island, s.Island);
+        s.Widgets = to.Widgets;
+        s.Layout = to.Layout;
+        s.General.ReducedMotion = to.ReducedMotion;
+        if (to.LiquidGlass is { } glass) s.General.LiquidGlass = glass;
+        s.ActiveProfileId = to.Id;
         s.ActiveSetId = "";
-        s.Previous = current;
         Hub.Store.Save();
-        Hub.ApplyAll();
+        Show();
+        Dim(Find(to.Id)?.Brightness);
         Changed?.Invoke();
     }
 
@@ -362,18 +400,25 @@ public sealed class ProfileService
         return best;
     }
 
-    private void EvaluateTimeRules()
+    internal void EvaluateTimeRules(DateTime now)
     {
         var a = Hub.Settings.Automation;
-        if (a.Enabled && !_ruleActive && CurrentTimeRule(a.TimeRules, DateTime.Now) is { } r && Find(r.ProfileId) is { } p && p.Id != ActiveId)
-            Apply(p, true, Lang.F($"It's past {Fmt.Said(DateTime.Today + (TimeSpan.TryParse(r.Time, CultureInfo.InvariantCulture, out var t) ? t : default), Hub.Settings.General.Use24Hour)}"));
+        if (a.Enabled && CurrentTimeRule(a.TimeRules, now) is { } r)
+        {
+            if (_rule is not null || Hub.Settings.BeforeRule is not null) _late = r;
+            else if (Find(r.ProfileId) is { } p && p.Id != ActiveId) { RememberCurrent(); Switch(p, TimeReason(r)); }
+        }
         ArmTimeRules();
     }
 
-    private void EvaluateEventRules()
+    private static string TimeReason(TimeRule r) =>
+        Lang.F($"It's past {Fmt.Said(DateTime.Today + (TimeSpan.TryParse(r.Time, CultureInfo.InvariantCulture, out var t) ? t : default), Hub.Settings.General.Use24Hour)}");
+
+    /// <summary>Also asked once at start-up: the app a rule is about may be in front already.</summary>
+    internal void EvaluateEventRules()
     {
         var a = Hub.Settings.Automation;
-        if (!a.Enabled) { _ruleActive = false; return; }
+        if (!a.Enabled) { Follow(null, false, null); return; }
         Profile? target = null;
         var proc = Hub.Foreground.ProcessName;
         var app = a.AppRules.FirstOrDefault(r => r.Enabled && r.ProcessName.Length > 0 &&
@@ -381,18 +426,41 @@ public sealed class ProfileService
         if (app is not null) target = Find(app.ProfileId);
         else if (a.FullscreenRule && Hub.Foreground.IsFullscreen) target = Find(a.FullscreenProfileId);
 
-        if (target is not null)
+        Follow(target, Hub.Foreground.IsFullscreen, app is not null ? AppReason(app.ProcessName) : Lang.T("Something is full screen"));
+    }
+
+    /// <summary>
+    /// Follows the app and fullscreen rules. The first one to start puts the desktop as it is, edits and all, in
+    /// Settings.BeforeRule (saved, so it survives a restart); others may take over; when none is left it comes back.
+    /// Rules act when they start and end, not in between, so a profile picked by hand meanwhile stays.
+    /// </summary>
+    /// <param name="wanted">The profile the rules ask for now; null when none matches.</param>
+    /// <param name="hold">Something still fills the screen, so the rule isn't over yet.</param>
+    /// <param name="why">What the island says about the switch.</param>
+    internal void Follow(Profile? wanted, bool hold, string? why)
+    {
+        if (wanted is not null && Refused(_refused, wanted.Id, DateTime.UtcNow)) (wanted, hold) = (null, false);
+        var s = Hub.Settings;
+        if (wanted is not null)
         {
-            if (target.Id == ActiveId || Refused(_refused, target.Id, DateTime.UtcNow)) return;
-            if (!_ruleActive) _beforeAutomaticId = ActiveId;
-            _ruleActive = true;
-            Apply(target, true, app is not null ? AppReason(app.ProcessName) : Lang.T("Something is full screen"));
+            if (wanted.Id == _rule) return;
+            _rule = wanted.Id;
+            if (wanted.Id == ActiveId) return;
+            if (s.BeforeRule is { } mine && mine.Id == wanted.Id) { EndRule(mine); return; }   // the user's own version of it, not the saved one
+            s.BeforeRule ??= Snapshot();
+            Switch(wanted, why);
+            return;
         }
-        else if (_ruleActive && !Hub.Foreground.IsFullscreen)
+        if (hold || _rule is null && s.BeforeRule is null) return;
+        var rule = s.Automation.Enabled && _late is { Enabled: true } t && s.Automation.TimeRules.Contains(t) ? t : null;
+        var late = rule is null ? null : Find(rule.ProfileId);
+        _rule = null;
+        _late = null;
+        if (late is not null && late.Id != (s.BeforeRule?.Id ?? ActiveId)) { RememberCurrent(); Switch(late, TimeReason(rule!)); }
+        else if (s.BeforeRule is { } own)
         {
-            _ruleActive = false;
-            var back = _beforeAutomaticId is { Length: > 0 } id ? Find(id) : null;
-            if (back is not null) Apply(back, true); else RestorePrevious();
+            EndRule(own);
+            if (Find(own.Id) is { } p) Hub.Island.Peek(Glyph.Profiles, Lang.F($"{p.Name} profile"));
         }
     }
 }

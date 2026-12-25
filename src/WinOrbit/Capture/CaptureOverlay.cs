@@ -633,7 +633,7 @@ internal sealed class CaptureOverlay : Window
         {
             Selection = sel is { IsEmpty: false } s ? s : null;
             _live = live;
-            if (Selection is not null) HoverWindow = null;
+            if (Selection is not null) { HoverWindow = null; HoverRect = null; }
             InvalidateVisual();
         }
 

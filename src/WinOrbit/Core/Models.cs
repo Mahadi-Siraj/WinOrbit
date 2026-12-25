@@ -351,6 +351,8 @@ public sealed class Profile
     public bool ReducedMotion { get; set; }
     /// <summary>Optional monitor brightness (0-100) applied where DDC/CI is supported. Null leaves it alone.</summary>
     public int? Brightness { get; set; }
+    /// <summary>Liquid glass as it was, in a desktop kept for "Restore previous" before a set changed it. Profiles leave it alone (null).</summary>
+    public bool? LiquidGlass { get; set; }
 }
 
 /// <summary>
@@ -730,6 +732,8 @@ public sealed class AppSettings
     public RainmeterPrefs Rainmeter { get; set; } = new();
     /// <summary>Snapshot taken before the last profile was applied, for "Restore previous".</summary>
     public Profile? Previous { get; set; }
+    /// <summary>The user's own desktop while an app or fullscreen rule shows another one; it comes back when the rule ends.</summary>
+    public Profile? BeforeRule { get; set; }
 
     // Only the master switch resumes everything that was selected before it was turned off. Accepting one feature from a
     // shortcut (first start, Home, "Tell me about updates") allows that feature alone; the others wait to be turned on.

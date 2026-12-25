@@ -149,6 +149,7 @@ public sealed class WallpaperEngine
 
     public async Task RefreshAsync(bool force)
     {
+        var mine = ++_refresh;   // a later refresh that finishes first is the one that counts
         try
         {
             Detect();
@@ -160,6 +161,7 @@ public sealed class WallpaperEngine
 
             Dictionary<string, WallpaperFrame> frames;
             WallpaperFrame? liveFrame = live ? await Task.Run(() => LiveWallpaper.Capture()) : null;
+            if (mine != _refresh) return;
             UsingLiveCapture = liveFrame is not null;
             if (liveFrame is not null)
             {
@@ -173,6 +175,7 @@ public sealed class WallpaperEngine
                 var down = DownscaleFor(_blur);
                 var width = DecodeWidthFor(Monitors.All().Select(m => m.Bounds.Width).DefaultIfEmpty(1920).Max(), down);
                 frames = await Task.Run(() => files.Select(f => Decode(f, width)).Where(f => f is not null).ToDictionary(f => f!.Path, f => f!, StringComparer.OrdinalIgnoreCase));
+                if (mine != _refresh) return;
                 if (DownscaleFor(_blur) != down) return;   // the look changed meanwhile; SetGlass started a fresh decode at the new size
             }
             ArmLiveTimer(live);
@@ -185,6 +188,7 @@ public sealed class WallpaperEngine
             var palette = _frames.TryGetValue(primaryPath, out var pf)
                 ? await Task.Run(() => Palette.FromPixels(pf.Pixels, pf.Width, pf.Height))
                 : SolidPalette(BackgroundColor);
+            if (mine != _refresh) return;
             var paletteChanged = ColorMath.Hex(palette.Accent) != ColorMath.Hex(Palette.Accent) || ColorMath.Hex(palette.Dominant) != ColorMath.Hex(Palette.Dominant)
                                  || Math.Abs(palette.AverageLuminance - Palette.AverageLuminance) > 0.02;
             Palette = palette;
@@ -205,6 +209,8 @@ public sealed class WallpaperEngine
         }
         if (!_liveTimer.IsEnabled) _liveTimer.Start();
     }
+
+    private int _refresh;
 
     private static Palette SolidPalette(Color c)
     {

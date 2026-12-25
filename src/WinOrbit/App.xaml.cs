@@ -101,17 +101,14 @@ public partial class App : Application
             {
                 string? page = null;
                 try { if (File.Exists(ActivationFile)) { page = File.ReadAllText(ActivationFile).Trim(); File.Delete(ActivationFile); } } catch (Exception ex) { Log.WarnOnce("Reading the page request", ex); }
-                if (page == "quit") { Dispatcher.BeginInvoke(Quit); continue; }
-                if (page?.StartsWith("profile:") == true) { var name = page[8..]; Dispatcher.BeginInvoke(() => { if (ProfileService.Find(Hub.Profiles.All, name) is { } p) Hub.Profiles.Apply(p); else Log.Warn($"No profile called '{name}'"); }); continue; }
-                if (page == "pick-colour") { Dispatcher.BeginInvoke(() => Capture.ColourPick.Start()); continue; }
-                if (page == "lens") { Dispatcher.BeginInvoke(Capture.ReadingLens.Toggle); continue; }
-                if (page == "copy-text") { Dispatcher.BeginInvoke(() => Capture.TextGrab.Start()); continue; }
-                if (page?.StartsWith("capture:") == true) { var mode = CaptureMode(page[8..]); Dispatcher.BeginInvoke(() => Capture.ScreenCapture.Start(mode)); continue; }
-                if (page?.StartsWith("screenshot:") == true) { var dir = page[11..]; Dispatcher.BeginInvoke(() => TakeSnapshot(dir)); continue; }
-                if (page?.StartsWith("demo:") == true) { var what = page[5..]; Dispatcher.BeginInvoke(() => { if (what == "gamebar") Hub.GameBar.Toggle(); else if (what == "words") Hub.Widgets.DemoWords(); else Hub.Island.Demo(what); }); continue; }
-                if (page?.StartsWith("shelf:") == true) { var list = page[6..]; Dispatcher.BeginInvoke(() => Shelve(list)); continue; }
-                if (page == "memory") { Dispatcher.BeginInvoke(() => Log.Info(MemoryReport())); continue; }
-                Dispatcher.BeginInvoke(() => ShowMain(string.IsNullOrEmpty(page) ? null : page));
+                Dispatcher.BeginInvoke(() =>
+                {
+                    if (page == "pick-colour") Capture.ColourPick.Start();
+                    else if (page == "lens") Capture.ReadingLens.Toggle();
+                    else if (page == "copy-text") Capture.TextGrab.Start();
+                    else if (page?.StartsWith("capture:") == true) Capture.ScreenCapture.Start(CaptureMode(page[8..]));
+                    else if (!Do(page)) ShowMain(string.IsNullOrEmpty(page) ? null : page);
+                });
             }
         }) { IsBackground = true, Name = "WinOrbit activation" };
         listener.Start();
@@ -225,6 +222,25 @@ public partial class App : Application
         _ = StartAsync(AppPackage.StartsQuietly(e.Args, AppPackage.StartedAtSignIn()), requestedPage);
     }
 
+    /// <summary>What a command line can ask for besides a page, the same for a running copy and one that starts for it.</summary>
+    private bool Do(string? asked)
+    {
+        if (asked == "quit") Quit();
+        else if (asked == "memory") Log.Info(MemoryReport());
+        else if (asked?.StartsWith("shelf:") == true) Shelve(asked[6..]);
+        else if (asked?.StartsWith("screenshot:") == true) TakeSnapshot(asked[11..]);
+        else if (asked?.StartsWith("profile:") == true)
+        {
+            if (ProfileService.Find(Hub.Profiles.All, asked[8..]) is { } p) Hub.Profiles.Apply(p); else Log.Warn($"No profile called '{asked[8..]}'");
+        }
+        else if (asked?.StartsWith("demo:") == true)
+        {
+            if (asked == "demo:gamebar") Hub.GameBar.Toggle(); else if (asked == "demo:words") Hub.Widgets.DemoWords(); else Hub.Island.Demo(asked[5..]);
+        }
+        else return false;
+        return true;
+    }
+
     private async Task StartAsync(bool fromStartup, string? page)
     {
         await Hub.Wallpaper.RefreshAsync(true);   // palette + backdrops before the glass appears
@@ -238,11 +254,12 @@ public partial class App : Application
         Hub.Shell.AddTray("WinOrbit");
         Hub.Shell.TrayLeftClick += () => ShowMain(null);
         Hub.Shell.TrayRightClick += ShowTrayMenu;
-        if (page?.StartsWith("shelf:") == true) Shelve(page[6..]);
-        else if (page == "pick-colour") Capture.ColourPick.StartSoon(600);
+        Hub.Profiles.EvaluateEventRules();
+        if (page == "pick-colour") Capture.ColourPick.StartSoon(600);
         else if (page == "copy-text") Capture.TextGrab.StartSoon(600);
         else if (page == "lens") Capture.ReadingLens.ToggleSoon(600);
         else if (page?.StartsWith("capture:") == true) Capture.ScreenCapture.StartSoon(CaptureMode(page[8..]), 600);
+        else if (Do(page)) { }
         else if (!fromStartup) ShowMain(page ?? (Hub.Store.IsFirstRun ? "home" : null));
         if (Hub.Settings.Island.ShelfSendTo) ShelfSendTo.Apply(true);   // keeps the Send to shortcut pointing at this exe
         // Measured from process creation, so it includes .NET runtime start-up, not just our own code.

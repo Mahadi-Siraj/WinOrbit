@@ -15,8 +15,9 @@ namespace WinOrbit.WindowsIntegration;
 public static class QuickControls
 {
     // ----------------------------------------------------------------- Wi-Fi and Bluetooth (supported API)
-    private static IReadOnlyList<Radio>? _radios;
-    private static bool _radioHooks;
+    private static IReadOnlyList<Radio> _radios = [];
+    private static readonly HashSet<string> _hooked = [];
+    private static long _radiosRead = long.MinValue;
 
     /// <summary>Raised (on a background thread) when a radio changes state, including from Windows' own UI.</summary>
     public static event Action? RadiosChanged;
@@ -26,19 +27,17 @@ public static class QuickControls
     {
         try
         {
-            if (_radios is null)
+            // One that isn't there may have been plugged in since: look again, but not at every glance.
+            if (_radios.All(r => r.Kind != kind) && (_radiosRead == long.MinValue || Environment.TickCount64 - _radiosRead > 5000))
             {
                 var access = await Radio.RequestAccessAsync();
                 if (access != RadioAccessStatus.Allowed) { Log.Warn($"Radio access: {access}"); return null; }
+                _radiosRead = Environment.TickCount64;
                 _radios = await Radio.GetRadiosAsync();
+                foreach (var r in _radios)
+                    if (_hooked.Add($"{r.Kind}|{r.Name}")) r.StateChanged += (_, _) => RadiosChanged?.Invoke();
             }
-            var radio = _radios.FirstOrDefault(r => r.Kind == kind);
-            if (radio is not null && !_radioHooks)
-            {
-                _radioHooks = true;
-                foreach (var r in _radios) r.StateChanged += (_, _) => RadiosChanged?.Invoke();
-            }
-            return radio;
+            return _radios.FirstOrDefault(r => r.Kind == kind);
         }
         catch (Exception ex) { Log.Warn($"Radios unavailable: {ex.Message}"); return null; }
     }

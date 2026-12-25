@@ -160,9 +160,10 @@ internal static class DataBackup
     /// </summary>
     internal static bool KeepAccess(AppSettings settings, AppSettings current)
     {
-        var looks = settings.Island.Looks;
+        var (looks, muted, hidden) = (settings.Island.Looks, settings.Island.NotificationMuted, settings.Island.HiddenPlayers);
         settings.Island = ProfileService.ForDesktop(settings.Island, current.Island);
         settings.Island.Looks = [.. looks.Take(Island.IslandLook.MostSaved).Select(l => l.Clean())];
+        (settings.Island.NotificationMuted, settings.Island.HiddenPlayers) = (muted, hidden);
         settings.General.LiveGlass = current.General.LiveGlass;
         settings.LiveWallpaperCapture = current.LiveWallpaperCapture;
         settings.Rainmeter.CustomExePath = current.Rainmeter.CustomExePath;   // a program to start on this PC
@@ -204,7 +205,7 @@ internal static class DataBackup
     internal static int DropRemote(IslandSettings? island, IEnumerable<WidgetInstance>? widgets, AppSettings current)
     {
         static string[] Items(WidgetInstance w) => w?.Options?.GetValueOrDefault("items")?.Split('|', StringSplitOptions.RemoveEmptyEntries) ?? [];
-        var known = current.Widgets.Concat(current.Previous?.Widgets ?? []).SelectMany(Items).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var known = current.Widgets.Concat(current.Previous?.Widgets ?? []).Concat(current.BeforeRule?.Widgets ?? []).SelectMany(Items).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var dropped = 0;
         if (island?.WallpaperFolder is { Length: > 0 } folder && !OnThisPc(folder) && folder != current.Island.WallpaperFolder)
         {
@@ -250,7 +251,7 @@ internal static class DataBackup
             var settings = JsonSerializer.Deserialize<AppSettings>(input, Json.ReadOptions);
             if (settings?.Island is null || settings.General is null) throw new InvalidDataException("Invalid settings.");
             var aiPaused = KeepAccess(settings, current);
-            leftOut += Launcher.OwnWords.DropRemote(settings.General.LauncherWords, current.General.LauncherWords) + Services.WindowPlaces.DropRemote(settings.General.Desks, current.General.Desks) + DropPicture(settings.MusicMode, current.MusicMode) + DropRemote(settings.Island, settings.Widgets, current) + (settings.Previous is { } before ? DropRemote(before.Island, before.Widgets, current) : 0);
+            leftOut += Launcher.OwnWords.DropRemote(settings.General.LauncherWords, current.General.LauncherWords) + Services.WindowPlaces.DropRemote(settings.General.Desks, current.General.Desks) + DropPicture(settings.MusicMode, current.MusicMode) + DropRemote(settings.Island, settings.Widgets, current) + (settings.Previous is { } before ? DropRemote(before.Island, before.Widgets, current) : 0) + (settings.BeforeRule is { } own ? DropRemote(own.Island, own.Widgets, current) : 0);
             if (!Json.Write(file, settings)) throw new IOException("Cannot prepare restored settings.");
             return aiPaused;
         }

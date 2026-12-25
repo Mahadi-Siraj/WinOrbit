@@ -332,6 +332,14 @@ public sealed class MonthView : Grid
 /// <summary>Small UI construction helpers for code-built views.</summary>
 public static class Ui
 {
+    /// <summary>Do <paramref name="act"/> once, that much later, on the UI thread.</summary>
+    public static void After(int ms, Action act)
+    {
+        var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
+        t.Tick += (_, _) => { t.Stop(); act(); };
+        t.Start();
+    }
+
     public static TextBlock Text(string text, string style = "Text.Body", double? size = null, FontWeight? weight = null, string? brush = null)
     {
         var t = new TextBlock { Text = text };

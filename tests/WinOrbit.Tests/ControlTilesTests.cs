@@ -37,11 +37,10 @@ public sealed class ControlTilesTests
     public void A_refused_profile_is_left_alone_for_an_hour_and_others_are_not()
     {
         var now = new DateTime(2026, 3, 10, 12, 0, 0, DateTimeKind.Utc);
-        var no = ("gaming", now + Services.ProfileService.RefusalLasts);
+        var no = new Dictionary<string, DateTime> { ["gaming"] = now + Services.ProfileService.RefusalLasts };
         Assert.True(Services.ProfileService.Refused(no, "gaming", now.AddMinutes(59)));
         Assert.False(Services.ProfileService.Refused(no, "gaming", now.AddHours(1)));
         Assert.False(Services.ProfileService.Refused(no, "study", now));
-        Assert.False(Services.ProfileService.Refused(null, "gaming", now));
     }
 
     [Theory]

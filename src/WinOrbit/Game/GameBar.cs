@@ -240,6 +240,7 @@ internal sealed class GameBarWindow : Window
 
     public void ShowOn(MonitorInfo mon)
     {
+        if (_closing && IsVisible) { Opacity = 1; BeginAnimation(OpacityProperty, Motion.Still ? null : new DoubleAnimation(1, TimeSpan.FromMilliseconds(120))); }   // wanted back while it faded
         _closing = false;
         _mon = mon;
         ApplyCaptureRule();

@@ -53,6 +53,7 @@ public sealed class PrivacyIndicator : IDisposable
     private readonly List<(IAudioSessionManager2 Manager, SessionCreated Sink)> _managers = new();
     private readonly Dictionary<string, (IAudioSessionControl2 Control, IntPtr Sink)> _watched = new();
     private SessionEvents? _events;
+    private (IReadOnlyList<string> Mic, IReadOnlyList<string> Cam, IReadOnlyList<string> Loc) _read = ([], [], []);   // the watcher thread's own
 
     public PrivacyIndicator(Dispatcher ui) => _ui = ui;
 
@@ -96,7 +97,9 @@ public sealed class PrivacyIndicator : IDisposable
         var mic = Merge(InUse("microphone"), RecordingApps());
         var cam = InUse("webcam");
         var loc = InUse("location");
-        if (mic.SequenceEqual(Microphone) && cam.SequenceEqual(Camera) && loc.SequenceEqual(Location)) return;
+        // Compared with what was read last, not with what the UI thread has got round to showing.
+        if (mic.SequenceEqual(_read.Mic) && cam.SequenceEqual(_read.Cam) && loc.SequenceEqual(_read.Loc)) return;
+        _read = (mic, cam, loc);
         _ui.BeginInvoke(() =>
         {
             Microphone = mic; Camera = cam; Location = loc;

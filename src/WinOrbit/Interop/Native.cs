@@ -545,6 +545,8 @@ public static partial class Native
     [LibraryImport(User32, EntryPoint = "RegisterClipboardFormatW", StringMarshalling = StringMarshalling.Utf16)]
     public static partial uint RegisterClipboardFormat(string name);
     [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool IsClipboardFormatAvailable(uint format);
+    /// <summary>Goes up with every change of the clipboard, whoever makes it.</summary>
+    [LibraryImport(User32)] public static partial uint GetClipboardSequenceNumber();
     [LibraryImport(User32)] public static partial IntPtr RegisterPowerSettingNotification(IntPtr recipient, ref Guid setting, int flags);
     [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool UnregisterPowerSettingNotification(IntPtr handle);
     [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool LockWorkStation();
