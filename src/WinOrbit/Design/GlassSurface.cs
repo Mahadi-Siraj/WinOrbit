@@ -148,9 +148,9 @@ public partial class GlassSurface : ContentControl
         }
         else { _lens = null; _liquid = null; }
         Wear();
-        if (wasLiquid != (_liquid is not null) && SampleWallpaper) UpdateBackdrop();   // with or without the margin beyond the edge
         if (HasLens) { UpdateLensShape(); UpdateLight(); }
         else Redraw(false);
+        if (wasLiquid != (_liquid is not null) && SampleWallpaper) UpdateBackdrop();   // with or without the margin beyond the edge
     }
 
     /// <summary>The theme's liquid strength (0 = the classic curved edge).</summary>
@@ -325,6 +325,7 @@ public partial class GlassSurface : ContentControl
         if (!_hooked) return;
         _hooked = false;
         Leave();
+        Resting.Drop(this);
         _settle?.Stop();
         _pointer = null;
         _over = false;

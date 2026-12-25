@@ -101,6 +101,7 @@ internal sealed unsafe class GlassPlates : IDisposable
     /// </summary>
     public bool Set(object glass, IntPtr host, string device, in PlateLook look, bool liquid, bool inCaptures, bool now)
     {
+        lock (_gpu.Gate) if (_closed || !_pictures.ContainsKey(device)) return false;   // before it is on the sheet, where nobody would take it off again
         if (!_sheets.TryGetValue(host, out var sheet))
         {
             sheet = new Sheet(this, host, inCaptures);
@@ -137,7 +138,7 @@ internal sealed unsafe class GlassPlates : IDisposable
                 sheet.Changed = true;
             }
             if (empty) sheet.Hide();   // the window stays for the next time: it costs nothing while hidden
-            else DrawSoon();
+            DrawSoon();                // emptied too, or the next time would begin with a glimpse of this one
             return;
         }
     }
@@ -191,7 +192,7 @@ internal sealed unsafe class GlassPlates : IDisposable
                     lock (_gpu.Gate)
                     {
                         if (_closed) return;
-                        Draw(sheet, pic);
+                        if (string.Equals(sheet.Device, device, StringComparison.OrdinalIgnoreCase)) Draw(sheet, pic);   // not if it went to another screen meanwhile
                     }
             }
         }
@@ -221,7 +222,7 @@ internal sealed unsafe class GlassPlates : IDisposable
 
     private void Draw(Sheet sheet, Picture pic)
     {
-        if (sheet.Plates.Count == 0) { sheet.Changed = false; return; }
+        if (sheet.Plates.Count == 0 && sheet.Chain == IntPtr.Zero) { sheet.Changed = false; return; }
         if (!sheet.Ready(_gpu.Device, _gpu.Context, _composition)) return;
         sheet.Changed = false;
         Direct3D.Prepare(_gpu.Context, _corners, _constants, pic.View, _sampler, _blend);

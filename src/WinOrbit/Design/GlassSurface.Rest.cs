@@ -29,7 +29,7 @@ public partial class GlassSurface
     /// <summary>The same once nothing has come of it for a while (glass that is hidden, or see-through as a whole).</summary>
     internal const int RareLookMs = 500, RareAfter = 40;
     /// <summary>Frames both draw it: until the sheet is on the screen, and until WPF's picture is.</summary>
-    private const int LandFrames = 2, LeaveFrames = 3;
+    private const int LandFrames = 2, LeaveFrames = 3, JumpFrames = 2;
 
     // Clicks fall through a pixel that is fully clear, so the window keeps this much of a backdrop.
     private static readonly SolidColorBrush Held = Frozen(Color.FromArgb(1, 0, 0, 0));
@@ -108,6 +108,14 @@ public partial class GlassSurface
         else if (_lens is { } c) { look.Shape = PlateLook.Of(c.Shape); look.Radii = PlateLook.Of(c.Radii); look.Light = PlateLook.Of(c.Light); look.Lens = new((float)c.Rim, 0, 0, 0); }
         else { look.Shape = PlateLook.Of(new Point4D(ActualWidth, ActualHeight, 1, 0)); look.Radii = PlateLook.Of(LiquidGlassEffect.Corners(CornerRadius, ActualWidth, ActualHeight)); }
         return look;
+    }
+
+    /// <summary>Whether <paramref name="now"/> hides <paramref name="old"/>, but for the few pixels an animation goes in a frame.</summary>
+    internal static bool Covers(Seat now, Seat old)
+    {
+        var r = new Rect(now.X, now.Y, now.Width, now.Height);
+        r.Inflate(24, 24);
+        return r.Contains(new Rect(old.X, old.Y, old.Width, old.Height));
     }
 
     internal static Rect Within(Seat seat, int windowWidth, int windowHeight) =>
@@ -204,6 +212,8 @@ public partial class GlassSurface
     {
         if (_drawn == Drawn.ByWpf) return;
         Watch(false);
+        // With Reduced Motion it goes to its new size at once, and what stands out from under it has to go as soon as it can.
+        var jumped = _seat is { } old && See() is { } now && !Covers(now, old);
         var alone = _drawn == Drawn.ByPlate;
         _drawn = Drawn.ByWpf;
         _seat = null;
@@ -211,7 +221,7 @@ public partial class GlassSurface
         if (ReferenceEquals(Backdrop, Held)) Backdrop = _brush;
         Wear();
         if (alone) UpdateShadowClip();
-        if (IsVisible && _hooked) { _leaveIn = LeaveFrames; Resting.Count(this); }
+        if (IsVisible && _hooked) { _leaveIn = jumped ? JumpFrames : LeaveFrames; Resting.Count(this); }
         else { _leaveIn = 0; Hub.LiveGlass?.Unrest(this); }
     }
 
@@ -272,6 +282,9 @@ public partial class GlassSurface
             if (!Waiting.Contains(g)) Waiting.Add(g);
             Go();
         }
+
+        /// <summary>Its window is closing: these lists live as long as the app, and it must not.</summary>
+        public static void Drop(GlassSurface g) { Waiting.Remove(g); OnSheets.Remove(g); }
 
         public static void Go()
         {

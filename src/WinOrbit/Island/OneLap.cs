@@ -338,7 +338,7 @@ internal sealed class OneLap
         void Under()
         {
             if (island != IntPtr.Zero && path.Behind(at))
-                Native.SetWindowPos(new WindowInteropHelper(notch).Handle, island, 0, 0, 0, 0, Native.SWP_NOACTIVATE | Native.SWP_NOMOVE | Native.SWP_NOSIZE);
+                Native.SetWindowPos(new WindowInteropHelper(notch).Handle, Hub.LiveGlass?.LowestOf(island) ?? island, 0, 0, 0, 0, Native.SWP_NOACTIVATE | Native.SWP_NOMOVE | Native.SWP_NOSIZE);
         }
     }
 }

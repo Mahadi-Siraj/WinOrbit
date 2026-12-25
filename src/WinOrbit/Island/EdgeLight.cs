@@ -220,7 +220,7 @@ internal sealed class EdgeLight
             if (handle == IntPtr.Zero) return;
             Native.SetWindowPos(handle, Native.HWND_TOPMOST, box.X, box.Y, box.Width, box.Height, Native.SWP_NOACTIVATE);
             if (below is not null && new WindowInteropHelper(below).Handle is var over && over != IntPtr.Zero)
-                Native.SetWindowPos(handle, over, 0, 0, 0, 0, Native.SWP_NOACTIVATE | Native.SWP_NOMOVE | Native.SWP_NOSIZE);
+                Native.SetWindowPos(handle, Hub.LiveGlass?.LowestOf(over) ?? over, 0, 0, 0, 0, Native.SWP_NOACTIVATE | Native.SWP_NOMOVE | Native.SWP_NOSIZE);
         }
     }
 
