@@ -219,20 +219,40 @@ public sealed class WinNotifications : IDisposable
     }
 
     /// <summary>What the card says: the sender or subject, then the app and the message (or just the app when text is hidden).</summary>
-    internal static (string Title, string Sub) CardTexts(WinNote n, bool showText) =>
-        !showText ? (n.App, Lang.T("New notification"))
-        : n.Body.Length == 0 ? (n.Title, n.App)
-        : (n.Title, n.App + " · " + n.Body);
+    internal static (string Title, string Sub) CardTexts(WinNote n, bool showText, int count = 1)
+    {
+        var news = count > 1 ? Lang.F($"{count} new") : "";
+        if (!showText) return (n.App, count > 1 ? Lang.F($"{count} new notifications") : Lang.T("New notification"));
+        return (n.Title, string.Join(" · ", new[] { n.App, news, n.Body }.Where(t => t.Length > 0)));
+    }
+
+    /// <summary>The same app about the same thing (a chat, a build): they share one card. With the text hidden, the same app is enough.</summary>
+    internal static bool Belong(WinNote a, WinNote b, bool showText) =>
+        a.AppId == b.AppId && a.App == b.App && (!showText || a.Title == b.Title);
+
+    /// <summary>A new notification joins the ones on show if it belongs to them, else it starts afresh. Newest first; one that an app sent again counts once.</summary>
+    internal static List<WinNote> Join(IReadOnlyList<WinNote> showing, WinNote n, bool showText) =>
+        showing.Count > 0 && Belong(showing[0], n, showText)
+            ? [.. showing.Where(o => o.Id != n.Id).Append(n).OrderByDescending(o => o.At)]
+            : [n];
+
+    /// <summary>The list (newest first) with everything that belongs together in one pile, at the place of its newest.</summary>
+    internal static List<List<WinNote>> Piles(IEnumerable<WinNote> notes, bool showText)
+    {
+        var piles = new List<List<WinNote>>();
+        foreach (var n in notes)
+            if (piles.Find(p => Belong(p[0], n, showText)) is { } pile) pile.Add(n);
+            else piles.Add([n]);
+        return piles;
+    }
+
+    /// <summary>What a pile's row says: its newest three messages, the same words once.</summary>
+    internal static string[] Lines(IEnumerable<WinNote> pile) => [.. pile.Select(n => n.Body).Where(b => b.Length > 0).Distinct().Take(3)];
 
     internal static bool SameNotification(WinNote a, WinNote b) =>
         a.Id == b.Id && a.At == b.At && a.AppId == b.AppId && a.App == b.App && a.Title == b.Title && a.Body == b.Body;
 
-    public void Dismiss(WinNote note)
-    {
-        if (!CanRead(Session)) return;
-        DismissMatching([note], Lookup, Remove);
-        Refresh();
-    }
+    internal void Dismiss(IReadOnlyList<WinNote> pile) => _ = DismissAllAsync(pile, Session);
 
     /// <summary>
     /// Dismisses the notifications the user confirmed, off the UI thread because there can be hundreds. Stops if

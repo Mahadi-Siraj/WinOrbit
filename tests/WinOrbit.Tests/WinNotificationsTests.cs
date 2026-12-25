@@ -97,6 +97,39 @@ public class WinNotificationsTests
         Assert.Equal(("Messages", "New notification"), WinNotifications.CardTexts(n, false));
         Assert.Equal(("Alex", "Messages"), WinNotifications.CardTexts(n with { Body = "" }, true));
     }
+
+    [Fact]
+    public void More_from_the_same_chat_counts_on_one_card()
+    {
+        var one = new WinNote(1, "id", "Messages", "Alex", "Hi", Now);
+        var two = one with { Id = 2, Body = "Are you there?", At = Now.AddSeconds(3) };
+        var pile = WinNotifications.Join([], one, true);
+        pile = WinNotifications.Join(pile, two, true);
+        Assert.Equal([two, one], pile);
+        Assert.Equal(("Alex", "Messages · 2 new · Are you there?"), WinNotifications.CardTexts(pile[0], true, pile.Count));
+        Assert.Equal(("Messages", "2 new notifications"), WinNotifications.CardTexts(pile[0], false, pile.Count));
+        Assert.Equal(2, WinNotifications.Join(pile, two with { Body = "Are you there??" }, true).Count);   // the app changed it: not a third
+        var late = one with { Id = 3, At = Now.AddSeconds(-5) };
+        Assert.Equal([two, one, late], WinNotifications.Join(pile, late, true));   // the newest stays in front
+        var other = one with { Id = 4, Title = "Sam" };
+        Assert.Equal([other], WinNotifications.Join(pile, other, true));
+        Assert.Equal(3, WinNotifications.Join(pile, other, false).Count);   // no names on show: one card for the app
+        Assert.Single(WinNotifications.Join(pile, one with { Id = 5, AppId = "mail", App = "Mail" }, false));
+    }
+
+    [Fact]
+    public void The_tab_keeps_a_chat_together_at_the_place_of_its_newest()
+    {
+        var a = new WinNote(1, "id", "Messages", "Alex", "Hi", Now);
+        var mail = new WinNote(2, "mail", "Mail", "Invoice", "", Now.AddMinutes(-1));
+        WinNote[] list = [a, mail, a with { Id = 3, Body = "Hey" }, a with { Id = 4, Title = "Sam" }, a with { Id = 5 }];
+        Assert.Equal([[1u, 3, 5], [2u], [4u]], WinNotifications.Piles(list, true).Select(p => p.Select(n => n.Id).ToArray()));
+        Assert.Equal([[1u, 3, 4, 5], [2u]], WinNotifications.Piles(list, false).Select(p => p.Select(n => n.Id).ToArray()));
+        Assert.Empty(WinNotifications.Piles([], true));
+        Assert.Equal(["Hi", "Hey"], WinNotifications.Lines(WinNotifications.Piles(list, true)[0]));   // the same words once
+        Assert.Empty(WinNotifications.Lines([mail]));
+        Assert.Equal(3, WinNotifications.Lines(Enumerable.Range(0, 9).Select(i => a with { Body = "m" + i })).Length);
+    }
 }
 
 public class IslandLayoutTests

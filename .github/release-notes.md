@@ -24,6 +24,7 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 - ⏻ **Restart, shut down, sign out and screen off** from the launcher. The first Enter only asks, and apps with unsaved work can still stop it
 - 🎛️ **Your own Control Centre**: choose its eight switches, with new ones for Timer, Screenshot, Lock, Screen off, Music Mode and Skylight
 - ⭕ **A rim that tells the time of day**: choose *Day* and a fine line fills round the island from morning to midnight, or round your focus block while one runs
+- 🗂️ **Five messages, one card**: notifications from the same chat share one card that counts, and one row in the tab
 - 🤫 **Quiet during calls**: switch it on and cards wait while an app uses your microphone, then one line says what there was
 - 📊 **Your focus week**: the Focus tab shows the last seven days of finished blocks as small bars
 - 📡 **No internet, and back online**: the island says when the Wi-Fi is still connected but the internet behind it is gone, and when it returns

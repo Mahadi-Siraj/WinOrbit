@@ -17,15 +17,27 @@ public partial class IslandWindow
 {
     private static readonly Color NoteTint = Color.FromRgb(0x8E, 0xA4, 0xC8);
 
+    private List<WinNote> _pile = [];   // what the notification card on show stands for
+    private int _pileCard;
+
     /// <summary>A new notification: a card, unless the island is open (then the tab updates instead).</summary>
     public void NotificationArrived(WinNote n)
     {
         if (!S.Notifications || Held("notification")) return;
-        var (title, sub) = WinNotifications.CardTexts(n, S.NotificationText);
-        ShowCard(GlyphBell, title, sub, NoteTint, 6, logo: n.Logo,
-            onClick: () => WinNotifications.Open(n),
-            actions: new (string, string, Action)[] { (Glyph.Cancel, Lang.T("Dismiss"), () => Hub.Island.Notes.Dismiss(n)) });
+        ShowNote(n, () => WinNotifications.Open(n), Hub.Island.Notes.Dismiss);
     }
+
+    /// <summary>More from the same chat while its card is up: the card stays, counts and shows the newest.</summary>
+    private void ShowNote(WinNote n, Action open, Action<IReadOnlyList<WinNote>> dismiss)
+    {
+        var pile = WinNotifications.Join(CardShowing > 0 && CardShowing == _pileCard ? _pile : [], n, S.NotificationText);
+        var (title, sub) = WinNotifications.CardTexts(pile[0], S.NotificationText, pile.Count);
+        ShowCard(GlyphBell, title, sub, NoteTint, 6, logo: n.Logo, onClick: open,
+            actions: new (string, string, Action)[] { (Glyph.Cancel, DismissName(pile.Count), () => dismiss(pile)) });
+        (_pile, _pileCard) = (pile, CardShowing);
+    }
+
+    private static string DismissName(int count) => count > 1 ? Lang.F($"Dismiss all {count}") : Lang.T("Dismiss");
 
     public void OnNotificationsChanged()
     {
@@ -74,9 +86,9 @@ public partial class IslandWindow
         var stack = new StackPanel();
         var now = DateTimeOffset.Now;
         var i = 0;
-        foreach (var n in shown)
+        foreach (var pile in WinNotifications.Piles(shown, S.NotificationText))
         {
-            var row = NoteRow(n, now);
+            var row = NoteRow(pile, now);
             stack.Children.Add(row);
             if (i < 8) Motion.Enter(row, 6, 200 + i * 30);
             i++;
@@ -96,8 +108,9 @@ public partial class IslandWindow
         if (failed > 0) Dialogs.Message("Some notifications stayed", Lang.F($"Windows could not dismiss {failed}. Check notification access and try again."));
     }
 
-    private FrameworkElement NoteRow(WinNote n, DateTimeOffset now)
+    private FrameworkElement NoteRow(List<WinNote> pile, DateTimeOffset now)
     {
+        var n = pile[0];
         var row = new Press { Margin = new Thickness(0, 0, 4, 6), Padding = new Thickness(10, 8, 6, 8), CornerRadius = new CornerRadius(14) };
         row.SetResourceReference(Border.BackgroundProperty, "T.Input");
         var g = Ui.Grid("auto,*,auto", "auto");
@@ -105,16 +118,17 @@ public partial class IslandWindow
 
         var text = new StackPanel { Margin = new Thickness(10, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
         var top = new Grid();
-        top.Children.Add(Ui.Text(n.App, "Text.Caption", 11).With(t => { t.TextTrimming = TextTrimming.CharacterEllipsis; t.Margin = new Thickness(0, 0, 44, 0); }));
+        top.Children.Add(Ui.Text(pile.Count > 1 ? $"{n.App} · {pile.Count}" : n.App, "Text.Caption", 11).With(t => { t.TextTrimming = TextTrimming.CharacterEllipsis; t.Margin = new Thickness(0, 0, 44, 0); }));
         top.Children.Add(Ui.Text(WinNotifications.When(n.At, now), "Text.Caption", 11).With(t => t.HorizontalAlignment = HorizontalAlignment.Right));
         text.Children.Add(top);
         var showText = S.NotificationText;
         text.Children.Add(Ui.Text(showText ? n.Title : Lang.T("New notification"), "Text.Body", 13, FontWeights.SemiBold).With(t => { t.TextTrimming = TextTrimming.CharacterEllipsis; t.Margin = new Thickness(0, 1, 0, 0); }));
-        if (showText && n.Body.Length > 0)
-            text.Children.Add(Ui.Text(n.Body, "Text.Sub", 12).With(t => { t.TextWrapping = TextWrapping.Wrap; t.TextTrimming = TextTrimming.CharacterEllipsis; t.MaxHeight = 34; t.Margin = new Thickness(0, 1, 0, 0); }));
+        var lines = showText ? WinNotifications.Lines(pile) : [];
+        foreach (var line in lines)
+            text.Children.Add(Ui.Text(line, "Text.Sub", 12).With(t => { t.TextWrapping = lines.Length > 1 ? TextWrapping.NoWrap : TextWrapping.Wrap; t.TextTrimming = TextTrimming.CharacterEllipsis; t.MaxHeight = 34; t.Margin = new Thickness(0, 1, 0, 0); }));
         g.Children.Add(text.At(0, 1));
 
-        var close = Ui.IconButton(Glyph.Cancel, "Dismiss", () => Hub.Island.Notes.Dismiss(n), 26);
+        var close = Ui.IconButton(Glyph.Cancel, DismissName(pile.Count), () => Hub.Island.Notes.Dismiss(pile), 26);
         close.VerticalAlignment = VerticalAlignment.Top;
         close.Opacity = 0;
         g.Children.Add(close.At(0, 2));
@@ -127,7 +141,7 @@ public partial class IslandWindow
         var menu = new ContextMenu();
         menu.Items.Add(new MenuItem { Header = Lang.F($"Open {n.App}") }.With(m => m.Click += (_, _) => { WinNotifications.Open(n); Collapse(); }));
         menu.Items.Add(new MenuItem { Header = muted ? Lang.F($"Pop up again for {n.App}") : Lang.F($"Don't pop up for {n.App}") }.With(m => m.Click += (_, _) => { MuteApp(n.App, !muted); }));
-        menu.Items.Add(new MenuItem { Header = Lang.T("Dismiss") }.With(m => m.Click += (_, _) => Hub.Island.Notes.Dismiss(n)));
+        menu.Items.Add(new MenuItem { Header = DismissName(pile.Count) }.With(m => m.Click += (_, _) => Hub.Island.Notes.Dismiss(pile)));
         row.ContextMenu = menu;
 
         System.Windows.Automation.AutomationProperties.SetName(row, Lang.F($"Open {n.App}"));
@@ -166,9 +180,7 @@ public partial class IslandWindow
     /// <summary>Preview (Island settings › Preview): a sample notification card, made up on the spot.</summary>
     private void DemoNotification()
     {
-        var sample = new WinNote(0, "", Lang.T("Messages"), Lang.T("Alex"), Lang.T("Are we still on for 6? I booked the table near the window."), DateTimeOffset.Now);
-        var (title, sub) = WinNotifications.CardTexts(sample, S.NotificationText);
-        ShowCard(GlyphBell, title, sub, NoteTint, 6, onClick: () => { },
-            actions: new (string, string, Action)[] { (Glyph.Cancel, Lang.T("Dismiss"), () => { }) });
+        var sample = new WinNote((uint)Environment.TickCount, "", Lang.T("Messages"), Lang.T("Alex"), Lang.T("Are we still on for 6? I booked the table near the window."), DateTimeOffset.Now);
+        ShowNote(sample, () => { }, _ => { });
     }
 }

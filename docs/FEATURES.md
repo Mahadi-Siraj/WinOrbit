@@ -257,7 +257,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Activity queue: one primary, two side bubbles, "+N" for the rest; scroll to cycle
 - [ ] Brief cards overlay music for 3 s, then music returns
 - [ ] User-ordered priority categories; profiles can override
-- [ ] Merge duplicates into one card with a counter
+- [x] Notifications from the same chat share one card with a counter, and one row in the tab *(2.1)*
 - [ ] Notification history (local, opt-in, 1 h / 24 h / 7 days)
 - [ ] Hide notification text while sharing the screen
 - [x] Per-app mute; quiet for a while (right-click the island)
