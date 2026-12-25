@@ -233,6 +233,7 @@ public sealed partial class SettingsPage : PageBase
             HotkeyRow("Copy text from screen", G.HotkeyText, v => G.HotkeyText = v),
             HotkeyRow("Pick a colour from the screen", G.HotkeyColour, v => G.HotkeyColour = v),
             HotkeyRow("Open or close the dashboard", G.HotkeyDashboard, v => G.HotkeyDashboard = v),
+            HotkeyRow("Open or close the Control Centre", G.HotkeyControls, v => G.HotkeyControls = v),
             HotkeyRow("Magnifying lens", G.HotkeyLens, v => G.HotkeyLens = v),
             HotkeyRow("Screenshot or record the screen", G.HotkeyCapture, v => G.HotkeyCapture = v),
             HotkeyRow("Show or hide the game bar", G.HotkeyGameBar, v => G.HotkeyGameBar = v),

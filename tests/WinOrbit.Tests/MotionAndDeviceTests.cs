@@ -576,6 +576,16 @@ public class MotionAndDeviceTests
     [InlineData("SanDisk Ultra", false)]
     public void Generic_usb_parts_are_not_announced(string name, bool generic) => Assert.Equal(generic, DeviceEvents.IsGeneric(name));
 
+    [Theory]
+    [InlineData(false, "media", "controls", false)]
+    [InlineData(true, "controls", "controls", true)]
+    [InlineData(true, "media", "controls", false)]   // open on another tab: go there
+    [InlineData(true, "media", null, true)]          // the island's own shortcut
+    [InlineData(false, "media", null, false)]
+    [InlineData(true, "media", "wallpaper", true)]   // a tab you don't keep
+    public void A_tabs_shortcut_closes_only_from_its_tab(bool open, string on, string? wanted, bool closes) =>
+        Assert.Equal(closes, IslandWindow.Closes(open, on, wanted, ["media", "controls"]));
+
     [Fact]
     public void A_key_decides_what_the_wheel_turns()
     {

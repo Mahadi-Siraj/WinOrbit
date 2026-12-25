@@ -329,11 +329,11 @@ public partial class IslandWindow
     }
 
     /// <summary>Opens on this tab, if you keep it; else where it would have opened.</summary>
-    internal void ExpandOn(string tab)
+    internal void ExpandOn(string tab, bool keyboard = false)
     {
         var kept = ActiveTabs().Contains(tab);
         if (kept && !_expanded) _tab = tab;
-        Expand(false);
+        Expand(keyboard);
         if (kept && _expanded && _tab != tab) ShowTab(tab);
     }
 

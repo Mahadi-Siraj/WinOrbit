@@ -267,7 +267,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Two tile sizes; "↗" on tiles that only open Settings
 - [ ] Now-playing row at the top
 - [ ] Edit mode on the island itself to rearrange tiles (adding and removing is in settings)
-- [ ] Hotkey for the Control Centre (rebindable)
+- [x] Hotkey for the Control Centre (rebindable, none by default) *(2.1)*
 - [x] Microphone selector beside the output one; a mute goes along to the next microphone *(2.1)*
 - [ ] Projection mode button (Win+P panel)
 - [ ] Connect/disconnect paired Bluetooth audio devices
@@ -278,7 +278,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Profile switcher tile
 - [ ] Mic and speaker test (level meter + test tone)
 - [x] Scroll on island = volume, Shift+scroll = brightness, Ctrl+scroll = current app's volume *(2.1)*
-- [ ] Option to show nothing on volume changes
+- [x] Option to show nothing on volume changes (**Volume and brightness meter** off)
 - [x] The volume pill shows which output is playing (headphones, screen or speakers) when there are several *(2.1)*
 
 ### Widgets, clocks and desktop — [12 §43–47](research/12-design-activities-controls-widgets.md#43-widgets)
@@ -375,7 +375,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [x] Right-click menu with quiet and hide for a while; one line at the end says what was held *(2.1)* (through mode: below)
 - [ ] Click-through ("through") mode
 - [x] Ignore the wheel for 300 ms after the pointer arrives
-- [ ] Rebindable shortcuts for Music Mode, mic mute, through mode, Control Centre
+- [ ] Rebindable shortcut for through mode (Music Mode, mic mute and the Control Centre have theirs)
 - [ ] Animated gesture diagrams in Settings; each gesture can be turned off
 - [ ] Separate switches for spring overshoot and pulsing effects
 - [ ] Text scales with Windows' text size; the island grows in height

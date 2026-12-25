@@ -476,6 +476,8 @@ public sealed class GeneralSettings
     /// <summary>Opens the magnifying lens, or sends it home. None by default.</summary>
     public string HotkeyLens { get; set; } = "";
     public string HotkeyDashboard { get; set; } = "";
+    /// <summary>Opens the island on the Control Centre, or closes it there. None by default.</summary>
+    public string HotkeyControls { get; set; } = "";
     /// <summary>Web search in the launcher opens this engine in the user's own browser: duckduckgo, google or bing.</summary>
     public string SearchEngine { get; set; } = "duckduckgo";
     /// <summary>The launcher also finds files and folders by name, from Windows' own search index.</summary>

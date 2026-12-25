@@ -116,10 +116,16 @@ public partial class IslandWindow
     private static double EvenWidth(double width, double min, double max) => Math.Round(Math.Clamp(width, min, max) / 2) * 2;
 
     // ------------------------------------------------------------------ expand / collapse
-    public void Toggle(bool keyboard)
+    public void Toggle(bool keyboard, string? tab = null)
     {
-        if (_expanded) Collapse(); else Expand(keyboard);
+        if (Closes(_expanded, _tab, tab, ActiveTabs())) Collapse();
+        else if (tab is null) Expand(keyboard);
+        else ExpandOn(tab, keyboard);
     }
+
+    /// <summary>A second press closes the island, unless the shortcut is for a tab you keep and another one is open: then it goes there.</summary>
+    internal static bool Closes(bool open, string on, string? wanted, IReadOnlyCollection<string> tabs) =>
+        open && (wanted is null || wanted == on || !tabs.Contains(wanted));
 
     public void Expand(bool keyboard)
     {

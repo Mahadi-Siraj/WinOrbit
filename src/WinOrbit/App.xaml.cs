@@ -394,6 +394,7 @@ public partial class App : Application
         Reg(g.HotkeyColour, Capture.ColourPick.Start);
         Reg(g.HotkeyLens, Capture.ReadingLens.Toggle);
         Reg(g.HotkeyDashboard, Day.Dashboard.Toggle);
+        Reg(g.HotkeyControls, () => Hub.Island.Toggle(true, "controls"));
         Reg(g.HotkeyCapture, () => Capture.ScreenCapture.Start());
         Reg(g.HotkeyGameBar, () => Hub.GameBar.Toggle());
         Reg(g.HotkeyMic, () => Hub.Island.ToggleMic());

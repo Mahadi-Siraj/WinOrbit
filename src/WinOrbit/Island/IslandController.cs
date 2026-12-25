@@ -260,14 +260,15 @@ public sealed class IslandController
         (_windows.FirstOrDefault(w => w.Device == device) ?? _windows.FirstOrDefault(w => w.IsOpen)
             ?? _windows.FirstOrDefault(w => w.Device == Monitors.Primary.Device) ?? _windows.FirstOrDefault())?.LapFrom();
 
-    public void Toggle(bool keyboard)
+    /// <param name="tab">Open on this tab, and close only from it.</param>
+    public void Toggle(bool keyboard, string? tab = null)
     {
         if (_windows.Count == 0) return;
         if (Rest.Away) Rest.ComeBack();   // its shortcut calls it back early
         // Act on the island under the cursor's display when there are several.
         Native.GetCursorPos(out var p);
         var device = Monitors.FromPoint(p.X, p.Y).Device;
-        (_windows.FirstOrDefault(w => w.Device == device) ?? _windows[0]).Toggle(keyboard);
+        (_windows.FirstOrDefault(w => w.Device == device) ?? _windows[0]).Toggle(keyboard, tab);
     }
 
     /// <summary>Opens the island on this tab, or just opens it when the tab isn't among the user's own.</summary>

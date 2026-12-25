@@ -8,6 +8,7 @@ Quick answers (SmartScreen, memory, Windows 10, privacy) are in the [FAQ](FAQ.md
 |---|---|
 | Open WinOrbit | Tray icon (click), Start menu, or **Ctrl+Alt+G** |
 | Open the Dynamic Island with the keyboard | **Ctrl+Alt+Space** (if another app owns it, WinOrbit moves it to **Ctrl+Alt+I** and tells you on Settings) |
+| Open the Control Centre with the keyboard | A shortcut of your own (Settings › Keyboard shortcuts › **Open or close the Control Centre**); press it again to close |
 | Show / hide all widgets | **Ctrl+Alt+W** |
 | Jump between sections | **Ctrl+1 … Ctrl+9** in the main window |
 | Undo / redo theme edits | **Ctrl+Z / Ctrl+Y** in the Liquid Glass Editor |
