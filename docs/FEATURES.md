@@ -193,7 +193,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [x] Paused state that still looks good; instrumental layout for songs without lyrics *(2.1)*
 - [ ] Intensity slider (Off / Subtle / Full) and Liquid intensity slider
 - [ ] Rise / Drift / Wave word entrances; heavier weight on louder sections (variable font)
-- [ ] Echo for repeated words ("oh, oh, oh")
+- [x] Echo for repeated words ("oh, oh, oh") in Lines and Big Word *(2.1)*
 - [x] **Big Word** lyrics: one huge word at a time *(2.1)*
 - [x] **C** jumps to the next chorus, with marks under the position bar *(2.1)*
 - [x] Edge light in the cover's colours, brighter with the music, never flashing *(2.1)*

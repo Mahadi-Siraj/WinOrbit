@@ -85,7 +85,13 @@ internal sealed class BigWordStage : LyricStage
     private readonly Dictionary<int, Word> _shown = new();
     private readonly List<int> _old = new();
 
-    protected override void Load() => _beats = WordBeat.Plan(Lines);
+    private int[] _again = [];
+
+    protected override void Load()
+    {
+        _beats = WordBeat.Plan(Lines);
+        _again = Echoes.Count([.. _beats.Select(b => b.Text)]);
+    }
 
     internal override void Relayout() { _shown.Clear(); Visuals.Clear(); }
 
@@ -112,11 +118,12 @@ internal sealed class BigWordStage : LyricStage
             if (!_shown.TryGetValue(i, out var word))
             {
                 if (at < beat.Shown) continue;
-                _shown[i] = word = new Word(this, beat.Text);
+                _shown[i] = word = new Word(this, beat.Text, Lite || Still ? 0 : _again[i]);
                 Visuals.Add(word.Root);
             }
             word.Set(Out(shown), at >= beat.At, Phase(at, beat.At, 0.09), Back(Phase(at, beat.At, Pop)),
                 beat.Rises ? Out(Phase(at, beat.Leaves, Settle)) : 0, Out(Phase(at, beat.Gone, beat.Rises ? Settle : Fade)));
+            if (word.Rings is { } rings) Echo(rings, at, beat.At);
         }
         if (now + 2 < _beats.Length) Phase(at, _beats[now + 2].Shown, 0);
     }
@@ -134,8 +141,9 @@ internal sealed class BigWordStage : LyricStage
         private readonly BitmapCache _picture;
         private readonly double _middle, _above, _below, _small, _step;
         internal readonly (ContainerVisual, double, double)[] Loose;
+        internal readonly EchoRings? Rings;
 
-        internal Word(BigWordStage stage, string text)
+        internal Word(BigWordStage stage, string text, int again)
         {
             double w = stage.ActualWidth, h = stage.ActualHeight, dpi = stage.Dpi;
             var full = Math.Min(h * 0.34, w * 0.22);
@@ -175,6 +183,11 @@ internal sealed class BigWordStage : LyricStage
             _before.Transform = new TransformGroup { Children = { _beforeScale, _beforeAt } };
             foreach (var v in new Visual[] { _next, _before, _big }) Root.Children.Add(v);
             Loose = [(_big, big.Width, Tall(big)), (_before, before.Width, Tall(before)), (_next, next.Width, Tall(next))];
+            if (again == 0) return;
+            Rings = new EchoRings(big.Shape(), big.Width, big.Size, again, Frozen(new SolidColorBrush(stage.Glow)));
+            Rings.Root.Transform = Frozen(new TranslateTransform(centre.X, _middle));
+            Root.Children.Insert(0, Rings.Root);
+            Loose = [.. Loose, (Rings.Root, big.Width, Tall(big))];
         }
 
         private static StageWord Small(string text, FontFamily family, FontWeight weight, double size, double room, double dpi, FontStyle style)

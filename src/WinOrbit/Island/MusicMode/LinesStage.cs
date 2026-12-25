@@ -26,6 +26,8 @@ internal sealed class LinesStage : LyricStage
         internal TranslateTransform At = new();
         /// <summary>One brush for each word, whose opacity lights it.</summary>
         internal SolidColorBrush[]? Ink;
+        /// <summary>The words sung again, with the moment each begins.</summary>
+        internal readonly List<(double At, EchoRings Rings)> Echoes = new();
     }
 
     private List<Row> _rows = new();
@@ -70,7 +72,7 @@ internal sealed class LinesStage : LyricStage
     internal override void Relayout()
     {
         Visuals.Clear();
-        foreach (var r in _rows) { r.Visual = null; r.Ink = null; }
+        foreach (var r in _rows) { r.Visual = null; r.Ink = null; r.Echoes.Clear(); }
         _laidOut = false;
         _hover = -1;
     }
@@ -114,17 +116,21 @@ internal sealed class LinesStage : LyricStage
         var root = r.Visual = new DrawingVisual();
         root.Transform = new TransformGroup { Children = { r.Scale, r.At } };
         r.Ink = words?.Select(_ => new SolidColorBrush(Colors.White)).ToArray();
+        var again = words is null || Lite || Still ? null : Island.Echoes.Count([.. words.Select(w => w.Text)]);
         using (var dc = ((DrawingVisual)root).RenderOpen())
         {
             var text = Format(r.Text, Letters, White);
+            var corner = new Point(Left(text), -r.Height / 2);
             for (int i = 0, from = 0; words is not null && i < words.Count; i++)
             {
                 var start = r.Text.IndexOf(words[i].Text, from, StringComparison.Ordinal);
                 if (start < 0) continue;
                 text.SetForegroundBrush(r.Ink![i], start, words[i].Text.Length);
+                if (again is not null && again[i] > 0 && text.BuildHighlightGeometry(corner, start, words[i].Text.Length)?.Bounds is { IsEmpty: false } box)
+                    Ring(r, root, words[i], box, again[i]);
                 from = start + words[i].Text.Length;
             }
-            dc.DrawText(text, new Point(Left(text), -r.Height / 2));
+            dc.DrawText(text, corner);
             if (r.Also is not null)
             {
                 var also = Format(r.Also, Letters * 0.5, White);
@@ -133,6 +139,20 @@ internal sealed class LinesStage : LyricStage
             }
         }
         Visuals.Add(root);
+    }
+
+    private void Ring(Row r, ContainerVisual root, SungWord word, Rect box, int count)
+    {
+        var set = Format(word.Text, Letters, White);
+        var shape = set.BuildGeometry(new Point());
+        if (shape is null || shape.Bounds.IsEmpty) return;
+        // The letters' own height stays where the line has it; across, the word is centred in its place.
+        double x = shape.Bounds.Left + shape.Bounds.Width / 2, y = set.Height / 2;
+        shape.Transform = new TranslateTransform(-x, -y);
+        var rings = new EchoRings(Frozen(shape), box.Width, Letters, count, White, up: true);
+        rings.Root.Transform = Frozen(new TranslateTransform(box.Left + box.Width / 2, box.Top + box.Height / 2));
+        root.Children.Add(rings.Root);
+        r.Echoes.Add((word.At, rings));
     }
 
     protected override void Draw(double at)
@@ -152,7 +172,7 @@ internal sealed class LinesStage : LyricStage
             var near = Math.Min(y - ActualHeight * 0.26, ActualHeight * 0.86 - y) / (70 * Unit);   // fades out at both ends
             if (near <= -0.5 || r.Text.Length == 0)
             {
-                if (r.Visual is not null) { Visuals.Remove(r.Visual); r.Visual = null; r.Ink = null; }
+                if (r.Visual is not null) { Visuals.Remove(r.Visual); r.Visual = null; r.Ink = null; r.Echoes.Clear(); }
                 continue;
             }
             if (r.Visual is null) Build(r);
@@ -164,6 +184,7 @@ internal sealed class LinesStage : LyricStage
             r.Scale.ScaleX = r.Scale.ScaleY = _timed ? Mix(Rest, 1, Still ? (lit >= 1 ? 1 : 0) : lit) : 1;
             r.At.X = ActualWidth / 2;
             r.At.Y = y;
+            foreach (var (start, rings) in r.Echoes) Echo(rings, at, start);
             if (r.Ink is null) continue;
             var words = r.Line!.Words;
             for (var w = 0; w < words.Count; w++)

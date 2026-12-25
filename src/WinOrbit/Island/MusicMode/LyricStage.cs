@@ -158,6 +158,9 @@ internal abstract class LyricStage : FrameworkElement
         return (at - start) / seconds;
     }
 
+    /// <summary>The rings of a word that is sung again. None with Reduced Motion, and none in Lite.</summary>
+    protected void Echo(EchoRings rings, double at, double start) => rings.Set(start, (from, seconds) => Phase(at, from, seconds));
+
     protected static double Out(double x) => 1 - Math.Pow(1 - x, 3);
     protected static double Mix(double a, double b, double k) => a + (b - a) * k;
     /// <summary>Arrives a little past the end and settles.</summary>
