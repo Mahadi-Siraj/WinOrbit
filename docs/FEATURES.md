@@ -316,7 +316,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [x] Open the launcher from the island (the island stretches into the search bar) *(2.1)*
 - [x] What's wrong: type `no sound`, `no internet`, `pc slow` or `disk full` and get what is really the matter, with the fix on Enter
 - [ ] Clipboard: pinned items saved after consent; snippets list; skip chosen apps; blur codes and keys until hovered
-- [ ] Clipboard auto-expiry (24 h default); clear on lock (option)
+- [x] Clipboard auto-expiry (1, 8 or 24 h; off by default, so nobody's history shrinks by surprise); clear on lock (option)
 - [ ] Shelf: stacked pile that fans out; tiny thumbnail in the collapsed island; pin open; screenshots land on the shelf (option)
 - [ ] Focus-safe paste (paste at the caret without stealing focus), as Island does
 

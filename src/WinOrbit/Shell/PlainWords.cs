@@ -75,6 +75,8 @@ internal static class PlainWords
         ["island/Expand on hover"] = "island pointer mouse open",
         ["island/Size"] = "island",
         ["island/Clipboard history"] = "remember copied copy paste",
+        ["island/Forget copies after"] = "clipboard expire delete clear old",
+        ["island/Forget copies when I lock the PC"] = "clipboard clear lock screen private",
         ["island/Words for every song"] = "lyrics early late timing",
         ["island/Day tab"] = "dashboard tracker study work business time tracking habits hours",
         ["island/Glasses of water a day"] = "drink hydration goal",

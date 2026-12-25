@@ -193,6 +193,10 @@ public sealed class IslandSettings
     public bool LyricsInCapsule { get; set; } = true;
     /// <summary>Keep a history of copied text, links and images in memory. Off by default.</summary>
     public bool ClipboardHistory { get; set; }
+    /// <summary>Forget copies this many hours after they were made; 0 keeps them until WinOrbit quits. Pinned text stays.</summary>
+    public int ClipboardHours { get; set; }
+    /// <summary>Forget copies when the PC is locked. Pinned text stays.</summary>
+    public bool ClipboardForgetOnLock { get; set; }
     /// <summary>File shelf: an item leaves the shelf once you drag it out somewhere. Off: items stay until you remove them.</summary>
     public bool ShelfUseOnce { get; set; }
     /// <summary>File shelf: "WinOrbit shelf" in File Explorer's Send to menu (a shortcut in your SendTo folder). Off by default.</summary>

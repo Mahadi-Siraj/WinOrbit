@@ -168,6 +168,8 @@ public sealed class IslandPage : PageBase
     public override string Title => "Dynamic Island";
     public override string Subtitle => "Click it to open, scroll on it for volume, drag it to move. " + Hub.Settings.General.HotkeyIsland + " opens it from the keyboard.";
     private static IslandSettings S => Hub.Settings.Island;
+    /// <summary>How long copies can be kept; 0 is until WinOrbit quits.</summary>
+    private static readonly int[] ClipHours = [0, 1, 8, 24];
     /// <summary>What a tab is for, shown under its name in Island layout.</summary>
     private static string TabBlurb(string id) => id switch
     {
@@ -628,6 +630,9 @@ public sealed class IslandPage : PageBase
             Kit.ToggleRow("Screenshots", "A card with a thumbnail when a screenshot lands in your Screenshots folder (Win+PrtScn, Snipping Tool). Click it to open the picture, drag it straight into a chat or email, or show it in its folder.", S.ScreenshotCards, v => { S.ScreenshotCards = v; Save(); }, true, Glyph.Photo),
             Kit.ToggleRow("Download activity","Watches your Downloads folder for files that browsers are still downloading, and shows a card when one finishes — click it to open the file, or drag it into any app. Only file names are read, locally.", S.WatchDownloads, v => { S.WatchDownloads = v; Save(); }, true, Glyph.Download),
             Kit.ToggleRow("Clipboard history", "Keeps the last 40 copied items in memory for the Clipboard tab. Pinned text is saved; everything else is forgotten when WinOrbit quits. Private copies (password managers) are skipped.", S.ClipboardHistory, v => { S.ClipboardHistory = v; Save(); Hub.Clipboard.Apply(); }, true, Glyph.Copy),
+            Kit.Adv(Kit.Row("Forget copies after", "How long a copy stays in the history. Pinned text stays, and Windows keeps the very last copy for pasting.",
+                Kit.Segmented([.. ClipHours.Select(h => h == 0 ? "Until it quits" : h == 1 ? "1 hour" : $"{h} hours")], Math.Max(0, Array.IndexOf(ClipHours, S.ClipboardHours)), i => { S.ClipboardHours = ClipHours[i]; Save(); Hub.Clipboard.Expire(); }), true, Glyph.Clock)),
+            Kit.Adv(Kit.ToggleRow("Forget copies when I lock the PC", "Clears the history each time the lock screen shows. Pinned text stays.", S.ClipboardForgetOnLock, v => { S.ClipboardForgetOnLock = v; Save(); }, true, Glyph.Lock)),
             Try(("Screenshot", "screenshot"), ("Recording", "record"), ("Download", "download"), ("Timer done", "timer-done"), ("Drop a file", "shelf-drop"), ("Drop tiles", "shelf-tiles"), ("Take it out", "shelf-out"))));
         string[] sounds = ["Off", .. Ambience.Kinds];
         Children.Add(Kit.Fold(Glyph.Calendar, "Reminders and focus", "Events that are about to start, rain, and your focus time.", null, Kit.FoldState.Count,

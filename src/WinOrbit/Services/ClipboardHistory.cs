@@ -48,6 +48,7 @@ public sealed class ClipboardHistory
     private HwndSource? _window;
     private bool _selfWrite;
     private long _revision;
+    private DispatcherTimer? _forget;
     private static readonly uint ExcludeFormat = RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing");
     private static readonly uint HistoryFormat = RegisterClipboardFormat("CanIncludeInClipboardHistory");
     private static readonly uint IgnoreFormat = RegisterClipboardFormat("Clipboard Viewer Ignore");
@@ -102,6 +103,32 @@ public sealed class ClipboardHistory
             Changed?.Invoke();
             Log.Info("Clipboard history off; unpinned items cleared");
         }
+        Expire();
+    }
+
+    /// <summary>The copies that are too old to keep. A copy from the future (the clock was set back) counts as new.</summary>
+    internal static List<ClipItem> TooOld(IEnumerable<ClipItem> items, int hours, DateTime now) =>
+        hours <= 0 ? [] : [.. items.Where(i => !i.Pinned && now - i.At >= TimeSpan.FromHours(hours))];
+
+    /// <summary>Forget what is too old, and wake up again when the next copy will be.</summary>
+    internal void Expire()
+    {
+        _forget?.Stop();
+        var (hours, now) = (_settings().ClipboardHours, DateTime.Now);
+        if (hours <= 0) return;
+        var old = TooOld(_items, hours, now);
+        if (old.Count > 0) { _items.RemoveAll(old.Contains); Changed?.Invoke(); }
+        if (_items.Where(i => !i.Pinned).Select(i => (DateTime?)i.At).Min() is not { } oldest) return;
+        if (_forget is null) { _forget = new DispatcherTimer(DispatcherPriority.Background); _forget.Tick += (_, _) => Expire(); }
+        _forget.Interval = TimeSpan.FromSeconds(Math.Clamp((oldest.AddHours(hours) - now).TotalSeconds + 1, 1, 3600));
+        _forget.Start();
+    }
+
+    /// <summary>The PC was locked or unlocked. A timer stands still while the PC sleeps, so coming back checks the age too.</summary>
+    internal void Locked(bool locked)
+    {
+        if (locked && _settings().ClipboardForgetOnLock) ClearUnpinned();
+        else if (!locked) Expire();
     }
 
     internal void Stop()
@@ -195,7 +222,7 @@ public sealed class ClipboardHistory
         return !t.Contains(' ') && !t.Contains('\n') && Uri.TryCreate(t, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps);
     }
 
-    private void Add(ClipItem item)
+    internal void Add(ClipItem item)
     {
         // The same text again moves to the top instead of duplicating.
         if (item.Kind is ClipKind.Text or ClipKind.Link)
@@ -208,6 +235,7 @@ public sealed class ClipboardHistory
         foreach (var i in images) _items.Remove(i);
         while (_items.Count(i => !i.Pinned) > MaxItems) _items.Remove(_items.Last(i => !i.Pinned));
         Changed?.Invoke();
+        if (_forget?.IsEnabled != true) Expire();
     }
 
     /// <summary>Put an item back on the clipboard (it then pastes anywhere with Ctrl+V).</summary>

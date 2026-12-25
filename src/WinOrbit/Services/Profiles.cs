@@ -192,6 +192,8 @@ public sealed class ProfileService
         next.WatchDownloads = current.WatchDownloads;
         next.ScreenshotCards = current.ScreenshotCards;
         next.CodingAgents = current.CodingAgents;
+        next.ClipboardHours = current.ClipboardHours;
+        next.ClipboardForgetOnLock = current.ClipboardForgetOnLock;
         next.UsbAlerts = current.UsbAlerts;
         next.LanguageAlerts = current.LanguageAlerts;
         next.Looks = [.. current.Looks];   // looks belong to the person, not to one desktop
