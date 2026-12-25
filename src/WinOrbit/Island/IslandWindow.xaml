@@ -299,18 +299,19 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="MPos" Text="0:00" Style="{StaticResource Text.Caption}" FontSize="11" MinWidth="32"/>
+                                    <TextBlock x:Name="MPos" VerticalAlignment="Center" Text="0:00" Style="{StaticResource Text.Caption}" FontSize="11" MinWidth="32"/>
                                     <Slider x:Name="MSeek" Style="{StaticResource Slider.Song}" Grid.Column="1" Minimum="0" Maximum="1" Margin="6,0" VerticalAlignment="Center" AutomationProperties.Name="Position in track"
                                             ValueChanged="OnSeekChanged" Thumb.DragStarted="OnSeekDragStarted" Thumb.DragCompleted="OnSeekDragCompleted"/>
-                                    <TextBlock x:Name="MDur" Grid.Column="2" Text="0:00" Style="{StaticResource Text.Caption}" FontSize="11" MinWidth="32" TextAlignment="Right"/>
+                                    <Button x:Name="MDur" Grid.Column="2" Style="{StaticResource Button.Icon}" FontFamily="{DynamicResource F.Family}" FontSize="11" Foreground="{DynamicResource T.Text2}" Width="Auto" MinWidth="32" Height="22" Margin="0,-3,0,-3" Click="OnTimeLeft"/>
                                 </Grid>
                                 <Grid Grid.Row="2">
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                        <Button x:Name="MBack" Style="{StaticResource Button.Icon}" Content="−10" FontFamily="{DynamicResource F.Family}" FontSize="11" FontWeight="SemiBold" ToolTip="Back 10 seconds (←)" AutomationProperties.Name="Back 10 seconds" Click="OnSkipBack"/>
+                                        <Button x:Name="MBack" Style="{StaticResource Button.Icon}" Content="−10" FontFamily="{DynamicResource F.Family}" FontSize="11" FontWeight="SemiBold" Click="OnSkipBack"/>
                                         <Button Style="{StaticResource Button.Icon}" Content="&#xE892;" ToolTip="Previous" AutomationProperties.Name="Previous track" Click="OnPrev"/>
                                         <Button x:Name="MPlay" Style="{StaticResource Button.IconAccent}" Content="&#xE768;" Width="42" Height="42" FontSize="16" Margin="8,0" ToolTip="Play / pause (Space)" AutomationProperties.Name="Play or pause" Click="OnPlay"/>
                                         <Button Style="{StaticResource Button.Icon}" Content="&#xE893;" ToolTip="Next" AutomationProperties.Name="Next track" Click="OnNext"/>
-                                        <Button x:Name="MFwd" Style="{StaticResource Button.Icon}" Content="+10" FontFamily="{DynamicResource F.Family}" FontSize="11" FontWeight="SemiBold" ToolTip="Forward 10 seconds" AutomationProperties.Name="Forward 10 seconds" Click="OnSkipForward"/>
+                                        <Button x:Name="MFwd" Style="{StaticResource Button.Icon}" Content="+10" FontFamily="{DynamicResource F.Family}" FontSize="11" FontWeight="SemiBold" Click="OnSkipForward"/>
+                                        <Button x:Name="MSpeed" Style="{StaticResource Button.Icon}" FontFamily="{DynamicResource F.Family}" FontSize="11" FontWeight="SemiBold" Width="Auto" MinWidth="34" ToolTip="How fast it plays" Visibility="Collapsed" Click="OnSpeed"/>
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                         <TextBlock Text="&#xE767;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource T.Text2}" Margin="0,0,8,0"/>

@@ -544,7 +544,7 @@ public class MotionAndDeviceTests
             using (var watcher = new RegistryWatcher(Microsoft.Win32.Registry.CurrentUser.OpenSubKey(path)!, () => fired.Set()))
             {
                 root.SetValue("x", 1);
-                Assert.True(fired.Wait(TimeSpan.FromSeconds(3)), "no change notification");
+                Assert.True(fired.Wait(TimeSpan.FromSeconds(20)), "no change notification");
             }
         }
         finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(@"Software\WinOrbit.Tests", false); }

@@ -238,6 +238,8 @@ public sealed class IslandSettings
     /// </summary>
     public string Glance { get; set; } = "clock";
     public bool WatchDownloads { get; set; }
+    /// <summary>The end of the song's bar says how much is left instead of how long it is.</summary>
+    public bool MediaTimeLeft { get; set; }
     public List<string> Modules { get; set; } = new() { "media", "system", "controls", "focus", "calendar", "notes" };
 
     public IslandSettings Clone()

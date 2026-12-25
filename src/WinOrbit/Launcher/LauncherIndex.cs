@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using WinOrbit.Core;
+using WinOrbit.Services;
 using WinOrbit.WindowsIntegration;
 
 namespace WinOrbit.Launcher;
@@ -272,6 +273,7 @@ public static class LauncherIndex
         if (DayCommand.Item(q) is { } day) results.Add(day);
         if (SleepCommand.Item(q, Hub.Sleep, Hub.Media.IsPlaying) is { } sleep) results.Add(sleep);
         if (LevelCommand.Item(q) is { } level) results.Add(level);
+        if (TrackMoves.Item(q) is { } move) results.Add(move);
         if (RestCommand.Item(q) is { } rest) results.Add(rest);
         if (DeskCommand.Item(q) is { } desk) { results.Add(desk); candidates = candidates.Where(i => i.Key != desk.Key); }
         if (TimerCommand.Item(q, Hub.Timers) is { } timer) results.Add(timer);

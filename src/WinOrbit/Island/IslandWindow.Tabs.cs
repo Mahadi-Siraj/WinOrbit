@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -49,7 +50,6 @@ public partial class IslandWindow
         if (m.IsPlaying && _expanded) _mediaTick.Start(); else _mediaTick.Stop();
     }
 
-    private static string T(TimeSpan t) => t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes}:{t.Seconds:00}";
     private bool _seekDragging;
 
     private void UpdateMediaProgress()
@@ -62,14 +62,66 @@ public partial class IslandWindow
             _loadingUi = true;
             MSeek.Value = known ? Math.Clamp(m.Position.TotalSeconds / m.Duration.TotalSeconds, 0, 1) : 0;
             _loadingUi = false;
-            MPos.Text = known ? T(m.Position) : "";
+            MPos.Text = known ? Fmt.Clock(m.Position) : "";
         }
-        MDur.Text = known ? T(m.Duration) : "";
+        var at = _seekDragging ? TimeSpan.FromSeconds(m.Duration.TotalSeconds * MSeek.Value) : m.Position;
+        ShowEnd(at);
         MSeek.Visibility = MPos.Visibility = MDur.Visibility = known ? Visibility.Visible : Visibility.Hidden;   // nothing to show for players without a timeline
         MSeek.IsEnabled = canSeek;
         MSeek.Opacity = known ? 1 : 0.35;
         MSeek.ToolTip = canSeek ? null : known ? $"{m.Source} doesn't let other apps change the position" : null;
         MBack.Visibility = MFwd.Visibility = canSeek ? Visibility.Visible : Visibility.Collapsed;
+        ShowJumps(TrackMoves.Jump(m.Duration));
+        MSpeed.Visibility = m.CanChangeSpeed ? Visibility.Visible : Visibility.Collapsed;
+        var speed = TrackMoves.Speed(m.Rate);
+        if (!Equals(MSpeed.Content, speed))
+        {
+            MSpeed.Content = speed;
+            AutomationProperties.SetName(MSpeed, "Playback speed, " + speed);
+        }
+    }
+
+    private (int Back, int Ahead) _jumps;
+
+    private void ShowJumps((int Back, int Ahead) jumps)
+    {
+        if (_jumps == jumps) return;
+        _jumps = jumps;
+        foreach (var (button, sign, name) in new[] { (MBack, "−" + jumps.Back, $"Back {jumps.Back} seconds"), (MFwd, "+" + jumps.Ahead, $"Forward {jumps.Ahead} seconds") })
+        {
+            button.Content = sign;
+            button.ToolTip = name;
+            AutomationProperties.SetName(button, name);
+        }
+    }
+
+    private void ShowEnd(TimeSpan at)
+    {
+        var length = Hub.Media.Duration;
+        var end = length > TimeSpan.Zero ? TrackMoves.End(length, at, S.MediaTimeLeft) : "";
+        if (Equals(MDur.Content, end)) return;
+        MDur.Content = end;
+        MDur.ToolTip = S.MediaTimeLeft ? "Time left. Click for the whole length" : "Whole length. Click for the time left";
+        AutomationProperties.SetName(MDur, (S.MediaTimeLeft ? "Time left, " : "Length, ") + end.TrimStart('−'));
+    }
+
+    private void OnTimeLeft(object s, RoutedEventArgs e)
+    {
+        S.MediaTimeLeft = !S.MediaTimeLeft;
+        Hub.Store.Save();
+        UpdateMediaProgress();
+    }
+
+    private void OnSpeed(object s, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = MSpeed, Placement = System.Windows.Controls.Primitives.PlacementMode.Top };
+        foreach (var speed in TrackMoves.Speeds)
+        {
+            var row = new MenuItem { Header = speed == 1 ? TrackMoves.Speed(1) + " (normal)" : TrackMoves.Speed(speed), IsChecked = Math.Abs(Hub.Media.Rate - speed) < 0.01 };
+            row.Click += async (_, _) => { if (!await Hub.Media.SetSpeedAsync(speed)) Peek(Glyph.Warning, $"{Hub.Media.Source} didn't change its speed"); };
+            menu.Items.Add(row);
+        }
+        OpenHeld(menu);
     }
 
     // Clicking the bar jumps there; dragging previews the time and jumps when released.
@@ -77,7 +129,8 @@ public partial class IslandWindow
     {
         if (_loadingUi) return;
         var target = TimeSpan.FromSeconds(Hub.Media.Duration.TotalSeconds * e.NewValue);
-        MPos.Text = T(target);
+        MPos.Text = Fmt.Clock(target);
+        ShowEnd(target);
         if (!_seekDragging) _ = Hub.Media.SeekAsync(target);
     }
 
@@ -89,8 +142,8 @@ public partial class IslandWindow
         _ = Hub.Media.SeekAsync(TimeSpan.FromSeconds(Hub.Media.Duration.TotalSeconds * MSeek.Value));
     }
 
-    private void OnSkipBack(object s, RoutedEventArgs e) => _ = Hub.Media.SeekAsync(Hub.Media.Position - TimeSpan.FromSeconds(10));
-    private void OnSkipForward(object s, RoutedEventArgs e) => _ = Hub.Media.SeekAsync(Hub.Media.Position + TimeSpan.FromSeconds(10));
+    private void OnSkipBack(object s, RoutedEventArgs e) => _ = Hub.Media.SeekAsync(Hub.Media.Position - TimeSpan.FromSeconds(_jumps.Back));
+    private void OnSkipForward(object s, RoutedEventArgs e) => _ = Hub.Media.SeekAsync(Hub.Media.Position + TimeSpan.FromSeconds(_jumps.Ahead));
 
     private void OnPrev(object s, RoutedEventArgs e) => Hub.Media.Previous();
     private void OnNext(object s, RoutedEventArgs e) => Hub.Media.Next();

@@ -135,7 +135,7 @@ Last updated 24 December 2026. 2.0 is released; everything marked *(2.1)* is bui
 
 ### Features
 - [ ] Music Mode presets
-- [ ] Media: playback speed
+- [x] Media: playback speed, where the player allows it *(2.1)*
 - [x] Media: hide media from chosen apps
 - [x] Media: a progress line that shows how loud the song was where you have heard it
 - [x] Microphone mute shortcut, with the call's length in the pill *(2.1)*
@@ -297,8 +297,9 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [x] Sleep timer that pauses any player *(2.1)*
 
 ### Music player — [12 §48](research/12-design-activities-controls-widgets.md#48-the-standard-music-player)
-- [ ] Larger art in the expanded panel; click time to toggle elapsed/remaining
-- [ ] Podcast controls: ±30 s, playback speed
+- [ ] Larger art in the expanded panel
+- [x] Click the time to see how much is left *(2.1)*
+- [x] Podcast controls: 15 s back, 30 s ahead, playback speed, and words for them in the launcher *(2.1)*
 - [ ] Compact layout for video sessions
 - [ ] Mini equaliser styles: bars, dots, line
 - [ ] "Now playing" card when the song changes while collapsed

@@ -311,6 +311,12 @@ public partial class IslandWindow
             mi.Click += (_, _) => { if (to == ShelfConvert.Smaller) Make(ShelfAction.Smaller, [item.Path]); else ConvertShelf(item, to); };
             menu.Items.Add(mi);
         }
+        OpenHeld(menu);
+    }
+
+    /// <summary>A menu out of the open island, which stays open as long as the menu does.</summary>
+    private void OpenHeld(ContextMenu menu)
+    {
         var wasPinned = _pinned;
         _pinned = true;
         menu.Closed += (_, _) => { _pinned = _expanded && wasPinned; ArmCollapse(); };

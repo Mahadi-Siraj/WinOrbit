@@ -45,9 +45,10 @@ public sealed class MediaService : IPlayer
     private readonly Dispatcher _ui;
     private GlobalSystemMediaTransportControlsSessionManager? _manager;
     private GlobalSystemMediaTransportControlsSession? _session;
-    private TimeSpan _position;
-    private DateTimeOffset _positionAt;
-    private double _rate = 1;
+    private Playhead _head = new(default, default, 1, false);
+    /// <summary>The last report <see cref="_head"/> was taken from, and which app's it was.</summary>
+    private Playhead.Report? _report;
+    private string? _reporter;
     private string _trackKey = "";
     // Bumped only by refreshes that write the track details (title, artist, cover), so a pending fetch of
     // those details is dropped when newer details arrive, but not by the timeline and play/pause updates
@@ -64,14 +65,13 @@ public sealed class MediaService : IPlayer
     public MediaService(Dispatcher ui) => _ui = ui;
 
     /// <summary>How fast the song moves: 0 while a browser waits for more of it, although it says it is playing.</summary>
-    public double Rate => _rate >= 0 && double.IsFinite(_rate) ? _rate : 1;
+    public double Rate => _head.Rate;
 
     public TimeSpan Position
     {
         get
         {
-            if (!IsPlaying || _positionAt == default) return _position;
-            var p = _position + (DateTimeOffset.UtcNow - _positionAt) * _rate;
+            var p = _head.Now(DateTimeOffset.UtcNow);
             return Duration > TimeSpan.Zero && p > Duration ? Duration : p;
         }
     }
@@ -321,8 +321,9 @@ public sealed class MediaService : IPlayer
                 // The file may be known a little late, so a missing cover is looked for a few times.
                 if (!sameTrack) { _coverTries = 0; SetArt(null); }
                 if ((Art is null || _made) && _coverFor != wp.Title && _coverTries++ < 5) _ = FindCoverAsync(wp);
-                Duration = wp.Duration; _position = wp.Position; _rate = wp.Rate;
-                _positionAt = wp.Playing && wp.Duration > TimeSpan.Zero ? wp.At : default;
+                Duration = wp.Duration;
+                _head = new(wp.Position, wp.Duration > TimeSpan.Zero ? wp.At : default, Playhead.Sane(wp.Rate), wp.Playing);
+                _report = null;
                 HasSession = true;
                 var wkey = Title + "|" + Artist;
                 var wNew = wkey != _trackKey;
@@ -337,6 +338,7 @@ public sealed class MediaService : IPlayer
             if (session is null)
             {
                 _detailsVersion = NextDetailsVersion(_detailsVersion, true);
+                _head = _head with { Playing = false }; _report = null;
                 HasSession = false; IsPlaying = false; Title = Artist = Album = Source = ""; SetArt(null); _trackKey = "";
                 Shuffle = null; Repeat = null; CanShuffle = CanRepeat = false;
                 Changed?.Invoke();
@@ -345,7 +347,7 @@ public sealed class MediaService : IPlayer
 
             var info = session.GetPlaybackInfo();
             IsPlaying = info?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
-            _rate = info?.PlaybackRate ?? 1;
+            var rate = Playhead.Sane(info?.PlaybackRate);
             Shuffle = info?.IsShuffleActive;
             Repeat = info?.AutoRepeatMode is { } mode ? (MediaRepeat)(int)mode : null;
             CanShuffle = info?.Controls?.IsShuffleEnabled == true;
@@ -354,9 +356,11 @@ public sealed class MediaService : IPlayer
             if (tl is not null)
             {
                 Duration = tl.EndTime - tl.StartTime;
-                _position = tl.Position;
-                _positionAt = Reported(tl.LastUpdatedTime);
+                var report = new Playhead.Report(tl.Position, Reported(tl.LastUpdatedTime));
+                _head = _head.Next(_reporter == session.SourceAppUserModelId ? _report : null, report, rate, IsPlaying, DateTimeOffset.UtcNow);
+                (_report, _reporter) = (report, session.SourceAppUserModelId);
             }
+            else _head = _head with { Rate = rate, Playing = IsPlaying };
             Source = FriendlySource(session.SourceAppUserModelId);
 
             if (properties)
@@ -452,7 +456,7 @@ public sealed class MediaService : IPlayer
         if (_usingWindow)
         {
             if (_players is null || !await _players.SeekAsync(position)) return false;
-            _position = position; _positionAt = IsPlaying ? DateTimeOffset.UtcNow : default;
+            _head = _head with { At = position, When = DateTimeOffset.UtcNow };
             Changed?.Invoke();
             return true;
         }
@@ -464,13 +468,32 @@ public sealed class MediaService : IPlayer
             if (ok)
             {
                 // Show the new position at once; the player's own timeline update follows shortly.
-                _position = position;
-                _positionAt = DateTimeOffset.UtcNow;
+                _head = _head with { At = position, When = DateTimeOffset.UtcNow };
                 Changed?.Invoke();
             }
             return ok;
         }
         catch (Exception ex) { Log.Warn("Seek failed: " + ex.Message); return false; }
+    }
+
+    /// <summary>The player lets other apps set how fast it plays. Few do: browsers and Spotify don't.</summary>
+    public bool CanChangeSpeed
+    {
+        get
+        {
+            if (_usingWindow || _session is null) return false;
+            try { return _session.GetPlaybackInfo()?.Controls?.IsPlaybackRateEnabled == true; }
+            catch { return false; }
+        }
+    }
+
+    /// <summary>Play this fast. Returns false if the player refused.</summary>
+    public async Task<bool> SetSpeedAsync(double rate)
+    {
+        var s = _session;
+        if (s is null || !CanChangeSpeed) return false;
+        try { return await s.TryChangePlaybackRateAsync(rate); }   // the player says what became of it, and the island shows that
+        catch (Exception ex) { Log.Warn("Speed: " + ex.Message); return false; }
     }
 
     /// <summary>A short message for the user when a control can't be carried out (shown in the island).</summary>

@@ -82,7 +82,7 @@ public partial class IslandWindow
     /// <summary>Returns true when it became wider or narrower.</summary>
     private bool PaintCallTime()
     {
-        var text = T(CallDemo ? DemoLength + (DateTime.UtcNow - _callDemoUntil.AddSeconds(-8)) : Hub.Privacy.Call.Length(DateTime.UtcNow));
+        var text = Fmt.Clock(CallDemo ? DemoLength + (DateTime.UtcNow - _callDemoUntil.AddSeconds(-8)) : Hub.Privacy.Call.Length(DateTime.UtcNow));
         var other = text.Length != CCallTime.Text.Length;
         CCallTime.Text = text;
         return other;

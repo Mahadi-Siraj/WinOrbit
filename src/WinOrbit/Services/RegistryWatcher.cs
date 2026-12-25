@@ -38,7 +38,9 @@ internal sealed class RegistryWatcher : IDisposable
     private void Arm()
     {
         // Thread-agnostic: the registration doesn't end when the thread that made it goes away.
-        if (!_disposed) RegNotifyChangeKeyValue(_key.Handle, false, NotifyLastSet | NotifyThreadAgnostic, _signal.SafeWaitHandle, true);
+        if (_disposed) return;
+        var error = RegNotifyChangeKeyValue(_key.Handle, false, NotifyLastSet | NotifyThreadAgnostic, _signal.SafeWaitHandle, true);
+        if (error != 0) Log.WarnOnce("Watching a registry key", new System.ComponentModel.Win32Exception(error));
     }
 
     public void Dispose()
