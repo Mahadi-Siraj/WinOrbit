@@ -283,7 +283,8 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Curate clocks to 8–10 visible, the rest under "More styles"
 - [ ] Liquid clock (digits made of the lens)
 - [ ] Clock extras: greeting, time-of-day colour, one secondary line (event, weather or prayer)
-- [ ] New widgets: Agenda, Countdown (exam/deadline), Devices, Day progress, Sticky note, Photo frame, Shortcuts, Custom text, Moon phase, Sunrise/sunset
+- [ ] New widgets: Agenda, Devices, Day progress, Sticky note, Photo frame, Shortcuts, Sunrise/sunset
+- [x] Countdown widget (exam/deadline) and `days until …` in the launcher
 - [ ] Desktop sets: Minimal Pro, Late Night, Terminal, Mono Luxe, Soft Ambient, Music Desk
 - [ ] Full-screen live preview before applying a set; one coordinated 600 ms change
 - [ ] Time-of-day variants of a set

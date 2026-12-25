@@ -20,7 +20,7 @@ public static class DesktopSets
     /// <summary>Widget options that hold your own things (pinned apps and their paths, a greeting name, quotes you typed). Never put in a shared file.</summary>
     internal static readonly string[] PrivateOptions = { "items", "name", "mine", "only", "offset" };
     /// <summary>Words you typed. They stay in your own sets, but not in a file for others.</summary>
-    private static readonly string[] TypedOptions = ["text", "title"];
+    private static readonly string[] TypedOptions = ["text", "title", "date", "from", "yearly"];
 
     public static event Action? Changed;
     public static List<DesktopSet> UserSets { get; } = new();
@@ -253,7 +253,11 @@ public static class DesktopSets
     internal static DesktopSet ForOthers(DesktopSet set)
     {
         var copy = Json.Clone(set);
-        foreach (var w in copy.Widgets) foreach (var key in PrivateOptions.Concat(TypedOptions)) w.Options.Remove(key);
+        foreach (var w in copy.Widgets) {
+            foreach (var key in PrivateOptions.Concat(TypedOptions)) w.Options.Remove(key);
+            // The world clock's own list of cities may go along; a city typed in by name may not.
+            if (w.Options.TryGetValue("zones", out var zones)) w.Options["zones"] = string.Join(';', zones.Split(';').Where(z => !z.Contains('|')));
+        }
         return copy;
     }
 

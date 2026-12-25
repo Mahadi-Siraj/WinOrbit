@@ -178,6 +178,62 @@ public static class PlanCommand
         return null;
     }
 
+    private static readonly Regex Written = new(@"(?<!\d)(?:(?<iso>20\d\d-\d{1,2}-\d{1,2})|(?<own>\d{1,4}[/.]\d{1,2}[/.]\d{2,4}))(?![\d/.-])", Opt);
+
+    /// <summary>
+    /// A day with or without a name, for counting to it: "Physics exam 12 June", "friday", "Trip 2027-03-01", "christmas",
+    /// "eid". The title is empty when only a day was written. Null when there is no day, or more than one, or it is over.
+    /// </summary>
+    internal static (DateTime Date, string Title)? NamedDay(string text, DateTime now)
+    {
+        var rest = Regex.Replace(text, @"\s+", " ").Trim();
+        if (rest.Length is 0 or > 160 || rest.Any(c => char.IsDigit(c) && !char.IsAscii(c))) return null;
+        if (Written.Match(rest) is { Success: true } w)
+        {
+            // Slashes and dots are read the way this PC writes dates: 3/4 is a different day in London and New York.
+            var read = w.Groups["iso"].Success ? DateTime.TryParseExact(w.Value, "yyyy-M-d", CultureInfo.InvariantCulture, DateTimeStyles.None, out var on)
+                : DateTime.TryParse(w.Value, CultureInfo.CurrentCulture, DateTimeStyles.None, out on);
+            return read && on.Date >= now.Date ? (on.Date, Tidy(Written.Replace(rest, DayMark.ToString(), 1))) : null;
+        }
+        var days = Day.Matches(rest);
+        if (days.Count > 1) return null;
+        if (days.Count == 1) return DateOf(days[0], null, now) is { } found ? (found.Date, Tidy(Day.Replace(rest, DayMark.ToString()))) : null;
+        return Feast(rest.ToLowerInvariant().Replace('-', ' ').Replace("’", "'"), now.Date);
+    }
+
+    /// <summary>Days people call by name. The Islamic ones go by the Umm al-Qura calendar; where the moon is sighted they can be a day off.</summary>
+    private static (DateTime Date, string Title)? Feast(string name, DateTime today)
+    {
+        (int Month, int Day, string Title)? fixedDay = name switch
+        {
+            "christmas" or "christmas day" or "xmas" => (12, 25, "Christmas"),
+            "christmas eve" => (12, 24, "Christmas Eve"),
+            "new year" or "new year's" or "new years" or "new year's day" or "new years day" => (1, 1, "New Year"),
+            "new year's eve" or "new years eve" => (12, 31, "New Year's Eve"),
+            "halloween" => (10, 31, "Halloween"),
+            "valentine's day" or "valentines day" or "valentine's" or "valentines" => (2, 14, "Valentine's Day"),
+            _ => null
+        };
+        if (fixedDay is { } f)
+        {
+            var day = new DateTime(today.Year, f.Month, f.Day);
+            return (day < today ? day.AddYears(1) : day, f.Title);
+        }
+        (int Month, int Day, string Title)[] moon = name switch
+        {
+            "ramadan" or "ramadhan" => [(9, 1, "Ramadan")],
+            "eid" => [(10, 1, "Eid al-Fitr"), (12, 10, "Eid al-Adha")],
+            "eid al fitr" or "eid ul fitr" => [(10, 1, "Eid al-Fitr")],
+            "eid al adha" or "eid ul adha" => [(12, 10, "Eid al-Adha")],
+            _ => []
+        };
+        var calendar = new UmAlQuraCalendar();
+        if (moon.Length == 0 || today < calendar.MinSupportedDateTime || today > calendar.MaxSupportedDateTime.AddYears(-2)) return null;
+        var year = calendar.GetYear(today);
+        return moon.SelectMany(m => new[] { year, year + 1 }.Select(y => (Date: calendar.ToDateTime(y, m.Month, m.Day, 0, 0, 0, 0), m.Title)))
+            .Where(d => d.Date >= today).MinBy(d => d.Date);
+    }
+
     /// <summary>"Fri 1 Jan, 15:00, leave 14:40": the whole of what was understood.</summary>
     internal static string Said(Plan p, DateTime now, bool h24, TimeZoneInfo zone)
     {
