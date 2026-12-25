@@ -48,11 +48,7 @@ internal static class PcFit
     /// </summary>
     internal static bool ShortOfMemory(double gb) => gb is > 0 and < 6.5;
 
-    internal static double MemoryGb()
-    {
-        var mem = new Native.MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<Native.MEMORYSTATUSEX>() };
-        return Native.GlobalMemoryStatusEx(ref mem) ? mem.ullTotalPhys / 1073741824.0 : 0;
-    }
+    internal static double MemoryGb() => (Native.Memory()?.ullTotalPhys ?? 0) / 1073741824.0;
 
     /// <summary>What a new install starts with on this PC. Never applied to settings somebody already has.</summary>
     internal static void Fresh(AppSettings s, PcFacts pc)

@@ -152,8 +152,7 @@ internal static partial class WhatsWrong
 
     private static List<Find> LookSlow()
     {
-        var mem = new Native.MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<Native.MEMORYSTATUSEX>() };
-        double? full = Native.GlobalMemoryStatusEx(ref mem) ? mem.dwMemoryLoad / 100.0 : null;
+        var full = Native.Memory()?.dwMemoryLoad / 100.0;
         return Slow(full, full >= Crowded ? Biggest(Running()) : null, Drives(), TimeSpan.FromMilliseconds(Environment.TickCount64), RestartDue());
     }
 

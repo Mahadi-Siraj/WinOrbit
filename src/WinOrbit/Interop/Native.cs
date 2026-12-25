@@ -572,6 +572,13 @@ public static partial class Native
     [LibraryImport(Dwmapi, EntryPoint = "DwmGetWindowAttribute")] public static partial int DwmGetWindowRect(IntPtr hwnd, int attr, out RECT value, int size);
     public const int DWMWA_EXTENDED_FRAME_BOUNDS = 9, DWMWA_CLOAKED = 14;
 
+    /// <summary>The PC's memory now, or null when Windows won't say.</summary>
+    public static MEMORYSTATUSEX? Memory()
+    {
+        var mem = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
+        return GlobalMemoryStatusEx(ref mem) ? mem : null;
+    }
+
     /// <summary>"Visible" to Windows but not drawn: on another desktop, or a sleeping Store app.</summary>
     public static bool IsCloaked(IntPtr hwnd) => DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out var cloaked, sizeof(int)) == 0 && cloaked != 0;
 

@@ -125,7 +125,7 @@ public sealed class PowerEvents : IDisposable
 
     /// <summary>The battery thresholds worth a warning, crossed on the way down.</summary>
     internal static int? LowBatteryWarning(int previous, int now) =>
-        previous > 10 && now <= 10 ? 10 : previous > 20 && now <= 20 ? 20 : null;
+        previous > 5 && now <= 5 ? 5 : previous > 10 && now <= 10 ? 10 : previous > 20 && now <= 20 ? 20 : null;
 
     private void OnPowerMode(object sender, Microsoft.Win32.PowerModeChangedEventArgs e)
     {

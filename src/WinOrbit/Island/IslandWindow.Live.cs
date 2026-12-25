@@ -300,7 +300,7 @@ public partial class IslandWindow
         _lastBattery = percent;
         if (!S.BatteryAlerts || Hub.Power.OnAc == true || _expanded || !IsVisible) return;
         if (PowerEvents.LowBatteryWarning(previous, percent) is { } level)
-            ShowHud(Glyph.Warning, percent / 100.0, level <= 10 ? Lang.F($"Very low · {percent}%") : Lang.F($"Battery low · {percent}%"), Low, 6);
+            ShowHud(Glyph.Warning, percent / 100.0, level <= 5 ? Lang.F($"Almost empty · {percent}%") : level <= 10 ? Lang.F($"Very low · {percent}%") : Lang.F($"Battery low · {percent}%"), Low, 6);
     }
 
     private void OnEnergySaver(int state)

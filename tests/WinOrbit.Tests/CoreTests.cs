@@ -748,6 +748,9 @@ public class WindowPlayerTests
         Assert.Equal(20, WinOrbit.Services.PowerEvents.LowBatteryWarning(21, 20));
         Assert.Null(WinOrbit.Services.PowerEvents.LowBatteryWarning(20, 19));
         Assert.Equal(10, WinOrbit.Services.PowerEvents.LowBatteryWarning(11, 10));
+        Assert.Equal(5, WinOrbit.Services.PowerEvents.LowBatteryWarning(6, 5));
+        Assert.Equal(5, WinOrbit.Services.PowerEvents.LowBatteryWarning(22, 4));   // it slept: only the one that matters now
+        Assert.Null(WinOrbit.Services.PowerEvents.LowBatteryWarning(5, 4));
         Assert.Null(WinOrbit.Services.PowerEvents.LowBatteryWarning(40, 39));
     }
 }
