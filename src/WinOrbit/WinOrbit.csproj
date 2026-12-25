@@ -38,6 +38,10 @@
     <None Include="Design\Shaders\LiquidGlass.fx" />
     <Resource Include="Design\Shaders\LiquidLens.ps" />
     <None Include="Design\Shaders\LiquidLens.fx" />
+    <Resource Include="Design\Shaders\GlassPlateCorners.cso" />
+    <Resource Include="Design\Shaders\GlassPlateLiquid.cso" />
+    <Resource Include="Design\Shaders\GlassPlateCurved.cso" />
+    <None Include="Design\Shaders\GlassPlate.fx" />
     <Resource Include="Design\Shaders\GlowRipple.ps" />
     <Resource Include="Design\Shaders\GlowCharge.ps" />
     <Resource Include="Design\Shaders\GlowTide.ps" />

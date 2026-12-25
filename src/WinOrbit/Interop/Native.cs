@@ -208,7 +208,7 @@ public static partial class Native
 
     public const int GWL_STYLE = -16, GWL_EXSTYLE = -20;
     public const int WS_SYSMENU = 0x00080000;
-    public const int WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000, WS_EX_TRANSPARENT = 0x20, WS_EX_LAYERED = 0x80000;
+    public const int WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000, WS_EX_TRANSPARENT = 0x20, WS_EX_LAYERED = 0x80000, WS_EX_NOREDIRECTIONBITMAP = 0x200000;
     public const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
     public static readonly IntPtr HWND_TOPMOST = new(-1), HWND_NOTOPMOST = new(-2), HWND_BOTTOM = new(1), HWND_BROADCAST = new(0xffff);
 
@@ -871,6 +871,8 @@ public static partial class Native
 
     [LibraryImport("d3d11.dll")]
     public static partial int D3D11CreateDevice(IntPtr adapter, int driverType, IntPtr software, uint flags, IntPtr featureLevels, uint levels, uint sdkVersion, out IntPtr device, out int featureLevel, out IntPtr context);
+    /// <summary>DirectComposition: shows a picture drawn by the graphics card in a window, with see-through pixels (Interop/Direct3D.cs).</summary>
+    [LibraryImport("dcomp.dll")] public static partial int DCompositionCreateDevice(IntPtr dxgiDevice, ref Guid iid, out IntPtr composition);
     [LibraryImport("d3d11.dll")] public static partial int CreateDirect3D11DeviceFromDXGIDevice(IntPtr dxgiDevice, out IntPtr graphicsDevice);
     /// <summary>Wraps a texture (as IDXGISurface) as a WinRT IDirect3DSurface, which a MediaStreamSample can carry to the encoder.</summary>
     [LibraryImport("d3d11.dll")] public static partial int CreateDirect3D11SurfaceFromDXGISurface(IntPtr dxgiSurface, out IntPtr graphicsSurface);

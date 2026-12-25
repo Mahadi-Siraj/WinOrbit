@@ -299,7 +299,7 @@ internal sealed class OneLap
         var box = Place();
         var island = _from!.Island;
         // Above everything on the way round, the taskbar included; behind the island where it leaves and comes home.
-        var above = island != IntPtr.Zero && _from.Path.Behind(_gone) ? island : Native.HWND_TOPMOST;
+        var above = island != IntPtr.Zero && _from.Path.Behind(_gone) ? Hub.LiveGlass?.LowestOf(island) ?? island : Native.HWND_TOPMOST;
         if (_placed == (box, above)) return;
         _placed = (box, above);
         Native.SetWindowPos(new WindowInteropHelper(_window!).Handle, above, box.X, box.Y, box.Width, box.Height, Native.SWP_NOACTIVATE);

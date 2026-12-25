@@ -82,7 +82,7 @@ public sealed partial class LiveGlass
         {
             _inCaptures = true;
             foreach (var feed in _feeds.Values) feed.Pause();   // first, or the glass would see itself
-            foreach (var hwnd in _kept.Keys) Native.SetWindowDisplayAffinity(hwnd, Native.WDA_NONE);
+            foreach (var hwnd in _kept.Keys) InCaptures(hwnd, true);
         }
         _hide ??= new DispatcherTimer(DispatcherPriority.Background, _ui);
         _hide.Tick -= OnHide; _hide.Tick += OnHide;
@@ -109,7 +109,7 @@ public sealed partial class LiveGlass
     private void KeepOut(IEnumerable<IntPtr> windows)
     {
         foreach (var hwnd in windows.Where(_kept.ContainsKey).ToList())
-            if (!Native.SetWindowDisplayAffinity(hwnd, Native.WDA_EXCLUDEFROMCAPTURE))
+            if (!InCaptures(hwnd, false))
             {
                 Log.Warn($"Live glass: '{_kept[hwnd].Title}' couldn't be kept out of captures again; it keeps the wallpaper");
                 Forget(hwnd);
@@ -123,7 +123,7 @@ public sealed partial class LiveGlass
 
     private void LetIn()
     {
-        foreach (var hwnd in _kept.Keys) if (_open.Add(hwnd)) Native.SetWindowDisplayAffinity(hwnd, Native.WDA_NONE);
+        foreach (var hwnd in _kept.Keys) if (_open.Add(hwnd)) InCaptures(hwnd, true);
     }
 
     /// <summary>False when windows first had to be taken out of captures; it asks again once the screen is drawn without them.</summary>
@@ -182,7 +182,7 @@ public sealed partial class LiveGlass
     {
         Log.Info("Live glass: starting again, " + why);
         StopFeeds();
-        _gpu?.Dispose(); _gpu = null;
+        LetGo();
         QueueReconcile();
     }
 

@@ -19,10 +19,11 @@ namespace WinOrbit.Services;
 ///
 /// How: Windows' screen-capture API (Windows.Graphics.Capture) hands over a frame only when something on that screen
 /// changed. The frame stays on the graphics card, which shrinks it to an eighth of its size (mipmaps); only that small
-/// picture — 240 × 135 for a 1080p screen — comes back to the CPU, where it gets the theme's blur and saturation. Each
-/// glass window keeps its own copy of it, and a new picture is written only into the part that window's glass reads,
-/// and only if that part changed: every write makes WPF redraw the whole window, which costs far more than the
-/// capture. At most 20 updates a second (10 when saving power); nothing at all while the screen is still. Nearly clear
+/// picture — 240 × 135 for a 1080p screen — comes back to the CPU, where it gets the theme's blur and saturation. Glass at
+/// rest is then drawn by the graphics card in a sheet of its own under the window (<see cref="GlassPlates"/>), so WPF has
+/// nothing to redraw. Glass that moves inside its window, and all glass where that doesn't work, is drawn by WPF: each such
+/// window keeps its own copy of the picture, and a new one is written only into the part that window's glass reads, and
+/// only if that part changed, because every write makes WPF redraw the whole window. At most 20 updates a second (10 when saving power); nothing at all while the screen is still. Nearly clear
 /// looks (little blur, such as Liquid Clear) take a quarter-size picture instead (480 × 270) up to 30 times a second (20 when saving power),
 /// so what moves behind the glass stays sharp. A strong PC gets every picture its screen shows, up to 60 a second, with any look. Nothing is saved or sent anywhere.
 ///
@@ -63,6 +64,8 @@ public sealed partial class LiveGlass
     private readonly Dictionary<IntPtr, Window> _kept = new();      // windows kept out of captures
     private readonly HashSet<IntPtr> _refused = new();              // windows Windows wouldn't keep out: they use the wallpaper
     private Gpu? _gpu;
+    private GlassPlates? _plates;   // the sheets that glass at rest is drawn on
+    private bool _noPlates;         // they didn't work here: WPF draws all live glass
     private bool _on;
 
     /// <summary>The WinOrbit windows that show live glass (Windows leaves them out of captures).</summary>
@@ -227,13 +230,13 @@ public sealed partial class LiveGlass
         _hide?.Stop();
         Problem = problem;
         StopFeeds();
+        LetGo();
         foreach (var (hwnd, w) in _kept)
         {
             Native.SetWindowDisplayAffinity(hwnd, Native.WDA_NONE);
             w.IsVisibleChanged -= OnWindowChanged; w.LocationChanged -= OnWindowMoved;
         }
         _kept.Clear(); _open.Clear(); _refused.Clear(); _latest.Clear(); _pictures.Clear(); _samples.Clear();
-        _gpu?.Dispose(); _gpu = null;
         Log.Info(problem is null ? "Live glass off" : "Live glass stopped: " + problem);
         Hub.Wallpaper.NotifyBackdrops();
     }
@@ -308,6 +311,59 @@ public sealed partial class LiveGlass
         }
     }
 
+    // ----- glass at rest, drawn on a sheet under its window (GlassPlates) -----
+
+    /// <summary>Whether glass can be drawn on sheets now.</summary>
+    internal bool HasSheets => _plates is not null;
+
+    /// <summary>Draw <paramref name="glass"/>, in the window <paramref name="hwnd"/>, on its sheet. False: WPF has to draw it.</summary>
+    internal bool Rest(Design.GlassSurface glass, IntPtr hwnd, string device, in PlateLook look, bool liquid, bool now)
+    {
+        if (_plates is null || !_kept.ContainsKey(hwnd) || !_latest.ContainsKey(device)) return false;
+        try { return _plates.Set(glass, hwnd, device, look, liquid, _inCaptures || _open.Contains(hwnd), now); }
+        catch (Exception ex) { NoPlates(ex); return false; }
+    }
+
+    /// <summary>WPF draws it again: off its sheet.</summary>
+    internal void Unrest(Design.GlassSurface glass) => _plates?.Remove(glass);
+
+    /// <summary>WPF doesn't draw this glass for now, so the window's copy of the picture needn't be kept up for it.</summary>
+    internal void NotRead(Visual visual) => _samples.RemoveAll(s => s.Visual.TryGetTarget(out var v) && ReferenceEquals(v, visual));
+
+    /// <summary>The window something has to go under to be behind the glass of <paramref name="hwnd"/>.</summary>
+    internal IntPtr LowestOf(IntPtr hwnd) => _plates?.LowestOf(hwnd) ?? hwnd;
+
+    // Live glass itself goes on without them, as it was before there were any.
+    private void NoPlates(Exception ex)
+    {
+        _noPlates = true;
+        Log.Warn("Live glass: the graphics card can't draw it under the windows, so WPF does: " + ex.Message);
+        _ui.BeginInvoke(() => LetGo(false));
+    }
+
+    /// <summary>
+    /// Let the sheets go, and with <paramref name="gpu"/> the graphics device: a moment after WPF was told to draw all
+    /// glass itself, so that no glass is empty in between.
+    /// </summary>
+    private void LetGo(bool gpu = true)
+    {
+        var (plates, device) = (_plates, gpu ? _gpu : null);
+        _plates = null;
+        if (gpu) { _gpu = null; _noPlates = false; }   // a new device may well be able to
+        if (plates is null) { device?.Dispose(); return; }
+        Design.GlassSurface.LeaveSheets();
+        var later = new DispatcherTimer(DispatcherPriority.Background, _ui) { Interval = TimeSpan.FromMilliseconds(120) };
+        later.Tick += (_, _) => { later.Stop(); plates.Dispose(); device?.Dispose(); };
+        later.Start();
+    }
+
+    /// <summary>In or out of captures: the window, and the sheet under it with it. False when Windows refuses the window.</summary>
+    private bool InCaptures(IntPtr hwnd, bool shown)
+    {
+        if (_plates is { } plates && !plates.InCaptures(hwnd, shown)) NoPlates(new InvalidOperationException("a sheet can't be kept out of captures"));
+        return Native.SetWindowDisplayAffinity(hwnd, shown ? Native.WDA_NONE : Native.WDA_EXCLUDEFROMCAPTURE);
+    }
+
     private void OnWindowChanged(object? sender, DependencyPropertyChangedEventArgs e) => QueueReconcile();
     private void OnWindowMoved(object? sender, EventArgs e) => QueueReconcile();
 
@@ -323,6 +379,7 @@ public sealed partial class LiveGlass
     {
         _kept.Remove(hwnd);
         _open.Remove(hwnd);
+        _plates?.Forget(hwnd);
         foreach (var key in _pictures.Keys.Where(k => k.Window == hwnd).ToList()) _pictures.Remove(key);
         _samples.RemoveAll(s => s.Window == hwnd);
     }
@@ -344,7 +401,7 @@ public sealed partial class LiveGlass
         if (want.Count == 0)
         {
             LetIn();
-            if (_gpu is not null) { _gpu.Dispose(); _gpu = null; Log.Info("Live glass: nothing to capture, graphics device released"); }
+            if (_gpu is not null) { LetGo(); Log.Info("Live glass: nothing to capture, graphics device released"); }
             return;
         }
         if (!AllOut()) return;
@@ -352,6 +409,11 @@ public sealed partial class LiveGlass
         {
             try { _gpu = Gpu.Create(); }
             catch (Exception ex) { Log.Warn("Live glass: " + ex.Message); Recover(Lang.T("The graphics card could not be used for it.")); return; }
+        }
+        if (_plates is null && !_noPlates)
+        {
+            try { _plates = new GlassPlates(_gpu, NoPlates); Design.GlassSurface.LookForRestAgain(); }
+            catch (Exception ex) { NoPlates(ex); }
         }
         foreach (var mon in monitors.Where(m => want.Contains(m.Device) && !_feeds.ContainsKey(m.Device)))
         {
@@ -780,6 +842,7 @@ public sealed partial class LiveGlass
                     Buffer.BlockCopy(px, 0, _shown, 0, px.Length);
                     _first = false;
                 }
+                _owner._plates?.Show(_device, px, w, h);
                 var mine = slot;
                 slot = -1;   // the UI thread hands it back
                 _ = _owner._ui.BeginInvoke(() => _owner.Show(_device, px, w, h, () => { lock (_gpu.Gate) _busy[mine] = false; }));

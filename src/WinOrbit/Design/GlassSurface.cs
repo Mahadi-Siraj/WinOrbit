@@ -14,10 +14,10 @@ namespace WinOrbit.Design;
 /// When <see cref="SampleWallpaper"/> is on, the backdrop is the pre-blurred wallpaper sampled at this
 /// surface's exact screen position, so the glass appears to frost whatever part of the desktop it sits on.
 /// </summary>
-public class GlassSurface : ContentControl
+public partial class GlassSurface : ContentControl
 {
     public static readonly DependencyProperty CornerRadiusProperty = DependencyProperty.Register(nameof(CornerRadius), typeof(CornerRadius), typeof(GlassSurface),
-        new FrameworkPropertyMetadata(new CornerRadius(22), FrameworkPropertyMetadataOptions.AffectsRender, (d, _) => { ((GlassSurface)d).UpdateShadowClip(); ((GlassSurface)d).UpdateLens(); }));
+        new FrameworkPropertyMetadata(new CornerRadius(22), FrameworkPropertyMetadataOptions.AffectsRender, (d, _) => { ((GlassSurface)d).Moved(); ((GlassSurface)d).UpdateShadowClip(); ((GlassSurface)d).UpdateLens(); }));
     public static readonly DependencyProperty BackdropProperty = DependencyProperty.Register(nameof(Backdrop), typeof(Brush), typeof(GlassSurface),
         new PropertyMetadata(null, (d, e) => { if (e.OldValue is null != e.NewValue is null) ((GlassSurface)d).UpdateLens(); }));
     /// <summary>How brightly the rim catches the light (0..1). Follows the pointer; <see cref="Flare"/> lifts it briefly.</summary>
@@ -140,24 +140,17 @@ public class GlassSurface : ContentControl
         {
             _lens = null;
             _liquid ??= new LiquidLensEffect();
-            if (!ReferenceEquals(_backdrop.Effect, _liquid)) _backdrop.Effect = _liquid;
         }
         else if (curved)
         {
             _liquid = null;
             _lens ??= new LiquidGlassEffect();
-            if (!ReferenceEquals(_backdrop.Effect, _lens)) _backdrop.Effect = _lens;
         }
-        else
-        {
-            if (HasLens) { _backdrop.Effect = null; _lens = null; _liquid = null; }
-        }
-        // The liquid lens cuts its own anti-aliased outline from a plain rectangle that also holds what lies beyond the edge.
-        _backdrop.CornerRadius = _liquid is not null ? new CornerRadius(0) : CornerRadius;
+        else { _lens = null; _liquid = null; }
+        Wear();
         if (wasLiquid != (_liquid is not null) && SampleWallpaper) UpdateBackdrop();   // with or without the margin beyond the edge
-        if (!HasLens) return;
-        UpdateLensShape();
-        UpdateLight();
+        if (HasLens) { UpdateLensShape(); UpdateLight(); }
+        else Redraw(false);
     }
 
     /// <summary>The theme's liquid strength (0 = the classic curved edge).</summary>
@@ -174,6 +167,7 @@ public class GlassSurface : ContentControl
             _liquid.Shape = new System.Windows.Media.Media3D.Point4D(ActualWidth, ActualHeight, bevel, 0);
             _liquid.Radii = LiquidGlassEffect.Corners(CornerRadius, ActualWidth, ActualHeight);
             _liquid.Lens = new System.Windows.Media.Media3D.Point4D(reach, flex, rim, LiquidLensEffect.Readability(liquid, !Hub.Ready || Hub.Theme.IsDark));
+            Redraw(false);
             return;
         }
         if (_lens is null) return;
@@ -181,6 +175,7 @@ public class GlassSurface : ContentControl
         var (band, bend) = LiquidGlassEffect.Profile(ActualWidth, ActualHeight, refraction);
         _lens.Shape = new System.Windows.Media.Media3D.Point4D(ActualWidth, ActualHeight, band, bend);
         _lens.Radii = LiquidGlassEffect.Corners(CornerRadius, ActualWidth, ActualHeight);
+        Redraw(false);
     }
 
     private void UpdateLight()
@@ -207,11 +202,13 @@ public class GlassSurface : ContentControl
             var dir = _pointer is { } at ? LiquidGlassEffect.Toward(at, ActualWidth, ActualHeight) : rest;
             var split = LiquidLensEffect.Profile(ActualWidth, ActualHeight, LiquidStrength).Split;
             _liquid.Light = new System.Windows.Media.Media3D.Point4D(dir.X, dir.Y, shine, split);
+            Redraw(false);
             return;
         }
         if (_lens is null) return;
         var toward = LiquidGlassEffect.Toward(_pointer ?? new Point(ActualWidth / 2, ActualHeight / 2), ActualWidth, ActualHeight);
         _lens.Light = new System.Windows.Media.Media3D.Point4D(toward.X, toward.Y, shine, 0.12);
+        Redraw(false);
     }
 
     protected override void OnMouseMove(System.Windows.Input.MouseEventArgs e)
@@ -327,6 +324,7 @@ public class GlassSurface : ContentControl
     {
         if (!_hooked) return;
         _hooked = false;
+        Leave();
         _settle?.Stop();
         _pointer = null;
         _over = false;
@@ -379,7 +377,9 @@ public class GlassSurface : ContentControl
     {
         if (_shadow is null || ActualWidth < 1 || ActualHeight < 1) return;
         var outer = new RectangleGeometry(new Rect(-120, -120, ActualWidth + 240, ActualHeight + 240));
-        var rect = new Rect(0.5, 0.5, Math.Max(0, ActualWidth - 1), Math.Max(0, ActualHeight - 1));
+        // It reaches half a pixel under the glass, which covers that; not at rest, when the glass is under the window.
+        var under = _drawn == Drawn.ByPlate ? 0 : 0.5;
+        var rect = new Rect(under, under, Math.Max(0, ActualWidth - 2 * under), Math.Max(0, ActualHeight - 2 * under));
         var c = CornerRadius;
         // Uniform corners (every surface but the island's notch/drop shapes) keep the simple, fast rounded rectangle.
         Geometry inner = c.TopLeft == c.TopRight && c.TopLeft == c.BottomLeft && c.TopLeft == c.BottomRight
@@ -418,6 +418,7 @@ public class GlassSurface : ContentControl
     {
         if (!SampleWallpaper || !Hub.Ready || !IsLoaded || ActualWidth < 1 || ActualHeight < 1)
         {
+            Leave();
             // Take back only the slice this surface sampled itself: a backdrop someone else set (the in-app previews
             // hand their glass a slice of the wallpaper picture) stays, or those previews lose their blur and lens.
             if (!SampleWallpaper && _brush is not null && ReferenceEquals(Backdrop, _brush)) { Backdrop = null; _brush = null; }
@@ -425,6 +426,8 @@ public class GlassSurface : ContentControl
         }
         try
         {
+            if (Redraw(true)) return;   // at rest on its sheet; the window may have moved
+            Leave();
             // The liquid lens bends in what lies beyond the edge, so it gets a margin of backdrop all round.
             var pad = _liquid is not null ? LiquidLensEffect.PadFor(ActualWidth, ActualHeight, LiquidStrength) : 0;
             if (Slice(this, new Rect(0, 0, ActualWidth, ActualHeight), true, pad) is not { } slice) { Backdrop = null; return; }
@@ -432,31 +435,43 @@ public class GlassSurface : ContentControl
             {
                 _brush = new ImageBrush(slice.Image) { ViewboxUnits = BrushMappingMode.RelativeToBoundingBox, Stretch = Stretch.Fill };
                 RenderOptions.SetBitmapScalingMode(_brush, BitmapScalingMode.Linear);
-                Backdrop = _brush;
             }
+            Backdrop = _brush;
             _brush.Viewbox = slice.Viewbox;
-            if (_liquid is not null) _liquid.Pad = new System.Windows.Media.Media3D.Point4D(slice.Pad.Left, slice.Pad.Top, slice.Pad.Right, slice.Pad.Bottom);
+            if (_liquid is not null) _liquid.Pad = PadOf(slice.Pad);
+            if (slice.Live) AwaitRest();
         }
         catch { /* not connected to a presentation source yet */ }
     }
+
+    private static System.Windows.Media.Media3D.Point4D PadOf(Thickness t) => new(t.Left, t.Top, t.Right, t.Bottom);
 
     /// <summary>
     /// The blurred wallpaper under <paramref name="area"/> (in <paramref name="visual"/>'s coordinates): the image and the
     /// part of it to show. <paramref name="refract"/> samples a slightly smaller area, so it looks gently magnified.
     /// <paramref name="pad"/> widens the part shown by that much on every side (in <paramref name="visual"/>'s units) as
-    /// far as the screen goes; <c>Pad</c> says how much each side actually got (less at a screen edge).
+    /// far as the screen goes; <c>Pad</c> says how much each side actually got (less at a screen edge). <c>Live</c>: the
+    /// picture is of the screen as it is now (live glass), not of the wallpaper.
     /// </summary>
-    internal static (ImageSource Image, Rect Viewbox, Thickness Pad)? Slice(Visual visual, Rect area, bool refract, double pad = 0)
+    internal static (ImageSource Image, Rect Viewbox, Thickness Pad, bool Live)? Slice(Visual visual, Rect area, bool refract, double pad = 0)
+    {
+        if (Under(visual, area, refract, pad) is not { } under) return null;
+        // Live window glass (opt-in) when it has a picture of this screen; otherwise the blurred wallpaper.
+        // Menus, tooltips and drop-downs (popups) keep the wallpaper: they aren't kept out of captures, so a live
+        // picture of the screen would contain the menu itself.
+        var live = InPopup(visual) || visual is GlassSurface { AllowLive: false } ? null : Hub.LiveGlass?.ImageFor(visual, under.On);
+        if ((live ?? Hub.Wallpaper.Backdrop(under.On.Device)) is not { } image) return null;
+        if (live is not null) Hub.LiveGlass!.Sampled(visual, live, under.View);   // the caller shows exactly this view of it
+        return (image, under.View, under.Pad, live is not null);
+    }
+
+    /// <summary>The screen under <paramref name="area"/> and the part of its picture that <see cref="Slice"/> shows there.</summary>
+    private static (MonitorInfo On, Rect View, Thickness Pad)? Under(Visual visual, Rect area, bool refract, double pad)
     {
         if (!Hub.Ready || PresentationSource.FromVisual(visual) is null || area.Width < 1 || area.Height < 1) return null;
         var topLeft = visual.PointToScreen(area.TopLeft);
         var bottomRight = visual.PointToScreen(area.BottomRight);
         var mon = Monitors.FromPoint((int)((topLeft.X + bottomRight.X) / 2), (int)((topLeft.Y + bottomRight.Y) / 2));
-        // Live window glass (opt-in) when it has a picture of this screen; otherwise the blurred wallpaper.
-        // Menus, tooltips and drop-downs (popups) keep the wallpaper: they aren't kept out of captures, so a live
-        // picture of the screen would contain the menu itself.
-        var live = InPopup(visual) || visual is GlassSurface { AllowLive: false } ? null : Hub.LiveGlass?.ImageFor(visual, mon);
-        if ((live ?? Hub.Wallpaper.Backdrop(mon.Device)) is not { } image) return null;
         double mw = mon.Bounds.Width, mh = mon.Bounds.Height;
         var x = (topLeft.X - mon.Bounds.Left) / mw;
         var y = (topLeft.Y - mon.Bounds.Top) / mh;
@@ -464,8 +479,7 @@ public class GlassSurface : ContentControl
         var h = (bottomRight.Y - topLeft.Y) / mh;
         var refraction = refract ? Application.Current.TryFindResource("G.Refraction") as double? ?? 0 : 0;
         var (view, got) = PaddedView(new Rect(x, y, w, h), refraction, pad / area.Width, pad / area.Height);
-        if (live is not null) Hub.LiveGlass!.Sampled(visual, live, view);   // the caller shows exactly this view of it
-        return (image, view, new Thickness(got.Left * area.Width, got.Top * area.Height, got.Right * area.Width, got.Bottom * area.Height));
+        return (mon, view, new Thickness(got.Left * area.Width, got.Top * area.Height, got.Right * area.Width, got.Bottom * area.Height));
     }
 
     /// <summary>True for content of a menu, tooltip or drop-down: its own popup window, not a WinOrbit window.</summary>

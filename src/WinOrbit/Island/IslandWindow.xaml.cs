@@ -182,6 +182,11 @@ public partial class IslandWindow : Window
         Compact.Height = CollapsedHeight;
         Radius = CollapsedRadius;
         ApplyCorners();
+        foreach (var e in new UIElement[] { PillGlow, Bridge, Satellite }) e.IsVisibleChanged += (_, _) =>
+        {
+            Satellite.SomethingBehind = PillGlow.IsVisible || Bridge.IsVisible;
+            Pill.SomethingBehind = Satellite.SomethingBehind || Satellite.IsVisible;   // the bubble's shadow reaches under it
+        };
 
         _clock = new DispatcherTimer(DispatcherPriority.Background);
         _clock.Tick += (_, _) => { UpdateClock(); AlignClock(); };
