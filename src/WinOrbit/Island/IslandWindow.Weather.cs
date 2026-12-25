@@ -29,7 +29,7 @@ public partial class IslandWindow
     /// <summary>Rain (or snow) is likely soon while it's dry now: a card, once per spell.</summary>
     private void OnRainSoon(int minutes, int chance, string what)
     {
-        if (!S.RainAlerts) return;
+        if (!S.RainAlerts || Held("rain alert")) return;
         var place = Hub.Settings.Privacy.WeatherPlace;
         var detail = chance >= 0 ? $"{chance}% chance" : "Likely";
         if (!string.IsNullOrWhiteSpace(place)) detail += " · " + place.Split(',')[0];

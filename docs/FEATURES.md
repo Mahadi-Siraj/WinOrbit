@@ -362,7 +362,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Hide when a window reaches the pill (Island's approach)
 - [ ] Laptop defaults: Slim, battery glance, effects lower on battery
 - [x] Middle-click play/pause
-- [ ] Right-click menu with quiet, through mode, hide for 1 h
+- [x] Right-click menu with quiet and hide for a while; one line at the end says what was held *(2.1)* (through mode: below)
 - [ ] Click-through ("through") mode
 - [x] Ignore the wheel for 300 ms after the pointer arrives
 - [ ] Rebindable shortcuts for Music Mode, mic mute, through mode, Control Centre

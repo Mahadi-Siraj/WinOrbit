@@ -154,6 +154,7 @@ public static class LauncherIndex
         if (Hub.Settings.MusicMode.Enabled) yield return Act("now-playing", "Now playing", Hub.Media.HasTrack ? $"{Hub.Media.DisplayTitle} · open Music Mode" : "Music Mode: the words, full screen", "now playing music mode song lyrics player full view spotify karaoke",
             Design.Glyph.Music, () => Island.MusicMode.Preview());
         yield return Act("widgets", Hub.Settings.Layout.WidgetsVisible ? "Hide widgets" : "Show widgets", "WinOrbit", "widgets desktop toggle", Design.Glyph.Tiles, () => Hub.Widgets.ToggleAll());
+        foreach (var rest in RestCommand.Always()) yield return rest;
         yield return Act("centre", "Centre the island", "Dynamic Island", "center centre island notch middle", Design.Glyph.More, () => Hub.Island.Centre());
         yield return Act("preview-charging", "Preview: charging animation", "Dynamic Island", "preview demo charging battery", Design.Glyph.Battery, () => Hub.Island.Feedback.PreviewCharging());
         yield return Act("preview-low", "Preview: low battery", "Dynamic Island", "preview demo battery low", Design.Glyph.Warning, () => Hub.Island.Demo("low"));
@@ -258,6 +259,7 @@ public static class LauncherIndex
         if (DayCommand.Item(q) is { } day) results.Add(day);
         if (SleepCommand.Item(q, Hub.Sleep, Hub.Media.IsPlaying) is { } sleep) results.Add(sleep);
         if (LevelCommand.Item(q) is { } level) results.Add(level);
+        if (RestCommand.Item(q) is { } rest) results.Add(rest);
         if (TimerCommand.Item(q, Hub.Timers) is { } timer) results.Add(timer);
         if (ReminderCommand.Item(q) is { } reminder) results.Add(reminder);
         if (PrayerCommand.Item(q) is { } prayer) results.Add(prayer);

@@ -102,7 +102,7 @@ public partial class IslandWindow
     /// <summary>After a real call, how long it was.</summary>
     private void OnCallEnded(string who, TimeSpan length)
     {
-        if (S.CallPill && length >= TimeSpan.FromMinutes(1)) TryNote(GlyphMic, $"{who} · {LeaveBy.Length((int)length.TotalMinutes)}");
+        if (S.CallPill && !Held("call", count: false) && length >= TimeSpan.FromMinutes(1)) TryNote(GlyphMic, $"{who} · {LeaveBy.Length((int)length.TotalMinutes)}");
     }
 
     /// <summary>The level timer runs only while the pill is actually on screen.</summary>

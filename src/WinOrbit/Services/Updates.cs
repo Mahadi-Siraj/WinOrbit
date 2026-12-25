@@ -197,6 +197,7 @@ public static class Updates
     {
         Available = Norm(latest);
         AvailableChanged?.Invoke();
+        if (Hub.Island.Rest.Holds("update")) return;   // Home shows it
         Hub.Island.Card(Glyph.Download, $"WinOrbit {Available.ToString(3)} is out", "Click to see what's new and get it", Color.FromRgb(0x5B, 0x9B, 0xFF), 8,
             () => App.Current.ShowMain("home"));
     }

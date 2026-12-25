@@ -169,7 +169,7 @@ public partial class IslandWindow
 
     private void OnNetwork(DeviceEvents.NetKind kind, string name, bool connected)
     {
-        if (!S.NetworkAlerts) return;
+        if (!S.NetworkAlerts || Held("connection")) return;
         var wifi = kind == DeviceEvents.NetKind.WiFi;
         var label = wifi ? "Wi-Fi" : kind == DeviceEvents.NetKind.Ethernet ? "Ethernet" : "Network";
         var hasName = !string.IsNullOrWhiteSpace(name);
@@ -215,7 +215,7 @@ public partial class IslandWindow
 
     private void OnBluetooth(string name, string kind, bool connected, bool force)
     {
-        if (!S.BluetoothAlerts && !force) return;
+        if (!force && (!S.BluetoothAlerts || Held("connection"))) return;
         ShowCard(BtGlyph(kind), name, connected ? "Connected" : "Disconnected", connected ? BtBlue : Dropped, 3);
         _btCard = connected && _card ? (name, kind) : null;
     }
@@ -233,7 +233,7 @@ public partial class IslandWindow
 
     private void OnUsb(string name, bool pluggedIn)
     {
-        if (!S.UsbAlerts) return;
+        if (!S.UsbAlerts || Held("connection")) return;
         ShowCard(GlyphUsb, name, pluggedIn ? "Connected" : "Removed", pluggedIn ? AccentColor() : Dropped, 2.6);
     }
 

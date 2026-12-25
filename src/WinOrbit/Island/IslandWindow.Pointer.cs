@@ -149,7 +149,7 @@ public partial class IslandWindow
         }
         menu.Items.Add(edges);
         menu.Items.Add(new Separator());
-        Add("Hide the island", () => { S.Enabled = false; Hub.Store.Save(); Hub.Island.Apply(); });
+        foreach (var item in Hub.Island.RestMenus(() => { S.Enabled = false; Hub.Store.Save(); Hub.Island.Apply(); })) menu.Items.Add(item);
         menu.PlacementTarget = Pill;
         menu.Placement = Edge switch
         {

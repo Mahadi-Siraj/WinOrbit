@@ -163,7 +163,7 @@ public partial class IslandWindow
     /// <summary>A program's activity asked for attention: a card that names the program (no click action, as for every pipe card).</summary>
     public void ActivityNeedsYou(AppActivity a)
     {
-        if (!ActivityAllowed(a)) return;
+        if (!ActivityAllowed(a) || Held("app card")) return;
         var line = a.Text.Length > 0 ? $"{a.Sender} · {a.Text}" : $"{a.Sender} · Needs your attention";
         ShowCard(a.Glyph, a.Title, line, ActivityWaiting, 6);
     }
@@ -171,7 +171,7 @@ public partial class IslandWindow
     /// <summary>A program's activity finished: a short card with its last words, then it leaves the capsule.</summary>
     public void ActivityFinished(AppActivity a)
     {
-        if (!ActivityAllowed(a)) return;
+        if (!ActivityAllowed(a) || Held("app card")) return;
         var line = a.Text.Length > 0 ? $"{a.Sender} · {a.Text}" : a.Sender;
         ShowCard(a.Icon is "info" ? Glyph.Check : a.Glyph, a.Title, line, ActivityDone, 4, finishFrom: AccentColor());
     }

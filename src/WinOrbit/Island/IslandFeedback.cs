@@ -119,7 +119,7 @@ internal sealed class IslandFeedback
     }
 
     private bool Available() => !_closed && _island.Showing && FeedbackRules.CanShow(S.Enabled, Hub.Power.Locked,
-        Hub.Power.Display, Hub.Foreground.IsFullscreen, WinNotifications.Quiet(), SystemParameters.HighContrast,
+        Hub.Power.Display, Hub.Foreground.IsFullscreen, _island.Rest.Quiet || WinNotifications.Quiet(), SystemParameters.HighContrast,
         ScreenCapture.Active || ScreenCapture.Recording || TextGrab.Active);
 
     internal bool Greet(bool wake, bool preview = false)

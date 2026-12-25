@@ -20,7 +20,7 @@ public partial class IslandWindow
     /// <summary>A new notification: a card, unless the island is open (then the tab updates instead).</summary>
     public void NotificationArrived(WinNote n)
     {
-        if (!S.Notifications) return;
+        if (!S.Notifications || Held("notification")) return;
         var (title, sub) = WinNotifications.CardTexts(n, S.NotificationText);
         ShowCard(GlyphBell, title, sub, NoteTint, 6, logo: n.Logo,
             onClick: () => WinNotifications.Open(n),

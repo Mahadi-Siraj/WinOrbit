@@ -39,6 +39,7 @@ public partial class IslandWindow
     {
         if (!S.CodingAgents) return;
         if (_expanded) { if (_tab == "agents") RenderAgents(); return; }
+        if (Held("agent note")) return;   // the rim still lights up
         var line = s.Text.Length > 0 ? s.Text : "Waiting for your answer";
         ShowCard(GlyphBell, $"{s.AgentName} needs you", s.Folder.Length > 0 ? $"{line} · {s.Folder}" : line, AgentWaiting, 6,
             onClick: () => { Expand(false); ShowTab("agents"); }, actions: BackTo(s));
@@ -70,7 +71,7 @@ public partial class IslandWindow
     public void AgentFinished(AgentSession s)
     {
         if (!S.CodingAgents || _expanded && _tab == "agents") return;
-        if (!AgentWindow.InFront(s.Window))   // in front of you, its own window has just told you
+        if (!AgentWindow.InFront(s.Window) && !Held("agent note"))   // in front of you, its own window has just told you
         {
             var sub = $"{s.Heading} · {AgentBoard.Took(DateTime.Now - s.Started)}";
             ShowOrOwe(() => ShowCard(GlyphAgents, $"{s.AgentName} finished", sub, AgentOk, 5, finishFrom: AgentBusy,

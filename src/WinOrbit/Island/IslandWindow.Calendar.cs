@@ -286,6 +286,7 @@ public partial class IslandWindow
     {
         var start = ev.Start!.Value;
         var at = Fmt.Time(start, Hub.Settings.General.Use24Hour);
+        Hub.Island.Rest.Misses(ev.AtTimeOnly ? "reminder" : "event", Counts);
         if (ev.AtTimeOnly)
         {
             ShowCard(Glyph.Clock, ev.Title, "Reminder · " + at, EventRed, 10);

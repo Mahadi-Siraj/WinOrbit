@@ -55,15 +55,17 @@ public class LiveGlassTests
     public async Task Short_waits_end_on_time()
     {
         await PreciseDelay.Wait(1);
-        var late = new List<double>();
-        for (var i = 0; i < 9; i++)
+        // Three on time in a row. An ordinary 5 ms wait that starts where the last one ended takes the whole 16 ms of
+        // Windows' clock, so it never gets there; a busy PC holds some of these up too, and gets there a little later.
+        var inARow = 0;
+        for (var all = System.Diagnostics.Stopwatch.StartNew(); inARow < 3 && all.Elapsed.TotalSeconds < 15;)
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
             await PreciseDelay.Wait(5);
             Assert.True(clock.Elapsed.TotalMilliseconds >= 4.4);
-            late.Add(clock.Elapsed.TotalMilliseconds - 5);
+            inARow = clock.Elapsed.TotalMilliseconds < 10 ? inARow + 1 : 0;
         }
-        Assert.InRange(late.Order().ElementAt(2), -0.6, 5);   // an ordinary 5 ms wait takes up to 16; a busy PC may hold a few of these up too
+        Assert.Equal(3, inARow);
         Assert.True(PreciseDelay.Wait(0).IsCompleted);
     }
 

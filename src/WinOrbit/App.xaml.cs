@@ -468,6 +468,7 @@ public partial class App : Application
         m.Items.Add(Item($"Search…   {Hub.Settings.General.HotkeyLauncher}", ToggleLauncher));
         m.Items.Add(new Separator());
         m.Items.Add(Item("Dynamic Island", () => { Hub.Settings.Island.Enabled = !Hub.Settings.Island.Enabled; Hub.Store.Save(); Hub.Island.Apply(); }, Hub.Settings.Island.Enabled));
+        if (Hub.Settings.Island.Enabled) foreach (var item in Hub.Island.RestMenus(() => { Hub.Settings.Island.Enabled = false; Hub.Store.Save(); Hub.Island.Apply(); })) m.Items.Add(item);
         m.Items.Add(Item("Desktop widgets", () => Hub.Widgets.ToggleAll(), Hub.Settings.Layout.WidgetsVisible));
         var liquid = Hub.Theme.LiquidShowing;
         m.Items.Add(Item("Liquid glass", () => Hub.Theme.SetLiquidGlass(!liquid), liquid));

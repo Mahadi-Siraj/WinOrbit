@@ -115,7 +115,7 @@ public partial class IslandWindow
 
     private void OnThirsty()
     {
-        if (Unseen) return;   // coming back begins a new wait
+        if (Unseen || Held("glass of water", count: false)) return;   // coming back begins a new wait
         var had = Hub.Day.Sips(DateTime.Now).Count;
         ShowOrOwe(() => { if (Hub.Day.Sips(DateTime.Now).Count == had) ShowThirsty(); else PayOwedSoon(); });   // drunk in the meantime
     }

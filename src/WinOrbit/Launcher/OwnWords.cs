@@ -96,7 +96,7 @@ internal static partial class OwnWords
 
     /// <summary>The phrases and actions a line can name. The words that open a dialog or need a pointer are left to the launcher.</summary>
     private static LauncherItem? Action(string step, IReadOnlyList<LauncherItem> snapshot) =>
-        GlowCommand.Item(step) ?? DayCommand.Item(step) ?? SleepCommand.Item(step, Hub.Sleep, Hub.Media.IsPlaying) ?? LevelCommand.Item(step) ?? TimerCommand.Item(step, Hub.Timers)
+        GlowCommand.Item(step) ?? DayCommand.Item(step) ?? SleepCommand.Item(step, Hub.Sleep, Hub.Media.IsPlaying) ?? LevelCommand.Item(step) ?? RestCommand.Item(step) ?? TimerCommand.Item(step, Hub.Timers)
         ?? snapshot.FirstOrDefault(i => i.Title.Equals(step, StringComparison.OrdinalIgnoreCase));
 
     private static bool Settled(string step) => Pairs.Any(p => p.Contains(step, StringComparer.OrdinalIgnoreCase));

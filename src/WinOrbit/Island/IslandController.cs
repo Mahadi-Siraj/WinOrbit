@@ -3,9 +3,11 @@ using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using WinOrbit.Core;
+using WinOrbit.Design;
 using WinOrbit.Interop;
 using WinOrbit.Services;
 using Windows.Devices.Radios;
@@ -128,11 +130,22 @@ public sealed class IslandController
     internal IslandFeedback Feedback { get; }
     /// <summary>The dot that goes once round the screen during a focus session (opt-in).</summary>
     internal OneLap Lap { get; }
+    /// <summary>Quiet, or out of sight, for a while.</summary>
+    internal IslandRest Rest { get; } = new();
+    private readonly DispatcherTimer _restEnds;
 
     public IslandController(Dispatcher ui)
     {
         Feedback = new IslandFeedback(this, ui);
         Lap = new OneLap(ui, LapFrom);
+        _restEnds = new DispatcherTimer(DispatcherPriority.Background, ui);
+        _restEnds.Tick += (_, _) => { _restEnds.Stop(); Rest.Check(); WaitForRest(); };
+        Rest.Changed += () => { WaitForRest(); foreach (var w in _windows) w.ApplyVisibility(); };
+        Rest.Over += missed =>
+        {
+            if (missed.Length > 0) foreach (var w in _windows) w.Peek(Glyph.Info, "Meanwhile: " + missed, 7);
+            else if (!Rest.Away) Peek(Glyph.Moon, "No longer quiet");
+        };
         Downloads = new DownloadWatcher(ui);
         Screenshots = new ScreenshotWatcher(ui);
         Rain = new RainAlerts(ui);
@@ -163,6 +176,36 @@ public sealed class IslandController
         Activities.Finished += a => { foreach (var w in _windows) w.ActivityFinished(a); };
         Activities.NeedsYou += a => { foreach (var w in _windows) w.ActivityNeedsYou(a); };
         Hub.Shell.DisplayChanged += () => ui.BeginInvoke(DispatcherPriority.Background, Apply);
+    }
+
+    /// <summary>One timer for the moment a rest ends; an hour at most, so that a changed clock is noticed.</summary>
+    private void WaitForRest()
+    {
+        _restEnds.Stop();
+        if (Rest.Next is not { } next) return;
+        _restEnds.Interval = TimeSpan.FromMilliseconds(Math.Clamp(next.TotalMilliseconds + 50, 50, 3_600_000));
+        _restEnds.Start();
+    }
+
+    /// <summary>"Keep quiet" and "Hide the island" for the island's menu and the tray's.</summary>
+    internal IEnumerable<MenuItem> RestMenus(Action hideForGood)
+    {
+        var (now, h24) = (DateTime.Now, Hub.Settings.General.Use24Hour);
+        static MenuItem Item(string header, Action run) { var i = new MenuItem { Header = header }; i.Click += (_, _) => run(); return i; }
+        MenuItem Lengths(string header, bool hide)
+        {
+            var menu = new MenuItem { Header = header };
+            menu.Items.Add(Item("For an hour", () => Launcher.RestCommand.Start(hide, DateTime.Now.AddHours(1))));
+            menu.Items.Add(Item("For three hours", () => Launcher.RestCommand.Start(hide, DateTime.Now.AddHours(3))));
+            menu.Items.Add(Item("Until " + IslandRest.Said(IslandRest.Morning(now), now, h24), () => Launcher.RestCommand.Start(hide, IslandRest.Morning(DateTime.Now))));
+            return menu;
+        }
+        yield return Rest.QuietUntil is { } quiet ? Item($"End quiet (until {IslandRest.Said(quiet, now, h24)})", Rest.EndQuiet) : Lengths("Keep quiet", false);
+        if (Rest.AwayUntil is { } away) { yield return Item($"Bring the island back (hidden until {IslandRest.Said(away, now, h24)})", Rest.ComeBack); yield break; }
+        var hidden = Lengths("Hide the island", true);
+        hidden.Items.Add(new Separator());
+        hidden.Items.Add(Item("Until I turn it back on", hideForGood));
+        yield return hidden;
     }
 
     public void Apply()
@@ -204,6 +247,7 @@ public sealed class IslandController
     public void Toggle(bool keyboard)
     {
         if (_windows.Count == 0) return;
+        if (Rest.Away) Rest.ComeBack();   // its shortcut calls it back early
         // Act on the island under the cursor's display when there are several.
         Native.GetCursorPos(out var p);
         var device = Monitors.FromPoint(p.X, p.Y).Device;
@@ -286,7 +330,7 @@ public sealed class IslandController
     /// </summary>
     private void ShowAppCard(PipeCard card)
     {
-        if (!Hub.Settings.Island.AppCards) return;
+        if (!Hub.Settings.Island.AppCards || Rest.Holds("app card")) return;
         var (glyph, color) = AppCardLook(card.Icon);
         var line = card.Text.Length > 0 ? $"{card.Sender} · {card.Text}" : card.Sender;
         foreach (var w in _windows) w.ShowCard(glyph, card.Title, line, color, card.Seconds);

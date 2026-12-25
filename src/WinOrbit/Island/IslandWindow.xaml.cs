@@ -546,11 +546,15 @@ public partial class IslandWindow : Window
         else { S.OffsetX = x; S.OffsetY = y; }
     }
 
-    private void ApplyVisibility()
+    /// <summary>A card that came by itself stays away while the island rests; each is counted once, by the first screen's island.</summary>
+    private bool Held(string what, bool count = true) => Hub.Island.Rest.Holds(what, count && Counts);
+    private bool Counts => !_expanded && Hub.Island.Windows is [var first, ..] && first == this;
+
+    internal void ApplyVisibility()
     {
         var fg = Hub.Foreground;
         var single = Monitors.All().Count == 1;
-        var hide = ShouldHide(S, fg.ProcessName,
+        var hide = Hub.Island.Rest.Away || ShouldHide(S, fg.ProcessName,
             fullscreenHere: fg.IsFullscreen && (fg.FullscreenDevice == Device || single) || MusicMode.CoveredDevice == Device,
             inFrontHere: !fg.DesktopForeground && (fg.ForegroundDevice == Device || single));
         if (hide && IsVisible) { if (_expanded) Collapse(true); EndSatellite(true); Hide(); UpdateEqualizerDrive(); }
@@ -732,7 +736,7 @@ public partial class IslandWindow : Window
         // New song: title and artwork glide in rather than snapping.
         if (_expanded && _tab == "media") { Arrive(MTitle, 8, 300); Arrive(MArtist, 10, 360); Arrive(MArt, 6, 320); }
         else if (CMedia.Visibility == Visibility.Visible) Arrive(CMedia, 6, 280);
-        if (S.PeekOnMediaChange && S.ShowMedia && !(_card && _cardStays) && !string.IsNullOrWhiteSpace(Hub.Media.Title))
+        if (S.PeekOnMediaChange && S.ShowMedia && !Held("song", count: false) && !(_card && _cardStays) && !string.IsNullOrWhiteSpace(Hub.Media.Title))
             ShowMediaCard();
     }
     private void OnTimerChanged() { if (!_expanded) RefreshCompact(); else if (_tab == "focus") UpdateFocus(); CheckOverrun(); }
@@ -763,7 +767,7 @@ public partial class IslandWindow : Window
     private void OnDownloadsChanged()
     {
         if (!S.WatchDownloads) return;
-        if (_downloads.JustCompletedPath is { } path) ShowOrOwe(() => ShowDownloadCard(path));
+        if (_downloads.JustCompletedPath is { } path && !Held("download")) ShowOrOwe(() => ShowDownloadCard(path));
         RefreshCompact();
     }
 }
