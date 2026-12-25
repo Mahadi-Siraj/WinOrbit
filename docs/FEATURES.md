@@ -313,7 +313,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [x] Result actions: open folder, run as admin, copy path; image thumbnails *(2.1)*
 - [x] Time-of-day suggestions from local counts, under what is going on right now (next event, timer, new download, copied link, paused song)
 - [x] Open the launcher from the island (the island stretches into the search bar) *(2.1)*
-- [ ] Common-fix results (sound, network, Bluetooth troubleshooters)
+- [x] What's wrong: type `no sound`, `no internet`, `pc slow` or `disk full` and get what is really the matter, with the fix on Enter
 - [ ] Clipboard: pinned items saved after consent; snippets list; skip chosen apps; blur codes and keys until hovered
 - [ ] Clipboard auto-expiry (24 h default); clear on lock (option)
 - [ ] Shelf: stacked pile that fans out; tiny thumbnail in the collapsed island; pin open; screenshots land on the shelf (option)

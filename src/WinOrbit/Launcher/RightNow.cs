@@ -98,7 +98,7 @@ internal static class RightNow
     /// <summary>Lines that work on any PC, straight away and without the internet.</summary>
     private const string Louder = "volume 30";
     internal static readonly string[] All =
-        ["timer 10 min", "time in Tokyo", "12 * 8.5", "6 ft in cm", "full moon", "skylight", "days until 1 january", Louder, "remind me in 20 min to stretch", "stopwatch"];
+        ["timer 10 min", "time in Tokyo", "12 * 8.5", "6 ft in cm", "full moon", "skylight", "pc health", "days until 1 january", Louder, "remind me in 20 min to stretch", "stopwatch"];
 
     /// <summary>What works on this PC: one with nothing to hear sound on has no volume.</summary>
     internal static string[] ToTry => Audio.GetVolume() is null ? Silent : All;
