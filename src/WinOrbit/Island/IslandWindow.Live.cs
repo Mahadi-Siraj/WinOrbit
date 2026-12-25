@@ -58,6 +58,7 @@ public partial class IslandWindow
         Hub.Media.Hint += OnMediaHint;
         Hub.Devices.LockChanged += OnLockKey;
         Hub.Devices.NetworkChanged += OnNetwork;
+        Hub.Devices.ReachChanged += OnReach;
         Hub.Devices.BluetoothChanged += OnBluetooth;
         Hub.Devices.BluetoothBattery += OnBluetoothBattery;
         Hub.Devices.UsbChanged += OnUsb;
@@ -116,6 +117,7 @@ public partial class IslandWindow
         Hub.Media.Hint -= OnMediaHint;
         Hub.Devices.LockChanged -= OnLockKey;
         Hub.Devices.NetworkChanged -= OnNetwork;
+        Hub.Devices.ReachChanged -= OnReach;
         Hub.Devices.BluetoothChanged -= OnBluetooth;
         Hub.Devices.BluetoothBattery -= OnBluetoothBattery;
         Hub.Devices.UsbChanged -= OnUsb;
@@ -177,6 +179,17 @@ public partial class IslandWindow
             ShowCard(wifi ? GlyphWifi : GlyphEthernet, hasName ? name : label, $"{label} connected", Connected, 3);
         else
             ShowCard(wifi ? GlyphWifiOff : GlyphEthernet, $"{label} disconnected", hasName ? name : "", Dropped, 3);
+    }
+
+    private void OnReach(DeviceEvents.NetKind kind, string name, NetReach reach)
+    {
+        if (!S.NetworkAlerts || Held("connection")) return;
+        var wifi = kind == DeviceEvents.NetKind.WiFi;
+        var on = string.IsNullOrWhiteSpace(name) ? "The network" : name;
+        var glyph = wifi ? GlyphWifi : GlyphEthernet;
+        if (reach == NetReach.Online) ShowCard(glyph, "Back online", on, Connected, 3);
+        else if (reach == NetReach.SignIn) ShowCard(glyph, "Sign in to go online", $"{on} wants that first", Dropped, 5);
+        else ShowCard(glyph, "No internet", $"{on} is still connected", Dropped, 5);
     }
 
     private void OnRadio(Windows.Devices.Radios.RadioKind kind, bool on)
@@ -319,6 +332,8 @@ public partial class IslandWindow
             case "night": ShowCard(Glyph.Moon, "Night light", "On · warmer colours", Amber, 2.6, toggle: true); break;
             case "airplane": ShowCard(GlyphAirplane, "Airplane mode", "On · radios off", Flight, 2.6, toggle: true); break;
             case "caps": ShowCard("", "Caps Lock", "On", KeyLit, 2.4, toggle: true, cap: "A", switchColor: Connected); break;
+            case "no-internet": OnReach(DeviceEvents.NetKind.WiFi, "Home Wi-Fi", NetReach.Local); break;
+            case "back-online": OnReach(DeviceEvents.NetKind.WiFi, "Home Wi-Fi", NetReach.Online); break;
             case "wifi": ShowCard(GlyphWifi, "Home Wi-Fi", "Wi-Fi connected", Connected, 3); break;
             case "bluetooth":
                 OnBluetooth("Headphones", "audio", true, force: true);

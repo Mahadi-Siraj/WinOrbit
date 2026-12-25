@@ -84,12 +84,12 @@ public sealed class WhatsWrongTests
     [Fact]
     public void Each_kind_of_no_internet_has_its_own_answer()
     {
-        Assert.Contains("isn't connected", Internet(Net.None, null, false, null)[0].Title);
-        Assert.Contains("Home, but there is no internet", Internet(Net.Local, "Home", true, 5)[0].Title);
-        Assert.Contains("sign in", Internet(Net.SignIn, "Hotel", true, 5)[0].Title);
-        Assert.Contains("1 of 5", Internet(Net.Online, "Home", true, 1)[0].Title);
-        Assert.False(Internet(Net.Online, "Home", true, 4)[0].Bad);
-        Assert.Equal("Windows is online through the network", Internet(Net.Online, " ", false, null)[0].Title);
+        Assert.Contains("isn't connected", Internet(NetReach.None, null, false, null)[0].Title);
+        Assert.Contains("Home, but there is no internet", Internet(NetReach.Local, "Home", true, 5)[0].Title);
+        Assert.Contains("sign in", Internet(NetReach.SignIn, "Hotel", true, 5)[0].Title);
+        Assert.Contains("1 of 5", Internet(NetReach.Online, "Home", true, 1)[0].Title);
+        Assert.False(Internet(NetReach.Online, "Home", true, 4)[0].Bad);
+        Assert.Equal("Windows is online through the network", Internet(NetReach.Online, " ", false, null)[0].Title);
     }
 
     [Fact]

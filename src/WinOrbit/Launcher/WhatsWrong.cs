@@ -121,34 +121,25 @@ internal static partial class WhatsWrong
 
     // ---- internet ----
 
-    internal enum Net { None, Local, SignIn, Online }
-
     private static List<Find> LookInternet()
     {
         try
         {
             var p = NetworkInformation.GetInternetConnectionProfile();
-            var net = p?.GetNetworkConnectivityLevel() switch
-            {
-                NetworkConnectivityLevel.InternetAccess => Net.Online,
-                NetworkConnectivityLevel.ConstrainedInternetAccess => Net.SignIn,
-                NetworkConnectivityLevel.LocalAccess => Net.Local,
-                _ => Net.None,
-            };
-            return Internet(net, p?.ProfileName, p?.IsWlanConnectionProfile == true, p?.IsWlanConnectionProfile == true ? p.GetSignalBars() : null);
+            return Internet(ReachNews.Of(p), p?.ProfileName, p?.IsWlanConnectionProfile == true, p?.IsWlanConnectionProfile == true ? p.GetSignalBars() : null);
         }
         catch (Exception ex) { Log.WarnOnce("What's wrong: internet", ex); return []; }
     }
 
     /// <summary>Windows itself keeps checking whether the internet can be reached; this only reads its answer.</summary>
-    internal static List<Find> Internet(Net net, string? name, bool wifi, int? bars)
+    internal static List<Find> Internet(NetReach net, string? name, bool wifi, int? bars)
     {
         var on = string.IsNullOrWhiteSpace(name) ? "the network" : name;
         return net switch
         {
-            Net.None => [new(true, "This PC isn't connected to a network", "Enter shows the networks in reach. If there are none, check airplane mode or the cable", Glyph.Wifi, () => IslandWindow.OpenUri("ms-availablenetworks:"))],
-            Net.Local => [new(true, $"Connected to {on}, but there is no internet behind it", "Usually the router or the provider: switch the router off and on", Glyph.Globe, Settings("network-status"))],
-            Net.SignIn => [new(true, $"{on} wants you to sign in first", "Hotels and cafés do that. Enter opens the network's page in Settings", Glyph.Lock, Settings("network-status"))],
+            NetReach.None => [new(true, "This PC isn't connected to a network", "Enter shows the networks in reach. If there are none, check airplane mode or the cable", Glyph.Wifi, () => IslandWindow.OpenUri("ms-availablenetworks:"))],
+            NetReach.Local => [new(true, $"Connected to {on}, but there is no internet behind it", "Usually the router or the provider: switch the router off and on", Glyph.Globe, Settings("network-status"))],
+            NetReach.SignIn => [new(true, $"{on} wants you to sign in first", "Hotels and cafés do that. Enter opens the network's page in Settings", Glyph.Lock, Settings("network-status"))],
             _ when wifi && bars is <= 2 => [new(true, $"The Wi-Fi is weak here: {bars} of 5 bars", $"{on} is connected. Move closer to the router, or use a cable", Glyph.Wifi, Settings("network-wifi"))],
             _ => [new(false, $"Windows is online through {on}", "If one site doesn't open, it is probably that site", wifi ? Glyph.Wifi : Glyph.Ethernet, Settings("network-status"))],
         };

@@ -245,7 +245,8 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Ethernet speed; Wi-Fi quality text only when poor
 - [ ] Keyboard language as a two-letter code, full name on hover
 - [ ] Per-activity duration (Short / Normal / Long)
-- [ ] Mic mute activity; VPN connected card; "No internet" card; low disk space card
+- [x] "No internet" and "Back online" cards while the network stays connected *(2.1)*
+- [ ] Mic mute activity; VPN connected card; low disk space card
 - [ ] Xbox controller battery; Bluetooth LE battery for mice, keyboards, headphones
 - [ ] "Restart needed" card for Windows Update (research)
 - [ ] Steam download progress from local files (research)

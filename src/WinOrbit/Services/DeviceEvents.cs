@@ -34,6 +34,8 @@ public sealed class DeviceEvents : IDisposable
     public event Action<LockKey, bool>? LockChanged;
     /// <summary>(kind, name, connected). Name is the Wi-Fi network or the adapter's connection name.</summary>
     public event Action<NetKind, string, bool>? NetworkChanged;
+    /// <summary>The network is still connected, but the internet behind it is gone, or back.</summary>
+    internal event Action<NetKind, string, NetReach>? ReachChanged;
     /// <summary>(name, kind hint, connected).</summary>
     public event Action<string, string, bool>? BluetoothChanged;
     /// <summary>(name, battery percent) — shortly after a device connects, if Windows reports its battery.</summary>
@@ -112,7 +114,10 @@ public sealed class DeviceEvents : IDisposable
             _net = ReadNetwork();
             _netKnown = true;
             _netDebounce = new DispatcherTimer(DispatcherPriority.Normal, _ui) { Interval = TimeSpan.FromSeconds(0.5) };
-            _netDebounce.Tick += (_, _) => { _netDebounce!.Stop(); CheckNetwork(); };
+            _netDebounce.Tick += (_, _) => { _netDebounce!.Stop(); CheckNetwork(); CheckReach(false); };
+            _reachWait = new DispatcherTimer(DispatcherPriority.Background, _ui) { Interval = ReachNews.Patience };
+            _reachWait.Tick += (_, _) => { _reachWait!.Stop(); CheckReach(true); };
+            _reach = new ReachNews();
             NetworkInformation.NetworkStatusChanged += OnNetworkStatus;
         }
         else
@@ -120,8 +125,25 @@ public sealed class DeviceEvents : IDisposable
             NetworkInformation.NetworkStatusChanged -= OnNetworkStatus;
             _netDebounce?.Stop();
             _netDebounce = null;
+            _reachWait?.Stop();
+            _reachWait = null;
             _netKnown = false;
         }
+    }
+
+    private DispatcherTimer? _reachWait;
+    private ReachNews _reach = new();
+
+    /// <summary>Windows says when the internet goes or comes back, the same way it says that a network does. WinOrbit asks nobody itself.</summary>
+    private void CheckReach(bool waited)
+    {
+        NetReach now;
+        try { now = ReachNews.Of(NetworkInformation.GetInternetConnectionProfile()); }
+        catch (Exception ex) { Log.WarnOnce("Internet state", ex); return; }
+        var (wait, say) = _reach.Next(now, waited);
+        // Already waiting: more events meanwhile must not start the wait over.
+        if (wait) { if (_reachWait is { IsEnabled: false }) _reachWait.Start(); } else _reachWait?.Stop();
+        if (say is { } news) ReachChanged?.Invoke(_net.Kind, _net.Name, news);
     }
 
     // Raised on a worker thread, often several times for one change: wait for it to settle, then compare.
