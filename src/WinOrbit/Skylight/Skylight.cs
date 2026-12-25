@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Windows;
@@ -25,7 +24,7 @@ namespace WinOrbit.Skylight;
 /// The Skylight: the sky over your town as it is now, over the whole screen, with the time standing behind the hills.
 /// Drag to move through the day, point at a light to hear its name. Worked out on this PC. One at a time.
 /// </summary>
-public sealed class Skylight : Window
+public sealed class Skylight : ScreenWindow
 {
     private static Skylight? _open;
     public static bool IsOpen => _open is not null;
@@ -57,7 +56,6 @@ public sealed class Skylight : Window
     private const double DaySeconds = 48;
 
     private readonly bool _away;
-    private readonly MonitorInfo _screen;
     private readonly (double Lat, double Lon)? _place;
     private readonly double _lat, _lon;
     private readonly bool _south;
@@ -80,7 +78,7 @@ public sealed class Skylight : Window
     private SkyView? _view;
     private DateTime _utc, _painted;
     private List<SkyThing> _things = [];
-    private bool _seen, _dark = true, _closing, _running;
+    private bool _seen, _dark = true, _running;
 
     /// <summary>Pixels kept between paintings, at one size.</summary>
     private sealed class Picture(int w, int h)
@@ -97,24 +95,13 @@ public sealed class Skylight : Window
     private static bool Still => Motion.Intensity <= 0.01;
     private static Brush Faded(byte alpha) { var b = new SolidColorBrush(Color.FromArgb(alpha, 255, 255, 255)); b.Freeze(); return b; }
 
-    private Skylight(bool away)
+    private Skylight(bool away) : base(Lang.T("Skylight · WinOrbit"), Lang.T("Skylight"))
     {
         if (_away = away) { Native.GetCursorPos(out _rested); _lastInput = StepAway.LastInput(); }
         _place = Here.Place is { } p ? (p.Lat, p.Lon) : null;
         (_lat, _lon) = Over(_place, TimeZoneInfo.Local);
         _south = _lat < 0;
-        _screen = MusicMode.IslandScreen();
-        Title = Lang.T("Skylight · WinOrbit");
-        WindowStyle = WindowStyle.None;
-        AllowsTransparency = true;      // as Music Mode: layered windows draw reliably on every driver
-        ResizeMode = ResizeMode.NoResize;
-        Background = Brushes.Transparent;
-        WindowStartupLocation = WindowStartupLocation.Manual;
         ShowInTaskbar = !away;
-        Focusable = true;
-        (Left, Top, Width, Height) = (_screen.Bounds.Left / _screen.Scale, _screen.Bounds.Top / _screen.Scale, _screen.Bounds.Width / _screen.Scale, _screen.Bounds.Height / _screen.Scale);
-        SetResourceReference(FontFamilyProperty, "F.Family");
-        AutomationProperties.SetName(this, Lang.T("Skylight"));
         RenderOptions.SetBitmapScalingMode(_sky, BitmapScalingMode.Linear);
         RenderOptions.SetBitmapScalingMode(_ground, BitmapScalingMode.Linear);
 
@@ -140,16 +127,11 @@ public sealed class Skylight : Window
         _idle.Tick += (_, _) => { _idle.Stop(); if (!_drag) Quiet(true); };
         _touch.Tick += (_, _) => Back();
         SizeChanged += (_, _) => Arrange();
-        Activated += (_, _) => Look();
-        Deactivated += (_, _) => Look();
         MouseMove += (_, e) => OnPoint(e.GetPosition(this));
         MouseLeftButtonDown += (_, e) => Grab(e.GetPosition(this).X);
         MouseLeftButtonUp += (_, _) => Let();
         LostMouseCapture += (_, _) => _drag = false;
         MouseWheel += (_, e) => By(e.Delta > 0 ? 15 : -15);
-        Hub.Power.ScreenChanged += OnOutside;
-        Hub.Shell.DisplayChanged += OnDisplay;
-        Hub.Foreground.ForegroundChanged += Look;
         Loaded += (_, _) => Arrive();
     }
 
@@ -163,9 +145,7 @@ public sealed class Skylight : Window
 
     private void Arrive()
     {
-        var hwnd = new WindowInteropHelper(this).Handle;
-        var b = _screen.Bounds;
-        Native.SetWindowPos(hwnd, IntPtr.Zero, b.Left, b.Top, b.Width, b.Height, Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
+        Fill();
         MoonFace.Ready(() => Dispatcher.BeginInvoke(() => Paint(quick: false)));
         Arrange();
         Look();
@@ -197,30 +177,20 @@ public sealed class Skylight : Window
     }
 
     /// <summary>Whether anyone can see this. Behind another app, or with the screen off, nothing is painted.</summary>
-    private void Look()
+    private protected override void Look()
     {
         if (_closing) return;
-        var front = IsActive || Hub.Foreground.ForegroundDevice != _screen.Device;
-        _seen = IsVisible && Hub.Power.IsScreenShowing && (front || !Hub.Foreground.IsFullscreen);
-        MusicMode.Cover(front ? _screen.Device : null);
+        _seen = InView;
+        MusicMode.Cover(InFront && WindowState != WindowState.Minimized ? _screen.Device : null);
         _tick.IsEnabled = _seen;
         if (_seen) Paint(quick: false); else Run(false);
     }
-
-    private void OnOutside() => Dispatcher.BeginInvoke(Look);
-    /// <summary>A screen came, went or changed: too much moved, so it goes.</summary>
-    private void OnDisplay() => Dispatcher.BeginInvoke(() => { if (!_closing && Monitors.Find(_screen.Device) is var now && (now.Device != _screen.Device || !now.Bounds.Equals(_screen.Bounds))) Close(); });
-
-    protected override void OnClosing(CancelEventArgs e) { base.OnClosing(e); _closing = true; }
 
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
         Run(false);
         foreach (var t in new[] { _tick, _idle, _touch }) t.Stop();
-        Hub.Power.ScreenChanged -= OnOutside;
-        Hub.Shell.DisplayChanged -= OnDisplay;
-        Hub.Foreground.ForegroundChanged -= Look;
         if (!_away) QuickControls.HoldAwake(false);
         if (ReferenceEquals(_open, this)) _open = null;
         MusicMode.Cover(null);

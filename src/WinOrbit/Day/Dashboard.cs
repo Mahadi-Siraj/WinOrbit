@@ -1,20 +1,16 @@
-using System.ComponentModel;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using WinOrbit.Core;
 using WinOrbit.Design;
-using WinOrbit.Interop;
 using WinOrbit.Island;
 using WinOrbit.Services;
 using WinOrbit.Wallpaper;
 using WinOrbit.Widgets;
-using WinOrbit.WindowsIntegration;
 
 namespace WinOrbit.Day;
 
@@ -22,7 +18,7 @@ namespace WinOrbit.Day;
 /// Your day over the whole screen: the <see cref="Horizon"/>, and in the ground under it the time per kind, water, what is
 /// left to do, the week and the song. It shows and changes the same data as the Day tab, and the island stays on top of it.
 /// </summary>
-public sealed class Dashboard : Window
+public sealed class Dashboard : ScreenWindow
 {
     private static Dashboard? _open;
 
@@ -93,7 +89,6 @@ public sealed class Dashboard : Window
 
     // ------------------------------------------------------------------ parts
 
-    private readonly MonitorInfo _screen;
     private readonly Grid _root = new() { Opacity = 0 }, _page = new(), _below = new();
     private readonly Image _wall = new() { Stretch = System.Windows.Media.Stretch.Fill };
     private readonly Rectangle _veil = new(), _ground = new() { VerticalAlignment = VerticalAlignment.Bottom, Opacity = 0.45 };
@@ -115,25 +110,14 @@ public sealed class Dashboard : Window
     private readonly DayBox _box;
     private readonly DayPulse _pulse;
     private readonly FrameworkElement[] _parts;
-    private bool _closing, _arrived;
+    private bool _arrived;
     private string _laid = "";
     private DateTime _day = DateTime.Today;
     private (string Title, CalendarEvent? Event, DateTime? Time)? _load;
 
-    private Dashboard()
+    private Dashboard() : base(Lang.T("Dashboard · WinOrbit"), Lang.T("Dashboard"))
     {
         _pulse = new DayPulse(Dispatcher, Render);
-        _screen = MusicMode.IslandScreen();
-        Title = Lang.T("Dashboard · WinOrbit");
-        WindowStyle = WindowStyle.None;
-        AllowsTransparency = true;      // as Music Mode: layered windows draw reliably on every driver
-        ResizeMode = ResizeMode.NoResize;
-        Background = Brushes.Transparent;
-        WindowStartupLocation = WindowStartupLocation.Manual;
-        Focusable = true;
-        (Left, Top, Width, Height) = (_screen.Bounds.Left / _screen.Scale, _screen.Bounds.Top / _screen.Scale, _screen.Bounds.Width / _screen.Scale, _screen.Bounds.Height / _screen.Scale);
-        SetResourceReference(FontFamilyProperty, "F.Family");
-        AutomationProperties.SetName(this, Lang.T("Dashboard"));
         RenderOptions.SetBitmapScalingMode(_wall, BitmapScalingMode.Linear);
 
         _box = new DayBox(15, 46) { Shown = () => _day };
@@ -201,13 +185,6 @@ public sealed class Dashboard : Window
         LostMouseCapture += (_, _) => Put(false);
         SizeChanged += (_, _) => Arrange();
         _horizon.LayoutUpdated += (_, _) => Earth();
-        Activated += (_, _) => Look();
-        Deactivated += (_, _) => Look();
-        StateChanged += (_, _) => Look();
-        Hub.Power.ScreenChanged += OnOutside;
-        Hub.Shell.DisplayChanged += OnDisplay;
-        Hub.Foreground.ForegroundChanged += Look;
-        Hub.Foreground.FullscreenChanged += Look;   // F11 changes no window
         Hub.Wallpaper.BackdropsChanged += Paint;
         Hub.Theme.Applied += Paint;
         Loaded += (_, _) => Arrive();
@@ -287,20 +264,6 @@ public sealed class Dashboard : Window
     }
 
     // ------------------------------------------------------------------ the window
-
-    private void Fill()
-    {
-        if (_closing) return;
-        var b = _screen.Bounds;
-        Native.SetWindowPos(new WindowInteropHelper(this).Handle, IntPtr.Zero, b.Left, b.Top, b.Width, b.Height, Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
-    }
-
-    /// <summary>Windows proposes another size for another scaling; this one stays as large as the screen.</summary>
-    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
-    {
-        base.OnDpiChanged(oldDpi, newDpi);
-        Dispatcher.BeginInvoke(Fill);
-    }
 
     private void Arrive()
     {
@@ -392,11 +355,10 @@ public sealed class Dashboard : Window
     }
 
     /// <summary>Whether anyone can see this. Behind a full-screen app, or with the screen off, nothing is worked out.</summary>
-    private void Look()
+    private protected override void Look()
     {
         if (_closing) return;
-        var front = IsActive || Hub.Foreground.ForegroundDevice != _screen.Device;
-        var seen = IsVisible && WindowState != WindowState.Minimized && Hub.Power.IsScreenShowing && (front || !Hub.Foreground.IsFullscreen);
+        var seen = InView;
         Cover(IsVisible && WindowState != WindowState.Minimized ? _screen.Device : null);
         if (seen == _pulse.Started) return;
         if (!seen) { Rest(); return; }
@@ -462,21 +424,10 @@ public sealed class Dashboard : Window
         _horizon.PutDown(kept ? load.Event ?? Hub.Store.Data.Events.FirstOrDefault(e => e.Start == load.Time && e.Title == load.Title.Trim()) : null);
     }
 
-    private void OnOutside() => Dispatcher.BeginInvoke(Look);
-
-    /// <summary>A screen came, went or changed: too much moved, so it goes.</summary>
-    private void OnDisplay() => Dispatcher.BeginInvoke(() => { if (!_closing && Monitors.Find(_screen.Device) is var now && (now.Device != _screen.Device || !now.Bounds.Equals(_screen.Bounds))) Close(); });
-
-    protected override void OnClosing(CancelEventArgs e) { base.OnClosing(e); _closing = !e.Cancel; }
-
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
         Rest();
-        Hub.Power.ScreenChanged -= OnOutside;
-        Hub.Shell.DisplayChanged -= OnDisplay;
-        Hub.Foreground.ForegroundChanged -= Look;
-        Hub.Foreground.FullscreenChanged -= Look;
         Hub.Wallpaper.BackdropsChanged -= Paint;
         Hub.Theme.Applied -= Paint;
         if (ReferenceEquals(_open, this)) { _open = null; Cover(null); }
