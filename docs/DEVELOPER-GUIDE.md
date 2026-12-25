@@ -67,6 +67,7 @@ The class is split into partial files:
 | `IslandWindow.xaml.cs` | Shape and corners, placement on the screen edge, window lifecycle, collapsed capsule and event handlers |
 | `IslandWindow.Motion.cs` | Scale, pop, blur, expand and collapse |
 | `IslandWindow.Pointer.cs` | Click, wheel, menu and auto-hide; decides when a press is a drag |
+| `IslandWindow.Wheel.cs` | The wheel with Ctrl (the app in front) or Shift (brightness) held |
 | `IslandWindow.Carry.cs` | Moving the island: hold, magnet, throw, glide, the drop's shape, the Centre bubble and button |
 | `HeldCard.cs` | What is dragged out of the island, hanging from the pointer: a click-through window that only draws during a drag (`TakeOut` and `PutBack` in `IslandWindow.Shelf.cs` drive it; Windows does the dragging) |
 | `CentreSeat.cs` | The outline that marks the middle of the edge during a drag: a click-through window of its own, kept hidden between drags |

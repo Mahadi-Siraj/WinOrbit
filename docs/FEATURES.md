@@ -277,7 +277,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [x] Lock and screen off as Control Centre tiles too (restart, shut down and sign out stay in the launcher, where they ask twice)
 - [ ] Profile switcher tile
 - [ ] Mic and speaker test (level meter + test tone)
-- [ ] Scroll on island = volume, Shift+scroll = brightness, Ctrl+scroll = current app's volume
+- [x] Scroll on island = volume, Shift+scroll = brightness, Ctrl+scroll = current app's volume *(2.1)*
 - [ ] Option to show nothing on volume changes
 - [x] The volume pill shows which output is playing (headphones, screen or speakers) when there are several *(2.1)*
 

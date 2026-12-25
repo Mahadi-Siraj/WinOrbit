@@ -577,6 +577,33 @@ public class MotionAndDeviceTests
     public void Generic_usb_parts_are_not_announced(string name, bool generic) => Assert.Equal(generic, DeviceEvents.IsGeneric(name));
 
     [Fact]
+    public void A_key_decides_what_the_wheel_turns()
+    {
+        Assert.Equal(WheelAim.Volume, IslandWindow.AimOf(false, false));
+        Assert.Equal(WheelAim.App, IslandWindow.AimOf(true, false));
+        Assert.Equal(WheelAim.Brightness, IslandWindow.AimOf(false, true));
+        Assert.Equal(WheelAim.Volume, IslandWindow.AimOf(true, true));
+        Assert.Equal(55, IslandWindow.LightAfter(50, 120));
+        Assert.Equal(48.75, IslandWindow.LightAfter(50, -30));   // a touchpad's small step
+        Assert.Equal(0, IslandWindow.LightAfter(3, -120));
+        Assert.Equal(100, IslandWindow.LightAfter(99, 1200));
+    }
+
+    [Fact]
+    public void The_app_in_front_is_turned_or_else_the_one_that_plays()
+    {
+        static AppVolume.App App(string key, bool active, bool system = false) => new(key, key, null, 1, false, active, system);
+        AppVolume.App[] apps = [App("spotify", true), App("chrome", false), App("system", true, true)];
+        Assert.Equal("chrome", IslandWindow.InFront(apps, "Chrome")?.Key);
+        Assert.Equal("spotify", IslandWindow.InFront(apps, "notepad")?.Key);
+        Assert.Equal("spotify", IslandWindow.InFront(apps, "")?.Key);
+        Assert.Null(IslandWindow.InFront(apps[1..], "notepad"));   // the system's own sounds are not an app
+        Assert.Null(IslandWindow.InFront([], "chrome"));
+        Assert.Equal("Spotify · 40", IslandWindow.AppLevel("Spotify", 0.4));
+        Assert.Equal("Microsoft Visual… · 100", IslandWindow.AppLevel("Microsoft Visual Studio 2026", 1));
+    }
+
+    [Fact]
     public void The_volume_meter_shows_where_the_sound_goes()
     {
         Assert.Equal(Glyph.Volume, IslandWindow.VolumeGlyph(0.4, false, ""));   // one output: nothing to tell apart

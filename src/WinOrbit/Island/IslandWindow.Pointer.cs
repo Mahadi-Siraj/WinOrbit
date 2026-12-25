@@ -111,10 +111,15 @@ public partial class IslandWindow
         Hub.Media.PlayPause();
     }
 
-    /// <summary>The wheel over the collapsed capsule changes the volume. Returns true when it was used.</summary>
+    /// <summary>The wheel over the collapsed capsule changes the volume (see <see cref="WheelAim"/>). Returns true when it was used.</summary>
     private bool OnUpDownScroll(int delta)
     {
         if (_expanded || delta == 0 || _wheelGuard.Stray(Environment.TickCount64)) return false;
+        if (Aim() is var aim && aim != WheelAim.Volume)
+        {
+            Dispatcher.BeginInvoke(() => { if (aim == WheelAim.App) TurnApp(delta); else TurnLight(delta); });   // the wheel itself must not wait for it
+            return true;
+        }
         var v = Audio.GetVolume();
         if (v is null) return false;
         var nv = VolumeAfter(v.Value, delta);
