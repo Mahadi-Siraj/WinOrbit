@@ -150,7 +150,7 @@ public partial class IslandWindow
     private void OnPlay(object s, RoutedEventArgs e) => Hub.Media.PlayPause();
     private void OnMusicView(object s, RoutedEventArgs e) { e.Handled = true; if (Hub.Settings.MusicMode.Enabled) MusicMode.Open(); }
     private void OnShowHidden(object s, RoutedEventArgs e) { if (Hub.Media.HiddenAndOpen is { } name) Hub.Media.Hide(name, false); }
-    private void OnMediaSource(object s, MouseButtonEventArgs e) { e.Handled = true; MusicMode.ShowPlayers(MSource); }
+    private void OnMediaSource() => MusicMode.ShowPlayers(MSourceBox);
 
     // ----- volume / brightness -----
     private void LoadVolume()
@@ -229,7 +229,7 @@ public partial class IslandWindow
         foreach (var t in _quick.Values) if (t is not RoundToggle) t.Intro(i++);
     }
     private PillSlider? _volPill, _brightPill;
-    private Border? _nowPlaying;
+    private Press? _nowPlaying;
     private bool _quickHooked;
     private bool? _builtLabels;
     private List<string> _builtTiles = [];
@@ -251,9 +251,9 @@ public partial class IslandWindow
         var top = Ui.Grid("1.05*,8,*,8,auto", "*");
         var connect = new UniformGrid { Columns = 2, Rows = 2, Margin = new Thickness(4, 6, 4, 6) };
         top.Children.Add(Block(connect));
-        _nowPlaying = Block(null);
-        _nowPlaying.Cursor = Cursors.Hand;
-        _nowPlaying.MouseLeftButtonUp += (_, e) => { if (e.OriginalSource is DependencyObject d && FindParent<Button>(d) is not null) return; ShowTab("media"); };
+        _nowPlaying = Block(null, new Press());
+        System.Windows.Automation.AutomationProperties.SetName(_nowPlaying, Lang.T("Media"));
+        _nowPlaying.Pressed += () => ShowTab("media");
         top.Children.Add(_nowPlaying.At(0, 2));
         var pills = new StackPanel { Orientation = Orientation.Horizontal };
         var pillWidth = Math.Clamp(ExpandedWidth * 0.12, 50, 74);
@@ -403,9 +403,11 @@ public partial class IslandWindow
     }
 
     /// <summary>A Control Centre block: a frosted rounded panel with a lit rim, the size its grid cell gives it.</summary>
-    private static Border Block(UIElement? child)
+    private static Border Block(UIElement? child) => Block(child, new Border());
+
+    private static T Block<T>(UIElement? child, T b) where T : Border
     {
-        var b = new Border { CornerRadius = new CornerRadius(22), Child = child, ClipToBounds = false, BorderThickness = new Thickness(1) };
+        (b.CornerRadius, b.Child, b.BorderThickness) = (new CornerRadius(22), child, new Thickness(1));
         b.SetResourceReference(Border.BackgroundProperty, "T.Input");
         var rim = new LinearGradientBrush(new GradientStopCollection
         {

@@ -286,7 +286,9 @@
                                         <TextBlock x:Name="MArtGlyph" Text="&#xE8D6;" Style="{StaticResource Icon}" FontSize="30" Foreground="{DynamicResource T.Own.music}"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" Margin="14,0,34,0" VerticalAlignment="Center">
-                                        <TextBlock x:Name="MSource" Style="{StaticResource Text.Label}" Margin="0,0,0,4" Cursor="Hand" ToolTip="{w:Text 'Choose which app to control'}" MouseLeftButtonUp="OnMediaSource"/>
+                                        <d:Press x:Name="MSourceBox" Margin="0,0,0,4" HorizontalAlignment="Left" ToolTip="{w:Text 'Choose which app to control'}" AutomationProperties.Name="{w:Text 'Choose which app to control'}" Pressed="OnMediaSource">
+                                            <TextBlock x:Name="MSource" Style="{StaticResource Text.Label}"/>
+                                        </d:Press>
                                         <TextBlock x:Name="MTitle" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxHeight="46" TextWrapping="Wrap"/>
                                         <TextBlock x:Name="MArtist" Style="{StaticResource Text.Caption}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
                                         <TextBlock x:Name="MLyric" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource T.Own.music}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,6,0,0" Visibility="Collapsed" Cursor="Hand" MouseLeftButtonUp="OnMusicView"/>

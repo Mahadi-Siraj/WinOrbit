@@ -98,7 +98,7 @@ public partial class IslandWindow
 
     private FrameworkElement NoteRow(WinNote n, DateTimeOffset now)
     {
-        var row = new Border { Margin = new Thickness(0, 0, 4, 6), Padding = new Thickness(10, 8, 6, 8), Cursor = Cursors.Hand, CornerRadius = new CornerRadius(14) };
+        var row = new Press { Margin = new Thickness(0, 0, 4, 6), Padding = new Thickness(10, 8, 6, 8), CornerRadius = new CornerRadius(14) };
         row.SetResourceReference(Border.BackgroundProperty, "T.Input");
         var g = Ui.Grid("auto,*,auto", "auto");
         g.Children.Add(NoteLogo(n, 30));
@@ -119,7 +119,8 @@ public partial class IslandWindow
         close.Opacity = 0;
         g.Children.Add(close.At(0, 2));
         row.MouseEnter += (_, _) => Motion.To(close, OpacityProperty, 1, 120);
-        row.MouseLeave += (_, _) => Motion.To(close, OpacityProperty, 0, 160);
+        row.MouseLeave += (_, _) => { if (!row.IsKeyboardFocusWithin) Motion.To(close, OpacityProperty, 0, 160); };
+        row.IsKeyboardFocusWithinChanged += (_, _) => Motion.To(close, OpacityProperty, row.IsKeyboardFocusWithin || row.IsMouseOver ? 1 : 0, 120);
         row.Child = g;
 
         var muted = S.NotificationMuted.Contains(n.App, StringComparer.OrdinalIgnoreCase);
@@ -129,9 +130,9 @@ public partial class IslandWindow
         menu.Items.Add(new MenuItem { Header = Lang.T("Dismiss") }.With(m => m.Click += (_, _) => Hub.Island.Notes.Dismiss(n)));
         row.ContextMenu = menu;
 
-        row.MouseLeftButtonUp += (_, e) =>
+        System.Windows.Automation.AutomationProperties.SetName(row, Lang.F($"Open {n.App}"));
+        row.Pressed += () =>
         {
-            if (e.OriginalSource is DependencyObject d && FindParent<Button>(d) is not null) return;
             WinNotifications.Open(n);
             Collapse();
         };

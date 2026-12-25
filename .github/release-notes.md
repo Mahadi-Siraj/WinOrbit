@@ -44,6 +44,7 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 - ⛅ **Slide through the weather**: the next 24 hours are one line, coloured by temperature, with the rain under it. Move along it and the big number and the sky behind the glass turn to that hour. One press shows the week
 - 🧩 **Add-ons**: extras not everybody needs stay out of sight until you switch them on (Settings › Add-ons)
 - 🌅 **Prayer times**, the first add-on, worked out on your PC with no internet: a widget that draws the sun's real path over your town with each prayer on it, the next one in the island if you like, and "next prayer" in the launcher. Ten methods, both Asr times and corrections to match your mosque
+- ⌨️ **More by keyboard**: clipboard and notification rows, the player's name on the Media tab, and the colour swatches in Settings can be reached with Tab, pressed with Enter and read by a screen reader
 - 💧 **Pick a colour**: a glass drop magnifies whatever you point at and its rim takes the colour. Click to copy the code, or keep several and see how well they read together
 - 📸 **Screenshots and screen recording** (Ctrl+Alt+S): an area, a window or the whole screen. Photos are copied and fly into the island; videos are MP4 with your speakers' sound (never the microphone), with a stop button on the island
 - 🔁 **Echoes in Music Mode**: a word sung again ("oh, oh, oh") sends out its own outline, one more each time, in Lines and Big Word

@@ -325,9 +325,10 @@ public sealed class HomePage : PageBase
         var p = Hub.Wallpaper.Palette;
         foreach (var c in new[] { p.Accent, p.Secondary, p.Complement }.Concat(p.Swatches).Distinct().Take(7))
         {
-            var b = new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size * 0.3), Background = new SolidColorBrush(c), Margin = new Thickness(0, 0, 6, 6), ToolTip = ColorMath.Hex(c), BorderThickness = new Thickness(1) };
+            var b = click is null ? new Border() : new Press();
+            (b.Width, b.Height, b.CornerRadius, b.Background, b.Margin, b.ToolTip, b.BorderThickness) = (size, size, new CornerRadius(size * 0.3), new SolidColorBrush(c), new Thickness(0, 0, 6, 6), ColorMath.Hex(c), new Thickness(1));
             b.SetResourceReference(Border.BorderBrushProperty, "T.Stroke");
-            if (click is not null) { b.Cursor = Cursors.Hand; b.MouseLeftButtonUp += (_, _) => click(c); }
+            if (b is Press press) { press.Pressed += () => click!(c); System.Windows.Automation.AutomationProperties.SetName(press, ColorMath.Hex(c)); }
             wrap.Children.Add(b);
         }
         return wrap;

@@ -95,9 +95,10 @@ public sealed class WallpaperPage : PageBase
         foreach (var (name, stops) in GradientPresets)
         {
             var def = new GradientDef { FromWallpaper = false, Angle = 135, Stops = stops.Select((c, i) => new GradientStopDef(c, i / (double)(stops.Length - 1))).ToList() };
-            var b = new Border { Width = 132, Height = 76, Margin = new Thickness(6), CornerRadius = new CornerRadius(12), Cursor = Cursors.Hand, Background = ThemeEngine.BuildGradient(def, def.Stops, 1), ToolTip = Lang.F($"Use {Lang.T(name)}") };
+            var b = new Press { Width = 132, Height = 76, Margin = new Thickness(6), CornerRadius = new CornerRadius(12), Background = ThemeEngine.BuildGradient(def, def.Stops, 1), ToolTip = Lang.F($"Use {Lang.T(name)}") };
             b.Child = Ui.Text(Lang.T(name), "Text.Caption", 11.5, FontWeights.SemiBold).With(t => { t.Foreground = Brushes.White; t.VerticalAlignment = VerticalAlignment.Bottom; t.Margin = new Thickness(10, 0, 0, 8); });
-            b.MouseLeftButtonUp += (_, _) =>
+            System.Windows.Automation.AutomationProperties.SetName(b, Lang.T(name));
+            b.Pressed += () =>
             {
                 Hub.Theme.Edit(t => { t.Gradient.FromWallpaper = false; t.Gradient.Stops = def.Stops.Select(s => new GradientStopDef(s.Color, s.Offset)).ToList(); });
                 Rebuild();

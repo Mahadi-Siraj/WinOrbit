@@ -631,9 +631,10 @@ public sealed class ColorField : Button
             .Concat(new[] { "#4C8DFF", "#8C7CFF", "#FF6B8B", "#FFB454", "#36C9A0", "#5BC0EB", "#E6E8EE", "#1C1F26" }.Select(x => ColorMath.Parse(x)));
         foreach (var c in suggestions.Distinct())
         {
-            var b = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 6, 6), Background = new SolidColorBrush(c), Cursor = Cursors.Hand, ToolTip = ColorMath.Hex(c), BorderThickness = new Thickness(1) };
+            var b = new Press { Width = 26, Height = 26, CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 6, 6), Background = new SolidColorBrush(c), ToolTip = ColorMath.Hex(c), BorderThickness = new Thickness(1) };
             b.SetResourceReference(Border.BorderBrushProperty, "T.Stroke");
-            b.MouseLeftButtonUp += (_, _) => { (h, s, l) = ColorMath.ToHsl(c); updating = true; hs.Value = h; ss.Value = s; ls.Value = l; updating = false; Refresh(); };
+            System.Windows.Automation.AutomationProperties.SetName(b, ColorMath.Hex(c));
+            b.Pressed += () => { (h, s, l) = ColorMath.ToHsl(c); updating = true; hs.Value = h; ss.Value = s; ls.Value = l; updating = false; Refresh(); };
             swatches.Children.Add(b);
         }
         stack.Children.Add(swatches);

@@ -724,7 +724,7 @@ public partial class IslandWindow
 
     private FrameworkElement ClipRow(ClipItem item)
     {
-        var row = new Border { Margin = new Thickness(0, 0, 4, 6), Padding = new Thickness(10, 7, 6, 7), Cursor = Cursors.Hand, CornerRadius = new CornerRadius(12) };
+        var row = new Press { Margin = new Thickness(0, 0, 4, 6), Padding = new Thickness(10, 7, 6, 7), CornerRadius = new CornerRadius(12) };
         row.SetResourceReference(Border.BackgroundProperty, "T.Input");
         var g = Ui.Grid("auto,*,auto,auto", "auto");
         FrameworkElement lead = item.Kind == ClipKind.Image && item.Thumb is not null
@@ -739,9 +739,9 @@ public partial class IslandWindow
         g.Children.Add(Ui.IconButton(Glyph.Cancel, "Remove", () => Hub.Clipboard.Remove(item), 26).At(0, 3));
         row.Child = g;
         row.ToolTip = item.Kind == ClipKind.Files ? string.Join("\n", item.Files) : item.Kind == ClipKind.Image ? Lang.T("Image") : item.Text.Length > 600 ? item.Text[..600] + "…" : item.Text;
-        row.MouseLeftButtonUp += (_, e) =>
+        System.Windows.Automation.AutomationProperties.SetName(row, row.ToolTip is string { Length: > 120 } said ? said[..120] + "…" : row.ToolTip as string ?? "");
+        row.Pressed += () =>
         {
-            if (e.OriginalSource is DependencyObject d && FindParent<Button>(d) is not null) return;
             var copied = Hub.Clipboard.Copy(item);
             Collapse();
             Peek(Glyph.Copy, copied ? Lang.T("Copied — press Ctrl+V to paste") : Lang.T("Couldn’t copy this item"), 1.6);
