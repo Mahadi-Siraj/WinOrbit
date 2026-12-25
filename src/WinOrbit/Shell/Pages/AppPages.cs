@@ -567,8 +567,11 @@ public sealed class AboutPage : PageBase
         catch (Exception ex)
         {
             Log.Info("No mail app for mailto: " + ex.Message);
-            try { Clipboard.SetText(AppInfo.Email); } catch { }
-            Dialogs.Message("No email app set up", Lang.F($"Windows has no email app for this. The address {AppInfo.Email} is copied: paste it into Gmail, Outlook or any email in your browser."),
+            var copied = true;
+            try { Clipboard.SetText(AppInfo.Email); } catch (Exception busy) { copied = false; Log.Warn("Copying the address: " + busy.Message); }
+            Dialogs.Message("No email app set up", copied
+                    ? Lang.F($"Windows has no email app for this. The address {AppInfo.Email} is copied: paste it into Gmail, Outlook or any email in your browser.")
+                    : Lang.F($"Windows has no email app for this. Write to {AppInfo.Email} from Gmail, Outlook or any email in your browser."),
                 "“Copy for a bug report” on this page copies your setup summary to paste in too.");
         }
     }

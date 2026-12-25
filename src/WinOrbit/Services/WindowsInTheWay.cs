@@ -18,8 +18,8 @@ internal static class WindowsInTheWay
         {
             if (!Native.IsWindowVisible(h) || Native.IsIconic(h)) return true;
             if (!Counts(Native.GetWindowLongPtr(h, Native.GWL_EXSTYLE).ToInt64(), Native.ClassNameOf(h))) return true;
-            if (Native.DwmGetWindowAttribute(h, Native.DWMWA_CLOAKED, out var cloaked, 4) == 0 && cloaked != 0) return true;   // on another desktop, or a sleeping Store app
-            if (Native.DwmGetWindowRect(h, Native.DWMWA_EXTENDED_FRAME_BOUNDS, out var r, Marshal.SizeOf<Native.RECT>()) != 0 && !Native.GetWindowRect(h, out r)) return true;
+            if (Native.IsCloaked(h)) return true;
+            if (!Native.DrawnAt(h, out var r)) return true;
             found = Covers(r, spot);
             return !found;
         }, IntPtr.Zero);

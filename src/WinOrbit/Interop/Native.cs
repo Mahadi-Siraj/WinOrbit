@@ -572,6 +572,13 @@ public static partial class Native
     [LibraryImport(Dwmapi, EntryPoint = "DwmGetWindowAttribute")] public static partial int DwmGetWindowRect(IntPtr hwnd, int attr, out RECT value, int size);
     public const int DWMWA_EXTENDED_FRAME_BOUNDS = 9, DWMWA_CLOAKED = 14;
 
+    /// <summary>"Visible" to Windows but not drawn: on another desktop, or a sleeping Store app.</summary>
+    public static bool IsCloaked(IntPtr hwnd) => DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out var cloaked, sizeof(int)) == 0 && cloaked != 0;
+
+    /// <summary>Where a window is drawn, or where it says it is when Windows can't tell. False: it is gone.</summary>
+    public static bool DrawnAt(IntPtr hwnd, out RECT at) =>
+        DwmGetWindowRect(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, out at, Marshal.SizeOf<RECT>()) == 0 || GetWindowRect(hwnd, out at);
+
     /// <summary>When the last input was. Windows doesn't say what it was.</summary>
     [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool GetLastInputInfo(ref LASTINPUTINFO info);
     public struct LASTINPUTINFO

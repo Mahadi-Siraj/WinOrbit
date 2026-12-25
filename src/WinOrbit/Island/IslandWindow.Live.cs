@@ -508,7 +508,7 @@ public partial class IslandWindow
                 var p = Palette.FromPixels(px, conv.PixelWidth, conv.PixelHeight);
                 if (!p.IsNeutral) { tint = ColorMath.ForMode(p.Accent, Hub.Theme.IsDark); _artPalette = p; }
             }
-            catch { }
+            catch { /* a cover that can't be read has no colour to give */ }
         }
         CEq.Tint(tint);
         _washKey = "\0";   // new artwork: cross-fade even if the wash was already showing

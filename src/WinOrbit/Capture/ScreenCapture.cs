@@ -335,14 +335,14 @@ public static class ScreenCapture
         Native.EnumWindows((h, _) =>
         {
             if (!Native.IsWindowVisible(h)) return true;
-            if (Native.DwmGetWindowAttribute(h, Native.DWMWA_CLOAKED, out var cloaked, 4) == 0 && cloaked != 0) return true;
+            if (Native.IsCloaked(h)) return true;
             Native.GetWindowThreadProcessId(h, out var pid);
             if (pid == own) return true;
             var ex = Native.GetWindowLongPtr(h, Native.GWL_EXSTYLE).ToInt64();
             if ((ex & Native.WS_EX_TRANSPARENT) != 0) return true;   // overlays you can click through
             var cls = Native.ClassNameOf(h);
             if (cls is "Progman" or "WorkerW") return true;            // the desktop: a click there takes the whole screen
-            if (Native.DwmGetWindowRect(h, Native.DWMWA_EXTENDED_FRAME_BOUNDS, out var r, Marshal.SizeOf<Native.RECT>()) != 0 && !Native.GetWindowRect(h, out r)) return true;
+            if (!Native.DrawnAt(h, out var r)) return true;
             if (r.Width < 24 || r.Height < 24) return true;
             var maximized = (Native.GetWindowLongPtr(h, Native.GWL_STYLE).ToInt64() & 0x01000000) != 0;   // WS_MAXIMIZE
             list.Add(new CaptureWindow(h, new Int32Rect(r.Left, r.Top, r.Width, r.Height), maximized));

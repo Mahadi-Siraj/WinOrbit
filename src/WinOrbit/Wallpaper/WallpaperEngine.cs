@@ -220,7 +220,7 @@ public sealed class WallpaperEngine
         {
             _monitorPath.TryGetValue(m.Device, out var p);
             long stamp = 0;
-            try { if (!string.IsNullOrEmpty(p) && File.Exists(p)) stamp = File.GetLastWriteTimeUtc(p).Ticks; } catch { }
+            try { if (!string.IsNullOrEmpty(p) && File.Exists(p)) stamp = File.GetLastWriteTimeUtc(p).Ticks; } catch { /* not ours to read: its path has to do */ }
             parts.Add($"{m.Device}|{m.Bounds.Width}x{m.Bounds.Height}|{p}|{stamp}");
         }
         return string.Join(";", parts);
@@ -265,7 +265,7 @@ public sealed class WallpaperEngine
                 var tile = key?.GetValue("TileWallpaper") as string ?? "0";
                 fit = tile == "1" ? WallpaperFit.Tile : style switch { "0" => WallpaperFit.Center, "2" => WallpaperFit.Stretch, "6" => WallpaperFit.Fit, "22" => WallpaperFit.Span, _ => WallpaperFit.Fill };
             }
-            catch { }
+            catch (Exception ex) { Log.WarnOnce("Reading the wallpaper from the registry", ex); }
             if (string.IsNullOrEmpty(path) || !File.Exists(path))
             {
                 var transcoded = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Windows\Themes\TranscodedWallpaper");

@@ -68,7 +68,7 @@ public sealed class AudioWatcher : IDisposable
 
     private void Detach()
     {
-        try { if (_volume is not null && _callbackPtr != IntPtr.Zero) _volume.UnregisterControlChangeNotify(_callbackPtr); } catch { }
+        try { if (_volume is not null && _callbackPtr != IntPtr.Zero) _volume.UnregisterControlChangeNotify(_callbackPtr); } catch { /* the device is gone, and its events with it */ }
         if (_callbackPtr != IntPtr.Zero) { Marshal.Release(_callbackPtr); _callbackPtr = IntPtr.Zero; }
         _volume = null; _meter = null; _callback = null;
     }
@@ -121,7 +121,7 @@ public sealed class AudioWatcher : IDisposable
     public void Dispose()
     {
         Detach();
-        try { if (_enumerator is not null && _client is not null) _enumerator.UnregisterEndpointNotificationCallback(_client); } catch { }
+        try { if (_enumerator is not null && _client is not null) _enumerator.UnregisterEndpointNotificationCallback(_client); } catch { /* as above */ }
     }
 
     private sealed class VolumeCallback : IAudioEndpointVolumeCallback

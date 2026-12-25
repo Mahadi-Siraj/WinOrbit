@@ -189,7 +189,7 @@ public sealed class RainmeterPage : PageBase
                 prev.Children.Add(new Image { Source = bmp, Stretch = Stretch.UniformToFill });
                 hasPreview = true;
             }
-            catch { }
+            catch { /* a broken picture: drawn as one without */ }
         }
         if (!hasPreview)
         {

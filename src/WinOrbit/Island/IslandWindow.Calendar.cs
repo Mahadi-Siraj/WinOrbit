@@ -289,7 +289,7 @@ public partial class IslandWindow
         if (ev.AtTimeOnly)
         {
             ShowCard(Glyph.Clock, ev.Title, Lang.F($"Reminder · {at}"), EventRed, 10);
-            try { System.Media.SystemSounds.Asterisk.Play(); } catch { }
+            try { System.Media.SystemSounds.Asterisk.Play(); } catch { /* no sound device: the card is enough */ }
             return;
         }
         if (LeaveBy.Travels(ev)) { ShowCard(Glyph.Calendar, Lang.T("Time to leave"), $"{ev.Title} {at}", EventRed, 10); _cardStays = _card; return; }

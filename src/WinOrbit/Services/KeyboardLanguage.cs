@@ -130,7 +130,7 @@ public sealed class KeyboardLanguage : IDisposable
                 }
             }
         }
-        catch { }
+        catch { /* a layout without a name shows its language alone */ }
         lock (LayoutNames) LayoutNames[hkl] = name ?? "";
         return name;
     }

@@ -139,7 +139,7 @@ public sealed class MediaService : IPlayer
     private void Choose(bool forceRefresh)
     {
         GlobalSystemMediaTransportControlsSession? current = null;
-        try { current = _manager?.GetCurrentSession(); } catch { }
+        try { current = _manager?.GetCurrentSession(); } catch { /* that player just closed: the list below decides */ }
         if (current is not null && IsHidden(FriendlySource(current.SourceAppUserModelId))) current = null;
         var open = _all.Where(s => !IsHidden(FriendlySource(s.SourceAppUserModelId))).ToList();
         if (Pinned is not null && !open.Any(s => s.SourceAppUserModelId == Pinned)) Pinned = null;   // that app closed
@@ -206,7 +206,7 @@ public sealed class MediaService : IPlayer
                 var props = await s.TryGetMediaPropertiesAsync();
                 title = props?.Title ?? ""; artist = props?.Artist ?? "";
             }
-            catch { }
+            catch { /* a player that doesn't answer is listed by its name */ }
             list.Add(new MediaPlayerInfo(id, FriendlySource(id), title, artist, SessionPlaying(s), _session is not null && id == _session.SourceAppUserModelId && !_usingWindow));
         }
         return list;

@@ -133,7 +133,7 @@ internal sealed class WindowPlaces
             if (!Native.IsWindowVisible(h) || Native.GetWindowTextLength(h) == 0 || Native.GetWindow(h, 4) != IntPtr.Zero) return true;
             var cls = Native.ClassNameOf(h);
             if (!WindowsInTheWay.Counts(Native.GetWindowLongPtr(h, Native.GWL_EXSTYLE).ToInt64(), cls)) return true;
-            if (Native.DwmGetWindowAttribute(h, Native.DWMWA_CLOAKED, out var cloaked, 4) == 0 && cloaked != 0) return true;
+            if (Native.IsCloaked(h)) return true;
             Native.GetWindowThreadProcessId(h, out var pid);
             if (pid == 0 || pid == own) return true;
             var app = cls == "ApplicationFrameWindow" ? Native.AppIdOfWindow(h) : Native.AppIdOfProcess(pid) ?? Native.ProcessImagePath(pid);

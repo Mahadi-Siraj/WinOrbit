@@ -15,8 +15,6 @@ public static class RunningApps
 
     private const long WsExToolWindow = 0x80;
     private const uint GwOwner = 4;
-    private const int DwmwaCloaked = 14;
-
 
     public static List<App> List()
     {
@@ -28,7 +26,7 @@ public static class RunningApps
             if (!Native.IsWindowVisible(h) || GetWindowTextLength(h) == 0) return true;
             if (Native.GetWindow(h, GwOwner) != IntPtr.Zero) return true;
             if ((Native.GetWindowLongPtr(h, Native.GWL_EXSTYLE).ToInt64() & WsExToolWindow) != 0) return true;
-            if (DwmGetWindowAttribute(h, DwmwaCloaked, out var cloaked, 4) == 0 && cloaked != 0) return true;
+            if (Native.IsCloaked(h)) return true;
             Native.GetWindowThreadProcessId(h, out var pid);
             if (pid != 0 && pid != own) pids.Add(pid);
             return true;

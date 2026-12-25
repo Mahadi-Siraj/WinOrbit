@@ -133,7 +133,7 @@ public static class WorldTime
         if (key.Length < 2) return null;
         foreach (var (zone, names) in Table)
             if (names.Split(',').Any(n => n == key))
-                try { return (TimeZoneInfo.FindSystemTimeZoneById(zone), Title(place, key)); } catch { }
+                try { return (TimeZoneInfo.FindSystemTimeZoneById(zone), Title(place, key)); } catch { /* this Windows lacks the zone: look on in its own list */ }
         // Windows' own list: "(UTC+06:00) Dhaka", "(UTC+03:00) Kuwait, Riyadh".
         if (key.Length < 4) return null;
         foreach (var tz in TimeZoneInfo.GetSystemTimeZones())

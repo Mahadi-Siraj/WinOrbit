@@ -79,7 +79,7 @@ public sealed class WinNotifications : IDisposable
         ++Session;
         if (!on)
         {
-            if (_pushed) { try { UserNotificationListener.Current.NotificationChanged -= OnPushed; } catch { } _pushed = false; }
+            if (_pushed) { try { UserNotificationListener.Current.NotificationChanged -= OnPushed; } catch { /* access was taken back: nothing comes any more */ } _pushed = false; }
             _tick?.Stop();
             _known.Clear(); _logos.Clear();
             _first = true;
@@ -181,7 +181,7 @@ public sealed class WinNotifications : IDisposable
             var texts = binding?.GetTextElements().Select(t => t.Text).ToList() ?? new List<string>();
             var (title, body) = Texts(texts);
             string app = "", id = "";
-            try { app = n.AppInfo?.DisplayInfo?.DisplayName ?? ""; id = n.AppInfo?.AppUserModelId ?? ""; } catch { }
+            try { app = n.AppInfo?.DisplayInfo?.DisplayName ?? ""; id = n.AppInfo?.AppUserModelId ?? ""; } catch { /* the app was removed */ }
             if (title.Length == 0 && body.Length == 0) return null;
             return new WinNote(n.Id, id, app.Length > 0 ? app : Lang.T("An app"), title, body, n.CreationTime);
         }
@@ -213,7 +213,7 @@ public sealed class WinNotifications : IDisposable
                 logo = bmp;
             }
         }
-        catch { }
+        catch { /* no logo: the card is drawn without */ }
         if (Session == session) _logos[key] = logo;
         return logo;
     }

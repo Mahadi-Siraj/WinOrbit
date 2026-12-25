@@ -72,7 +72,7 @@ public sealed class DownloadWatcher : IDisposable
     private bool Name(string path)
     {
         long size = 0;
-        try { size = new FileInfo(path).Length; } catch { }
+        try { size = new FileInfo(path).Length; } catch { /* gone already, or finished under another name */ }
         var name = Path.GetFileNameWithoutExtension(path);
         var newActive = (name.StartsWith("Unconfirmed", StringComparison.OrdinalIgnoreCase) ? Lang.T("Downloading…") : name, size);
         var changed = Active?.Name != newActive.Item1;

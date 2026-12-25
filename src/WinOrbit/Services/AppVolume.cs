@@ -130,7 +130,7 @@ public static class AppVolume
         if (pid == 0) return ("", null, null);
         if (ProcessCache.TryGetValue(pid, out var c) && DateTime.UtcNow - c.At < TimeSpan.FromSeconds(30)) return (c.Name, c.Exe, c.Description);
         var name = "";
-        try { using var p = Process.GetProcessById((int)pid); name = p.ProcessName; } catch { }
+        try { using var p = Process.GetProcessById((int)pid); name = p.ProcessName; } catch { /* closed meanwhile */ }
         var exe = Native.ProcessImagePath(pid);
         var description = Describe(exe);
         if (ProcessCache.Count > 200) ProcessCache.Clear();

@@ -42,7 +42,7 @@ public static class Dialogs
             stack.Children.Add(Buttons);
             card.Content = new Grid { Children = { frost, stack } };
             Content = card;
-            card.MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) { try { DragMove(); } catch { } } };
+            card.MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) { try { DragMove(); } catch (InvalidOperationException) { } } };
             PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { DialogResult = false; } };
             Loaded += (_, _) =>
             {

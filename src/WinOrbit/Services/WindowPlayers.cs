@@ -297,7 +297,7 @@ public sealed class WindowPlayers : IDisposable
     {
         if (_wmpPid == 0) return false;
         var alive = false;
-        try { using var p = Process.GetProcessById(_wmpPid); alive = !p.HasExited; } catch { }
+        try { using var p = Process.GetProcessById(_wmpPid); alive = !p.HasExited; } catch { /* no such process: it is closed */ }
         if (alive && HasVisibleWindow(_wmpPid)) return true;
         if (alive && !_wmpShown && DateTime.UtcNow - _wmpSince < TimeSpan.FromSeconds(20)) return true;   // window not up yet
         _wmp?.Dispose(); _wmp = null; _wmpPid = 0; _wmpHwnd = IntPtr.Zero;
@@ -384,7 +384,7 @@ public sealed class WindowPlayers : IDisposable
                 if (File.Exists(path) && NameMatches(Path.GetFileNameWithoutExtension(path), title)) return path;
             }
         }
-        catch { }
+        catch { /* VLC is writing its list, or it holds something else: no file, no cover */ }
         return null;
     }
 
