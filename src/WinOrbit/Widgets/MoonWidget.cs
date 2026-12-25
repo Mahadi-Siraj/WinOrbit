@@ -128,8 +128,8 @@ internal sealed class MoonWidget : WidgetView
             }
             else
             {
-                var fullLine = $"Full {Day(full)}, {Fmt.Time(full, Hub.Settings.General.Use24Hour)}";
-                var newLine = $"New  {Day(dark)}, {Fmt.Time(dark, Hub.Settings.General.Use24Hour)}";
+                var fullLine = $"Full {Day(full)}, {Fmt.Said(full, Hub.Settings.General.Use24Hour)}";
+                var newLine = $"New  {Day(dark)}, {Fmt.Said(dark, Hub.Settings.General.Use24Hour)}";
                 (_first.Text, _second.Text) = full < dark ? (fullLine, newLine) : (newLine, fullLine);
             }
         }

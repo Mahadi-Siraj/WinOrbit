@@ -196,14 +196,20 @@ public static class PlanCommand
             return read && on.Date >= now.Date ? (on.Date, Tidy(Written.Replace(rest, DayMark.ToString(), 1))) : null;
         }
         var days = Day.Matches(rest);
-        if (days.Count > 1) return null;
-        if (days.Count == 1) return DateOf(days[0], null, now) is { } found ? (found.Date, Tidy(Day.Replace(rest, DayMark.ToString()))) : null;
-        return Feast(rest.ToLowerInvariant().Replace('-', ' ').Replace("’", "'"), now.Date);
+        if (days.Count > 0)
+        {
+            // "SAT exam 14 March", "Sunday league final 2 May": the day is the one with a month, the other is part of the name.
+            var dated = days.Where(d => d.Groups["m"].Success).ToList();
+            var day = days.Count == 1 ? days[0] : dated.Count == 1 ? dated[0] : null;
+            return day is not null && DateOf(day, null, now) is { } found ? (found.Date, Tidy(rest[..day.Index] + DayMark + rest[(day.Index + day.Length)..])) : null;
+        }
+        return Feast(rest, now.Date);
     }
 
     /// <summary>Days people call by name. The Islamic ones go by the Umm al-Qura calendar; where the moon is sighted they can be a day off.</summary>
-    private static (DateTime Date, string Title)? Feast(string name, DateTime today)
+    internal static (DateTime Date, string Title)? Feast(string name, DateTime today)
     {
+        name = name.ToLowerInvariant().Replace('-', ' ').Replace("’", "'");
         (int Month, int Day, string Title)? fixedDay = name switch
         {
             "christmas" or "christmas day" or "xmas" => (12, 25, "Christmas"),
@@ -238,7 +244,7 @@ public static class PlanCommand
     internal static string Said(Plan p, DateTime now, bool h24, TimeZoneInfo zone)
     {
         // The island's clock leaves am and pm out; here they are the point.
-        string At(DateTime t) => h24 ? Services.Fmt.Time(t, true) : t.ToString("h:mm", CultureInfo.CurrentCulture) + (t.Hour < 12 ? " am" : " pm");
+        string At(DateTime t) => Services.Fmt.Said(t, h24);
         string On(DateTime d) => d.ToString((d - now).TotalDays > 300 ? "ddd d MMM yyyy" : "ddd d MMM", CultureInfo.CurrentCulture);
         if (p.Time is not { } time) return On(p.Date) + ", all day";
         var said = $"{On(p.Date)}, {At(p.Date + time)}";

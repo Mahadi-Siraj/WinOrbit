@@ -46,6 +46,9 @@ public class CountdownTests
         Assert.Equal(new DateTime(2027, 2, 12), DaysCommand.Read("How many days until friday?", plans, Now)?.Date);
         Assert.Equal((new DateTime(2027, 3, 1), "Exam trip"), DaysCommand.Read("days until my exam", plans, Now));     // the next one, not the one that is over
         Assert.Null(DaysCommand.Read("days until zzz", plans, Now));
+        CalendarEvent[] named = [new() { Date = Now.Date, Time = Now.TimeOfDay - TimeSpan.FromMinutes(5), Title = "Dentist" }, new() { Date = new(2027, 3, 9), Title = "Dentist" }, new() { Date = new(2027, 5, 1), Title = "SAT exam" }];
+        Assert.Equal(new DateTime(2027, 3, 9), DaysCommand.Read("days until dentist", named, Now)?.Date);               // today's is over
+        Assert.Equal((new DateTime(2027, 5, 1), "SAT exam"), DaysCommand.Read("days until my sat exam", named, Now));   // not Saturday
         Assert.Null(DaysCommand.Read("days gone", plans, Now));
         Assert.Null(DaysCommand.Read("countdown 90s", plans, Now));      // a timer
     }
@@ -60,6 +63,39 @@ public class CountdownTests
         Assert.Equal(D(2027, 2, 28), CountdownWidget.Span("2024-02-29", "", true, D(2026, 6, 1))?.To);
         Assert.Equal(D(2027, 5, 1), CountdownWidget.Span("2027-06-01", "gone wrong", false, D(2027, 5, 1))?.From);
         Assert.Null(CountdownWidget.Span("soon", "", true, D(2027, 5, 1)));
+        Assert.Equal((D(2027, 4, 20), D(2028, 3, 1)), CountdownWidget.Span("2027-03-01", "2027-04-20", true, D(2027, 5, 1)));    // lit again since
+    }
+
+    [Fact]
+    public void A_yearly_Eid_follows_the_moon()
+    {
+        var eid = PlanCommand.Feast("eid al-fitr", new(2027, 1, 1))!.Value.Date;
+        var next = CountdownWidget.Span($"{eid:yyyy-MM-dd}", "2027-01-01", true, eid.AddDays(1), "Eid al-Fitr")!.Value.To;
+        Assert.InRange((next - eid).Days, 353, 356);
+        Assert.Equal(eid.AddYears(1), CountdownWidget.Span($"{eid:yyyy-MM-dd}", "2027-01-01", true, eid.AddDays(1), "Trip")!.Value.To);
+    }
+
+    [Fact]
+    public void A_name_can_hold_a_weekday()
+    {
+        Assert.Equal((new DateTime(2027, 3, 14), "SAT exam"), PlanCommand.NamedDay("SAT exam 14 March", Now));
+        Assert.Null(PlanCommand.NamedDay("from 3 march to 9 march", Now));
+    }
+
+    [Fact]
+    public void Slashes_are_read_as_the_region_writes_them()
+    {
+        var was = CultureInfo.CurrentCulture;
+        try
+        {
+            foreach (var (region, month) in new[] { ("en-GB", 4), ("de-DE", 4), ("ar-SA", 4), ("th-TH", 4), ("en-US", 3), ("ja-JP", 3) })
+            {
+                CultureInfo.CurrentCulture = WinOrbit.Services.Fmt.English(CultureInfo.GetCultureInfo(region));
+                Assert.Equal((new DateTime(2027, month, month == 4 ? 3 : 4), "Trip"), PlanCommand.NamedDay("Trip 3/4/2027", Now));
+                Assert.Equal(month, PlanCommand.NamedDay("Trip 3.4.2027", Now)?.Date.Month);
+            }
+        }
+        finally { CultureInfo.CurrentCulture = was; }
     }
 
     [Fact]
@@ -71,6 +107,9 @@ public class CountdownTests
         Assert.Equal(("Final exam", "2027-06-01", "2027-02-01"), (o["title"], o["date"], o["from"]));
         CountdownWidget.Keep(o, "Final exam", new(2027, 6, 8), new(2027, 3, 1));
         Assert.Equal("2027-03-01", o["from"]);
+        o["yearly"] = "1";
+        CountdownWidget.Keep(o, "Last exam", new(2028, 6, 8), new(2027, 7, 1));      // it has moved on by itself: only the name is new
+        Assert.Equal(("Last exam", "2027-06-08", "2027-03-01"), (o["title"], o["date"], o["from"]));
     }
 
     [Theory]

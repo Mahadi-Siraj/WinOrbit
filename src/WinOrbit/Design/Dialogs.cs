@@ -8,7 +8,7 @@ namespace WinOrbit.Design;
 /// <summary>Small themed modal dialogs: confirm, prompt, message. Used wherever the user must decide something.</summary>
 public static class Dialogs
 {
-    private sealed class DialogWindow : Window
+    internal sealed class DialogWindow : Window
     {
         public readonly StackPanel Body = new();
         public readonly StackPanel Buttons = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 22, 0, 0) };

@@ -225,6 +225,8 @@ public sealed partial class SettingsPage : PageBase
             Kit.Adv(HotkeyRow("Show or hide widgets", G.HotkeyWidgets, v => G.HotkeyWidgets = v)),
             Kit.Adv(HotkeyRow("Open WinOrbit", G.HotkeyMain, v => G.HotkeyMain = v))));
 
+        Children.Add(OwnWordsFold());
+
         var C = Hub.Settings.Capture;
         Children.Add(Kit.Fold(Glyph.Photo, "Screenshots & screen recording", "What the capture bar saves and shows.",
             (string.IsNullOrWhiteSpace(G.HotkeyCapture) ? "Search \"screenshot\" or \"record\" in the launcher" : $"Press {G.HotkeyCapture} (or search \"screenshot\" or \"record\" in the launcher)")

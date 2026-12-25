@@ -139,7 +139,7 @@ public class EnglishEverywhereTests
         Assert.Equal("Wednesday, 25 November", wednesday.ToString("dddd, d MMMM", c));
         Assert.Equal("PM", wednesday.ToString("tt", c));
         Assert.Equal("3.9", 3.9.ToString("0.0", c));
-        Assert.Equal(firstDay, c.DateTimeFormat.FirstDayOfWeek);   // only the week's first day follows the region
+        Assert.Equal(firstDay, c.DateTimeFormat.FirstDayOfWeek);   // only the calendar's habits follow the region
         Assert.True(c.IsReadOnly);
     }
 }

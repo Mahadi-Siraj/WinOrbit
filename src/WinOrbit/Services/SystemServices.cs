@@ -803,15 +803,20 @@ public static class Fmt
 
     public static string Time(DateTime t, bool h24) => t.ToString(h24 ? "HH:mm" : "h:mm");
 
+    /// <summary>A time that isn't now, where half a day matters: "15:30" or "3:30 pm".</summary>
+    public static string Said(DateTime t, bool h24) => h24 ? Time(t, true) : Time(t, false) + (t.Hour < 12 ? " am" : " pm");
+
     /// <summary>
     /// The culture WinOrbit runs in: English everywhere (day and month names, AM/PM, numbers), whatever language
-    /// Windows uses, so a clock never mixes "quarta-feira" with "It's 2:31 at night". Only the first day of the week
-    /// comes from the user's region, since that is about the calendar, not the language.
+    /// Windows uses, so a clock never mixes "quarta-feira" with "It's 2:31 at night". Only the first day of the week,
+    /// and whether 3/4 is in March or April, come from the user's region: they are about the calendar, not the language.
     /// </summary>
     public static System.Globalization.CultureInfo English(System.Globalization.CultureInfo region)
     {
         var c = (System.Globalization.CultureInfo)System.Globalization.CultureInfo.GetCultureInfo("en-US").Clone();
         c.DateTimeFormat.FirstDayOfWeek = region.DateTimeFormat.FirstDayOfWeek;
+        var written = region.DateTimeFormat.ShortDatePattern;
+        if (written.IndexOf('d') is >= 0 and var d && d < written.IndexOf('M')) c.DateTimeFormat.ShortDatePattern = "d/M/yyyy";
         return System.Globalization.CultureInfo.ReadOnly(c);
     }
 }

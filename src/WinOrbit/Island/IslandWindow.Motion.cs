@@ -249,11 +249,12 @@ public partial class IslandWindow
     {
         if (!_expanded) return;
         var typing = Keyboard.FocusedElement is TextBox;
+        if (e.Key == Key.Escape && Keyboard.FocusedElement is WeatherThread { Holding: true }) return;   // it lets go of its hour first
         if (e.Key == Key.Escape) { if (_editingTabs) ShowTab(_tab); else Collapse(); e.Handled = true; return; }
         if (typing) return;
         var tabs = ActiveTabs();
         var i = Math.Max(0, tabs.IndexOf(_tab));
-        if (e.Key is Key.Right or Key.Left && Keyboard.FocusedElement is not (Slider or Day.DayLine))
+        if (e.Key is Key.Right or Key.Left && Keyboard.FocusedElement is not (Slider or Day.DayLine or WeatherThread))
         {
             var next = tabs[(i + (e.Key == Key.Right ? 1 : tabs.Count - 1)) % tabs.Count];
             ShowTab(next);

@@ -19,11 +19,12 @@ internal sealed class CountdownWidget : WidgetView
     private readonly DayField _field = new();
     private TextBlock? _under;
     private string _date = "";
+    private DateTime _built;
 
     public CountdownWidget(WidgetInstance i) : base(i)
     {
         Children.Add(_body);
-        _midnight.Tick += (_, _) => { Build(); Arm(); };
+        _midnight.Tick += (_, _) => { if (_built != DateTime.Today) Build(); Arm(); };
         SizeChanged += (_, _) => { if (Running) Build(); };
         _field.Looking += day => { if (_under is not null) _under.Text = day is { } d ? Day(d) : _date; };
         Build();
@@ -35,19 +36,33 @@ internal sealed class CountdownWidget : WidgetView
     private void Arm()
     {
         var now = DateTime.Now;
-        _midnight.Interval = now.Date.AddDays(1) - now + TimeSpan.FromSeconds(1);
+        // An hour at most: on the night the clocks change, midnight is not as far away as it looks.
+        var left = now.Date.AddDays(1) - now + TimeSpan.FromSeconds(1);
+        _midnight.Interval = left < TimeSpan.FromHours(1) ? left : TimeSpan.FromHours(1);
         _midnight.Start();
     }
 
-    /// <summary>The day counted to and the day it started from, as kept in the options; a yearly one moves on when its day is over.</summary>
-    internal static (DateTime From, DateTime To)? Span(string date, string from, bool yearly, DateTime today)
+    internal static (DateTime From, DateTime To)? Span(IDictionary<string, string> options, DateTime today)
+    {
+        string Opt(string key) => options.TryGetValue(key, out var v) ? v : "";
+        return Span(Opt("date"), Opt("from"), Opt("yearly") == "1", today, Opt("title"));
+    }
+
+    /// <summary>
+    /// The day counted to and the day it started from, as kept in the options. A yearly one moves on when its day is over:
+    /// to the same date, or for Ramadan and the Eids to where the moon's calendar puts them.
+    /// </summary>
+    internal static (DateTime From, DateTime To)? Span(string date, string from, bool yearly, DateTime today, string title = "")
     {
         if (!Read(date, out var to)) return null;
-        if (!Read(from, out var start) || start > to) start = today < to ? today : to;
+        var kept = Read(from, out var start) ? start : DateTime.MinValue;
+        if (kept == DateTime.MinValue || start > to) start = today < to ? today : to;
         if (!yearly || to >= today) return (start, to);
         var next = to;
         for (var y = today.Year; next < today; y++) next = new DateTime(y, to.Month, Math.Min(to.Day, DateTime.DaysInMonth(y, to.Month)));
-        return (next.AddYears(-1), next);
+        if (PlanCommand.Feast(title, to)?.Date == to && PlanCommand.Feast(title, today) is { } feast) next = feast.Date;
+        var last = next.AddYears(-1);
+        return (kept > last && kept <= today ? kept : last, next);   // lit again since the last one, or a whole year
 
         static bool Read(string s, out DateTime d) => DateTime.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out d);
     }
@@ -65,9 +80,9 @@ internal sealed class CountdownWidget : WidgetView
         _body.Children.Clear();
         _body.RowDefinitions.Clear();
         _body.ColumnDefinitions.Clear();
-        var today = DateTime.Today;
+        var today = _built = DateTime.Today;
         var title = Instance.Opt("title");
-        if (Span(Instance.Opt("date"), Instance.Opt("from"), Instance.Opt("yearly") == "1", today) is not { } span)
+        if (Span(Instance.Options, today) is not { } span)
         {
             _under = null;
             var ask = Ui.Text("Click to choose what you are waiting for.", "Text.Caption", 12.5).With(t => t.VerticalAlignment = VerticalAlignment.Center);
@@ -134,13 +149,14 @@ internal sealed class CountdownWidget : WidgetView
     {
         string Text(DateTime d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         // Only a new day starts the field again; a new name leaves the lights that have gone out.
-        if (!options.TryGetValue("date", out var had) || had != Text(day)) options["from"] = Text(today);
-        (options["title"], options["date"]) = (title, Text(day));
+        if (Span(options, today)?.To != day) options["from"] = Text(today);
+        options["title"] = title;
+        if (Span(options, today)?.To != day) options["date"] = Text(day);
     }
 
     private void Ask()
     {
-        var has = Span(Instance.Opt("date"), Instance.Opt("from"), Instance.Opt("yearly") == "1", DateTime.Today);
+        var has = Span(Instance.Options, DateTime.Today);
         var was = has is { } h ? $"{Instance.Opt("title")} {h.To.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)}".Trim() : "";
         if (Dialogs.Prompt("Countdown", "What and when, for example “Physics exam 12 June”", was, "Count down") is not { Length: > 0 } typed) return;
         if (PlanCommand.NamedDay(typed, DateTime.Now) is not { } found)

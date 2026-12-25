@@ -54,6 +54,8 @@ internal sealed class WeatherThread : FrameworkElement
     }
 
     public bool Week => _week;
+    /// <summary>An hour or day is being looked at.</summary>
+    internal bool Holding => _at >= 0;
     private int Count => _week ? _days.Count : _hours.Count;
 
     public void Show(WeatherReport r, bool week, bool h24, bool fahrenheit, bool grow)
@@ -93,9 +95,12 @@ internal sealed class WeatherThread : FrameworkElement
     private void Look(int at)
     {
         if (at == _at) return;
+        var was = Math.Max(0, _at);
         _at = at;
         InvalidateVisual();
         Looking?.Invoke(at);
+        if (UIElementAutomationPeer.FromElement(this) is { } peer)
+            peer.RaisePropertyChangedEvent(RangeValuePatternIdentifiers.ValueProperty, (double)was, (double)Math.Max(0, at));
     }
 
     // ------------------------------------------------------------------ sums

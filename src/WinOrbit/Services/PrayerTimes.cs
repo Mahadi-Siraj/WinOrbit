@@ -129,6 +129,18 @@ internal static class PrayerTimes
     private static DateTime Minute(DateTime t) => new((t.Ticks + TimeSpan.TicksPerMinute / 2) / TimeSpan.TicksPerMinute * TimeSpan.TicksPerMinute, t.Kind);
 
     /// <summary>
+    /// A day's times on a clock. Where the clock runs a day ahead of the sun's own time (Samoa, Tonga), the times worked
+    /// out for a date fall on the next one there, so they are worked out for the date whose noon falls on this one.
+    /// </summary>
+    internal static DateTime[]? OnClock(DateTime date, Func<DateTime, DateTime[]?> day, TimeZoneInfo zone)
+    {
+        DateTime[]? There(DateTime d) => day(d) is { } utc ? Array.ConvertAll(utc, t => DateTime.SpecifyKind(TimeZoneInfo.ConvertTimeFromUtc(t, zone), DateTimeKind.Local)) : null;
+        var times = There(date);
+        var off = times is null ? 0 : (times[(int)Prayer.Dhuhr].Date - date).Days;
+        return off == 0 ? times : There(date.AddDays(-off));
+    }
+
+    /// <summary>
     /// The prayer after <paramref name="now"/> (never sunrise), looking from yesterday, whose Isha can fall after midnight in
     /// the far north, to tomorrow's Fajr; and the one whose time began last.
     /// </summary>
@@ -236,8 +248,7 @@ internal static class Prayers
         var key = $"{place.Lat}|{place.Lon}|{Method.Id}|{S.Hanafi}|{string.Join(' ', six)}|{TimeZoneInfo.Local.Id}";
         if (key != _key || Kept.Count > 12) { Kept.Clear(); _key = key; }
         if (Kept.TryGetValue(date.Date, out var known)) return known;
-        var times = PrayerTimes.Day(date.Date, place.Lat, place.Lon, Method, S.Hanafi ? 2 : 1, six);
-        return Kept[date.Date] = times is null ? null : Array.ConvertAll(times, t => t.ToLocalTime());
+        return Kept[date.Date] = PrayerTimes.OnClock(date.Date, d => PrayerTimes.Day(d, place.Lat, place.Lon, Method, S.Hanafi ? 2 : 1, six), TimeZoneInfo.Local);
     }
 
     internal static ((Prayer Prayer, DateTime At)? Last, (Prayer Prayer, DateTime At)? Next) Around(DateTime now) => PrayerTimes.Around(now, On);

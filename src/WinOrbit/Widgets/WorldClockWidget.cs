@@ -159,11 +159,11 @@ internal sealed class WorldClockWidget : WidgetView
             if (day) r.Dot.SetResourceReference(Shapes.Shape.FillProperty, "T.Accent"); else r.Dot.Fill = null;
             r.Dot.SetResourceReference(Shapes.Shape.StrokeProperty, "T.Text3");
             r.Time.Text = Fmt.Time(there, h24);
-            r.Under.Text = r == _pointed ? $"at {Fmt.Time(here, h24)} here" : Relative(r.Zone.GetUtcOffset(utc) - TimeZoneInfo.Local.GetUtcOffset(utc), there.Date, here.Date);
+            r.Under.Text = r == _pointed ? $"at {Fmt.Said(here, h24)} here" : Relative(r.Zone.GetUtcOffset(utc) - TimeZoneInfo.Local.GetUtcOffset(utc), there.Date, here.Date);
             if (sky) r.Strip?.Show(t => Sun(r.City, r.Zone, t), Midnight(now, r.Zone), now);
             r.Strip?.Mark(_pointed is null ? 0 : (utc - now).TotalDays);
         }
-        AutomationProperties.SetName(this, "World clock. " + string.Join(". ", _shown.Select(r => $"{r.City.Name} {r.Time.Text}, {r.Under.Text}")));
+        AutomationProperties.SetName(this, "World clock. " + string.Join(". ", _shown.Select(r => $"{r.City.Name} {Fmt.Said(TimeZoneInfo.ConvertTimeFromUtc(utc, r.Zone), h24)}, {r.Under.Text}")));
     }
 
     /// <summary>How high the sun stands there: worked out where the place is known, else as if it rose at 6:00 and set at 18:00.</summary>

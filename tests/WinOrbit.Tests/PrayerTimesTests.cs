@@ -178,4 +178,15 @@ public class PrayerTimesTests
         Assert.False(IslandWindow.PrayerDue(at, at.AddMinutes(10), default));   // WinOrbit was started later, or the PC slept
         Assert.False(IslandWindow.PrayerDue(null, at, default));
     }
+
+    [Fact]
+    public void A_clock_a_day_ahead_of_the_sun_still_gets_its_own_day()
+    {
+        var samoa = TimeZoneInfo.CreateCustomTimeZone("t", TimeSpan.FromHours(13), "t", "t");
+        var date = new DateTime(2027, 3, 3);
+        var times = PrayerTimes.OnClock(date, d => PrayerTimes.Day(d, -13.8, -171.8, PrayerTimes.Methods[0], 1), samoa)!;
+        Assert.All(times, t => Assert.Equal(date, t.Date));
+        var london = PrayerTimes.OnClock(date, d => PrayerTimes.Day(d, 51.5, -0.1, PrayerTimes.Methods[0], 1), TimeZoneInfo.Utc)!;
+        Assert.Equal(PrayerTimes.Day(date, 51.5, -0.1, PrayerTimes.Methods[0], 1), london);
+    }
 }

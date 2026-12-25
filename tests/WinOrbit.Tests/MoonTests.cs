@@ -115,10 +115,18 @@ public class MoonTests
     public void Other_words_stay_searches(string typed) => Assert.False(MoonCommand.Read(typed).Is);
 
     [Fact]
+    public void Moon_alone_comes_after_names_that_start_with_it_and_before_loose_matches()
+    {
+        Assert.Equal(10_000, MoonCommand.Score("full moon"));
+        Assert.InRange(MoonCommand.Score("moon"), LauncherIndex.Match("moon", "Windows Movie Maker 2012 on the Web") + 1, LauncherIndex.Match("moon", "Moonlight Game Streaming") - 1);
+    }
+
+    [Fact]
     public void The_launcher_says_the_day_and_how_far_it_is()
     {
         var (title, under) = MoonCommand.Say(180, Utc(2025, 3, 1, 12), true);
         Assert.StartsWith("Full moon ", title);
+        Assert.Matches("(am|pm)$", MoonCommand.Say(180, Utc(2025, 3, 1, 12), false).Title);
         Assert.Contains("In 13 days", under);
         Assert.Contains("now waxing crescent", under);
     }

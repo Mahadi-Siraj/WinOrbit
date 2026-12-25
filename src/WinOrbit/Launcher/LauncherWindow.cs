@@ -250,7 +250,7 @@ public sealed class LauncherWindow : Window
             var stop = session.Token;
             if (!await FileSearch.Look(name, stop) || stop.IsCancellationRequested) return;
             // A choice already made stays where it is.
-            if (IsVisible && !_navigated && _armed is null && AskFor(_box.Text) == name) Refresh();
+            if (IsVisible && !_navigated && _armed is null && AskFor(_box.Text) == name) { Refresh(); AnnounceSelection(); }
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { Log.WarnOnce("Looking for files", new InvalidOperationException(ex.GetType().Name)); }
@@ -502,6 +502,7 @@ public sealed class LauncherWindow : Window
     private void MoveSelection(int delta)
     {
         if (_results.Count == 0) return;
+        if (Waiting) { AnnounceSelection(); return; }
         SelectRow((_selected + delta + _results.Count) % _results.Count);
         AnnounceSelection();
     }
@@ -540,9 +541,12 @@ public sealed class LauncherWindow : Window
         }
     }
 
+    /// <summary>"Looking…" or "No file of that name": something to read, not to choose.</summary>
+    private bool Waiting => _selected >= 0 && _selected < _results.Count && _results[_selected].Key == FileSearch.NoneKey;
+
     private void Run()
     {
-        if (_selected < 0 || _selected >= _results.Count) return;
+        if (_selected < 0 || _selected >= _results.Count || Waiting) return;
         var item = _results[_selected];
         if (item.Confirm && _armed != item.Key)
         {

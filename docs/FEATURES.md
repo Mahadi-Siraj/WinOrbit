@@ -306,7 +306,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [x] File search through the Windows Search index
 - [ ] Every WinOrbit setting and action searchable (command palette)
 - [x] Verbs: "timer 10m tea", "dark", "mute", "music mode", "profile study", "brightness 50", "volume 40", "louder", "spotify 30%", "next song" *(2.1)*
-- [ ] Custom commands (name + program/URL/script), including app groups
+- [x] Custom commands: words of your own that open apps, files, folders, sites and the launcher's own phrases, several at once *(2.1)*
 - [x] Result actions: open folder, run as admin, copy path; image thumbnails *(2.1)*
 - [ ] Time-of-day suggestions from local counts
 - [ ] Open the launcher from the island (the island stretches into the search bar)

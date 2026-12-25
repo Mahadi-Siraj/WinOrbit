@@ -39,6 +39,10 @@ public static class LauncherIndex
 
     internal static Task RefreshApps() => Apps.Refresh();
     internal static Task RefreshRecent() => Recent.Refresh();
+    internal static LauncherItem? AppNamed(string name) => Apps.Items.FirstOrDefault(i => i.Title.Equals(name, StringComparison.OrdinalIgnoreCase));
+    internal static IReadOnlyList<string> AppNames() => [.. Apps.Items.Select(i => i.Title).Order(StringComparer.CurrentCultureIgnoreCase)];
+    /// <summary>The actions that ask for a second Enter, also as a step of a word of your own.</summary>
+    internal static readonly string[] AsksFirst = ["Lock the PC", "Sleep"];
 
     private static List<LauncherItem> LoadApps()
     {
@@ -160,8 +164,9 @@ public static class LauncherIndex
         yield return Act("dnd", "Do not disturb", "Opens the notification centre", "dnd do not disturb notifications focus quiet", "", () => Island.IslandWindow.OpenUri("ms-actioncenter:"));
         foreach (var p in Hub.Profiles.All)
             yield return Act("profile:" + p.Id, $"Profile: {p.Name}", p.Description, "profile mode " + p.Name, p.Glyph, () => Hub.Profiles.Apply(p));
-        yield return Act("lock", "Lock the PC", "Press Enter again to lock", "lock screen away", Design.Glyph.Lock, () => Interop.Native.LockWorkStation(), true);
-        yield return Act("sleep", "Sleep", "Press Enter again to put the PC to sleep", "sleep suspend standby", Design.Glyph.Moon, () => Interop.Native.SetSuspendState(false, false, false), true);
+        yield return Act(OwnWords.NewKey["act:".Length..], "Make a word of your own", "One word that opens apps, files, sites and more", "own word alias shortcut custom command macro routine keyword", Design.Glyph.Launch, () => OwnWordEditor.Open());
+        yield return Act("lock", AsksFirst[0], "Press Enter again to lock", "lock screen away", Design.Glyph.Lock, () => Interop.Native.LockWorkStation(), true);
+        yield return Act("sleep", AsksFirst[1], "Press Enter again to put the PC to sleep", "sleep suspend standby", Design.Glyph.Moon, () => Interop.Native.SetSuspendState(false, false, false), true);
     }
 
     private static List<LauncherItem> RecentFiles()
@@ -215,7 +220,7 @@ public static class LauncherIndex
             return ShelfSearch.Items(enabled ? Hub.Shelf.FilePaths.ToList() : [], term, enabled, max);
         }
         if (TaskCommand.Matches(q)) return TaskCommand.Items(q, Hub.Settings, Hub.Store.Data, max);
-        var candidates = Apps.Items.Concat(snapshot).Concat(Recent.Items);
+        var candidates = Apps.Items.Concat(snapshot).Concat(OwnWords.Items()).Concat(Recent.Items);
         // "file explorer" is still the app; everything under it is files, never a web search.
         if (FileSearch.Enabled && FileSearch.Term(q) is { } name)
         {
@@ -240,6 +245,8 @@ public static class LauncherIndex
             return results;
         }
 
+        var own = OwnWords.Item(q);
+        if (own is not null) { results.Add(own); candidates = candidates.Where(i => i.Key != own.Key); }
         if (Calculator.TryEvaluate(q, out var value))
         {
             var text = Calculator.Format(value);
@@ -259,7 +266,7 @@ public static class LauncherIndex
         if (WorldTime.Item(q) is { } worldTime) results.Add(worldTime);
         if (results.Count == 0 && PlanCommand.Item(q) is { } plan) results.Add(plan);   // only when nothing else read the line
 
-        var said = results.Count > 0;   // a sum, a timer, a reminder: not something a file is called
+        var said = results.Exists(r => r.Score is not (DayCommand.WordScore or MoonCommand.WordScore));   // a sum, a timer, a reminder: not something a file is called; a single word may be
         results.AddRange(Matches(q, candidates, Hub.Store.Data.LaunchCounts, Hub.Store.Data.LaunchedAt, DateTime.UtcNow));
         results = results.OrderByDescending(r => r.Score).ThenBy(r => r.Title.Length).Take(max).ToList();
         // Under everything else that was found, and never in the web search's place.

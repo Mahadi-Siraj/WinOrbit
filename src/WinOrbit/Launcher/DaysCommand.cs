@@ -16,9 +16,11 @@ internal static partial class DaysCommand
         var m = Words().Match(query.Trim());
         if (!m.Success) return null;
         var what = m.Groups["what"].Value;
-        if (PlanCommand.NamedDay(what, now) is { } day) return day;
-        return what.Length < 2 ? null : events.Where(e => e.Date.Date >= now.Date && e.Title.Contains(what, StringComparison.CurrentCultureIgnoreCase))
-            .OrderBy(e => e.Date).Select(e => ((DateTime, string)?)(e.Date.Date, e.Title)).FirstOrDefault();
+        var day = PlanCommand.NamedDay(what, now);
+        if (day is { Title: "" } || what.Length < 2) return day;
+        // "SAT exam" is first of all the one in the calendar, not something called "exam" on Saturday.
+        return events.Where(e => (e.Time is { } at ? e.Date.Date + at > now : e.Date.Date >= now.Date) && e.Title.Contains(what, StringComparison.CurrentCultureIgnoreCase))
+            .OrderBy(e => e.Date.Date + e.Time.GetValueOrDefault()).Select(e => ((DateTime, string)?)(e.Date.Date, e.Title)).FirstOrDefault() ?? day;
     }
 
     internal static LauncherItem? Item(string query)

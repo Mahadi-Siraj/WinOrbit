@@ -42,6 +42,8 @@ public class LauncherFileTests
         Assert.False(FileSearch.Worth("ab"));
         Assert.False(FileSearch.Worth("??? !"));
         Assert.True(FileSearch.Worth("abc"));
+        Assert.False(FileSearch.Worth("预"));
+        Assert.True(FileSearch.Worth("预算"));
         Assert.True(FileSearch.Worth("cv 26"));
         Assert.Equal(6, FileSearch.Words("a b c d e f g h").Length);
     }
@@ -63,6 +65,16 @@ public class LauncherFileTests
         Assert.Single(FileSearch.Best("budget", best, 1, [], Now));
         Assert.Equal(@"C:\a\report.pdf", FileSearch.Best("report.pdf", [F(@"C:\a\report.docx.pdf", 1), F(@"C:\a\report.pdf")], 5, [], Now)[0].Path);
     }
+
+    [Fact]
+    public void Accents_do_not_hide_a_file() => Assert.Single(FileSearch.Best("resume", [F(@"C:\a\Résumé.docx")], 5, [], Now));
+
+    [Theory]
+    [InlineData("file:C:/Users/Public/Documents/100% done.txt", @"C:\Users\Public\Documents\100% done.txt")]
+    [InlineData("file:///D:/a", @"D:\a")]
+    [InlineData("file://server/share/a b", @"\\server\share\a b")]
+    [InlineData("mapi://x", "")]
+    public void The_index_gives_an_address(string url, string path) => Assert.Equal(path, FileSearch.FromUrl(url));
 
     [Fact]
     public void Files_already_listed_shortcuts_and_lock_files_are_left_out()

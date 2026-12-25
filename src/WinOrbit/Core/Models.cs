@@ -249,6 +249,13 @@ public sealed class IslandSettings
     }
 }
 
+/// <summary>A word of your own in the launcher: what to type, and what it does, one thing a line.</summary>
+public sealed class LauncherWord
+{
+    public string Name { get; set; } = "";
+    public List<string> Steps { get; set; } = new();
+}
+
 public sealed class WidgetInstance
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..10];
@@ -429,6 +436,8 @@ public sealed class GeneralSettings
     public string SearchEngine { get; set; } = "duckduckgo";
     /// <summary>The launcher also finds files and folders by name, from Windows' own search index.</summary>
     public bool LauncherFiles { get; set; } = true;
+    /// <summary>Words of your own in the launcher, each opening one or more things.</summary>
+    public List<LauncherWord> LauncherWords { get; set; } = new();
     /// <summary>The welcome card (choose a starting style) was completed or dismissed.</summary>
     public bool WelcomeDone { get; set; }
     /// <summary>Main window material: "acrylic" (blurs what is behind), "mica" (wallpaper tint) or "glass" (WinOrbit's own).</summary>

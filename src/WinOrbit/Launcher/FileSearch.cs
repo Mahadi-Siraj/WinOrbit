@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using WinOrbit.Core;
@@ -41,12 +42,18 @@ internal static class FileSearch
         return [.. plain.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(6)];
     }
 
-    /// <summary>One or two letters would match half the disk.</summary>
-    internal static bool Worth(string text) => Words(text).Sum(w => w.Length) >= 3;
+    /// <summary>One or two letters would match half the disk. A Chinese, Japanese or Korean sign says as much as two.</summary>
+    internal static bool Worth(string text) => Words(text).Sum(w => w.Sum(c => c >= '\u2E80' ? 2 : 1)) >= 3;
+
+    /// <summary>
+    /// The real path in the index's own address: "file:C:/a/b", "file://server/share". Its display path has folder names
+    /// in Windows' language ("Public Documents"), which are not on the disk.
+    /// </summary>
+    internal static string FromUrl(string url) => url.StartsWith("file:", StringComparison.OrdinalIgnoreCase) ? url[(url.StartsWith("file:///", StringComparison.OrdinalIgnoreCase) ? 8 : 5)..].Replace('/', '\\') : "";
 
     /// <param name="inside">Also inside a word ("orbit" in "WinOrbit"): slower, so only asked when word starts find nothing.</param>
     internal static string Question(IReadOnlyList<string> words, bool inside) =>
-        $"SELECT TOP {Most} System.ItemPathDisplay, System.ItemType, System.DateModified FROM SystemIndex WHERE SCOPE='file:' AND " +
+        $"SELECT TOP {Most} System.ItemUrl, System.ItemType, System.DateModified FROM SystemIndex WHERE SCOPE='file:' AND " +
         string.Join(" AND ", words.Select(w => inside ? $"System.FileName LIKE '%{w}%'" : $"CONTAINS(System.FileName, '\"{w}*\"')")) +
         " ORDER BY System.DateModified DESC";
 
@@ -86,7 +93,7 @@ internal static class FileSearch
             if (((dynamic)rows!).EOF) return found;
             var table = (object[,])((dynamic)rows).GetRows();   // [column, row], in one trip
             for (var i = 0; i < table.GetLength(1); i++)
-                if (table[0, i] is string { Length: > 0 } path && ResultActions.Plain(path))
+                if (table[0, i] is string url && FromUrl(url) is { Length: > 0 } path && ResultActions.Plain(path))
                     found.Add(new(path, table[1, i] as string is "Directory", table[2, i] is DateTime at ? at : DateTime.MinValue));
         }
         catch (Exception ex)
@@ -110,10 +117,12 @@ internal static class FileSearch
         return Best(text, last.Files, most, shown, DateTime.UtcNow).Select(Item);
     }
 
+    internal const string NoneKey = "file-none";
+
     /// <summary>Nothing yet, or nothing at all.</summary>
     internal static LauncherItem None(string text) => new()
     {
-        Kind = ItemKind.File, Key = "file-none", Glyph = Design.Glyph.Page,
+        Kind = ItemKind.File, Key = NoneKey, Glyph = Design.Glyph.Page,
         Title = !Worth(text) ? "Type a little more of the name" : _last?.Asked == text ? "No file of that name" : "Looking…",
         Subtitle = _last?.Asked == text ? "Only folders that Windows Search indexes are looked through" : "Files and folders by name"
     };
@@ -125,10 +134,13 @@ internal static class FileSearch
         var have = new HashSet<string>(shown, StringComparer.OrdinalIgnoreCase);
         return [.. files
             .Where(f => !have.Contains(f.Path) && !f.Name.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) && !f.Name.StartsWith("~$", StringComparison.Ordinal))
-            .Where(f => words.All(w => f.Name.Contains(w, StringComparison.OrdinalIgnoreCase)))
+            .Where(f => words.All(w => Letters.IndexOf(f.Name, w, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0))
             .Select(f => (File: f, Score: LauncherIndex.Match(text, text.Contains('.') ? f.Name : Path.GetFileNameWithoutExtension(f.Name), f.Name) + Fresh(now - f.Changed) + (Buried(f.Path) ? -300 : 0)))
             .OrderByDescending(f => f.Score).ThenByDescending(f => f.File.Changed).Take(most).Select(f => f.File)];
     }
+
+    /// <summary>"resume" finds "Résumé", as Windows Search does.</summary>
+    private static readonly CompareInfo Letters = CultureInfo.InvariantCulture.CompareInfo;
 
     private static double Fresh(TimeSpan age) => age.TotalDays switch { <= 2 => 120, <= 14 => 80, <= 90 => 40, _ => 0 };
 

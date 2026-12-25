@@ -157,8 +157,12 @@ public partial class IslandWindow
         // ---- the line
         var line = new WeatherThread { Focusable = true, FocusVisualStyle = (Style)FindResource("Focus") };
         line.Looking += i =>
-            Say(i < 0 || i == 0 && !line.Week ? WeatherGlimpse.Now(r, p, h24, S.PanelWidth >= 440)
-                : line.Week ? WeatherGlimpse.Of(r.Days[i], p, h24, i == 0) : WeatherGlimpse.Of(r.Hours[i], r, p, h24));
+        {
+            var g = i < 0 || i == 0 && !line.Week ? WeatherGlimpse.Now(r, p, h24, S.PanelWidth >= 440)
+                : line.Week ? WeatherGlimpse.Of(r.Days[i], p, h24, i == 0) : WeatherGlimpse.Of(r.Hours[i], r, p, h24);
+            Say(g);
+            if (i >= 0 && line.IsKeyboardFocused) SearchFeedback.Announce(line, "WinOrbit.Weather.Line", $"{g.Label}, {g.Big}, {g.Words}, {g.Small}");
+        };
         var turn = Ui.Text("", "Text.Caption", 11, FontWeights.SemiBold, "T.Text2");
         // Whose data this is: Open-Meteo's licence (CC BY 4.0) asks for it next to the forecast.
         var foot = new DockPanel { Margin = new Thickness(0, 3, 0, 0) };
