@@ -168,7 +168,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Collapsed default: the time plus two optional glance slots (left/right)
 - [ ] Hover peek: a small preview after 250 ms, full open only on click (option: hover-to-open with a delay)
 - [ ] Shared-element morph: album art flies from the pill into the expanded view and Music Mode
-- [ ] Content condenses onto the glass (blur → sharp) when it changes
+- [x] Content condenses onto the glass (blur → sharp) when it changes *(2.1, with the Calm feel)*
 - [ ] Closing at about 70 % of the opening time
 - [ ] Rolling digits for clocks (timers, calls, your day and percentages have them)
 - [ ] Adaptive glass opacity that keeps text at 4.5:1 contrast on any wallpaper
@@ -244,7 +244,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [x] Settings search highlights the setting; Ctrl+F focuses search
 - [ ] "Needs Windows 11" style explanations on unavailable settings
 - [ ] Desktop page as a canvas: drag widgets on a scaled screen preview
-- [ ] Onboarding: island "hello" first, three visual questions, try-it steps, skip everywhere, replay from About
+- [x] Onboarding: meet your island, visual choices, a tour that can be shown again *(2.1)*
 - [ ] One-time contextual tips (first music, first file drag, first fullscreen game)
 
 ### Live activities and notifications — [12 §36–39](research/12-design-activities-controls-widgets.md#36-existing-live-activities)

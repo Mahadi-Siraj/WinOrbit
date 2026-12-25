@@ -97,7 +97,7 @@ The frozen picture is kept only while the bar is open. Recording uses Windows' o
 The first time WinOrbit opens, Home walks you through four short steps.
 
 1. **Make this desktop yours** lets you compare Orbit, Poster, Terminal and your original layout on a live preview of your wallpaper. Pick **Try the island** for a silent Golden Hour song card when the island is visible. **Apply and continue** puts the selected layout on your desktop. To return to the starting layout during setup, go Back, pick **Keep it simple** and apply it.
-2. **Find your light** lets you compare Liquid glass and Classic glass, change the surface and choose Auto, Dark or Light. These changes take effect immediately. Live glass stays off unless you enable it.
+2. **Pick your colours**: black (white in light mode), liquid glass or frosted glass, and dark, light or whatever Windows uses. These changes take effect immediately. Live glass stays off unless you enable it.
 3. **Meet your island** shows your island on your wallpaper with six ready looks to click through, and the edge it sits on. The real island follows as you choose.
 4. **Last few switches**: start with Windows, screen glow, clipboard history, synced lyrics and update checks. All optional. Start with Windows is only changed when you press **Finish**.
 
@@ -105,7 +105,7 @@ A new install starts in solid black (**AMOLED Black**, or plain white in light m
 
 **Language.** WinOrbit speaks English, Spanish, French, German and Brazilian Portuguese. It starts in the language of Windows if it knows it, and in English if not. Change it at the top of **Settings › General**, or at the top of the first step of the setup; WinOrbit starts again to change it. What you *type* in the launcher (`timer 10 min`, `gym fri 6pm`) is understood in English only. Missing your language, or a word is wrong? Put a file such as `hu.json` in `%APPDATA%\WinOrbit\languages` with lines like `"Save": "Mentés"`; whatever it leaves out stays in English. [The Spanish file](../src/WinOrbit/Languages/es.json) lists every text.
 
-The setup also asks how you want it: black, liquid glass or frosted glass, and dark, light or whatever Windows uses. **Fit to this PC** looks at the memory, processor, graphics card and battery (nothing leaves your PC) and picks a level; you can choose another one there or later in **Settings › General**:
+**Fit to this PC** looks at the memory, processor, graphics card and battery (nothing leaves your PC) and picks a level by itself; you can choose another one in **Settings › General**:
 
 * **Light**, for small or older PCs: fewer frames for small moving things and no blur passes. A new install also starts without the system widget, and with **Low memory mode** when there is less than about 6 GB.
 * **Balanced**, for most laptops: smooth when plugged in, and it saves the battery when not.

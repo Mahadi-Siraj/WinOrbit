@@ -199,7 +199,7 @@ Wave 6 — **proposed** (19 Nov 2026), from a sweep of what Notchify 5.9, NotchP
 
 Fits the rules, in suggested order:
 1. ✅ **Coding-agent tab** (NotchPixel, Halo, BuildNotch, V-Notch) — built 19 Nov 2026, off by default. One row per session of Claude Code, Codex or any tool with hooks: *needs you* / *working* / *done*, folder and the current step; a card when one needs you. The tools' hooks run `WinOrbit.exe --agent`, which writes one line to the existing local pipe, so nothing goes online. WinOrbit shows the setup to copy and never edits `~/.claude` itself. (🧪 with live Claude Code sessions in the Claude desktop app: working → done with a green rim on finishing, and a real approval prompt gave "needs you" with an orange rim for the whole wait; also checked from the installed build. In Bypass permissions mode Claude never asks, so it never shows orange. Codex not tried yet.)
-2. **Media extras** (Notchify, Dynamic Edge, Halo). 2.1 built shuffle, repeat, the player switcher and the full lyrics view where a click on a line seeks; still open: playback speed, "hide media from these apps" and a wavy progress bar:
+2. ✅ (2.1) **Media extras** (Notchify, Dynamic Edge, Halo). 2.1 built shuffle, repeat, the player switcher and the full lyrics view where a click on a line seeks; later also playback speed, "hide media from these apps" and a line that shows how loud the song was:
    * shuffle, repeat and playback speed (Windows' media session already offers all three);
    * a switcher when several players are open;
    * "hide media from these apps";
@@ -207,7 +207,7 @@ Fits the rules, in suggested order:
    * an optional wavy progress bar.
 3. ✅ (2.1) **Copy text from the screen** (Notchify 5.9, Nusa Smart OCR). Freeze the screen, drag a box, and copy the text in it. The same "copy text" works on images in clipboard history. Uses Windows' built-in offline OCR (`Windows.Media.Ocr`). QR codes would need a decoder written from scratch, since no NuGet packages are allowed, so they come later.
 4. ✅ (2.1) **Choose and reorder island tabs** (Notchify 5.9, Nusa). A tab that's off isn't built.
-5. **Microphone mute shortcut** (NotchPixel Ctrl+Alt+M). A global hotkey for the existing Windows-level mute, with the call pill showing how long the call has run.
+5. ✅ (2.1) **Microphone mute shortcut** (NotchPixel Ctrl+Alt+M). A global hotkey for the existing Windows-level mute, with the call pill showing how long the call has run.
 6. ✅ (2.1) **Screen recording** (Notchify, BuildNotch). Windows screen capture plus Windows' own H.264 encoder, with system sound and the microphone. The island is already kept out of captures. Large: needs its own design and privacy section.
 7. **Stay behind windows** (V-Notch). An option to keep the island on the desktop layer under maximised apps.
 
