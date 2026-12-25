@@ -48,9 +48,9 @@ internal sealed class PrayerWidget : WidgetView
         _body.RowDefinitions.Clear();
         var now = DateTime.Now;
         var (_, next) = Prayers.Around(now);
-        if (Prayers.Place is not { } place || Prayers.On(now) is not { } times || next is not { } coming)
+        if (Here.Place is not { } place || Prayers.On(now) is not { } times || next is not { } coming)
         {
-            var why = Prayers.Place is null ? "Choose a place in Settings › Prayer times." : "The sun does not rise or set here today.";
+            var why = Here.Place is null ? "Choose a place in Settings › Your place." : "The sun does not rise or set here today.";
             Add(WidgetLook.Head("Prayer times"), GridLength.Auto);
             Add(Ui.Text(why, "Text.Caption", 12.5).With(t => t.VerticalAlignment = VerticalAlignment.Center), new GridLength(1, GridUnitType.Star));
             AutomationProperties.SetName(this, "Prayer times. " + why);
@@ -118,9 +118,9 @@ internal sealed class PrayerWidget : WidgetView
         times.Select((at, i) => (Prayer: (Prayer)i, at)).Where(t => t.Prayer != Prayer.Sunrise)
             .Select(t => (PrayerTimes.Name(t.Prayer, t.at.DayOfWeek), t.at, t.at == next));
 
-    protected internal override void Click() { if (Prayers.Place is null) Open(); }
+    protected internal override void Click() { if (Here.Place is null) Open(); }
     public override void BuildMenu(ItemCollection items) => items.Add(Item("Place, method and corrections…", Open));
-    private static void Open() => App.Current.ShowSetting("settings", "Prayer times");
+    private static void Open() => App.Current.ShowSetting("settings", "Your place");
 }
 
 /// <summary>The sun's height through one day as a line, the prayers on it and the sun where it is now.</summary>

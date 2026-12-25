@@ -217,18 +217,6 @@ internal static class Prayers
     private static string _key = "";
     private static readonly Dictionary<DateTime, DateTime[]?> Kept = [];
 
-    /// <summary>The place typed for prayer times, or the weather's.</summary>
-    internal static (double Lat, double Lon, string Name)? Place
-    {
-        get
-        {
-            if (S.Lat is { } lat && S.Lon is { } lon && Math.Abs(lat) <= 90 && Math.Abs(lon) <= 180)
-                return (lat, lon, string.Create(CultureInfo.InvariantCulture, $"{lat:0.##}, {lon:0.##}"));
-            var p = Hub.Settings.Privacy;
-            return p.WeatherPlace.Length > 0 ? (p.WeatherLat, p.WeatherLon, p.WeatherPlace) : null;
-        }
-    }
-
     internal static PrayerMethod Method
     {
         get
@@ -242,7 +230,7 @@ internal static class Prayers
     /// <summary>The six times of a day on this PC's clock. Null without a place, or where the sun does not set.</summary>
     internal static DateTime[]? On(DateTime date)
     {
-        if (Place is not { } place) return null;
+        if (Here.Place is not { } place) return null;
         var c = S.Corrections;
         int[] six = c.Count == 5 ? [c[0], 0, c[1], c[2], c[3], c[4]] : [];
         var key = $"{place.Lat}|{place.Lon}|{Method.Id}|{S.Hanafi}|{string.Join(' ', six)}|{TimeZoneInfo.Local.Id}";

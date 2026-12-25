@@ -39,7 +39,8 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 - 🌊 **A clock you can stir**: the new Water style fills with the hour. Move the pointer through it and it ripples, carry it and it sloshes, and every new minute a drop falls in
 - 🌍 **A world clock that shows when to call**: every city has a strip of its next 24 hours in the colours of its own sky. Point along one and all the cities move to that moment. You can add any big city by name
 - ⛅ **Slide through the weather**: the next 24 hours are one line, coloured by temperature, with the rain under it. Move along it and the big number and the sky behind the glass turn to that hour. One press shows the week
-- 🌅 **Prayer times**, worked out on your PC with no internet: a widget that draws the sun's real path over your town with each prayer on it, the next one in the island if you like, and "next prayer" in the launcher. Ten methods, both Asr times and corrections to match your mosque
+- 🧩 **Add-ons**: extras not everybody needs stay out of sight until you switch them on (Settings › Add-ons)
+- 🌅 **Prayer times**, the first add-on, worked out on your PC with no internet: a widget that draws the sun's real path over your town with each prayer on it, the next one in the island if you like, and "next prayer" in the launcher. Ten methods, both Asr times and corrections to match your mosque
 - 💧 **Pick a colour**: a glass drop magnifies whatever you point at and its rim takes the colour. Click to copy the code, or keep several and see how well they read together
 - 📸 **Screenshots and screen recording** (Ctrl+Alt+S): an area, a window or the whole screen. Photos are copied and fly into the island; videos are MP4 with your speakers' sound (never the microphone), with a stop button on the island
 - 🔁 **Echoes in Music Mode**: a word sung again ("oh, oh, oh") sends out its own outline, one more each time, in Lines and Big Word

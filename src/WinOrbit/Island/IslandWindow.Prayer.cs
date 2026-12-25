@@ -24,7 +24,7 @@ public partial class IslandWindow
     /// <summary>Runs on the minute.</summary>
     private void CheckPrayer(DateTime now)
     {
-        if (!Hub.Settings.Prayer.Remind || _expanded || _card || !IsVisible || Hub.Power.Locked || Hub.Power.Display == 0) return;
+        if (!Hub.Settings.Prayer.Remind || !AddOns.IsOn(AddOns.Prayer) || _expanded || _card || !IsVisible || Hub.Power.Locked || Hub.Power.Display == 0) return;
         var (last, next) = Prayers.Around(now);
         if (last is not { } began || !PrayerDue(began.At, now, _prayerSaid)) return;
         _prayerSaid = began.At;

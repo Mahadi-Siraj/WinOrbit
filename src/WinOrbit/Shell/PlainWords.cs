@@ -63,6 +63,8 @@ internal static class PlainWords
     {
         ["island/Show the Dynamic Island"] = "notch",
         ["island/Control Centre switches"] = "tiles buttons toggles choose add remove lock screen off timer screenshot",
+        ["settings/Your place"] = "city town location coordinates latitude sunrise sunset moon sky",
+        ["settings/Add-ons"] = "plugins extensions extras prayer times",
         ["island/Display"] = "monitor screen island second both",
         ["island/Charging on the island"] = "battery low warning percent level",
         ["island/CPU and memory"] = "usage ram performance island",

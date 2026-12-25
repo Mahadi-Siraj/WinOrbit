@@ -46,11 +46,11 @@ internal static partial class SunCommand
     internal static LauncherItem? Item(string query)
     {
         if (Read(query) is not { } asked) return null;
-        if (Prayers.Place is not { } place)
+        if (Here.Place is not { } place)
             return new LauncherItem
             {
                 Kind = ItemKind.Calc, Key = "sun", Title = "Sunrise and sunset", Subtitle = "Choose a place first · Enter opens the setting", Glyph = Design.Glyph.Brightness, Score = MoonCommand.Score(query),
-                Run = () => App.Current.ShowSetting("settings", "Prayer times")
+                Run = () => App.Current.ShowSetting("settings", "Your place")
             };
         var (title, under) = Say(asked.Ask, asked.Tomorrow, DateTime.Now, d => SunDay.Of(d, place.Lat, place.Lon, TimeZoneInfo.Local), t => Fmt.Said(t, Hub.Settings.General.Use24Hour));
         return new LauncherItem

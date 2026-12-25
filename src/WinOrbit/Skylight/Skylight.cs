@@ -99,7 +99,7 @@ public sealed class Skylight : Window
     private Skylight(bool away)
     {
         if (_away = away) { Native.GetCursorPos(out _rested); _lastInput = StepAway.LastInput(); }
-        _place = Prayers.Place is { } p ? (p.Lat, p.Lon) : null;
+        _place = Here.Place is { } p ? (p.Lat, p.Lon) : null;
         (_lat, _lon) = Over(_place, TimeZoneInfo.Local);
         _south = _lat < 0;
         _screen = MusicMode.IslandScreen();
@@ -276,7 +276,7 @@ public sealed class Skylight : Window
         var clock = _utc.ToLocalTime();
         Set(_time, Fmt.Time(clock, h24));
         Set(_day, clock.ToString("dddd d MMMM", CultureInfo.InvariantCulture) + (Math.Abs(Shift) < 1 ? "" : $" · {Ago(TimeSpan.FromMinutes(Shift))}"));
-        Set(_next, _place is null ? "A sky for your part of the world. Choose your town in Settings › Prayer times to see your own"
+        Set(_next, _place is null ? "A sky for your part of the world. Choose your town in Settings › Your place to see your own"
             : Next(clock, d => SunDay.Of(d, _lat, _lon, TimeZoneInfo.Local), t => Fmt.Said(t, h24)));
         // White or dark, whichever can be read on the air behind it.
         var dark = OnDark(SkyPaint.At(_now!, Aim.At(_view!.Bearing, 9)), _dark);

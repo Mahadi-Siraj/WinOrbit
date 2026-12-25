@@ -206,7 +206,10 @@ public static class PlanCommand
         return Feast(rest, now.Date);
     }
 
-    /// <summary>Days people call by name. The Islamic ones go by the Umm al-Qura calendar; where the moon is sighted they can be a day off.</summary>
+    /// <summary>
+    /// Days people call by name, whatever they celebrate. The Islamic ones go by the Umm al-Qura calendar; where the moon
+    /// is sighted they can be a day off. Hebrew days are given by their (first) daytime: they begin the evening before.
+    /// </summary>
     internal static (DateTime Date, string Title)? Feast(string name, DateTime today)
     {
         name = name.ToLowerInvariant().Replace('-', ' ').Replace("’", "'");
@@ -225,6 +228,11 @@ public static class PlanCommand
             var day = new DateTime(today.Year, f.Month, f.Day);
             return (day < today ? day.AddYears(1) : day, f.Title);
         }
+        if (Moving(name) is { } moves)
+        {
+            var days = new[] { today.Year, today.Year + 1 }.Select(moves.Day).OfType<DateTime>().Where(d => d >= today).ToList();
+            return days.Count > 0 ? (days[0], moves.Title) : null;
+        }
         (int Month, int Day, string Title)[] moon = name switch
         {
             "ramadan" or "ramadhan" => [(9, 1, "Ramadan")],
@@ -238,6 +246,50 @@ public static class PlanCommand
         var year = calendar.GetYear(today);
         return moon.SelectMany(m => new[] { year, year + 1 }.Select(y => (Date: calendar.ToDateTime(y, m.Month, m.Day, 0, 0, 0, 0), m.Title)))
             .Where(d => d.Date >= today).MinBy(d => d.Date);
+    }
+
+    /// <summary>Days with another date every year, by the year they fall in. Null where the calendar has no answer.</summary>
+    private static (string Title, Func<int, DateTime?> Day)? Moving(string name) => name switch
+    {
+        "easter" or "easter sunday" => ("Easter", y => Easter(y)),
+        "good friday" => ("Good Friday", y => Easter(y).AddDays(-2)),
+        "pancake day" or "shrove tuesday" => ("Pancake Day", y => Easter(y).AddDays(-47)),
+        "thanksgiving" => ("Thanksgiving", y => new DateTime(y, 11, 1) is var first ? first.AddDays((DayOfWeek.Thursday - first.DayOfWeek + 7) % 7 + 21) : null),
+        "lunar new year" or "chinese new year" or "spring festival" => ("Lunar New Year", LunarNewYear),
+        "diwali" or "deepavali" => ("Diwali", y => y >= 2026 && y - 2026 < Diwali.Length ? new DateTime(y, Diwali[y - 2026] / 100, Diwali[y - 2026] % 100) : null),
+        "hanukkah" or "chanukah" => ("Hanukkah", y => Hebrew(y + 3761, 3, 25)),
+        "passover" or "pesach" => ("Passover", y => Hebrew(y + 3760, 7, 15)),
+        "rosh hashanah" => ("Rosh Hashanah", y => Hebrew(y + 3761, 1, 1)),
+        "yom kippur" => ("Yom Kippur", y => Hebrew(y + 3761, 1, 10)),
+        _ => null
+    };
+
+    /// <summary>Month and day of Diwali from 2026 on: it goes by the new moon over India, with rules no calendar in .NET knows.</summary>
+    private static readonly int[] Diwali = [1108, 1029, 1017, 1105, 1026, 1114, 1102];
+
+    /// <summary>Western Easter: the Sunday after the first full moon of spring, by the church's sums (Meeus, Jones and Butcher).</summary>
+    internal static DateTime Easter(int year)
+    {
+        int a = year % 19, b = year / 100, c = year % 100;
+        var h = (19 * a + b - b / 4 - (b - (b + 8) / 25 + 1) / 3 + 15) % 30;
+        var l = (32 + 2 * (b % 4) + 2 * (c / 4) - h - c % 4) % 7;
+        var m = (a + 11 * h + 22 * l) / 451;
+        var n = h + l - 7 * m + 114;
+        return new DateTime(year, n / 31, n % 31 + 1);
+    }
+
+    private static DateTime? LunarNewYear(int year)
+    {
+        var calendar = new ChineseLunisolarCalendar();
+        return year >= calendar.MinSupportedDateTime.Year + 1 && year <= calendar.MaxSupportedDateTime.Year - 1 ? calendar.ToDateTime(year, 1, 1, 0, 0, 0, 0) : null;
+    }
+
+    /// <summary>A Hebrew date; its months are counted from Tishrei, and <paramref name="month"/> as in a year without a second Adar.</summary>
+    private static DateTime? Hebrew(int year, int month, int day)
+    {
+        var calendar = new HebrewCalendar();
+        if (year < 5600 || year > 5990) return null;
+        return calendar.ToDateTime(year, month > 6 && calendar.IsLeapYear(year) ? month + 1 : month, day, 0, 0, 0, 0);
     }
 
     /// <summary>"Fri 1 Jan, 15:00, leave 14:40": the whole of what was understood.</summary>

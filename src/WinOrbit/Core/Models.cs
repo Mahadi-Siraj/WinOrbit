@@ -515,12 +515,18 @@ public sealed class GeneralSettings
     public bool FirstRunDone { get; set; }
 }
 
-/// <summary>Prayer times (Services/PrayerTimes.cs). Shown only where the user puts them: the widget, the capsule, the launcher.</summary>
-public sealed class PrayerSettings
+/// <summary>Where the PC is, as typed in Settings › Your place; without it the weather's place is used. Never sent anywhere.</summary>
+public sealed class PlaceSettings
 {
-    /// <summary>Coordinates typed for prayer times; without them the weather's place is used.</summary>
     public double? Lat { get; set; }
     public double? Lon { get; set; }
+    /// <summary>The city's name when one was typed.</summary>
+    public string Name { get; set; } = "";
+}
+
+/// <summary>Prayer times (Services/PrayerTimes.cs), an add-on. Shown only where the user puts them: the widget, the capsule, the launcher.</summary>
+public sealed class PrayerSettings
+{
     /// <summary>"auto" (the one used in Windows' region) or a method's id.</summary>
     public string Method { get; set; } = "auto";
     /// <summary>Asr when a shadow is twice its object's length, instead of once.</summary>
@@ -705,6 +711,9 @@ public sealed class AppSettings
     public GameBarSettings GameBar { get; set; } = new();
     public MusicModeSettings MusicMode { get; set; } = new();
     public DaySettings Day { get; set; } = new();
+    /// <summary>The add-ons that are on, by id (Services/AddOns.cs). None at first.</summary>
+    public List<string> AddOns { get; set; } = new();
+    public PlaceSettings Place { get; set; } = new();
     public PrayerSettings Prayer { get; set; } = new();
     public AutomationSettings Automation { get; set; } = new();
     public RainmeterPrefs Rainmeter { get; set; } = new();

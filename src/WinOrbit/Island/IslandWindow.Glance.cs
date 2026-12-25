@@ -7,6 +7,7 @@ using Windows.Devices.Radios;
 using Windows.Networking.Connectivity;
 using WinOrbit.Core;
 using WinOrbit.Design;
+using WinOrbit.Services;
 using WinOrbit.WindowsIntegration;
 
 namespace WinOrbit.Island;
@@ -30,7 +31,7 @@ public partial class IslandWindow
     /// <summary>The glance in force: unknown values (a newer settings file, a typo) fall back to the clock.</summary>
     internal static string GlanceOf(string? setting) => Glances.Any(g => g.Id == setting) ? setting! : "clock";
 
-    private string Glance => GlanceOf(S.Glance);
+    private string Glance => GlanceOf(S.Glance) is var g && AddOns.ShowsGlance(g) ? g : "clock";
 
     /// <summary>
     /// What the right-hand side of the capsule shows: (time, date, cpu, status, eyes). Clock follows the Time, Date and

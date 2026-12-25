@@ -176,8 +176,8 @@ public class SunDayTests
     [InlineData(120, 110)]
     public void Pointing_at_a_day_says_it_and_letting_go_comes_back(double width, double height) => SettingsDesk.Run(() =>
     {
-        var (lat, lon) = (Hub.Settings.Prayer.Lat, Hub.Settings.Prayer.Lon);
-        (Hub.Settings.Prayer.Lat, Hub.Settings.Prayer.Lon) = (51.5, 0);
+        var (lat, lon) = (Hub.Settings.Place.Lat, Hub.Settings.Place.Lon);
+        (Hub.Settings.Place.Lat, Hub.Settings.Place.Lon) = (51.5, 0);
         var w = new SunWidget(new WidgetInstance { Kind = "sun", Width = width, Height = height });
         foreach (var key in new[] { "T.Text", "T.Text2", "T.Text3", "T.Accent" }) w.Resources[key] = new SolidColorBrush(Colors.White);
         w.Start();
@@ -194,20 +194,20 @@ public class SunDayTests
             w.Look(-1);
             Assert.Equal(now, AutomationProperties.GetName(w));
         }
-        finally { w.Stop(); (Hub.Settings.Prayer.Lat, Hub.Settings.Prayer.Lon) = (lat, lon); }
+        finally { w.Stop(); (Hub.Settings.Place.Lat, Hub.Settings.Place.Lon) = (lat, lon); }
     });
 
     [Fact]
     public void Without_a_place_it_says_where_to_choose_one() => SettingsDesk.Run(() =>
     {
-        var (lat, place) = (Hub.Settings.Prayer.Lat, Hub.Settings.Privacy.WeatherPlace);
-        (Hub.Settings.Prayer.Lat, Hub.Settings.Privacy.WeatherPlace) = (null, "");
+        var (lat, place) = (Hub.Settings.Place.Lat, Hub.Settings.Privacy.WeatherPlace);
+        (Hub.Settings.Place.Lat, Hub.Settings.Privacy.WeatherPlace) = (null, "");
         try
         {
             var w = new SunWidget(new WidgetInstance { Kind = "sun", Width = 336, Height = 160 });
             Assert.Contains("Choose a place", AutomationProperties.GetName(w));
             w.Look(12);     // nothing to point at, and nothing breaks
         }
-        finally { (Hub.Settings.Prayer.Lat, Hub.Settings.Privacy.WeatherPlace) = (lat, place); }
+        finally { (Hub.Settings.Place.Lat, Hub.Settings.Privacy.WeatherPlace) = (lat, place); }
     });
 }

@@ -624,9 +624,9 @@ public sealed class IslandPage : PageBase
             Kit.Row("Reset position", "Back to the top centre on every display.", Kit.Btn("Reset", () => { S.Edge = "Top"; S.OffsetX = 0; S.OffsetY = 10; S.PerMonitorOffset.Clear(); LookDesk.Moved(); Place(); }, Glyph.Refresh))));
         Children.Add(IslandLayout());
 
-        var glances = WinOrbit.Island.IslandWindow.Glances;
+        var glances = Array.FindAll(WinOrbit.Island.IslandWindow.Glances, g => AddOns.ShowsGlance(g.Id));
         Children.Add(Kit.Fold(Glyph.Clock, "Collapsed capsule", "What the small island shows when it is closed.", "Live activity (a timer, a download, or media) takes the left side.", Kit.FoldState.None,
-            Kit.WideRow("When nothing is happening", "Clock shows the time and date (switch them below). Rather have a clock widget on the desktop? Pick System for CPU and memory, Status for Wi-Fi, Bluetooth and battery, Prayer for the time and the next prayer, Eyes for a pair of eyes that follow your pointer and blink (they nod off when the pointer rests for a minute), or Quiet for just the glass.",
+            Kit.WideRow("When nothing is happening", "Clock shows the time and date (switch them below). Rather have a clock widget on the desktop? Pick System for CPU and memory, Status for Wi-Fi, Bluetooth and battery, Eyes for a pair of eyes that follow your pointer and blink (they nod off when the pointer rests for a minute), or Quiet for just the glass.",
                 Kit.Segmented(glances.Select(g => g.Name).ToArray(), Math.Max(0, Array.FindIndex(glances, g => g.Id == WinOrbit.Island.IslandWindow.GlanceOf(S.Glance))), i => { S.Glance = glances[i].Id; Save(); Rebuild(); })),
             Kit.ToggleRow("Time", "With Clock.", S.ShowTime, v => { S.ShowTime = v; Save(); }, true, Glyph.Clock),
             Kit.ToggleRow("Date", "With Clock.", S.ShowDate, v => { S.ShowDate = v; Save(); }, true, Glyph.Calendar),
@@ -897,7 +897,7 @@ public sealed class WidgetsPage : PageBase
         Children.Add(Kit.Fold(Glyph.Edit, "Matching pieces", "Text-only widgets that go with the clocks.", "Text-only widgets made for the clock skins: no card, straight on the wallpaper. With Match the clock's lettering on (below), every widget takes the clock's letters: mono, condensed or airy.", Kit.FoldState.None, matching));
 
         var gallery = Kit.Gallery();
-        foreach (var group in WidgetCatalog.All.GroupBy(k => k.Category))
+        foreach (var group in WidgetCatalog.All.Where(k => AddOns.ShowsWidget(k.Id)).GroupBy(k => k.Category))
         foreach (var kind in group)
         {
             var card = new Button { Width = 196, Margin = new Thickness(6), Padding = new Thickness(16, 14, 16, 14), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Top, ToolTip = "Add " + kind.Name };
@@ -974,7 +974,7 @@ public sealed class WidgetsPage : PageBase
         foreach (var w in list.ToList())
         {
             var kind = WidgetCatalog.Find(w.Kind);
-            if (kind is null) continue;
+            if (kind is null || !AddOns.ShowsWidget(w.Kind)) continue;
             var mon = Monitors.Find(w.Monitor);
             var controls = Kit.Buttons(
                 Kit.Switch(w.Visible, v => { Hub.Widgets.SetVisible(w, v); }, "Show " + kind.Name),
@@ -1084,7 +1084,7 @@ public sealed class WidgetsPage : PageBase
             var battery = DesktopSets.HasBattery();
             foreach (var w in set.Widgets)
             {
-                if (WidgetCatalog.Find(w.Kind) is not { } kind || (w.Kind == "battery" && !battery)) continue;
+                if (WidgetCatalog.Find(w.Kind) is not { } kind || !AddOns.ShowsWidget(w.Kind) || (w.Kind == "battery" && !battery)) continue;
                 WidgetView view;
                 try { view = kind.Create(w.Clone()); } catch (Exception ex) { Log.Error($"Set preview: {w.Kind}", ex); continue; }
                 view.Width = w.Width;

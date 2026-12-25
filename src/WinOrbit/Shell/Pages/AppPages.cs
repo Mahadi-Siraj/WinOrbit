@@ -250,7 +250,8 @@ public sealed partial class SettingsPage : PageBase
             Kit.SliderRow("Size", null, Capture.LensMath.LeastSize, Capture.LensMath.MostSize, Capture.LensMath.Size(C.LensSize), v => { C.LensSize = v; Hub.Store.Save(); }, null, true, Capture.LensMath.SizeStep),
             Kit.Row("Try it", "Opens at the pointer.", Kit.Btn("Open the lens", () => Capture.ReadingLens.Toggle(), Capture.ReadingLens.Icon))));
 
-        Children.Add(PrayerFold());
+        Children.Add(PlaceFold());
+        foreach (var fold in AddOnFolds()) Children.Add(fold);
 
         // ---- privacy ----
         var weatherBody = new StackPanel { IsEnabled = P.NetworkAllowed, Opacity = P.NetworkAllowed ? 1 : 0.5 };

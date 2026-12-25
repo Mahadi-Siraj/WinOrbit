@@ -354,6 +354,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Several saved cities
 - [x] Sky-gradient weather panel, following the hour looked at
 - [ ] Animated weather icons (static with Reduced Motion)
+- [x] Add-ons: extras not everybody wants are hidden everywhere until switched on; Prayer times is the first *(2.1)*
 - [x] Prayer times module: calculated offline (no packages), methods and corrections, next-prayer glance, day widget with the sun's path, card at prayer time, launcher, Umm al-Qura's Ramadan Isha, Hijri date line
 - [ ] Prayer times: a sound of the user's own at prayer time
 - [x] World clock rows with day/night shading

@@ -148,7 +148,7 @@ public class PrayerTimesTests
         var s = JsonSerializer.Deserialize<AppSettings>("{}")!;
         Assert.False(s.Prayer.Remind);
         Assert.Equal("auto", s.Prayer.Method);
-        Assert.Null(s.Prayer.Lat);
+        Assert.Null(s.Place.Lat);
         Assert.Empty(s.Prayer.Corrections);
     }
 

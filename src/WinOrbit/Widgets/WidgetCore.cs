@@ -697,7 +697,7 @@ public sealed class WidgetManager
     {
         RefreshLettering();
         var s = Hub.Settings;
-        var wanted = s.Layout.WidgetsVisible ? s.Widgets.Where(w => w.Visible && WidgetCatalog.Find(w.Kind) is not null).ToList() : new List<WidgetInstance>();
+        var wanted = s.Layout.WidgetsVisible ? s.Widgets.Where(w => w.Visible && WidgetCatalog.Find(w.Kind) is not null && AddOns.ShowsWidget(w.Kind)).ToList() : new List<WidgetInstance>();
         foreach (var id in _windows.Keys.Where(id => wanted.All(w => w.Id != id)).ToList())
         {
             _windows[id].Close();

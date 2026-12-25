@@ -106,9 +106,9 @@ internal sealed class SunWidget : WidgetView
     private void Fill()
     {
         if (_head is null || _big is null) return;
-        if (Prayers.Place is not { } place)
+        if (Here.Place is not { } place)
         {
-            const string why = "Choose a place in Settings › Prayer times.";
+            const string why = "Choose a place in Settings › Your place.";
             _body.Children.Clear();
             _body.RowDefinitions.Clear();
             _body.Children.Add(WidgetLook.Head("Sun"));
@@ -167,9 +167,9 @@ internal sealed class SunWidget : WidgetView
             t.Inlines.Add(char.IsDigit(part[0]) ? new Run((t.Inlines.Count > 0 ? " " : "") + part) : new Run(" " + part) { FontSize = Math.Round(size * 0.5) });
     }
 
-    protected internal override void Click() { if (Prayers.Place is null) Open(); }
+    protected internal override void Click() { if (Here.Place is null) Open(); }
     public override void BuildMenu(ItemCollection items) => items.Add(Item("Place…", Open));
-    private static void Open() => App.Current.ShowSetting("settings", "Prayer times");
+    private static void Open() => App.Current.ShowSetting("settings", "Your place");
 }
 
 /// <summary>The year's picture, today's line with the sun at this minute, and the day the pointer is on.</summary>

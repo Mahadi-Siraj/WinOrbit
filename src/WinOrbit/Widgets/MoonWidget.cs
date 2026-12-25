@@ -44,7 +44,7 @@ internal sealed class MoonWidget : WidgetView
         _body.RowDefinitions.Clear();
         _body.ColumnDefinitions.Clear();
         (_row, _first, _second, _look) = (null, null, null, -1);
-        _south = Instance.Opt("half") switch { "n" => false, "s" => true, _ => MoonMath.FromSouth(Prayers.Place?.Lat, TimeZoneInfo.Local.Id) };
+        _south = Instance.Opt("half") switch { "n" => false, "s" => true, _ => MoonMath.FromSouth(Here.Place?.Lat, TimeZoneInfo.Local.Id) };
         bool narrow = Across < Narrow, tall = Down >= Low;
         _name = WidgetLook.Caps("", 10.5, "T.Text");
         _name.TextTrimming = TextTrimming.CharacterEllipsis;

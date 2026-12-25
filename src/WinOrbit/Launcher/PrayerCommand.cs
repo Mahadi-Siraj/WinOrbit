@@ -29,12 +29,18 @@ internal static partial class PrayerCommand
     {
         var (asks, asked) = Read(query);
         if (!asks) return null;
+        if (!AddOns.IsOn(AddOns.Prayer))   // asked for by name, so it may say where it is
+            return new LauncherItem
+            {
+                Kind = ItemKind.Calc, Key = "prayer", Title = "Prayer times", Subtitle = "An add-on that is off · Enter shows where to turn it on", Glyph = Design.Glyph.Clock, Score = 10_000,
+                Run = () => App.Current.ShowSetting("settings", "Add-ons")
+            };
         var now = DateTime.Now;
-        if (Prayers.Place is null)
+        if (Here.Place is null)
             return new LauncherItem
             {
                 Kind = ItemKind.Calc, Key = "prayer", Title = "Prayer times", Subtitle = "Choose a place first · Enter opens the setting", Glyph = Design.Glyph.Clock, Score = 10_000,
-                Run = () => App.Current.ShowSetting("settings", "Prayer times")
+                Run = () => App.Current.ShowSetting("settings", "Your place")
             };
         if (Prayers.On(now) is not { } times || Prayers.Around(now).Next is not { } next) return null;
         if (asked is { } p)
