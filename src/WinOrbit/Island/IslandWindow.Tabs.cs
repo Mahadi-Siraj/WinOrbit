@@ -364,6 +364,9 @@ public partial class IslandWindow
         AddAction("skylight", LineIcons.Star, Lang.T("Skylight"), Lang.T("Full screen"), () => Skylight.Skylight.Open());
         AddAction("dashboard", LineIcons.Grid, Lang.T("Dashboard"), Lang.T("Full screen"), Day.Dashboard.Open);
 
+        Add("profile", LineIcons.Layers, Lang.T("Profile"), ChooseProfile, () => App.Current.ShowMain("profiles"));
+        SetTile("profile", false, Hub.Profiles.Find(Hub.Profiles.ActiveId)?.Name ?? Lang.T("Choose"));
+
         // Does something once, so it never lights up.
         void AddAction(string id, string glyph, string label, string about, Action run)
         {
@@ -526,6 +529,21 @@ public partial class IslandWindow
         UpdateFocusTile();
         var widgets = Hub.Settings.Layout.WidgetsVisible;
         SetTile("widgets", widgets, widgets ? Lang.T("Shown") : Lang.T("Hidden"));
+    }
+
+    /// <summary>The Profile tile's list, with the way back at the end.</summary>
+    private void ChooseProfile()
+    {
+        var menu = new ContextMenu { PlacementTarget = _quick.GetValueOrDefault("profile") as UIElement, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        void Item(string header, Action run, bool on = false) =>
+            menu.Items.Add(new MenuItem { Header = header, IsChecked = on }.With(m => m.Click += (_, _) => { Collapse(); Dispatcher.BeginInvoke(run); }));
+        foreach (var p in Hub.Profiles.All) Item(p.Name, () => Hub.Profiles.Apply(p), p.Id == Hub.Profiles.ActiveId);
+        if (Hub.Profiles.CanRestorePrevious)
+        {
+            menu.Items.Add(new Separator());
+            Item(Lang.T("Restore previous desktop"), Hub.Profiles.RestorePrevious);
+        }
+        menu.IsOpen = true;
     }
 
     public static void OpenUri(string uri)

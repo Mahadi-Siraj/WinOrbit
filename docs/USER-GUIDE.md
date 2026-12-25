@@ -247,7 +247,7 @@ In **Dynamic Island → Island greetings**, one switch turns both greetings on o
   | Widgets | Shows/hides all WinOrbit widgets | |
   | Microphone | Mutes/unmutes your default microphones: the one for calls and the one for everything else, if Windows has two. One you had muted yourself stays muted. When the shortcut is used while no island can show it (a full-screen game, say), two soft notes tell you: going down is muted, going up is on | Windows audio API (supported) |
   | Energy saver | Shows whether it's on; opens Settings to change it | Windows reports the state; it offers apps no switch |
-  | Timer, Screenshot, Lock, Screen off, Music Mode, Skylight | Not shown at first; choose them as below. Timer pauses the countdown that runs, or opens the Focus tab to set one. Screen off lasts until the next key or mouse move | |
+  | Timer, Screenshot, Lock, Screen off, Music Mode, Skylight, Profile | Not shown at first; choose them as below. Profile opens the list of your profiles. Timer pauses the countdown that runs, or opens the Focus tab to set one. Screen off lasts until the next key or mouse move | |
   | Airplane mode, Do not disturb | Open the right Windows panel (DND: the notification centre, where the bell is one click) | Windows offers apps no way to switch these |
 
 * **Choose the Control Centre's switches** (Dynamic Island › Island layout › Control Centre switches). Eight of fourteen fit under the sliders: switch one off, then another on, and it takes the last place. **The usual eight** brings the first set back.
@@ -496,7 +496,7 @@ Use the keyboard or mouse to select a theme. In **Liquid Glass Editor**, try **S
 
 * A profile stores theme + island + widget layout + reduced motion. **Restore previous desktop** undoes the last switch.
 * Built in: **Study** (warm and calm, focus timer and calendar), **Gaming** (teal, island hides in fullscreen), **Productivity** (calendar, tasks, media, system), **Lo-fi** (Neon glass, a big clock with a visualiser and now playing under it, new songs pop up on the island), **Minimal** (one clock) and **Night** (Midnight glass, reduced motion, dims a DDC/CI monitor to 35 %). Leaving Night for a profile that doesn't set a brightness puts the screen back to where it was.
-* Automation is **off** until you enable it: switch by time of day, while a fullscreen app runs, or when a chosen app is in front (e.g. `code`, `photoshop`). Rules end automatically and restore the previous profile.
+* Automation is **off** until you enable it: switch by time of day, while a fullscreen app runs, or when a chosen app is in front (e.g. `code`, `photoshop`). Rules end automatically and restore the previous profile. When a rule switches, the island says why ("Photoshop is in front") with a button to go back. If you go back, or choose another profile yourself, that rule leaves you alone for an hour.
 
 ## Rainmeter
 

@@ -275,7 +275,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [x] Timer tile; lock and display-off tiles; choose which eight tiles show *(2.1)*
 - [x] Shutdown, restart, sleep, sign out with press-twice confirmation, and screen off (launcher)
 - [x] Lock and screen off as Control Centre tiles too (restart, shut down and sign out stay in the launcher, where they ask twice)
-- [ ] Profile switcher tile
+- [x] Profile switcher tile (**Profile**, not shown at first) *(2.1)*
 - [ ] Mic and speaker test (level meter + test tone)
 - [x] Scroll on island = volume, Shift+scroll = brightness, Ctrl+scroll = current app's volume *(2.1)*
 - [x] Option to show nothing on volume changes (**Volume and brightness meter** off)
@@ -338,7 +338,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [x] Ambient view without music: the Skylight, the real sky over your town with a big clock
 - [x] Meeting quiet mode when an app uses the microphone (**Quiet during calls**, off by default) *(2.1)*
 - [ ] Restore each monitor arrangement's widget layout
-- [ ] Every automatic switch says why, with Undo; one switch to disable all automation
+- [x] Every automatic switch says why, with a button to go back; one switch to disable all automation *(2.1)*
 - [ ] Profile triggers: app, schedule, power, monitor count, headphones
 
 ### Agents, AI and extensions — [13 §58–60](research/13-modes-ai-devices-edge-cases.md#58-coding-agents)

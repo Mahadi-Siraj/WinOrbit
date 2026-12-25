@@ -30,6 +30,7 @@ public static class LineIcons
     public const string Frame = "M4,8.4 L4,4 L8.4,4 M15.6,4 L20,4 L20,8.4 M20,15.6 L20,20 L15.6,20 M8.4,20 L4,20 L4,15.6 M12,9.2 A2.8,2.8 0 1 1 11.99,9.2 Z";
     public const string Note = "M9.4,17.2 A2.6,2.6 0 1 1 9.39,17 Z M9.4,17 L9.4,5.6 L19.2,3.8 L19.2,14.8 M19.2,15 A2.6,2.6 0 1 1 19.19,14.8 Z";
     public const string Star = "M12,3.4 C12.6,8.6 15.4,11.4 20.6,12 C15.4,12.6 12.6,15.4 12,20.6 C11.4,15.4 8.6,12.6 3.4,12 C8.6,11.4 11.4,8.6 12,3.4 Z";
+    public const string Layers = "M12,3.6 L21,8.2 L12,12.8 L3,8.2 Z M3.6,12.4 L12,16.6 L20.4,12.4 M3.6,16.4 L12,20.6 L20.4,16.4";
     public const string Clock = "M12,3.8 A8.2,8.2 0 1 1 11.99,3.8 Z M12,7.4 L12,12 L15.2,14";
 
     // ---- weather (drawn, so every condition shows — some weather glyphs are missing from the system icon font)

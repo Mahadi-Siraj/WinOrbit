@@ -34,5 +34,21 @@ public sealed class ControlTilesTests
     }
 
     [Fact]
+    public void A_refused_profile_is_left_alone_for_an_hour_and_others_are_not()
+    {
+        var now = new DateTime(2026, 3, 10, 12, 0, 0, DateTimeKind.Utc);
+        var no = ("gaming", now + Services.ProfileService.RefusalLasts);
+        Assert.True(Services.ProfileService.Refused(no, "gaming", now.AddMinutes(59)));
+        Assert.False(Services.ProfileService.Refused(no, "gaming", now.AddHours(1)));
+        Assert.False(Services.ProfileService.Refused(no, "study", now));
+        Assert.False(Services.ProfileService.Refused(null, "gaming", now));
+    }
+
+    [Theory]
+    [InlineData("photoshop.exe", "Photoshop is in front")]
+    [InlineData("code", "Code is in front")]
+    public void The_reason_names_the_app(string process, string reason) => Assert.Equal(reason, Services.ProfileService.AppReason(process));
+
+    [Fact]
     public void Every_tile_has_its_own_name() => Assert.Equal(ControlTiles.All.Length, ControlTiles.All.Select(t => t.Name).Distinct().Count());
 }

@@ -19,6 +19,7 @@ public sealed class ProfileService
     private readonly DispatcherTimer _timeRules = new();
     private string? _beforeAutomaticId;      // profile to return to when a fullscreen/app rule stops matching
     private bool _ruleActive;
+    private (string Id, DateTime Until)? _refused;   // you went back from this one: its rule leaves you alone for a while
 
     public ProfileService()
     {
@@ -31,6 +32,7 @@ public sealed class ProfileService
         UserProfiles.AddRange(Hub.Store.LoadUserProfiles().Where(p => !p.BuiltIn));
         _beforeAutomaticId = null;
         _ruleActive = false;
+        _refused = null;
         Hub.Foreground.FullscreenChanged -= EvaluateEventRules;
         Hub.Foreground.ForegroundChanged -= EvaluateEventRules;
         Hub.Foreground.FullscreenChanged += EvaluateEventRules;
@@ -119,9 +121,11 @@ public sealed class ProfileService
     public void NotifyChanged() => Changed?.Invoke();
 
     /// <summary>Switch the whole desktop to a profile. The previous state is kept for "Restore previous".</summary>
-    public void Apply(Profile p, bool automatic = false)
+    /// <param name="why">What made a rule choose it; the island then says so and offers the way back.</param>
+    public void Apply(Profile p, bool automatic = false, string? why = null)
     {
         var s = Hub.Settings;
+        if (!automatic && p.Id != ActiveId) Refuse();
         RememberCurrent();
         s.ActiveSetId = "";
         var copy = Json.Clone(p);
@@ -141,7 +145,8 @@ public sealed class ProfileService
         ApplyBrightness(copy.Brightness);
         Log.Info($"Profile applied: {p.Name}{(automatic ? " (automation)" : "")}");
         Changed?.Invoke();
-        Hub.Island.Peek(Glyph.Profiles, Lang.F($"{p.Name} profile"));
+        if (why is null) Hub.Island.Peek(Glyph.Profiles, Lang.F($"{p.Name} profile"));
+        else Hub.Island.Card(Glyph.Profiles, Lang.F($"{p.Name} profile"), why, 7, (Lang.T("Go back"), RestorePrevious));
     }
 
     /// <summary>A profile by id or by name, ignoring case and spaces ("lofi", "Lo-fi", "night").</summary>
@@ -202,8 +207,27 @@ public sealed class ProfileService
 
     public bool CanRestorePrevious => Hub.Settings.Previous is not null;
 
+    /// <summary>You chose something else while a rule had its way: it doesn't switch back at the next change of window.</summary>
+    private void Refuse()
+    {
+        if (!_ruleActive) return;
+        _refused = (ActiveId, DateTime.UtcNow + RefusalLasts);
+        _ruleActive = false;
+    }
+
+    internal static readonly TimeSpan RefusalLasts = TimeSpan.FromHours(1);
+    internal static bool Refused((string Id, DateTime Until)? no, string id, DateTime now) => no is { } r && r.Id == id && now < r.Until;
+
+    /// <summary>"photoshop.exe" as a reason to read: "Photoshop is in front".</summary>
+    internal static string AppReason(string process)
+    {
+        var name = process.Replace(".exe", "", StringComparison.OrdinalIgnoreCase);
+        return Lang.F($"{(name.Length > 0 ? char.ToUpper(name[0], CultureInfo.CurrentCulture) + name[1..] : name)} is in front");
+    }
+
     public void RestorePrevious()
     {
+        Refuse();
         var prev = Hub.Settings.Previous;
         if (prev is null) return;
         var s = Hub.Settings;
@@ -342,7 +366,7 @@ public sealed class ProfileService
     {
         var a = Hub.Settings.Automation;
         if (a.Enabled && !_ruleActive && CurrentTimeRule(a.TimeRules, DateTime.Now) is { } r && Find(r.ProfileId) is { } p && p.Id != ActiveId)
-            Apply(p, true);
+            Apply(p, true, Lang.F($"It's past {Fmt.Said(DateTime.Today + (TimeSpan.TryParse(r.Time, CultureInfo.InvariantCulture, out var t) ? t : default), Hub.Settings.General.Use24Hour)}"));
         ArmTimeRules();
     }
 
@@ -359,10 +383,10 @@ public sealed class ProfileService
 
         if (target is not null)
         {
-            if (target.Id == ActiveId) return;
+            if (target.Id == ActiveId || Refused(_refused, target.Id, DateTime.UtcNow)) return;
             if (!_ruleActive) _beforeAutomaticId = ActiveId;
             _ruleActive = true;
-            Apply(target, true);
+            Apply(target, true, app is not null ? AppReason(app.ProcessName) : Lang.T("Something is full screen"));
         }
         else if (_ruleActive && !Hub.Foreground.IsFullscreen)
         {
