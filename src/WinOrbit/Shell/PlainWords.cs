@@ -70,6 +70,7 @@ internal static class PlainWords
         ["island/Screen glow"] = "border",
         ["island/Intensity"] = "glow weaker stronger brighter dimmer strength",
         ["island/Auto-hide"] = "island",
+        ["island/Make way for windows"] = "auto-hide dodge cover maximised maximized browser tabs title bar overlap behind island",
         ["island/Hide during fullscreen apps and games"] = "movie film video watching",
         ["island/Expand on hover"] = "island pointer mouse open",
         ["island/Size"] = "island",

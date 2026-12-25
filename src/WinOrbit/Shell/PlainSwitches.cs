@@ -57,6 +57,7 @@ internal static class PlainSwitches
         new("island", "Use once", s => s.Island.ShelfUseOnce),
         new("island", "Hide during fullscreen apps and games", s => s.Island.HideInFullscreen),
         new("island", "Auto-hide", s => s.Island.AutoHide),
+        new("island", "Make way for windows", s => s.Island.MakeWay),
         new("island", "Expand on hover", s => s.Island.ExpandOnHover),
         new("appearance", "Things in their own colour", s => s.Island.ColourfulControls),
         new("appearance", "Names on Control Centre switches", s => s.Island.ControlLabels),

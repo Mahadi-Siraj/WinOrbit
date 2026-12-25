@@ -137,6 +137,7 @@ public partial class IslandWindow
         menu.Items.Add(new Separator());
         Add("Expand on hover", () => { S.ExpandOnHover = !S.ExpandOnHover; Hub.Store.Save(); }, S.ExpandOnHover);
         Add("Auto-hide", () => { S.AutoHide = !S.AutoHide; Hub.Store.Save(); Hub.Island.Apply(); }, S.AutoHide);
+        Add("Make way for windows", () => { S.MakeWay = !S.MakeWay; Hub.Store.Save(); Hub.Island.Apply(); }, S.MakeWay);
         Add("Centre the island", Centre);
         Add("Keep centred", () => { S.KeepCentred = !S.KeepCentred; if (S.KeepCentred) Centre(); Hub.Store.Save(); }, S.KeepCentred);
         Add("Reset to top centre", () => { S.Edge = "Top"; S.OffsetX = 0; S.OffsetY = 10; S.PerMonitorOffset.Clear(); Hub.Store.Save(); Hub.Island.Apply(); });
@@ -164,7 +165,7 @@ public partial class IslandWindow
     // ------------------------------------------------------------------ auto-hide
     private void PollAutoHide()
     {
-        if (!S.AutoHide || _expanded || !IsVisible || CPeek.Visibility == Visibility.Visible || SatelliteShowing) return;
+        if (!(S.AutoHide || _inTheWay) || _expanded || !IsVisible || CPeek.Visibility == Visibility.Visible || SatelliteShowing) return;
         if (!Native.GetCursorPos(out var p) || !Native.GetWindowRect(_hwnd, out var r)) return;
         var mon = Monitors.Find(Device);
         int cx = (r.Left + r.Right) / 2, cy = (r.Top + r.Bottom) / 2;
@@ -180,6 +181,28 @@ public partial class IslandWindow
         };
         if (_autoHidden && nearEdge) SetAutoHidden(false);
         else if (!_autoHidden && !Pill.IsMouseOver && !_pressed && (DateTime.UtcNow - _leftAt).TotalSeconds > 1.6) SetAutoHidden(true);
+    }
+
+    private bool _inTheWay;
+
+    /// <summary>"Make way for windows": tucked away while a window covers the capsule's place, back as soon as it is free.</summary>
+    private void LookForWindows()
+    {
+        var was = _inTheWay;
+        if (!S.MakeWay || S.AutoHide || !IsVisible) _inTheWay = false;
+        else if (!_expanded && !_dragging)
+        {
+            var mon = Monitors.Find(Device);
+            var size = Math.Clamp(S.Scale, 0.8, 1.4) * mon.Scale;
+            _inTheWay = WindowsInTheWay.Over(SpotOf(Edge, Offset(), S.Shape == "Notch", mon.Bounds, mon.Work, mon.Scale, (int)(Pill.ActualWidth * size), (int)(Pill.ActualHeight * size)));
+        }
+        if (_inTheWay != was) ArmAutoHide();
+    }
+
+    private void ArmAutoHide()
+    {
+        if (S.AutoHide || _inTheWay) _hoverPoll.Start();
+        else { _hoverPoll.Stop(); SetAutoHidden(false); }
     }
 
     private void SetAutoHidden(bool hidden)

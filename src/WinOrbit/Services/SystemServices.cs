@@ -520,6 +520,8 @@ public sealed class ForegroundWatcher : IDisposable
 
     public event Action? FullscreenChanged;
     public event Action? ForegroundChanged;
+    /// <summary>A window came to the front, moved or was resized, or the slow safety look went by.</summary>
+    public event Action? Looked;
 
     private readonly Native.WinEventProc _proc, _moveProc;   // kept alive for the lifetime of the hooks
     private IntPtr _hook, _moveHook;
@@ -604,6 +606,7 @@ public sealed class ForegroundWatcher : IDisposable
                 FullscreenChanged?.Invoke();
             }
             if (fgChanged || foregroundEvent) ForegroundChanged?.Invoke();
+            Looked?.Invoke();
         }
         catch (Exception ex) { Log.Error("Foreground evaluation", ex); }
     }

@@ -300,6 +300,7 @@ public partial class IslandWindow : Window
         Hub.Foreground.FullscreenChanged += ApplyVisibility;
         MusicMode.CoveredChanged += ApplyVisibility;
         Hub.Foreground.ForegroundChanged += ApplyVisibility;
+        Hub.Foreground.Looked += LookForWindows;
         Hub.Theme.Applied += OnThemeApplied;
         _downloads.Changed += OnDownloadsChanged;
         InitLive();
@@ -342,6 +343,7 @@ public partial class IslandWindow : Window
         Hub.Foreground.FullscreenChanged -= ApplyVisibility;
         MusicMode.CoveredChanged -= ApplyVisibility;
         Hub.Foreground.ForegroundChanged -= ApplyVisibility;
+        Hub.Foreground.Looked -= LookForWindows;
         Hub.Theme.Applied -= OnThemeApplied;
         _downloads.Changed -= OnDownloadsChanged;
         CleanupLive();
@@ -376,7 +378,8 @@ public partial class IslandWindow : Window
         BuildTabs();
         RefreshCompact();
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, Place);
-        if (S.AutoHide) _hoverPoll.Start(); else { _hoverPoll.Stop(); SetAutoHidden(false); }
+        LookForWindows();
+        ArmAutoHide();
         _hoverIntent.Interval = TimeSpan.FromMilliseconds(Math.Clamp(S.HoverDelayMs, 0, 1500));
         UpdateMonitorSubscription();
         ApplyVisibility();
@@ -526,6 +529,13 @@ public partial class IslandWindow : Window
             "Right" => (work.Right - width - away, cy),
             _ => (cx, bounds.Top + away),
         };
+    }
+
+    /// <summary>The capsule's place in screen pixels, wherever it is at the moment (width and height in pixels too).</summary>
+    internal static Native.RECT SpotOf(string edge, (double Along, double Away) offset, bool flush, Native.RECT bounds, Native.RECT work, double scale, int width, int height)
+    {
+        var (x, y) = WindowSpot(edge, offset, flush, bounds, work, scale, width, height);
+        return new Native.RECT { Left = x, Top = y, Right = x + width, Bottom = y + height };
     }
 
     internal bool IsOpen => _expanded;

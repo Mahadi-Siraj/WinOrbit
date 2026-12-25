@@ -210,6 +210,8 @@ public sealed class IslandSettings
     /// <summary>"Glass" (wallpaper-sampled), "Smoked" (dense tint), "Solid" (opaque theme colour) or "Black" (plain true black).</summary>
     public string Material { get; set; } = "Glass";
     public bool AutoHide { get; set; }
+    /// <summary>Tucked away only while a window covers the island's place.</summary>
+    public bool MakeWay { get; set; }
     public bool HideInFullscreen { get; set; } = true;
     /// <summary>Apps (process names) the island stays visible over even when they are fullscreen.</summary>
     public List<string> ShowOverFullscreenApps { get; set; } = new();

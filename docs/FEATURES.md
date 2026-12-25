@@ -139,7 +139,7 @@ Last updated 24 December 2026. 2.0 is released; everything marked *(2.1)* is bui
 - [x] Media: hide media from chosen apps
 - [x] Media: a progress line that shows how loud the song was where you have heard it
 - [x] Microphone mute shortcut, with the call's length in the pill *(2.1)*
-- [ ] Option to keep the island behind maximised windows
+- [x] Option to keep the island behind maximised windows *(2.1: Make way for windows)*
 - [ ] Island follows the pointer between monitors
 - [ ] Translations (top 5–10 languages)
 
@@ -359,7 +359,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 
 ### Fullscreen, input and accessibility — [13 §64–66](research/13-modes-ai-devices-edge-cases.md#64-fullscreen-visibility-and-screen-space)
 - [ ] Optional 4 px edge handle; push against the edge for 300 ms to reveal
-- [ ] Hide when a window reaches the pill (Island's approach)
+- [x] Hide when a window reaches the pill *(2.1: Make way for windows)*
 - [ ] Laptop defaults: Slim, battery glance, effects lower on battery
 - [x] Middle-click play/pause
 - [x] Right-click menu with quiet and hide for a while; one line at the end says what was held *(2.1)* (through mode: below)
