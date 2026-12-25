@@ -21,6 +21,7 @@ public static class WidgetCatalog
         new("prayer", "Prayer times", "The five prayers on the sun's real path over your town, and how long until the next. Worked out on this PC, no internet needed.", Glyph.Clock, "Time", 336, 160, 140, 110, i => new PrayerWidget(i)),
         new("countdown", "Countdown", "The days until an exam, a trip or a birthday as a field of lights. One goes out every midnight.", Glyph.Stopwatch, "Time", 336, 160, 120, 110, i => new CountdownWidget(i)),
         new("moon", "Moon", "Tonight's moon as it looks in the sky. Slide along the month and watch the shadow cross it. Worked out on this PC, no internet needed.", Glyph.Moon, "Time", 336, 160, 120, 110, i => new MoonWidget(i)),
+        new("photos", "Photos", "Your pictures as a pile of prints. Click for the next one. What you took on this day in earlier years comes first.", Glyph.Photo, "Aesthetic", 336, 336, 130, 120, i => new PhotosWidget(i)) { DefaultStyle = "bare" },
         new("launcher", "Launcher", "Pin apps, files and folders. Drop items onto it to add them.", Glyph.Tiles, "Desktop", 336, 160, 150, 96, i => new LauncherWidget(i)),
         new("recyclebin", "Recycle Bin", "Item count and size, with open and empty actions.", Glyph.Delete, "Desktop", 160, 160, 150, 104, i => new RecycleBinWidget(i)),
         new("battery", "Battery", "Charge, charging and time left, as a slim outline. Shows mains power on a PC without a battery.", Glyph.Battery, "System", 160, 160, 120, 64, i => new BatteryWidget(i)) { DefaultStyle = "bare" },

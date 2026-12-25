@@ -18,7 +18,7 @@ public static class DesktopSets
     internal const int MaxWidgets = 24;
 
     /// <summary>Widget options that hold your own things (pinned apps and their paths, a greeting name, quotes you typed). Never put in a shared file.</summary>
-    internal static readonly string[] PrivateOptions = { "items", "name", "mine", "only", "offset" };
+    internal static readonly string[] PrivateOptions = { "items", "name", "mine", "only", "offset", "folder", "at", "seen" };
     /// <summary>Words you typed. They stay in your own sets, but not in a file for others.</summary>
     private static readonly string[] TypedOptions = ["text", "title", "date", "from", "yearly"];
 

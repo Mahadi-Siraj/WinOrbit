@@ -23,6 +23,7 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 - ⏳ **A countdown made of lights**: one light for every day until your exam, trip or birthday, and one goes out each midnight. Type `days until 12 june` in the launcher, or `days until ramadan`, and Enter puts it on the desktop
 - 🤫 **Quiet for an hour**: right-click the island, or type `quiet 2h`. Pop-ups stay away, and one line at the end tells you what there was. You can also hide the island for a while; it comes back by itself
 - 🪟 **Make way for windows** (off by default): the island stays on your desktop and slides away only while a window covers its place
+- 📸 **Your photos as a pile of prints**: drop pictures or a folder on the new widget. Click and the top one slides to the back, and what you took on this day in earlier years comes first: "3 years ago today"
 - 🌊 **A clock you can stir**: the new Water style fills with the hour. Move the pointer through it and it ripples, carry it and it sloshes, and every new minute a drop falls in
 - 🌍 **A world clock that shows when to call**: every city has a strip of its next 24 hours in the colours of its own sky. Point along one and all the cities move to that moment. You can add any big city by name
 - ⛅ **Slide through the weather**: the next 24 hours are one line, coloured by temperature, with the rain under it. Move along it and the big number and the sky behind the glass turn to that hour. One press shows the week
