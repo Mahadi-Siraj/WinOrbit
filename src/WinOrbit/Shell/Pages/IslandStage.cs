@@ -32,6 +32,7 @@ internal sealed class IslandStage : Grid
     private readonly Canvas _layer = new();
     private readonly GlassSurface _pill;
     private readonly Border _halo = new() { IsHitTestVisible = false }, _rim = new() { IsHitTestVisible = false };
+    private readonly DayRing _day = new() { Visibility = Visibility.Collapsed };
     private readonly Grid _content = new() { ClipToBounds = true };
     private readonly DispatcherTimer _back = new();
     private ImageBrush? _slice;
@@ -53,7 +54,7 @@ internal sealed class IslandStage : Grid
         ClipToBounds = true;
         IsHitTestVisible = false;
         _pill = new GlassSurface { RenderTransformOrigin = new Point(0.5, 0.5) };
-        _pill.Content = new Grid { Children = { _rim, _content } };
+        _pill.Content = new Grid { Children = { _rim, _day, _content } };
         Children.Add(new Border { Background = Brushes.Black });
         Children.Add(_wall);
         Children.Add(_layer);
@@ -156,13 +157,19 @@ internal sealed class IslandStage : Grid
             if (black) Widgets.WidgetWindow.PutInk(_pill.Resources, true);
         }
         var colours = RimColours(_s.Rim);
-        _rim.Visibility = colours.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        _day.Visibility = _s.Rim == "Day" ? Visibility.Visible : Visibility.Collapsed;
+        _rim.Visibility = colours.Length == 0 || _s.Rim == "Day" ? Visibility.Collapsed : Visibility.Visible;
         _halo.Visibility = colours.Length == 0 || !_s.RimGlow ? Visibility.Collapsed : Visibility.Visible;
         if (colours.Length == 0) return;
         var brush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
         for (var i = 0; i < colours.Length; i++) brush.GradientStops.Add(new GradientStop(colours[i], (double)i / Math.Max(1, colours.Length - 1)));
         brush.Freeze();
         _rim.BorderBrush = _halo.BorderBrush = brush;
+        if (_s.Rim == "Day")
+        {
+            _day.Look(_edge(), _s.Shape == "Notch", Math.Max(0.6, IslandTuning.Get(_s, "rim") * Math.Sqrt(_size)), colours[1]);
+            _day.Tell(DayRing.Share(DateTime.Now.TimeOfDay));
+        }
         _halo.Opacity = IslandTuning.Get(_s, "haloLight") / 100;
         if (_s.RimGlow) _halo.Effect = new System.Windows.Media.Effects.BlurEffect { Radius = IslandTuning.Get(_s, "halo") * _size, RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance };
     }
@@ -195,7 +202,7 @@ internal sealed class IslandStage : Grid
         var y = edge switch { "Top" => gap, "Bottom" => ActualHeight - h - gap, _ => (ActualHeight - h) / 2 };
         var corners = IslandWindow.CornersFor(_s, Math.Max(0, (double)GetValue(RoundProperty) * zoom), edge);
         foreach (var e in new FrameworkElement[] { _pill, _halo }) { e.Width = w; e.Height = h; Canvas.SetLeft(e, x); Canvas.SetTop(e, y); }
-        _pill.CornerRadius = _halo.CornerRadius = _rim.CornerRadius = corners;
+        _pill.CornerRadius = _halo.CornerRadius = _rim.CornerRadius = _day.Corners = corners;
         _halo.BorderThickness = new Thickness(3 * _size);
         _rim.BorderThickness = new Thickness(Math.Max(0.6, IslandTuning.Get(_s, "rim") * Math.Sqrt(_size)));
         _content.LayoutTransform = Math.Abs(zoom - 1) < 0.001 ? Transform.Identity : new ScaleTransform(zoom, zoom);

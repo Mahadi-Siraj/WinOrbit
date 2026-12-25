@@ -251,7 +251,7 @@ public sealed class MasterPage : PageBase
         int At() => Math.Max(0, Array.FindIndex(IslandWindow.Rims, r => r.Id == S.Rim));
         var pick = Kit.Combo(names, At(), i => { if (!_following) LookDesk.Change("rim", () => S.Rim = IslandWindow.Rims[i].Id); });
         _follow.Add(() => pick.SelectedIndex = At());
-        return Kit.Row("Rim", "The colour of the edge. Glass keeps the material's own light.", pick);
+        return Kit.Row("Rim", "The colour of the edge. Glass keeps the material's own light; Day fills as your day passes.", pick);
     }
 
     private Grid GlowRow()

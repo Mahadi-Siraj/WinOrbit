@@ -79,6 +79,7 @@
                 <Border x:Name="ArtWashB" IsHitTestVisible="False" Opacity="0" CornerRadius="19"/>
                 <!-- Optional coloured rim (Island settings › Rim); hidden for the plain glass edge -->
                 <Border x:Name="PillRim" IsHitTestVisible="False" BorderThickness="1.6" CornerRadius="19" Visibility="Collapsed"/>
+                <Border x:Name="PillDay" IsHitTestVisible="False" Visibility="Collapsed"/>
                 <!-- A soft light that follows the pointer across the glass -->
                 <Border x:Name="PillSheen" IsHitTestVisible="False" Opacity="0">
                     <Border.Background>

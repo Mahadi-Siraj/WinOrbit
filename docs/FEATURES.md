@@ -178,7 +178,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [x] Held card: what you drag off the shelf hangs from the pointer and swings; it settles where it is taken, or flies home
 - [x] Rain on the glass while it's raining, or always (opt-in) *(2.1)*
 - [x] Snow in the island like a snow globe, with the weather or always (opt-in) *(2.1)*
-- [ ] A "day ring" on the rim showing how much of the day has passed (idea)
+- [x] A "day ring" on the rim showing how much of the day has passed *(2.1)*
 - [x] Island as a movable magnifying lens
 - [ ] Reserve a strip so maximised windows don't go under the island (option)
 
@@ -308,7 +308,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [x] Podcast controls: 15 s back, 30 s ahead, playback speed, and words for them in the launcher *(2.1)*
 - [ ] Compact layout for video sessions
 - [ ] Mini equaliser styles: bars, dots, line
-- [ ] "Now playing" card when the song changes while collapsed
+- [x] "Now playing" card when the song changes while collapsed
 - [ ] Local "recently played" (opt-in)
 
 ### Launcher, clipboard and shelf — [13 §50–51](research/13-modes-ai-devices-edge-cases.md#50-the-launcher)

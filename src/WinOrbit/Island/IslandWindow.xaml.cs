@@ -126,6 +126,7 @@ public partial class IslandWindow : Window
         var c = CornersFor(S, Math.Max(0, Radius), Edge);
         Pill.CornerRadius = c; PillRim.CornerRadius = c; PillGlow.CornerRadius = c;
         ArtWashA.CornerRadius = c; ArtWashB.CornerRadius = c;
+        if (PillDay.Child is DayRing day) day.Corners = c;
         if (PillWeather.Awake) PillWeather.Corners(c);
     }
     /// <summary>The motion chosen in settings (Calm or Lively); read fresh so a change applies to the next movement.</summary>
@@ -457,6 +458,7 @@ public partial class IslandWindow : Window
         ("Sunset", "Sunset", new[] { "#FB923C", "#F43F5E", "#C026D3" }),
         ("Ocean", "Ocean", new[] { "#22D3EE", "#3B82F6", "#1E40AF" }),
         ("Mono", "Mono", new[] { "#F4F4F5", "#71717A" }),
+        ("Day", "Day", Array.Empty<string>()),       // a line round the island that fills as the day passes
         ("Album", "Album", Array.Empty<string>()),   // the playing song's artwork colours; the accent when nothing plays
     };
 
@@ -472,14 +474,16 @@ public partial class IslandWindow : Window
             PillRim.BorderBrush = PillGlow.BorderBrush = wait;
             PillGlow.Opacity = WaitGlow;   // whatever brightness the chosen rim's halo has
             PillRim.Visibility = PillGlow.Visibility = Visibility.Visible;
+            PillDay.Visibility = Visibility.Collapsed;
             return;
         }
         var rim = Rims.FirstOrDefault(r => r.Id == S.Rim);
+        PillDay.Visibility = rim.Id == "Day" ? Visibility.Visible : Visibility.Collapsed;
         if (rim.Id is null or "Glass") { PillRim.Visibility = PillGlow.Visibility = Visibility.Collapsed; return; }
         Color[] colors;
         if (rim.Id == "Album" && _artPalette is { } art)
             colors = new[] { WinOrbit.Wallpaper.ColorMath.ForMode(art.Accent, true), WinOrbit.Wallpaper.ColorMath.ForMode(art.Secondary, true), art.Dominant };
-        else if (rim.Id is "Accent" or "Album")
+        else if (rim.Id is "Accent" or "Album" or "Day")
         {
             var accent = (TryFindResource("T.Accent") as SolidColorBrush)?.Color ?? Color.FromRgb(0x7C, 0x5C, 0xFF);
             colors = new[] { WinOrbit.Wallpaper.ColorMath.Lerp(accent, Colors.White, 0.35), accent, WinOrbit.Wallpaper.ColorMath.Lerp(accent, Colors.Black, 0.25) };
@@ -490,11 +494,26 @@ public partial class IslandWindow : Window
         brush.Freeze();
         PillRim.BorderBrush = brush;
         PillRim.BorderThickness = new Thickness(IslandTuning.Get(S, "rim"));
-        PillRim.Visibility = Visibility.Visible;
+        PillRim.Visibility = rim.Id == "Day" ? Visibility.Collapsed : Visibility.Visible;
+        if (rim.Id == "Day")
+        {
+            PillDay.Child ??= new DayRing();
+            TellRing(DateTime.Now);
+        }
         if (PillGlow.Effect is System.Windows.Media.Effects.BlurEffect halo) halo.Radius = IslandTuning.Get(S, "halo");
         PillGlow.Opacity = IslandTuning.Get(S, "haloLight") / 100;
         PillGlow.BorderBrush = brush;
         PillGlow.Visibility = S.RimGlow ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Rim › Day: the line follows the clock, or the timer while one runs.</summary>
+    private void TellRing(DateTime now)
+    {
+        if (PillDay.Visibility != Visibility.Visible || PillDay.Child is not DayRing ring) return;
+        var (share, timer) = DayRing.Tells(now.TimeOfDay, Hub.Timers);
+        ring.Look(Edge, S.Shape == "Notch", IslandTuning.Get(S, "rim"), timer ? OwnColour("timer") : AccentColor());
+        ring.Corners = Pill.CornerRadius;
+        ring.Tell(share);
     }
 
     /// <summary>
@@ -611,6 +630,7 @@ public partial class IslandWindow : Window
         CTime.Text = Fmt.Time(now, Hub.Settings.General.Use24Hour);
         CDate.Text = CapsuleDate(now);
         PillWeather.Again(7);
+        TellRing(now);
         if (_expanded && _tab == "calendar") UpdateCalendar();
         if (!_expanded) { if (_leave is not null || LeaveNext() is not null) RefreshCompact(); else FitCompact(); }
         Hub.Island.Feedback.CheckTasks(now);
@@ -749,7 +769,7 @@ public partial class IslandWindow : Window
         if (S.PeekOnMediaChange && S.ShowMedia && !Held("song", count: false) && !(_card && _cardStays) && !string.IsNullOrWhiteSpace(Hub.Media.Title))
             ShowMediaCard();
     }
-    private void OnTimerChanged() { if (!_expanded) RefreshCompact(); else if (_tab == "focus") UpdateFocus(); CheckOverrun(); }
+    private void OnTimerChanged() { TellRing(DateTime.Now); if (!_expanded) RefreshCompact(); else if (_tab == "focus") UpdateFocus(); CheckOverrun(); }
     private void OnTimerCompleted(TimerMode mode)
     {
         var (title, sub) = TimerDoneText(mode, Hub.Timers.Total, Hub.Timers.BreakMinutes, Hub.Timers.MinutesToday, Hub.Timers.Label);

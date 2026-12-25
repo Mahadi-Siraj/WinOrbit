@@ -12,6 +12,7 @@ using Xunit;
 
 namespace WinOrbit.Tests;
 
+[Collection(DataFolderTests.Name)]
 public class OneLapTests
 {
     private static readonly TimeSpan Block = TimeSpan.FromMinutes(25);

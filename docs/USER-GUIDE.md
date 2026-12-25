@@ -151,6 +151,7 @@ Long explanations are folded away behind **More** on every settings page.
 * **Looks**: Quiet, Pebble, Neon, Blueprint, Jelly and Embers change everything at once. **Save my look** keeps yours. **Copy look code** puts it on the clipboard as a short code for a friend, and **Paste look code** uses one. A code holds only the look.
 * **Colours**: sound, brightness, music, timers, downloads, files, calendar and AI each have a colour. Sound starts out green. Pick your own, or **Accent** to follow your accent colour.
 * **Shape, Motion, Timing, Rim and halo**: 22 sliders, from the height and corners to how far it bounces and how long a card stays. Each starts on **Automatic**; a dot marks what you changed and the arrow puts it back.
+* **Rim** (under *Light*): the colour of the island's edge. **Day** turns the edge into a clock: a fine line fills from six in the morning to midnight, clockwise from the top, with a bead where the day is now. While a focus block, break or countdown runs it shows that instead, in orange. On a notch it runs from one end to the other.
 * **Undo**, **Redo** and **Hold to compare** (shows the island as it was before you started).
 
 Saved looks stay when you switch profiles.
@@ -193,7 +194,7 @@ Set **Intensity** from 10% to 100%. **Choose events and checklist time** control
 | Moment | What you see |
 |---|---|
 | Plug in, reach 100% | The light round the edges: aqua and mint on power connection, green at full charge. Unplugging at 100% stays quiet. |
-| Unplug below full, drop through 20% or 10% on battery | Warm light on disconnect, a deeper coral for low battery. |
+| Unplug below full, drop through 20%, 10% or 5% on battery | Warm light on disconnect, a deeper coral for low battery. |
 | Wi-Fi or Bluetooth | Blue when connected, a warm sweep in the opposite direction on disconnect or radio off. |
 | Change the playing track | A short sweep drawn from the cover when available, otherwise violet. Skipping quickly gives at most one music glow every eight seconds. |
 | A live activity or coding session finishes | Green on completion, amber for attention. A live activity with the error icon finishing or asking for attention, or a failed AI chat request, gives a rose glow. Stopping chat yourself stays quiet. |
