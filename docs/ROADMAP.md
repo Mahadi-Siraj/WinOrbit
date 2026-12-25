@@ -4,45 +4,39 @@
 
 ## The plan from here
 
-Updated 16 December 2026. This is the owner's call: change it here when it changes, and keep it short.
+Updated 26 December 2026. This is the owner's call: change it here when it changes, and keep it short.
 
 ### Where things stand
 
 * **2.0.0 is released** (25 Nov 2026). It's the public version.
-* **2.1 is built but not released.** It lives on the `liquid-glass` branch: the 2.1 features (b2267b7), up-to-date guides (0f8b07f), the feature research (3ec21e9) and a code cleanup (4b4c4db). GitHub has everything up to 0f8b07f; the last two commits are only on the owner's PC for now (owner's choice, 16 Dec 2026).
-* **Health:** the build has 0 warnings and all 833 tests pass. The cleanup on 16 Dec found the code already lean (about 100 unused lines removed).
-* **Open on GitHub:** pull request #6 (Microsoft Store package, not yet test-installed), #5 (Dependabot test-package update), and a new-package request for WinOrbit in microsoft/winget-pkgs.
-* **Research:** [research/](research/README.md) answers all 100 topics of the master question list (01–08) and the feature, UI and design inventory (09–14). The owner's private collection of design-inspiration clips is analysed locally; its summary feeds research 11 and 14 §72–73 and the research candidates in FEATURES.md. That material stays on the owner's PC.
+* **2.1 is built but not released.** It lives on the `liquid-glass` branch, in pull request #6. Everything new in it is in [`.github/release-notes.md`](../.github/release-notes.md), "New in 2.1".
+* **No new features since 25 Dec 2026.** The work now is making what is there solid: bugs, motion, speed, plain code and correct documents.
+* **Health:** 0 build warnings, 3,514 tests, all passing. Stress and frame-rate results are in the [test report](TEST-REPORT.md#3b-21-checks-december-2026).
+* **Research:** [research/](research/README.md) answers the master question list (01–08) and the feature, UI and design inventory (09–14).
 
 ### What to do next, in order
 
-1. **Finish the inspiration research** (after 22 Dec 2026). Output: a summary (top findings, competitor table, features ranked, design and motion rules, Music Mode ideas, marketing lessons) and an **ideas checklist** marking each idea done or not done against FEATURES.md. Fold the results into research 11 and 14 and this plan.
-2. **Release 2.1 as a beta.**
-   * `/code-review` in a fresh session, and fix what it finds.
-   * ~~Small known fix: the Music view's volume slider also popped the island's volume meter.~~ Fixed 16 Dec 2026: WinOrbit tags its own change and the island ignores it.
-   * **WinOrbit + Claude link** (small to medium): one-click connect, jump-to-Claude buttons and an honest AI chat tab. The full plan is under "What the owner has said they want".
-   * Decide the volume pop-up question (recommendation: leave Windows' own pop-up alone).
-   * Merge or close Dependabot #5.
-   * `/winorbit-verify`, `/winorbit-release-check`, then the owner's OK to push. Release = bump `VERSION`, "New in 2.1" in `.github/release-notes.md`, push to `main`.
-   * A short launch video in the agreed calm product-launch style (cards and kinetic type, about 60 s, top 3–5 features).
-3. **Trust.** Microsoft Store listing (the owner opens a Partner Center account; test-install the package from #6 first), keep the SignPath application going, make releases tag-only with an approval step, follow up the winget submission.
-4. **Reach.** Test on a laptop, on several monitors with mixed scaling, and in a Windows 10 virtual machine. Recruit beta testers and fix what breaks.
-5. **Foundations.** Performance budgets with a check that catches regressions, an accessibility pass, safe mode after a crash, and logging instead of silent `catch {}` blocks (started 16 Dec 2026: the 10 that could hide a real fault now log, once per run where they repeat; the rest are clean-up or optional extras).
-6. ~~**Taskbar-free mode.**~~ Dropped 24 Dec 2026, with its dock ([DECISIONS.md](DECISIONS.md)). The next headline is open.
-7. **Music Mode.** Built for 2.1: full screen and window, album-coloured background, edge light, Constellation, Big Word and Lines. Next: prototype Liquid and Orbital lyrics against their conditions ([research 11](research/11-music-mode.md), [14 §69](research/14-feature-decisions-and-inventory.md#69-candidate-signature-features), [§73](research/14-feature-decisions-and-inventory.md#73-the-music-reference-collection)).
-8. **Signature features** marked *Build* in [research 14 §69](research/14-feature-decisions-and-inventory.md#69-candidate-signature-features): an activity queue (one main, two side, "+N"), Adaptive Island as visible rules with undo, one-click desktop transformation, a device hub with honest battery data, Visual Focus mode, universal quick actions.
-9. **Later.** ARM64 build; island follows the pointer between monitors; media extras (playback speed, hide chosen apps, wavy progress bar); microphone mute shortcut; option to stay behind maximised windows. Possibly a Mac/Linux sister app, which would be its own project.
+After the owner's weekly allowance starts again on 29 December 2026:
 
-Every new feature still goes through the [admission test](PLAYBOOK.md#feature-admission-test) and the [scoring card](research/14-feature-decisions-and-inventory.md#74-feature-comparison-framework).
+1. **Finish the refining.** The small clean-ups that are left: one shared start and close for the frozen-screen tools, one way to write a length of time, one-shot timers through `Ui.After`, and the profile menu built in one place.
+2. **Check by hand what no test can do** (with the owner, about half an hour): drag the island, files and tickets; Win+Shift+S with Live glass on; sleep and unlock; a real call; headphones; a video in the browser with lyrics.
+3. **Get 2.1 ready.** `/code-review` in a fresh session, `/winorbit-verify`, `/winorbit-release-check`, new pictures for the README, Dependabot #5 merged or closed.
+4. **The short launch video**, calm product-launch style, about a minute. It comes before the release, so the release can link to it.
+5. **Release 2.1**, once the owner says so: `VERSION`, the release notes, merge into `main`. GitHub Actions builds and publishes it.
+6. **Trust.** Microsoft Store listing, the SignPath application, the winget package, releases only from a tag with an approval click.
+7. **Reach.** A laptop, several monitors with mixed scaling, a weak PC and Windows 10. Beta testers.
+8. **Only then new things**, one at a time, each through the [admission test](PLAYBOOK.md#feature-admission-test) and the [scoring card](research/14-feature-decisions-and-inventory.md#74-feature-comparison-framework). First in line: an activity queue (one main, two side, "+N"), a device hub with honest battery data, the island following the pointer between monitors, an ARM64 build.
+
+Done from the earlier plan: Music Mode and its looks, safe mode, logging instead of silent `catch {}` blocks, playback speed, hiding an app's media, the microphone shortcut, staying behind maximised windows, four more languages. Dropped: taskbar-free mode and its dock ([DECISIONS.md](DECISIONS.md)).
 
 ### Waiting on the owner
 
-* When to push `liquid-glass` to GitHub (for now: keep it local).
+* The release of 2.1 and the launch video.
 * Replace Windows' volume and brightness pop-up or not (recommendation: no).
 * Open a Microsoft Partner Center account for the Store.
 * The SignPath certificate application.
-* Changing the test PC's display scaling to 125 % / 150 % for a scaling test.
-* Competitor apps that only ship unsigned, closed-source installers (Island, Dynamic Glass) are not installed by Claude; the owner can install them if they should be compared.
+* Changing the test PC's display scaling to 125 % / 150 % for a scaling test, and a newer graphics driver.
+* Old hand-over documents in `docs/` and two old branches: keep or delete.
 
 ### Design rules from the research
 

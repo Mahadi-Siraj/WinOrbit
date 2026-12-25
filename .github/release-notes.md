@@ -106,6 +106,8 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 - 🖱️ **Scrolling with some life**: one turn of the wheel glides instead of jumping, the cards trail a little behind the pointer and settle, and the ends of a page give softly. Still with Reduce motion on
 - 👆 **Middle-click the island** to play or pause. Scrolling over it is finer on a touchpad, and a page you were already scrolling no longer changes the volume when the pointer slides over the island
 - 🐛 On PCs whose graphics driver doesn't show the settings window, it is no longer drawn by the processor, so it scrolls smoothly there too
+- 🧊 **Live glass without the lag**: at rest the graphics card draws it, so the island moves as smoothly as with it off, for less than half the processor time
+- 🛠️ **A round of refining**: about fifty bugs fixed, one feel for every animation, the calendar and the colour picker work by keyboard, and removing a widget you wrote in asks first
 - 🐛 The window's minimise, maximise and close buttons no longer show twice
 
 ### New in 2.0

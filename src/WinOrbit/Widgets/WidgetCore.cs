@@ -772,7 +772,7 @@ public sealed class WidgetManager
     /// <summary>What somebody wrote in it goes with it, so that asks first.</summary>
     public void AskRemove(WidgetInstance inst) => Application.Current.Dispatcher.BeginInvoke(() =>
     {
-        if (Hub.Store.Data.HasWords(inst.Id) && !Dialogs.Confirm("Remove this widget?", "What is written in it is deleted too. Hide the widget instead to keep it.", "Remove", defaultCancel: true)) return;
+        if (Hub.Store.Data.HasWords(inst) && !Dialogs.Confirm("Remove this widget?", "What is written in it is deleted too. Hide the widget instead to keep it.", "Remove", defaultCancel: true)) return;
         Remove(inst);
     });
 

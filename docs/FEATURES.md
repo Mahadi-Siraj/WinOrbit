@@ -10,15 +10,20 @@ One list of what WinOrbit has and what it will get. GitHub shows the boxes as ch
 * New ideas go under **Ideas to consider** until they pass the [feature admission test](PLAYBOOK.md#feature-admission-test).
 * The order of work is in [ROADMAP.md › The plan from here](ROADMAP.md#the-plan-from-here). The reasons behind big calls are in [DECISIONS.md](DECISIONS.md).
 
-Last updated 24 December 2026. 2.0 is released; everything marked *(2.1)* is built on the `liquid-glass` branch but not released yet.
+Last updated 26 December 2026. 2.0 is released; everything marked *(2.1)* is built on the `liquid-glass` branch but not released yet.
 
 ## Next up
 
 ### Release 2.1
 
+- [x] Every bug of the December review fixed, animations and controls gone through (26 Dec 2026)
+- [x] Live glass drawn by the graphics card at rest: as smooth as without it on the test PC (26 Dec 2026)
+- [x] Stress test before and after
+- [ ] Checks by hand: dragging, Win+Shift+S, sleep, a real call, headphones
 - [ ] `/code-review` in a fresh session
 - [ ] `/winorbit-verify` and `/winorbit-release-check`
-- [ ] Ship 2.1 as a beta
+- [ ] Short launch video
+- [ ] Ship 2.1
 
 ## Built
 

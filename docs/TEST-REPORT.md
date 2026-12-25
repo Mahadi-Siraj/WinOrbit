@@ -67,7 +67,7 @@ WinOrbit was measured on the owner's setup with live glass off for the recording
 
 Re-check after adding live activities (volume meter, privacy dot, reactive bars, lyrics, clipboard/shelf), release build, 60 s sampled 20 s after start: **0.113 % CPU, 56 MB average working set (max 65 MB), 18 threads, 0 TCP / 0 UDP**. Short sample, so it includes the tail of start-up, and the reactive bars run while music plays; the 5-minute figure above remains the reference.
 
-## 2. Automated tests — 3,320 passing (25 Dec 2026; 1,377 on 23 Dec, 833 on 11 Dec, 322 on 20 Nov, 85 at 1.0)
+## 2. Automated tests — 3,514 passing (26 Dec 2026; 3,320 on 25 Dec, 1,377 on 23 Dec, 833 on 11 Dec, 322 on 20 Nov, 85 at 1.0)
 
 **23 December 2026:** all 1,377 tests passed on the 2.1 branch, with Music Mode and the higher frame rates in. One timing test (`Short_waits_end_on_time`) had failed once while the PC was busy; it now allows for a busy PC.
 
@@ -160,6 +160,9 @@ The 2.1 features were tried on screen on the test machine while they were built 
 
 | What | How | Result |
 |---|---|---|
+| Live glass, real frame rate (26 Dec) | Frames Windows really showed for the island, release build, live wallpaper behind it, 60 Hz, GTX 1660 SUPER; the old and new code with the same settings | ✅ Live glass on: 43–47 a second before, **52–59** now; off: 52–58. Processor for it: about 81 % of one core before, **31–37 %** now (off: 5–8 %). The glass drawn by the graphics card differs from the old picture by less than 1 step in 255 |
+| Stress test, before and after (26 Dec) | 34 widgets; alerts one after another, every island tab, windows opened and closed, the launcher, every settings page and 160 messages through the pipe, about 6 minutes; the window's answer time measured all along | ✅ No crash, no failed step. Slowest answer in the storm of alerts 1,882 ms before, **157 ms** now; opening settings pages 1,359 → **461 ms**; processor in the storm 110 % → **68 %** of one core. Private memory 374 MB at the start, 554 MB at most, 485 MB after 45 s of rest; handles 1,789 → 2,014 at rest, which is 225 more: to be watched in a longer run |
+| Every edge again (26 Dec) | Top and right in dark, bottom and left in light: six previews and all 14 tabs on each, all 12 settings pages on two | ✅ Everything opens, no control without a name, a clean quit each time. The only log lines are the known graphics-driver check on this PC |
 | Every edge, dark and light (25 Dec) | A portable copy of the release build with the owner's settings: top and right in dark, bottom and left in light. Six previews on each edge, every island tab, and on top and bottom all 12 settings pages | ✅ All tabs and pages open, no button, box, slider or list without a name for screen readers, a clean quit each time, and no warning or error in the log |
 | Idle cost (25 Dec) | Release build of commit 856dec8, new default settings, nothing else in use, 5 minutes after a minute's rest (`tools\bench.ps1 -Seconds 300`) | ✅ 1.05 % of one core (0.09 % of the processor); private memory 130 to 217 MB, 54 MB in RAM on average; handles 995 → 974; no network connection of any kind |
 | Security review (25 Dec) | Everything new since 2.0 read by independent reviewers, each finding checked by another | ✅ 11 findings confirmed and fixed, each with a limit or a test where one fits: sizes of lyrics, answers and downloads, pictures on network paths in a backup, private words in shared desktop sets, listening that stops at once, and file names in the log |
@@ -170,6 +173,18 @@ The 2.1 features were tried on screen on the test machine while they were built 
 | Pipe: cards and live activities (11 Dec) | A throwaway portable copy (its own `Data` folder, cards and live activities switched on); the Python and PowerShell examples from [PIPE-PROTOCOL.md](PIPE-PROTOCOL.md) | ✅ every valid message answered `ok`; a bad `state` answered with the exact error. **Found and documented:** sending back to back, Python's `open` finds the one-instance pipe busy for a moment, so the example retries for up to 2 s. PowerShell's `Connect(2000)` already waits. |
 | Memory (3 Dec) | See §1, "Memory, 3 December 2026" | ✅ private bytes measured on the owner's setup and with the extras off |
 | Touch physics and Calm motion (3 Dec) | See §1 | ✅ |
+
+## 3c. Code health (26 December 2026)
+
+| What | Value |
+|---|---|
+| App code | 79,200 lines of C# in 331 files, 1,700 lines of XAML in 4 files; no NuGet package |
+| Tests | 23,100 lines, 3,514 tests, all passing |
+| Build | 0 warnings, 0 errors; no warning switched off in the code; no `TODO`, `FIXME` or `HACK` |
+| Windows calls | All in `Interop/Native.cs` as `[LibraryImport]` |
+| Largest files | `Native.cs` 1,183 lines, `MusicMode.cs` 1,165, `DesktopPages.cs` 1,160, `Controls.xaml` 1,055 |
+
+Still untidy, none of it a known fault: the frozen-screen tools each start and close on their own, the text for a length of time is written in six places, some one-shot timers don't use `Ui.After`, and the profile menu is built in three places. They are first in [the plan](ROADMAP.md#what-to-do-next-in-order).
 
 ## 4. Not verified here (and why)
 
@@ -182,6 +197,7 @@ The 2.1 features were tried on screen on the test machine while they were built 
 | Windows 10 | Not available. The app targets 10 2004+; Mica/Acrylic fall back to WinOrbit's own glass there. |
 | Microphone pill in a real call; swipe-to-skip with music playing | Only the previews and the wheel path were checked (sideways scroll reaches the skip code; nothing was playing). |
 | Pipe cards from another computer | Only one PC. The pipe admits only the current user and WinOrbit hangs up on remote clients, but that branch was not exercised. |
+| By hand (2.1) | Dragging the island, files and tickets with a real mouse, Win+Shift+S with Live glass on, sleep and unlock, a real call, headphones, a video in the browser with lyrics: not done since the last changes. |
 | Live glass: turning it off without restarting, fullscreen pause, several monitors, Windows 10 | The off switch removes the capture marks and stops capture (code path; checked only by restarting). Fullscreen and screen-off pauses are unit-tested decisions, not watched live. One monitor only. Windows 10 isn't available; the setting is disabled there. |
 | Curved glass under software rendering | The shader is switched off whenever a window renders in software (checked in code, and by the `Switched` event); not forced on this PC. |
 | 2.1 on Windows 10, laptops, several monitors | Same limits as the rest of this report: one desktop PC, one 1080p screen. A Windows 10 virtual machine (VirtualBox is installed) is planned. |

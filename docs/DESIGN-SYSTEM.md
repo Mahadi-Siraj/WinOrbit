@@ -102,7 +102,8 @@ The island's motion comes from its **feel** (Settings › Dynamic Island › Mot
 | Droplet swell on arrival | 0.4 of full | full |
 | Spring-back after a tap | damping 0.66 | damping 0.46 |
 
-* `Springs.To(target, property, value, response, damping)` keeps the current speed, so motion can be redirected mid-way. `Springs.Kick` gives a wobble. The spring engine runs only while something moves.
+* `Springs.To(target, property, value, response, damping)` keeps the current speed, so motion can be redirected mid-way. `Springs.Kick` gives a wobble. The spring engine runs only while something moves. `Springs.From` starts a motion again from a given value.
+* Everything that is switched off fades to 0.42 through its style; don't set an opacity by hand. A box to write in uses `Card.Inset` or `Field`, whose edge lights up while you type. Round buttons and switches use the `Focus.Round` ring.
 * `Motion.TimeScale` (0.75× to 1.35×, from the theme's Animation intensity) stretches every duration and spring period. Never multiply a duration by `Motion.Intensity` itself.
 * **Frame rate.** Anything that moves all the time follows the screen through `FrameLoop` (`Design/FrameLoop.cs`), never a `DispatcherTimer`, whose steps come out at about 16 a second. Read meters and sensors at most 20 times a second and let the drawing follow them smoothly. The loop stops when nothing moves or nobody can see it.
 * **Reduced Motion** (`Motion.Intensity` = 0) snaps everything to its end: no springs, no lens flex, no light sweeps, no drifting backgrounds.

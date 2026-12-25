@@ -473,7 +473,7 @@ public sealed partial class SettingsPage : PageBase
         fresh.General.Desks = G.Desks;
         fresh.General.LauncherWords = G.LauncherWords;
         // What was written in a widget is kept under its number.
-        fresh.Widgets.AddRange(Hub.Settings.Widgets.Where(w => Hub.Store.Data.HasWords(w.Id)));
+        fresh.Widgets.AddRange(Hub.Settings.Widgets.Where(w => Hub.Store.Data.HasWords(w)));
         if (!Hub.Store.TryFlush() || !Json.Write(Paths.Settings, fresh, keepPrevious: true))
         {
             Dialogs.Message("Couldn’t reset WinOrbit", "Check free space and write access. Your current session is still open.");
