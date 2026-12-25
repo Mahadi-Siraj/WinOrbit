@@ -58,11 +58,11 @@ public class ClockSkinTests
     [Fact]
     public void Clock_styles_have_unique_ids_and_real_sizes()
     {
-        Assert.Equal(17, ClockWidget.Styles.Length);
+        Assert.Equal(18, ClockWidget.Styles.Length);
         Assert.Equal(ClockWidget.Styles.Length, ClockWidget.Styles.Select(s => s.Id).Distinct().Count());
         var sizes = WidgetSizes.All.Select(s => s.Id).ToHashSet();
         foreach (var s in ClockWidget.Styles) Assert.Contains(s.Size, sizes);
-        foreach (var id in new[] { "orbit", "hairline", "poster", "label", "week", "heavy", "story" })
+        foreach (var id in new[] { "orbit", "hairline", "poster", "label", "week", "heavy", "story", "water" })
             Assert.Contains(ClockWidget.Styles, s => s.Id == id);
     }
 

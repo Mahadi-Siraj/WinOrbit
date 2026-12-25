@@ -88,7 +88,7 @@ Last updated 24 December 2026. 2.0 is released; everything marked *(2.1)* is bui
 
 ### Widgets and desktop
 - [x] 18 widgets on one grid (four sizes), glass or bare
-- [x] Seventeen clock styles with a live gallery; Orbit letters
+- [x] Eighteen clock styles with a live gallery; Orbit letters
 - [x] Matching pieces (now playing, system, weather, recycle bin, launcher, battery, drive space, quote, music line, words)
 - [x] Desktop sets: five built in, save and share `.winorbitset`
 - [x] Profiles with automation (Study, Gaming, Productivity, Minimal, Night, Lo-fi)
@@ -281,7 +281,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Click a widget to open its detail panel with the same spring
 - [ ] Widgets return to their monitor when it reconnects
 - [ ] Curate clocks to 8–10 visible, the rest under "More styles"
-- [ ] Liquid clock (digits made of the lens)
+- [x] Liquid clock *(2.1: the Water style; numerals that fill with the hour and answer to the pointer)*
 - [ ] Clock extras: greeting, time-of-day colour, one secondary line (event, weather or prayer)
 - [ ] New widgets: Agenda, Devices, Day progress, Sticky note, Photo frame, Shortcuts, Sunrise/sunset
 - [x] Countdown widget (exam/deadline) and `days until …` in the launcher

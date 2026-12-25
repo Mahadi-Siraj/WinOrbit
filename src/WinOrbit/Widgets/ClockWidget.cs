@@ -11,7 +11,7 @@ using WinOrbit.Services;
 namespace WinOrbit.Widgets;
 
 /// <summary>
-/// The desktop clock in seventeen styles. Each style builds its own little layout inside a Viewbox (so it scales with
+/// The desktop clock in eighteen styles. Each style builds its own little layout inside a Viewbox (so it scales with
 /// the widget) and an update function; the clock then sleeps until the next minute (or second, when seconds are shown).
 /// Only fonts that ship with Windows and WinOrbit's own Orbit letters are used, so nothing is downloaded and nothing
 /// needs a licence. The skin styles (Orbit, Hairline, Poster…) live in ClockSkins.cs.
@@ -21,7 +21,7 @@ internal sealed partial class ClockWidget : WidgetView
     /// <summary>The styles in the order the menu and the gallery show them: (variant, name, the size it looks best at).</summary>
     public static readonly (string Id, string Name, string Size)[] Styles =
     {
-        ("", "Minimal", "m"), ("orbit", "Orbit", "w"), ("hairline", "Hairline", "l"), ("poster", "Poster", "l"),
+        ("", "Minimal", "m"), ("water", "Water", "m"), ("orbit", "Orbit", "w"), ("hairline", "Hairline", "l"), ("poster", "Poster", "l"),
         ("label", "Label", "m"), ("week", "Week", "w"), ("heavy", "Heavy", "m"), ("story", "Story", "w"),
         ("stacked", "Stacked", "m"), ("date", "Ambient date", "m"), ("greeting", "Greeting", "w"), ("spaced", "Spaced", "w"),
         ("outline", "Outline", "m"), ("bigdate", "Big date", "m"), ("script", "Script", "m"), ("mono", "Mono", "m"), ("dots", "Dot matrix", "m"),
@@ -51,6 +51,7 @@ internal sealed partial class ClockWidget : WidgetView
             "mono" => BuildMono(box),
             "dots" => BuildDots(),
             "orbit" => BuildOrbit(),
+            "water" => BuildWater(),
             "hairline" => BuildHairline(),
             "poster" => BuildPoster(),
             "label" => BuildLabel(),
@@ -422,7 +423,7 @@ internal sealed partial class ClockWidget : WidgetView
     private void OnThemeApplied() => _retint();
 
     protected override void OnStart() { Tick(); _timer.Start(); if (Hub.Ready) Hub.Theme.Applied += OnThemeApplied; }
-    protected override void OnStop() { _timer.Stop(); if (Hub.Ready) Hub.Theme.Applied -= OnThemeApplied; }
+    protected override void OnStop() { _timer.Stop(); _water?.Settle(); if (Hub.Ready) Hub.Theme.Applied -= OnThemeApplied; }
 
     public override void BuildMenu(ItemCollection items)
     {

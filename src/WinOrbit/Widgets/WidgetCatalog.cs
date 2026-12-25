@@ -8,7 +8,7 @@ public static class WidgetCatalog
     // line up with each other. Widgets placed by earlier versions keep the size they were given.
     public static readonly List<WidgetKind> All = new()
     {
-        new("clock", "Clock", "Seventeen styles, from minimal to Orbit letters, posters and dot matrix. Pick one under Clocks above, or right-click › Style.", Glyph.Clock, "Time", 336, 160, 120, 80, i => new ClockWidget(i)),
+        new("clock", "Clock", "Eighteen styles, from minimal to Orbit letters, water, posters and dot matrix. Pick one under Clocks above, or right-click › Style.", Glyph.Clock, "Time", 336, 160, 120, 80, i => new ClockWidget(i)),
         new("calendar", "Calendar", "Month view with today highlighted.", Glyph.Calendar, "Time", 336, 336, 230, 236, i => new CalendarWidget(i)),
         new("worldclock", "World clock", "Up to five cities, each with its daylight for the next 24 hours. Point along it to see what time it will be everywhere.", Glyph.Globe, "Time", 336, 160, 200, 96, i => new WorldClockWidget(i)),
         new("system", "System monitor", "CPU, memory, GPU, network and disk at a glance.", Glyph.Chip, "System", 336, 336, 220, 130, i => new SystemWidget(i)),

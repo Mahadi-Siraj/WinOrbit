@@ -46,6 +46,27 @@ internal sealed partial class ClockWidget
         return sp;
     }
 
+    private WaterType? _water;
+
+    /// <summary>Heavy numerals that fill with water as the hour goes by. It answers to the pointer.</summary>
+    private FrameworkElement BuildWater()
+    {
+        var sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+        _water = new WaterType(84) { HorizontalAlignment = HorizontalAlignment.Center };
+        var date = Centred(T(14, FontWeights.SemiBold, "T.Text2"));
+        date.Margin = new Thickness(0, 12, 0, 0);
+        sp.Children.Add(_water); sp.Children.Add(date);
+        _update = now =>
+        {
+            _water.Show(Fmt.Time(now, H24), HourGone(now));
+            date.Text = now.ToString("dddd, d MMMM", Ci) + (H24 ? "" : "  ·  " + now.ToString("tt", Ci));
+        };
+        return sp;
+    }
+
+    /// <summary>How full the hour is: a finger of water at its start, nearly to the brim at its end.</summary>
+    internal static double HourGone(DateTime now) => 0.06 + 0.88 * now.Minute / 59.0;
+
     /// <summary>"11:30 AM", or "23:30" on a 24-hour clock.</summary>
     private static string TimeWithMarker(DateTime now) => H24 ? Fmt.Time(now, true) : Fmt.Time(now, false) + " " + now.ToString("tt", Ci).ToUpper(Ci);
 
