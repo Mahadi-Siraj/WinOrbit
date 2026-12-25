@@ -133,8 +133,7 @@ internal sealed class DayLine : FrameworkElement
         if (lifts && !Motion.Still)
         {
             // The line leaves the ground and settles in its lane.
-            SetValue(LiftProperty, 0.0);
-            Springs.To(this, LiftProperty, 1, 0.5, 0.6);
+            Springs.From(this, LiftProperty, 0, 1, 0.5, 0.6);
         }
         Breathe();
         InvalidateVisual();
@@ -144,8 +143,7 @@ internal sealed class DayLine : FrameworkElement
     internal void DrawIn()
     {
         if (Motion.Still) return;
-        SetValue(DrawnProperty, 0.0);
-        Springs.To(this, DrawnProperty, 1, 0.75, Springs.Smooth);
+        Springs.From(this, DrawnProperty, 0, 1, 0.75, Springs.Smooth);
         Breathe();
     }
 

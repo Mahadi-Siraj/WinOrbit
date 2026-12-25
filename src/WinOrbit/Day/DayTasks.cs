@@ -65,11 +65,9 @@ internal sealed class DayTasks : StackPanel
                 Item(Lang.T("Put it first"), true);
                 if (task.First is not null) Item(Lang.T("Back to its place"), false);
             }
-            check.Click += (_, _) =>
-            {
-                if (check.IsChecked == true) _ticked.Add(task);
-                TaskLists.Change(widget, task, check.IsChecked == true);
-            };
+            // Not Click: a screen reader ticks a box without one.
+            check.Checked += (_, _) => { _ticked.Add(task); TaskLists.Change(widget, task, true); };
+            check.Unchecked += (_, _) => TaskLists.Change(widget, task, false);
             Children.Add(check);
             if (ReferenceEquals(task, focused)) Dispatcher.BeginInvoke(DispatcherPriority.Input, () => check.Focus());
         }
@@ -125,7 +123,7 @@ internal sealed class DayBox : Grid
 
     internal DayBox(double size = 12.5, double height = 32)
     {
-        Box = new TextBox { FontSize = size, MaxLength = 200, MinHeight = 0, Height = height, Padding = new Thickness(5.25, 0, 5.25, 0), VerticalContentAlignment = VerticalAlignment.Center };
+        Box = new TextBox { FontSize = size, MaxLength = 200, MinHeight = 0, Height = height, Padding = new Thickness(10.5, 0, 10.5, 0), VerticalContentAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(Box, Lang.T("Add to your day"));
         AutomationProperties.SetHelpText(Box, Lang.T("Type water, study 45m, an event with a day and time, or a task, and press Enter"));
         Box.KeyDown += (_, e) => { if (e.Key == Key.Enter && !string.IsNullOrWhiteSpace(Box.Text))

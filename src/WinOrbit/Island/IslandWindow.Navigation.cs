@@ -49,7 +49,7 @@ public partial class IslandWindow
     public void PreviewSize()
     {
         if (!_expanded) Expand(false);
-        else { _collapseTimer.Stop(); _collapseTimer.Start(); }
+        else ArmCollapse();
     }
 
     private static readonly (string Id, string Glyph, string Name)[] AllTabs =
@@ -139,7 +139,7 @@ public partial class IslandWindow
         if (_expanded && HeightFor(id) != HeightFor(_tab))
         {
             Expanded.Height = HeightFor(id) - 24;
-            Motion.To(Pill, HeightProperty, HeightFor(id), 320, Motion.Spring);
+            Springs.To(Pill, HeightProperty, HeightFor(id), Feel.FitResponse, Feel.FitDamping);
         }
         _tab = id;
         UpdateArtWash();
@@ -175,7 +175,7 @@ public partial class IslandWindow
             case "clipboard": RenderClipboard(); break;
             case "shelf": RenderShelf(); break;
             case "agents": RenderAgents(); break;
-            case "usage": RenderUsage(); break;
+            case "usage": (_usageRing, _usageGrown) = (null, null); RenderUsage(); break;
             case "notifications": Hub.Island.Notes.Refresh(); RenderNotifications(); break;
             case "ai": RenderChat(); break;
             case "wallpaper": RenderWallpaper(); break;

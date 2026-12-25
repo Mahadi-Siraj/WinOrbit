@@ -170,7 +170,7 @@ public partial class IslandWindow
     // ------------------------------------------------------------------ auto-hide
     private void PollAutoHide()
     {
-        if (!(S.AutoHide || _inTheWay) || _expanded || !IsVisible || CPeek.Visibility == Visibility.Visible || SatelliteShowing) return;
+        if (!(S.AutoHide || _inTheWay) || _expanded || !IsVisible || CPeek.Visibility == Visibility.Visible || SatelliteShowing || _card || CHud.Visibility == Visibility.Visible) return;
         if (!Native.GetCursorPos(out var p) || !Native.GetWindowRect(_hwnd, out var r)) return;
         var mon = Monitors.Find(Device);
         int cx = (r.Left + r.Right) / 2, cy = (r.Top + r.Bottom) / 2;
@@ -221,5 +221,7 @@ public partial class IslandWindow
         else ShiftOut(0, true);   // drops back in with a little bounce
         Pill.IsHitTestVisible = !hidden;
         UpdateSkyLife();
+        UpdateEqualizerDrive();
+        UpdateCallDrive();
     }
 }

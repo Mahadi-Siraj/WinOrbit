@@ -281,9 +281,7 @@ public partial class IslandWindow
             if (on < 2.6) return;
             timer.Stop();
             PutBack(chip, false);
-            var over = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.8) };
-            over.Tick += (_, _) => { over.Stop(); OnShelfChanged(); };
-            over.Start();
+            Ui.After(1800, OnShelfChanged);
         };
         timer.Start();
     }
@@ -292,29 +290,27 @@ public partial class IslandWindow
     private void DemoSwallow()
     {
         Expand(false); ShowTab("shelf");
-        var step = 0;
-        var timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(16) };
-        timer.Tick += (_, _) =>
+        var t = -0.5;   // let the island open first
+        var open = false;
+        FrameLoop loop = null!;
+        loop = new FrameLoop(dt =>
         {
-            if (!_expanded || _tab != "shelf") { timer.Stop(); CloseMouth(); return; }
-            if (++step < 30) return;   // let the island open first
-            if (step == 30) OpenMouth(Lang.F($"Release to park · {"holiday.jpg"}"));
-            var t = (step - 30) / 60.0;
+            if (!_expanded || _tab != "shelf") { loop.Run(false); CloseMouth(); return; }
+            if ((t += dt) < 0) return;
+            if (!open) { open = true; OpenMouth(Lang.F($"Release to park · {"holiday.jpg"}")); }
             var at = new Point(Pill.ActualWidth * (0.85 - 0.25 * t), Pill.ActualHeight * (0.98 - 0.25 * t));
             LeanTo(at);
             if (t < 1) return;
-            timer.Stop();
+            loop.Run(false);
             CloseMouth();
             RenderShelf();
             // A sample that only looks like it is on the shelf, for as long as the preview lasts.
             ShelfEmpty.Visibility = Visibility.Collapsed;
             ShelfList.Children.Insert(0, ShelfChip(new ShelfItem { Kind = ShelfKind.File, Path = "holiday.jpg" }).With(c => c.IsHitTestVisible = false));
             Swallow(1, at);
-            var over = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.6) };
-            over.Tick += (_, _) => { over.Stop(); OnShelfChanged(); };
-            over.Start();
-        };
-        timer.Start();
+            Ui.After(2600, OnShelfChanged);
+        });
+        loop.Run(true);
     }
 
     /// <summary>

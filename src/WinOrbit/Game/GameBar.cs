@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Interop;
@@ -230,8 +229,7 @@ internal sealed class GameBarWindow : Window
             {
                 cell.Meter.SetResourceReference(Border.BackgroundProperty, stat.Level == 0 ? "T.Accent" : ink);
                 var width = Math.Max(0, cell.Box.ActualWidth > 0 ? cell.Box.ActualWidth : cell.Box.MinWidth) * Math.Clamp(stat.Fraction, 0, 1);
-                if (Motion.Still || !IsVisible) cell.Meter.Width = width;
-                else cell.Meter.BeginAnimation(WidthProperty, new DoubleAnimation(width, TimeSpan.FromMilliseconds(400)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+                Springs.To(cell.Meter, WidthProperty, width, IsVisible ? 0.4 : 0, Springs.Smooth);
             }
         }
         // Some games put themselves on top again; stay above them without taking focus.
@@ -240,7 +238,7 @@ internal sealed class GameBarWindow : Window
 
     public void ShowOn(MonitorInfo mon)
     {
-        if (_closing && IsVisible) { Opacity = 1; BeginAnimation(OpacityProperty, Motion.Still ? null : new DoubleAnimation(1, TimeSpan.FromMilliseconds(120))); }   // wanted back while it faded
+        if (_closing && IsVisible) Motion.To(this, OpacityProperty, 1, 120);   // wanted back while it faded
         _closing = false;
         _mon = mon;
         ApplyCaptureRule();
@@ -250,15 +248,10 @@ internal sealed class GameBarWindow : Window
             Opacity = 0;
             Show();
             Reposition();
-            var calm = Motion.Still;
-            BeginAnimation(OpacityProperty, calm ? null : new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
-            if (calm) Opacity = 1;
-            else
-            {
-                var slide = new TranslateTransform(0, Hub.Settings.GameBar.Corner.StartsWith("bottom") ? 8 : -8);
-                _pill.RenderTransform = slide;
-                slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(320)) { EasingFunction = new BackEase { Amplitude = 0.3, EasingMode = EasingMode.EaseOut } });
-            }
+            Motion.To(this, OpacityProperty, 1, 220);
+            var slide = new TranslateTransform(0, Hub.Settings.GameBar.Corner.StartsWith("bottom") ? 8 : -8);
+            _pill.RenderTransform = slide;
+            Springs.To(slide, TranslateTransform.YProperty, 0, 0.32, Springs.Snappy);
         }
         else Reposition();
     }
@@ -269,10 +262,7 @@ internal sealed class GameBarWindow : Window
         _closing = true;
         _feed?.Dispose();
         _feed = null;
-        if (Motion.Still) { Hide(); return; }
-        var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(150));
-        fade.Completed += (_, _) => { if (_closing) { Hide(); BeginAnimation(OpacityProperty, null); } };
-        BeginAnimation(OpacityProperty, fade);
+        Motion.To(this, OpacityProperty, 0, 150, done: () => { if (_closing) Hide(); });
     }
 
     protected override void OnClosed(EventArgs e)

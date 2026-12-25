@@ -88,7 +88,7 @@ public static class ReminderCommand
             var evening = morning.AddHours(12);
             if (hour == 12) { morning = today.AddHours(12); evening = today.AddDays(1); }
             if (day != "today" && morning <= now && evening <= now) return morning.AddDays(1);
-            return morning > now ? morning : evening > now ? evening : null;
+            return morning > now ? morning : evening > now && (day != "today" || evening.Date == today) ? evening : null;
         }
         else if (hour > 23) return null;
 

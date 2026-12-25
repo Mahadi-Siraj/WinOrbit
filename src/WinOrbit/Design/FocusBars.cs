@@ -46,7 +46,7 @@ internal sealed class FocusBars : FrameworkElement
 
     internal void Show(int[] minutes, DateTime today)
     {
-        var words = Words(minutes, today, CultureInfo.GetCultureInfo("en-US"));
+        var words = Words(minutes, today, CultureInfo.CurrentCulture);
         if (words.Equals(ToolTip)) return;
         ToolTip = words;
         AutomationProperties.SetName(this, Lang.F($"Focus in the last seven days. {words.Replace("\n", ", ")}"));
@@ -57,9 +57,7 @@ internal sealed class FocusBars : FrameworkElement
     /// <summary>The bars come up from the ground, when the page opens.</summary>
     internal void Rise()
     {
-        Springs.Stop(this, RisenProperty);
-        SetValue(RisenProperty, 0.0);
-        Springs.To(this, RisenProperty, 1, 0.55, 0.8);
+        Springs.From(this, RisenProperty, 0, 1, 0.55, 0.8);
     }
 
     protected override Size MeasureOverride(Size room) => new(Days * Bar + (Days - 1) * Gap, Tall);

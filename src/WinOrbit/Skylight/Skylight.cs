@@ -250,7 +250,7 @@ public sealed class Skylight : ScreenWindow
         if (dark == _dark && _ink.HasAnimatedProperties) return;
         var to = dark ? Colors.White : ColorMath.Lerp(SkyGround.Soil(_now!.Sun.Height), Colors.Black, 0.2);
         if (dark == _dark || Motion.Still) { _ink.BeginAnimation(SolidColorBrush.ColorProperty, null); _ink.Color = to; }
-        else _ink.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(to, TimeSpan.FromMilliseconds(500)) { FillBehavior = FillBehavior.HoldEnd });
+        else Motion.Tint(_ink, to, 500);
         _dark = dark;
     }
 

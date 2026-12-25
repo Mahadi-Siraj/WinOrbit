@@ -168,6 +168,7 @@ public partial class IslandWindow
         var at = _wpScreenId is null ? 0 : screens.ToList().FindIndex(s => s.Id == _wpScreenId) + 1;
         var seg = Kit.Segmented(options, at, i =>
         {
+            EndWallpaperUndo(null, EventArgs.Empty);   // it would go to the wrong screen
             _wpScreenId = i == 0 ? null : screens[i - 1].Id;
             S.WallpaperScreen = _wpScreenId ?? "all";
             Hub.Store.Save();

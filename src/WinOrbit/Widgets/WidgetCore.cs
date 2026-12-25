@@ -239,7 +239,14 @@ public sealed class WidgetWindow : Window
         _frame.MouseMove += OnMove;
         _frame.MouseLeftButtonUp += OnUp;
         _frame.LostMouseCapture += (_, _) => { if (_pressed) FinishDrag(); };
-        _frame.MouseRightButtonUp += (_, e) => { ShowMenu(); e.Handled = true; };
+        _frame.MouseRightButtonUp += (_, e) =>
+        {
+            // A piece with a menu of its own (an app in the launcher, a task) opens that one.
+            for (var at = e.OriginalSource as DependencyObject; at is not null && at != _frame; at = at is Visual ? VisualTreeHelper.GetParent(at) : LogicalTreeHelper.GetParent(at))
+                if (at is FrameworkElement { ContextMenu: not null }) return;
+            ShowMenu();
+            e.Handled = true;
+        };
         _frame.MouseEnter += (_, _) => { if (!L.Locked) Motion.To(_grip, OpacityProperty, 0.55, 160); _view.HeldChanged(); };
         _frame.MouseLeave += (_, _) => { Motion.To(_grip, OpacityProperty, 0, 220); _view.HeldChanged(); };
         _grip.DragDelta += OnResize;
@@ -619,7 +626,7 @@ public sealed class WidgetWindow : Window
         menu.Items.Add(MenuItemOf("Snap to grid", () => { L.SnapToGrid = !L.SnapToGrid; Hub.Store.Save(); Hub.Widgets.NotifyChanged(); }, L.SnapToGrid));
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuItemOf("Hide widget", () => Hub.Widgets.SetVisible(Instance, false)));
-        menu.Items.Add(MenuItemOf("Remove widget", () => Hub.Widgets.Remove(Instance)));
+        menu.Items.Add(MenuItemOf("Remove widget", () => Hub.Widgets.AskRemove(Instance)));
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuItemOf("Manage widgets…", () => App.Current.ShowMain("widgets")));
         menu.PlacementTarget = _frame;
@@ -761,6 +768,13 @@ public sealed class WidgetManager
         win.Introduce();
         if (_paused) win.SetRunning(false);
     }
+
+    /// <summary>What somebody wrote in it goes with it, so that asks first.</summary>
+    public void AskRemove(WidgetInstance inst) => Application.Current.Dispatcher.BeginInvoke(() =>
+    {
+        if (Hub.Store.Data.HasWords(inst.Id) && !Dialogs.Confirm("Remove this widget?", "What is written in it is deleted too. Hide the widget instead to keep it.", "Remove", defaultCancel: true)) return;
+        Remove(inst);
+    });
 
     public void Remove(WidgetInstance inst)
     {

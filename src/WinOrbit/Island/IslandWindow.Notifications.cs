@@ -172,7 +172,7 @@ public partial class IslandWindow
         S.NotificationMuted.RemoveAll(m => m.Equals(app, StringComparison.OrdinalIgnoreCase));
         if (mute) S.NotificationMuted.Add(app);
         Hub.Store.Save();
-        Peek(GlyphBell, mute ? Lang.F($"{app} won't pop up on the island") : Lang.F($"{app} pops up again"), 2);
+        Say(GlyphBell, mute ? Lang.F($"{app} won't pop up on the island") : Lang.F($"{app} pops up again"), 2);
         RenderNotifications();
     }
 

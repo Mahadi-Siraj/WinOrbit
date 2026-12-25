@@ -302,7 +302,7 @@ internal sealed class TabPicker : UniformGrid
         if (!on && !Children.OfType<TabChip>().Any(c => c.IsChecked == true))
         {
             chip.IsChecked = true;
-            Hub.Island.Peek(Glyph.Info, Lang.T("The island needs at least one tab"));
+            Hub.Island.Say(Glyph.Info, Lang.T("The island needs at least one tab"));
             return;
         }
         TabChoice.Set(chip.Id, on);

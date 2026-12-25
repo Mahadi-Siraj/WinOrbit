@@ -117,7 +117,9 @@ public sealed class QuickTile : Grid, IQuickToggle
     {
         var w = ActualWidth; var h = ActualHeight;
         var max = Math.Sqrt(Math.Pow(Math.Max(at.X, w - at.X), 2) + Math.Pow(Math.Max(at.Y, h - at.Y), 2));
-        var clip = new EllipseGeometry(at, on ? 0 : max, on ? 0 : max);
+        // Switched back before it had spread: it goes on from the size it has.
+        var from = _fill.Clip is EllipseGeometry now ? Math.Min(now.RadiusX, max) : on ? 0 : max;
+        var clip = new EllipseGeometry(at, from, from);
         _fill.BeginAnimation(OpacityProperty, null);
         Springs.Stop(_fill, OpacityProperty);
         _fill.Opacity = 1;
@@ -354,11 +356,11 @@ public sealed class QuickTile : Grid, IQuickToggle
         Canvas.SetLeft(dot, at.X - size / 2);
         Canvas.SetTop(dot, at.Y - size / 2);
         _ripples.Children.Add(dot);
-        var dur = TimeSpan.FromMilliseconds(560);
+        var dur = TimeSpan.FromMilliseconds(560 * Motion.TimeScale);
         var grow = new DoubleAnimation(0.05, 1, dur) { EasingFunction = Motion.Settle };
         scale.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
         scale.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
-        var fade = new DoubleAnimation(1, 0, dur) { BeginTime = TimeSpan.FromMilliseconds(80), EasingFunction = Motion.EaseOut };
+        var fade = new DoubleAnimation(1, 0, dur) { BeginTime = TimeSpan.FromMilliseconds(80 * Motion.TimeScale), EasingFunction = Motion.EaseOut };
         fade.Completed += (_, _) => _ripples.Children.Remove(dot);
         dot.BeginAnimation(OpacityProperty, fade);
     }

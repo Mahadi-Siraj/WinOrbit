@@ -29,14 +29,12 @@ public partial class IslandWindow
         ScreenCapture.RecordingChanged += OnRecordingChanged;
         Closed += (_, _) => { ScreenCapture.RecordingChanged -= OnRecordingChanged; _recTimer.Stop(); };
         // Acts on the press, like the microphone button, so it never drags or opens the island.
-        CRecStop.MouseLeftButtonDown += (_, e) =>
+        CRecStop.Pressed += () =>
         {
-            e.Handled = true;
             Pop(CRecStop, 0.6);
             if (RecDemo) { _recDemoUntil = DateTime.MinValue; RefreshCompact(); }
             else ScreenCapture.StopRecording();
         };
-        CRecStop.MouseLeftButtonUp += (_, e) => e.Handled = true;
         IsVisibleChanged += (_, _) => UpdateRecDrive();
     }
 

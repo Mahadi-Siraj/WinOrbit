@@ -510,8 +510,9 @@ internal sealed class CaptureOverlay : Window
         var done = new TaskCompletionSource();
         void Frame(object? s, EventArgs e)
         {
-            var t = Math.Clamp(clock.Elapsed.TotalMilliseconds / 460, 0, 1);
-            var hold = Math.Clamp((clock.Elapsed.TotalMilliseconds - 90) / 370, 0, 1);   // a beat of stillness after the flash
+            var ms = clock.Elapsed.TotalMilliseconds / Motion.TimeScale;
+            var t = Math.Clamp(ms / 460, 0, 1);
+            var hold = Math.Clamp((ms - 90) / 370, 0, 1);   // a beat of stillness after the flash
             var k = hold < 0.5 ? 4 * hold * hold * hold : 1 - Math.Pow(-2 * hold + 2, 3) / 2;
             var scale = 1 + (end - 1) * k;
             var w = from.Width * scale;

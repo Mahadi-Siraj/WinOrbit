@@ -34,13 +34,29 @@ public sealed class ScreenshotWatcher : IDisposable
         return Directory.Exists(fallback) ? fallback : null;
     }
 
+    /// <summary>Windows makes the Screenshots folder with the first picture: until then the one it goes in is watched.</summary>
+    private void WaitForFolder()
+    {
+        var pictures = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+        if (!Directory.Exists(pictures)) return;
+        _watcher = new FileSystemWatcher(pictures) { NotifyFilter = NotifyFilters.DirectoryName, EnableRaisingEvents = true };
+        _watcher.Created += (sender, _) => _ui.BeginInvoke(() =>
+        {
+            if (_watcher != sender || Folder() is not { } dir) return;
+            SetEnabled(false);
+            SetEnabled(true);
+            // The picture that made the folder may be in it already.
+            foreach (var first in Directory.EnumerateFiles(dir).Take(1)) Arrived(first);
+        });
+    }
+
     public void SetEnabled(bool on)
     {
         if (on == (_watcher is not null)) return;
         if (!on) { _watcher?.Dispose(); _watcher = null; return; }
         try
         {
-            if (Folder() is not { } dir) return;   // no Screenshots folder yet: Windows creates it with the first one
+            if (Folder() is not { } dir) { WaitForFolder(); return; }
             _watcher = new FileSystemWatcher(dir) { NotifyFilter = NotifyFilters.FileName, IncludeSubdirectories = false, EnableRaisingEvents = true };
             _watcher.Created += (_, e) => Arrived(e.FullPath);
             _watcher.Renamed += (_, e) => Arrived(e.FullPath);   // some tools write a temp name, then rename

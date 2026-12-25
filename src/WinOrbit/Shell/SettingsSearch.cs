@@ -141,7 +141,7 @@ public static class SettingsSearch
             layer.Remove(previous);
         var highlight = new SearchHighlight(target);
         layer.Add(highlight);
-        var duration = !Motion.Still ? 1.2 : 0;
+        var duration = !Motion.Still ? 1.2 * Motion.TimeScale : 0;
         var fade = new DoubleAnimation(1, 0, TimeSpan.FromSeconds(duration))
         {
             BeginTime = TimeSpan.FromSeconds(duration > 0 ? 0.7 : 1.9)

@@ -20,6 +20,7 @@ public sealed class RainmeterPage : PageBase
     public override string Subtitle => Lang.T("Manage the Rainmeter skins you already have. Rainmeter keeps running them exactly as before — WinOrbit only sends it documented commands and never edits skin files.");
 
     private RainmeterService R => Hub.Rainmeter;
+    private static readonly string[] Filters = ["all", "active", "fav", "recent"];
     private string _filter = "all", _search = "";
     private WrapPanel? _library;
     private TextBlock? _count;
@@ -58,13 +59,13 @@ public sealed class RainmeterPage : PageBase
         // ---- toolbar ----
         var bar = Ui.Grid("*,auto", "auto");
         bar.Margin = new Thickness(0, 0, 0, 12);
-        var search = new TextBox { Width = 280, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = Lang.T("Search skins by name, author or folder") };
+        var search = new TextBox { Width = 280, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = Lang.T("Search skins by name, author or folder"), Text = _search };
         System.Windows.Automation.AutomationProperties.SetName(search, Lang.T("Search skins"));
-        var hint = Ui.Text(Lang.T("Search skins…"), "Text.Caption", 13, null, "T.Text3").With(t => { t.IsHitTestVisible = false; t.Margin = new Thickness(12, 0, 0, 0); t.VerticalAlignment = VerticalAlignment.Center; });
+        var hint = Ui.Text(Lang.T("Search skins…"), "Text.Caption", 13, null, "T.Text3").With(t => { t.Visibility = _search.Length == 0 ? Visibility.Visible : Visibility.Collapsed; t.IsHitTestVisible = false; t.Margin = new Thickness(12, 0, 0, 0); t.VerticalAlignment = VerticalAlignment.Center; });
         search.TextChanged += (_, _) => { _search = search.Text.Trim(); hint.Visibility = _search.Length == 0 ? Visibility.Visible : Visibility.Collapsed; RenderLibrary(); };
         var searchHost = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
         searchHost.Children.Add(search); searchHost.Children.Add(hint);
-        var left = Kit.Buttons(searchHost, Kit.Segmented(new[] { "All", "Active", "Favourites", "Recent" }, 0, i => { _filter = new[] { "all", "active", "fav", "recent" }[i]; RenderLibrary(); }, "Filter"));
+        var left = Kit.Buttons(searchHost, Kit.Segmented(new[] { "All", "Active", "Favourites", "Recent" }, Array.IndexOf(Filters, _filter), i => { _filter = Filters[i]; RenderLibrary(); }, "Filter"));
         bar.Children.Add(left);
         _count = Ui.Text("", "Text.Caption", 12).With(t => t.VerticalAlignment = VerticalAlignment.Center).At(0, 1);
         bar.Children.Add(_count);
@@ -381,7 +382,7 @@ public sealed class TweaksPage : PageBase
                 UIElement control = t.Options.Length == 2 && t.Options[0] == "Off"
                     ? Kit.Switch(current == 1, v => Change(t, v ? 1 : 0), t.Name)
                     : Kit.Segmented(t.Options, Math.Clamp(current, 0, t.Options.Length - 1), i => Change(t, i), t.Name);
-                if (!writable && Tweaks.WritesRegistry(t)) { control.IsEnabled = false; control.Opacity = 0.5; }
+                if (!writable && Tweaks.WritesRegistry(t)) control.IsEnabled = false;
                 rows.Add(Kit.Row(t.Name, Lang.T(t.Description) + (t.SideEffects.Length > 0 ? Lang.F($"  Effect: {Lang.T(t.SideEffects)}") : ""), control, rows.Count > 0));
             }
             Children.Add(Kit.Fold(tier == TweakTier.Supported ? Glyph.Settings : Glyph.List, tier == TweakTier.Supported ? "Supported settings" : "Taskbar tweaks",

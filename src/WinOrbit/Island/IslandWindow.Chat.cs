@@ -38,6 +38,7 @@ public partial class IslandWindow
             Hub.AiChat.Changed += changed;
             Closed += (_, _) => Hub.AiChat.Changed -= changed;
         }
+        var draft = _chatInput?.Text;   // half a message survives closing the island or a look at another tab
         TabAi.Children.Clear();
         _chatRows.Clear();
         var root = Ui.Grid("*", "auto,*,auto");
@@ -58,9 +59,8 @@ public partial class IslandWindow
         root.Children.Add(_chatScroll.At(1, 0));
 
         // The message box: Enter sends, Shift+Enter starts a new line.
-        var box = new Border { CornerRadius = new CornerRadius(16), Padding = new Thickness(12, 4, 4, 4), Margin = new Thickness(0, 6, 0, 0), BorderThickness = new Thickness(1) };
-        box.SetResourceReference(Border.BackgroundProperty, "T.Input");
-        box.SetResourceReference(Border.BorderBrushProperty, "T.Stroke");
+        var box = new Border { CornerRadius = new CornerRadius(16), Padding = new Thickness(12, 4, 4, 4), Margin = new Thickness(0, 6, 0, 0) };
+        box.SetResourceReference(StyleProperty, "Card.Inset");
         var row = Ui.Grid("*,auto", "auto");
         var hint = Ui.Text(Lang.T("Message…"), "Text.Caption", 13).With(t => { t.VerticalAlignment = VerticalAlignment.Center; t.IsHitTestVisible = false; t.Margin = new Thickness(2, 0, 0, 0); });
         _chatInput = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 84, MinHeight = 26, VerticalContentAlignment = VerticalAlignment.Center, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
@@ -80,6 +80,7 @@ public partial class IslandWindow
         root.Children.Add(box.At(2, 0));
         TabAi.Children.Add(root);
         UpdateChat();
+        if (!string.IsNullOrEmpty(draft)) { _chatInput.Text = draft; _chatInput.CaretIndex = draft.Length; }
         if (_interactive) Dispatcher.BeginInvoke(() => _chatInput?.Focus());
     }
 
@@ -195,9 +196,10 @@ public partial class IslandWindow
         // The dots breathe only while they're on screen (and not with Reduce motion).
         dots.IsVisibleChanged += (_, _) =>
         {
-            if (dots.IsVisible && !Motion.Still)
-                dots.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(1, 0.3, TimeSpan.FromSeconds(0.7)) { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever });
-            else dots.BeginAnimation(OpacityProperty, null);
+            if (!dots.IsVisible || Motion.Still) { dots.BeginAnimation(OpacityProperty, null); return; }
+            var breath = new System.Windows.Media.Animation.DoubleAnimation(1, 0.3, TimeSpan.FromSeconds(0.7 * Motion.TimeScale)) { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever, EasingFunction = Motion.EaseInOut };
+            System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(breath, 30);
+            dots.BeginAnimation(OpacityProperty, breath);
         };
         stack.Children.Add(dots);
         var note = Ui.Text("", "Text.Caption", 11).With(t => { t.TextWrapping = TextWrapping.Wrap; t.Margin = new Thickness(0, 4, 0, 0); });

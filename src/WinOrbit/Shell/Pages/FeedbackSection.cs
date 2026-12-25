@@ -48,7 +48,7 @@ internal static class FeedbackSection
         foreach (var (style, name, about) in ChargeScene.Styles)
             tiles.Children.Add(new ChargeTile(style, name, about, style == chosen, () =>
             {
-                f.ChargeStyle = name;
+                f.ChargeStyle = style.ToString();
                 Hub.Store.Save();
             }, () => { if (f.ChargeOnScreen) Try(); }));
 

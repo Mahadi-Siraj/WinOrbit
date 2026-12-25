@@ -10,6 +10,7 @@ namespace WinOrbit.Tests;
 
 public class PressTests
 {
+    private static MouseButtonEventArgs Down() => new(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = Mouse.MouseDownEvent };
     private static MouseButtonEventArgs Up() => new(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = Mouse.MouseUpEvent };
 
     [Fact]
@@ -20,8 +21,10 @@ public class PressTests
         var inside = new Button();
         var press = new Press { Child = new StackPanel { Children = { text, inside } } };
         press.Pressed += () => pressed++;
+        text.RaiseEvent(Down());
         text.RaiseEvent(Up());
         Assert.Equal(1, pressed);
+        inside.RaiseEvent(Down());
         inside.RaiseEvent(Up());
         Assert.Equal(1, pressed);
     });

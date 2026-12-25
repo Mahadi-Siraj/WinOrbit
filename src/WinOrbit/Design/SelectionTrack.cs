@@ -18,6 +18,16 @@ public sealed class SelectionTrack : Grid
     public double Inset { get; set; } = 2;
     public double Radius { get; set; } = 10;
 
+    /// <summary>Says what the choices are about ("Focus sound"), where that has a name.</summary>
+    protected override System.Windows.Automation.Peers.AutomationPeer? OnCreateAutomationPeer() =>
+        System.Windows.Automation.AutomationProperties.GetName(this).Length > 0 ? new Peer(this) : null;
+
+    private sealed class Peer(SelectionTrack owner) : System.Windows.Automation.Peers.FrameworkElementAutomationPeer(owner)
+    {
+        protected override System.Windows.Automation.Peers.AutomationControlType GetAutomationControlTypeCore() => System.Windows.Automation.Peers.AutomationControlType.Group;
+        protected override string GetClassNameCore() => nameof(SelectionTrack);
+    }
+
     public SelectionTrack()
     {
         _pane = new Border

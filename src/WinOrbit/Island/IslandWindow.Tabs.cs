@@ -117,7 +117,7 @@ public partial class IslandWindow
         foreach (var speed in TrackMoves.Speeds)
         {
             var row = new MenuItem { Header = speed == 1 ? Lang.F($"{TrackMoves.Speed(1)} (normal)") : TrackMoves.Speed(speed), IsChecked = Math.Abs(Hub.Media.Rate - speed) < 0.01 };
-            row.Click += async (_, _) => { if (!await Hub.Media.SetSpeedAsync(speed)) Peek(Glyph.Warning, Lang.F($"{Hub.Media.Source} didn't change its speed")); };
+            row.Click += async (_, _) => { if (!await Hub.Media.SetSpeedAsync(speed)) Say(Glyph.Warning, Lang.F($"{Hub.Media.Source} didn't change its speed"), 4); };
             menu.Items.Add(row);
         }
         OpenHeld(menu);
@@ -331,7 +331,7 @@ public partial class IslandWindow
         }, () => { if (AudioDevices.List(microphones: true).Count > 1) ShowMixer(true); else OpenUri("ms-settings:sound"); });
         Add("awake", LineIcons.Cup, Lang.T("Keep awake"), () =>
         {
-            if (!QuickControls.SetKeepAwake(!QuickControls.KeepAwake)) Peek(Glyph.Warning, Lang.T("Windows could not change Keep awake"));
+            if (!QuickControls.SetKeepAwake(!QuickControls.KeepAwake)) Say(Glyph.Warning, Lang.T("Windows could not change Keep awake"), 4);
             RefreshQuick();
         }, () => OpenUri("ms-settings:powersleep"));
         Add("focus", LineIcons.Target, Lang.T("Focus"), () =>
@@ -476,7 +476,7 @@ public partial class IslandWindow
         var want = !tile.IsOn;
         SetTile(id, want, "…");
         var result = await QuickControls.SetRadio(kind, want);
-        if (result is null) { RefreshQuick(); Peek(Glyph.Warning, Lang.T("Windows didn't allow that change"), 1.6); }
+        if (result is null) { RefreshQuick(); Say(Glyph.Warning, Lang.T("Windows didn't allow that change"), 1.6); }
         else RefreshQuick();
     }
 

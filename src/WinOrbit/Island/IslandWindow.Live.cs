@@ -386,6 +386,14 @@ public partial class IslandWindow
 
     private void OnBrightness(int percent)
     {
+        if (_expanded && _tab == "controls" && _brightPill?.IsMouseCaptured != true && !QBrightness.IsMouseCaptureWithin)
+        {
+            _loadingUi = true;
+            QBrightness.Value = percent;
+            QBrightnessText.Text = $"{percent}%";
+            if (_brightPill is not null) _brightPill.Value = percent;
+            _loadingUi = false;
+        }
         if (!S.VolumeHud || _expanded || !IsVisible) return;
         ShowHud(Glyph.Brightness, percent / 100.0, percent.ToString());
     }
@@ -393,6 +401,8 @@ public partial class IslandWindow
     // ------------------------------------------------------------------ volume HUD
     private void OnVolumeEvent(double level, bool muted)
     {
+        // The keyboard's keys or another app: the open controls follow, unless a hand is on them.
+        if (_expanded && _tab is "media" or "controls" && _volPill?.IsMouseCaptured != true && !QVolume.IsMouseCaptureWithin && !MVolume.IsMouseCaptureWithin) LoadVolume();
         if (!S.VolumeHud || _expanded || !IsVisible) return;
         ShowHud(VolumeGlyph(level, muted, Hub.Audio.Output), muted ? 0 : level, muted ? Lang.T("Muted") : $"{level * 100:0}", subject: Glyph.Volume);
     }
@@ -478,7 +488,7 @@ public partial class IslandWindow
     // ------------------------------------------------------------------ audio-reactive bars + album-art colour
     private void UpdateEqualizerDrive()
     {
-        var run = CMedia.Visibility == Visibility.Visible && Hub.Media.IsPlaying && IsVisible && !_expanded && !_card && CNormal.Visibility == Visibility.Visible && Hub.Power.IsScreenShowing;
+        var run = CMedia.Visibility == Visibility.Visible && Hub.Media.IsPlaying && IsVisible && !_expanded && !_card && !_autoHidden && CNormal.Visibility == Visibility.Visible && Hub.Power.IsScreenShowing;
         var reactive = S.AudioReactive && !Motion.Still;
         if (CEq.External != reactive) { CEq.Set(false); CEq.External = reactive; }
         CEq.Set(run);
@@ -557,7 +567,7 @@ public partial class IslandWindow
             Motion.To(ArtWashB, OpacityProperty, 0, 600, Motion.EaseInOut);
             return;
         }
-        _washOnA = !_washOnA;
+        _washOnA = ArtWashA.Opacity <= ArtWashB.Opacity;   // the fainter one changes its colours, also when songs are skipped quickly
         var (show, hide) = _washOnA ? (ArtWashA, ArtWashB) : (ArtWashB, ArtWashA);
         show.Background = sky ?? WashBrush(_artPalette!);
         Motion.To(show, OpacityProperty, 1, 900, Motion.EaseInOut);

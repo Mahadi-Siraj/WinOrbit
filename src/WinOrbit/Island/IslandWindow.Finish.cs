@@ -44,7 +44,7 @@ public partial class IslandWindow
         void Closed()
         {
             if (_cardId != id || !_card) return;
-            ink.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Done, TimeSpan.FromMilliseconds(still ? 0 : 160)));
+            Motion.Tint(ink, Done, still ? 0 : 160);
             CardTileFill.Background = TileFill(Done);
             Motion.To(CardGlyph, OpacityProperty, 0, 90);
             CardCheck.Visibility = Visibility.Visible;

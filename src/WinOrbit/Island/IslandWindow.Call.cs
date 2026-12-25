@@ -41,8 +41,7 @@ public partial class IslandWindow
         _callLoudness = () => MicMeter.Level(CallDemo ? Math.Pow(_rng.NextDouble(), 2.2) * 0.35 : Mic.Peak()) - 0.18;
         // The button acts on the press and keeps it, so pressing it never drags or opens the island, and it
         // doesn't depend on the release reaching it (the glass squashes slightly under a press).
-        CCallMute.MouseLeftButtonDown += (_, e) => { e.Handled = true; ToggleCallMute(); };
-        CCallMute.MouseLeftButtonUp += (_, e) => e.Handled = true;
+        CCallMute.Pressed += ToggleCallMute;
         IsVisibleChanged += (_, _) => { UpdateCallDrive(); if (!IsVisible) SetWheelHook(false); };
         Pill.MouseEnter += (_, _) => SetWheelHook(true);
         Pill.MouseLeave += (_, _) => SetWheelHook(false);
@@ -109,7 +108,7 @@ public partial class IslandWindow
     private void UpdateCallDrive()
     {
         if (_callTimer is null) return;
-        var run = _callShown && IsVisible && !_expanded && CNormal.Visibility == Visibility.Visible && !_card && Hub.Power.IsScreenShowing;
+        var run = _callShown && IsVisible && !_expanded && CNormal.Visibility == Visibility.Visible && !_card && !_autoHidden && Hub.Power.IsScreenShowing;
         // With Reduced Motion the bars rest still; the mute state is still kept current.
         var still = Motion.Still;
         _callLoop!.Run(run && !_callMuted && !still);

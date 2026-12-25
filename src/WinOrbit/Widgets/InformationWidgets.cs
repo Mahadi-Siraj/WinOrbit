@@ -98,11 +98,14 @@ internal sealed class WeatherWidget : WidgetView
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(31) };
     private readonly StackPanel _body = new() { VerticalAlignment = VerticalAlignment.Center };
     private const double ForecastHeight = 200, LineHeight = 300;
+    private int Room => Instance.Height < ForecastHeight ? 0 : Instance.Height < LineHeight ? 1 : 2;
+    private int _room;
 
     public WeatherWidget(WidgetInstance i) : base(i)
     {
         Children.Add(_body);
         _timer.Tick += async (_, _) => await Refresh(false);
+        SizeChanged += (_, _) => { if (Running && Room != _room) OnWeatherChanged(); };   // pulled taller: there is room for the next days
         if (Line)
         {
             Background = Brushes.Transparent;   // the whole line answers the pointer, not only its letters
@@ -113,6 +116,7 @@ internal sealed class WeatherWidget : WidgetView
     private async Task Refresh(bool force)
     {
         _body.Children.Clear();
+        _room = Room;
         var p = Hub.Settings.Privacy;
         if (!Hub.Weather.Enabled)
         {

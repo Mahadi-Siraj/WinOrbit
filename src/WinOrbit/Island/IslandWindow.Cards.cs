@@ -110,13 +110,12 @@ public partial class IslandWindow
                 else { Card.Opacity = 0; Motion.To(Card, OpacityProperty, 1, 180); }
             }
             // The tile lands first (Lively: with a small bounce); the title and subtitle glide in a beat behind it.
-            CardTileScale.ScaleX = CardTileScale.ScaleY = feel.PopFrom(fresh ? 0.6 : 0.88);
+            var tileFrom = feel.PopFrom(fresh ? 0.6 : 0.88);
             var tileDamping = feel.IsCalm ? 0.92 : 0.7;
-            Springs.To(CardTileScale, ScaleTransform.ScaleXProperty, 1, 0.36, tileDamping);
-            Springs.To(CardTileScale, ScaleTransform.ScaleYProperty, 1, 0.36, tileDamping);
-            CardTitleShift.X = feel.IsCalm ? 4 : 12; CardSubShift.X = feel.IsCalm ? 6 : 20;
-            Springs.To(CardTitleShift, TranslateTransform.XProperty, 0, 0.42, feel.IsCalm ? 0.95 : 0.85);
-            Springs.To(CardSubShift, TranslateTransform.XProperty, 0, 0.52, feel.IsCalm ? 0.95 : 0.85);
+            Springs.From(CardTileScale, ScaleTransform.ScaleXProperty, tileFrom, 1, 0.36, tileDamping);
+            Springs.From(CardTileScale, ScaleTransform.ScaleYProperty, tileFrom, 1, 0.36, tileDamping);
+            Springs.From(CardTitleShift, TranslateTransform.XProperty, feel.IsCalm ? 4 : 12, 0, 0.42, feel.IsCalm ? 0.95 : 0.85);
+            Springs.From(CardSubShift, TranslateTransform.XProperty, feel.IsCalm ? 6 : 20, 0, 0.52, feel.IsCalm ? 0.95 : 0.85);
         }
         else
         {
@@ -237,8 +236,7 @@ public partial class IslandWindow
                 Springs.To(CardKnobShift, TranslateTransform.XProperty, on ? travel : 0, 0.3, bounce);
                 Springs.To(CardKnob, WidthProperty, knob, 0.34, bounce);
             });
-            track.BeginAnimation(SolidColorBrush.ColorProperty,
-                new System.Windows.Media.Animation.ColorAnimation(on ? color : SwitchOff, TimeSpan.FromMilliseconds(!Motion.Still ? 200 : 0)));
+            Motion.Tint(track, on ? color : SwitchOff, 200);
         };
         _switchDelay.Start();
     }

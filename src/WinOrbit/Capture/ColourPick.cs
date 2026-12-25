@@ -176,9 +176,7 @@ internal sealed class ColourOverlay : FrozenWindow
         if (Motion.Still) return;
         foreach (var p in new[] { ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty })
         {
-            _scale.BeginAnimation(p, null);
-            _scale.SetValue(p, from);
-            Springs.To(_scale, p, 1, 0.4, 0.6);
+            Springs.From(_scale, p, from, 1, 0.4, 0.6);
         }
     }
 
@@ -340,6 +338,6 @@ internal sealed class ColourOverlay : FrozenWindow
         foreach (var p in new[] { ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty }) Motion.To(_scale, p, 0.1, 380);
         Motion.To(_place, TranslateTransform.XProperty, island.X - Size / 2, 380);
         Motion.To(_place, TranslateTransform.YProperty, island.Y - Size / 2, 380);
-        return Task.Delay(330);
+        return Task.Delay((int)(330 * Motion.TimeScale));
     }
 }

@@ -11,7 +11,8 @@ public static class Calculator
     public static bool TryEvaluate(string input, out double result)
     {
         result = 0;
-        var s = input.Trim().TrimStart('=').Replace('×', '*').Replace('÷', '/').Replace(',', '.').Replace(" ", "");
+        var s = input.Trim().TrimStart('=').Replace('×', '*').Replace('÷', '/').Replace(" ", "");
+        s = Plain(s);
         if (s.Length is 0 or > 200) return false;   // a pasted page of brackets would run the parser out of stack
         // Needs at least one operator or function so a plain number or word isn't treated as a sum.
         if (!s.Any(c => "+-*/^%()".Contains(c)) && !s.Contains("sqrt") && !s.Contains("pi")) return false;
@@ -23,6 +24,10 @@ public static class Calculator
         }
         catch { return false; }
     }
+
+    /// <summary>1,250 and 1,234,567.5 are thousands, as <see cref="Format"/> writes them; any other comma is a decimal one (1,5).</summary>
+    internal static string Plain(string s) =>
+        System.Text.RegularExpressions.Regex.Replace(s, @"(?<![\d.,])[1-9]\d{0,2}(,\d{3})+(?![\d,])", m => m.Value.Replace(",", "")).Replace(',', '.');
 
     public static string Format(double v)
     {
@@ -127,7 +132,7 @@ public static class Units
         // forms: "10 km to mi" or "10km to mi"
         if (parts.Length == 3 && parts[1] is "to" or "in") parts = SplitNumber(parts[0]).Concat(parts[1..]).ToArray();
         if (parts.Length != 4 || parts[2] is not ("to" or "in")) return false;
-        if (!double.TryParse(parts[0].Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var value)) return false;
+        if (!double.TryParse(Calculator.Plain(parts[0]), NumberStyles.Float, CultureInfo.InvariantCulture, out var value)) return false;
         string from = parts[1], to = parts[3];
 
         if (Temp(from) is { } tf && Temp(to) is { } tt)

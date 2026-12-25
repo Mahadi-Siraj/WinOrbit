@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Automation.Peers;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -99,10 +100,38 @@ public partial class IslandWindow
         return FileShelf.Summary(files, all - files) + (all == 0 ? "" : Lang.T(" · drag out to use"));
     }
 
-    /// <summary>A short word: on the capsule, or in the heading while the shelf's page covers it.</summary>
-    private void Say(string glyph, string text, double seconds)
+    /// <summary>An answer to something done here: on the capsule, in the shelf's heading, or at the foot of the open panel.</summary>
+    internal void Say(string glyph, string text, double seconds)
     {
-        if (ShelfInView) Note(text, Math.Max(seconds, 3)); else Peek(glyph, text, seconds);
+        if (!IsVisible) return;
+        if (ShelfInView && !_editingTabs) Note(text, Math.Max(seconds, 3));
+        else if (_expanded) Tell(glyph, text, Math.Max(seconds, 3));
+        else Peek(glyph, text, seconds);
+    }
+
+    private Border? _told;
+    private int _tells;
+
+    private void Tell(string glyph, string text, double seconds)
+    {
+        if (_told is null)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { Ui.Icon("", 12, "T.Accent").With(t => { t.Margin = new Thickness(0, 0, 8, 0); t.VerticalAlignment = VerticalAlignment.Center; }), Ui.Text("", "Text.Body", 12.5).With(t => t.TextTrimming = TextTrimming.CharacterEllipsis) } };
+            _told = new Border { Child = row, CornerRadius = new CornerRadius(14), Padding = new Thickness(12, 6, 14, 6), Margin = new Thickness(8), BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false, Opacity = 0 };
+            _told.SetResourceReference(Border.BackgroundProperty, "T.Popup");
+            _told.SetResourceReference(Border.BorderBrushProperty, "T.Stroke");
+            Grid.SetRow(_told, 1);
+            Panel.SetZIndex(_told, 2);
+            Expanded.Children.Add(_told);
+        }
+        var parts = ((StackPanel)_told.Child).Children;
+        ((TextBlock)parts[0]).Text = glyph;
+        ((TextBlock)parts[1]).Text = text;
+        parts[1].SetValue(MaxWidthProperty, Math.Max(120, Expanded.Width - 80));
+        Announce((TextBlock)parts[1]);
+        Motion.To(_told, OpacityProperty, 1, 160);
+        var mine = ++_tells;
+        Ui.After((int)(seconds * 1000), () => { if (mine == _tells) Motion.To(_told, OpacityProperty, 0, 220); });
     }
 
     private void Note(string text, double seconds = 6)

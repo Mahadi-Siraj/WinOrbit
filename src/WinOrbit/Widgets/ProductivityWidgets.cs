@@ -192,7 +192,8 @@ internal sealed class TasksWidget : WidgetView
             var text = new TextBlock { Text = task.Text, TextWrapping = TextWrapping.Wrap, FontSize = 13, Opacity = task.Done ? 0.5 : 1, TextDecorations = task.Done ? TextDecorations.Strikethrough : null };
             var check = new CheckBox { IsChecked = task.Done, Content = text };
             System.Windows.Automation.AutomationProperties.SetName(check, task.Text);
-            check.Click += (_, _) => TaskLists.Change(Instance, task, check.IsChecked == true);
+            check.Checked += (_, _) => TaskLists.Change(Instance, task, true);
+            check.Unchecked += (_, _) => TaskLists.Change(Instance, task, false);
             row.Children.Add(check);
             var del = Ui.IconButton(Glyph.Cancel, "Delete task", () => Remove(task), 24).At(0, 1);
             del.Opacity = 0;

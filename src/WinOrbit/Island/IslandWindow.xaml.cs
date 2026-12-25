@@ -322,8 +322,9 @@ public partial class IslandWindow : Window
             Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
             {
                 Springs.To(Pill, OpacityProperty, Math.Clamp(S.Opacity, 0.3, 1), 0.38, Springs.Smooth);
-                Motion.To(PillShift, TranslateTransform.XProperty, 0, 520, Motion.Spring);
-                Motion.To(PillShift, TranslateTransform.YProperty, 0, 520, Motion.Spring);
+                if (_autoHidden) return;   // tucked away before it got to come in
+                Springs.To(PillShift, TranslateTransform.XProperty, 0, Feel.OpenResponse, Feel.OpenDamping);
+                Springs.To(PillShift, TranslateTransform.YProperty, 0, Feel.OpenResponse, Feel.OpenDamping);
             });
         }
     }
@@ -375,8 +376,8 @@ public partial class IslandWindow : Window
         {
             // Resizing from Settings while the island is open: it grows or shrinks to the new size in place.
             Expanded.Height = HeightFor(_tab) - 24;
-            Springs.To(Pill, WidthProperty, ExpandedWidth, 0.4, 0.86);
-            Springs.To(Pill, HeightProperty, HeightFor(_tab), 0.4, 0.86);
+            Springs.To(Pill, WidthProperty, ExpandedWidth, Feel.FitResponse, Feel.FitDamping);
+            Springs.To(Pill, HeightProperty, HeightFor(_tab), Feel.FitResponse, Feel.FitDamping);
         }
         ApplyShape();
         ApplyMaterial();
@@ -404,8 +405,8 @@ public partial class IslandWindow : Window
         ApplyCorners();
         Pill.RefreshShadowClip();
         if (_expanded || _card) return;
-        Springs.To(Pill, HeightProperty, CollapsedHeight, 0.45, 0.8);
-        Springs.To(this, RadiusProperty, CollapsedRadius, 0.45, 0.8);
+        Springs.To(Pill, HeightProperty, CollapsedHeight, Feel.FitResponse, Feel.FitDamping);
+        Springs.To(this, RadiusProperty, CollapsedRadius, Feel.FitResponse, Feel.FitDamping);
     }
 
     private void ApplyMaterial()

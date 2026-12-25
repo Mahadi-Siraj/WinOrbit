@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using WinOrbit.Design;
@@ -260,14 +261,15 @@ public partial class IslandWindow
         if (typing) return;
         var tabs = ActiveTabs();
         var i = Math.Max(0, tabs.IndexOf(_tab));
-        if (e.Key is Key.Right or Key.Left && Keyboard.FocusedElement is not (Slider or Day.DayLine or WeatherThread))
+        if (e.Key is Key.Right or Key.Left && Keyboard.Modifiers == ModifierKeys.None && Keyboard.FocusedElement is not (Slider or PillSlider or Day.DayLine or WeatherThread or Press)
+            && !(_tab == "focus" && TabFocus.IsKeyboardFocusWithin && Keyboard.FocusedElement is RadioButton))
         {
             var next = tabs[(i + (e.Key == Key.Right ? 1 : tabs.Count - 1)) % tabs.Count];
             ShowTab(next);
             e.Handled = true;
         }
-        else if (e.Key == Key.Space && _tab == "media" && Keyboard.FocusedElement is not Button) { Hub.Media.PlayPause(); e.Handled = true; }
-        else if (e.Key == Key.Space && _tab == "focus" && Keyboard.FocusedElement is not Button) { Hub.Timers.Toggle(); e.Handled = true; }
+        else if (e.Key == Key.Space && _tab == "media" && Keyboard.FocusedElement is not ButtonBase) { Hub.Media.PlayPause(); e.Handled = true; }
+        else if (e.Key == Key.Space && _tab == "focus" && Keyboard.FocusedElement is not ButtonBase) { Hub.Timers.Toggle(); e.Handled = true; }
         else if (e.Key is >= Key.D1 and <= Key.D9 && Keyboard.Modifiers == ModifierKeys.None)
         {
             var n = e.Key - Key.D1;   // 1–9 pick a module

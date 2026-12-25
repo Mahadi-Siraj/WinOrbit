@@ -880,6 +880,8 @@ public sealed class UserData
 {
     public Dictionary<string, string> Notes { get; set; } = new();
     public Dictionary<string, List<TaskItem>> Tasks { get; set; } = new();
+    /// <summary>Somebody wrote in the widget with this number: a note or tasks.</summary>
+    internal bool HasWords(string widget) => Notes.TryGetValue(widget, out var note) && !string.IsNullOrWhiteSpace(note) || Tasks.TryGetValue(widget, out var tasks) && tasks is { Count: > 0 };
     public List<FocusSession> Sessions { get; set; } = new();
     /// <summary>Clipboard items the user pinned (text only). Unpinned history lives in memory and is never written to disk.</summary>
     public List<string> ClipPins { get; set; } = new();

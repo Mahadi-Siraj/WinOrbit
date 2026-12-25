@@ -125,6 +125,12 @@ internal sealed class RecordWidget : WidgetView
 
     private void Slide(bool glide, Action? done = null)
     {
+        // A hand, a new size or the screen cut in while the last record went home: the new one is on at once.
+        if (_changing && done is null)
+        {
+            _changing = false;
+            if (Running) { Show(); if (!_holding) Drive(); }
+        }
         if (glide) { Springs.To(_slide, TranslateTransform.XProperty, Home, 0.62, 0.86, done); return; }
         Springs.Stop(_slide, TranslateTransform.XProperty);
         _slide.X = Home;

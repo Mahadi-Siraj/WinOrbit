@@ -42,7 +42,9 @@ public sealed class DownloadWatcher : IDisposable
         if (!on) { _watcher?.Dispose(); _watcher = null; _active.Clear(); _stale.Stop(); Active = null; Last = null; return; }
         try
         {
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+            // Where Windows says it is: many keep it on another drive.
+            var dir = Native.KnownFolder(new Guid("374DE290-123F-4565-9164-39C4925E467B"));
+            if (!Directory.Exists(dir)) dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
             if (!Directory.Exists(dir)) return;
             _watcher = new FileSystemWatcher(dir) { NotifyFilter = NotifyFilters.FileName | NotifyFilters.Size | NotifyFilters.LastWrite, EnableRaisingEvents = true };
             _watcher.Created += (_, e) => _ui.BeginInvoke(() => Touch(e.FullPath));
@@ -270,6 +272,8 @@ public sealed class IslandController
     /// <summary>Opens the island on this tab, or just opens it when the tab isn't among the user's own.</summary>
     internal void OpenTab(string tab) { if (_windows.Count > 0) _windows[0].ExpandOn(tab); }
     public void Expand() { if (_windows.Count > 0) _windows[0].Expand(false); }
+    /// <summary>The answer to something done on the island itself, also while it is open.</summary>
+    public void Say(string glyph, string text) { foreach (var w in _windows) w.Say(glyph, text, 3); }
     public void Peek(string glyph, string text) { foreach (var w in _windows) w.Peek(glyph, text); }
     /// <summary>Windows' microphone mute on or off, and every island says so. When none can, two notes do.</summary>
     /// <param name="shown">Whoever asks shows the answer itself.</param>

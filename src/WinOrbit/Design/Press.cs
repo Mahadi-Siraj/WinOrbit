@@ -24,10 +24,33 @@ public class Press : Border
         SetResourceReference(FocusVisualStyleProperty, "Focus");
     }
 
+    /// <summary>It answers the press itself, not the release: for a button on the capsule, which gives way under the pointer.</summary>
+    public bool OnDown { get; set; }
+
+    private bool _down;
+
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonDown(e);
+        _down = !OnDown;
+        if (!OnDown || e.Handled) return;
+        e.Handled = true;
+        Pressed?.Invoke();
+    }
+
+    protected override void OnMouseLeave(MouseEventArgs e)
+    {
+        base.OnMouseLeave(e);
+        _down = false;
+    }
+
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonUp(e);
-        if (e.Handled || OnButton(e.OriginalSource)) return;
+        if (OnDown) { e.Handled = true; return; }
+        var here = _down;   // letting go of something that was dragged across is no press
+        _down = false;
+        if (!here || e.Handled || OnButton(e.OriginalSource)) return;
         e.Handled = true;
         Pressed?.Invoke();
     }

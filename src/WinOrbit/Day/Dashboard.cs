@@ -391,10 +391,8 @@ public sealed class Dashboard : ScreenWindow
         Render();
         if (Motion.Still) return;
         if (_horizon.RenderTransform is not TranslateTransform slide || slide.IsFrozen) _horizon.RenderTransform = slide = new TranslateTransform();
-        slide.X = 70 * side;
-        _horizon.Opacity = 0.25;
-        Springs.To(slide, TranslateTransform.XProperty, 0, 0.42, Springs.Smooth);
-        Springs.To(_horizon, OpacityProperty, 1, 0.3, Springs.Smooth);
+        Springs.From(slide, TranslateTransform.XProperty, 70 * side, 0, 0.42, Springs.Smooth);
+        Springs.From(_horizon, OpacityProperty, 0.25, 1, 0.3, Springs.Smooth);
     }
 
     /// <summary>Takes a task or a ticket in hand.</summary>

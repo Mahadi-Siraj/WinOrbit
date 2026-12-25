@@ -249,11 +249,21 @@ public partial class IslandWindow
         {
             if (e.ClickCount != 2 || FindParent<Button>((DependencyObject)e.OriginalSource) is not null) return;
             e.Handled = true;
+            Use();
+        };
+        chip.KeyDown += (_, e) =>
+        {
+            if (e.Key is not (Key.Enter or Key.Space) || !chip.IsKeyboardFocused) return;
+            e.Handled = true;
+            Use();
+        };
+        void Use()
+        {
             if (link) { OpenLink(item.Text); return; }
             if (text) { CopyShelfText(item.Text); return; }
             // Programs and scripts are never started from the island: they're shown in their folder instead.
             if (Directory.Exists(item.Path) || SafeToOpen(item.Path)) OpenFile(item.Path); else ShowInFolder(item.Path);
-        };
+        }
         DragSource(chip, () => text
             ? new DataObject(DataFormats.UnicodeText, item.Text)
             : new DataObject(DataFormats.FileDrop, new[] { item.Path }),
@@ -349,7 +359,7 @@ public partial class IslandWindow
 
     private void CopyShelfText(string text)
     {
-        try { Clipboard.SetText(text); Peek(Glyph.Copy, Lang.T("Copied — press Ctrl+V to paste"), 1.6); }
+        try { Clipboard.SetText(text); Say(Glyph.Copy, Lang.T("Copied — press Ctrl+V to paste"), 1.6); }
         catch (Exception ex) { Log.Warn("Shelf copy: " + ex.Message); }
     }
 
@@ -368,9 +378,9 @@ public partial class IslandWindow
             data.SetImage(img);
             data.SetFileDropList(new System.Collections.Specialized.StringCollection { path });
             Clipboard.SetDataObject(data, true);
-            Peek(Glyph.Copy, Lang.T("Picture copied — press Ctrl+V to paste"), 1.8);
+            Say(Glyph.Copy, Lang.T("Picture copied — press Ctrl+V to paste"), 1.8);
         }
-        catch (Exception ex) { Log.Warn("Shelf copy picture: " + ex.Message); Peek(Glyph.Warning, Lang.T("Couldn't copy that picture"), 1.8); }
+        catch (Exception ex) { Log.Warn("Shelf copy picture: " + ex.Message); Say(Glyph.Warning, Lang.T("Couldn't copy that picture"), 1.8); }
     }
 
     /// <summary>Only web addresses (http/https) are ever opened, in the default browser, and only on a double-click.</summary>

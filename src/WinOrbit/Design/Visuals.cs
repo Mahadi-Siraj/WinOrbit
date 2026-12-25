@@ -244,6 +244,9 @@ public sealed class MonthView : Grid
         Children.Add(_header);
         SetRow(_days, 2);
         Children.Add(_days);
+        // One stop for Tab; the arrows go from day to day.
+        System.Windows.Input.KeyboardNavigation.SetTabNavigation(_days, System.Windows.Input.KeyboardNavigationMode.Once);
+        System.Windows.Input.KeyboardNavigation.SetDirectionalNavigation(_days, System.Windows.Input.KeyboardNavigationMode.Contained);
         Loaded += (_, _) => Build();
     }
 
@@ -285,6 +288,7 @@ public sealed class MonthView : Grid
             _header.Children.Add(t);
         }
 
+        var hadFocus = _days.IsKeyboardFocusWithin;
         _days.Children.Clear();
         var offset = ((int)_month.DayOfWeek - (int)first + 7) % 7;
         var start = _month.AddDays(-offset);
@@ -317,14 +321,12 @@ public sealed class MonthView : Grid
                 mark.SetResourceReference(Shape.FillProperty, date == DateTime.Today ? "T.OnAccent" : "T.Accent");
                 cell.Children.Add(mark);
             }
-            if (DayClicked is not null)
-            {
-                cell.Background = Brushes.Transparent;   // hit-testable across the whole cell
-                cell.Cursor = System.Windows.Input.Cursors.Hand;
-                var day = date;
-                cell.MouseLeftButtonUp += (_, e) => { e.Handled = true; DayClicked?.Invoke(day); };
-            }
-            _days.Children.Add(cell);
+            if (DayClicked is null) { _days.Children.Add(cell); continue; }
+            var press = new Press { Child = cell, HorizontalAlignment = HorizontalAlignment.Center, CornerRadius = new CornerRadius(CellSize / 2) };
+            System.Windows.Automation.AutomationProperties.SetName(press, date.ToString("D", culture));
+            press.Pressed += () => DayClicked?.Invoke(date);
+            _days.Children.Add(press);
+            if (hadFocus && date == (Selected ?? DateTime.Today)) Dispatcher.BeginInvoke(() => press.Focus());
         }
     }
 }

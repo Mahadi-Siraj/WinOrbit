@@ -35,7 +35,7 @@ public sealed class ProfilesPage : PageBase
         var a = Hub.Settings.Automation;
         var names = Hub.Profiles.All.Select(p => p.Name).ToList();
         var ids = Hub.Profiles.All.Select(p => p.Id).ToList();
-        var body = new StackPanel { IsEnabled = a.Enabled, Opacity = a.Enabled ? 1 : 0.5 };
+        var body = new StackPanel { IsEnabled = a.Enabled };
 
         body.Children.Add(Kit.ToggleRow("When a fullscreen app or game is running", "Switch to the chosen profile, and back again when it closes.", a.FullscreenRule, v => { a.FullscreenRule = v; Hub.Store.Save(); }, false, Glyph.Game));
         body.Children.Add(Kit.Row("Fullscreen profile", null, Kit.Combo(names, Math.Max(0, ids.IndexOf(a.FullscreenProfileId)), i => { a.FullscreenProfileId = ids[i]; Hub.Store.Save(); })));
@@ -72,7 +72,7 @@ public sealed class ProfilesPage : PageBase
             Kit.ToggleRow("Switch profiles automatically", null, a.Enabled, v =>
             {
                 a.Enabled = v; Hub.Store.Save(); Hub.Profiles.ArmTimeRules();
-                body.IsEnabled = v; body.Opacity = v ? 1 : 0.5;
+                body.IsEnabled = v;
             }, false),
             body)));
     }
@@ -178,13 +178,28 @@ public sealed partial class SettingsPage : PageBase
         var choices = Lang.Choices(Lang.OwnCodes());
         var box = new ComboBox { Width = 200, ItemsSource = choices.Select(c => c.Own).ToList(), SelectedIndex = Math.Max(0, choices.ToList().FindIndex(c => c.Code.Equals(G.Language, StringComparison.OrdinalIgnoreCase))) };
         System.Windows.Automation.AutomationProperties.SetName(box, Lang.T("Language"));
-        box.SelectionChanged += (_, _) =>
+        // Only a choice that was meant counts: looking through the closed box with the arrows or the wheel would start WinOrbit again at every step.
+        box.PreviewKeyDown += (_, e) =>
         {
-            if (box.SelectedIndex < 0) return;
+            if (box.IsDropDownOpen || e.Key is Key.Tab or Key.Escape or Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl or Key.System) return;
+            box.IsDropDownOpen = true;
+            e.Handled = true;
+        };
+        box.PreviewMouseWheel += (_, e) =>
+        {
+            if (box.IsDropDownOpen) return;
+            e.Handled = true;
+            (VisualTreeHelper.GetParent(box) as UIElement)?.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = UIElement.MouseWheelEvent });
+        };
+        box.SelectionChanged += (_, _) => { if (!box.IsDropDownOpen) Take(); };
+        box.DropDownClosed += (_, _) => Take();
+        void Take()
+        {
+            if (box.SelectedIndex < 0 || choices[box.SelectedIndex].Code == G.Language) return;
             G.Language = choices[box.SelectedIndex].Code;
             Hub.Store.Save();
             if (Lang.Pick(G.Language, Lang.Windows, Lang.OwnCodes()) != Lang.Code) App.Current.Restart(page);
-        };
+        }
         return box;
     }
 
@@ -271,7 +286,7 @@ public sealed partial class SettingsPage : PageBase
         foreach (var fold in AddOnFolds()) Children.Add(fold);
 
         // ---- privacy ----
-        var weatherBody = new StackPanel { IsEnabled = P.NetworkAllowed, Opacity = P.NetworkAllowed ? 1 : 0.5 };
+        var weatherBody = new StackPanel { IsEnabled = P.NetworkAllowed };
         var place = Ui.Text(P.WeatherPlace.Length > 0 ? P.WeatherPlace : Lang.T("No place chosen"), "Text.Caption", 12.5);
         weatherBody.Children.Add(Kit.ToggleRow("Weather widget", "Weather data by Open-Meteo.com, free to use under CC BY 4.0 (no account, no key). Sends only the coordinates of the place you choose, at most twice an hour while the widget is visible.", P.WeatherEnabled, v => { P.WeatherEnabled = v; Hub.Store.Save(); Hub.Weather.Invalidate(); Hub.Widgets.Apply(); }, false, Glyph.Cloud));
         weatherBody.Children.Add(Kit.Row("Place", null, Kit.Buttons(place, Kit.Btn("Choose…", async () =>
@@ -314,7 +329,7 @@ public sealed partial class SettingsPage : PageBase
                 if (!v && (!Uri.TryCreate(AiChat.BaseUrl, UriKind.Absolute, out var address) || !NetworkGate.IsLoopback(address)))
                     Hub.AiChat.CancelRequests();
                 Hub.Store.Save(); Hub.Weather.Invalidate(); Hub.Widgets.Apply(); Updates.Apply();
-                weatherBody.IsEnabled = v; weatherBody.Opacity = v ? 1 : 0.5;
+                weatherBody.IsEnabled = v;
             }, false, Glyph.Globe),
             weatherBody,
         };
@@ -450,11 +465,15 @@ public sealed partial class SettingsPage : PageBase
 
     private void Reset()
     {
-        if (!Dialogs.Confirm("Reset WinOrbit?", "Settings, widgets and the island go back to how a new install starts. Your themes, profiles, saved looks, notes and tasks are kept. Windows settings are not touched.", "Reset")) return;
+        if (!Dialogs.Confirm("Reset WinOrbit?", "Settings, widgets and the island go back to how a new install starts. Your themes, profiles, saved looks, desks, launcher words, notes and tasks are kept. Windows settings are not touched.", "Reset")) return;
         var keepRain = Hub.Settings.Rainmeter;
         var fresh = new AppSettings { Rainmeter = keepRain };
         App.FreshSettings(fresh);
         fresh.Island.Looks = [.. Hub.Settings.Island.Looks];
+        fresh.General.Desks = G.Desks;
+        fresh.General.LauncherWords = G.LauncherWords;
+        // What was written in a widget is kept under its number.
+        fresh.Widgets.AddRange(Hub.Settings.Widgets.Where(w => Hub.Store.Data.HasWords(w.Id)));
         if (!Hub.Store.TryFlush() || !Json.Write(Paths.Settings, fresh, keepPrevious: true))
         {
             Dialogs.Message("Couldn’t reset WinOrbit", "Check free space and write access. Your current session is still open.");

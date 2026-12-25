@@ -41,7 +41,7 @@ internal static class QuickIntro
         if (Motion.Still) return;
         var k = Motion.TimeScale;
         var delay = TimeSpan.FromMilliseconds(DelayMs(index) * k);
-        el.BeginAnimation(UIElement.OpacityProperty, Hold(0, el.Opacity, delay, TimeSpan.FromMilliseconds(220 * k), Motion.EaseOut));
+        el.BeginAnimation(UIElement.OpacityProperty, Hold(0, (double)el.GetAnimationBaseValue(UIElement.OpacityProperty), delay, TimeSpan.FromMilliseconds(220 * k), Motion.EaseOut));
         var grow = Hold(0.86, 1, delay, TimeSpan.FromMilliseconds(420 * k), Motion.Spring);
         scale.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
         scale.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
@@ -365,13 +365,17 @@ public sealed class PillSlider : Grid
         MouseLeftButtonUp += (_, e) =>
         {
             if (!_dragging) return;
-            _dragging = false;
             ReleaseMouseCapture();
+            if (!_moved) Tapped?.Invoke();
+            e.Handled = true;
+        };
+        // Also when something takes the pointer away in the middle of a drag.
+        LostMouseCapture += (_, _) =>
+        {
+            _dragging = false;
             var damping = IslandTuning.Feel(Hub.Settings.Island).TapDamping;
             Springs.To(_scale, ScaleTransform.ScaleXProperty, 1, 0.34, damping);
             Springs.To(_scale, ScaleTransform.ScaleYProperty, 1, 0.34, damping);
-            if (!_moved) Tapped?.Invoke();
-            e.Handled = true;
         };
         MouseWheel += (_, e) => { if (IsEnabled) { Set(_level + Math.Sign(e.Delta) * 4, true); e.Handled = true; } };
         KeyDown += (_, e) =>

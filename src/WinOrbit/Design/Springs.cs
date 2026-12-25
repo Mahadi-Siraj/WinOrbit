@@ -41,6 +41,8 @@ public static class Springs
     private static bool _hooked;
     private static TimeSpan _last = TimeSpan.Zero;
     private static double _frame = 1 / 60.0;   // learned display frame length
+    private static int _late;                  // how many frames in a row took longer than that
+    private static double _least;              // the shortest of them
 
     /// <summary>Gentle, no overshoot. Good for sizes that must never dip below their target.</summary>
     public const double Smooth = 1.0;
@@ -81,6 +83,15 @@ public static class Springs
         if (distance <= most) return damping;
         var share = Math.Log(distance / most);
         return Math.Max(damping, share / Math.Sqrt(Math.PI * Math.PI + share * share));
+    }
+
+    /// <summary>Begin again at <paramref name="from"/>, also while the last journey is still under way.</summary>
+    public static void From(DependencyObject target, DependencyProperty property, double from, double to, double response, double damping, Action? done = null)
+    {
+        Stop(target, property);
+        (target as IAnimatable)?.BeginAnimation(property, null);
+        target.SetValue(property, from);
+        To(target, property, to, response, damping, done);
     }
 
     /// <summary>Push a value with a velocity impulse (units per second); it wobbles and returns to <paramref name="rest"/>.</summary>
@@ -133,6 +144,7 @@ public static class Springs
         if (_hooked) return;
         _hooked = true;
         _last = TimeSpan.Zero;
+        _late = 0;
         CompositionTarget.Rendering += OnFrame;
     }
 
@@ -177,8 +189,7 @@ public static class Springs
         // Frame-locked stepping: every rendered frame advances the motion by one display frame. A late frame
         // (the UI thread was busy) then costs a moment of time instead of a visible jump — motion stays even.
         // The frame length is learned from the display, so 60, 120 and 144 Hz all run at true speed.
-        if (gap < _frame * 1.5) _frame += (gap - _frame) * 0.1;
-        _frame = Math.Clamp(_frame, 1 / 240.0, 1 / 30.0);
+        Learn(ref _frame, ref _late, ref _least, gap);
         var dt = Math.Min(gap, _frame);
 
         List<Action>? callbacks = null;
@@ -204,6 +215,21 @@ public static class Springs
         ThisFrame.Clear();   // don't keep finished windows' elements alive until the next frame
         if (Active.Count == 0) Unhook();
         if (callbacks is not null) foreach (var c in callbacks) c();
+    }
+
+    /// <summary>
+    /// One late frame says nothing about the display, but six in a row do: the screen went from 144 to 60 Hz, or the
+    /// window moved to another one. Without that every spring would run in slow motion from then on.
+    /// </summary>
+    internal static void Learn(ref double frame, ref int late, ref double least, double gap)
+    {
+        if (gap < frame * 1.5) { frame += (gap - frame) * 0.1; late = 0; }
+        else
+        {
+            least = late == 0 ? gap : Math.Min(least, gap);
+            if (++late >= 6) { frame = least; late = 0; }
+        }
+        frame = Math.Clamp(frame, 1 / 240.0, 1 / 30.0);
     }
 
     /// <summary>Advance one spring by dt using the exact solution of the damped oscillator, so it is stable at any frame rate.</summary>

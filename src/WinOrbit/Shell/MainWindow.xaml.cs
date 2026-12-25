@@ -57,11 +57,11 @@ public partial class MainWindow : Window
         if (!layered || Hub.Settings.General.ForceSoftwareRendering)
             RenderGuard.Attach(this, Frame, () => { _software = true; ApplyBackdrop(); }, () => NotShown?.Invoke());
         Hub.Theme.Applied += OnTheme;
-        Hub.Profiles.Changed += UpdateProfileChip;
+        Hub.Profiles.Changed += OnProfiles;
         Closed += (_, _) =>
         {
             Hub.Theme.Applied -= OnTheme;
-            Hub.Profiles.Changed -= UpdateProfileChip;
+            Hub.Profiles.Changed -= OnProfiles;
             _current?.Leave();
         };
         StateChanged += (_, _) =>
@@ -401,6 +401,17 @@ public partial class MainWindow : Window
         var offset = Scroller.VerticalOffset;
         Show(true);
         Scroller.ScrollToVerticalOffset(offset);
+    }
+
+    private IslandSettings _shownFor = Hub.Settings.Island;
+
+    /// <summary>A profile brings its own settings; the open page was still holding on to the old ones.</summary>
+    private void OnProfiles()
+    {
+        UpdateProfileChip();
+        if (ReferenceEquals(_shownFor, Hub.Settings.Island)) return;
+        _shownFor = Hub.Settings.Island;
+        Dispatcher.BeginInvoke(Reload);
     }
 
     private void UpdateProfileChip()

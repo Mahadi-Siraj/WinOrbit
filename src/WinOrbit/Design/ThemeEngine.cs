@@ -243,6 +243,7 @@ public sealed class ThemeEngine
 
         Motion.Intensity = SurfaceTokens.MotionLevel(t.Animation, _store.Settings.General.ReducedMotion,
             SystemParameters.ClientAreaAnimation, SystemParameters.HighContrast);
+        _resources["M.Popup"] = Motion.Still ? System.Windows.Controls.Primitives.PopupAnimation.None : System.Windows.Controls.Primitives.PopupAnimation.Fade;
 
         _wallpaper.SetGlass(g.Blur, g.BackdropSaturation);
         Applied?.Invoke();
@@ -363,7 +364,10 @@ public sealed class ThemeEngine
 
         r["F.Family"] = new FontFamily(FontName(t.FontFamily) + ", Segoe UI Variable Display, Segoe UI");
         var fs = Math.Clamp(t.FontScale, 0.85, 1.3);
+        r["F.Label"] = 11.0 * fs;
         r["F.Caption"] = 12.0 * fs;
+        r["F.Control"] = 13.0 * fs;
+        r["F.Line"] = 20.0 * fs;
         r["F.Body"] = 14.0 * fs;
         r["F.Sub"] = 16.0 * fs;
         r["F.Title"] = 22.0 * fs;
@@ -641,9 +645,23 @@ public static class Motion
             done?.Invoke();
             return;
         }
-        var anim = new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms * TimeScale)) { EasingFunction = ease ?? EaseOut };
+        // The end value is the property's own from the start and the animation lets go when it is over: held for ever, it
+        // would hide every value set later.
+        var on = (DependencyObject)target;
+        var anim = new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms * TimeScale)) { EasingFunction = ease ?? EaseOut, FillBehavior = FillBehavior.Stop };
+        if (on.GetValue(property) is double now && !double.IsNaN(now)) anim.From = now;
         if (done is not null) anim.Completed += (_, _) => done();
         target.BeginAnimation(property, anim, HandoffBehavior.SnapshotAndReplace);
+        on.SetValue(property, to);
+    }
+
+    /// <summary>A colour changes to another, at the theme's pace.</summary>
+    public static void Tint(SolidColorBrush brush, Color to, int ms)
+    {
+        var from = brush.Color;
+        brush.BeginAnimation(SolidColorBrush.ColorProperty, Still || ms <= 0 ? null
+            : new ColorAnimation(from, to, TimeSpan.FromMilliseconds(ms * TimeScale)) { EasingFunction = EaseOut, FillBehavior = FillBehavior.Stop });
+        brush.Color = to;
     }
 
     /// <summary>Critical fade, spring lift. A new entrance clears any animation still holding opacity.</summary>

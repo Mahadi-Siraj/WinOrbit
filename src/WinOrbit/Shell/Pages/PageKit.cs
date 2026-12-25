@@ -415,8 +415,9 @@ public static class Kit
             rb.Checked += (_, _) => changed(index);
             sp.Children.Add(rb);
         }
-        if (name is not null) System.Windows.Automation.AutomationProperties.SetName(sp, Lang.T(name));
-        host.Child = new SelectionTrack { Radius = 8, Children = { sp } };
+        var track = new SelectionTrack { Radius = 8, Children = { sp } };
+        if (name is not null) System.Windows.Automation.AutomationProperties.SetName(track, Lang.T(name));
+        host.Child = track;
         return host;
     }
 
@@ -563,7 +564,7 @@ public sealed class ColorField : Button
     {
         var (h0, s0, l0) = ColorMath.ToHsl(_color);
         double h = h0, s = s0, l = l0;
-        var popup = new Popup { PlacementTarget = this, Placement = PlacementMode.Bottom, StaysOpen = false, AllowsTransparency = true, PopupAnimation = PopupAnimation.Fade, VerticalOffset = 4 };
+        var popup = new Popup { PlacementTarget = this, Placement = PlacementMode.Bottom, StaysOpen = false, AllowsTransparency = true, PopupAnimation = Motion.Still ? PopupAnimation.None : PopupAnimation.Fade, VerticalOffset = 4 };
         // Frosted glass like the menus (see the ContextMenu style): blurred backdrop, theme lens, a frost layer for the text.
         var card = new GlassSurface { Width = 292, CornerRadius = new CornerRadius(14), Margin = new Thickness(12), SampleWallpaper = true, ShadowSize = 24 };
         var frost = new Border { CornerRadius = new CornerRadius(14), IsHitTestVisible = false };
@@ -609,7 +610,8 @@ public sealed class ColorField : Button
         Slider hs = Make(360, h, v => h = v), ss = Make(1, s, v => s = v), ls = Make(1, l, v => l = v);
         foreach (var (label, track, slider) in new[] { ("Hue", Track(hueBrush), hs), ("Saturation", Track(satBrush), ss), ("Lightness", Track(litBrush), ls) })
         {
-            stack.Children.Add(Ui.Text(label, "Text.Label").With(t => t.Margin = new Thickness(0, 0, 0, 4)));
+            System.Windows.Automation.AutomationProperties.SetName(slider, Lang.T(label));
+            stack.Children.Add(Ui.Text(Lang.T(label), "Text.Label").With(t => t.Margin = new Thickness(0, 0, 0, 4)));
             stack.Children.Add(track);
             stack.Children.Add(slider);
         }
@@ -642,6 +644,9 @@ public sealed class ColorField : Button
         popup.Child = card;
         Refresh();
         opening = false;
+        KeyboardNavigation.SetTabNavigation(card, KeyboardNavigationMode.Cycle);
+        card.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; popup.IsOpen = false; Focus(); } };
         popup.IsOpen = true;
+        if (IsKeyboardFocused) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () => hs.Focus());
     }
 }

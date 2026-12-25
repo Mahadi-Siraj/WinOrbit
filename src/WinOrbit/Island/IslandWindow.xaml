@@ -122,19 +122,19 @@
                         </StackPanel>
                         <!-- Screen recording (IslandWindow.Record.cs): a stop button, a blinking red dot and the time recorded -->
                         <StackPanel x:Name="CRec" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
-                            <Border x:Name="CRecStop" Width="24" Height="24" CornerRadius="12" Margin="-4,0,9,0" Cursor="Hand" Background="#38FF3B30"
+                            <d:Press x:Name="CRecStop" OnDown="True" Width="24" Height="24" CornerRadius="12" Margin="-4,0,9,0" Cursor="Hand" Background="#38FF3B30"
                                     ToolTip="{w:Text 'Stop recording'}" AutomationProperties.Name="{w:Text 'Stop recording'}">
                                 <Border Width="9" Height="9" CornerRadius="2.5" Background="#FF453A"/>
-                            </Border>
+                            </d:Press>
                             <Ellipse x:Name="CRecDot" Width="7" Height="7" Fill="#FF453A" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="CRecText" Text="0:00" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="#FF453A" Typography.NumeralAlignment="Tabular"/>
+                            <TextBlock x:Name="CRecText" Text="0:00" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource T.Danger}" Typography.NumeralAlignment="Tabular"/>
                         </StackPanel>
                         <!-- Microphone pill: an app is using the mic. A mute button, the app, and bars that follow your voice. -->
                         <StackPanel x:Name="CCall" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
-                            <Border x:Name="CCallMute" Width="24" Height="24" CornerRadius="12" Margin="-4,0,8,0" Cursor="Hand" Background="#33FF9F0A"
+                            <d:Press x:Name="CCallMute" OnDown="True" Width="24" Height="24" CornerRadius="12" Margin="-4,0,8,0" Cursor="Hand" Background="#33FF9F0A"
                                     ToolTip="{w:Text 'Mute the microphone'}" AutomationProperties.Name="{w:Text 'Mute the microphone'}">
                                 <TextBlock x:Name="CCallGlyph" Text="&#xE720;" Style="{StaticResource Icon}" FontSize="12" Foreground="#FF9F0A"/>
-                            </Border>
+                            </d:Press>
                             <TextBlock x:Name="CCallText" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" MaxWidth="170" TextTrimming="CharacterEllipsis"/>
                             <d:RollingText x:Name="CCallTime" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource T.Text2}"/>
                             <d:Equalizer x:Name="CCallEq" Margin="9,0,0,0" External="True"/>
@@ -401,7 +401,7 @@
                                     <Button Style="{StaticResource Button.Icon}" Content="&#xE768;" Width="30" Height="30" FontSize="12" ToolTip="{w:Text 'Show a lap in 20 seconds'}" AutomationProperties.Name="{w:Text 'Preview One Lap'}" Click="OnLapPreview"/>
                                 </StackPanel>
                                 <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,8,0,0"><Border Background="{DynamicResource T.Input}" CornerRadius="10" Padding="1" ToolTip="{w:Text 'What a focus block sounds like. When it goes quiet, the block is over.'}">
-                                    <d:SelectionTrack Radius="8"><StackPanel x:Name="FSounds" Orientation="Horizontal" AutomationProperties.Name="{w:Text 'Focus sound'}"/></d:SelectionTrack>
+                                    <d:SelectionTrack Radius="8" AutomationProperties.Name="{w:Text 'Focus sound'}"><StackPanel x:Name="FSounds" Orientation="Horizontal"/></d:SelectionTrack>
                                 </Border></Viewbox>
                             </StackPanel>
                         </Grid>

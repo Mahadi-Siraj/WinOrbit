@@ -254,10 +254,11 @@ internal sealed class QuoteWidget : WidgetView
         var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
         var mark = new TextBlock { Text = "“", FontSize = 30, FontWeight = FontWeights.Bold, LineHeight = 22, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, Margin = new Thickness(0, 0, 10, -8), VerticalAlignment = VerticalAlignment.Center };
         mark.SetResourceReference(TextBlock.ForegroundProperty, "T.Accent");
-        var next = WidgetLook.Caps("› Next quote", 10, "T.Text2");
-        next.Cursor = Cursors.Hand;
-        next.VerticalAlignment = VerticalAlignment.Center;
-        next.MouseLeftButtonUp += (_, e) => { Next(); e.Handled = true; };
+        // A button, so the widget doesn't take the press for a drag.
+        var next = new Button { Content = WidgetLook.Caps("› Next quote", 10, "T.Text2"), Padding = new Thickness(6, 3, 6, 3), Margin = new Thickness(-6, 0, 0, 0), MinHeight = 0, VerticalAlignment = VerticalAlignment.Center };
+        next.SetResourceReference(StyleProperty, "Button.Ghost");
+        System.Windows.Automation.AutomationProperties.SetName(next, Lang.T("Next quote"));
+        next.Click += (_, _) => Next();
         head.Children.Add(mark); head.Children.Add(next);
         sp.Children.Add(head);
         sp.Children.Add(_text);

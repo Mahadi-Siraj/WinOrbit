@@ -268,8 +268,10 @@ public sealed class IslandPage : PageBase
     {
         var boxes = new WrapPanel { Margin = new Thickness(0, 2, 0, 10) };
         var note = Ui.Text("", "Text.Caption");
+        var filling = false;
         void Refresh()
         {
+            filling = true;
             var shown = Island.ControlTiles.Shown(S.ControlTiles);
             var full = shown.Count >= Island.ControlTiles.Most;
             foreach (var box in boxes.Children.OfType<CheckBox>())
@@ -278,16 +280,20 @@ public sealed class IslandPage : PageBase
                 box.IsChecked = on;
                 box.IsEnabled = on ? shown.Count > 1 : !full;
             }
+            filling = false;
             note.Text = full ? Lang.T("All eight places are taken. Switch one off to swap it for another.") : Lang.F($"{shown.Count} of eight places used. A new one goes to the end.");
         }
         foreach (var (id, name) in Island.ControlTiles.All)
         {
             var box = new CheckBox { Content = name, Tag = id, Width = 140, Margin = new Thickness(0, 5, 8, 5) };
-            box.Click += (_, _) =>
+            void Switched(object s, RoutedEventArgs e)
             {
+                if (filling) return;
                 if (Island.ControlTiles.With(S.ControlTiles, id, box.IsChecked == true) is { } now) { S.ControlTiles = now; Save(); }
                 Refresh();
-            };
+            }
+            box.Checked += Switched;
+            box.Unchecked += Switched;
             boxes.Children.Add(box);
         }
         Refresh();
@@ -1016,7 +1022,7 @@ public sealed class WidgetsPage : PageBase
                 Kit.Switch(w.Visible, v => { Hub.Widgets.SetVisible(w, v); }, Lang.F($"Show {kind.Name}")),
                 Kit.Slider(0.2, 1, w.Opacity, v => { w.Opacity = Math.Round(v, 2); Hub.Widgets.WindowOf(w)?.ApplyAppearance(); Hub.Store.Save(); }, v => $"{v * 100:0}%", 110)
                     .With(s => Kit.NameFromLabel(s, Lang.F($"{kind.Name} opacity"), null)),
-                Ui.IconButton(Glyph.Delete, Lang.F($"Remove {kind.Name}"), () => { Hub.Widgets.Remove(w); RenderPlaced(); }));
+                Ui.IconButton(Glyph.Delete, Lang.F($"Remove {kind.Name}"), () => Hub.Widgets.AskRemove(w)));
             var size = WidgetSizes.Match(w.Width, w.Height) is { } sid ? WidgetSizes.All.First(s => s.Id == sid).Name : $"{w.Width:0}×{w.Height:0}";
             var style = kind.Id == "clock" ? Lang.F($" · {Lang.T(ClockWidget.Styles.FirstOrDefault(s => s.Id == w.Variant).Name ?? "Minimal")}") : "";
             _placed.Children.Add(Kit.Row(kind.Name + style, $"{mon.Label} · {size}{(WidgetWindow.IsBare(w) ? Lang.T(" · bare") : "")}{(w.Pinned ? Lang.T(" · always on top") : "")}", controls, !first, kind.Glyph));
@@ -1144,7 +1150,8 @@ public sealed class WidgetsPage : PageBase
 
     protected override void OnEnter()
     {
-        Live(() => DesktopSets.Changed += Rebuild, () => DesktopSets.Changed -= Rebuild);
+        void Again() { Rebuild(); foreach (var p in _previews) p.Start(); }
+        Live(() => DesktopSets.Changed += Again, () => DesktopSets.Changed -= Again);
         Live(() => Hub.Widgets.Changed += RenderPlaced, () => Hub.Widgets.Changed -= RenderPlaced);
         Live(() => Hub.Widgets.Editing = true, () => Hub.Widgets.Editing = false);
         // The previews tick once a minute, and only while this page is open.

@@ -79,7 +79,7 @@
                 <Grid Height="48">
                     <!-- Settings search -->
                     <Grid Width="308" HorizontalAlignment="Left" Margin="22,6,0,0" WindowChrome.IsHitTestVisibleInChrome="True">
-                        <Border CornerRadius="17" Background="{DynamicResource T.Input}" BorderBrush="{DynamicResource T.Rim}" BorderThickness="1" Padding="10,0,8,0" Height="34">
+                        <Border Style="{StaticResource Card.Inset}" CornerRadius="17" Padding="10,0,8,0" Height="34">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>

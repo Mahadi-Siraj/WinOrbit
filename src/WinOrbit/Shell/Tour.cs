@@ -71,9 +71,7 @@ internal sealed class Tour : Grid
         _to = Spot();
         if (_from.Width <= 0) _from = _to;
         Fill();
-        Springs.Stop(this, TravelProperty);
-        SetValue(TravelProperty, 0.0);
-        Springs.To(this, TravelProperty, 1, 0.5, 0.86);
+        Springs.From(this, TravelProperty, 0, 1, 0.5, 0.86);
         Motion.Enter(_card, 8, 240);
     }
 

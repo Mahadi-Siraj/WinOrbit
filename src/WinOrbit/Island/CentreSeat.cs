@@ -147,9 +147,7 @@ internal sealed class CentreSeat : Window
     internal void Ring()
     {
         if (!IsVisible || Motion.Still) return;
-        Springs.Stop(this, SpreadProperty);
-        SetValue(SpreadProperty, 0.0);
-        Springs.To(this, SpreadProperty, 1, 0.62, Springs.Smooth);
+        Springs.From(this, SpreadProperty, 0, 1, 0.62, Springs.Smooth);
     }
 
     private void DrawRing()

@@ -103,6 +103,10 @@ public partial class IslandWindow
         return s;
     }
 
+    // The page is drawn again every half minute: the ring and the bars go on from where they stood.
+    private Ring? _usageRing;
+    private ScaleTransform[]? _usageGrown;
+
     /// <summary>The ring for the current 5-hour window and what it means.</summary>
     private FrameworkElement UsageHero(UsageSummary sum)
     {
@@ -114,9 +118,10 @@ public partial class IslandWindow
         if (!Motion.Still && ring.Value > 0)
         {
             var to = ring.Value;
-            ring.Value = 0;
+            ring.Value = _usageRing?.Value ?? 0;
             Motion.To(ring, Ring.ValueProperty, to, 620, Motion.Settle);
         }
+        _usageRing = ring;
         var centre = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         centre.Children.Add(Ui.Text(block is null ? "—" : AiUsage.Tokens(used), "Text.Body", 17, FontWeights.SemiBold).With(t => t.HorizontalAlignment = HorizontalAlignment.Center));
         centre.Children.Add(Ui.Text("tokens", "Text.Caption", 10.5).With(t => t.HorizontalAlignment = HorizontalAlignment.Center));
@@ -185,6 +190,7 @@ public partial class IslandWindow
         var bars = new UniformGrid7();
         var max = Math.Max(1, sum.Days.Max());
         var today = DateTime.Today;
+        var grown = new ScaleTransform[7];
         for (var i = 0; i < 7; i++)
         {
             var day = today.AddDays(i - 6);
@@ -203,7 +209,7 @@ public partial class IslandWindow
             holder.SizeChanged += (_, e) => bar.Height = Math.Max(tokens > 0 ? 4 : 0, e.NewSize.Height * share);
             if (!Motion.Still)
             {
-                var grow = new ScaleTransform(1, 0);
+                var grow = grown[i] = new ScaleTransform(1, _usageGrown?[i]?.ScaleY ?? 0);
                 bar.RenderTransform = grow;
                 Motion.To(grow, ScaleTransform.ScaleYProperty, 1, 420 + i * 40, Motion.Settle);
             }
@@ -212,6 +218,7 @@ public partial class IslandWindow
             col.ToolTip = Lang.F($"{day:ddd d MMM} · {AiUsage.Tokens(tokens)} tokens");
             bars.Children.Add(col);
         }
+        _usageGrown = grown;
         Grid.SetRow(bars, 1);
         box.Children.Add(bars);
         return box;
