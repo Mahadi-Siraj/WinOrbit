@@ -120,9 +120,9 @@ internal sealed class WaterGlass : Grid
         _face.Fill(count / (double)goal, move);
         _count.Text = $"{count}/{goal}";
         _less.Visibility = count > 0 ? Visibility.Visible : Visibility.Hidden;
-        var say = $"Water: {count} of {goal} glasses today" + (count >= goal ? ", goal reached" : "");
-        AutomationProperties.SetName(_press, say + ". Press for one more");
-        _press.ToolTip = count >= goal ? "Goal reached. Press for one more" : "Press for each glass of water";
+        var say = Lang.F($"Water: {count} of {goal} glasses today{(count >= goal ? Lang.T(", goal reached") : "")}");
+        AutomationProperties.SetName(_press, Lang.F($"{say}. Press for one more"));
+        _press.ToolTip = count >= goal ? Lang.T("Goal reached. Press for one more") : Lang.T("Press for each glass of water");
     }
 
     internal void Rest() => _face.Rest();
@@ -173,8 +173,8 @@ internal sealed class KindButton : Button
         if (goal > 0) _bar.Set(today.TotalMinutes / goal * 100);
         if (running && !_running && IsVisible) Springs.Kick(Scale(), ScaleTransform.ScaleXProperty, 0.9, 1, 0.34, 0.5);
         _running = running;
-        AutomationProperties.SetName(this, $"{name}: {DayMath.Long(today)}{(goal > 0 ? $" of {DayMath.Long(TimeSpan.FromMinutes(goal))}" : "")} today, {(running ? "running. Press to stop" : "press to start")}");
-        ToolTip = running ? $"Stop {name}" : $"Start {name}" + (goal > 0 ? $" · goal {DayMath.Long(TimeSpan.FromMinutes(goal))} a day" : "");
+        AutomationProperties.SetName(this, Lang.F($"{name}: {DayMath.Long(today)}{(goal > 0 ? Lang.F($" of {DayMath.Long(TimeSpan.FromMinutes(goal))}") : "")} today, {(running ? Lang.T("running. Press to stop") : Lang.T("press to start"))}"));
+        ToolTip = running ? Lang.F($"Stop {name}") : Lang.F($"Start {name}{(goal > 0 ? Lang.F($" · goal {DayMath.Long(TimeSpan.FromMinutes(goal))} a day") : "")}");
     }
 
     private ScaleTransform Scale()
@@ -202,7 +202,7 @@ internal sealed class WeekBars : FrameworkElement
     internal void Show(DateTime today, Func<DateTime, IEnumerable<DayPiece>> pieces)
     {
         _days = Enumerable.Range(0, 7).Select(i => today.AddDays(i - 6)).Select(d => (d, Stack(pieces(d)))).ToList();
-        AutomationProperties.SetName(this, "Last seven days: " + string.Join(", ", _days.Select(d => $"{d.Day:dddd} {DayMath.Long(Sum(d.Times))}")));
+        AutomationProperties.SetName(this, Lang.F($"Last seven days: {string.Join(", ", _days.Select(d => $"{d.Day:dddd} {DayMath.Long(Sum(d.Times))}"))}"));
         ToolTip = string.Join("\n", _days.Select(d => $"{d.Day:ddd}  {DayMath.Long(Sum(d.Times))}"));
         InvalidateVisual();
     }

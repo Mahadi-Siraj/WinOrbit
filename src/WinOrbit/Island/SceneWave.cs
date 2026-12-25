@@ -10,11 +10,11 @@ internal readonly record struct ChargeScene(int Percent, ChargeStyle Style)
 {
     internal static readonly (ChargeStyle Style, string Name, string About)[] Styles =
     [
-        (ChargeStyle.Liquid, "Liquid", "A glass ball fills up, then bubbles away"),
-        (ChargeStyle.Tide, "Tide", "The whole screen fills to your level"),
-        (ChargeStyle.Stars, "Stars", "A hundred stars, one for every percent"),
-        (ChargeStyle.Strings, "Strings", "Strings of light, plucked and lit"),
-        (ChargeStyle.Eclipse, "Eclipse", "A corona runs round a dark sun")
+        (ChargeStyle.Liquid, Lang.T("Liquid"), Lang.T("A glass ball fills up, then bubbles away")),
+        (ChargeStyle.Tide, Lang.T("Tide"), Lang.T("The whole screen fills to your level")),
+        (ChargeStyle.Stars, Lang.T("Stars"), Lang.T("A hundred stars, one for every percent")),
+        (ChargeStyle.Strings, Lang.T("Strings"), Lang.T("Strings of light, plucked and lit")),
+        (ChargeStyle.Eclipse, Lang.T("Eclipse"), Lang.T("A corona runs round a dark sun"))
     ];
 
     /// <summary>A name from the settings file; one this version doesn't know is the liquid ball.</summary>

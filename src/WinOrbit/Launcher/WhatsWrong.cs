@@ -58,7 +58,7 @@ internal static partial class WhatsWrong
     {
         if (Read(query) is not { } with) yield break;
         var n = 0;
-        foreach (var f in Pick(Look(with)).Append(new(false, "Windows' own troubleshooters", "They can also reset what is stuck", Glyph.Settings, Settings("troubleshoot"))))
+        foreach (var f in Pick(Look(with)).Append(new(false, Lang.T("Windows' own troubleshooters"), Lang.T("They can also reset what is stuck"), Glyph.Settings, Settings("troubleshoot"))))
             yield return new LauncherItem { Kind = ItemKind.Calc, Key = "wrong:" + n, Title = f.Title, Subtitle = f.Under, Glyph = f.Glyph, Score = 10_000 - n++, Run = f.Run };
     }
 
@@ -90,23 +90,23 @@ internal static partial class WhatsWrong
 
     internal static List<Find> Sound(double? volume, bool muted, (string Name, int Others)? speaker, IReadOnlyList<AppVolume.App> apps)
     {
-        if (volume is not { } v) return [new(true, "Windows finds nothing to play sound on", "Check the plug, or that the headphones are on and connected", Glyph.Sound, Settings("sound"))];
+        if (volume is not { } v) return [new(true, Lang.T("Windows finds nothing to play sound on"), Lang.T("Check the plug, or that the headphones are on and connected"), Glyph.Sound, Settings("sound"))];
         var found = new List<Find>();
         var low = v < 0.05;
         if (muted || low)
-            found.Add(new(true, !muted ? $"The volume is at {v * 100:0}%" : low ? $"The sound is muted, and at {v * 100:0}%" : "The sound is muted",
-                low ? $"Enter {(muted ? "turns it on again, at" : "sets it to")} 30%" : $"Enter turns it on again, at {v * 100:0}%", muted ? Glyph.Mute : Glyph.Volume, () =>
+            found.Add(new(true, !muted ? Lang.F($"The volume is at {v * 100:0}%") : low ? Lang.F($"The sound is muted, and at {v * 100:0}%") : Lang.T("The sound is muted"),
+                low ? Lang.F($"Enter {(muted ? Lang.T("turns it on again, at") : Lang.T("sets it to"))} 30%") : Lang.F($"Enter turns it on again, at {v * 100:0}%"), muted ? Glyph.Mute : Glyph.Volume, () =>
                 {
                     if (low) Audio.SetVolume(0.3);     // first the level, then the sound
                     if (muted) Audio.SetMute(false);
-                    Say(Glyph.Volume, $"Sound on · {(low ? 30 : v * 100):0}%");
+                    Say(Glyph.Volume, Lang.F($"Sound on · {(low ? 30 : v * 100):0}%"));
                 }));
         foreach (var app in apps.Where(a => a.Muted || a.Volume < 0.02).OrderByDescending(a => a.Active).Take(2))
-            found.Add(new(true, $"{app.Name} is {(app.Muted ? "muted" : "turned all the way down")}", "In Windows' volume mixer. Enter turns it up again", Glyph.Mute,
-                () => { AppVolume.SetMute(app.Key, false); if (app.Volume < 0.02) AppVolume.SetVolume(app.Key, 1); Say(Glyph.Volume, app.Name + " can be heard again"); }));
+            found.Add(new(true, app.Muted ? Lang.F($"{app.Name} is muted") : Lang.F($"{app.Name} is turned all the way down"), Lang.T("In Windows' volume mixer. Enter turns it up again"), Glyph.Mute,
+                () => { AppVolume.SetMute(app.Key, false); if (app.Volume < 0.02) AppVolume.SetVolume(app.Key, 1); Say(Glyph.Volume, Lang.F($"{app.Name} can be heard again")); }));
         // Not a fault by itself, but what it is when nothing else is: the sound goes somewhere else.
         if (speaker is { } s)
-            found.Add(new(false, $"Sound plays on {s.Name}, at {v * 100:0}%", s.Others switch { 0 => "It is the only one Windows finds. Enter opens the sound settings", 1 => "There is one more to choose. Enter opens the sound settings", _ => $"There are {s.Others} more to choose. Enter opens the sound settings" }, Glyph.Sound, Settings("sound")));
+            found.Add(new(false, Lang.F($"Sound plays on {s.Name}, at {v * 100:0}%"), s.Others switch { 0 => Lang.T("It is the only one Windows finds. Enter opens the sound settings"), 1 => Lang.T("There is one more to choose. Enter opens the sound settings"), _ => Lang.F($"There are {s.Others} more to choose. Enter opens the sound settings") }, Glyph.Sound, Settings("sound")));
         return found;
     }
 
@@ -114,9 +114,9 @@ internal static partial class WhatsWrong
 
     internal static List<Find> Microphone(bool? muted) => muted switch
     {
-        null => [new(true, "Windows finds no microphone", "Check the plug, or that the headset is on and connected", Glyph.Sound, Settings("sound"))],
-        true => [new(true, "The microphone is muted", "Enter turns it on again", Glyph.Mute, () => { Audio.SetMicMute(false); Say(Glyph.Sound, "Microphone on"); })],
-        _ => [new(false, "The microphone is on", "Enter shows which apps may use it", Glyph.Sound, Settings("privacy-microphone"))],
+        null => [new(true, Lang.T("Windows finds no microphone"), Lang.T("Check the plug, or that the headset is on and connected"), Glyph.Sound, Settings("sound"))],
+        true => [new(true, Lang.T("The microphone is muted"), Lang.T("Enter turns it on again"), Glyph.Mute, () => { Audio.SetMicMute(false); Say(Glyph.Sound, Lang.T("Microphone on")); })],
+        _ => [new(false, Lang.T("The microphone is on"), Lang.T("Enter shows which apps may use it"), Glyph.Sound, Settings("privacy-microphone"))],
     };
 
     // ---- internet ----
@@ -134,14 +134,14 @@ internal static partial class WhatsWrong
     /// <summary>Windows itself keeps checking whether the internet can be reached; this only reads its answer.</summary>
     internal static List<Find> Internet(NetReach net, string? name, bool wifi, int? bars)
     {
-        var on = string.IsNullOrWhiteSpace(name) ? "the network" : name;
+        var on = string.IsNullOrWhiteSpace(name) ? Lang.T("the network") : name;
         return net switch
         {
-            NetReach.None => [new(true, "This PC isn't connected to a network", "Enter shows the networks in reach. If there are none, check airplane mode or the cable", Glyph.Wifi, () => IslandWindow.OpenUri("ms-availablenetworks:"))],
-            NetReach.Local => [new(true, $"Connected to {on}, but there is no internet behind it", "Usually the router or the provider: switch the router off and on", Glyph.Globe, Settings("network-status"))],
-            NetReach.SignIn => [new(true, $"{on} wants you to sign in first", "Hotels and cafés do that. Enter opens the network's page in Settings", Glyph.Lock, Settings("network-status"))],
-            _ when wifi && bars is <= 2 => [new(true, $"The Wi-Fi is weak here: {bars} of 5 bars", $"{on} is connected. Move closer to the router, or use a cable", Glyph.Wifi, Settings("network-wifi"))],
-            _ => [new(false, $"Windows is online through {on}", "If one site doesn't open, it is probably that site", wifi ? Glyph.Wifi : Glyph.Ethernet, Settings("network-status"))],
+            NetReach.None => [new(true, Lang.T("This PC isn't connected to a network"), Lang.T("Enter shows the networks in reach. If there are none, check airplane mode or the cable"), Glyph.Wifi, () => IslandWindow.OpenUri("ms-availablenetworks:"))],
+            NetReach.Local => [new(true, Lang.F($"Connected to {on}, but there is no internet behind it"), Lang.T("Usually the router or the provider: switch the router off and on"), Glyph.Globe, Settings("network-status"))],
+            NetReach.SignIn => [new(true, Lang.F($"{on} wants you to sign in first"), Lang.T("Hotels and cafés do that. Enter opens the network's page in Settings"), Glyph.Lock, Settings("network-status"))],
+            _ when wifi && bars is <= 2 => [new(true, Lang.F($"The Wi-Fi is weak here: {bars} of 5 bars"), Lang.F($"{on} is connected. Move closer to the router, or use a cable"), Glyph.Wifi, Settings("network-wifi"))],
+            _ => [new(false, Lang.F($"Windows is online through {on}"), Lang.T("If one site doesn't open, it is probably that site"), wifi ? Glyph.Wifi : Glyph.Ethernet, Settings("network-status"))],
         };
     }
 
@@ -160,17 +160,17 @@ internal static partial class WhatsWrong
     {
         var found = new List<Find>();
         if (memory >= Crowded)
-            found.Add(new(true, $"Memory is {memory * 100:0}% full", biggest is { } b ? $"{b.Name} uses about {Fmt.Size(b.Bytes)} of it. Enter opens Task Manager" : "Enter opens Task Manager", Glyph.Chip, Tasks));
-        if (restart) found.Add(new(true, "Windows is waiting for a restart", "An update isn't finished until then. Enter opens Windows Update", Glyph.Refresh, Settings("windowsupdate")));
+            found.Add(new(true, Lang.F($"Memory is {memory * 100:0}% full"), biggest is { } b ? Lang.F($"{b.Name} uses about {Fmt.Size(b.Bytes)} of it. Enter opens Task Manager") : Lang.T("Enter opens Task Manager"), Glyph.Chip, Tasks));
+        if (restart) found.Add(new(true, Lang.T("Windows is waiting for a restart"), Lang.T("An update isn't finished until then. Enter opens Windows Update"), Glyph.Refresh, Settings("windowsupdate")));
         found.AddRange(Space(drives).Where(d => d.Bad));
-        if (up.TotalDays >= 7) found.Add(new(true, $"Windows has been running for {(int)up.TotalDays} days", "Shutting down doesn't always start it afresh, a restart does: type restart here when your work is saved", Glyph.Clock, Tasks));
-        if (memory is { } m) found.Add(new(false, "Nothing stands out", $"Memory is {m * 100:0}% full and the drives have room. Enter opens Task Manager, which shows what is busy", Glyph.Check, Tasks));
+        if (up.TotalDays >= 7) found.Add(new(true, Lang.F($"Windows has been running for {(int)up.TotalDays} days"), Lang.T("Shutting down doesn't always start it afresh, a restart does: type restart here when your work is saved"), Glyph.Clock, Tasks));
+        if (memory is { } m) found.Add(new(false, Lang.T("Nothing stands out"), Lang.F($"Memory is {m * 100:0}% full and the drives have room. Enter opens Task Manager, which shows what is busy"), Glyph.Check, Tasks));
         return found;
     }
 
     internal static List<Find> Space(IReadOnlyList<Drive> drives) =>
-        [.. drives.OrderByDescending(d => d.Low).ThenBy(d => d.Free).Select(d => new Find(d.Low, d.Low ? $"{d.Name} is almost full: {Fmt.Size(d.Free)} left" : $"{d.Name} has {Fmt.Size(d.Free)} free",
-            $"Of {Fmt.Size(d.Total)}. Enter shows what takes the space", Glyph.Diagnostic, Settings("storagesense")))];
+        [.. drives.OrderByDescending(d => d.Low).ThenBy(d => d.Free).Select(d => new Find(d.Low, d.Low ? Lang.F($"{d.Name} is almost full: {Fmt.Size(d.Free)} left") : Lang.F($"{d.Name} has {Fmt.Size(d.Free)} free"),
+            Lang.F($"Of {Fmt.Size(d.Total)}. Enter shows what takes the space"), Glyph.Diagnostic, Settings("storagesense")))];
 
     private static List<Drive> Drives()
     {

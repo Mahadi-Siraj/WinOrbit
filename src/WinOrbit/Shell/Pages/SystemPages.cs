@@ -17,7 +17,7 @@ namespace WinOrbit.Shell.Pages;
 public sealed class RainmeterPage : PageBase
 {
     public override string Title => "Rainmeter";
-    public override string Subtitle => "Manage the Rainmeter skins you already have. Rainmeter keeps running them exactly as before — WinOrbit only sends it documented commands and never edits skin files.";
+    public override string Subtitle => Lang.T("Manage the Rainmeter skins you already have. Rainmeter keeps running them exactly as before — WinOrbit only sends it documented commands and never edits skin files.");
 
     private RainmeterService R => Hub.Rainmeter;
     private string _filter = "all", _search = "";
@@ -38,7 +38,7 @@ public sealed class RainmeterPage : PageBase
         status.Children.Add(badge);
         var info = new StackPanel { Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         var line = new StackPanel { Orientation = Orientation.Horizontal };
-        line.Children.Add(Ui.Text($"Rainmeter {R.Version}", "Text.Sub", 16));
+        line.Children.Add(Ui.Text(Lang.F($"Rainmeter {R.Version}"), "Text.Sub", 16));
         line.Children.Add(Kit.Chip(running ? "Running" : "Not running", running ? "T.Good" : "T.Warn").With(c => c.Margin = new Thickness(10, 0, 0, 0)));
         if (R.Portable) line.Children.Add(Kit.Chip("Portable", "T.Accent").With(c => c.Margin = new Thickness(6, 0, 0, 0)));
         info.Children.Add(line);
@@ -58,9 +58,9 @@ public sealed class RainmeterPage : PageBase
         // ---- toolbar ----
         var bar = Ui.Grid("*,auto", "auto");
         bar.Margin = new Thickness(0, 0, 0, 12);
-        var search = new TextBox { Width = 280, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Search skins by name, author or folder" };
-        System.Windows.Automation.AutomationProperties.SetName(search, "Search skins");
-        var hint = Ui.Text("Search skins…", "Text.Caption", 13, null, "T.Text3").With(t => { t.IsHitTestVisible = false; t.Margin = new Thickness(12, 0, 0, 0); t.VerticalAlignment = VerticalAlignment.Center; });
+        var search = new TextBox { Width = 280, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = Lang.T("Search skins by name, author or folder") };
+        System.Windows.Automation.AutomationProperties.SetName(search, Lang.T("Search skins"));
+        var hint = Ui.Text(Lang.T("Search skins…"), "Text.Caption", 13, null, "T.Text3").With(t => { t.IsHitTestVisible = false; t.Margin = new Thickness(12, 0, 0, 0); t.VerticalAlignment = VerticalAlignment.Center; });
         search.TextChanged += (_, _) => { _search = search.Text.Trim(); hint.Visibility = _search.Length == 0 ? Visibility.Visible : Visibility.Collapsed; RenderLibrary(); };
         var searchHost = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
         searchHost.Children.Add(search); searchHost.Children.Add(hint);
@@ -106,7 +106,7 @@ public sealed class RainmeterPage : PageBase
 
     private void Locate()
     {
-        var dlg = new OpenFileDialog { Title = "Locate Rainmeter.exe", Filter = "Rainmeter|Rainmeter.exe" };
+        var dlg = new OpenFileDialog { Title = Lang.T("Locate Rainmeter.exe"), Filter = "Rainmeter|Rainmeter.exe" };
         if (dlg.ShowDialog() != true) return;
         Hub.Settings.Rainmeter.CustomExePath = dlg.FileName;
         Hub.Store.Save();
@@ -125,12 +125,12 @@ public sealed class RainmeterPage : PageBase
         if (_search.Length > 0)
             skins = skins.Where(s => s.Config.Contains(_search, StringComparison.OrdinalIgnoreCase) || s.Name.Contains(_search, StringComparison.OrdinalIgnoreCase) || s.Author.Contains(_search, StringComparison.OrdinalIgnoreCase));
         var list = skins.ToList();
-        if (_count is not null) _count.Text = $"{list.Count} of {R.Skins.Count} skins · {R.Skins.Count(s => s.Active)} active";
+        if (_count is not null) _count.Text = Lang.F($"{list.Count} of {R.Skins.Count} skins · {R.Skins.Count(s => s.Active)} active");
 
         if (list.Count == 0)
         {
             var empty = R.Skins.Count == 0
-                ? Kit.Notice(Glyph.Folder, "No skins found", $"There are no skins in {R.SkinsPath}. Import a .rmskin package to add one.", "T.Accent", Kit.Btn("Import .rmskin", ImportPackage))
+                ? Kit.Notice(Glyph.Folder, "No skins found", Lang.F($"There are no skins in {R.SkinsPath}. Import a .rmskin package to add one."), "T.Accent", Kit.Btn("Import .rmskin", ImportPackage))
                 : Kit.Notice(Glyph.Search, "Nothing matches", _filter == "fav" ? "Star skins to add them to your favourites." : _filter == "recent" ? "Skins you activate from WinOrbit will appear here." : "Try a different search.", "T.Accent");
             empty.Margin = new Thickness(6, 0, 6, 16);
             empty.Width = double.NaN;
@@ -195,7 +195,7 @@ public sealed class RainmeterPage : PageBase
         {
             var ph = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
             ph.Children.Add(Ui.Icon(Glyph.Diagnostic, 24, "T.Text3"));
-            ph.Children.Add(Ui.Text(s.Variants.Count == 1 ? s.Variants[0] : $"{s.Variants.Count} variants", "Text.Caption", 11, null, "T.Text3").With(t => { t.Margin = new Thickness(0, 6, 0, 0); t.HorizontalAlignment = HorizontalAlignment.Center; }));
+            ph.Children.Add(Ui.Text(s.Variants.Count == 1 ? s.Variants[0] : Lang.F($"{s.Variants.Count} variants"), "Text.Caption", 11, null, "T.Text3").With(t => { t.Margin = new Thickness(0, 6, 0, 0); t.HorizontalAlignment = HorizontalAlignment.Center; }));
             prev.Children.Add(ph);
         }
         prev.Clip = new RectangleGeometry(new Rect(0, 0, 300, 110), 15, 15);
@@ -217,14 +217,14 @@ public sealed class RainmeterPage : PageBase
         titles.Children.Add(Ui.Text(string.Join(" · ", new[] { s.Author.Length > 0 ? "by " + s.Author : "", s.Version.Length > 0 ? "v" + s.Version : "", s.Config }.Where(x => x.Length > 0)), "Text.Caption", 11)
             .With(t => { t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; }));
         head.Children.Add(titles);
-        head.Children.Add(Kit.Switch(s.Active, v => Toggle(s, v), (s.Active ? "Deactivate " : "Activate ") + s.DisplayName).At(0, 1).With(x => x.Margin = new Thickness(10, 0, 0, 0)));
+        head.Children.Add(Kit.Switch(s.Active, v => Toggle(s, v), (s.Active ? Lang.T("Deactivate ") : Lang.T("Activate ")) + s.DisplayName).At(0, 1).With(x => x.Margin = new Thickness(10, 0, 0, 0)));
         body.Children.Add(head);
         if (s.Information.Length > 0)
             body.Children.Add(Ui.Text(s.Information, "Text.Caption", 11.5).With(t => { t.Margin = new Thickness(0, 8, 0, 0); t.MaxHeight = 32; t.TextTrimming = TextTrimming.CharacterEllipsis; }));
         var chips = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
         if (s.Active) chips.Children.Add(Kit.Chip(s.Variants.Count > 1 ? s.ActiveVariant : "Active", "T.Good").With(c => c.Margin = new Thickness(0, 0, 6, 4)));
-        if (s.UsesPlugins) chips.Children.Add(Kit.Chip("Third-party plugin", "T.Warn", Glyph.Warning).With(c => { c.Margin = new Thickness(0, 0, 6, 4); c.ToolTip = $"Loads {string.Join(", ", s.ThirdPartyPlugins)}, which did not come with Rainmeter. Plugins are native code that run inside Rainmeter — only use skins from authors you trust."; }));
-        if (s.RunsCommands) chips.Children.Add(Kit.Chip("Runs programs", "T.Warn", Glyph.Warning).With(c => { c.Margin = new Thickness(0, 0, 6, 4); c.ToolTip = "This skin can launch: " + string.Join(", ", s.Launches.Take(4)) + (s.Launches.Count > 4 ? $" and {s.Launches.Count - 4} more" : ""); }));
+        if (s.UsesPlugins) chips.Children.Add(Kit.Chip("Third-party plugin", "T.Warn", Glyph.Warning).With(c => { c.Margin = new Thickness(0, 0, 6, 4); c.ToolTip = Lang.F($"Loads {string.Join(", ", s.ThirdPartyPlugins)}, which did not come with Rainmeter. Plugins are native code that run inside Rainmeter — only use skins from authors you trust."); }));
+        if (s.RunsCommands) chips.Children.Add(Kit.Chip("Runs programs", "T.Warn", Glyph.Warning).With(c => { c.Margin = new Thickness(0, 0, 6, 4); c.ToolTip = Lang.F($"This skin can launch: {string.Join(", ", s.Launches.Take(4))}{(s.Launches.Count > 4 ? Lang.F($" and {s.Launches.Count - 4} more") : "")}"); }));
         if (s.LoadError is not null) chips.Children.Add(Kit.Chip("Read error", "T.Danger", Glyph.Error).With(c => { c.Margin = new Thickness(0, 0, 6, 4); c.ToolTip = s.LoadError; }));
         if (chips.Children.Count > 0) body.Children.Add(chips);
 
@@ -268,10 +268,10 @@ public sealed class RainmeterPage : PageBase
     {
         if (on && (s.UsesPlugins || s.RunsCommands) && !Hub.Settings.Rainmeter.Favourites.Contains(s.Config) && !Hub.Settings.Rainmeter.Recent.Contains(s.Config))
         {
-            var plugins = $"loads third-party plugin code ({string.Join(", ", s.ThirdPartyPlugins)})";
-            var launches = $"can launch {string.Join(", ", s.Launches.Take(3))}{(s.Launches.Count > 3 ? " and more" : "")}";
-            var what = s.UsesPlugins && s.RunsCommands ? $"{plugins} and {launches}" : s.UsesPlugins ? plugins : launches;
-            if (!Dialogs.Confirm("Activate this skin?", $"“{s.DisplayName}” {what}. That is common for advanced skins, but only activate skins from sources you trust.", "Activate"))
+            var plugins = Lang.F($"loads third-party plugin code ({string.Join(", ", s.ThirdPartyPlugins)})");
+            var launches = (s.Launches.Count > 3 ? Lang.F($"can launch {string.Join(", ", s.Launches.Take(3))} and more") : Lang.F($"can launch {string.Join(", ", s.Launches.Take(3))}"));
+            var what = s.UsesPlugins && s.RunsCommands ? Lang.F($"{plugins} and {launches}") : s.UsesPlugins ? plugins : launches;
+            if (!Dialogs.Confirm("Activate this skin?", Lang.F($"“{s.DisplayName}” {what}. That is common for advanced skins, but only activate skins from sources you trust."), "Activate"))
             { Later(RenderLibrary, 10); return; }
         }
         if (!RainmeterService.IsRunning) R.Start();
@@ -281,7 +281,7 @@ public sealed class RainmeterPage : PageBase
             R.Scan();
             var now = R.Skins.FirstOrDefault(x => x.Config == s.Config);
             if (on && now is { Active: false } && RainmeterService.IsRunning)
-                Dialogs.Message("The skin did not load", $"Rainmeter did not activate “{s.DisplayName}”. The skin may have an error or need a plugin that isn't installed. Open it in Rainmeter's Manage window or check Rainmeter's log (Manage › About › Log) for details.");
+                Dialogs.Message("The skin did not load", Lang.F($"Rainmeter did not activate “{s.DisplayName}”. The skin may have an error or need a plugin that isn't installed. Open it in Rainmeter's Manage window or check Rainmeter's log (Manage › About › Log) for details."));
             RenderLibrary();
         }, on && !RainmeterService.IsRunning ? 3000 : 1200);
     }
@@ -293,11 +293,11 @@ public sealed class RainmeterPage : PageBase
         var curX = live?.Left ?? s.X;
         var curY = live?.Top ?? s.Y;
         var current = curX is not null && curY is not null ? $"{curX},{curY}" : "";
-        var x = Dialogs.Prompt("Move skin", $"Position for “{s.DisplayName}” as X,Y in pixels from the top-left of the main screen. Leave it unchanged to keep the skin where it is.", current, "Next");
+        var x = Dialogs.Prompt("Move skin", Lang.F($"Position for “{s.DisplayName}” as X,Y in pixels from the top-left of the main screen. Leave it unchanged to keep the skin where it is."), current, "Next");
         if (x is null) return;
         var parts = x.Split(',', ' ', ';').Where(p => p.Length > 0).ToArray();
         if (x.Trim() != current && parts.Length == 2 && int.TryParse(parts[0], out var px) && int.TryParse(parts[1], out var py)) R.Move(s, px, py);
-        var layer = Dialogs.Choose("Layering", "Where should the skin sit?", new[] { "On desktop", "Bottom", "Normal", "On top", "Always on top" }, s.AlwaysOnTop + 2);
+        var layer = Dialogs.Choose("Layering", "Where should the skin sit?", new[] { Lang.T("On desktop"), "Bottom", "Normal", Lang.T("On top"), Lang.T("Always on top") }, s.AlwaysOnTop + 2);
         if (layer >= 0) R.ZPos(s, layer - 2);
         var alpha = Dialogs.Choose("Transparency", "Skin opacity. Rainmeter applies this until the skin is refreshed or Rainmeter restarts; to keep it permanently, set Transparency in Rainmeter's Manage window.",new[] { "100%", "85%", "70%", "55%", "40%" }, (int)Math.Round((255 - s.Alpha) / 255.0 / 0.15));
         if (alpha >= 0) R.SetAlpha(s, (int)Math.Round(255 * (1 - alpha * 0.15)));
@@ -306,19 +306,14 @@ public sealed class RainmeterPage : PageBase
 
     private void ImportPackage()
     {
-        var dlg = new OpenFileDialog { Title = "Import a Rainmeter skin package", Filter = "Rainmeter skin package|*.rmskin" };
+        var dlg = new OpenFileDialog { Title = Lang.T("Import a Rainmeter skin package"), Filter = Lang.T("Rainmeter skin package") + "|*.rmskin" };
         if (dlg.ShowDialog() != true) return;
         var pkg = RainmeterService.Inspect(dlg.FileName);
         if (!pkg.Valid) { Dialogs.Message("Can't import this file", pkg.Error ?? "Unknown problem."); return; }
-        var detail = $"Package: {(pkg.Name.Length > 0 ? pkg.Name : Path.GetFileName(pkg.Path))} {pkg.Version}\nAuthor: {(pkg.Author.Length > 0 ? pkg.Author : "not stated")}\n" +
-                     $"Skins: {(pkg.Skins.Count > 0 ? string.Join(", ", pkg.Skins) : "none")}\n" +
-                     (pkg.Layouts.Count > 0 ? $"Layouts: {string.Join(", ", pkg.Layouts)}\n" : "") +
-                     (pkg.Plugins.Count > 0 ? $"Plugins (native DLLs): {string.Join(", ", pkg.Plugins)}\n" : "") +
-                     (pkg.MinimumRainmeter.Length > 0 ? $"Needs Rainmeter {pkg.MinimumRainmeter} or newer\n" : "") +
-                     (pkg.HasFooter ? "" : "\nNote: the package has no Rainmeter packager signature footer; Rainmeter's installer may refuse it.");
+        var detail = Lang.F($"Package: {(pkg.Name.Length > 0 ? pkg.Name : Path.GetFileName(pkg.Path))} {pkg.Version}\nAuthor: {(pkg.Author.Length > 0 ? pkg.Author : Lang.T("not stated"))}\nSkins: {(pkg.Skins.Count > 0 ? string.Join(", ", pkg.Skins) : Lang.T("none"))}\n{(pkg.Layouts.Count > 0 ? Lang.F($"Layouts: {string.Join(", ", pkg.Layouts)}\n") : "")}{(pkg.Plugins.Count > 0 ? Lang.F($"Plugins (native DLLs): {string.Join(", ", pkg.Plugins)}\n") : "")}{(pkg.MinimumRainmeter.Length > 0 ? Lang.F($"Needs Rainmeter {pkg.MinimumRainmeter} or newer\n") : "")}{(pkg.HasFooter ? "" : Lang.T("\nNote: the package has no Rainmeter packager signature footer; Rainmeter's installer may refuse it."))}");
         var warning = pkg.Plugins.Count > 0
-            ? "This package includes plugins — compiled code that runs inside Rainmeter with your permissions. Install it only if you trust where it came from."
-            : "Rainmeter's own Skin Installer will open next. It shows the same details and backs up any skin it replaces.";
+            ? Lang.T("This package includes plugins — compiled code that runs inside Rainmeter with your permissions. Install it only if you trust where it came from.")
+            : Lang.T("Rainmeter's own Skin Installer will open next. It shows the same details and backs up any skin it replaces.");
         if (!Dialogs.Confirm("Install this package?", warning, pkg.Plugins.Count > 0 ? "I trust it — continue" : "Continue", "Cancel", detail)) return;
         if (!R.Install(pkg.Path)) Dialogs.Message("Skin Installer not found", "SkinInstaller.exe was not found beside Rainmeter.exe. Double-click the .rmskin file in Explorer instead.");
         else Later(() => { R.Scan(); RenderLibrary(); }, 6000);
@@ -344,8 +339,8 @@ public sealed class RainmeterPage : PageBase
 // =================================================================================================
 public sealed class TweaksPage : PageBase
 {
-    public override string Title => "Windows Tweaks";
-    public override string Subtitle => "Bring Windows itself closer to your WinOrbit look — using only per-user settings Windows supports. Every change is backed up and can be reverted.";
+    public override string Title => Lang.T("Windows Tweaks");
+    public override string Subtitle => Lang.T("Bring Windows itself closer to your WinOrbit look — using only per-user settings Windows supports. Every change is backed up and can be reverted.");
 
     protected override void Build()
     {
@@ -353,7 +348,7 @@ public sealed class TweaksPage : PageBase
             "Windows has no supported way to reskin every part of the system. WinOrbit changes only documented, per-user appearance settings: no administrator rights, no patched system files, no code injected into Explorer.", "T.Accent"));
         var writable = AppPackage.CanChangeWindowsSettings;
         if (!writable)
-            Children.Add(Kit.Notice(Glyph.Info, "Change these in Windows Settings", AppPackage.WindowsSettingsNote + " Animation effects and taskbar auto-hide still work here.", "T.Warn"));
+            Children.Add(Kit.Notice(Glyph.Info, "Change these in Windows Settings", Lang.F($"{AppPackage.WindowsSettingsNote} Animation effects and taskbar auto-hide still work here."), "T.Warn"));
         else if (AppPackage.Packaged)
             Children.Add(Kit.Notice(Glyph.Info, "Before you uninstall", "Uninstalling the Microsoft Store version doesn't put these settings back by itself. Use “Revert all” below first if you want Windows the way it was.", "T.Accent"));
 
@@ -361,7 +356,7 @@ public sealed class TweaksPage : PageBase
         var accent = Hub.Theme.Accent;
         var sw = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(7), Background = new SolidColorBrush(accent), Margin = new Thickness(0, 0, 10, 0) };
         if (writable) Children.Add(Kit.Open(Kit.Fold(Glyph.Color, "Match Windows to WinOrbit", "Accent colour and wallpaper.", null, Kit.FoldState.None,
-            Kit.Row("Apply the WinOrbit look", $"Sets Windows to {(Hub.Theme.IsDark ? "dark" : "light")} mode, turns on transparency, and uses your WinOrbit accent for Windows. You'll be asked to confirm.",
+            Kit.Row("Apply the WinOrbit look", (Hub.Theme.IsDark ? Lang.T("Sets Windows to dark mode, turns on transparency, and uses your WinOrbit accent for Windows. You'll be asked to confirm.") : Lang.T("Sets Windows to light mode, turns on transparency, and uses your WinOrbit accent for Windows. You'll be asked to confirm.")),
                 Kit.Btn("Apply", ApplyLook, Glyph.Personalize, true), false),
             Kit.Row("Use WinOrbit accent for Windows", "Title bars, Start, taskbar highlights and Settings use this colour.",
                 Kit.Buttons(sw, Kit.Btn("Set accent", () =>
@@ -369,7 +364,7 @@ public sealed class TweaksPage : PageBase
                     try
                     {
                         // Reading the current accent can fail too, so it belongs inside the try.
-                        if (!Dialogs.Confirm("Change the Windows accent colour?", $"Windows will use {ColorMath.Hex(accent)} as its accent. Your current accent ({ColorMath.Hex(Tweaks.CurrentSystemAccent())}) is backed up.", "Change")) return;
+                        if (!Dialogs.Confirm("Change the Windows accent colour?", Lang.F($"Windows will use {ColorMath.Hex(accent)} as its accent. Your current accent ({ColorMath.Hex(Tweaks.CurrentSystemAccent())}) is backed up."), "Change")) return;
                         Tweaks.SetSystemAccent(ColorMath.ForMode(accent, false));
                     }
                     catch (Exception ex) { Dialogs.Message("Couldn’t change accent", ex.Message); }
@@ -387,7 +382,7 @@ public sealed class TweaksPage : PageBase
                     ? Kit.Switch(current == 1, v => Change(t, v ? 1 : 0), t.Name)
                     : Kit.Segmented(t.Options, Math.Clamp(current, 0, t.Options.Length - 1), i => Change(t, i), t.Name);
                 if (!writable && Tweaks.WritesRegistry(t)) { control.IsEnabled = false; control.Opacity = 0.5; }
-                rows.Add(Kit.Row(t.Name, t.Description + (t.SideEffects.Length > 0 ? "  Effect: " + t.SideEffects : ""), control, rows.Count > 0));
+                rows.Add(Kit.Row(t.Name, Lang.T(t.Description) + (t.SideEffects.Length > 0 ? Lang.F($"  Effect: {Lang.T(t.SideEffects)}") : ""), control, rows.Count > 0));
             }
             Children.Add(Kit.Fold(tier == TweakTier.Supported ? Glyph.Settings : Glyph.List, tier == TweakTier.Supported ? "Supported settings" : "Taskbar tweaks",
                 tier == TweakTier.Supported ? "The same switches as the Settings app." : "Taskbar and Explorer options with no switch of their own.",
@@ -399,7 +394,7 @@ public sealed class TweaksPage : PageBase
         catch (Exception ex) { Children.Add(Kit.Notice(Glyph.Warning, "Windows backup unavailable", ex.Message, "T.Warn")); }
         var changed = backup?.Count ?? 0;
         Children.Add(Kit.Open(Kit.Fold(Glyph.Undo, "Backup & revert", "Put Windows back as it was.", null, Kit.FoldState.None,
-            Kit.Row("Revert all Windows changes", backup is null ? "Check the backup file below." : changed == 0 ? "No Windows changes are waiting to be restored." : $"Restores {changed} setting(s) to how they were on {backup.Taken:d MMM yyyy, HH:mm}.",
+            Kit.Row("Revert all Windows changes", backup is null ? "Check the backup file below." : changed == 0 ? "No Windows changes are waiting to be restored." : Lang.F($"Restores {changed} setting(s) to how they were on {backup.Taken:d MMM yyyy, HH:mm}."),
                 Kit.Btn("Revert all", () =>
                 {
                     if (!Dialogs.Confirm("Revert Windows settings?", "Every Windows setting WinOrbit changed (including accent colour and wallpaper) goes back to its original value.", "Revert")) return;
@@ -415,7 +410,7 @@ public sealed class TweaksPage : PageBase
 
         var shortcuts = new WrapPanel();
         foreach (var (label, uri) in new[] { ("Colours", "ms-settings:colors"), ("Background", "ms-settings:personalization-background"), ("Themes", "ms-settings:themes"), ("Taskbar", "ms-settings:taskbar"),
-                     ("Start", "ms-settings:personalization-start"), ("Display", "ms-settings:display"), ("Night light", "ms-settings:nightlight"), ("Visual effects", "ms-settings:easeofaccess-visualeffects") })
+                     ("Start menu", "ms-settings:personalization-start"), ("Display", "ms-settings:display"), (Lang.T("Night light"), "ms-settings:nightlight"), (Lang.T("Visual effects"), "ms-settings:easeofaccess-visualeffects") })
             shortcuts.Children.Add(Kit.Btn(label, () => Island.IslandWindow.OpenUri(uri), Glyph.Launch).With(b => b.Margin = new Thickness(0, 0, 8, 8)));
         Children.Add(Kit.Fold(Glyph.Launch, "Windows Settings shortcuts", "Straight to Windows' own pages.", null, Kit.FoldState.None, shortcuts));
 
@@ -432,7 +427,7 @@ public sealed class TweaksPage : PageBase
 
     private void Change(Tweak t, int value)
     {
-        if (t.Disruptive && !Dialogs.Confirm($"Change “{t.Name}”?", t.Description + "\n\n" + t.SideEffects, "Change")) { Rebuild(); return; }
+        if (t.Disruptive && !Dialogs.Confirm(Lang.F($"Change “{Lang.T(t.Name)}”?"), Lang.T(t.Description) + "\n\n" + Lang.T(t.SideEffects), "Change")) { Rebuild(); return; }
         try { Tweaks.Apply(t, value); }
         catch (Exception ex) { Dialogs.Message("Couldn't change setting", ex.Message); }
         Rebuild();
@@ -443,9 +438,9 @@ public sealed class TweaksPage : PageBase
         var dark = Hub.Theme.IsDark;
         var accent = ColorMath.ForMode(Hub.Theme.Accent, false);
         if (!Dialogs.Confirm("Apply the WinOrbit look to Windows?", "These Windows settings will change. Every original value is backed up and “Revert all” restores them.", "Apply",
-                detail: $"• App mode → {(dark ? "Dark" : "Light")}\n• Windows mode → {(dark ? "Dark" : "Light")}\n• Transparency effects → On\n• Accent colour → {ColorMath.Hex(accent)}\n• Accent on title bars → On")) return;
+                detail: (dark ? Lang.F($"• App mode → Dark\n• Windows mode → Dark\n• Transparency effects → On\n• Accent colour → {ColorMath.Hex(accent)}\n• Accent on title bars → On") : Lang.F($"• App mode → Light\n• Windows mode → Light\n• Transparency effects → On\n• Accent colour → {ColorMath.Hex(accent)}\n• Accent on title bars → On")))) return;
         try { Tweaks.ApplyLook(dark, accent); }
-        catch (Exception ex) { Dialogs.Message("Couldn’t finish applying the look", ex.Message + "\nCheck Backup & revert for any changes already made."); }
+        catch (Exception ex) { Dialogs.Message("Couldn’t finish applying the look", Lang.F($"{ex.Message}\nCheck Backup & revert for any changes already made.")); }
         Rebuild();
     }
 }

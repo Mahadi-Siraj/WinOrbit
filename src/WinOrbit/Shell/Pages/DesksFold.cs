@@ -27,7 +27,7 @@ public sealed partial class SettingsPage
         {
             if (Dialogs.Prompt("Save this desk", "Its name, for “desk study” in the launcher", DeskCommand.FreeName(desks), "Save")?.Trim() is not { } name) return;
             if (WindowPlaces.Wrong(name) is { } wrong) { Dialogs.Message("That name won't do", wrong); return; }
-            if (desks.Any(d => d.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase)) && !Dialogs.Confirm($"Save over “{name}”?", "The places it holds now are replaced.", "Save over it")) return;
+            if (desks.Any(d => d.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) && !Dialogs.Confirm(Lang.F($"Save over “{name}”?"), "The places it holds now are replaced.", "Save over it")) return;
             if (DeskCommand.Save(name)) Rebuild();
         }, Glyph.Add), false));
 
@@ -39,8 +39,8 @@ public sealed partial class SettingsPage
     {
         var run = new WindowPlaces.Run(desk) { Over = true };
         Array.Fill(run.Landed, true);
-        var open = new Button { Content = new DeskMap(run, 184, 104), Padding = new Thickness(6), Height = double.NaN, ToolTip = "Put these windows back", HorizontalAlignment = HorizontalAlignment.Left };
-        AutomationProperties.SetName(open, $"Open desk {desk.Name}: {DeskCommand.Says(desk)}");
+        var open = new Button { Content = new DeskMap(run, 184, 104), Padding = new Thickness(6), Height = double.NaN, ToolTip = Lang.T("Put these windows back"), HorizontalAlignment = HorizontalAlignment.Left };
+        AutomationProperties.SetName(open, Lang.F($"Open desk {desk.Name}: {DeskCommand.Says(desk)}"));
         open.Click += (_, _) => DeskCommand.Open(desk);
 
         var name = Ui.Text(desk.Name, "Text.Body", 14, FontWeights.SemiBold);
@@ -52,17 +52,17 @@ public sealed partial class SettingsPage
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         line.Children.Add(name);
         var tools = new StackPanel { Orientation = Orientation.Horizontal };
-        tools.Children.Add(Ui.IconButton(Glyph.Edit, $"Rename {desk.Name}", () =>
+        tools.Children.Add(Ui.IconButton(Glyph.Edit, Lang.F($"Rename {desk.Name}"), () =>
         {
             if (Dialogs.Prompt("Rename this desk", "Its name in the launcher", desk.Name, "Rename")?.Trim() is not { } to || to == desk.Name) return;
-            var wrong = WindowPlaces.Wrong(to) ?? (desks.Any(d => d != desk && d.Name.Equals(to, StringComparison.CurrentCultureIgnoreCase)) ? "Another desk has that name." : null);
+            var wrong = WindowPlaces.Wrong(to) ?? (desks.Any(d => d != desk && d.Name.Equals(to, StringComparison.OrdinalIgnoreCase)) ? Lang.T("Another desk has that name.") : null);
             if (wrong is not null) { Dialogs.Message("That name won't do", wrong); return; }
             desk.Name = to;
             keep();
         }));
-        tools.Children.Add(Ui.IconButton(Glyph.Delete, $"Remove {desk.Name}", () =>
+        tools.Children.Add(Ui.IconButton(Glyph.Delete, Lang.F($"Remove {desk.Name}"), () =>
         {
-            if (!Dialogs.Confirm($"Remove “{desk.Name}”?", "Only the saved places go. Your apps and windows stay as they are.", "Remove")) return;
+            if (!Dialogs.Confirm(Lang.F($"Remove “{desk.Name}”?"), "Only the saved places go. Your apps and windows stay as they are.", "Remove")) return;
             desks.Remove(desk);
             keep();
         }));

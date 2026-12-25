@@ -33,7 +33,7 @@ internal sealed class LauncherWidget : WidgetView
         var label = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(10) };
         label.Children.Add(Ui.Icon(Glyph.Add, 16, "T.Accent").With(t => t.HorizontalAlignment = HorizontalAlignment.Center));
         label.Children.Add(WidgetLook.Caps("Drop apps here").With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 8, 0, 3); }));
-        label.Children.Add(Ui.Text("files and folders too, or right-click › Add shortcut…", "Text.Caption", 11.5, null, "T.Text3").With(t => { t.TextAlignment = TextAlignment.Center; t.HorizontalAlignment = HorizontalAlignment.Center; }));
+        label.Children.Add(Ui.Text(Lang.T("files and folders too, or right-click › Add shortcut…"), "Text.Caption", 11.5, null, "T.Text3").With(t => { t.TextAlignment = TextAlignment.Center; t.HorizontalAlignment = HorizontalAlignment.Center; }));
         _empty.Children.Add(zone); _empty.Children.Add(label);
         _empty.IsHitTestVisible = false;
         Children.Add(_empty);
@@ -175,15 +175,15 @@ internal sealed class LauncherWidget : WidgetView
 
     public override void BuildMenu(ItemCollection items)
     {
-        items.Add(Choice("Style", "variant", ("Icons and names", ""), ("Icon row", "icons")));
+        items.Add(Choice("Style", "variant", (Lang.T("Icons and names"), ""), (Lang.T("Icon row"), "icons")));
         items.Add(Item("Add shortcut…", () =>
         {
-            var dlg = new Microsoft.Win32.OpenFileDialog { Title = "Choose an app or file to pin", Multiselect = true, DereferenceLinks = false, Filter = "Apps and shortcuts|*.exe;*.lnk;*.url|All files|*.*" };
+            var dlg = new Microsoft.Win32.OpenFileDialog { Title = Lang.T("Choose an app or file to pin"), Multiselect = true, DereferenceLinks = false, Filter = Lang.T("Apps and shortcuts") + "|*.exe;*.lnk;*.url|" + Lang.T("All files") + "|*.*" };
             if (dlg.ShowDialog() == true) { var p = Paths; p.AddRange(dlg.FileNames.Where(f => !p.Contains(f, StringComparer.OrdinalIgnoreCase))); Store(p); }
         }));
         items.Add(Item("Add folder…", () =>
         {
-            var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Choose a folder to pin" };
+            var dlg = new Microsoft.Win32.OpenFolderDialog { Title = Lang.T("Choose a folder to pin") };
             if (dlg.ShowDialog() == true) { var p = Paths; if (!p.Contains(dlg.FolderName)) p.Add(dlg.FolderName); Store(p); }
         }));
     }
@@ -256,15 +256,15 @@ internal sealed class RecycleBinWidget : WidgetView
 
     /// <summary>The big figure and the line under it: "11" and "items · 674.5 MB", or "0" and "all clear".</summary>
     internal static (string Count, string Detail) Describe(long items, long bytes) =>
-        items <= 0 ? ("0", "all clear") : (items.ToString("N0", CultureInfo.CurrentCulture), $"{(items == 1 ? "item" : "items")} · {Fmt.Size(bytes)}");
+        items <= 0 ? ("0", Lang.T("all clear")) : (items.ToString("N0", CultureInfo.CurrentCulture), $"{(items == 1 ? Lang.T("item") : Lang.T("items"))} · {Fmt.Size(bytes)}");
 
     /// <summary>The label look's two lines: "Files 11" and "Size 674.5 MB" ("Size 0 B" when empty).</summary>
     internal static (string Files, string Size) LabelLines(long items, long bytes) =>
-        ($"Files {Math.Max(0, items).ToString("N0", CultureInfo.CurrentCulture)}", $"Size {(items <= 0 ? "0 B" : Fmt.Size(bytes))}");
+        (Lang.F($"Files {Math.Max(0, items).ToString("N0", CultureInfo.CurrentCulture)}"), Lang.F($"Size {(items <= 0 ? "0 B" : Fmt.Size(bytes))}"));
 
     public override void BuildMenu(ItemCollection items)
     {
-        items.Add(Choice("Style", "variant", ("Count and actions", ""), ("Label", "label")));
+        items.Add(Choice("Style", "variant", (Lang.T("Count and actions"), ""), (Lang.T("Label"), "label")));
         items.Add(Item("Open the Recycle Bin", () => Island.IslandWindow.OpenUri("shell:RecycleBinFolder")));
         items.Add(Item("Empty the Recycle Bin…", Empty));
     }

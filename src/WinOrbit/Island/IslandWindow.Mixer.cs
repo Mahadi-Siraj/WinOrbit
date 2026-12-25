@@ -32,7 +32,7 @@ public partial class IslandWindow
         QVolumeRow.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         QMixerScroll.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         QMixerButton.Content = open ? Glyph.Tiles : GlyphMixer;
-        QMixerButton.ToolTip = open ? "Back to the controls" : "Volume by app";
+        QMixerButton.ToolTip = open ? Lang.T("Back to the controls") : Lang.T("Volume by app");
         System.Windows.Automation.AutomationProperties.SetName(QMixerButton, (string)QMixerButton.ToolTip);
         if (open)
         {
@@ -68,12 +68,12 @@ public partial class IslandWindow
             // With two or more playback devices, pick where sound goes, above the apps.
             if (devices.Count > 1)
             {
-                QMixer.Children.Add(MixerHeading("Output"));
+                QMixer.Children.Add(MixerHeading(Lang.T("Output")));
                 foreach (var d in devices) QMixer.Children.Add(DeviceRow(d));
-                QMixer.Children.Add(MixerHeading("Apps"));
+                QMixer.Children.Add(MixerHeading(Lang.T("Apps")));
             }
             if (apps.Count == 0)
-                QMixer.Children.Add(Ui.Text("No apps are playing sound right now.", "Text.Caption", 12, brush: "T.Text3").With(t => t.Margin = new Thickness(4, 6, 0, 0)));
+                QMixer.Children.Add(Ui.Text(Lang.T("No apps are playing sound right now."), "Text.Caption", 12, brush: "T.Text3").With(t => t.Margin = new Thickness(4, 6, 0, 0)));
             foreach (var app in apps) QMixer.Children.Add(MixerRow(app));
         }
         _mixerLoading = true;
@@ -91,7 +91,7 @@ public partial class IslandWindow
     private static void SetMuteLook(Button mute, Slider slider, bool muted, string app)
     {
         mute.Content = muted ? Glyph.Mute : Glyph.Volume;
-        mute.ToolTip = (muted ? "Unmute " : "Mute ") + app;
+        mute.ToolTip = (muted ? Lang.T("Unmute ") : Lang.T("Mute ")) + app;
         System.Windows.Automation.AutomationProperties.SetName(mute, (string)mute.ToolTip);
         slider.Opacity = muted ? 0.45 : 1;
     }
@@ -105,7 +105,7 @@ public partial class IslandWindow
         var (name, detail) = AudioDevices.Split(d.Name);
         var row = new Button { HorizontalContentAlignment = HorizontalAlignment.Stretch, Height = 34, Margin = new Thickness(0, 0, 0, 4), ToolTip = d.Name, Cursor = System.Windows.Input.Cursors.Hand };
         row.SetResourceReference(StyleProperty, "Button.Ghost");
-        System.Windows.Automation.AutomationProperties.SetName(row, (d.IsDefault ? "In use: " : "Play sound on ") + d.Name);
+        System.Windows.Automation.AutomationProperties.SetName(row, (d.IsDefault ? Lang.T("In use: ") : Lang.T("Play sound on ")) + d.Name);
         var g = new Grid();
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -157,12 +157,12 @@ public partial class IslandWindow
         name.VerticalAlignment = VerticalAlignment.Center; name.Margin = new Thickness(4, 0, 6, 0); name.ToolTip = app.Name;
 
         var slider = new Slider { Minimum = 0, Maximum = 100, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
-        System.Windows.Automation.AutomationProperties.SetName(slider, app.Name + " volume");
+        System.Windows.Automation.AutomationProperties.SetName(slider, Lang.F($"{app.Name} volume"));
         var value = Ui.Text("", "Text.Caption", 12);
         value.TextAlignment = TextAlignment.Right; value.VerticalAlignment = VerticalAlignment.Center;
-        var mute = new Button { Content = Glyph.Volume, FontSize = 13, Width = 30, Height = 30, ToolTip = "Mute " + app.Name };
+        var mute = new Button { Content = Glyph.Volume, FontSize = 13, Width = 30, Height = 30, ToolTip = Lang.F($"Mute {app.Name}") };
         mute.SetResourceReference(StyleProperty, "Button.Icon");
-        System.Windows.Automation.AutomationProperties.SetName(mute, "Mute " + app.Name);
+        System.Windows.Automation.AutomationProperties.SetName(mute, Lang.F($"Mute {app.Name}"));
 
         var key = app.Key;
         slider.ValueChanged += (_, e) =>

@@ -15,8 +15,8 @@ public static class LiveWallpaper
 {
     private static readonly (string Process, string Name)[] Known =
     {
-        ("wallpaper64", "Wallpaper Engine"), ("wallpaper32", "Wallpaper Engine"),
-        ("Lively", "Lively Wallpaper"), ("livelywpf", "Lively Wallpaper"), ("Lively.PlayerWebView2", "Lively Wallpaper"),
+        ("wallpaper64", Lang.T("Wallpaper Engine")), ("wallpaper32", Lang.T("Wallpaper Engine")),
+        ("Lively", Lang.T("Lively Wallpaper")), ("livelywpf", Lang.T("Lively Wallpaper")), ("Lively.PlayerWebView2", Lang.T("Lively Wallpaper")),
     };
 
     /// <summary>Name of the running live-wallpaper app, or null.</summary>

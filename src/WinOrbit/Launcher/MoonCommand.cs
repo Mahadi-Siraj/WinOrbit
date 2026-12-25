@@ -21,11 +21,12 @@ internal static partial class MoonCommand
     {
         var ahead = MoonMath.Ahead(utc);
         DateTime full = MoonMath.Next(utc, 180).ToLocalTime(), dark = MoonMath.Next(utc, 0).ToLocalTime(), today = utc.ToLocalTime();
-        var tonight = $"{MoonMath.Name(MoonMath.Phase(ahead))}, {Math.Round(MoonMath.Lit(ahead) * 100)} % lit";
-        string On(string name, DateTime t) => $"{name} {t.ToString("ddd d MMM", CultureInfo.CurrentCulture)}, {Fmt.Said(t, h24)}";
-        if (asked is null) return (tonight, full < dark ? $"{On("Full moon", full)} · {On("new moon", dark)}" : $"{On("New moon", dark)} · {On("full moon", full)}");
+        var tonight = Lang.F($"{MoonMath.Name(MoonMath.Phase(ahead))}, {Math.Round(MoonMath.Lit(ahead) * 100)} % lit");
+        string On(string name, DateTime t) => $"{name} {Fmt.On(t, "ddd d MMM")}, {Fmt.Said(t, h24)}";
+        if (asked is null) return (tonight, full < dark ? $"{On(Lang.T("Full moon"), full)} · {On(Lang.T("new moon"), dark)}" : $"{On(Lang.T("New moon"), dark)} · {On(Lang.T("full moon"), full)}");
         var at = asked == 0 ? dark : full;
-        return ($"{On(asked == 0 ? "New moon" : "Full moon", at)}", $"{char.ToUpper(MoonMath.When(at, today)[0])}{MoonMath.When(at, today)[1..]} · now {char.ToLower(tonight[0])}{tonight[1..]}");
+        var days = MoonMath.When(at, today);
+        return ($"{On(asked == 0 ? Lang.T("New moon") : Lang.T("Full moon"), at)}", Lang.F($"{Lang.Capital(days)} · now {char.ToLower(tonight[0])}{tonight[1..]}"));
     }
 
     /// <summary>"moon" alone may be the start of an app's or a file's name: just under those, over looser matches.</summary>

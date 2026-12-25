@@ -106,7 +106,7 @@ internal static class MusicParts
             {
                 b.Background = other == id ? White : Brushes.Transparent;
                 b.Foreground = other == id ? Ink : White;
-                AutomationProperties.SetItemStatus(b, other == id ? "Selected" : "");
+                AutomationProperties.SetItemStatus(b, other == id ? Lang.T("Selected") : "");
             }
         }
     }

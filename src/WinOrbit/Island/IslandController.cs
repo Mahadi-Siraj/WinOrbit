@@ -74,7 +74,7 @@ public sealed class DownloadWatcher : IDisposable
         long size = 0;
         try { size = new FileInfo(path).Length; } catch { }
         var name = Path.GetFileNameWithoutExtension(path);
-        var newActive = (name.StartsWith("Unconfirmed", StringComparison.OrdinalIgnoreCase) ? "Downloading…" : name, size);
+        var newActive = (name.StartsWith("Unconfirmed", StringComparison.OrdinalIgnoreCase) ? Lang.T("Downloading…") : name, size);
         var changed = Active?.Name != newActive.Item1;
         Active = newActive;
         return changed;
@@ -146,8 +146,8 @@ public sealed class IslandController
         Rest.Changed += () => { WaitForRest(); foreach (var w in _windows) w.ApplyVisibility(); };
         Rest.Over += missed =>
         {
-            if (missed.Length > 0) foreach (var w in _windows) w.Peek(Glyph.Info, "Meanwhile: " + missed, 7);
-            else if (!Rest.Away) Peek(Glyph.Moon, "No longer quiet");
+            if (missed.Length > 0) foreach (var w in _windows) w.Peek(Glyph.Info, Lang.F($"Meanwhile: {missed}"), 7);
+            else if (!Rest.Away) Peek(Glyph.Moon, Lang.T("No longer quiet"));
         };
         Downloads = new DownloadWatcher(ui);
         Screenshots = new ScreenshotWatcher(ui);
@@ -194,18 +194,18 @@ public sealed class IslandController
     internal IEnumerable<MenuItem> RestMenus(Action hideForGood)
     {
         var (now, h24) = (DateTime.Now, Hub.Settings.General.Use24Hour);
-        static MenuItem Item(string header, Action run) { var i = new MenuItem { Header = header }; i.Click += (_, _) => run(); return i; }
+        static MenuItem Item(string header, Action run) { var i = new MenuItem { Header = Lang.T(header) }; i.Click += (_, _) => run(); return i; }
         MenuItem Lengths(string header, bool hide)
         {
-            var menu = new MenuItem { Header = header };
+            var menu = new MenuItem { Header = Lang.T(header) };
             menu.Items.Add(Item("For an hour", () => Launcher.RestCommand.Start(hide, DateTime.Now.AddHours(1))));
             menu.Items.Add(Item("For three hours", () => Launcher.RestCommand.Start(hide, DateTime.Now.AddHours(3))));
-            menu.Items.Add(Item("Until " + IslandRest.Said(IslandRest.Morning(now), now, h24), () => Launcher.RestCommand.Start(hide, IslandRest.Morning(DateTime.Now))));
+            menu.Items.Add(Item(Lang.F($"Until {IslandRest.Said(IslandRest.Morning(now), now, h24)}"), () => Launcher.RestCommand.Start(hide, IslandRest.Morning(DateTime.Now))));
             return menu;
         }
-        yield return Rest.QuietUntil is { } quiet ? Item($"End quiet (until {IslandRest.Said(quiet, now, h24)})", Rest.EndQuiet) : Lengths("Keep quiet", false);
-        if (Rest.AwayUntil is { } away) { yield return Item($"Bring the island back (hidden until {IslandRest.Said(away, now, h24)})", Rest.ComeBack); yield break; }
-        var hidden = Lengths("Hide the island", true);
+        yield return Rest.QuietUntil is { } quiet ? Item(Lang.F($"End quiet (until {IslandRest.Said(quiet, now, h24)})"), Rest.EndQuiet) : Lengths(Lang.T("Keep quiet"), false);
+        if (Rest.AwayUntil is { } away) { yield return Item(Lang.F($"Bring the island back (hidden until {IslandRest.Said(away, now, h24)})"), Rest.ComeBack); yield break; }
+        var hidden = Lengths(Lang.T("Hide the island"), true);
         hidden.Items.Add(new Separator());
         hidden.Items.Add(Item("Until I turn it back on", hideForGood));
         yield return hidden;
@@ -314,7 +314,7 @@ public sealed class IslandController
     {
         if (_activityDemo is not null) return;
         var start = DateTime.UtcNow;
-        ActivityUpdate Step(double p) => new("backup", ActivityState.Running, "Backup", "Photos to the NAS", "cloud", "teal", ActivityLook.Progress, p, "", default);
+        ActivityUpdate Step(double p) => new("backup", ActivityState.Running, Lang.T("Backup"), Lang.T("Photos to the NAS"), "cloud", "teal", ActivityLook.Progress, p, "", default);
         Activities.Apply(PreviewSender, Step(0), start);
         _activityDemo = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Normal, (_, _) =>
         {
@@ -323,7 +323,7 @@ public sealed class IslandController
             if (t < 1) { Activities.Apply(PreviewSender, Step(t), now); return; }
             _activityDemo!.Stop();
             _activityDemo = null;
-            Activities.Apply(PreviewSender, new ActivityUpdate("backup", ActivityState.Done, "Backup finished", "740 photos", null, null, null, 0, "", default), now);
+            Activities.Apply(PreviewSender, new ActivityUpdate("backup", ActivityState.Done, Lang.T("Backup finished"), Lang.T("740 photos"), null, null, null, 0, "", default), now);
         }, Dispatcher.CurrentDispatcher);
         _activityDemo.Start();
     }

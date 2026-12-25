@@ -31,8 +31,8 @@ internal static class SleepCommand
     {
         if (Parse(query) is not { } c) return null;
         if (c.Off) return null;   // the action below it is found by its words
-        if (c.Length is { } length) return Row($"Stop the music in {Long(length)}", $"At {DateTime.Now + length:t}: it fades out, then whatever plays is paused");
-        return playing ? Row("Stop the music after this song", "It fades out, then pauses") : null;
+        if (c.Length is { } length) return Row(Lang.F($"Stop the music in {Long(length)}"), Lang.F($"At {DateTime.Now + length:t}: it fades out, then whatever plays is paused"));
+        return playing ? Row(Lang.T("Stop the music after this song"), Lang.T("It fades out, then pauses")) : null;
 
         LauncherItem Row(string title, string about) => new()
         {
@@ -43,19 +43,19 @@ internal static class SleepCommand
     internal static LauncherItem Stop(SleepTimer sleep) => new()
     {
         Kind = ItemKind.Action, Key = "act:sleep-off", Glyph = Glyph.Moon, Keywords = "sleep timer music cancel stop off",
-        Title = "Stop the sleep timer", Subtitle = Words(sleep), Run = sleep.Cancel
+        Title = Lang.T("Stop the sleep timer"), English = "Stop the sleep timer", Subtitle = Words(sleep), Run = sleep.Cancel
     };
 
     /// <summary>Sets the timer and lets the island say so.</summary>
     internal static void Start(SleepTimer sleep, TimeSpan? length)
     {
         if (length is { } l) sleep.Start(l);
-        else if (!sleep.StartAfterSong()) { Hub.Island.Peek(Glyph.Moon, "Nothing is playing"); return; }
-        Hub.Island.Peek(Glyph.Moon, length is { } n ? "Music stops in " + Long(n) : "Music stops after this song");
+        else if (!sleep.StartAfterSong()) { Hub.Island.Peek(Glyph.Moon, Lang.T("Nothing is playing")); return; }
+        Hub.Island.Peek(Glyph.Moon, length is { } n ? Lang.F($"Music stops in {Long(n)}") : Lang.T("Music stops after this song"));
     }
 
     internal static string Words(SleepTimer sleep) =>
-        !sleep.Active ? "" : sleep.AfterSong ? "The music stops after this song" : $"The music stops at {DateTime.Now + (sleep.Left ?? TimeSpan.Zero):t}";
+        !sleep.Active ? "" : sleep.AfterSong ? Lang.T("The music stops after this song") : Lang.F($"The music stops at {DateTime.Now + (sleep.Left ?? TimeSpan.Zero):t}");
 
     internal static string Long(TimeSpan t) => t < TimeSpan.FromMinutes(1) ? $"{(int)t.TotalSeconds} s" : Island.LeaveBy.Length((int)Math.Round(t.TotalMinutes));
 }

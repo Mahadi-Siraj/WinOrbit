@@ -30,8 +30,8 @@ public partial class IslandWindow
         if (!has)
         {
             var hidden = m.HiddenAndOpen;
-            MEmptyNote.Text = hidden is null ? "Start music or a video in any app and it appears here." : $"You chose not to show {hidden} in WinOrbit.";
-            MShowHidden.Content = $"Show {hidden} again";
+            MEmptyNote.Text = hidden is null ? Lang.T("Start music or a video in any app and it appears here.") : Lang.F($"You chose not to show {hidden} in WinOrbit.");
+            MShowHidden.Content = Lang.F($"Show {hidden} again");
             MShowHidden.Visibility = hidden is null ? Visibility.Collapsed : Visibility.Visible;
             _mediaTick.Stop();
             return;
@@ -42,7 +42,7 @@ public partial class IslandWindow
         var full = Hub.Settings.MusicMode.Enabled;
         MMusicMode.Visibility = full ? Visibility.Visible : Visibility.Collapsed;
         MArt.Cursor = MLyric.Cursor = full ? Cursors.Hand : null;
-        MArt.ToolTip = full ? "Open Music Mode" : null;
+        MArt.ToolTip = full ? Lang.T("Open Music Mode") : null;
         MPlay.Content = m.IsPlaying ? Glyph.Pause : Glyph.Play;
         if (m.Art is not null) { MArt.Background = new ImageBrush(m.Art) { Stretch = Stretch.UniformToFill }.With(b => RenderOptions.SetBitmapScalingMode(b, BitmapScalingMode.HighQuality)); MArtGlyph.Visibility = Visibility.Collapsed; }
         else { MArt.SetResourceReference(Border.BackgroundProperty, "T.AccentSoft"); MArtGlyph.Visibility = Visibility.Visible; }
@@ -69,7 +69,7 @@ public partial class IslandWindow
         MSeek.Visibility = MPos.Visibility = MDur.Visibility = known ? Visibility.Visible : Visibility.Hidden;   // nothing to show for players without a timeline
         MSeek.IsEnabled = canSeek;
         MSeek.Opacity = known ? 1 : 0.35;
-        MSeek.ToolTip = canSeek ? null : known ? $"{m.Source} doesn't let other apps change the position" : null;
+        MSeek.ToolTip = canSeek ? null : known ? Lang.F($"{m.Source} doesn't let other apps change the position") : null;
         MBack.Visibility = MFwd.Visibility = canSeek ? Visibility.Visible : Visibility.Collapsed;
         ShowJumps(TrackMoves.Jump(m.Duration));
         MSpeed.Visibility = m.CanChangeSpeed ? Visibility.Visible : Visibility.Collapsed;
@@ -77,7 +77,7 @@ public partial class IslandWindow
         if (!Equals(MSpeed.Content, speed))
         {
             MSpeed.Content = speed;
-            AutomationProperties.SetName(MSpeed, "Playback speed, " + speed);
+            AutomationProperties.SetName(MSpeed, Lang.F($"Playback speed, {speed}"));
         }
     }
 
@@ -87,7 +87,7 @@ public partial class IslandWindow
     {
         if (_jumps == jumps) return;
         _jumps = jumps;
-        foreach (var (button, sign, name) in new[] { (MBack, "−" + jumps.Back, $"Back {jumps.Back} seconds"), (MFwd, "+" + jumps.Ahead, $"Forward {jumps.Ahead} seconds") })
+        foreach (var (button, sign, name) in new[] { (MBack, "−" + jumps.Back, Lang.F($"Back {jumps.Back} seconds")), (MFwd, "+" + jumps.Ahead, Lang.F($"Forward {jumps.Ahead} seconds")) })
         {
             button.Content = sign;
             button.ToolTip = name;
@@ -101,8 +101,8 @@ public partial class IslandWindow
         var end = length > TimeSpan.Zero ? TrackMoves.End(length, at, S.MediaTimeLeft) : "";
         if (Equals(MDur.Content, end)) return;
         MDur.Content = end;
-        MDur.ToolTip = S.MediaTimeLeft ? "Time left. Click for the whole length" : "Whole length. Click for the time left";
-        AutomationProperties.SetName(MDur, (S.MediaTimeLeft ? "Time left, " : "Length, ") + end.TrimStart('−'));
+        MDur.ToolTip = S.MediaTimeLeft ? Lang.T("Time left. Click for the whole length") : Lang.T("Whole length. Click for the time left");
+        AutomationProperties.SetName(MDur, (S.MediaTimeLeft ? Lang.T("Time left, ") : Lang.T("Length, ")) + end.TrimStart('−'));
     }
 
     private void OnTimeLeft(object s, RoutedEventArgs e)
@@ -117,8 +117,8 @@ public partial class IslandWindow
         var menu = new ContextMenu { PlacementTarget = MSpeed, Placement = System.Windows.Controls.Primitives.PlacementMode.Top };
         foreach (var speed in TrackMoves.Speeds)
         {
-            var row = new MenuItem { Header = speed == 1 ? TrackMoves.Speed(1) + " (normal)" : TrackMoves.Speed(speed), IsChecked = Math.Abs(Hub.Media.Rate - speed) < 0.01 };
-            row.Click += async (_, _) => { if (!await Hub.Media.SetSpeedAsync(speed)) Peek(Glyph.Warning, $"{Hub.Media.Source} didn't change its speed"); };
+            var row = new MenuItem { Header = speed == 1 ? Lang.F($"{TrackMoves.Speed(1)} (normal)") : TrackMoves.Speed(speed), IsChecked = Math.Abs(Hub.Media.Rate - speed) < 0.01 };
+            row.Click += async (_, _) => { if (!await Hub.Media.SetSpeedAsync(speed)) Peek(Glyph.Warning, Lang.F($"{Hub.Media.Source} didn't change its speed")); };
             menu.Items.Add(row);
         }
         OpenHeld(menu);
@@ -183,7 +183,7 @@ public partial class IslandWindow
         Audio.SetMute(mute);
         QMute.Content = mute ? Glyph.Mute : Glyph.Volume;
         _volPill?.SetGlyph(mute ? Glyph.Mute : Glyph.Volume);
-        Peek(mute ? Glyph.Mute : Glyph.Volume, mute ? "Sound off" : "Sound on", 1.2);
+        Peek(mute ? Glyph.Mute : Glyph.Volume, mute ? Lang.T("Sound off") : Lang.T("Sound on"), 1.2);
     }
 
     private async void LoadBrightness()
@@ -195,12 +195,12 @@ public partial class IslandWindow
         QBrightnessRow.Opacity = value is null ? 0.45 : 1;
         QBrightness.Value = value ?? 0;
         QBrightnessText.Text = value is null ? "n/a" : $"{value}%";
-        QBrightnessRow.ToolTip = value is null ? "This display does not expose brightness control (DDC/CI)." : null;
+        QBrightnessRow.ToolTip = value is null ? Lang.T("This display does not expose brightness control (DDC/CI).") : null;
         if (_brightPill is not null)
         {
             _brightPill.Value = value ?? 0;
             _brightPill.IsEnabled = value is not null;
-            if (value is null) _brightPill.ToolTip = "Brightness · this display doesn't let apps change it (DDC/CI)";
+            if (value is null) _brightPill.ToolTip = Lang.T("Brightness · this display doesn't let apps change it (DDC/CI)");
         }
         _loadingUi = false;
     }
@@ -257,12 +257,12 @@ public partial class IslandWindow
         top.Children.Add(_nowPlaying.At(0, 2));
         var pills = new StackPanel { Orientation = Orientation.Horizontal };
         var pillWidth = Math.Clamp(ExpandedWidth * 0.12, 50, 74);
-        _volPill = new PillSlider(Glyph.Volume, "Volume") { Width = pillWidth, Margin = new Thickness(0, 0, 8, 0) };
+        _volPill = new PillSlider(Glyph.Volume, Lang.T("Volume")) { Width = pillWidth, Margin = new Thickness(0, 0, 8, 0) };
         _volPill.ValueChanged += v => { QVolume.Value = v; Poke(); };
         _volPill.Tapped += () => { OnMute(this, new RoutedEventArgs()); Poke(); };
         _volPill.MouseRightButtonUp += (_, e) => { e.Handled = true; ShowMixer(true); };
-        _volPill.ToolTip = "Volume · tap to mute · right-click for volume by app";
-        _brightPill = new PillSlider("\uE706", "Brightness") { Width = pillWidth };
+        _volPill.ToolTip = Lang.T("Volume · tap to mute · right-click for volume by app");
+        _brightPill = new PillSlider("\uE706", Lang.T("Brightness")) { Width = pillWidth };
         _brightPill.ValueChanged += v => { QBrightness.Value = v; Poke(); };
         pills.Children.Add(_volPill);
         pills.Children.Add(_brightPill);
@@ -298,58 +298,58 @@ public partial class IslandWindow
             t.Secondary += () => { secondary(); if (id is not ("focus" or "timer")) Collapse(); };
             _quick[id] = t;
         }
-        Add("wifi", LineIcons.WiFi, "Wi-Fi", () => ToggleRadio("wifi", RadioKind.WiFi), () => OpenUri("ms-settings:network-wifi"));
-        Add("bt", LineIcons.Bluetooth, "Bluetooth", () => ToggleRadio("bt", RadioKind.Bluetooth), () => OpenUri("ms-settings:bluetooth"));
+        Add("wifi", LineIcons.WiFi, Lang.T("Wi-Fi"), () => ToggleRadio("wifi", RadioKind.WiFi), () => OpenUri("ms-settings:network-wifi"));
+        Add("bt", LineIcons.Bluetooth, Lang.T("Bluetooth"), () => ToggleRadio("bt", RadioKind.Bluetooth), () => OpenUri("ms-settings:bluetooth"));
         // Windows offers apps no way to switch these; the tile shows what it can and opens the right place.
-        Add("airplane", LineIcons.Airplane, "Airplane", () => { OpenUri("ms-settings:network-airplanemode"); Collapse(); }, () => OpenUri("ms-settings:network-airplanemode"));
-        Add("dnd", LineIcons.Moon, "Don't disturb", () => { OpenUri("ms-actioncenter:"); Collapse(); }, () => OpenUri("ms-settings:notifications"));
-        Add("night", LineIcons.Sunset, "Night light", () =>
+        Add("airplane", LineIcons.Airplane, Lang.T("Airplane"), () => { OpenUri("ms-settings:network-airplanemode"); Collapse(); }, () => OpenUri("ms-settings:network-airplanemode"));
+        Add("dnd", LineIcons.Moon, Lang.T("Don't disturb"), () => { OpenUri("ms-actioncenter:"); Collapse(); }, () => OpenUri("ms-settings:notifications"));
+        Add("night", LineIcons.Sunset, Lang.T("Night light"), () =>
         {
             var on = !(_quick["night"].IsOn);
-            if (QuickControls.SetNightLight(on)) SetTile("night", on, on ? "On" : "Off");
+            if (QuickControls.SetNightLight(on)) SetTile("night", on, on ? Lang.T("On") : Lang.T("Off"));
             else OpenUri("ms-settings:nightlight");
         }, () => OpenUri("ms-settings:nightlight"));
-        Add("dark", LineIcons.Contrast, "Dark mode", () =>
+        Add("dark", LineIcons.Contrast, Lang.T("Dark mode"), () =>
         {
             var dark = !QuickControls.WindowsDark;
-            if (QuickControls.SetWindowsDark(dark)) SetTile("dark", dark, dark ? "Dark" : "Light");
+            if (QuickControls.SetWindowsDark(dark)) SetTile("dark", dark, dark ? Lang.T("Dark") : Lang.T("Light"));
             else { OpenUri("ms-settings:colors"); Collapse(); }
         }, () => OpenUri("ms-settings:colors"));
-        Add("saver", LineIcons.Leaf, "Energy saver", () => { OpenUri("ms-settings:batterysaver"); Collapse(); }, () => OpenUri("ms-settings:batterysaver"));
-        Add("power", LineIcons.Bolt, "Power mode", () =>
+        Add("saver", LineIcons.Leaf, Lang.T("Energy saver"), () => { OpenUri("ms-settings:batterysaver"); Collapse(); }, () => OpenUri("ms-settings:batterysaver"));
+        Add("power", LineIcons.Bolt, Lang.T("Power mode"), () =>
         {
             // Balanced → Performance → Efficiency → Balanced
             var i = QuickControls.PowerModeIndex() ?? 1;
             var next = i == 1 ? 2 : i == 2 ? 0 : 1;
             if (QuickControls.SetPowerMode(next)) RefreshQuick();
         }, () => OpenUri("ms-settings:powersleep"));
-        Add("mic", LineIcons.Mic, "Microphone", () =>
+        Add("mic", LineIcons.Mic, Lang.T("Microphone"), () =>
         {
             var muted = Audio.GetMicMute();
             if (muted is null) { OpenUri("ms-settings:sound"); return; }
             Hub.Island.ToggleMic(shown: true);
             RefreshQuick();
         }, () => OpenUri("ms-settings:sound"));
-        Add("awake", LineIcons.Cup, "Keep awake", () =>
+        Add("awake", LineIcons.Cup, Lang.T("Keep awake"), () =>
         {
-            if (!QuickControls.SetKeepAwake(!QuickControls.KeepAwake)) Peek(Glyph.Warning, "Windows could not change Keep awake");
+            if (!QuickControls.SetKeepAwake(!QuickControls.KeepAwake)) Peek(Glyph.Warning, Lang.T("Windows could not change Keep awake"));
             RefreshQuick();
         }, () => OpenUri("ms-settings:powersleep"));
-        Add("focus", LineIcons.Target, "Focus", () =>
+        Add("focus", LineIcons.Target, Lang.T("Focus"), () =>
         {
             var t = Hub.Timers;
             if (t.Running && t.Mode == TimerMode.Focus) t.Stop();
             else { t.SetMode(TimerMode.Focus); t.Start(); }
             RefreshQuick();
         }, () => ShowTab("focus"));
-        Add("widgets", LineIcons.Grid, "Widgets", () =>
+        Add("widgets", LineIcons.Grid, Lang.T("Widgets"), () =>
         {
             Hub.Settings.Layout.WidgetsVisible = !Hub.Settings.Layout.WidgetsVisible;
             Hub.Store.Save();
             Hub.Widgets.Apply();
             RefreshQuick();
         }, () => App.Current.ShowMain("widgets"));
-        Add("timer", LineIcons.Clock, "Timer", () =>
+        Add("timer", LineIcons.Clock, Lang.T("Timer"), () =>
         {
             // One that is set stops or goes on here; without one the tab opens to set it.
             var t = Hub.Timers;
@@ -357,11 +357,11 @@ public partial class IslandWindow
             if (!t.IsActive) t.SetMode(TimerMode.Countdown);
             ShowTab("focus");
         }, () => { if (!Hub.Timers.IsActive) Hub.Timers.SetMode(TimerMode.Countdown); ShowTab("focus"); });
-        AddAction("photo", LineIcons.Frame, "Screenshot", "Pick an area", () => Capture.ScreenCapture.StartSoon("photo"));
-        AddAction("lock", LineIcons.Lock, "Lock", "This PC", () => Interop.Native.LockWorkStation());
-        AddAction("screenoff", LineIcons.Screen, "Screen off", "Until you move", PowerMoves.ScreenOff);
-        AddAction("music", LineIcons.Note, "Music Mode", "Full screen", () => MusicMode.Open());
-        AddAction("skylight", LineIcons.Star, "Skylight", "Full screen", () => Skylight.Skylight.Open());
+        AddAction("photo", LineIcons.Frame, Lang.T("Screenshot"), Lang.T("Pick an area"), () => Capture.ScreenCapture.StartSoon("photo"));
+        AddAction("lock", LineIcons.Lock, Lang.T("Lock"), Lang.T("This PC"), () => Interop.Native.LockWorkStation());
+        AddAction("screenoff", LineIcons.Screen, Lang.T("Screen off"), Lang.T("Until you move"), PowerMoves.ScreenOff);
+        AddAction("music", LineIcons.Note, Lang.T("Music Mode"), Lang.T("Full screen"), () => MusicMode.Open());
+        AddAction("skylight", LineIcons.Star, Lang.T("Skylight"), Lang.T("Full screen"), () => Skylight.Skylight.Open());
 
         // Does something once, so it never lights up.
         void AddAction(string id, string glyph, string label, string about, Action run)
@@ -426,8 +426,8 @@ public partial class IslandWindow
             var idle = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
             idle.Children.Add(new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(12), Child = Ui.Icon(Glyph.Music, 17, "T.Text2").With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.VerticalAlignment = VerticalAlignment.Center; }) }
                 .With(b => b.SetResourceReference(Border.BackgroundProperty, "T.Input")));
-            idle.Children.Add(Ui.Text("Not playing", "Text.Body", 12.5, FontWeights.SemiBold).With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 8, 0, 0); }));
-            idle.Children.Add(Ui.Text("Music you play shows here", "Text.Caption", 10.5).With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.TextAlignment = TextAlignment.Center; t.TextWrapping = TextWrapping.Wrap; }));
+            idle.Children.Add(Ui.Text(Lang.T("Not playing"), "Text.Body", 12.5, FontWeights.SemiBold).With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 8, 0, 0); }));
+            idle.Children.Add(Ui.Text(Lang.T("Music you play shows here"), "Text.Caption", 10.5).With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.TextAlignment = TextAlignment.Center; t.TextWrapping = TextWrapping.Wrap; }));
             _nowPlaying.Child = idle;
             return;
         }
@@ -471,7 +471,7 @@ public partial class IslandWindow
         var want = !tile.IsOn;
         SetTile(id, want, "…");
         var result = await QuickControls.SetRadio(kind, want);
-        if (result is null) { RefreshQuick(); Peek(Glyph.Warning, "Windows didn't allow that change", 1.6); }
+        if (result is null) { RefreshQuick(); Peek(Glyph.Warning, Lang.T("Windows didn't allow that change"), 1.6); }
         else RefreshQuick();
     }
 
@@ -479,9 +479,9 @@ public partial class IslandWindow
     {
         var t = Hub.Timers;
         var on = t.Running && t.Mode == TimerMode.Focus;
-        SetTile("focus", on, on ? $"{t.Display} left" : t.Running ? t.ModeLabel : $"{t.FocusMinutes} min");
+        SetTile("focus", on, on ? Lang.F($"{t.Display} left") : t.Running ? t.ModeLabel : Lang.F($"{t.FocusMinutes} min"));
         var set = t.IsActive && t.Mode == TimerMode.Countdown;
-        SetTile("timer", set && t.Running, !set ? "Set one" : t.Running ? $"{t.Display} left" : $"Paused · {t.Display}");
+        SetTile("timer", set && t.Running, !set ? Lang.T("Set one") : t.Running ? Lang.F($"{t.Display} left") : Lang.F($"Paused · {t.Display}"));
     }
 
     private async void RefreshQuick()
@@ -489,40 +489,40 @@ public partial class IslandWindow
         if (_quick.Count == 0) return;
         var wifi = await QuickControls.FindRadio(RadioKind.WiFi);
         var bt = await QuickControls.FindRadio(RadioKind.Bluetooth);
-        if (wifi is null) SetTile("wifi", false, "Not available", false);
+        if (wifi is null) SetTile("wifi", false, Lang.T("Not available"), false);
         else
         {
             var on = wifi.State == RadioState.On;
             var connected = on && System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
                 .Any(n => n.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211 && n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up);
-            SetTile("wifi", on, !on ? "Off" : connected ? "Connected" : "On");
+            SetTile("wifi", on, !on ? Lang.T("Off") : connected ? Lang.T("Connected") : Lang.T("On"));
         }
-        if (bt is null) SetTile("bt", false, "Not available", false);
-        else SetTile("bt", bt.State == RadioState.On, bt.State == RadioState.On ? "On" : "Off");
+        if (bt is null) SetTile("bt", false, Lang.T("Not available"), false);
+        else SetTile("bt", bt.State == RadioState.On, bt.State == RadioState.On ? Lang.T("On") : Lang.T("Off"));
 
         var night = QuickControls.NightLightOn;
-        if (night is null) SetTile("night", false, "Open settings", false);
-        else SetTile("night", night.Value, night.Value ? "On" : "Off");
+        if (night is null) SetTile("night", false, Lang.T("Open settings"), false);
+        else SetTile("night", night.Value, night.Value ? Lang.T("On") : Lang.T("Off"));
 
         var dark = QuickControls.WindowsDark;
-        SetTile("dark", dark, dark ? "Dark" : "Light");
+        SetTile("dark", dark, dark ? Lang.T("Dark") : Lang.T("Light"));
 
         var power = QuickControls.PowerModeIndex();
-        if (power is null) SetTile("power", false, "Custom plan", false);
+        if (power is null) SetTile("power", false, Lang.T("Custom plan"), false);
         else SetTile("power", power.Value == 2, QuickControls.PowerModes[power.Value].Name);
 
-        SetTile("awake", QuickControls.KeepAwake, QuickControls.KeepAwake ? "Screen stays on" : "Off");
+        SetTile("awake", QuickControls.KeepAwake, QuickControls.KeepAwake ? Lang.T("Screen stays on") : Lang.T("Off"));
         var mic = Audio.GetMicMute();
-        if (mic is null) SetTile("mic", false, "No microphone", false);
-        else SetTile("mic", !mic.Value, mic.Value ? "Muted" : "On");
+        if (mic is null) SetTile("mic", false, Lang.T("No microphone"), false);
+        else SetTile("mic", !mic.Value, mic.Value ? Lang.T("Muted") : Lang.T("On"));
         var saver = Hub.Power.EnergySaver;
-        SetTile("saver", saver > 0, saver switch { null => "Settings", 0 => "Off", 2 => "Extra savings", _ => "On" });
+        SetTile("saver", saver > 0, saver switch { null => Lang.T("Settings"), 0 => Lang.T("Off"), 2 => Lang.T("Extra savings"), _ => Lang.T("On") });
         var radiosOff = (wifi is null || wifi.State != RadioState.On) && (bt is null || bt.State != RadioState.On);
-        SetTile("airplane", false, radiosOff && (wifi is not null || bt is not null) ? "Radios off" : "Settings");
-        SetTile("dnd", false, "Notifications");
+        SetTile("airplane", false, radiosOff && (wifi is not null || bt is not null) ? Lang.T("Radios off") : Lang.T("Settings"));
+        SetTile("dnd", false, Lang.T("Notifications"));
         UpdateFocusTile();
         var widgets = Hub.Settings.Layout.WidgetsVisible;
-        SetTile("widgets", widgets, widgets ? "Shown" : "Hidden");
+        SetTile("widgets", widgets, widgets ? Lang.T("Shown") : Lang.T("Hidden"));
     }
 
     public static void OpenUri(string uri)
@@ -536,7 +536,7 @@ public partial class IslandWindow
     {
         TabSystem.Children.Clear();
         _tiles.Clear();
-        foreach (var (id, label, spark) in new[] { ("cpu", "CPU", true), ("ram", "MEMORY", true), ("gpu", "GPU", true), ("net", "NETWORK", true), ("disk", "DISK", false), ("up", "UPTIME", false) })
+        foreach (var (id, label, spark) in new[] { ("cpu", "CPU", true), ("ram", Lang.T("MEMORY"), true), ("gpu", "GPU", true), ("net", Lang.T("NETWORK"), true), ("disk", Lang.T("DISK"), false), ("up", Lang.T("UPTIME"), false) })
         {
             var border = new Border { Margin = new Thickness(3) };
             border.SetResourceReference(StyleProperty, "Card.Inset");
@@ -563,7 +563,7 @@ public partial class IslandWindow
 
     private void OnSample(SystemSample s)
     {
-        if (CSys.Visibility == Visibility.Visible && !_expanded) { CSys.Text = $"CPU {s.Cpu:0}%  ·  RAM {s.Ram:0}%"; FitCompact(); }
+        if (CSys.Visibility == Visibility.Visible && !_expanded) { CSys.Text = Lang.F($"CPU {s.Cpu:0}%  ·  RAM {s.Ram:0}%"); FitCompact(); }
         if (!_expanded || _tab != "system") return;
         var mon = Hub.Monitor;
         _tiles["cpu"].Value.Text = $"{s.Cpu:0}%"; _tiles["cpu"].Spark!.Update(mon.CpuHistory);
@@ -576,7 +576,7 @@ public partial class IslandWindow
         _tiles["net"].Spark!.Update(mon.NetHistory, 0);
         _tiles["disk"].Value.Text = $"{s.DiskActive:0}%"; _tiles["disk"].Detail.Text = Fmt.Rate(s.DiskBytes); _tiles["disk"].Bar!.Value = s.DiskActive;
         _tiles["up"].Value.Text = Fmt.Uptime(s.Uptime);
-        _tiles["up"].Detail.Text = s.Battery is { } b ? $"Battery {b}%{(s.OnAc ? " · charging" : "")}" : "On mains power";
+        _tiles["up"].Detail.Text = s.Battery is { } b ? Lang.F($"Battery {b}%{(s.OnAc ? Lang.T(" · charging") : "")}") : Lang.T("On mains power");
         _tiles["up"].Bar!.Value = s.Battery ?? 100;
     }
 
@@ -584,7 +584,7 @@ public partial class IslandWindow
     private void BuildFocusModes()
     {
         FModes.Children.Clear();
-        foreach (var (mode, label) in new[] { (TimerMode.Focus, "Focus"), (TimerMode.Countdown, "Countdown"), (TimerMode.Stopwatch, "Stopwatch") })
+        foreach (var (mode, label) in new[] { (TimerMode.Focus, Lang.T("Focus")), (TimerMode.Countdown, Lang.T("Countdown")), (TimerMode.Stopwatch, Lang.T("Stopwatch")) })
         {
             var rb = new RadioButton { Content = label, GroupName = "IslandFocus" + GetHashCode(), Tag = mode, Padding = new Thickness(10, 5, 10, 5), FontSize = 12 };
             rb.SetResourceReference(StyleProperty, "Segment");
@@ -594,7 +594,7 @@ public partial class IslandWindow
         FSounds.Children.Clear();
         foreach (var kind in Ambience.Kinds.Prepend("Off"))
         {
-            var rb = new RadioButton { Content = kind == "Off" ? "Quiet" : kind, GroupName = "IslandSound" + GetHashCode(), Tag = kind, Padding = new Thickness(9, 4, 9, 4), FontSize = 12 };
+            var rb = new RadioButton { Content = Lang.T(kind == "Off" ? "Quiet" : kind), GroupName = "IslandSound" + GetHashCode(), Tag = kind, Padding = new Thickness(9, 4, 9, 4), FontSize = 12 };
             rb.SetResourceReference(StyleProperty, "Segment");
             rb.Click += (_, _) => PickSound(kind);      // a click on the chosen one plays it again
             rb.Checked += (_, _) => { if (!_loadingUi && S.FocusSound != kind) PickSound(kind); };   // the arrow keys
@@ -615,7 +615,7 @@ public partial class IslandWindow
         FMode.Text = t.ModeLabel;
         FMode.ToolTip = t.Mode == TimerMode.Countdown ? t.Label : null;
         FRing.Value = t.Mode == TimerMode.Stopwatch ? (t.Elapsed.TotalSeconds % 60) / 60.0 : 1 - t.Progress;
-        FStart.Content = t.Running ? "Pause" : t.IsActive ? "Resume" : "Start";
+        FStart.Content = t.Running ? Lang.T("Pause") : t.IsActive ? Lang.T("Resume") : Lang.T("Start");
         var week = FocusBars.Count(Hub.Store.Data.Sessions, DateTime.Today);
         FWeek.Show(week, DateTime.Today);
         FWeek.Visibility = week.Any(m => m > 0) ? Visibility.Visible : Visibility.Collapsed;     // nothing to show yet: no empty bars
@@ -631,8 +631,8 @@ public partial class IslandWindow
     internal static string FocusWords(int blocks, int[] week)
     {
         var all = week.Sum();
-        var today = blocks == 0 ? "No focus blocks completed today yet" : $"{blocks} focus block{(blocks == 1 ? "" : "s")} · {LeaveBy.Length(week[^1])} today";
-        return all == week[^1] ? today : $"{today}\n{LeaveBy.Length(all)} in seven days";
+        var today = blocks == 0 ? Lang.T("No focus blocks completed today yet") : (blocks == 1 ? Lang.F($"{blocks} focus block · {LeaveBy.Length(week[^1])} today") : Lang.F($"{blocks} focus blocks · {LeaveBy.Length(week[^1])} today"));
+        return all == week[^1] ? today : Lang.F($"{today}\n{LeaveBy.Length(all)} in seven days");
     }
 
     private void OnLapSwitch(object s, RoutedEventArgs e)

@@ -42,10 +42,10 @@ internal sealed class OwnLyrics(string folder)
     {
         try
         {
-            if (new FileInfo(source).Length > MostBytes) return "That file is too big to be lyrics.";
+            if (new FileInfo(source).Length > MostBytes) return Lang.T("That file is too big to be lyrics.");
             if (Decode(File.ReadAllBytes(source), CodePagesEncodingProvider.Instance.GetEncoding(0) ?? Encoding.Latin1) is not { } text)
-                return "That file uses an older text format. Open it in the app it came from, save it as UTF-8 and add it again.";
-            if (LyricsService.Parse(text) is not { } lines || LyricTiming.Build(lines, 0).Count == 0) return "That file has no timed lyrics. It needs lines like [00:12.50] words.";
+                return Lang.T("That file uses an older text format. Open it in the app it came from, save it as UTF-8 and add it again.");
+            if (LyricsService.Parse(text) is not { } lines || LyricTiming.Build(lines, 0).Count == 0) return Lang.T("That file has no timed lyrics. It needs lines like [00:12.50] words.");
             Directory.CreateDirectory(folder);
             var target = FileFor(MusicModeSettings.SongKey(title, artist));
             File.WriteAllText(target + ".tmp", text);
@@ -56,7 +56,7 @@ internal sealed class OwnLyrics(string folder)
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.Warn("Couldn't add a lyrics file: " + ex.GetType().Name);
-            return "The file couldn't be read or saved.";
+            return Lang.T("The file couldn't be read or saved.");
         }
     }
 

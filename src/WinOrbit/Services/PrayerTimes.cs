@@ -78,16 +78,16 @@ internal static class PrayerTimes
 {
     internal static readonly PrayerMethod[] Methods =
     [
-        new("mwl", "Muslim World League", 18, 17, 0, [0, 0, 1, 0, 0, 0]),
-        new("makkah", "Umm al-Qura, Makkah", 18.5, 0, 90, null, "SA"),
-        new("egypt", "Egyptian General Authority", 19.5, 17.5, 0, [0, 0, 1, 0, 0, 0], "EG SD LY SY LB IQ"),
-        new("karachi", "University of Islamic Sciences, Karachi", 18, 18, 0, [0, 0, 1, 0, 0, 0], "PK IN BD AF"),
-        new("isna", "ISNA, North America", 15, 15, 0, [0, 0, 1, 0, 0, 0], "US CA"),
+        new("mwl", Lang.T("Muslim World League"), 18, 17, 0, [0, 0, 1, 0, 0, 0]),
+        new("makkah", Lang.T("Umm al-Qura, Makkah"), 18.5, 0, 90, null, "SA"),
+        new("egypt", Lang.T("Egyptian General Authority"), 19.5, 17.5, 0, [0, 0, 1, 0, 0, 0], "EG SD LY SY LB IQ"),
+        new("karachi", Lang.T("University of Islamic Sciences, Karachi"), 18, 18, 0, [0, 0, 1, 0, 0, 0], "PK IN BD AF"),
+        new("isna", Lang.T("ISNA, North America"), 15, 15, 0, [0, 0, 1, 0, 0, 0], "US CA"),
         new("dubai", "Dubai", 18.2, 18.2, 0, [0, -3, 3, 3, 3, 0], "AE"),
         new("kuwait", "Kuwait", 18, 17.5, 0, null, "KW"),
         new("qatar", "Qatar", 18, 0, 90, null, "QA"),
-        new("turkey", "Diyanet, Türkiye", 18, 17, 0, [0, -7, 5, 4, 7, 0], "TR"),
-        new("singapore", "Singapore, Malaysia, Indonesia", 20, 18, 0, [0, 0, 1, 0, 0, 0], "SG MY ID BN"),
+        new("turkey", Lang.T("Diyanet, Türkiye"), 18, 17, 0, [0, -7, 5, 4, 7, 0], "TR"),
+        new("singapore", Lang.T("Singapore, Malaysia, Indonesia"), 20, 18, 0, [0, 0, 1, 0, 0, 0], "SG MY ID BN"),
     ];
 
     /// <summary>The method chosen, or for "auto" the one used in Windows' region. Unknown values are automatic.</summary>
@@ -160,13 +160,13 @@ internal static class PrayerTimes
         return (last, null);
     }
 
-    internal static string Name(Prayer p, DayOfWeek day) => p == Prayer.Dhuhr && day == DayOfWeek.Friday ? "Jumuah" : p.ToString();
+    internal static string Name(Prayer p, DayOfWeek day) => p == Prayer.Dhuhr && day == DayOfWeek.Friday ? "Jumuah" : p == Prayer.Sunrise ? Lang.T("Sunrise") : p.ToString();
 
     /// <summary>"in 2 h 10 min", "in 9 min", "now".</summary>
     internal static string In(TimeSpan left)
     {
         var m = (int)Math.Ceiling(left.TotalMinutes);
-        return m <= 0 ? "now" : m < 60 ? $"in {m} min" : m % 60 == 0 ? $"in {m / 60} h" : $"in {m / 60} h {m % 60} min";
+        return m <= 0 ? Lang.T("now") : m < 60 ? Lang.F($"in {m} min") : m % 60 == 0 ? Lang.F($"in {m / 60} h") : Lang.F($"in {m / 60} h {m % 60} min");
     }
 
     /// <summary>The place lies so far east or west that the PC's clock is hardly its own.</summary>

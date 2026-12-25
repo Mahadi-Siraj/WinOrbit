@@ -33,7 +33,7 @@ internal sealed class DayWidget : WidgetView
         {
             var kind = id;
             var runs = Hub.Day.Run?.Kind == kind;
-            items.Add(Item((runs ? "Stop " : "Start ") + Hub.Day.Name(kind), () => Hub.Day.Toggle(kind), runs));
+            items.Add(Item((runs ? Lang.T("Stop ") : Lang.T("Start ")) + Hub.Day.Name(kind), () => Hub.Day.Toggle(kind), runs));
         }
         if (Hub.Day.CanUndo) items.Add(Item("Undo the last correction", Hub.Day.Undo));
         items.Add(new Separator());

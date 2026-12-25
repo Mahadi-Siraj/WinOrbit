@@ -128,9 +128,9 @@ internal sealed class DayPeak : Button
         _time.Text = DayMath.Short(today);
         WidgetLook.SetCaps(_name, name);
         _name.SetResourceReference(TextBlock.ForegroundProperty, running ? DayLine.ColourKey(_kind) : "T.Text2");
-        var of = goal > 0 ? $" of {DayMath.Long(TimeSpan.FromMinutes(goal))}" : "";
-        AutomationProperties.SetName(this, $"{name}: {DayMath.Long(today)}{of} today{(reached ? ", goal reached" : "")}, {(running ? "running. Press to stop" : "press to start")}");
-        ToolTip = $"{DayMath.Long(today)}{of} · press to {(running ? "stop" : "start")}";
+        var of = goal > 0 ? Lang.F($" of {DayMath.Long(TimeSpan.FromMinutes(goal))}") : "";
+        AutomationProperties.SetName(this, Lang.F($"{name}: {DayMath.Long(today)}{of} today{(reached ? Lang.T(", goal reached") : "")}, {(running ? Lang.T("running. Press to stop") : Lang.T("press to start"))}"));
+        ToolTip = (running ? Lang.F($"{DayMath.Long(today)}{of} · press to stop") : Lang.F($"{DayMath.Long(today)}{of} · press to start"));
     }
 
     internal void Rest() => _hill.Rest();

@@ -21,9 +21,9 @@ public partial class IslandWindow
 
     private static (string Glyph, Color Color, string Label) AgentLook(AgentState s) => s switch
     {
-        AgentState.NeedsYou => (GlyphBell, AgentWaiting, "Needs you"),
-        AgentState.Working => (GlyphWorking, AgentBusy, "Working"),
-        _ => (GlyphDone, AgentOk, "Done"),
+        AgentState.NeedsYou => (GlyphBell, AgentWaiting, Lang.T("Needs you")),
+        AgentState.Working => (GlyphWorking, AgentBusy, Lang.T("Working")),
+        _ => (GlyphDone, AgentOk, Lang.T("Done")),
     };
 
     /// <summary>Whether a coding session is waiting for your answer (the island then keeps an orange rim).</summary>
@@ -40,8 +40,8 @@ public partial class IslandWindow
         if (!S.CodingAgents) return;
         if (_expanded) { if (_tab == "agents") RenderAgents(); return; }
         if (Held("agent note")) return;   // the rim still lights up
-        var line = s.Text.Length > 0 ? s.Text : "Waiting for your answer";
-        ShowCard(GlyphBell, $"{s.AgentName} needs you", s.Folder.Length > 0 ? $"{line} · {s.Folder}" : line, AgentWaiting, 6,
+        var line = s.Text.Length > 0 ? AgentHook.Shown(s.Text) : Lang.T("Waiting for your answer");
+        ShowCard(GlyphBell, Lang.F($"{s.AgentName} needs you"), s.Folder.Length > 0 ? $"{line} · {s.Folder}" : line, AgentWaiting, 6,
             onClick: () => { Expand(false); ShowTab("agents"); }, actions: BackTo(s));
     }
 
@@ -74,7 +74,7 @@ public partial class IslandWindow
         if (!AgentWindow.InFront(s.Window) && !Held("agent note"))   // in front of you, its own window has just told you
         {
             var sub = $"{s.Heading} · {AgentBoard.Took(DateTime.Now - s.Started)}";
-            ShowOrOwe(() => ShowCard(GlyphAgents, $"{s.AgentName} finished", sub, AgentOk, 5, finishFrom: AgentBusy,
+            ShowOrOwe(() => ShowCard(GlyphAgents, Lang.F($"{s.AgentName} finished"), sub, AgentOk, 5, finishFrom: AgentBusy,
                 onClick: () => { if (AgentWindow.Exists(s.Window)) { EndCard(); AgentWindow.Show(s.Window); } else { Expand(false); ShowTab("agents"); } }));
         }
         if (_expanded) return;
@@ -110,12 +110,12 @@ public partial class IslandWindow
                 Width = 7, Height = 7, CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(color),
                 Margin = new Thickness(counts.Children.Count == 0 ? 0 : 12, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center,
             });
-            counts.Children.Add(Ui.Text($"{n} {(state == AgentState.NeedsYou ? "need" + (n == 1 ? "s" : "") + " you" : label.ToLowerInvariant())}", "Text.Caption", 12).With(t => t.VerticalAlignment = VerticalAlignment.Center));
+            counts.Children.Add(Ui.Text($"{n} {(state == AgentState.NeedsYou ? (n == 1 ? Lang.T("needs you") : Lang.T("need you")) : label.ToLowerInvariant())}", "Text.Caption", 12).With(t => t.VerticalAlignment = VerticalAlignment.Center));
         }
-        if (counts.Children.Count == 0) counts.Children.Add(Ui.Text("Coding agents", "Text.Caption", 12));
+        if (counts.Children.Count == 0) counts.Children.Add(Ui.Text(Lang.T("Coding agents"), "Text.Caption", 12));
         head.Children.Add(counts);
         if (board.Sessions.Any(x => x.State == AgentState.Done))
-            head.Children.Add(new Button { Content = "Clear", HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(12, 4, 12, 4), FontSize = 12, ToolTip = "Remove finished sessions" }
+            head.Children.Add(new Button { Content = Lang.T("Clear"), HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(12, 4, 12, 4), FontSize = 12, ToolTip = Lang.T("Remove finished sessions") }
                 .With(b => b.Click += (_, _) => board.ClearFinished()));
         root.Children.Add(head);
 
@@ -123,8 +123,8 @@ public partial class IslandWindow
         if (board.Sessions.Count == 0)
         {
             list.Margin = new Thickness(4, 6, 4, 0);
-            list.Children.Add(Ui.Text("No coding sessions yet", "Text.Sub", 13));
-            list.Children.Add(Ui.Text("When an AI coding tool on this PC (Claude Code, Codex or your own) is connected, each session shows here: when it needs your OK, while it works, and when it's done. Connect a tool in Settings › Dynamic Island › Coding agents.", "Text.Caption", 11.5)
+            list.Children.Add(Ui.Text(Lang.T("No coding sessions yet"), "Text.Sub", 13));
+            list.Children.Add(Ui.Text(Lang.T("When an AI coding tool on this PC (Claude Code, Codex or your own) is connected, each session shows here: when it needs your OK, while it works, and when it's done. Connect a tool in Settings › Dynamic Island › Coding agents."), "Text.Caption", 11.5)
                 .With(t => { t.TextWrapping = TextWrapping.Wrap; t.Margin = new Thickness(0, 6, 0, 12); }));
             var buttons = new StackPanel { Orientation = Orientation.Horizontal };
             buttons.Children.Add(Kit.Btn("Set up", () => { Collapse(); App.Current.ShowMain("island"); }, Glyph.Settings, true));
@@ -163,7 +163,7 @@ public partial class IslandWindow
         all.Children.Add(AgentTrack(s, color).With(t => t.Margin = new Thickness(0, 9, 0, 10)));
 
         // What it wants, or what it is on, in the state's colour; the steps before it fade.
-        var now = s.State == AgentState.NeedsYou ? s.Text.Length > 0 ? s.Text : "Waiting for your answer" : s.Text.Length > 0 ? s.Text : label;
+        var now = s.State == AgentState.NeedsYou ? s.Text.Length > 0 ? AgentHook.Shown(s.Text) : Lang.T("Waiting for your answer") : s.Text.Length > 0 ? AgentHook.Shown(s.Text) : label;
         var before = s.Steps.AsEnumerable().Reverse().SkipWhile(x => x == now).Take(2).ToList();
         for (var i = before.Count - 1; i >= 0; i--)
         {
@@ -186,7 +186,7 @@ public partial class IslandWindow
         var track = new StackPanel { Orientation = Orientation.Horizontal, Height = 20 };
         var ink = new SolidColorBrush(color);
         var soft = new SolidColorBrush(Color.FromArgb(0x40, color.R, color.G, color.B));
-        var phases = new[] { (AgentPhase.Read, "Read"), (AgentPhase.Edit, "Edit"), (AgentPhase.Test, "Test"), (AgentPhase.Done, "Done") };
+        var phases = new[] { (AgentPhase.Read, Lang.T("Read")), (AgentPhase.Edit, Lang.T("Edit")), (AgentPhase.Test, Lang.T("Test")), (AgentPhase.Done, Lang.T("Done")) };
         foreach (var (phase, name) in phases)
         {
             var here = s.Phase == phase;
@@ -211,7 +211,7 @@ public partial class IslandWindow
             }
             track.Children.Add(stop);
         }
-        System.Windows.Automation.AutomationProperties.SetName(track, "Stage: " + (s.Phase == AgentPhase.None ? "starting" : s.Phase.ToString().ToLowerInvariant()));
+        System.Windows.Automation.AutomationProperties.SetName(track, Lang.F($"Stage: {(phases.FirstOrDefault(p => p.Item1 == s.Phase).Item2 ?? Lang.T("starting"))}"));
         return track;
     }
 
@@ -233,7 +233,7 @@ public partial class IslandWindow
         Grid.SetRowSpan(tile, 2);
         g.Children.Add(tile);
         g.Children.Add(Ui.Text(s.Heading, "Text.Body", 13).With(t => { t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; }).At(0, 1));
-        var status = s.State == AgentState.Working && s.Text.Length > 0 ? s.Text : s.State == AgentState.NeedsYou && s.Text.Length > 0 ? s.Text : label;
+        var status = s.State == AgentState.Working && s.Text.Length > 0 ? AgentHook.Shown(s.Text) : s.State == AgentState.NeedsYou && s.Text.Length > 0 ? AgentHook.Shown(s.Text) : label;
         g.Children.Add(Ui.Text(status, "Text.Caption", 11.5).With(t => { t.Foreground = ink; t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; t.Margin = new Thickness(0, 2, 6, 0); }).At(1, 1));
         g.Children.Add(Ui.Text(AgentBoard.Ago(DateTime.Now - s.Since), "Text.Caption", 11).With(t => { t.HorizontalAlignment = HorizontalAlignment.Right; t.Margin = new Thickness(6, 0, 4, 0); }).At(0, 2));
         var where = s.Folder.Length > 0 ? $"{s.AgentName} · {s.Folder}" : s.AgentName;
@@ -248,5 +248,5 @@ public partial class IslandWindow
 
     /// <summary>Preview (Island settings › Preview): the card a session shows when it needs you. Leaves the real list alone.</summary>
     private void DemoAgents() =>
-        ShowCard(GlyphBell, "Claude Code needs you", "Claude needs your permission to use Bash · storefront", AgentWaiting, 5, actions: [(Glyph.Launch, "Back to terminal", () => { })]);
+        ShowCard(GlyphBell, Lang.T("Claude Code needs you"), Lang.T("Claude needs your permission to use Bash · storefront"), AgentWaiting, 5, actions: [(Glyph.Launch, Lang.T("Back to terminal"), () => { })]);
 }

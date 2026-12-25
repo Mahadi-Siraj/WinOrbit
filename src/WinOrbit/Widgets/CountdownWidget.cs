@@ -70,10 +70,10 @@ internal sealed class CountdownWidget : WidgetView
     /// <summary>The big figure and the word beside it.</summary>
     internal static (string Figure, string Word) Say(int left) => left switch
     {
-        0 => ("Today", ""), 1 => ("1", "day"), -1 => ("1", "day ago"), < 0 => ($"{-left}", "days ago"), _ => ($"{left}", "days")
+        0 => (Lang.T("Today"), ""), 1 => ("1", Lang.T("day")), -1 => ("1", Lang.T("day ago")), < 0 => ($"{-left}", Lang.T("days ago")), _ => ($"{left}", Lang.T("days"))
     };
 
-    private static string Day(DateTime d) => d.ToString(d.Year == DateTime.Today.Year ? "ddd d MMM" : "ddd d MMM yyyy", CultureInfo.CurrentCulture);
+    private static string Day(DateTime d) => Services.Fmt.On(d, d.Year == DateTime.Today.Year ? "ddd d MMM" : "ddd d MMM yyyy");
 
     private void Build()
     {
@@ -85,10 +85,10 @@ internal sealed class CountdownWidget : WidgetView
         if (Span(Instance.Options, today) is not { } span)
         {
             _under = null;
-            var ask = Ui.Text("Click to choose what you are waiting for.", "Text.Caption", 12.5).With(t => t.VerticalAlignment = VerticalAlignment.Center);
+            var ask = Ui.Text(Lang.T("Click to choose what you are waiting for."), "Text.Caption", 12.5).With(t => t.VerticalAlignment = VerticalAlignment.Center);
             Row(WidgetLook.Head("Countdown"), GridLength.Auto);
             Row(ask, new GridLength(1, GridUnitType.Star));
-            AutomationProperties.SetName(this, "Countdown. " + ask.Text);
+            AutomationProperties.SetName(this, Lang.F($"Countdown. {ask.Text}"));
             return;
         }
 
@@ -134,7 +134,7 @@ internal sealed class CountdownWidget : WidgetView
             else Row(count, GridLength.Auto);
         }
         ToolTip = null;
-        AutomationProperties.SetName(this, $"Countdown. {(title.Length > 0 ? title + ", " : "")}{figure}{(word.Length > 0 ? " " + word : "")}, {_date}");
+        AutomationProperties.SetName(this, Lang.F($"Countdown. {(title.Length > 0 ? title + ", " : "")}{figure}{(word.Length > 0 ? " " + word : "")}, {_date}"));
     }
 
     private void Row(UIElement e, GridLength height)

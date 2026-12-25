@@ -55,15 +55,15 @@ internal static class FeedbackRules
     /// open (a task added later that evening must not set it off).
     /// </summary>
     internal static bool Check(int open, Func<string, bool> show) =>
-        open == 0 || show(open == 1 ? "1 task still open" : $"{open} tasks still open");
+        open == 0 || show(open == 1 ? Lang.T("1 task still open") : Lang.F($"{open} tasks still open"));
 
     internal static string Greeting(bool wake, string? message, int hour)
     {
         var clean = string.Join(' ', (message ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         if (clean.Length == 0)
-            return wake ? "Welcome back" : hour switch
+            return wake ? Lang.T("Welcome back") : hour switch
             {
-                < 5 => "Hello, night owl", < 12 => "Good morning", < 18 => "Good afternoon", _ => "Good evening"
+                < 5 => Lang.T("Hello, night owl"), < 12 => Lang.T("Good morning"), < 18 => Lang.T("Good afternoon"), _ => Lang.T("Good evening")
             };
         // Cut between text elements so a joined emoji or a combining mark stays intact.
         var starts = StringInfo.ParseCombiningCharacters(clean);

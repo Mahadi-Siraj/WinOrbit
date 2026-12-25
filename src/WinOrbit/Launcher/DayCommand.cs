@@ -14,12 +14,12 @@ internal static class DayCommand
         var name = Hub.Day.Name(ask.Kind.Length > 0 ? ask.Kind : Hub.Day.Run?.Kind ?? "");
         var (key, title, about) = ask.Act switch
         {
-            DayAct.Water => ("act:day-water", "Drink a glass of water", $"{today} of {Hub.Day.WaterGoal} today"),
+            DayAct.Water => ("act:day-water", Lang.T("Drink a glass of water"), Lang.F($"{today} of {Hub.Day.WaterGoal} today")),
             DayAct.Stop when Hub.Day.Run is not { } run || ask.Kind.Length > 0 && ask.Kind != run.Kind => ("", "", ""),
-            DayAct.Stop => ("act:day-stop", $"Stop {name}", DayMath.Long(Hub.Day.RunTime) + " so far"),
-            _ when ask.Minutes > 0 => ("act:day-for", $"{name} for {DayMath.Long(TimeSpan.FromMinutes(ask.Minutes))}", "A focus block that counts for your day"),
+            DayAct.Stop => ("act:day-stop", Lang.F($"Stop {name}"), Lang.F($"{DayMath.Long(Hub.Day.RunTime)} so far")),
+            _ when ask.Minutes > 0 => ("act:day-for", Lang.F($"{name} for {DayMath.Long(TimeSpan.FromMinutes(ask.Minutes))}"), Lang.T("A focus block that counts for your day")),
             _ when Hub.Day.Run?.Kind == ask.Kind => ("", "", ""),
-            _ => ("act:day-start", $"Start {name}", "Counts in your day until you stop it" + (Hub.Day.Run is { } now ? $" · ends {Hub.Day.Name(now.Kind)}" : "")),
+            _ => ("act:day-start", Lang.F($"Start {name}"), Lang.F($"Counts in your day until you stop it{(Hub.Day.Run is { } now ? Lang.F($" · ends {Hub.Day.Name(now.Kind)}") : "")}")),
         };
         if (key.Length == 0) return null;
         return new LauncherItem
@@ -35,6 +35,6 @@ internal static class DayCommand
     internal static double Score(string query, string name)
     {
         query = query.Trim();
-        return query.Contains(' ') && !query.Equals(name, StringComparison.CurrentCultureIgnoreCase) ? 10_000 : WordScore;
+        return query.Contains(' ') && !query.Equals(name, StringComparison.OrdinalIgnoreCase) ? 10_000 : WordScore;
     }
 }

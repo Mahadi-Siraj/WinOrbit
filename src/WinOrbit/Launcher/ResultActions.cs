@@ -42,16 +42,16 @@ internal static class ResultActions
         var behind = item.File?.Invoke() ?? (item.AppId is { } id ? LauncherIndex.ProgramOf(id) : null);
         return [.. Fitting(item.Kind, behind?.Path, used).Select(a => a switch
         {
-            "folder" => new Extra(a, "Open its folder", Glyph.Folder, "Ctrl+O", () => ShowInFolder(behind!.Path)),
-            "path" => new Extra(a, "Copy its path", Glyph.Copy, "Ctrl+Shift+C", () => Copy(behind!.Path)),
-            "admin" => new Extra(a, "Run as administrator", Glyph.Lock, "Ctrl+Shift+Enter", () => { LauncherIndex.Used(item); AsAdministrator(behind!); }),
-            _ => new Extra(a, "Forget how often I open it", Glyph.Delete, "", () => LauncherIndex.Forget(item)),
+            "folder" => new Extra(a, Lang.T("Open its folder"), Glyph.Folder, "Ctrl+O", () => ShowInFolder(behind!.Path)),
+            "path" => new Extra(a, Lang.T("Copy its path"), Glyph.Copy, "Ctrl+Shift+C", () => Copy(behind!.Path)),
+            "admin" => new Extra(a, Lang.T("Run as administrator"), Glyph.Lock, "Ctrl+Shift+Enter", () => { LauncherIndex.Used(item); AsAdministrator(behind!); }),
+            _ => new Extra(a, Lang.T("Forget how often I open it"), Glyph.Delete, "", () => LauncherIndex.Forget(item)),
         })];
     }
 
     internal static void ShowInFolder(string path)
     {
-        if (!File.Exists(path) && !Directory.Exists(path)) { Hub.Island.Peek(Glyph.Folder, "It isn't there any more"); return; }
+        if (!File.Exists(path) && !Directory.Exists(path)) { Hub.Island.Peek(Glyph.Folder, Lang.T("It isn't there any more")); return; }
         var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
         Process.Start(explorer, $"/select,\"{Path.TrimEndingDirectorySeparator(path)}\"")?.Dispose();
     }
@@ -59,7 +59,7 @@ internal static class ResultActions
     private static async void Copy(string path)
     {
         var copied = await Capture.CaptureClipboard.CopyAsync(() => Clipboard.SetText(path));
-        Hub.Island.Peek(copied ? Glyph.Copy : Glyph.Warning, copied ? "Path copied" : "The clipboard is busy. Try again.");
+        Hub.Island.Peek(copied ? Glyph.Copy : Glyph.Warning, copied ? Lang.T("Path copied") : Lang.T("The clipboard is busy. Try again."));
     }
 
     /// <summary>Windows asks first, as it always does; WinOrbit itself stays an ordinary program.</summary>

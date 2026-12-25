@@ -130,14 +130,14 @@ internal sealed class SystemWidget : WidgetView
         Set("ram", s.Ram, Instance.Variant == "rings" ? $"{s.Ram:0}%" : $"{s.RamUsedGb:0.0}/{s.RamTotalGb:0} GB");
         Set("gpu", s.Gpu, s.Gpu is { } g ? (s.GpuTemp is { } t && Instance.Variant != "rings" ? $"{g:0}% · {t:0}°C" : $"{g:0}%") : "n/a");
         Set("net", null, $"↓{Fmt.Rate(s.NetDown)}  ↑{Fmt.Rate(s.NetUp)}");
-        var footer = $"disk {s.DiskActive:0}%  ·  up {Fmt.Uptime(s.Uptime)}" + (s.Battery is { } b ? $"  ·  battery {b}%" : "");
+        var footer = Lang.F($"disk {s.DiskActive:0}%  ·  up {Fmt.Uptime(s.Uptime)}{(s.Battery is { } b ? Lang.F($"  ·  battery {b}%") : "")}");
         if (_footer.Text != footer) _footer.Text = footer;
         if (Instance.Variant == "graph") _spark.Update(Hub.Monitor.CpuHistory);
     }
 
     protected override void OnStart() => _sub = Hub.Monitor.Subscribe(OnSample);
     protected override void OnStop() { _sub?.Dispose(); _sub = null; }
-    public override void BuildMenu(ItemCollection items) => items.Add(Choice("Style", "variant", ("Meters", ""), ("Meters + CPU graph", "graph"), ("Rings", "rings"), ("Slashes", "slashes")));
+    public override void BuildMenu(ItemCollection items) => items.Add(Choice("Style", "variant", ("Meters", ""), (Lang.T("Meters + CPU graph"), "graph"), ("Rings", "rings"), ("Slashes", "slashes")));
 
     /// <summary>The slashes readout for a percentage: the lit and the unlit part, together always <see cref="SlashCount"/> long.</summary>
     internal static (string Lit, string Off) Slashes(double? percent)

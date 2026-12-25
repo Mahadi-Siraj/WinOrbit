@@ -35,7 +35,7 @@ public sealed class MediaService : IPlayer
     /// <summary>Something is playing or paused with known details — what the UI should treat as "a track".</summary>
     public bool HasTrack => HasSession && (!string.IsNullOrWhiteSpace(Title) || IsPlaying);
     /// <summary>The title, or a sensible stand-in for players that publish none.</summary>
-    public string DisplayTitle => !string.IsNullOrWhiteSpace(Title) ? Title : string.IsNullOrWhiteSpace(Source) ? "Unknown track" : $"Playing in {Source}";
+    public string DisplayTitle => !string.IsNullOrWhiteSpace(Title) ? Title : string.IsNullOrWhiteSpace(Source) ? Lang.T("Unknown track") : Lang.F($"Playing in {Source}");
 
     /// <summary>Any property changed.</summary>
     public event Action? Changed;
@@ -423,7 +423,7 @@ public sealed class MediaService : IPlayer
         if (bang > 0) s = s[..bang];
         s = Path.GetFileNameWithoutExtension(s);
         if (s.Contains("Spotify", StringComparison.OrdinalIgnoreCase)) return "Spotify";
-        if (s.Contains("ZuneMusic", StringComparison.OrdinalIgnoreCase) || s.Contains("ZuneVideo", StringComparison.OrdinalIgnoreCase)) return "Media Player";
+        if (s.Contains("ZuneMusic", StringComparison.OrdinalIgnoreCase) || s.Contains("ZuneVideo", StringComparison.OrdinalIgnoreCase)) return Lang.T("Media Player");
         if (s.Contains("brave", StringComparison.OrdinalIgnoreCase)) return "Brave";
         if (s.Contains("chrome", StringComparison.OrdinalIgnoreCase)) return "Chrome";
         if (s.Contains("msedge", StringComparison.OrdinalIgnoreCase) || s.Contains("MicrosoftEdge", StringComparison.OrdinalIgnoreCase)) return "Edge";

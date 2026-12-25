@@ -142,7 +142,7 @@ internal sealed class PhotosWidget : WidgetView
         if (Empty)
         {
             Clear();
-            var blank = new PhotoPrint("", null, _missing ? "Pictures not found" : "Drop pictures here", 0);
+            var blank = new PhotoPrint("", null, _missing ? Lang.T("Pictures not found") : Lang.T("Drop pictures here"), 0);
             _prints.Add(blank);
             _pile.Children.Add(blank);
             Lay(false);
@@ -247,19 +247,19 @@ internal sealed class PhotosWidget : WidgetView
     protected internal override void Click() { if (Empty) Choose(); else Next(); }
 
     private void Describe() => AutomationProperties.SetName(this, Empty
-        ? "Photos. " + (_missing ? "The pictures were not found" : "Empty. Click to choose pictures")
-        : $"Photos. {Path.GetFileNameWithoutExtension(Top)}{(_prints.Find(p => p.Path == Top) is { Caption.Length: > 0 } t ? ", " + t.Caption : "")}. {_at + 1} of {_pictures.Count}");
+        ? _missing ? Lang.T("Photos. The pictures were not found") : Lang.T("Photos. Empty. Click to choose pictures")
+        : Lang.F($"Photos. {Path.GetFileNameWithoutExtension(Top)}{(_prints.Find(p => p.Path == Top) is { Caption.Length: > 0 } t ? ", " + t.Caption : "")}. {_at + 1} of {_pictures.Count}"));
 
     // ----------------------------------------------------------------- the menu
     private void Choose()
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Choose pictures", Filter = MusicBackdrop.PictureFilter, Multiselect = true };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = Lang.T("Choose pictures"), Filter = MusicBackdrop.PictureFilter, Multiselect = true };
         if (dialog.ShowDialog() == true) Add([.. dialog.FileNames]);
     }
 
     private void ChooseFolder()
     {
-        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose a folder of pictures" };
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Lang.T("Choose a folder of pictures") };
         if (dialog.ShowDialog() == true) Add([dialog.FolderName]);
     }
 
@@ -286,7 +286,7 @@ internal sealed class PhotosWidget : WidgetView
         items.Add(Item("Add pictures…", Choose));
         items.Add(Item("Use a folder…", ChooseFolder, Folder.Length > 0));
         if (Folder.Length > 0) items.Add(Item("Stop using the folder", () => { Instance.Options.Remove("folder"); Save(); Gather(); }));
-        items.Add(Choice("New picture", "every", ("Every hour", ""), ("Every day", "day"), ("Only when I click", "never")));
+        items.Add(Choice("New picture", "every", (Lang.T("Every hour"), ""), (Lang.T("Every day"), "day"), (Lang.T("Only when I click"), "never")));
         items.Add(Item("Write the date under it", () => { Instance.Options["caption"] = Instance.Opt("caption") == "none" ? "" : "none"; Save(); Host?.Rebuild(); }, Instance.Opt("caption") != "none"));
     }
 }

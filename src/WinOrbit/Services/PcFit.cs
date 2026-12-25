@@ -12,7 +12,7 @@ internal enum Effort { Light, Balanced, Full }
 internal sealed record PcFacts(double MemoryGb, int Threads, int Graphics, bool Battery)
 {
     /// <summary>In plain words, for the setup and Settings: "16 GB of memory, 12 threads, no battery".</summary>
-    internal string Words => $"{Math.Round(MemoryGb):0} GB of memory, {Threads} threads, " + (Battery ? "a battery" : "no battery") + (Graphics < 2 ? ", little help from a graphics card" : "");
+    internal string Words => (Battery ? Lang.F($"{Math.Round(MemoryGb):0} GB of memory, {Threads} threads, a battery{(Graphics < 2 ? Lang.T(", little help from a graphics card") : "")}") : Lang.F($"{Math.Round(MemoryGb):0} GB of memory, {Threads} threads, no battery{(Graphics < 2 ? Lang.T(", little help from a graphics card") : "")}"));
 }
 
 /// <summary>
@@ -23,6 +23,8 @@ internal sealed record PcFacts(double MemoryGb, int Threads, int Graphics, bool 
 internal static class PcFit
 {
     internal static readonly string[] Names = ["Auto", "Light", "Balanced", "Full"];
+    /// <summary>The same as they are shown.</summary>
+    internal static readonly string[] Labels = [Lang.Key("Auto"), Lang.Key("Light|easy on the PC"), Lang.Key("Balanced"), Lang.Key("Full|the most effects")];
     private static PcFacts? _facts;
 
     internal static PcFacts Facts => _facts ??= new PcFacts(MemoryGb(), Environment.ProcessorCount, RenderCapability.Tier >> 16, DesktopSets.HasBattery());
@@ -66,8 +68,8 @@ internal static class PcFit
     /// <summary>What the level now in use means here, in a sentence.</summary>
     internal static string Explain(Effort level) => level switch
     {
-        Effort.Light => "Light keeps memory and processor use lowest: fewer frames for small moving things and no blur passes.",
-        Effort.Balanced => "Balanced is smooth when plugged in and saves the battery when not.",
-        _ => "Full is the smoothest: Live glass follows the screen at up to 60 pictures a second. On battery it still saves power.",
+        Effort.Light => Lang.T("Light keeps memory and processor use lowest: fewer frames for small moving things and no blur passes."),
+        Effort.Balanced => Lang.T("Balanced is smooth when plugged in and saves the battery when not."),
+        _ => Lang.T("Full is the smoothest: Live glass follows the screen at up to 60 pictures a second. On battery it still saves power."),
     };
 }

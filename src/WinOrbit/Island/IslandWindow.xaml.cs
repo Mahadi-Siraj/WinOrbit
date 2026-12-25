@@ -664,7 +664,7 @@ public partial class IslandWindow : Window
         CDate.Visibility = parts.Date ? Visibility.Visible : Visibility.Collapsed;
         CSys.Visibility = parts.Cpu ? Visibility.Visible : Visibility.Collapsed;
         CSys.Margin = parts.Time || parts.Date ? new Thickness(0, 0, 10, 0) : new Thickness(0);
-        if (parts.Cpu && CSys.Text.Length == 0) CSys.Text = "CPU –  ·  RAM –";   // until the first sample arrives
+        if (parts.Cpu && CSys.Text.Length == 0) CSys.Text = Lang.T("CPU –  ·  RAM –");   // until the first sample arrives
         ApplyGlance(parts.Status, parts.Eyes);
         var trailing = parts.Time || parts.Date || parts.Cpu || parts.Status || parts.Eyes;
         CSep.Visibility = activity && trailing ? Visibility.Visible : Visibility.Collapsed;
@@ -759,7 +759,7 @@ public partial class IslandWindow : Window
 
     /// <summary>The focus card's buttons, unless the card came late and a timer already runs. The break waits for you either way.</summary>
     private static (string, string, Action)[] AfterFocus(bool real) =>
-        [("", "Done", () => { }), ("", "10 more", () => { if (real) Hub.Timers.MoreFocus(10); })];
+        [("", Lang.T("Done"), () => { }), ("", Lang.T("10 more"), () => { if (real) Hub.Timers.MoreFocus(10); })];
 
     /// <summary>The closed island's countdown rolls its digits only for the last ten seconds, where it is worth a look.</summary>
     internal static bool FinalSeconds(TimerMode mode, TimeSpan remaining) => mode != TimerMode.Stopwatch && remaining <= TimeSpan.FromSeconds(10.5);
@@ -770,9 +770,9 @@ public partial class IslandWindow : Window
     /// <summary>The "done" card's words. <paramref name="total"/> is the countdown's length (focus/break use their own).</summary>
     internal static (string Title, string Subtitle) TimerDoneText(TimerMode mode, TimeSpan total, int breakMinutes, int minutesToday, string? label = null) => mode switch
     {
-        TimerMode.Focus => ("Focus block complete", minutesToday > 0 ? $"{minutesToday} min of focus today" : $"Time for a {breakMinutes}-minute break"),
-        TimerMode.Break => ("Break over", "Ready for the next focus block"),
-        _ => (label ?? "Timer done", Launcher.TimerCommand.Describe(total) + " finished"),
+        TimerMode.Focus => (Lang.T("Focus block complete"), minutesToday > 0 ? Lang.F($"{minutesToday} min of focus today") : Lang.F($"Time for a {breakMinutes}-minute break")),
+        TimerMode.Break => (Lang.T("Break over"), Lang.T("Ready for the next focus block")),
+        _ => (label ?? Lang.T("Timer done"), Lang.F($"{Launcher.TimerCommand.Describe(total)} finished")),
     };
     private void OnDownloadsChanged()
     {

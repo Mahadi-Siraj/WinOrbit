@@ -15,7 +15,7 @@ namespace WinOrbit.Island;
 /// </summary>
 public partial class IslandWindow
 {
-    private const string CancelTip = "Cancel (nothing is left behind)";
+    private static readonly string CancelTip = Lang.T("Cancel (nothing is left behind)");
     private int _jobCard;
     private ShelfJob? _mine;
     private string? _shelfNote;
@@ -41,7 +41,7 @@ public partial class IslandWindow
         await Task.WhenAny(work, Task.Delay(400));
         if (!work.IsCompleted) { _jobCard = -1; OnShelfJob(); }
         var made = await work;
-        if (made.End == ShelfEnd.Busy) { if (!_closing) Say(Glyph.Info, "Still busy with the last one · try again soon", 2); return; }   // that one's card stays its own
+        if (made.End == ShelfEnd.Busy) { if (!_closing) Say(Glyph.Info, Lang.T("Still busy with the last one · try again soon"), 2); return; }   // that one's card stays its own
         var card = _jobCard;
         (_jobCard, _mine) = (0, null);
         if (_closing) return;
@@ -63,7 +63,7 @@ public partial class IslandWindow
         var file = made.Files[0];
         var picture = what == ShelfAction.Smaller ? ShelfThumb(file) : null;
         ShowCard(DropWords.Icon(what), title, sub, ShelfColour, 6, art: picture, finishFrom: picture is null ? ShelfColour : null, files: made.Files,
-            onClick: made.Files.Count == 1 ? () => OpenFile(file) : () => ShowInFolder(file), actions: [(Glyph.Folder, "Show in folder", () => ShowInFolder(file))]);
+            onClick: made.Files.Count == 1 ? () => OpenFile(file) : () => ShowInFolder(file), actions: [(Glyph.Folder, Lang.T("Show in folder"), () => ShowInFolder(file))]);
     }
 
     /// <summary>The work got further, began or ended.</summary>
@@ -90,7 +90,7 @@ public partial class IslandWindow
         CardRing.Value = job.Done;
     }
 
-    private static string Progress(ShelfJob job) => job is { What: ShelfAction.Smaller, Sources.Count: 1 } ? "One moment…" : $"{job.Done * 100:0} %";
+    private static string Progress(ShelfJob job) => job is { What: ShelfAction.Smaller, Sources.Count: 1 } ? Lang.T("One moment…") : $"{job.Done * 100:0} %";
 
     /// <summary>The heading of the shelf's page: what just happened, else what is being made, else what is there.</summary>
     private string ShelfHeading()
@@ -98,7 +98,7 @@ public partial class IslandWindow
         if (_shelfNote is not null) return _shelfNote;
         if (Hub.Shelf.Job is { } job) return $"{DropWords.Working(job.What, job.Sources)} · {Progress(job)}";
         var (all, files) = (Hub.Shelf.Count, Hub.Shelf.Items.Count(i => i.Kind != ShelfKind.Text));
-        return FileShelf.Summary(files, all - files) + (all == 0 ? "" : " · drag out to use");
+        return FileShelf.Summary(files, all - files) + (all == 0 ? "" : Lang.T(" · drag out to use"));
     }
 
     /// <summary>A short word: on the capsule, or in the heading while the shelf's page covers it.</summary>

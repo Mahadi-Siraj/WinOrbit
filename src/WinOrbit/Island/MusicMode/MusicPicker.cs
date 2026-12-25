@@ -41,7 +41,7 @@ internal sealed class MusicPicker : Border
         BorderThickness = new Thickness(1);
         CornerRadius = new CornerRadius(24);
         Padding = new Thickness(14);
-        AutomationProperties.SetName(this, "Looks");
+        AutomationProperties.SetName(this, Lang.T("Looks"));
         foreach (var (id, name, about, make) in MusicLook.All)
         {
             var stage = make();
@@ -114,7 +114,7 @@ internal sealed class MusicPicker : Border
         (_shown, _glow, _accent, _art, _still, _looking) = (lines, glow, accent, art, still, looking);
         var own = lines.Count > 0;
         if (!own) lines = LyricTiming.Build(SamplePlayer.SampleLyrics(), 120);
-        _note.Text = own ? "" : looking ? "Looking for this song’s words. Until they are here, a made-up song shows the looks." : "No timed words for this song, so these show a made-up one.";
+        _note.Text = own ? "" : looking ? Lang.T("Looking for this song’s words. Until they are here, a made-up song shows the looks.") : Lang.T("No timed words for this song, so these show a made-up one.");
         _note.Visibility = own ? Visibility.Collapsed : Visibility.Visible;
         _clock = new SongClock();
         _lines = lines;
@@ -153,7 +153,7 @@ internal sealed class MusicPicker : Border
             var on = c.Id == id;
             c.Frame.BorderBrush = on ? White : Edge;
             c.Tick.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-            AutomationProperties.SetItemStatus(c.Button, on ? "Selected" : "");
+            AutomationProperties.SetItemStatus(c.Button, on ? Lang.T("Selected") : "");
         }
     }
 

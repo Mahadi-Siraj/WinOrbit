@@ -135,14 +135,15 @@ public static class IcsImport
     /// <summary>What to tell the user after an import that added and removed this many events.</summary>
     internal static (string Title, string Text) Report(Result r, int added, int removed, string file)
     {
-        static string N(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
-        var (title, text) = r.Events.Count > 0 ? ("Events imported", $"{N(added, "event", "events")} from {file} are in the island's calendar now.")
-            : removed > 0 ? ("Calendar updated", $"{file} has no dates left to add, so {N(removed, "old copy was", "old copies were")} removed from the island's calendar.")
-            : ("No events found", "That file has no events between 30 days ago and a year from now.");
-        if (r.Truncated) text += $" The file has more dates than WinOrbit keeps, so only the nearest {MaxEvents.ToString("N0", CultureInfo.InvariantCulture)} were added.";
-        if (r.FirstDateOnly > 0) text += $" {N(r.FirstDateOnly, "repeating event has a rule", "repeating events have rules")} WinOrbit can't follow, so only {(r.FirstDateOnly == 1 ? "its first date was" : "their first dates were")} added.";
-        if (r.OutOfReach > 0) text += $" {N(r.OutOfReach, "repeating event was", "repeating events were")} left out: WinOrbit can't follow the rule, and the first date isn't between 30 days ago and a year from now.";
-        if (r.Skipped > 0) text += $" {N(r.Skipped, "cancelled or unreadable event was", "cancelled or unreadable events were")} left out.";
+        var (title, text) = r.Events.Count > 0 ? (Lang.T("Events imported"), added == 1 ? Lang.F($"{added} event from {file} is in the island's calendar now.") : Lang.F($"{added} events from {file} are in the island's calendar now."))
+            : removed > 0 ? (Lang.T("Calendar updated"), removed == 1 ? Lang.F($"{file} has no dates left to add, so its old copy was removed from the island's calendar.") : Lang.F($"{removed} old copies were removed from the island's calendar, because {file} has no dates left to add."))
+            : (Lang.T("No events found"), Lang.T("That file has no events between 30 days ago and a year from now."));
+        if (r.Truncated) text += Lang.F($" The file has more dates than WinOrbit keeps, so only the nearest {MaxEvents.ToString("N0", CultureInfo.InvariantCulture)} were added.");
+        if (r.FirstDateOnly > 0) text += r.FirstDateOnly == 1 ? Lang.F($" {r.FirstDateOnly} repeating event has a rule WinOrbit can't follow, so only its first date was added.")
+            : Lang.F($" {r.FirstDateOnly} repeating events have rules WinOrbit can't follow, so only their first dates were added.");
+        if (r.OutOfReach > 0) text += r.OutOfReach == 1 ? Lang.F($" {r.OutOfReach} repeating event was left out: WinOrbit can't follow the rule, and the first date isn't between 30 days ago and a year from now.")
+            : Lang.F($" {r.OutOfReach} repeating events were left out: WinOrbit can't follow the rules, and the first dates aren't between 30 days ago and a year from now.");
+        if (r.Skipped > 0) text += r.Skipped == 1 ? Lang.F($" {r.Skipped} cancelled or unreadable event was left out.") : Lang.F($" {r.Skipped} cancelled or unreadable events were left out.");
         return (title, text);
     }
 

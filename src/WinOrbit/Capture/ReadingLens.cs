@@ -48,7 +48,7 @@ public static class ReadingLens
         catch (Exception ex)
         {
             Log.Error("Magnifying lens", ex);
-            Hub.Island?.Peek(Glyph.Warning, "The lens couldn't open");
+            Hub.Island?.Peek(Glyph.Warning, Lang.T("The lens couldn't open"));
         }
         finally { _starting = false; }
     }
@@ -166,8 +166,8 @@ internal sealed class LensWindow : Window
         _screen = screen; _home = home;
         _zoom = _wantZoom = LensMath.Zoom(Options.LensZoom);
         _size = _wantSize = LensMath.Size(Options.LensSize);
-        Title = "Magnifying lens";
-        AutomationProperties.SetName(this, "Magnifying lens");
+        Title = Lang.T("Magnifying lens");
+        AutomationProperties.SetName(this, Lang.T("Magnifying lens"));
         WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false; ShowActivated = false; Focusable = false; IsHitTestVisible = false; Topmost = true;
         Left = Top = -32000; Width = Height = _size + Around * 2;
@@ -228,7 +228,7 @@ internal sealed class LensWindow : Window
         _hook = Native.SetWindowsHookEx(Native.WH_MOUSE_LL, _proc, Native.GetModuleHandle(null), 0);
         if (Hub.Power is { } power) power.ScreenChanged += OnScreen;
         _look.Start();
-        Say("Ctrl + wheel zooms · Esc closes", 2.6);
+        Say(Lang.T("Ctrl + wheel zooms · Esc closes"), 2.6);
         Wake();
     }
 
@@ -241,7 +241,7 @@ internal sealed class LensWindow : Window
     private void Lost(Exception? ex)
     {
         if (_closed) return;
-        if (ex is not null) { Log.Error("Magnifying lens", ex); Hub.Island?.Peek(Glyph.Warning, "The lens had to close"); }
+        if (ex is not null) { Log.Error("Magnifying lens", ex); Hub.Island?.Peek(Glyph.Warning, Lang.T("The lens had to close")); }
         Close();
     }
 

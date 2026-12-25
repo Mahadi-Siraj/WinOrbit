@@ -421,7 +421,7 @@ public sealed class WindowPlayers : IDisposable
             vlc.Press(mediaKey == Native.VK_MEDIA_NEXT_TRACK ? VlcWindow.Button.Next : mediaKey == Native.VK_MEDIA_PREV_TRACK ? VlcWindow.Button.Previous : VlcWindow.Button.PlayPause);
             return null;
         }
-        if (otherSessionExists) return $"{Current.App} can't be controlled from outside while another app is also playing media";
+        if (otherSessionExists) return Lang.F($"{Current.App} can't be controlled from outside while another app is also playing media");
         Native.keybd_event(mediaKey, 0, 1, UIntPtr.Zero);
         Native.keybd_event(mediaKey, 0, 3, UIntPtr.Zero);
         _levelTimer.Stop(); _levelTimer.Start();

@@ -142,6 +142,6 @@ public static class PictureText
     internal static string CopiedNote(string text)
     {
         var lines = text.Split('\n').Length;
-        return lines == 1 ? "Text copied — press Ctrl+V to paste" : $"{lines} lines of text copied — press Ctrl+V to paste";
+        return lines == 1 ? Lang.T("Text copied — press Ctrl+V to paste") : Lang.F($"{lines} lines of text copied — press Ctrl+V to paste");
     }
 }

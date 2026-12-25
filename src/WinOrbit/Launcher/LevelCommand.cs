@@ -63,9 +63,9 @@ internal static class LevelCommand
         return one.Success && Percent(one) is { } n && App(one.Groups["app"].Value) is { } found ? new(What.Volume, n, App: found) : null;
 
         string? App(string typed) => typed.Length < 2 ? null
-            : apps() is var all && all.FirstOrDefault(a => a.Equals(typed, StringComparison.CurrentCultureIgnoreCase)) is { } exact ? exact
-            : all.FirstOrDefault(a => a.StartsWith(typed, StringComparison.CurrentCultureIgnoreCase))
-              ?? all.FirstOrDefault(a => a.Contains(' ' + typed, StringComparison.CurrentCultureIgnoreCase));
+            : apps() is var all && all.FirstOrDefault(a => a.Equals(typed, StringComparison.OrdinalIgnoreCase)) is { } exact ? exact
+            : all.FirstOrDefault(a => a.StartsWith(typed, StringComparison.OrdinalIgnoreCase))
+              ?? all.FirstOrDefault(a => a.Contains(' ' + typed, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>What follows or leads the word itself: a number, up, down, max, half, off.</summary>
@@ -100,35 +100,35 @@ internal static class LevelCommand
                 if (!m.HasTrack || c.What == What.Pause && !m.IsPlaying || c.What == What.Play && m.IsPlaying) return null;
                 return c.What switch
                 {
-                    What.Next => Row("Next song", "After " + m.DisplayTitle, Glyph.Music, m.Next),
-                    What.Previous => Row("Previous song", "Before " + m.DisplayTitle, Glyph.Music, m.Previous),
-                    What.Pause => Row("Pause", m.DisplayTitle, Glyph.Pause, m.PlayPause),
-                    _ => Row("Play", m.DisplayTitle, Glyph.Play, m.PlayPause),
+                    What.Next => Row(Lang.T("Next song"), Lang.F($"After {m.DisplayTitle}"), Glyph.Music, m.Next),
+                    What.Previous => Row(Lang.T("Previous song"), Lang.F($"Before {m.DisplayTitle}"), Glyph.Music, m.Previous),
+                    What.Pause => Row(Lang.T("Pause"), m.DisplayTitle, Glyph.Pause, m.PlayPause),
+                    _ => Row(Lang.T("Play"), m.DisplayTitle, Glyph.Play, m.PlayPause),
                 };
             case What.Brightness:   // asking the monitor takes a moment, so its level is read when it is needed
-                return Row(c.To is { } to ? $"Brightness to {to}%" : c.By > 0 ? $"Brightness up by {c.By}%" : $"Brightness down by {-c.By}%", "This screen", Glyph.Brightness, () => Shine(c));
+                return Row(c.To is { } to ? Lang.F($"Brightness to {to}%") : c.By > 0 ? Lang.F($"Brightness up by {c.By}%") : Lang.F($"Brightness down by {-c.By}%"), Lang.T("This screen"), Glyph.Brightness, () => Shine(c));
         }
 
         if (c.App is { } name)
         {
             if (Mixer().FirstOrDefault(a => a.Name == name) is not { } app) return null;
-            var was = app.Muted ? "Muted now" : $"{app.Volume * 100:0}% now, in Windows' volume mixer";
+            var was = app.Muted ? Lang.T("Muted now") : Lang.F($"{app.Volume * 100:0}% now, in Windows' volume mixer");
             if (c.What is What.Mute or What.Unmute)
             {
                 var off = c.What == What.Mute;
-                return Row((off ? "Mute " : "Unmute ") + name, was, off ? Glyph.Mute : Glyph.Volume, () => { AppVolume.SetMute(app.Key, off); Say(off ? Glyph.Mute : Glyph.Volume, name + (off ? " muted" : " unmuted")); });
+                return Row((off ? Lang.T("Mute ") : Lang.T("Unmute ")) + name, was, off ? Glyph.Mute : Glyph.Volume, () => { AppVolume.SetMute(app.Key, off); Say(off ? Glyph.Mute : Glyph.Volume, name + (off ? Lang.T(" muted") : Lang.T(" unmuted"))); });
             }
             var n = Target(c, 0);
-            return Row($"{name} to {n}%", was, Glyph.Volume, () => { AppVolume.SetMute(app.Key, false); AppVolume.SetVolume(app.Key, n / 100.0); Say(Glyph.Volume, $"{name} · {n}%"); });
+            return Row(Lang.F($"{name} to {n}%"), was, Glyph.Volume, () => { AppVolume.SetMute(app.Key, false); AppVolume.SetVolume(app.Key, n / 100.0); Say(Glyph.Volume, $"{name} · {n}%"); });
         }
 
         if (Audio.GetVolume() is not { } volume) return null;   // nothing to hear it on
         var percent = (int)Math.Round(volume * 100);
-        var now = Audio.GetMute() ? $"Muted now, at {percent}%" : $"{percent}% now";
-        if (c.What == What.Mute) return Row("Mute", now, Glyph.Mute, () => Audio.SetMute(true));
-        if (c.What == What.Unmute) return Row("Unmute", now, Glyph.Volume, () => Audio.SetMute(false));
+        var now = Audio.GetMute() ? Lang.F($"Muted now, at {percent}%") : $"{percent}% now";
+        if (c.What == What.Mute) return Row(Lang.T("Mute"), now, Glyph.Mute, () => Audio.SetMute(true));
+        if (c.What == What.Unmute) return Row(Lang.T("Unmute"), now, Glyph.Volume, () => Audio.SetMute(false));
         var target = Target(c, percent);
-        return Row($"Volume to {target}%", now, Glyph.Volume, () => { if (target > 0) Audio.SetMute(false); Audio.SetVolume(target / 100.0); });
+        return Row(Lang.F($"Volume to {target}%"), now, Glyph.Volume, () => { if (target > 0) Audio.SetMute(false); Audio.SetVolume(target / 100.0); });
 
         LauncherItem Row(string title, string about, string glyph, Action run) => new()
         {
@@ -147,6 +147,6 @@ internal static class LevelCommand
             Brightness.Set(to);
             return to;
         });
-        Say(level is null ? Glyph.Warning : Glyph.Brightness, level is { } l ? $"Brightness {l}%" : "This screen doesn't let apps change its brightness");
+        Say(level is null ? Glyph.Warning : Glyph.Brightness, level is { } l ? Lang.F($"Brightness {l}%") : Lang.T("This screen doesn't let apps change its brightness"));
     }
 }

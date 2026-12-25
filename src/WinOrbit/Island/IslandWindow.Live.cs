@@ -135,7 +135,7 @@ public partial class IslandWindow
     private void OnLanguageDemo()
     {
         var (code, language, layout) = KeyboardLanguage.Describe(Interop.Native.GetKeyboardLayout(0).ToInt64());
-        ShowCard("", language, layout.Length > 0 ? layout + " keyboard" : "Keyboard", AccentColor(), 2.4, cap: code.Length <= 3 ? code : code[..3]);
+        ShowCard("", language, layout.Length > 0 ? Lang.F($"{layout} keyboard") : Lang.T("Keyboard"), AccentColor(), 2.4, cap: code.Length <= 3 ? code : code[..3]);
     }
 
     /// <summary>The keyboard language switched: a key cap with its code, like the lock keys.</summary>
@@ -143,7 +143,7 @@ public partial class IslandWindow
     {
         if (!S.LanguageAlerts) return;
         if (PillBusy || SatelliteShowing) { ShowSatellite(null, code.Length <= 3 ? code : code[..3], true, language, null, 1.8); return; }
-        ShowCard("", language, layout.Length > 0 ? layout + " keyboard" : "Keyboard", AccentColor(), 1.8, cap: code.Length <= 3 ? code : code[..3]);
+        ShowCard("", language, layout.Length > 0 ? Lang.F($"{layout} keyboard") : Lang.T("Keyboard"), AccentColor(), 1.8, cap: code.Length <= 3 ? code : code[..3]);
     }
 
     // ------------------------------------------------------------------ keys and connections
@@ -160,36 +160,36 @@ public partial class IslandWindow
         if (!S.LockKeyAlerts) return;
         var (cap, name) = key switch
         {
-            DeviceEvents.LockKey.Caps => (on ? "A" : "a", "Caps Lock"),
-            DeviceEvents.LockKey.Num => ("1", "Num Lock"),
-            _ => ("S", "Scroll Lock")
+            DeviceEvents.LockKey.Caps => (on ? "A" : "a", Lang.T("Caps Lock")),
+            DeviceEvents.LockKey.Num => ("1", Lang.T("Num Lock")),
+            _ => ("S", Lang.T("Scroll Lock"))
         };
         // While music, a call or a timer is showing, the key splits off in a side bubble instead of covering it.
-        if (PillBusy || SatelliteShowing) { ShowSatellite(null, cap, on, $"{name} {(on ? "on" : "off")}", null, 1.8); return; }
-        ShowCard("", name, on ? "On" : "Off", on ? KeyLit : Neutral, 1.8, toggle: on, cap: cap, switchColor: Connected);
+        if (PillBusy || SatelliteShowing) { ShowSatellite(null, cap, on, $"{name} {(on ? Lang.T("on") : Lang.T("off"))}", null, 1.8); return; }
+        ShowCard("", name, on ? Lang.T("On") : Lang.T("Off"), on ? KeyLit : Neutral, 1.8, toggle: on, cap: cap, switchColor: Connected);
     }
 
     private void OnNetwork(DeviceEvents.NetKind kind, string name, bool connected)
     {
         if (!S.NetworkAlerts || Held("connection")) return;
         var wifi = kind == DeviceEvents.NetKind.WiFi;
-        var label = wifi ? "Wi-Fi" : kind == DeviceEvents.NetKind.Ethernet ? "Ethernet" : "Network";
+        var label = wifi ? Lang.T("Wi-Fi") : kind == DeviceEvents.NetKind.Ethernet ? Lang.T("Ethernet") : Lang.T("Network");
         var hasName = !string.IsNullOrWhiteSpace(name);
         if (connected)
-            ShowCard(wifi ? GlyphWifi : GlyphEthernet, hasName ? name : label, $"{label} connected", Connected, 3);
+            ShowCard(wifi ? GlyphWifi : GlyphEthernet, hasName ? name : label, Lang.F($"{label} connected"), Connected, 3);
         else
-            ShowCard(wifi ? GlyphWifiOff : GlyphEthernet, $"{label} disconnected", hasName ? name : "", Dropped, 3);
+            ShowCard(wifi ? GlyphWifiOff : GlyphEthernet, Lang.F($"{label} disconnected"), hasName ? name : "", Dropped, 3);
     }
 
     private void OnReach(DeviceEvents.NetKind kind, string name, NetReach reach)
     {
         if (!S.NetworkAlerts || Held("connection")) return;
         var wifi = kind == DeviceEvents.NetKind.WiFi;
-        var on = string.IsNullOrWhiteSpace(name) ? "The network" : name;
+        var on = string.IsNullOrWhiteSpace(name) ? Lang.T("The network") : name;
         var glyph = wifi ? GlyphWifi : GlyphEthernet;
-        if (reach == NetReach.Online) ShowCard(glyph, "Back online", on, Connected, 3);
-        else if (reach == NetReach.SignIn) ShowCard(glyph, "Sign in to go online", $"{on} wants that first", Dropped, 5);
-        else ShowCard(glyph, "No internet", $"{on} is still connected", Dropped, 5);
+        if (reach == NetReach.Online) ShowCard(glyph, Lang.T("Back online"), on, Connected, 3);
+        else if (reach == NetReach.SignIn) ShowCard(glyph, Lang.T("Sign in to go online"), Lang.F($"{on} wants that first"), Dropped, 5);
+        else ShowCard(glyph, Lang.T("No internet"), Lang.F($"{on} is still connected"), Dropped, 5);
     }
 
     private void OnRadio(Windows.Devices.Radios.RadioKind kind, bool on)
@@ -197,7 +197,7 @@ public partial class IslandWindow
         var wifi = kind == Windows.Devices.Radios.RadioKind.WiFi;
         if (wifi ? !S.NetworkAlerts : !S.BluetoothAlerts) return;
         var glyph = wifi ? (on ? GlyphWifi : GlyphWifiOff) : GlyphBluetooth;
-        ShowCard(glyph, wifi ? "Wi-Fi" : "Bluetooth", on ? "On" : "Off", on ? BtBlue : Neutral, 2.2, toggle: on, switchColor: BtBlue);
+        ShowCard(glyph, wifi ? Lang.T("Wi-Fi") : Lang.T("Bluetooth"), on ? Lang.T("On") : Lang.T("Off"), on ? BtBlue : Neutral, 2.2, toggle: on, switchColor: BtBlue);
     }
 
     private static readonly Color Indigo = Color.FromRgb(0x8E, 0x8C, 0xFF), Sunny = Color.FromRgb(0xFF, 0xC9, 0x4A),
@@ -210,14 +210,14 @@ public partial class IslandWindow
         switch (mode)
         {
             case "dark":
-                if (on) ShowCard(Glyph.Moon, "Dark mode", "Apps and Windows", Indigo, 2.4, toggle: true);
-                else ShowCard(Glyph.Brightness, "Light mode", "Apps and Windows", Sunny, 2.4, toggle: true);
+                if (on) ShowCard(Glyph.Moon, Lang.T("Dark mode"), Lang.T("Apps and Windows"), Indigo, 2.4, toggle: true);
+                else ShowCard(Glyph.Brightness, Lang.T("Light mode"), Lang.T("Apps and Windows"), Sunny, 2.4, toggle: true);
                 break;
             case "night":
-                ShowCard(Glyph.Moon, "Night light", on ? "On · warmer colours" : "Off", on ? Amber : Neutral, 2.4, toggle: on, switchColor: Amber);
+                ShowCard(Glyph.Moon, Lang.T("Night light"), on ? Lang.T("On · warmer colours") : Lang.T("Off"), on ? Amber : Neutral, 2.4, toggle: on, switchColor: Amber);
                 break;
             case "airplane":
-                ShowCard(GlyphAirplane, "Airplane mode", on ? "On · radios off" : "Off", on ? Flight : Neutral, 2.6, toggle: on, switchColor: Flight);
+                ShowCard(GlyphAirplane, Lang.T("Airplane mode"), on ? Lang.T("On · radios off") : Lang.T("Off"), on ? Flight : Neutral, 2.6, toggle: on, switchColor: Flight);
                 break;
         }
     }
@@ -229,7 +229,7 @@ public partial class IslandWindow
     private void OnBluetooth(string name, string kind, bool connected, bool force)
     {
         if (!force && (!S.BluetoothAlerts || Held("connection"))) return;
-        ShowCard(BtGlyph(kind), name, connected ? "Connected" : "Disconnected", connected ? BtBlue : Dropped, 3);
+        ShowCard(BtGlyph(kind), name, connected ? Lang.T("Connected") : Lang.T("Disconnected"), connected ? BtBlue : Dropped, 3);
         _btCard = connected && _card ? (name, kind) : null;
     }
 
@@ -242,12 +242,12 @@ public partial class IslandWindow
         ShowCard(BtGlyph(c.Kind), name, BatteryLine(percent), percent <= 20 ? Low : BtBlue, 3.2);
     }
 
-    internal static string BatteryLine(int percent) => percent <= 20 ? $"Connected · battery low, {percent}%" : $"Connected · {percent}% battery";
+    internal static string BatteryLine(int percent) => percent <= 20 ? Lang.F($"Connected · battery low, {percent}%") : Lang.F($"Connected · {percent}% battery");
 
     private void OnUsb(string name, bool pluggedIn)
     {
         if (!S.UsbAlerts || Held("connection")) return;
-        ShowCard(GlyphUsb, name, pluggedIn ? "Connected" : "Removed", pluggedIn ? AccentColor() : Dropped, 2.6);
+        ShowCard(GlyphUsb, name, pluggedIn ? Lang.T("Connected") : Lang.T("Removed"), pluggedIn ? AccentColor() : Dropped, 2.6);
     }
 
     private void OnMediaHint(string message)
@@ -278,10 +278,10 @@ public partial class IslandWindow
         if (!S.BatteryAlerts || _expanded || !IsVisible) return;
         var pct = Hub.Power.Battery ?? 100;
         if (onAc) ShowCharging(pct);
-        else ShowHud(Glyph.Battery, pct / 100.0, $"On battery · {pct}%", null, 2.2);
+        else ShowHud(Glyph.Battery, pct / 100.0, Lang.F($"On battery · {pct}%"), null, 2.2);
     }
 
-    private void ShowCharging(int percent) => ShowHud(GlyphCharging, percent / 100.0, $"Charging · {percent}%", Charging,
+    private void ShowCharging(int percent) => ShowHud(GlyphCharging, percent / 100.0, Lang.F($"Charging · {percent}%"), Charging,
         FeedbackRules.ChargeAlert(Hub.Settings.Feedback.ChargeOnScreen && GlowEffect.Available ? EdgeLight.Length(true).TotalSeconds : null), fillFromEmpty: true);
 
     public void OnBattery(int percent)
@@ -290,14 +290,14 @@ public partial class IslandWindow
         _lastBattery = percent;
         if (!S.BatteryAlerts || Hub.Power.OnAc == true || _expanded || !IsVisible) return;
         if (PowerEvents.LowBatteryWarning(previous, percent) is { } level)
-            ShowHud(Glyph.Warning, percent / 100.0, level <= 10 ? $"Very low · {percent}%" : $"Battery low · {percent}%", Low, 6);
+            ShowHud(Glyph.Warning, percent / 100.0, level <= 10 ? Lang.F($"Very low · {percent}%") : Lang.F($"Battery low · {percent}%"), Low, 6);
     }
 
     private void OnEnergySaver(int state)
     {
         if (!S.BatteryAlerts || _expanded || !IsVisible) return;
         var on = state > 0;
-        ShowCard(GlyphLeaf, "Energy saver", on ? (state == 2 ? "On · extra savings" : "On") : "Off", on ? Saver : Neutral, 2.4, toggle: on, switchColor: Saver);
+        ShowCard(GlyphLeaf, Lang.T("Energy saver"), on ? (state == 2 ? Lang.T("On · extra savings") : Lang.T("On")) : Lang.T("Off"), on ? Saver : Neutral, 2.4, toggle: on, switchColor: Saver);
         if (_expanded && _tab == "controls") RefreshQuick();
     }
 
@@ -308,17 +308,17 @@ public partial class IslandWindow
         switch (what)
         {
             case "charging": ShowCharging(Hub.Power.Battery ?? FeedbackRules.PreviewLevel); break;
-            case "low": ShowHud(Glyph.Warning, 0.18, "Battery low · 18%", Low, 4); break;
+            case "low": ShowHud(Glyph.Warning, 0.18, Lang.T("Battery low · 18%"), Low, 4); break;
             case "volume": ShowHud(Glyph.Volume, 0.42, "42"); break;
-            case "mic": Peek(GlyphMic, "Teams is using your microphone", 3); break;
+            case "mic": Peek(GlyphMic, Lang.T("Teams is using your microphone"), 3); break;
             case "call": DemoCall(); break;
             case "record": DemoRecord(); break;
             case "music": MusicMode.Preview(); break;
             case "skylight": Skylight.Skylight.Open(); break;
             case "music-sample": MusicMode.Open(sample: true); break;
             case "split": DemoSplit(); break;
-            case "saver": ShowCard(GlyphLeaf, "Energy saver", "On", Saver, 2.6, toggle: true); break;
-            case "dark": ShowCard(Glyph.Moon, "Dark mode", "Apps and Windows", Indigo, 2.6, toggle: true); break;
+            case "saver": ShowCard(GlyphLeaf, Lang.T("Energy saver"), Lang.T("On"), Saver, 2.6, toggle: true); break;
+            case "dark": ShowCard(Glyph.Moon, Lang.T("Dark mode"), Lang.T("Apps and Windows"), Indigo, 2.6, toggle: true); break;
             case "welcome-song": ShowSampleSong(); break;
             case "song":
                 if (Hub.Media.HasTrack) ShowMediaCard();
@@ -326,25 +326,25 @@ public partial class IslandWindow
                 break;
             case "event":
                 var at = DateTime.Today.AddHours(DateTime.Now.Hour + 1);
-                ShowEventCard(new CalendarEvent { Date = at.Date, Time = at.TimeOfDay, Title = "Stand-up" }, at.AddMinutes(-10));
+                ShowEventCard(new CalendarEvent { Date = at.Date, Time = at.TimeOfDay, Title = Lang.T("Stand-up") }, at.AddMinutes(-10));
                 break;
             case "leave": DemoLeave(); break;
-            case "night": ShowCard(Glyph.Moon, "Night light", "On · warmer colours", Amber, 2.6, toggle: true); break;
-            case "airplane": ShowCard(GlyphAirplane, "Airplane mode", "On · radios off", Flight, 2.6, toggle: true); break;
-            case "caps": ShowCard("", "Caps Lock", "On", KeyLit, 2.4, toggle: true, cap: "A", switchColor: Connected); break;
-            case "no-internet": OnReach(DeviceEvents.NetKind.WiFi, "Home Wi-Fi", NetReach.Local); break;
-            case "back-online": OnReach(DeviceEvents.NetKind.WiFi, "Home Wi-Fi", NetReach.Online); break;
-            case "wifi": ShowCard(GlyphWifi, "Home Wi-Fi", "Wi-Fi connected", Connected, 3); break;
+            case "night": ShowCard(Glyph.Moon, Lang.T("Night light"), Lang.T("On · warmer colours"), Amber, 2.6, toggle: true); break;
+            case "airplane": ShowCard(GlyphAirplane, Lang.T("Airplane mode"), Lang.T("On · radios off"), Flight, 2.6, toggle: true); break;
+            case "caps": ShowCard("", Lang.T("Caps Lock"), Lang.T("On"), KeyLit, 2.4, toggle: true, cap: "A", switchColor: Connected); break;
+            case "no-internet": OnReach(DeviceEvents.NetKind.WiFi, Lang.T("Home Wi-Fi"), NetReach.Local); break;
+            case "back-online": OnReach(DeviceEvents.NetKind.WiFi, Lang.T("Home Wi-Fi"), NetReach.Online); break;
+            case "wifi": ShowCard(GlyphWifi, Lang.T("Home Wi-Fi"), Lang.T("Wi-Fi connected"), Connected, 3); break;
             case "bluetooth":
                 OnBluetooth("Headphones", "audio", true, force: true);
                 _ = Dispatcher.InvokeAsync(async () => { await Task.Delay(1500); OnBluetoothBattery("Headphones", 80); });
                 break;
-            case "usb": ShowCard(GlyphUsb, "USB drive", "Connected", AccentColor(), 2.6); break;
-            case "wifi-radio": ShowCard(GlyphWifiOff, "Wi-Fi", "Off", Neutral, 2.6, toggle: false, switchColor: BtBlue); break;
-            case "bt-radio": ShowCard(GlyphBluetooth, "Bluetooth", "On", BtBlue, 2.6, toggle: true); break;
+            case "usb": ShowCard(GlyphUsb, Lang.T("USB drive"), Lang.T("Connected"), AccentColor(), 2.6); break;
+            case "wifi-radio": ShowCard(GlyphWifiOff, Lang.T("Wi-Fi"), Lang.T("Off"), Neutral, 2.6, toggle: false, switchColor: BtBlue); break;
+            case "bt-radio": ShowCard(GlyphBluetooth, Lang.T("Bluetooth"), Lang.T("On"), BtBlue, 2.6, toggle: true); break;
             case "screenshot": DemoScreenshot(); break;
             case "language": OnLanguageDemo(); break;
-            case "rain": ShowCard(Glyph.Cloud, RainAlerts.Title(40, "Showers"), "70% chance", RainBlue, 4); break;
+            case "rain": ShowCard(Glyph.Cloud, RainAlerts.Title(40, Lang.T("Showers")), Lang.T("70% chance"), RainBlue, 4); break;
             case "prayer": ShowPrayer(Prayer.Asr, DateTime.Now, DateTime.Now.AddMinutes(155)); break;
             case "snow": DemoSky(Sky.Snow); break;
             case "drops": DemoSky(Sky.Rain); break;
@@ -360,7 +360,7 @@ public partial class IslandWindow
             case { } page when page.StartsWith("open:", StringComparison.Ordinal)
                 && page[5..] is "media" or "system" or "controls" or "focus" or "calendar" or "weather" or "notes" or "clipboard" or "shelf" or "agents" or "usage" or "notifications" or "ai" or "wallpaper" or "day":
                 Expand(false); ShowTab(page[5..]); break;   // "open:controls": the panel on that page
-            case "timer-done": ShowCard(Glyph.Stopwatch, "Timer done", "10 minutes finished", Done, 4, finishFrom: OwnColour("timer")); break;
+            case "timer-done": ShowCard(Glyph.Stopwatch, Lang.T("Timer done"), Lang.T("10 minutes finished"), Done, 4, finishFrom: OwnColour("timer")); break;
             case "focus-done":
                 var (title, sub) = TimerDoneText(TimerMode.Focus, TimeSpan.Zero, 5, 50);
                 ShowCard(Glyph.Stopwatch, title, sub, Done, 6, finishFrom: OwnColour("timer"), actions: AfterFocus(false));
@@ -368,8 +368,8 @@ public partial class IslandWindow
             case "shelf-drop": DemoSwallow(); break;
             case "shelf-out": DemoTakeOut(); break;
             case "shelf-tiles" or "shelf-tiles:zip" or "shelf-tiles:smaller" or "shelf-tiles:text" or "shelf-tiles:mixed" or "shelf-tiles:keep": DemoTiles(what[11..].TrimStart(':')); break;
-            case "download": ShowCard(Glyph.Download, "report.pdf", "Downloaded · click to open", Connected, 4, finishFrom: OwnColour("download"),
-                actions: new (string, string, Action)[] { (Glyph.Folder, "Show in folder", () => { }) }); break;
+            case "download": ShowCard(Glyph.Download, "report.pdf", Lang.T("Downloaded · click to open"), Connected, 4, finishFrom: OwnColour("download"),
+                actions: new (string, string, Action)[] { (Glyph.Folder, Lang.T("Show in folder"), () => { }) }); break;
         }
     }
 
@@ -383,7 +383,7 @@ public partial class IslandWindow
     private void OnVolumeEvent(double level, bool muted)
     {
         if (!S.VolumeHud || _expanded || !IsVisible) return;
-        ShowHud(muted || level < 0.005 ? Glyph.Mute : Glyph.Volume, muted ? 0 : level, muted ? "Muted" : $"{level * 100:0}");
+        ShowHud(muted || level < 0.005 ? Glyph.Mute : Glyph.Volume, muted ? 0 : level, muted ? Lang.T("Muted") : $"{level * 100:0}");
     }
 
     private void ShowHud(string glyph, double fraction, string text, Color? color = null, double? seconds = null, bool fillFromEmpty = false)
@@ -444,17 +444,17 @@ public partial class IslandWindow
         CPrivLoc.Visibility = p.Location.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         CPriv.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         var parts = new List<string>();
-        if (p.Microphone.Count > 0) parts.Add("Microphone: " + string.Join(", ", p.Microphone));
-        if (p.Camera.Count > 0) parts.Add("Camera: " + string.Join(", ", p.Camera));
-        if (p.Location.Count > 0) parts.Add("Location: " + string.Join(", ", p.Location));
+        if (p.Microphone.Count > 0) parts.Add(Lang.F($"Microphone: {string.Join(", ", p.Microphone)}"));
+        if (p.Camera.Count > 0) parts.Add(Lang.F($"Camera: {string.Join(", ", p.Camera)}"));
+        if (p.Location.Count > 0) parts.Add(Lang.F($"Location: {string.Join(", ", p.Location)}"));
         CPriv.ToolTip = parts.Count > 0 ? string.Join("\n", parts) : null;
         // Announce a new use once — except the microphone alone when the pill shows it anyway.
         if (show && !_privShown && (p.Camera.Count > 0 || p.Location.Count > 0 || !S.CallPill))
         {
-            var (who, what, glyph) = p.Camera.Count > 0 ? (p.Camera[0], "camera", GlyphCam)
-                : p.Microphone.Count > 0 ? (p.Microphone[0], "microphone", GlyphMic)
-                : (p.Location[0], "location", "");
-            Peek(glyph, $"{who} is using your {what}", 3);
+            var (says, glyph) = p.Camera.Count > 0 ? (Lang.F($"{p.Camera[0]} is using your camera"), GlyphCam)
+                : p.Microphone.Count > 0 ? (Lang.F($"{p.Microphone[0]} is using your microphone"), GlyphMic)
+                : (Lang.F($"{p.Location[0]} is using your location"), "");
+            Peek(glyph, says, 3);
         }
         _privShown = show;
         RefreshCompact();
@@ -586,7 +586,7 @@ public partial class IslandWindow
     private void ShowSampleSong()
     {
         var (art, palette) = SampleCover();
-        ShowCard(Glyph.Music, "Golden Hour", "Sample artist · preview", ColorMath.ForMode(palette.Accent, Hub.Theme.IsDark), 3.4, art: art);
+        ShowCard(Glyph.Music, Lang.T("Golden Hour"), Lang.T("Sample artist · preview"), ColorMath.ForMode(palette.Accent, Hub.Theme.IsDark), 3.4, art: art);
         _cardIsMedia = true;
         if (!S.AlbumTint) return;
         _washKey = "preview";   // the next real update fades this out again
@@ -698,15 +698,15 @@ public partial class IslandWindow
         ClipClear.Visibility = S.ClipboardHistory ? Visibility.Visible : Visibility.Collapsed;
         if (!S.ClipboardHistory)
         {
-            ClipHeader.Text = "Clipboard history is off";
+            ClipHeader.Text = Lang.T("Clipboard history is off");
             var box = new StackPanel { Margin = new Thickness(4, 10, 4, 0) };
-            box.Children.Add(Ui.Text("Keep the last 40 things you copied — text, links, images and files — one click away.", "Text.Sub", 13).With(t => t.TextWrapping = TextWrapping.Wrap));
-            box.Children.Add(Ui.Text("History stays in memory only and is gone when WinOrbit quits; only items you pin are saved. Copies that password managers mark as private are never recorded.", "Text.Caption", 11.5).With(t => { t.TextWrapping = TextWrapping.Wrap; t.Margin = new Thickness(0, 6, 0, 12); }));
+            box.Children.Add(Ui.Text(Lang.T("Keep the last 40 things you copied — text, links, images and files — one click away."), "Text.Sub", 13).With(t => t.TextWrapping = TextWrapping.Wrap));
+            box.Children.Add(Ui.Text(Lang.T("History stays in memory only and is gone when WinOrbit quits; only items you pin are saved. Copies that password managers mark as private are never recorded."), "Text.Caption", 11.5).With(t => { t.TextWrapping = TextWrapping.Wrap; t.Margin = new Thickness(0, 6, 0, 12); }));
             box.Children.Add(Kit.Btn("Turn on clipboard history", () => { S.ClipboardHistory = true; Hub.Store.Save(); Hub.Clipboard.Apply(); RenderClipboard(); }, Glyph.Copy, true).With(b => b.HorizontalAlignment = HorizontalAlignment.Left));
             ClipList.Children.Add(box);
             return;
         }
-        ClipHeader.Text = clip.Items.Count == 0 ? "Copy something and it appears here" : $"{clip.Items.Count} item{(clip.Items.Count == 1 ? "" : "s")} · click to copy again";
+        ClipHeader.Text = clip.Items.Count == 0 ? Lang.T("Copy something and it appears here") : (clip.Items.Count == 1 ? Lang.F($"{clip.Items.Count} item · click to copy again") : Lang.F($"{clip.Items.Count} items · click to copy again"));
         foreach (var item in clip.Items) ClipList.Children.Add(ClipRow(item));
     }
 
@@ -726,13 +726,13 @@ public partial class IslandWindow
                 .With(b => { if (item.Pinned) b.SetResourceReference(Control.ForegroundProperty, "T.Accent"); }).At(0, 2));
         g.Children.Add(Ui.IconButton(Glyph.Cancel, "Remove", () => Hub.Clipboard.Remove(item), 26).At(0, 3));
         row.Child = g;
-        row.ToolTip = item.Kind == ClipKind.Files ? string.Join("\n", item.Files) : item.Kind == ClipKind.Image ? "Image" : item.Text.Length > 600 ? item.Text[..600] + "…" : item.Text;
+        row.ToolTip = item.Kind == ClipKind.Files ? string.Join("\n", item.Files) : item.Kind == ClipKind.Image ? Lang.T("Image") : item.Text.Length > 600 ? item.Text[..600] + "…" : item.Text;
         row.MouseLeftButtonUp += (_, e) =>
         {
             if (e.OriginalSource is DependencyObject d && FindParent<Button>(d) is not null) return;
             var copied = Hub.Clipboard.Copy(item);
             Collapse();
-            Peek(Glyph.Copy, copied ? "Copied — press Ctrl+V to paste" : "Couldn’t copy this item", 1.6);
+            Peek(Glyph.Copy, copied ? Lang.T("Copied — press Ctrl+V to paste") : Lang.T("Couldn’t copy this item"), 1.6);
         };
         return row;
     }

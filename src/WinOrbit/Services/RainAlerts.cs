@@ -91,7 +91,7 @@ public sealed class RainAlerts
             var h = hours[i];
             var likely = IsWet(h.Code) ? h.RainChance is < 0 or >= 40 : h.RainChance >= 70;
             if (!likely) continue;
-            var what = IsWet(h.Code) ? WeatherService.Describe(h.Code).Text : "Rain";
+            var what = IsWet(h.Code) ? WeatherService.Describe(h.Code).Text : Lang.T("Rain");
             return (Math.Max(5, i * 60 - minuteOfHour), h.RainChance, what);
         }
         return null;
@@ -99,5 +99,5 @@ public sealed class RainAlerts
 
     /// <summary>"Rain in about 40 min", "Snow in about an hour"…</summary>
     internal static string Title(int minutes, string what) =>
-        what + " " + (minutes <= 10 ? "any minute now" : minutes < 50 ? $"in about {(int)Math.Round(minutes / 5.0) * 5} min" : minutes < 75 ? "in about an hour" : "in under two hours");
+        Lang.F($"{what} {(minutes <= 10 ? Lang.T("any minute now") : minutes < 50 ? Lang.F($"in about {(int)Math.Round(minutes / 5.0) * 5} min") : minutes < 75 ? Lang.T("in about an hour") : Lang.T("in under two hours"))}");
 }

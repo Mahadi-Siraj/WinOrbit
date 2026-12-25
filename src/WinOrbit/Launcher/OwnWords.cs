@@ -53,16 +53,16 @@ internal static partial class OwnWords
     internal static (LauncherWord Word, string Typed)? Find(string query, IEnumerable<LauncherWord> words)
     {
         var q = query.Trim();
-        return words.Where(w => w.Name.Length > 0 && (q.Equals(w.Name, StringComparison.CurrentCultureIgnoreCase)
-                || q.StartsWith(w.Name + " ", StringComparison.CurrentCultureIgnoreCase) && Takes(w)))
+        return words.Where(w => w.Name.Length > 0 && (q.Equals(w.Name, StringComparison.OrdinalIgnoreCase)
+                || q.StartsWith(w.Name + " ", StringComparison.OrdinalIgnoreCase) && Takes(w)))
             .OrderByDescending(w => w.Name.Length)
             .Select(w => ((LauncherWord, string)?)(w, q[Math.Min(q.Length, w.Name.Length)..].Trim())).FirstOrDefault();
     }
 
     /// <summary>What is wrong with a name, or null.</summary>
     internal static string? Wrong(string name, IEnumerable<LauncherWord> others) =>
-        name.Length == 0 ? "Give it a word to type." : name.Length > LongestName ? $"At most {LongestName} characters."
-        : name[0] == '/' ? "Words that start with / are the launcher's own." : others.Any(w => w.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase)) ? "You already have that word." : null;
+        name.Length == 0 ? Lang.T("Give it a word to type.") : name.Length > LongestName ? Lang.F($"At most {LongestName} characters.")
+        : name[0] == '/' ? Lang.T("Words that start with / are the launcher's own.") : others.Any(w => w.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ? Lang.T("You already have that word.") : null;
 
     /// <summary>One line under the word: "Work folder · Spotify · timer 50 min".</summary>
     internal static string Says(LauncherWord word) => string.Join(" · ", word.Steps.Select(Short));
@@ -82,10 +82,14 @@ internal static partial class OwnWords
     {
         Kind = ItemKind.Action, Key = "word:" + word.Name.ToLowerInvariant(), Glyph = Takes(word) ? Glyph.Search : Glyph.Launch,
         Title = typed.Length > 0 ? $"{word.Name}: {typed}" : word.Name,
-        Subtitle = Says(word) + (typed.Length == 0 && Takes(word) ? " · type what to look for after it" : ""),
-        Confirm = word.Steps.Any(s => LauncherIndex.AsksFirst.Contains(s, StringComparer.OrdinalIgnoreCase)), Score = score,
+        Subtitle = Says(word) + (typed.Length == 0 && Takes(word) ? Lang.T(" · type what to look for after it") : ""),
+        Confirm = word.Steps.Any(AsksFirst), Score = score,
         Run = () => Run(word, typed)
     };
+
+    /// <summary>Whether a step locks, sleeps, restarts, shuts down or signs out, however it is written: those wait for a second Enter.</summary>
+    internal static bool AsksFirst(string step) =>
+        LauncherIndex.AsksFirst.Any(a => a.Equals(step.Trim(), StringComparison.OrdinalIgnoreCase) || Lang.T(a).Equals(step.Trim(), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>An action by what it is called now or what it is called the other way round ("Hide widgets" while they are hidden).</summary>
     private static readonly string[][] Pairs =
@@ -97,7 +101,7 @@ internal static partial class OwnWords
     /// <summary>The phrases and actions a line can name. The words that open a dialog or need a pointer are left to the launcher.</summary>
     private static LauncherItem? Action(string step, IReadOnlyList<LauncherItem> snapshot) =>
         GlowCommand.Item(step) ?? DayCommand.Item(step) ?? SleepCommand.Item(step, Hub.Sleep, Hub.Media.IsPlaying) ?? LevelCommand.Item(step) ?? RestCommand.Item(step) ?? DeskCommand.Item(step, true) ?? TimerCommand.Item(step, Hub.Timers)
-        ?? snapshot.FirstOrDefault(i => i.Title.Equals(step, StringComparison.OrdinalIgnoreCase));
+        ?? snapshot.FirstOrDefault(i => i.English.Equals(step, StringComparison.OrdinalIgnoreCase) || i.Title.Equals(step, StringComparison.OrdinalIgnoreCase));
 
     private static bool Settled(string step) => Pairs.Any(p => p.Contains(step, StringComparer.OrdinalIgnoreCase));
 
@@ -106,7 +110,7 @@ internal static partial class OwnWords
 
     /// <summary>What can be picked instead of typed: the actions there are now, and the other half of each pair.</summary>
     internal static IReadOnlyList<string> Offered() =>
-        [.. LauncherIndex.Snapshot().Where(i => i.Kind == ItemKind.Action && i.Key != NewKey && !i.Key.StartsWith("act:desk-") && !i.Key.StartsWith("act:timer-stop") && !i.Key.StartsWith("act:record-stop")).Select(i => i.Title)
+        [.. LauncherIndex.Snapshot().Where(i => i.Kind == ItemKind.Action && i.Key != NewKey && !i.Key.StartsWith("act:desk-") && !i.Key.StartsWith("act:timer-stop") && !i.Key.StartsWith("act:record-stop")).Select(i => i.English)
             .Concat(Pairs.SelectMany(p => p)).Distinct().Order(StringComparer.CurrentCultureIgnoreCase)];
 
     internal const string NewKey = "act:word-new";
@@ -128,7 +132,7 @@ internal static partial class OwnWords
             }
             await Task.Delay(80);       // a breath between them, so the first window is there before the next asks for the screen
         }
-        if (failed.Count > 0) Hub.Island.Peek(Glyph.Warning, "Didn't work: " + string.Join(", ", failed));
+        if (failed.Count > 0) Hub.Island.Peek(Glyph.Warning, Lang.F($"Didn't work: {string.Join(", ", failed)}"));
         else if (word.Steps.Count > 1) Hub.Island.Peek(Glyph.Check, word.Name);
     }
 

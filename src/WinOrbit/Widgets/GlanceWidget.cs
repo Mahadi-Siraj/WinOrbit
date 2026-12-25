@@ -19,11 +19,11 @@ internal sealed class GlanceWidget : WidgetView
     /// <summary>(style, name, what it shows, size, straight on the wallpaper). The first is what an unknown style becomes.</summary>
     internal static readonly (string Id, string Name, string About, string Size, bool Bare)[] Styles =
     [
-        ("now", "Now", "What is running and for how long, or what is next.", "s", false),
-        ("water", "Water", "A glass that fills up as you drink. Press it for each one.", "s", false),
-        ("goals", "Goals", "Study, work and business as hills that grow to their goals.", "m", false),
-        ("week", "Week", "The last seven days side by side.", "s", false),
-        ("line", "Day line", "Only the line of your day, straight on the wallpaper.", "w", true),
+        ("now", Lang.T("Now"), Lang.T("What is running and for how long, or what is next."), "s", false),
+        ("water", Lang.T("Water"), Lang.T("A glass that fills up as you drink. Press it for each one."), "s", false),
+        ("goals", Lang.T("Goals"), Lang.T("Study, work and business as hills that grow to their goals."), "m", false),
+        ("week", Lang.T("Week"), Lang.T("The last seven days side by side."), "s", false),
+        ("line", Lang.T("Day line"), Lang.T("Only the line of your day, straight on the wallpaper."), "w", true),
     ];
 
     private readonly DayPulse _pulse;
@@ -91,10 +91,10 @@ internal sealed class GlanceWidget : WidgetView
             if (goal > 0) bars[kind].Set(today.TotalMinutes / goal * 100);
             press.Content = run is null ? Glyph.Play : "\uE71A";
             press.SetResourceReference(Control.ForegroundProperty, key);
-            press.ToolTip = (run is null ? "Start " : "Stop ") + title;
-            AutomationProperties.SetName(press, (run is null ? "Start " : "Stop ") + title);
+            press.ToolTip = (run is null ? Lang.T("Start ") : Lang.T("Stop ")) + title;
+            AutomationProperties.SetName(press, (run is null ? Lang.T("Start ") : Lang.T("Stop ")) + title);
             var next = DayNow.Next(Hub.Store.Data.Events, now);
-            under.Text = next is null ? run is null ? "today" : $"{DayMath.Long(today)} today" : $"{DayNow.When(next, now, Hub.Settings.General.Use24Hour)} · {next.Title}";
+            under.Text = next is null ? run is null ? Lang.T("today") : Lang.F($"{DayMath.Long(today)} today") : $"{DayNow.When(next, now, Hub.Settings.General.Use24Hour)} · {next.Title}";
             under.ToolTip = next is null ? null : under.Text;
         };
     }
@@ -127,12 +127,12 @@ internal sealed class GlanceWidget : WidgetView
             face.Fill(sips.Count / (double)goal, shown >= 0 && shown != sips.Count && IsVisible);
             shown = sips.Count;
             big.Text = sips.Count.ToString(CultureInfo.CurrentCulture);
-            of.Text = "of " + goal;
+            of.Text = Lang.F($"of {goal}");
             WidgetLook.SetCaps(name, sips.Count >= goal ? "Goal reached" : "Water");
             name.SetResourceReference(TextBlock.ForegroundProperty, sips.Count >= goal ? "T.Own.water" : "T.Text2");
-            var last = sips.Count == 0 ? "" : $", the last at {Fmt.Time(now.Date.AddMinutes(sips.Max()), Hub.Settings.General.Use24Hour)}";
-            press.ToolTip = sips.Count == 0 ? "Press for each glass of water" : $"One more glass{last}";
-            AutomationProperties.SetName(press, $"Water: {sips.Count} of {goal} glasses today{last}. Press for one more");
+            var last = sips.Count == 0 ? "" : Lang.F($", the last at {Fmt.Time(now.Date.AddMinutes(sips.Max()), Hub.Settings.General.Use24Hour)}");
+            press.ToolTip = sips.Count == 0 ? Lang.T("Press for each glass of water") : Lang.F($"One more glass{last}");
+            AutomationProperties.SetName(press, Lang.F($"Water: {sips.Count} of {goal} glasses today{last}. Press for one more"));
         };
     }
 
@@ -177,7 +177,7 @@ internal sealed class GlanceWidget : WidgetView
 
     private Action<DateTime> Line()
     {
-        var line = new DayLine { WhenEmpty = "Right-click to start your day", MenuFor = span => DayBoard.Menu(span) };
+        var line = new DayLine { WhenEmpty = Lang.T("Right-click to start your day"), MenuFor = span => DayBoard.Menu(span) };
         Children.Add(line);
         _begin = line.DrawIn;
         _rest = line.Rest;

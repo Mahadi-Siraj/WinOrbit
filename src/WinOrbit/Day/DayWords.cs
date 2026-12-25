@@ -30,7 +30,8 @@ internal static partial class DayWords
         // A name you gave goes before a kind's old name, which may be another one's now.
         var all = kinds.Where(k => k is not null).ToList();
         var names = all.Select(k => (Name: k.Name.Trim(), k.Id)).Where(k => k.Name.Length > 0).OrderByDescending(k => k.Name.Length).ToList();
-        names.AddRange(all.Where(k => k.Id.Length > 0 && !names.Any(n => n.Name.Equals(k.Id, StringComparison.CurrentCultureIgnoreCase))).Select(k => (k.Id, k.Id)));
+        names.AddRange(all.Where(k => k.Id.Length > 0 && !names.Any(n => n.Name.Equals(k.Id, StringComparison.OrdinalIgnoreCase))).Select(k => (k.Id, k.Id)));
+        if (!Lang.IsEnglish) names.AddRange(all.Select(k => (DaySettings.Shown(k.Id, k.Name), k.Id)));
         if (Find(text, names, false) is { } whole) return whole;   // "Start up" may be a name
 
         var verb = Verb().Match(text).Value.ToLowerInvariant();
@@ -46,10 +47,10 @@ internal static partial class DayWords
     {
         foreach (var (name, id) in names)
         {
-            if (rest.Equals(name, StringComparison.CurrentCultureIgnoreCase)) return stop ? new(DayAct.Stop, id) : new(DayAct.Start, id);
+            if (rest.Equals(name, StringComparison.OrdinalIgnoreCase)) return stop ? new(DayAct.Stop, id) : new(DayAct.Start, id);
             if (stop) continue;
-            string? length = rest.StartsWith(name + " ", StringComparison.CurrentCultureIgnoreCase) ? rest[(name.Length + 1)..]
-                : rest.EndsWith(" " + name, StringComparison.CurrentCultureIgnoreCase) ? rest[..^(name.Length + 1)] : null;
+            string? length = rest.StartsWith(name + " ", StringComparison.OrdinalIgnoreCase) ? rest[(name.Length + 1)..]
+                : rest.EndsWith(" " + name, StringComparison.OrdinalIgnoreCase) ? rest[..^(name.Length + 1)] : null;
             if (length is null) continue;
             if (length.StartsWith("for ", StringComparison.OrdinalIgnoreCase)) length = length[4..];
             // "study 45" is 45 minutes; "work 2026" is not a length.

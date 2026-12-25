@@ -14,7 +14,7 @@ internal sealed class TextWidget : WidgetView
 {
     public TextWidget(WidgetInstance i) : base(i)
     {
-        var text = Instance.Opt("text", "Make it simple, but significant.");
+        var text = Instance.Opt("text", Lang.T("Make it simple, but significant."));
         var size = double.TryParse(Instance.Opt("size", "20"), NumberStyles.Float, CultureInfo.InvariantCulture, out var s) ? s : 20;
         var t = new TextBlock
         {
@@ -31,7 +31,7 @@ internal sealed class TextWidget : WidgetView
 
     private void Edit()
     {
-        if (Dialogs.Prompt("Edit text", "What should this widget say?", Instance.Opt("text", "Make it simple, but significant.")) is { Length: > 0 } t)
+        if (Dialogs.Prompt("Edit text", "What should this widget say?", Instance.Opt("text", Lang.T("Make it simple, but significant."))) is { Length: > 0 } t)
         {
             Instance.Options["text"] = t; Save(); Host?.Rebuild();
         }
@@ -43,8 +43,8 @@ internal sealed class TextWidget : WidgetView
     public override void BuildMenu(ItemCollection items)
     {
         items.Add(Item("Edit text…", Edit));
-        items.Add(Choice("Size", "size", ("Small", "14"), ("Medium", "20"), ("Large", "28"), ("Display", "40")));
-        items.Add(Choice("Weight", "variant", ("Light", "light"), ("Semibold", ""), ("Bold", "bold")));
+        items.Add(Choice("Size", "size", ("Small", "14"), ("Medium", "20"), ("Large", "28"), (Lang.Key("Display|very large letters"), "40")));
+        items.Add(Choice("Weight", "variant", (Lang.Key("Light|thin letters"), "light"), ("Semibold", ""), ("Bold", "bold")));
         items.Add(Choice("Align", "align", ("Left", ""), ("Centre", "center"), ("Right", "right")));
         items.Add(Item("Use accent colour", () => { Instance.Options["accent"] = Instance.Opt("accent") == "1" ? "0" : "1"; Save(); Host?.Rebuild(); }, Instance.Opt("accent") == "1"));
     }
@@ -79,7 +79,7 @@ internal sealed class AmbientWidget : WidgetView
         var name = Instance.Opt("name");
         var hello = ClockWidget.Greeting(now);
         _greeting.Text = string.IsNullOrWhiteSpace(name) ? hello : $"{hello}, {name}";
-        _date.Text = now.ToString("dddd, d MMMM", CultureInfo.CurrentCulture);
+        _date.Text = Fmt.On(now, "dddd, d MMMM");
         _timer.Interval = TimeSpan.FromMinutes(60 - now.Minute);
     }
 
@@ -119,11 +119,11 @@ internal sealed class WeatherWidget : WidgetView
             if (Line)
             {
                 // Still one quiet line on the wallpaper while weather is off, not a paragraph; a double-click leads to the switch.
-                _body.Children.Add(LineRow(LineIcons.Cloud, "Weather", "Off · double-click to turn on", "T.Text3"));
+                _body.Children.Add(LineRow(LineIcons.Cloud, Lang.T("Weather"), Lang.T("Off · double-click to turn on"), "T.Text3"));
                 return;
             }
             _body.Children.Add(WidgetLook.Head("Weather", WidgetLook.Data("off", 10.5, "T.Text3")));
-            _body.Children.Add(Ui.Text("It needs the internet, so it waits until you turn it on and choose a place.", "Text.Caption", 12.5));
+            _body.Children.Add(Ui.Text(Lang.T("It needs the internet, so it waits until you turn it on and choose a place."), "Text.Caption", 12.5));
             _body.Children.Add(Ui.Button("Turn on in Privacy ›", () => App.Current.ShowMain("settings"), "Button.Ghost").With(b => { b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(-8, 6, 0, 0); b.FontSize = 12; b.Padding = new Thickness(8, 4, 8, 4); }));
             return;
         }
@@ -134,7 +134,7 @@ internal sealed class WeatherWidget : WidgetView
             _body.Children.Clear();
             var unit = p.WeatherFahrenheit ? "°F" : "°C";
             var (text, icon) = WeatherService.Describe(r.Code);
-            var place = string.IsNullOrWhiteSpace(p.WeatherPlace) ? "Weather" : p.WeatherPlace;
+            var place = string.IsNullOrWhiteSpace(p.WeatherPlace) ? Lang.T("Weather") : p.WeatherPlace;
             if (Line)
             {
                 // The line look, for desktop skins: the sky as a line icon, the place and "Cloudy · 24°C" in spaced capitals.
@@ -147,7 +147,7 @@ internal sealed class WeatherWidget : WidgetView
             top.Children.Add(picture);
             var sp = new StackPanel { Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             var big = WidgetLook.Big(40).With(t => t.Text = $"{r.Temperature:0}°");
-            var words = Ui.Text($"{text} · feels {r.Feels:0}{unit}", "Text.Caption", 12).With(t => t.Margin = new Thickness(0, 3, 0, 0));
+            var words = Ui.Text(Lang.F($"{text} · feels {r.Feels:0}{unit}"), "Text.Caption", 12).With(t => t.Margin = new Thickness(0, 3, 0, 0));
             sp.Children.Add(big);
             sp.Children.Add(words);
             top.Children.Add(sp.At(0, 1));
@@ -164,7 +164,7 @@ internal sealed class WeatherWidget : WidgetView
                     var (what, drawn) = at <= 0 ? (text, icon) : WeatherService.Describe(hour.Code, hour.IsDay);
                     picture.Child = Ui.LineIcon(drawn, 38, "T.Accent", 1.5);
                     big.Text = at <= 0 ? $"{r.Temperature:0}°" : double.IsNaN(hour.Temperature) ? "–" : $"{hour.Temperature:0}°";
-                    words.Text = at <= 0 ? $"{text} · feels {r.Feels:0}{unit}" : $"{hour.Time.ToString(h24 ? "ddd HH:mm" : "ddd h tt", CultureInfo.CurrentCulture)} · {what}";
+                    words.Text = at <= 0 ? Lang.F($"{text} · feels {r.Feels:0}{unit}") : $"{hour.Time.ToString(h24 ? "ddd HH:mm" : "ddd h tt", CultureInfo.CurrentCulture)} · {what}";
                 };
                 line.Show(r, false, h24, p.WeatherFahrenheit, false);
                 _body.Children.Add(line);
@@ -184,8 +184,8 @@ internal sealed class WeatherWidget : WidgetView
         catch (Exception ex)
         {
             _body.Children.Clear();
-            if (Line) { _body.Children.Add(LineRow(LineIcons.Cloud, "Weather", "Unavailable right now", "T.Text3").With(r => r.ToolTip = ex.Message)); return; }
-            _body.Children.Add(Ui.Text("Weather unavailable", "Text.Sub", 15));
+            if (Line) { _body.Children.Add(LineRow(LineIcons.Cloud, Lang.T("Weather"), Lang.T("Unavailable right now"), "T.Text3").With(r => r.ToolTip = ex.Message)); return; }
+            _body.Children.Add(Ui.Text(Lang.T("Weather unavailable"), "Text.Sub", 15));
             _body.Children.Add(Ui.Text(ex.Message, "Text.Caption", 12));
         }
     }

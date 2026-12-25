@@ -19,7 +19,7 @@ internal static partial class DaysCommand
         var day = PlanCommand.NamedDay(what, now);
         if (day is { Title: "" } || what.Length < 2) return day;
         // "SAT exam" is first of all the one in the calendar, not something called "exam" on Saturday.
-        return events.Where(e => (e.Time is { } at ? e.Date.Date + at > now : e.Date.Date >= now.Date) && e.Title.Contains(what, StringComparison.CurrentCultureIgnoreCase))
+        return events.Where(e => (e.Time is { } at ? e.Date.Date + at > now : e.Date.Date >= now.Date) && e.Title.Contains(what, StringComparison.OrdinalIgnoreCase))
             .OrderBy(e => e.Date.Date + e.Time.GetValueOrDefault()).Select(e => ((DateTime, string)?)(e.Date.Date, e.Title)).FirstOrDefault() ?? day;
     }
 
@@ -28,11 +28,11 @@ internal static partial class DaysCommand
         var now = DateTime.Now;
         if (Read(query, Hub.Store.Data.Events, now) is not { } found) return null;
         var (figure, word) = CountdownWidget.Say((found.Date - now.Date).Days);
-        var date = found.Date.ToString("dddd d MMMM yyyy", CultureInfo.CurrentCulture);
+        var date = Services.Fmt.On(found.Date, "dddd d MMMM yyyy");
         return new LauncherItem
         {
             Kind = ItemKind.Calc, Key = "days", Title = $"{figure} {word}".Trim(), Score = 10_000, Glyph = Design.Glyph.Calendar,
-            Subtitle = $"{(found.Title.Length > 0 ? found.Title + " · " : "")}{date} · Enter puts it on the desktop",
+            Subtitle = Lang.F($"{(found.Title.Length > 0 ? found.Title + " · " : "")}{date} · Enter puts it on the desktop"),
             Run = () =>
             {
                 var options = new Dictionary<string, string>();

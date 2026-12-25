@@ -9,13 +9,13 @@ internal static class AiEndpoint
     {
         if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) ||
             uri.Scheme is not ("http" or "https") || string.IsNullOrEmpty(uri.Host))
-            return "Enter an HTTP or HTTPS service address.";
+            return Lang.T("Enter an HTTP or HTTPS service address.");
         if (uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0)
-            return "Remove credentials, query parameters and fragments from the address. Use the key field for secrets.";
+            return Lang.T("Remove credentials, query parameters and fragments from the address. Use the key field for secrets.");
         if (!NetworkGate.IsLoopback(uri))
         {
-            if (provider == "local") return "Choose Another service for an address outside this PC.";
-            if (uri.Scheme != "https") return "Online services must use https.";
+            if (provider == "local") return Lang.T("Choose Another service for an address outside this PC.");
+            if (uri.Scheme != "https") return Lang.T("Online services must use https.");
         }
         return null;
     }

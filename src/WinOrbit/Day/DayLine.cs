@@ -103,7 +103,7 @@ internal sealed class DayLine : FrameworkElement
     internal bool Breathes { get; init; }
 
     /// <summary>What stands over a line with nothing on it.</summary>
-    internal string WhenEmpty { get; init; } = "Press play and the line lifts";
+    internal string WhenEmpty { get; init; } = Lang.T("Press play and the line lifts");
 
     /// <summary>The menu of a piece (right-click, or Enter on the chosen one).</summary>
     internal Func<DaySpan, ContextMenu>? MenuFor { get; init; }
@@ -374,8 +374,8 @@ internal sealed class DayLine : FrameworkElement
     {
         var h24 = Hub.Settings.General.Use24Hour;
         string Time(TimeSpan t) => Fmt.Time(DateTime.Today + (t >= TimeSpan.FromHours(24) ? TimeSpan.Zero : t), h24);
-        var name = p.Kind == DayMath.Focus ? DaySettings.NameOf(p.Kind) : Hub.Day.Name(p.Kind);
-        return $"{name} · {Time(p.From)} to {(p.Live ? "now" : Time(p.To))} · {DayMath.Long(p.Length)}";
+        var name = p.Kind == DayMath.Focus ? DaySettings.Shown(p.Kind, null) : Hub.Day.Name(p.Kind);
+        return Lang.F($"{name} · {Time(p.From)} to {(p.Live ? Lang.T("now") : Time(p.To))} · {DayMath.Long(p.Length)}");
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -459,12 +459,12 @@ internal sealed class DayLine : FrameworkElement
     {
         protected override string GetClassNameCore() => nameof(DayLine);
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Custom;
-        protected override string GetLocalizedControlTypeCore() => "day line";
+        protected override string GetLocalizedControlTypeCore() => Lang.T("day line");
         protected override string GetNameCore()
         {
             var line = (DayLine)Owner;
-            if (line._pieces.Count == 0) return "Your day: nothing tracked yet";
-            return "Your day: " + string.Join("; ", line._pieces.TakeLast(12).Select(Words));
+            if (line._pieces.Count == 0) return Lang.T("Your day: nothing tracked yet");
+            return Lang.F($"Your day: {string.Join("; ", line._pieces.TakeLast(12).Select(Words))}");
         }
     }
 }

@@ -1,6 +1,7 @@
 <Window x:Class="WinOrbit.Island.IslandWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:w="clr-namespace:WinOrbit"
         xmlns:d="clr-namespace:WinOrbit.Design"
         xmlns:i="clr-namespace:WinOrbit.Island"
         Title="WinOrbit Island" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
@@ -31,7 +32,7 @@
 
         <!-- Side bubble: a short alert while the capsule is busy with music, a call or a timer -->
         <d:GlassSurface x:Name="Satellite" UseLayoutRounding="False" HorizontalAlignment="Center" VerticalAlignment="Top" Height="38" Width="38" Margin="0,1,0,0"
-                        SampleWallpaper="True" ShadowSize="18" Cursor="Hand" Visibility="Collapsed" Opacity="0" AutomationProperties.Name="Island alert">
+                        SampleWallpaper="True" ShadowSize="18" Cursor="Hand" Visibility="Collapsed" Opacity="0" AutomationProperties.Name="{w:Text 'Island alert'}">
             <d:GlassSurface.RenderTransform>
                 <TransformGroup>
                     <ScaleTransform x:Name="SatScale" ScaleX="1" ScaleY="1"/>
@@ -58,7 +59,7 @@
         </d:GlassSurface>
 
         <d:GlassSurface x:Name="Pill" UseLayoutRounding="False" HorizontalAlignment="Center" VerticalAlignment="Top" Width="220" Height="38" Margin="0,1,0,0"
-                        SampleWallpaper="True" ShadowSize="24" Cursor="Hand" AutomationProperties.Name="Dynamic Island" RenderTransformOrigin="0.5,0">
+                        SampleWallpaper="True" ShadowSize="24" Cursor="Hand" AutomationProperties.Name="{w:Text 'Dynamic Island'}" RenderTransformOrigin="0.5,0">
             <d:GlassSurface.RenderTransform>
                 <!-- Scale hangs from the top edge: presses squash it, new activities make it bulge like a droplet -->
                 <TransformGroup>
@@ -121,7 +122,7 @@
                         <!-- Screen recording (IslandWindow.Record.cs): a stop button, a blinking red dot and the time recorded -->
                         <StackPanel x:Name="CRec" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
                             <Border x:Name="CRecStop" Width="24" Height="24" CornerRadius="12" Margin="-4,0,9,0" Cursor="Hand" Background="#38FF3B30"
-                                    ToolTip="Stop recording" AutomationProperties.Name="Stop recording">
+                                    ToolTip="{w:Text 'Stop recording'}" AutomationProperties.Name="{w:Text 'Stop recording'}">
                                 <Border Width="9" Height="9" CornerRadius="2.5" Background="#FF453A"/>
                             </Border>
                             <Ellipse x:Name="CRecDot" Width="7" Height="7" Fill="#FF453A" Margin="0,0,7,0" VerticalAlignment="Center"/>
@@ -130,7 +131,7 @@
                         <!-- Microphone pill: an app is using the mic. A mute button, the app, and bars that follow your voice. -->
                         <StackPanel x:Name="CCall" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
                             <Border x:Name="CCallMute" Width="24" Height="24" CornerRadius="12" Margin="-4,0,8,0" Cursor="Hand" Background="#33FF9F0A"
-                                    ToolTip="Mute the microphone" AutomationProperties.Name="Mute the microphone">
+                                    ToolTip="{w:Text 'Mute the microphone'}" AutomationProperties.Name="{w:Text 'Mute the microphone'}">
                                 <TextBlock x:Name="CCallGlyph" Text="&#xE720;" Style="{StaticResource Icon}" FontSize="12" Foreground="#FF9F0A"/>
                             </Border>
                             <TextBlock x:Name="CCallText" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" MaxWidth="170" TextTrimming="CharacterEllipsis"/>
@@ -242,16 +243,16 @@
                             <d:SelectionTrack Radius="8"><StackPanel x:Name="Tabs" Orientation="Horizontal"/></d:SelectionTrack>
                         </Border>
                         <StackPanel Grid.Column="1" Margin="6,0,0,0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <Button x:Name="CentreButton" Style="{StaticResource Button.Icon}" Content="&#xE81D;" Width="30" Height="30" FontSize="12" ToolTip="Centre the island" AutomationProperties.Name="Centre the island" Visibility="Collapsed" Click="OnCentre"/>
-                            <Button x:Name="PinButton" Style="{StaticResource Button.Icon}" Content="&#xE718;" Width="30" Height="30" FontSize="12" ToolTip="Keep open" AutomationProperties.Name="Keep open" Click="OnPin"/>
-                            <Button Style="{StaticResource Button.Icon}" Content="&#xE713;" Width="30" Height="30" FontSize="12" ToolTip="Island settings" AutomationProperties.Name="Island settings" Click="OnSettings"/>
-                            <Button Style="{StaticResource Button.Icon}" Content="&#xE70E;" Width="30" Height="30" FontSize="12" ToolTip="Collapse (Esc)" AutomationProperties.Name="Collapse" Click="OnCollapseClick"/>
+                            <Button x:Name="CentreButton" Style="{StaticResource Button.Icon}" Content="&#xE81D;" Width="30" Height="30" FontSize="12" ToolTip="{w:Text 'Centre the island'}" AutomationProperties.Name="{w:Text 'Centre the island'}" Visibility="Collapsed" Click="OnCentre"/>
+                            <Button x:Name="PinButton" Style="{StaticResource Button.Icon}" Content="&#xE718;" Width="30" Height="30" FontSize="12" ToolTip="{w:Text 'Keep open'}" AutomationProperties.Name="{w:Text 'Keep open'}" Click="OnPin"/>
+                            <Button Style="{StaticResource Button.Icon}" Content="&#xE713;" Width="30" Height="30" FontSize="12" ToolTip="{w:Text 'Island settings'}" AutomationProperties.Name="{w:Text 'Island settings'}" Click="OnSettings"/>
+                            <Button Style="{StaticResource Button.Icon}" Content="&#xE70E;" Width="30" Height="30" FontSize="12" ToolTip="{w:Text 'Collapse (Esc)'}" AutomationProperties.Name="{w:Text 'Collapse'}" Click="OnCollapseClick"/>
                         </StackPanel>
                     </Grid>
 
                     <!-- Carry the open panel by the bar at its foot; it lies in the panel's own margin and takes no room -->
                     <Border x:Name="Grab" Grid.RowSpan="2" Panel.ZIndex="1" Width="140" Height="14" Margin="0,0,0,-14" HorizontalAlignment="Center" VerticalAlignment="Bottom" Background="Transparent" Cursor="SizeAll"
-                            ToolTip="Drag to move the island. Double-click to centre it." MouseLeftButtonDown="OnGrabDown" MouseEnter="OnGrabHover" MouseLeave="OnGrabHover" LostMouseCapture="OnHoldLost">
+                            ToolTip="{w:Text 'Drag to move the island. Double-click to centre it.'}" MouseLeftButtonDown="OnGrabDown" MouseEnter="OnGrabHover" MouseLeave="OnGrabHover" LostMouseCapture="OnHoldLost">
                         <Border x:Name="GrabBar" Width="38" Height="4" CornerRadius="2" Opacity="0.45" Background="{DynamicResource T.Text2}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
 
@@ -265,8 +266,8 @@
                             <Grid x:Name="MediaEmpty" Visibility="Collapsed">
                                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                     <TextBlock Text="&#xE8D6;" Style="{StaticResource Icon}" FontSize="30" Foreground="{DynamicResource T.Text3}"/>
-                                    <TextBlock Text="Nothing is playing" Style="{StaticResource Text.Sub}" HorizontalAlignment="Center" Margin="0,10,0,2"/>
-                                    <TextBlock x:Name="MEmptyNote" Text="Start music or a video in any app and it appears here." Style="{StaticResource Text.Caption}" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="{w:Text 'Nothing is playing'}" Style="{StaticResource Text.Sub}" HorizontalAlignment="Center" Margin="0,10,0,2"/>
+                                    <TextBlock x:Name="MEmptyNote" Text="{w:Text 'Start music or a video in any app and it appears here.'}" Style="{StaticResource Text.Caption}" HorizontalAlignment="Center"/>
                                     <Button x:Name="MShowHidden" Style="{StaticResource Button.Ghost}" HorizontalAlignment="Center" Margin="0,10,0,0" Visibility="Collapsed" Click="OnShowHidden"/>
                                 </StackPanel>
                             </Grid>
@@ -281,17 +282,17 @@
                                         <ColumnDefinition x:Name="MArtColumn" Width="100"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <Border x:Name="MArt" Width="96" Height="96" CornerRadius="16" Background="{DynamicResource T.AccentSoft}" HorizontalAlignment="Left" Cursor="Hand" ToolTip="Open Music Mode" MouseLeftButtonUp="OnMusicView">
+                                    <Border x:Name="MArt" Width="96" Height="96" CornerRadius="16" Background="{DynamicResource T.AccentSoft}" HorizontalAlignment="Left" Cursor="Hand" ToolTip="{w:Text 'Open Music Mode'}" MouseLeftButtonUp="OnMusicView">
                                         <TextBlock x:Name="MArtGlyph" Text="&#xE8D6;" Style="{StaticResource Icon}" FontSize="30" Foreground="{DynamicResource T.Own.music}"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" Margin="14,0,34,0" VerticalAlignment="Center">
-                                        <TextBlock x:Name="MSource" Style="{StaticResource Text.Label}" Margin="0,0,0,4" Cursor="Hand" ToolTip="Choose which app to control" MouseLeftButtonUp="OnMediaSource"/>
+                                        <TextBlock x:Name="MSource" Style="{StaticResource Text.Label}" Margin="0,0,0,4" Cursor="Hand" ToolTip="{w:Text 'Choose which app to control'}" MouseLeftButtonUp="OnMediaSource"/>
                                         <TextBlock x:Name="MTitle" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxHeight="46" TextWrapping="Wrap"/>
                                         <TextBlock x:Name="MArtist" Style="{StaticResource Text.Caption}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
                                         <TextBlock x:Name="MLyric" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource T.Own.music}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,6,0,0" Visibility="Collapsed" Cursor="Hand" MouseLeftButtonUp="OnMusicView"/>
                                     </StackPanel>
                                     <Button x:Name="MMusicMode" Grid.Column="1" Style="{StaticResource Button.Icon}" Content="&#xE740;" Width="30" Height="30" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Top"
-                                            ToolTip="Music Mode: the words, full screen" AutomationProperties.Name="Open Music Mode" Click="OnMusicView"/>
+                                            ToolTip="{w:Text 'Music Mode: the words, full screen'}" AutomationProperties.Name="{w:Text 'Open Music Mode'}" Click="OnMusicView"/>
                                 </Grid>
                                 <Grid Grid.Row="1" Margin="0,12,0,0">
                                     <Grid.ColumnDefinitions>
@@ -300,22 +301,22 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock x:Name="MPos" VerticalAlignment="Center" Text="0:00" Style="{StaticResource Text.Caption}" FontSize="11" MinWidth="32"/>
-                                    <Slider x:Name="MSeek" Style="{StaticResource Slider.Song}" Grid.Column="1" Minimum="0" Maximum="1" Margin="6,0" VerticalAlignment="Center" AutomationProperties.Name="Position in track"
+                                    <Slider x:Name="MSeek" Style="{StaticResource Slider.Song}" Grid.Column="1" Minimum="0" Maximum="1" Margin="6,0" VerticalAlignment="Center" AutomationProperties.Name="{w:Text 'Position in track'}"
                                             ValueChanged="OnSeekChanged" Thumb.DragStarted="OnSeekDragStarted" Thumb.DragCompleted="OnSeekDragCompleted"/>
                                     <Button x:Name="MDur" Grid.Column="2" Style="{StaticResource Button.Icon}" FontFamily="{DynamicResource F.Family}" FontSize="11" Foreground="{DynamicResource T.Text2}" Width="Auto" MinWidth="32" Height="22" Margin="0,-3,0,-3" Click="OnTimeLeft"/>
                                 </Grid>
                                 <Grid Grid.Row="2">
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
                                         <Button x:Name="MBack" Style="{StaticResource Button.Icon}" Content="−10" FontFamily="{DynamicResource F.Family}" FontSize="11" FontWeight="SemiBold" Click="OnSkipBack"/>
-                                        <Button Style="{StaticResource Button.Icon}" Content="&#xE892;" ToolTip="Previous" AutomationProperties.Name="Previous track" Click="OnPrev"/>
-                                        <Button x:Name="MPlay" Style="{StaticResource Button.IconAccent}" Content="&#xE768;" Width="42" Height="42" FontSize="16" Margin="8,0" ToolTip="Play / pause (Space)" AutomationProperties.Name="Play or pause" Click="OnPlay"/>
-                                        <Button Style="{StaticResource Button.Icon}" Content="&#xE893;" ToolTip="Next" AutomationProperties.Name="Next track" Click="OnNext"/>
+                                        <Button Style="{StaticResource Button.Icon}" Content="&#xE892;" ToolTip="{w:Text 'Previous'}" AutomationProperties.Name="{w:Text 'Previous track'}" Click="OnPrev"/>
+                                        <Button x:Name="MPlay" Style="{StaticResource Button.IconAccent}" Content="&#xE768;" Width="42" Height="42" FontSize="16" Margin="8,0" ToolTip="{w:Text 'Play / pause (Space)'}" AutomationProperties.Name="{w:Text 'Play or pause'}" Click="OnPlay"/>
+                                        <Button Style="{StaticResource Button.Icon}" Content="&#xE893;" ToolTip="{w:Text 'Next'}" AutomationProperties.Name="{w:Text 'Next track'}" Click="OnNext"/>
                                         <Button x:Name="MFwd" Style="{StaticResource Button.Icon}" Content="+10" FontFamily="{DynamicResource F.Family}" FontSize="11" FontWeight="SemiBold" Click="OnSkipForward"/>
-                                        <Button x:Name="MSpeed" Style="{StaticResource Button.Icon}" FontFamily="{DynamicResource F.Family}" FontSize="11" FontWeight="SemiBold" Width="Auto" MinWidth="34" ToolTip="How fast it plays" Visibility="Collapsed" Click="OnSpeed"/>
+                                        <Button x:Name="MSpeed" Style="{StaticResource Button.Icon}" FontFamily="{DynamicResource F.Family}" FontSize="11" FontWeight="SemiBold" Width="Auto" MinWidth="34" ToolTip="{w:Text 'How fast it plays'}" Visibility="Collapsed" Click="OnSpeed"/>
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                         <TextBlock Text="&#xE767;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource T.Text2}" Margin="0,0,8,0"/>
-                                        <Slider x:Name="MVolume" Width="100" Minimum="0" Maximum="100" AutomationProperties.Name="Volume" ValueChanged="OnVolumeSlider"/>
+                                        <Slider x:Name="MVolume" Width="100" Minimum="0" Maximum="100" AutomationProperties.Name="{w:Text 'Volume'}" ValueChanged="OnVolumeSlider"/>
                                     </StackPanel>
                                 </Grid>
                             </Grid>
@@ -339,10 +340,10 @@
                                     <ColumnDefinition Width="44"/>
                                     <ColumnDefinition Width="38"/>
                                 </Grid.ColumnDefinitions>
-                                <Button x:Name="QMute" Style="{StaticResource Button.Icon}" Content="&#xE767;" ToolTip="Mute" AutomationProperties.Name="Mute" Click="OnMute"/>
-                                <Slider x:Name="QVolume" Grid.Column="1" Minimum="0" Maximum="100" Margin="6,0" AutomationProperties.Name="Volume" ValueChanged="OnVolumeSlider"/>
+                                <Button x:Name="QMute" Style="{StaticResource Button.Icon}" Content="&#xE767;" ToolTip="{w:Text 'Mute'}" AutomationProperties.Name="{w:Text 'Mute'}" Click="OnMute"/>
+                                <Slider x:Name="QVolume" Grid.Column="1" Minimum="0" Maximum="100" Margin="6,0" AutomationProperties.Name="{w:Text 'Volume'}" ValueChanged="OnVolumeSlider"/>
                                 <TextBlock x:Name="QVolumeText" Grid.Column="2" Style="{StaticResource Text.Caption}" TextAlignment="Right" VerticalAlignment="Center"/>
-                                <Button x:Name="QMixerButton" Grid.Column="3" Style="{StaticResource Button.Icon}" Content="&#xE9E9;" ToolTip="Volume by app" AutomationProperties.Name="Volume by app" Click="OnMixerButton"/>
+                                <Button x:Name="QMixerButton" Grid.Column="3" Style="{StaticResource Button.Icon}" Content="&#xE9E9;" ToolTip="{w:Text 'Volume by app'}" AutomationProperties.Name="{w:Text 'Volume by app'}" Click="OnMixerButton"/>
                             </Grid>
                             <Grid x:Name="QBrightnessRow" Grid.Row="1" Margin="0,6,0,0" Visibility="Collapsed">
                                 <Grid.ColumnDefinitions>
@@ -352,7 +353,7 @@
                                     <ColumnDefinition Width="38"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="&#xE706;" Style="{StaticResource Icon}" FontSize="15"/>
-                                <Slider x:Name="QBrightness" Grid.Column="1" Minimum="0" Maximum="100" Margin="6,0" AutomationProperties.Name="Brightness" ValueChanged="OnBrightnessSlider"/>
+                                <Slider x:Name="QBrightness" Grid.Column="1" Minimum="0" Maximum="100" Margin="6,0" AutomationProperties.Name="{w:Text 'Brightness'}" ValueChanged="OnBrightnessSlider"/>
                                 <TextBlock x:Name="QBrightnessText" Grid.Column="2" Style="{StaticResource Text.Caption}" TextAlignment="Right" VerticalAlignment="Center"/>
                             </Grid>
                             <!-- the deck (built in code): connectivity, now playing, volume and brightness pills, then the tiles -->
@@ -373,31 +374,32 @@
                                 <d:Ring x:Name="FRing" Thickness="7" Ink="{DynamicResource T.Own.timer}"/>
                                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                     <d:RollingText x:Name="FTime" Text="25:00" FontSize="30" FontWeight="SemiBold" Foreground="{DynamicResource T.Text}" HorizontalAlignment="Center"/>
-                                    <TextBlock x:Name="FMode" Text="Focus" Style="{StaticResource Text.Caption}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" HorizontalAlignment="Center"/>
+                                    <TextBlock x:Name="FMode" Text="{w:Text 'Focus'}" Style="{StaticResource Text.Caption}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" HorizontalAlignment="Center"/>
                                 </StackPanel>
                             </Grid>
                             <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                                <Border Background="{DynamicResource T.Input}" CornerRadius="10" Padding="1" HorizontalAlignment="Left">
+                                <!-- Smaller rather than cut off where a language has longer words -->
+                                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><Border Background="{DynamicResource T.Input}" CornerRadius="10" Padding="1">
                                     <d:SelectionTrack Radius="8"><StackPanel x:Name="FModes" Orientation="Horizontal"/></d:SelectionTrack>
-                                </Border>
+                                </Border></Viewbox>
                                 <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                                    <Button x:Name="FStart" Style="{StaticResource Button.Accent}" Content="Start" MinWidth="86" Click="OnFocusToggle"/>
-                                    <Button Content="Reset" Margin="8,0,0,0" Click="OnFocusReset"/>
-                                    <Button Style="{StaticResource Button.Icon}" Content="&#xE738;" Margin="8,0,0,0" ToolTip="5 minutes less" AutomationProperties.Name="Five minutes less" Click="OnFocusLess"/>
-                                    <Button Style="{StaticResource Button.Icon}" Content="&#xE710;" ToolTip="5 minutes more" AutomationProperties.Name="Five minutes more" Click="OnFocusMore"/>
+                                    <Button x:Name="FStart" Style="{StaticResource Button.Accent}" Content="{w:Text 'Start'}" MinWidth="86" Click="OnFocusToggle"/>
+                                    <Button Content="{w:Text 'Reset'}" Margin="8,0,0,0" Click="OnFocusReset"/>
+                                    <Button Style="{StaticResource Button.Icon}" Content="&#xE738;" Margin="8,0,0,0" ToolTip="{w:Text '5 minutes less'}" AutomationProperties.Name="{w:Text 'Five minutes less'}" Click="OnFocusLess"/>
+                                    <Button Style="{StaticResource Button.Icon}" Content="&#xE710;" ToolTip="{w:Text '5 minutes more'}" AutomationProperties.Name="{w:Text 'Five minutes more'}" Click="OnFocusMore"/>
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                                     <d:FocusBars x:Name="FWeek" Ink="{DynamicResource T.Own.timer}" Track="{DynamicResource T.Input}" Margin="0,0,12,0" VerticalAlignment="Center"/>
                                     <TextBlock x:Name="FStats" Style="{StaticResource Text.Caption}" VerticalAlignment="Center"/>
                                 </StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,6,0,0" ToolTip="While you focus, one small dot goes once round the edge of the screen. It is home when the block ends.">
-                                    <ToggleButton x:Name="FLap" Style="{StaticResource Switch}" AutomationProperties.Name="One Lap" Checked="OnLapSwitch" Unchecked="OnLapSwitch"/>
-                                    <TextBlock Text="One Lap" Style="{StaticResource Text.Body}" Margin="10,0,4,0" VerticalAlignment="Center"/>
-                                    <Button Style="{StaticResource Button.Icon}" Content="&#xE768;" Width="30" Height="30" FontSize="12" ToolTip="Show a lap in 20 seconds" AutomationProperties.Name="Preview One Lap" Click="OnLapPreview"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,6,0,0" ToolTip="{w:Text 'While you focus, one small dot goes once round the edge of the screen. It is home when the block ends.'}">
+                                    <ToggleButton x:Name="FLap" Style="{StaticResource Switch}" AutomationProperties.Name="{w:Text 'One Lap'}" Checked="OnLapSwitch" Unchecked="OnLapSwitch"/>
+                                    <TextBlock Text="{w:Text 'One Lap'}" Style="{StaticResource Text.Body}" Margin="10,0,4,0" VerticalAlignment="Center"/>
+                                    <Button Style="{StaticResource Button.Icon}" Content="&#xE768;" Width="30" Height="30" FontSize="12" ToolTip="{w:Text 'Show a lap in 20 seconds'}" AutomationProperties.Name="{w:Text 'Preview One Lap'}" Click="OnLapPreview"/>
                                 </StackPanel>
-                                <Border Background="{DynamicResource T.Input}" CornerRadius="10" Padding="1" HorizontalAlignment="Left" Margin="0,8,0,0" ToolTip="What a focus block sounds like. When it goes quiet, the block is over.">
-                                    <d:SelectionTrack Radius="8"><StackPanel x:Name="FSounds" Orientation="Horizontal" AutomationProperties.Name="Focus sound"/></d:SelectionTrack>
-                                </Border>
+                                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,8,0,0"><Border Background="{DynamicResource T.Input}" CornerRadius="10" Padding="1" ToolTip="{w:Text 'What a focus block sounds like. When it goes quiet, the block is over.'}">
+                                    <d:SelectionTrack Radius="8"><StackPanel x:Name="FSounds" Orientation="Horizontal" AutomationProperties.Name="{w:Text 'Focus sound'}"/></d:SelectionTrack>
+                                </Border></Viewbox>
                             </StackPanel>
                         </Grid>
 
@@ -428,8 +430,8 @@
                                 </ScrollViewer>
                                 <Border Grid.Row="3" Style="{StaticResource Card.Inset}" Padding="10,5" Margin="0,6,0,0">
                                     <Grid>
-                                        <TextBlock x:Name="CalAddHint" Text="Add… e.g. Gym fri 6pm" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Style="{StaticResource Text.Caption}" Foreground="{DynamicResource T.Text3}" IsHitTestVisible="False" VerticalAlignment="Center"/>
-                                        <TextBox x:Name="CalAdd" Style="{StaticResource TextBox.Bare}" AutomationProperties.Name="Add an event" MaxLength="80"
+                                        <TextBlock x:Name="CalAddHint" Text="{w:Text 'Add… e.g. Gym fri 6pm'}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Style="{StaticResource Text.Caption}" Foreground="{DynamicResource T.Text3}" IsHitTestVisible="False" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="CalAdd" Style="{StaticResource TextBox.Bare}" AutomationProperties.Name="{w:Text 'Add an event'}" MaxLength="80"
                                                  PreviewMouseDown="OnNotesMouseDown" TextChanged="OnCalAddChanged" KeyDown="OnCalAddKey"/>
                                     </Grid>
                                 </Border>
@@ -452,9 +454,9 @@
                         <Grid x:Name="TabNotes" Visibility="Collapsed">
                             <Border Style="{StaticResource Card.Inset}" Padding="12,10">
                                 <Grid>
-                                    <TextBlock x:Name="NotesHint" Text="Quick note… saved on this PC only." Style="{StaticResource Text.Caption}" FontSize="13" Foreground="{DynamicResource T.Text3}" IsHitTestVisible="False"/>
+                                    <TextBlock x:Name="NotesHint" Text="{w:Text 'Quick note… saved on this PC only.'}" Style="{StaticResource Text.Caption}" FontSize="13" Foreground="{DynamicResource T.Text3}" IsHitTestVisible="False"/>
                                     <TextBox x:Name="NotesBox" Style="{StaticResource TextBox.Bare}" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
-                                             AutomationProperties.Name="Quick note" TextChanged="OnNotesChanged" PreviewMouseDown="OnNotesMouseDown"/>
+                                             AutomationProperties.Name="{w:Text 'Quick note'}" TextChanged="OnNotesChanged" PreviewMouseDown="OnNotesMouseDown"/>
                                 </Grid>
                             </Border>
                         </Grid>
@@ -467,7 +469,7 @@
                             </Grid.RowDefinitions>
                             <Grid Margin="2,0,0,8">
                                 <TextBlock x:Name="ClipHeader" Style="{StaticResource Text.Caption}" VerticalAlignment="Center"/>
-                                <Button x:Name="ClipClear" Content="Clear" HorizontalAlignment="Right" Padding="12,4" FontSize="12" Click="OnClipClear"/>
+                                <Button x:Name="ClipClear" Content="{w:Text 'Clear'}" HorizontalAlignment="Right" Padding="12,4" FontSize="12" Click="OnClipClear"/>
                             </Grid>
                             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel x:Name="ClipList"/>
@@ -495,14 +497,14 @@
                                     <Border x:Name="ShelfMouth" IsHitTestVisible="False" CornerRadius="12.5" Visibility="Collapsed"/>
                                     <StackPanel x:Name="ShelfEmpty" VerticalAlignment="Center" HorizontalAlignment="Center">
                                         <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="26" Foreground="{DynamicResource T.Text3}"/>
-                                        <TextBlock Text="Drop files, folders, text or links here" Style="{StaticResource Text.Sub}" FontSize="13" HorizontalAlignment="Center" Margin="0,8,0,2"/>
-                                        <TextBlock Text="Drag them out into any app later. Files stay where they are; the shelf remembers them." Style="{StaticResource Text.Caption}" HorizontalAlignment="Center" TextAlignment="Center" Margin="12,0"/>
+                                        <TextBlock Text="{w:Text 'Drop files, folders, text or links here'}" Style="{StaticResource Text.Sub}" FontSize="13" HorizontalAlignment="Center" Margin="0,8,0,2"/>
+                                        <TextBlock Text="{w:Text 'Drag them out into any app later. Files stay where they are; the shelf remembers them.'}" Style="{StaticResource Text.Caption}" HorizontalAlignment="Center" TextAlignment="Center" Margin="12,0"/>
                                     </StackPanel>
                                     <!-- Beside the drop tiles: letting go anywhere else keeps the files -->
                                     <StackPanel x:Name="ShelfKeep" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed">
                                         <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="28" Foreground="{DynamicResource T.Own.files}" HorizontalAlignment="Center"/>
-                                        <TextBlock Text="Keep" Style="{StaticResource Text.Body}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,12,0,2"/>
-                                        <TextBlock Text="On the shelf" Style="{StaticResource Text.Caption}" FontSize="11" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="{w:Text 'Keep'}" Style="{StaticResource Text.Body}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,12,0,2"/>
+                                        <TextBlock Text="{w:Text 'On the shelf'}" Style="{StaticResource Text.Caption}" FontSize="11" HorizontalAlignment="Center"/>
                                     </StackPanel>
                                     <ScrollViewer x:Name="ShelfScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="6">
                                         <WrapPanel x:Name="ShelfList"/>

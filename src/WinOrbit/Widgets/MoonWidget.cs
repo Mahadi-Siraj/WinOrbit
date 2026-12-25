@@ -116,7 +116,7 @@ internal sealed class MoonWidget : WidgetView
         var name = MoonMath.Name(MoonMath.Phase(ahead));
         var lit = $"{Math.Round(MoonMath.Lit(ahead) * 100)} %";
         DateTime full = MoonMath.Next(now, 180).ToLocalTime(), dark = MoonMath.Next(now, 0).ToLocalTime(), today = now.ToLocalTime();
-        var soon = full < dark ? "Full moon " + MoonMath.When(full, today) : "New moon " + MoonMath.When(dark, today);
+        var soon = full < dark ? Lang.F($"Full moon {MoonMath.When(full, today)}") : Lang.F($"New moon {MoonMath.When(dark, today)}");
         WidgetLook.SetCaps(_name!, name);
         _part!.Text = _first is null ? soon : lit;
         if (_first is not null && _second is not null)
@@ -128,20 +128,20 @@ internal sealed class MoonWidget : WidgetView
             }
             else
             {
-                var fullLine = $"Full {Day(full)}, {Fmt.Said(full, Hub.Settings.General.Use24Hour)}";
-                var newLine = $"New  {Day(dark)}, {Fmt.Said(dark, Hub.Settings.General.Use24Hour)}";
+                var fullLine = Lang.F($"Full {Day(full)}, {Fmt.Said(full, Hub.Settings.General.Use24Hour)}");
+                var newLine = Lang.F($"New  {Day(dark)}, {Fmt.Said(dark, Hub.Settings.General.Use24Hour)}");
                 (_first.Text, _second.Text) = full < dark ? (fullLine, newLine) : (newLine, fullLine);
             }
         }
         _disc.Show(ahead, _south, _look >= 0);
         _row?.Show(now, _look);
-        AutomationProperties.SetName(this, $"Moon. {name}, {lit} lit{(_look > 0 ? $" on {Day(utc.ToLocalTime())}" : $". {soon}")}");
+        AutomationProperties.SetName(this, Lang.F($"Moon. {name}, {lit} lit{(_look > 0 ? Lang.F($" on {Day(utc.ToLocalTime())}") : $". {soon}")}"));
     }
 
-    private static string Day(DateTime t) => t.ToString("ddd d MMM", CultureInfo.CurrentCulture);
+    private static string Day(DateTime t) => Fmt.On(t, "ddd d MMM");
 
     public override void BuildMenu(ItemCollection items) =>
-        items.Add(Choice("Seen from", "half", ("Automatic", ""), ("The northern half of the world", "n"), ("The southern half of the world", "s")));
+        items.Add(Choice("Seen from", "half", ("Automatic", ""), (Lang.T("The northern half of the world"), "n"), (Lang.T("The southern half of the world"), "s")));
 }
 
 /// <summary>The big moon. Going to another phase the shadow moves there; coming back from a look it glides home.</summary>

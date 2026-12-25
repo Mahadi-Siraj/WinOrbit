@@ -10,7 +10,7 @@ namespace WinOrbit.Services;
 // ============================================================================================
 public sealed record MonitorInfo(IntPtr Handle, string Device, Native.RECT Bounds, Native.RECT Work, bool Primary, double Scale)
 {
-    public string Label => $"{Device.Replace(@"\\.\", "")} · {Bounds.Width}×{Bounds.Height}{(Primary ? " · primary" : "")}";
+    public string Label => $"{Device.Replace(@"\\.\", "")} · {Bounds.Width}×{Bounds.Height}{(Primary ? Lang.T(" · primary") : "")}";
 }
 
 public static class Monitors
@@ -171,7 +171,7 @@ public sealed class SystemMonitor : IDisposable
                     if (Native.PdhAddEnglishCounter(_query, @"\GPU Engine(*engtype_3D)\Utilization Percentage", IntPtr.Zero, out _cGpu) == 0)
                     {
                         GpuAvailable = true;
-                        GpuSource = "Windows GPU Engine counter";
+                        GpuSource = Lang.T("Windows GPU Engine counter");
                     }
                 }
                 catch (Exception ex) { Log.WarnOnce("GPU counter setup", ex); }
@@ -768,13 +768,13 @@ public sealed class TimerService
         }
     }
 
-    public string ModeLabel => Mode switch { TimerMode.Focus => "Focus", TimerMode.Break => "Break", TimerMode.Countdown => Label ?? "Countdown", _ => "Stopwatch" };
+    public string ModeLabel => Mode switch { TimerMode.Focus => Lang.T("Focus"), TimerMode.Break => Lang.T("Break"), TimerMode.Countdown => Label ?? Lang.T("Countdown"), _ => Lang.T("Stopwatch") };
 
     /// <summary>What a countdown is for, or null.</summary>
     public string? Label { get; private set; }
 
     /// <summary>The running timer inside a sentence: "focus", "countdown", "“Tea” timer".</summary>
-    internal string Spoken => Mode == TimerMode.Countdown && Label is { } l ? $"“{l}” timer" : ModeLabel.ToLowerInvariant();
+    internal string Spoken => Mode == TimerMode.Countdown && Label is { } l ? Lang.F($"“{l}” timer") : ModeLabel.ToLowerInvariant();
 }
 
 /// <summary>Formatting helpers shared by widgets and the island.</summary>
@@ -806,6 +806,16 @@ public static class Fmt
 
     public static string Time(DateTime t, bool h24) => t.ToString(h24 ? "HH:mm" : "h:mm");
 
+    /// <summary>A date in the culture's words, with what the language puts between them: "25 December", "25 de diciembre", "25. Dezember".</summary>
+    public static string On(DateTime d, string pattern) => d.ToString(Joined(pattern, System.Globalization.CultureInfo.CurrentCulture.TwoLetterISOLanguageName), System.Globalization.CultureInfo.CurrentCulture);
+
+    internal static string Joined(string pattern, string language) => language switch
+    {
+        "es" or "pt" => pattern.Replace("d MMMM", "d 'de' MMMM").Replace("MMMM yyyy", "MMMM 'de' yyyy"),
+        "de" or "cs" => pattern.Replace("d MMM", "d. MMM"),
+        _ => pattern
+    };
+
     /// <summary>A time that isn't now, where half a day matters: "15:30" or "3:30 pm".</summary>
     public static string Said(DateTime t, bool h24) => h24 ? Time(t, true) : Time(t, false) + (t.Hour < 12 ? " am" : " pm");
 
@@ -821,6 +831,35 @@ public static class Fmt
         var written = region.DateTimeFormat.ShortDatePattern;
         if (written.IndexOf('d') is >= 0 and var d && d < written.IndexOf('M')) c.DateTimeFormat.ShortDatePattern = "d/M/yyyy";
         return System.Globalization.CultureInfo.ReadOnly(c);
+    }
+
+    /// <summary>
+    /// The same in the language WinOrbit is set to: its names for days and months and its capital letters. Numbers and
+    /// times keep the English form, because sizes, speeds and typed sums are written that way all over the app.
+    /// </summary>
+    public static System.Globalization.CultureInfo Spoken(System.Globalization.CultureInfo region, string language)
+    {
+        var english = English(region);
+        if (language == "en") return english;
+        System.Globalization.CultureInfo c;
+        try { c = (System.Globalization.CultureInfo)System.Globalization.CultureInfo.CreateSpecificCulture(language).Clone(); }
+        catch (System.Globalization.CultureNotFoundException) { return english; }
+        c.NumberFormat = (System.Globalization.NumberFormatInfo)english.NumberFormat.Clone();
+        var d = c.DateTimeFormat; var e = english.DateTimeFormat;
+        d.Calendar = new System.Globalization.GregorianCalendar();
+        (d.FirstDayOfWeek, d.ShortDatePattern, d.ShortTimePattern, d.LongTimePattern) = (e.FirstDayOfWeek, e.ShortDatePattern, e.ShortTimePattern, e.LongTimePattern);
+        (d.AMDesignator, d.PMDesignator, d.TimeSeparator, d.DateSeparator) = (e.AMDesignator, e.PMDesignator, e.TimeSeparator, e.DateSeparator);
+        return System.Globalization.CultureInfo.ReadOnly(c);
+    }
+
+    /// <summary>What somebody types in the launcher ("mar 3", "fri") is read as English, whatever the app shows.</summary>
+    internal static System.Globalization.CultureInfo Typed
+    {
+        get
+        {
+            var now = System.Globalization.CultureInfo.CurrentCulture;
+            return now.TwoLetterISOLanguageName == "en" ? now : field ??= English(now);
+        }
     }
 }
 

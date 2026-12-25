@@ -47,6 +47,8 @@
     <None Include="Design\Shaders\GlowRipple.fx" />
     <None Include="Design\Shaders\GlowCharge.fx" />
     <None Include="Design\Shaders\GlowScenes.fx" />
+    <!-- One file for each language: English text to translation. Only the chosen one is read (Core\Lang.cs). -->
+    <EmbeddedResource Include="Languages\*.json" LogicalName="Languages.%(Filename)%(Extension)" WithCulture="false" />
     <InternalsVisibleTo Include="WinOrbit.Tests" />
     <!-- Wallpaper and glass pictures are large arrays, which .NET keeps on a heap it never compacts by default: the gaps
          they leave stay committed. Conserve-memory compacts that heap once it gets fragmented (measured: about 28 MB

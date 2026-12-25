@@ -42,19 +42,26 @@ internal sealed record SunDay(DateTime Date, DateTime Noon, DateTime? Rise, Date
     internal static string Length(TimeSpan light)
     {
         var minutes = (int)Math.Round(light.TotalMinutes);
-        return minutes % 60 == 0 && minutes > 0 ? $"{minutes / 60} h" : minutes < 60 ? $"{minutes} min" : $"{minutes / 60} h {minutes % 60} min";
+        return minutes % 60 == 0 && minutes > 0 ? $"{minutes / 60} h" : minutes < 60 ? Lang.F($"{minutes} min") : Lang.F($"{minutes / 60} h {minutes % 60} min");
     }
 
     /// <summary>"1 min 48 s longer than yesterday".</summary>
-    internal static string Change(TimeSpan today, TimeSpan yesterday)
+    internal static string Change(TimeSpan today, TimeSpan yesterday, bool ahead = false)
     {
         var s = (int)Math.Round((today - yesterday).TotalSeconds);
         var (m, rest) = Math.DivRem(Math.Abs(s), 60);
-        if (Math.Abs(s) < 5) return "as long as yesterday";
-        var by = m == 0 ? $"{rest} s" : rest == 0 || m >= 10 ? $"{m} min" : $"{m} min {rest} s";
-        return $"{by} {(s > 0 ? "longer" : "shorter")} than yesterday";
+        if (Math.Abs(s) < 5) return ahead ? Lang.T("as long as today") : Lang.T("as long as yesterday");
+        var by = m == 0 ? $"{rest} s" : rest == 0 || m >= 10 ? Lang.F($"{m} min") : Lang.F($"{m} min {rest} s");
+        if (ahead) return s > 0 ? Lang.F($"{by} longer than today") : Lang.F($"{by} shorter than today");
+        return (s > 0 ? Lang.F($"{by} longer than yesterday") : Lang.F($"{by} shorter than yesterday"));
     }
 
     /// <summary>What to say in the weeks without a sunrise or a sunset.</summary>
-    internal string Still => Up ? "The sun doesn't set today" : "The sun doesn't rise today";
+    internal string Still => Stays(false);
+
+    internal string Stays(bool tomorrow) => (Up, tomorrow) switch
+    {
+        (true, false) => Lang.T("The sun doesn't set today"), (true, true) => Lang.T("The sun doesn't set tomorrow"),
+        (false, false) => Lang.T("The sun doesn't rise today"), (false, true) => Lang.T("The sun doesn't rise tomorrow")
+    };
 }

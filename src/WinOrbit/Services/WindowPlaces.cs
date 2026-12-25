@@ -85,12 +85,12 @@ internal sealed class WindowPlaces
 
     /// <summary>What is wrong with a desk's name, or null.</summary>
     internal static string? Wrong(string name) =>
-        name.Length == 0 ? "Give it a name." : name.Length > LongestName ? $"At most {LongestName} characters." : name.Any(char.IsControl) ? "Only letters, numbers and signs." : null;
+        name.Length == 0 ? Lang.T("Give it a name.") : name.Length > LongestName ? Lang.F($"At most {LongestName} characters.") : name.Any(char.IsControl) ? Lang.T("Only letters, numbers and signs.") : null;
 
     /// <summary>Keeps it under its name, in the place of one with the same name. False when there is no room for another.</summary>
     internal static bool Keep(List<SavedDesk> desks, SavedDesk desk)
     {
-        var at = desks.FindIndex(d => d.Name.Equals(desk.Name, StringComparison.CurrentCultureIgnoreCase));
+        var at = desks.FindIndex(d => d.Name.Equals(desk.Name, StringComparison.OrdinalIgnoreCase));
         if (at < 0 && desks.Count >= MostDesks) return false;
         if (at < 0) desks.Add(desk); else desks[at] = desk;
         return true;
@@ -207,7 +207,7 @@ internal sealed class WindowPlaces
         Stack(windows);
         run.Over = true;
         run.Tell();
-        string[] Names(Func<int, bool> which) => [.. places.Where((_, i) => which(i)).Select(p => p.Name).Distinct(StringComparer.CurrentCultureIgnoreCase)];
+        string[] Names(Func<int, bool> which) => [.. places.Where((_, i) => which(i)).Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase)];
         return new(Names(i => windows[i] == IntPtr.Zero), Names(i => windows[i] != IntPtr.Zero && !run.Landed[i]));
     }
 

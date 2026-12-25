@@ -17,8 +17,8 @@ namespace WinOrbit.Shell.Pages;
 /// </summary>
 public sealed class MasterPage : PageBase
 {
-    public override string Title => "Master mode";
-    public override string Subtitle => "Every detail of your island, by hand. The preview shows each change as you make it.";
+    public override string Title => Lang.T("Master mode");
+    public override string Subtitle => Lang.T("Every detail of your island, by hand. The preview shows each change as you make it.");
 
     private static IslandSettings S => Hub.Settings.Island;
     private static GeneralSettings G => Hub.Settings.General;
@@ -52,7 +52,7 @@ public sealed class MasterPage : PageBase
                 Kit.Btn("Open and close", () => _stage?.Play(), Glyph.Play), Kit.Btn("Something arrives", () => Hub.Island.Demo("wifi"))))));
         Children.Add(Group("Timing", Glyph.Stopwatch, "How long things stay.",
             Kit.WideRow("Preview", null, Kit.WrapButtons(Kit.Btn("Sound bar", () => Hub.Island.Demo("volume")), Kit.Btn("Card", () => Hub.Island.Demo("download"))))));
-        Children.Add(Group("Light", Glyph.Brightness, "Rim, halo and shadow.", RimRow(), GlowRow()));
+        Children.Add(Group("Light", Glyph.Brightness, "The light around the glass, and its shadow.", RimRow(), GlowRow()));
     }
 
     // ----- looks -----
@@ -65,7 +65,7 @@ public sealed class MasterPage : PageBase
             tiles.Children.RemoveRange(IslandLook.Ready.Length, tiles.Children.Count - IslandLook.Ready.Length);
             foreach (var look in S.Looks.ToList()) tiles.Children.Add(Tile(look, () =>
             {
-                if (!Dialogs.Confirm($"Delete “{look.Name}”?", "The look goes for good. Your island stays as it is now.", "Delete")) return;
+                if (!Dialogs.Confirm(Lang.F($"Delete “{look.Name}”?"), "The look goes for good. Your island stays as it is now.", "Delete")) return;
                 S.Looks.Remove(look); Hub.Store.Save(); Fill();
             }));
         }
@@ -75,34 +75,34 @@ public sealed class MasterPage : PageBase
         AutomationProperties.SetLiveSetting(said, AutomationLiveSetting.Polite);
         var save = Kit.Btn("Save my look", () =>
         {
-            if (S.Looks.Count >= IslandLook.MostSaved) { said.Text = $"That's {IslandLook.MostSaved} looks. Delete one first."; return; }
-            var name = IslandLook.CleanName(Dialogs.Prompt("Save my look", "Name", $"Look {S.Looks.Count + 1}"));
+            if (S.Looks.Count >= IslandLook.MostSaved) { said.Text = Lang.F($"That's {IslandLook.MostSaved} looks. Delete one first."); return; }
+            var name = IslandLook.CleanName(Dialogs.Prompt("Save my look", "Name", Lang.F($"Look {S.Looks.Count + 1}")));
             if (name.Length == 0) return;
             var look = LookDesk.Now;
             look.Name = name;
             S.Looks.Add(look);
             Hub.Store.Save();
             Fill();
-            said.Text = $"Saved “{name}”.";
+            said.Text = Lang.F($"Saved “{name}”.");
         }, Glyph.Save, true);
         var copy = Kit.Btn("Copy look code", () =>
         {
-            try { Clipboard.SetText(LookDesk.Now.ToCode()); said.Text = "Copied. Send it to a friend."; }
-            catch (System.Runtime.InteropServices.ExternalException) { said.Text = "Another app is using the clipboard. Try again."; }
+            try { Clipboard.SetText(LookDesk.Now.ToCode()); said.Text = Lang.T("Copied. Send it to a friend."); }
+            catch (System.Runtime.InteropServices.ExternalException) { said.Text = Lang.T("Another app is using the clipboard. Try again."); }
         }, Glyph.Copy, tooltip: "A short text with only the look in it: no names, files or settings");
         var paste = Kit.Btn("Paste look code", () =>
         {
             string text;
             try { text = Clipboard.ContainsText() ? Clipboard.GetText() : ""; }
-            catch (System.Runtime.InteropServices.ExternalException) { said.Text = "Another app is using the clipboard. Try again."; return; }
-            if (IslandLook.FromCode(text) is not { } look) { said.Text = "There's no look code on the clipboard."; return; }
+            catch (System.Runtime.InteropServices.ExternalException) { said.Text = Lang.T("Another app is using the clipboard. Try again."); return; }
+            if (IslandLook.FromCode(text) is not { } look) { said.Text = Lang.T("There's no look code on the clipboard."); return; }
             LookDesk.Use(look);
-            said.Text = "Done. Undo takes it back.";
+            said.Text = Lang.T("Done. Undo takes it back.");
         }, Glyph.Import);
         var reset = Kit.Btn("All automatic", () =>
         {
             LookDesk.Change("automatic", () => { S.Tune.Clear(); G.SubjectColours.Clear(); S.Scale = S.Opacity = 1; S.Rim = "Glass"; S.RimGlow = false; });
-            said.Text = "Every control is automatic again. Undo takes it back.";
+            said.Text = Lang.T("Every control is automatic again. Undo takes it back.");
         }, Glyph.Refresh, tooltip: "Clears what you moved below. Shape, material and motion stay.");
         _follow.Add(() => reset.IsEnabled = S.Tune.Count + G.SubjectColours.Count + Besides("Shape") + Besides("Light") > 0);
 
@@ -129,8 +129,8 @@ public sealed class MasterPage : PageBase
         tile.Loaded += (_, _) => { LookDesk.Changed += Follow; Follow(); };
         tile.Unloaded += (_, _) => LookDesk.Changed -= Follow;
         if (delete is null) return tile;
-        var bin = Kit.Btn("", delete, Glyph.Delete, tooltip: $"Delete “{look.Name}”");
-        AutomationProperties.SetName(bin, $"Delete {look.Name}");
+        var bin = Kit.Btn("", delete, Glyph.Delete, tooltip: Lang.F($"Delete “{look.Name}”"));
+        AutomationProperties.SetName(bin, Lang.F($"Delete {look.Name}"));
         bin.HorizontalAlignment = HorizontalAlignment.Right;
         bin.VerticalAlignment = VerticalAlignment.Bottom;
         bin.Margin = new Thickness(0, 0, 8, 6);
@@ -156,10 +156,10 @@ public sealed class MasterPage : PageBase
         Color Shown() => SubjectColours.Pick(G.SubjectColours.GetValueOrDefault(subject.Id), subject.Colour, Hub.Theme.Accent, S.ColourfulControls);
         void Choose(string? value) => LookDesk.Change("colour:" + subject.Id, () => SubjectColours.Choose(G, subject.Id, value));
 
-        var field = new ColorField(Shown(), subject.Name + " colour");
+        var field = new ColorField(Shown(), Lang.F($"{Lang.T(subject.Name)} colour"));
         field.Changed += c => Choose(ColorMath.Hex(c));
         var accent = Kit.Btn("Accent", () => Choose(SubjectColours.FollowAccent), tooltip: "Use your accent colour");
-        AutomationProperties.SetName(accent, subject.Name + ": use the accent colour");
+        AutomationProperties.SetName(accent, Lang.F($"{Lang.T(subject.Name)}: use the accent colour"));
         var (dot, reset) = Marks(subject.Name, () => Choose(null));
         _follow.Add(() => { Mark(dot, reset, G.SubjectColours.ContainsKey(subject.Id)); field.Color = Shown(); });
         var controls = new StackPanel { Orientation = Orientation.Horizontal, Children = { dot, field, accent.With(b => b.Margin = new Thickness(8, 0, 0, 0)), reset } };
@@ -171,7 +171,7 @@ public sealed class MasterPage : PageBase
     private FrameworkElement Group(string name, string glyph, string about, params UIElement[] more)
     {
         var knobs = IslandTuning.All.Where(k => k.Group == name).ToList();
-        return Counted(Kit.Fold(glyph, name, about, null, Kit.FoldState.None, [.. knobs.Select((k, i) => KnobRow(k, i > 0)), .. more]), name, () => knobs.Count(k => IslandTuning.Changed(S, k.Id)) + Besides(name));
+        return Counted(Kit.Fold(glyph, name == "Light" ? "Rim and halo" : name, about, null, Kit.FoldState.None, [.. knobs.Select((k, i) => KnobRow(k, i > 0)), .. more]), name, () => knobs.Count(k => IslandTuning.Changed(S, k.Id)) + Besides(name));
     }
 
     /// <summary>What was moved in a group beside its sliders in <see cref="IslandTuning"/>.</summary>
@@ -218,9 +218,9 @@ public sealed class MasterPage : PageBase
     {
         var dot = new Ellipse { Width = 6, Height = 6, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
         dot.SetResourceReference(Shape.FillProperty, "T.Accent");
-        var reset = new Button { Content = Ui.Icon(Glyph.Undo, 13, "T.Text2"), ToolTip = "Back to automatic", Margin = new Thickness(6, 0, 0, 0) };
+        var reset = new Button { Content = Ui.Icon(Glyph.Undo, 13, "T.Text2"), ToolTip = Lang.T("Back to automatic"), Margin = new Thickness(6, 0, 0, 0) };
         reset.SetResourceReference(StyleProperty, "Button.Icon");
-        AutomationProperties.SetName(reset, name + ": back to automatic");
+        AutomationProperties.SetName(reset, Lang.F($"{Lang.T(name)}: back to automatic"));
         reset.Click += (_, _) => back();
         return (dot, reset);
     }
@@ -236,8 +236,8 @@ public sealed class MasterPage : PageBase
             head.Children.Add(now.At(0, 2));
             _follow.Add(() =>
             {
-                now.Text = count() switch { 0 => "Automatic", var n => $"{n} changed" };
-                AutomationProperties.SetName(expander, title + ", " + now.Text);
+                now.Text = count() switch { 0 => Lang.T("Automatic"), var n => Lang.F($"{n} changed") };
+                AutomationProperties.SetName(expander, Lang.T(title) + ", " + now.Text);
             });
         }
         return fold;

@@ -70,19 +70,19 @@ public partial class IslandWindow
         TabUsage.Children.Clear();
         if (!AiUsage.Found)
         {
-            TabUsage.Children.Add(UsageEmpty("Claude Code isn't on this PC",
-                "The Usage tab reads the session files Claude Code keeps in your user folder (.claude\\projects). Install Claude Code, use it once, and its usage shows here."));
+            TabUsage.Children.Add(UsageEmpty(Lang.T("Claude Code isn't on this PC"),
+                Lang.T("The Usage tab reads the session files Claude Code keeps in your user folder (.claude\\projects). Install Claude Code, use it once, and its usage shows here.")));
             return;
         }
         if (!Usage.Ready)
         {
-            TabUsage.Children.Add(UsageEmpty("Reading your usage…", "Only token counts, times, model names and project folder names are read. The conversations are skipped, and nothing leaves this PC."));
+            TabUsage.Children.Add(UsageEmpty(Lang.T("Reading your usage…"), Lang.T("Only token counts, times, model names and project folder names are read. The conversations are skipped, and nothing leaves this PC.")));
             return;
         }
         var sum = Usage.Summary();
         if (!sum.Any)
         {
-            TabUsage.Children.Add(UsageEmpty("No Claude Code use this month", "Use Claude Code and the tab fills in as it works: the current 5-hour window, the last seven days, and today by model."));
+            TabUsage.Children.Add(UsageEmpty(Lang.T("No Claude Code use this month"), Lang.T("Use Claude Code and the tab fills in as it works: the current 5-hour window, the last seven days, and today by model.")));
             return;
         }
 
@@ -121,7 +121,7 @@ public partial class IslandWindow
         centre.Children.Add(Ui.Text(block is null ? "—" : AiUsage.Tokens(used), "Text.Body", 17, FontWeights.SemiBold).With(t => t.HorizontalAlignment = HorizontalAlignment.Center));
         centre.Children.Add(Ui.Text("tokens", "Text.Caption", 10.5).With(t => t.HorizontalAlignment = HorizontalAlignment.Center));
         var ringBox = new Grid { Width = 96, Height = 96, Margin = new Thickness(2, 0, 16, 0), Children = { ring, centre } };
-        ringBox.ToolTip = sum.Busiest > 0 ? $"Ring: this window against your busiest 5 hours this month ({AiUsage.Tokens(sum.Busiest)} tokens)" : "Ring: fills against your busiest 5 hours once you have one";
+        ringBox.ToolTip = sum.Busiest > 0 ? Lang.F($"Ring: this window against your busiest 5 hours this month ({AiUsage.Tokens(sum.Busiest)} tokens)") : Lang.T("Ring: fills against your busiest 5 hours once you have one");
         g.Children.Add(ringBox);
 
         var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -144,7 +144,7 @@ public partial class IslandWindow
             var now = DateTime.UtcNow;
             var resets = new TextBlock { Margin = new Thickness(0, 6, 0, 0), FontSize = 13 };
             resets.SetResourceReference(TextBlock.ForegroundProperty, "T.Text");
-            resets.Inlines.Add(new System.Windows.Documents.Run("Resets in "));
+            resets.Inlines.Add(new System.Windows.Documents.Run(Lang.T("Resets in ")));
             var left = new System.Windows.Documents.Run(AiUsage.Left(block.End - now)) { FontWeight = FontWeights.SemiBold };
             left.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "T.Own.ai");
             resets.Inlines.Add(left);
@@ -152,13 +152,13 @@ public partial class IslandWindow
             var from = block.Start.ToLocalTime();
             var to = block.End.ToLocalTime();
             var fmt = Hub.Settings.General.Use24Hour ? "HH:mm" : "h:mm tt";
-            info.Children.Add(Ui.Text($"Window {from.ToString(fmt)} – {to.ToString(fmt)} · {block.Replies} {(block.Replies == 1 ? "reply" : "replies")}", "Text.Caption", 11.5).With(t => t.Margin = new Thickness(0, 3, 0, 0)));
-            info.Children.Add(Ui.Text($"{AiUsage.Tokens(block.Fresh)} new · {AiUsage.Tokens(block.Tokens - block.Fresh)} read from cache", "Text.Caption", 11.5).With(t => t.Margin = new Thickness(0, 2, 0, 0)));
+            info.Children.Add(Ui.Text((block.Replies == 1 ? Lang.F($"Window {from.ToString(fmt)} – {to.ToString(fmt)} · {block.Replies} reply") : Lang.F($"Window {from.ToString(fmt)} – {to.ToString(fmt)} · {block.Replies} replies")), "Text.Caption", 11.5).With(t => t.Margin = new Thickness(0, 3, 0, 0)));
+            info.Children.Add(Ui.Text(Lang.F($"{AiUsage.Tokens(block.Fresh)} new · {AiUsage.Tokens(block.Tokens - block.Fresh)} read from cache"), "Text.Caption", 11.5).With(t => t.Margin = new Thickness(0, 2, 0, 0)));
         }
         else
         {
-            info.Children.Add(Ui.Text("No 5-hour window running", "Text.Body", 13).With(t => t.Margin = new Thickness(0, 6, 0, 0)));
-            info.Children.Add(Ui.Text("Your next message starts one" + LastUsed(sum.LastAt), "Text.Caption", 11.5).With(t => t.Margin = new Thickness(0, 3, 0, 0)));
+            info.Children.Add(Ui.Text(Lang.T("No 5-hour window running"), "Text.Body", 13).With(t => t.Margin = new Thickness(0, 6, 0, 0)));
+            info.Children.Add(Ui.Text(Lang.F($"Your next message starts one{LastUsed(sum.LastAt)}"), "Text.Caption", 11.5).With(t => t.Margin = new Thickness(0, 3, 0, 0)));
         }
         g.Children.Add(info.At(0, 1));
         return g;
@@ -168,7 +168,7 @@ public partial class IslandWindow
     {
         if (last is not { } at) return "";
         var t = DateTime.UtcNow - at;
-        return t.TotalDays >= 1 ? $" · last used {at.ToLocalTime():ddd d MMM}" : $" · last used {AgentBoard.Ago(t)}{(t.TotalSeconds < 45 ? "" : " ago")}";
+        return t.TotalDays >= 1 ? Lang.F($" · last used {at.ToLocalTime():ddd d MMM}") : (t.TotalSeconds < 45 ? Lang.F($" · last used {AgentBoard.Ago(t)}") : Lang.F($" · last used {AgentBoard.Ago(t)} ago"));
     }
 
     /// <summary>The last seven days as bars, today in the accent colour.</summary>
@@ -178,8 +178,8 @@ public partial class IslandWindow
         box.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         box.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         var head = new Grid { Margin = new Thickness(0, 0, 0, 6) };
-        head.Children.Add(Ui.Text("LAST 7 DAYS", "Text.Caption", 10, FontWeights.SemiBold).With(t => t.Opacity = 0.8));
-        head.Children.Add(Ui.Text(AiUsage.Tokens(sum.Days.Sum()) + " tokens", "Text.Caption", 10.5).With(t => t.HorizontalAlignment = HorizontalAlignment.Right));
+        head.Children.Add(Ui.Text(Lang.T("LAST 7 DAYS"), "Text.Caption", 10, FontWeights.SemiBold).With(t => t.Opacity = 0.8));
+        head.Children.Add(Ui.Text(Lang.F($"{AiUsage.Tokens(sum.Days.Sum())} tokens"), "Text.Caption", 10.5).With(t => t.HorizontalAlignment = HorizontalAlignment.Right));
         box.Children.Add(head);
 
         var bars = new UniformGrid7();
@@ -209,7 +209,7 @@ public partial class IslandWindow
             }
             col.Children.Add(holder);
             col.Children.Add(Ui.Text(day.ToString("ddd")[..2], "Text.Caption", 10).With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 4, 0, 0); if (isToday) t.SetResourceReference(TextBlock.ForegroundProperty, "T.Text"); }).At(1, 0));
-            col.ToolTip = $"{day:ddd d MMM} · {AiUsage.Tokens(tokens)} tokens";
+            col.ToolTip = Lang.F($"{day:ddd d MMM} · {AiUsage.Tokens(tokens)} tokens");
             bars.Children.Add(col);
         }
         Grid.SetRow(bars, 1);
@@ -222,8 +222,8 @@ public partial class IslandWindow
     {
         var s = new StackPanel { Margin = new Thickness(2, 0, 2, 0) };
         var line = new Grid();
-        var where = sum.Projects.Count > 0 ? " · mostly " + sum.Projects[0].Project : "";
-        line.Children.Add(Ui.Text($"Today {AiUsage.Tokens(sum.Today)} · {sum.TodayReplies} {(sum.TodayReplies == 1 ? "reply" : "replies")}{where}", "Text.Caption", 11.5)
+        var where = sum.Projects.Count > 0 ? Lang.F($" · mostly {sum.Projects[0].Project}") : "";
+        line.Children.Add(Ui.Text((sum.TodayReplies == 1 ? Lang.F($"Today {AiUsage.Tokens(sum.Today)} · {sum.TodayReplies} reply{where}") : Lang.F($"Today {AiUsage.Tokens(sum.Today)} · {sum.TodayReplies} replies{where}")), "Text.Caption", 11.5)
             .With(t => { t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; t.Margin = new Thickness(0, 0, 120, 0); }));
         var legend = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         foreach (var (model, tokens) in sum.Models.Take(3))
@@ -253,7 +253,7 @@ public partial class IslandWindow
     /// <summary>Preview (Island settings › Preview): opens the Usage tab.</summary>
     private void DemoUsage()
     {
-        if (!S.AiUsage) { Peek(GlyphUsage, "Turn on the Usage tab first"); return; }
+        if (!S.AiUsage) { Peek(GlyphUsage, Lang.T("Turn on the Usage tab first")); return; }
         Expand(false);
         ShowTab("usage");
     }

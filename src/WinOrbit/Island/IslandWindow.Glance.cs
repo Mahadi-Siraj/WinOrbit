@@ -25,7 +25,7 @@ public partial class IslandWindow
 {
     public static readonly (string Id, string Name)[] Glances =
     {
-        ("clock", "Clock"), ("system", "System"), ("status", "Status"), ("prayer", "Prayer"), ("eyes", "Eyes"), ("quiet", "Quiet")
+        ("clock", Lang.T("Clock")), ("system", Lang.T("System")), ("status", Lang.T("Status")), ("prayer", Lang.T("Prayer")), ("eyes", Lang.T("Eyes")), ("quiet", Lang.T("Quiet"))
     };
 
     /// <summary>The glance in force: unknown values (a newer settings file, a typo) fall back to the clock.</summary>
@@ -164,12 +164,12 @@ public partial class IslandWindow
         _statusNetGlyph!.Visibility = conn == "wifi" ? Visibility.Collapsed : Visibility.Visible;
         _statusNetGlyph.Text = conn == "ethernet" ? GlyphEthernet : GlyphWifiOff;
         _statusNetGlyph.SetResourceReference(TextBlock.ForegroundProperty, conn == "none" ? "T.Text3" : "T.Text");
-        _statusNet!.ToolTip = conn switch { "wifi" => "Wi-Fi connected", "ethernet" => "Ethernet connected", _ => "No internet connection" };
+        _statusNet!.ToolTip = conn switch { "wifi" => Lang.T("Wi-Fi connected"), "ethernet" => Lang.T("Ethernet connected"), _ => Lang.T("No internet connection") };
 
         var bt = _btRadioForStatus;
         _statusBt!.Visibility = bt is null ? Visibility.Collapsed : Visibility.Visible;
         _statusBt.Opacity = bt?.State == RadioState.On ? 1 : 0.35;
-        _statusBt.ToolTip = bt?.State == RadioState.On ? "Bluetooth on" : "Bluetooth off";
+        _statusBt.ToolTip = bt?.State == RadioState.On ? Lang.T("Bluetooth on") : Lang.T("Bluetooth off");
 
         var battery = Hub.Power.Battery;
         var box = (FrameworkElement)_statusBatt!.Parent;
@@ -180,7 +180,7 @@ public partial class IslandWindow
             _statusBattFill!.Width = Math.Max(1, (21 - 2.2 - 3.2) * fill);
             _statusBattFill.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, brush);
             _statusPct!.Text = $"{pct}%";
-            box.ToolTip = Hub.Power.OnAc == true ? $"Battery {pct}%, charging" : $"Battery {pct}%";
+            box.ToolTip = Hub.Power.OnAc == true ? Lang.F($"Battery {pct}%, charging") : Lang.F($"Battery {pct}%");
         }
         FitCompact();
     }
@@ -215,7 +215,7 @@ public partial class IslandWindow
         Eye(6, out _lidL);
         Eye(EyesWidth - 6 - 13, out _lidR);
         c.RenderTransform = _look;
-        c.ToolTip = "Glance: eyes. Choose what the island shows in Settings › Dynamic Island.";
+        c.ToolTip = Lang.T("Glance: eyes. Choose what the island shows in Settings › Dynamic Island.");
         return c;
     }
 

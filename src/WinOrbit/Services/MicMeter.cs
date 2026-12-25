@@ -67,7 +67,7 @@ public sealed class MicMeter
     /// <summary>The pill's words: the app (and how many others), plus "muted" while Windows' microphone mute is on.</summary>
     internal static string Label(IReadOnlyList<string> apps, bool muted)
     {
-        var who = apps.Count switch { 0 => "Microphone", 1 => apps[0], _ => $"{apps[0]} +{apps.Count - 1}" };
-        return muted ? who + " · muted" : who;
+        var who = apps.Count switch { 0 => Lang.T("Microphone"), 1 => apps[0], _ => $"{apps[0]} +{apps.Count - 1}" };
+        return muted ? Lang.F($"{who} · muted") : who;
     }
 }

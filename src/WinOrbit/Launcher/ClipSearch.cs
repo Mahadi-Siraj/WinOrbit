@@ -29,7 +29,7 @@ public static class ClipSearch
     internal static List<ClipItem> Find(IEnumerable<ClipItem> items, string term, int max = 6)
     {
         var words = term.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return items.Where(i => words.All(w => Searchable(i).Contains(w, StringComparison.CurrentCultureIgnoreCase))).Take(max).ToList();
+        return items.Where(i => words.All(w => Searchable(i).Contains(w, StringComparison.OrdinalIgnoreCase))).Take(max).ToList();
     }
 
     /// <summary>
@@ -66,10 +66,10 @@ public static class ClipSearch
     internal static string Ago(DateTime at, DateTime now)
     {
         var d = now - at;
-        if (d < TimeSpan.FromMinutes(1)) return "just now";
-        if (d < TimeSpan.FromHours(1)) return $"{(int)d.TotalMinutes} min ago";
-        if (d < TimeSpan.FromDays(1)) return $"{(int)d.TotalHours} h ago";
-        return at.ToString("d MMM");
+        if (d < TimeSpan.FromMinutes(1)) return Lang.T("just now");
+        if (d < TimeSpan.FromHours(1)) return Lang.F($"{(int)d.TotalMinutes} min ago");
+        if (d < TimeSpan.FromDays(1)) return Lang.F($"{(int)d.TotalHours} h ago");
+        return Fmt.On(at, "d MMM");
     }
 
     internal static IEnumerable<LauncherItem> Items(string query)
@@ -77,7 +77,7 @@ public static class ClipSearch
         if (Term(query) is not { } term) yield break;
         if (!Hub.Settings.Island.ClipboardHistory)
         {
-            yield return new LauncherItem { Kind = ItemKind.Clip, Key = "clip-off", Title = "Clipboard history is off", Subtitle = "Turn it on in Dynamic Island › Clipboard history (kept in memory only)", Glyph = Design.Glyph.Copy,
+            yield return new LauncherItem { Kind = ItemKind.Clip, Key = "clip-off", Title = Lang.T("Clipboard history is off"), Subtitle = Lang.T("Turn it on in Dynamic Island › Clipboard history (kept in memory only)"), Glyph = Design.Glyph.Copy,
                 Run = () => App.Current.ShowMain("island") };
             yield break;
         }
@@ -85,19 +85,19 @@ public static class ClipSearch
         var found = Find(Hub.Clipboard.Items, term);
         if (found.Count == 0)
         {
-            yield return new LauncherItem { Kind = ItemKind.Clip, Key = "clip-none", Title = term.Length == 0 ? "Nothing copied yet" : $"Nothing copied matches “{term}”", Subtitle = "Clipboard history", Glyph = Design.Glyph.Copy };
+            yield return new LauncherItem { Kind = ItemKind.Clip, Key = "clip-none", Title = term.Length == 0 ? Lang.T("Nothing copied yet") : Lang.F($"Nothing copied matches “{term}”"), Subtitle = Lang.T("Clipboard history"), Glyph = Design.Glyph.Copy };
             yield break;
         }
         var rank = 0;
         foreach (var item in found)
         {
             var it = item;
-            var kind = it.Kind switch { ClipKind.Link => "Link", ClipKind.Image => "Image", ClipKind.Files => "Files", _ => "Text" };
+            var kind = it.Kind switch { ClipKind.Link => Lang.T("Link"), ClipKind.Image => Lang.T("Image"), ClipKind.Files => Lang.T("Files"), _ => Lang.T("Text") };
             yield return new LauncherItem
             {
                 Kind = ItemKind.Clip, Key = "clip", Title = Line(it), Glyph = Design.Glyph.Copy, Score = 10_000 - rank++,
-                Subtitle = $"{kind} · {(it.Pinned ? "pinned" : Ago(it.At, now))} · Enter copies it again",
-                Run = () => Hub.Island.Peek(Design.Glyph.Copy, Hub.Clipboard.Copy(it) ? "Copied" : "Couldn’t copy this item")
+                Subtitle = Lang.F($"{kind} · {(it.Pinned ? Lang.T("pinned") : Ago(it.At, now))} · Enter copies it again"),
+                Run = () => Hub.Island.Peek(Design.Glyph.Copy, Hub.Clipboard.Copy(it) ? Lang.T("Copied") : Lang.T("Couldn’t copy this item"))
             };
         }
     }

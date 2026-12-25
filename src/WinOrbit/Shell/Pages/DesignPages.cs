@@ -75,7 +75,7 @@ public sealed class PreviewStage : Grid
 public sealed class HomePage : PageBase
 {
     public override string Title => Greeting();
-    public override string Subtitle => DateTime.Now.ToString("dddd, d MMMM", CultureInfo.CurrentCulture);
+    public override string Subtitle => Fmt.On(DateTime.Now, "dddd, d MMMM");
     private readonly Dictionary<string, TextBlock> _stats = new();
     private Sparkline? _cpuSpark;
     private readonly Dictionary<string, ProgressBar> _meters = new();
@@ -89,7 +89,7 @@ public sealed class HomePage : PageBase
         if (_time is null || _day is null || _minute.Date == now.Date && _minute.Hour == now.Hour && _minute.Minute == now.Minute) return;
         _minute = now;
         _time.Text = now.ToString("HH:mm");
-        _day.Text = now.ToString("ddd, d MMM", CultureInfo.CurrentCulture);
+        _day.Text = Fmt.On(now, "ddd, d MMM");
     }
 
     private void RefreshHome()
@@ -102,7 +102,7 @@ public sealed class HomePage : PageBase
     private TextBlock? _mediaTitle, _mediaArtist;
     private Action? _refreshFocus;
 
-    private static string Greeting() => DateTime.Now.Hour switch { < 5 => "Good night", < 12 => "Good morning", < 18 => "Good afternoon", _ => "Good evening" };
+    private static string Greeting() => DateTime.Now.Hour switch { < 5 => Lang.T("Good night"), < 12 => Lang.T("Good morning"), < 18 => Lang.T("Good afternoon"), _ => Lang.T("Good evening") };
 
     /// <summary>True while the first-start flow fills the page instead of the dashboard.</summary>
     private bool _welcome;
@@ -163,14 +163,14 @@ public sealed class HomePage : PageBase
 
         // quick controls
         var quick = new StackPanel();
-        quick.Children.Add(Ui.Text("Quick controls", "Text.Sub").With(t => t.Margin = new Thickness(0, 0, 0, 6)));
+        quick.Children.Add(Ui.Text(Lang.T("Quick controls"), "Text.Sub").With(t => t.Margin = new Thickness(0, 0, 0, 6)));
         quick.Children.Add(Kit.ToggleRow("Dynamic Island", null, Hub.Settings.Island.Enabled, v => { Hub.Settings.Island.Enabled = v; Hub.Store.Save(); Hub.Island.Apply(); }, false, Glyph.More));
         quick.Children.Add(Kit.ToggleRow("Desktop widgets", null, Hub.Settings.Layout.WidgetsVisible, v => { Hub.Settings.Layout.WidgetsVisible = v; Hub.Store.Save(); Hub.Widgets.Apply(); }, true, Glyph.Tiles));
         quick.Children.Add(Kit.ToggleRow("Wallpaper colours", null, Hub.Settings.WallpaperAutoExtract, v => { Hub.Settings.WallpaperAutoExtract = v; Hub.Store.Save(); Hub.Theme.Apply(); }, true, Glyph.Color));
         var modes = new[] { ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Light };
-        quick.Children.Add(Ui.Text("MODE", "Text.Label").With(t => t.Margin = new Thickness(0, 14, 0, 8)));
+        quick.Children.Add(Ui.Text(Lang.T("MODE"), "Text.Label").With(t => t.Margin = new Thickness(0, 14, 0, 8)));
         quick.Children.Add(Kit.Segmented(new[] { "Auto", "Dark", "Light" }, Math.Max(0, Array.IndexOf(modes, Hub.Theme.Current.Mode)), i => ThemeSpread.Change(() => Hub.Theme.Edit(t => t.Mode = modes[i])), "Theme mode"));
-        quick.Children.Add(Ui.Text("PALETTE", "Text.Label").With(t => t.Margin = new Thickness(0, 16, 0, 8)));
+        quick.Children.Add(Ui.Text(Lang.T("PALETTE"), "Text.Label").With(t => t.Margin = new Thickness(0, 16, 0, 8)));
         quick.Children.Add(PaletteStrip(26));
         hero.Children.Add(Kit.Card(quick, new Thickness(20, 16, 20, 18)).At(0, 2));
         Children.Add(hero);
@@ -181,10 +181,10 @@ public sealed class HomePage : PageBase
         row.Margin = new Thickness(0, 0, 0, 16);
 
         var sys = new StackPanel();
-        sys.Children.Add(Header(Glyph.Chip, "System", () => Owner?.Navigate("widgets")));
+        sys.Children.Add(Header(Glyph.Chip, Lang.T("System"), () => Owner?.Navigate("widgets")));
         var sg = Ui.Grid("*,*,*", "auto");
         int col = 0;
-        foreach (var (id, label) in new[] { ("cpu", "CPU"), ("ram", "MEMORY"), ("gpu", "GPU") })
+        foreach (var (id, label) in new[] { ("cpu", "CPU"), ("ram", Lang.T("MEMORY")), ("gpu", "GPU") })
         {
             var sp = new StackPanel();
             sp.Children.Add(Ui.Text(label, "Text.Label", 10));
@@ -200,7 +200,7 @@ public sealed class HomePage : PageBase
         row.Children.Add(Kit.Card(sys, new Thickness(20, 16, 20, 16)));
 
         var media = new StackPanel();
-        media.Children.Add(Header(Glyph.Music, "Now playing", null));
+        media.Children.Add(Header(Glyph.Music, Lang.T("Now playing"), null));
         _mediaTitle = Ui.Text("", "Text.Sub", 15).With(t => { t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; });
         _mediaArtist = Ui.Text("", "Text.Caption", 12.5).With(t => { t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; });
         media.Children.Add(_mediaTitle);
@@ -217,16 +217,16 @@ public sealed class HomePage : PageBase
         var third = new StackPanel();
         if (r.PageWanted() && r.Installed)
         {
-            third.Children.Add(Header(Glyph.Diagnostic, "Rainmeter", () => Owner?.Navigate("rainmeter")));
+            third.Children.Add(Header(Glyph.Diagnostic, Lang.T("Rainmeter"), () => Owner?.Navigate("rainmeter")));
             if (r.Skins.Count == 0) r.Scan();
-            third.Children.Add(Ui.Text($"{r.Skins.Count(s => s.Active)} active skin{(r.Skins.Count(s => s.Active) == 1 ? "" : "s")}", "Text.Sub", 15));
-            third.Children.Add(Ui.Text($"{r.Skins.Count} installed · version {r.Version}", "Text.Caption", 12.5));
+            third.Children.Add(Ui.Text((r.Skins.Count(s => s.Active) == 1 ? Lang.F($"{r.Skins.Count(s => s.Active)} active skin") : Lang.F($"{r.Skins.Count(s => s.Active)} active skins")), "Text.Sub", 15));
+            third.Children.Add(Ui.Text(Lang.F($"{r.Skins.Count} installed · version {r.Version}"), "Text.Caption", 12.5));
             third.Children.Add(Kit.Chip(RainmeterService.IsRunning ? "Running" : "Not running", RainmeterService.IsRunning ? "T.Good" : "T.Warn").With(c => c.Margin = new Thickness(0, 12, 0, 0)));
         }
         else
         {
             var timers = Hub.Timers;
-            third.Children.Add(Header(Glyph.Stopwatch, "Focus", () => Owner?.Navigate("island")));
+            third.Children.Add(Header(Glyph.Stopwatch, Lang.T("Focus"), () => Owner?.Navigate("island")));
             var headline = Ui.Text("", "Text.Sub", 15);
             var detail = Ui.Text("", "Text.Caption", 12.5);
             var button = new Button().With(b => { b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 10, 0, 0); });
@@ -234,9 +234,9 @@ public sealed class HomePage : PageBase
             void Refresh()
             {
                 var focusing = timers.Running && timers.Mode == TimerMode.Focus;
-                headline.Text = focusing ? $"{timers.Display} left" : $"{timers.MinutesToday} min today";
-                detail.Text = focusing ? "Focus block running — the island shows the countdown." : $"{timers.CompletedToday} focus block{(timers.CompletedToday == 1 ? "" : "s")} completed today";
-                button.Content = focusing ? "Stop" : $"Start {timers.FocusMinutes}-min focus";
+                headline.Text = focusing ? Lang.F($"{timers.Display} left") : Lang.F($"{timers.MinutesToday} min today");
+                detail.Text = focusing ? Lang.T("Focus block running — the island shows the countdown.") : (timers.CompletedToday == 1 ? Lang.F($"{timers.CompletedToday} focus block completed today") : Lang.F($"{timers.CompletedToday} focus blocks completed today"));
+                button.Content = focusing ? Lang.T("Stop") : Lang.F($"Start {timers.FocusMinutes}-min focus");
             }
             button.Click += (_, _) =>
             {
@@ -258,7 +258,7 @@ public sealed class HomePage : PageBase
         {
             var active = p.Id == Hub.Settings.ActiveProfileId;
             var b = new Button { Margin = new Thickness(0, 0, 8, 8), Padding = new Thickness(14, 9, 16, 9) };
-            System.Windows.Automation.AutomationProperties.SetName(b, active ? p.Name + " (current profile)" : p.Name);
+            System.Windows.Automation.AutomationProperties.SetName(b, active ? Lang.F($"{p.Name} (current profile)") : p.Name);
             if (active) b.SetResourceReference(StyleProperty, "Button.Accent");
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
             sp.Children.Add(new TextBlock { Text = p.Glyph, FontFamily = (FontFamily)FindResource("F.Icons"), FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 9, 0) });
@@ -273,7 +273,7 @@ public sealed class HomePage : PageBase
         // ---------- privacy ----------
         var net = Hub.Settings.Privacy.NetworkAllowed;
         Children.Add(Kit.Notice(Glyph.Shield, net ? "Optional internet features are enabled" : "Private by design",
-            net ? $"Only the features you enabled may connect. {Hub.Net.RequestCount} request(s) this session — every one is listed under About & Diagnostics."
+            net ? Lang.F($"Only the features you enabled may connect. {Hub.Net.RequestCount} request(s) this session — every one is listed under About & Diagnostics.")
                 : "No telemetry, no analytics, no accounts. Network access is off, so WinOrbit makes no internet connections at all.",
             net ? "T.Warn" : "T.Good", Kit.Btn("Review", () => Owner?.Navigate("about"))));
     }
@@ -288,10 +288,10 @@ public sealed class HomePage : PageBase
         {
             var n = v.ToString(3);
             var have = Updates.Norm(Updates.Current).ToString(3);
-            _updates.Children.Add(Kit.Notice(Glyph.Download, $"WinOrbit {n} is out",
-                Updates.FromStore ? $"You have {have}. The Microsoft Store downloads and installs it; your settings are kept."
-                : Paths.Portable ? $"You have {have}. Download the new portable zip, close WinOrbit and unzip it over this copy; your settings are kept."
-                : $"You have {have}. Download the installer and run it; your settings are kept.",
+            _updates.Children.Add(Kit.Notice(Glyph.Download, Lang.F($"WinOrbit {n} is out"),
+                Updates.FromStore ? Lang.F($"You have {have}. The Microsoft Store downloads and installs it; your settings are kept.")
+                : Paths.Portable ? Lang.F($"You have {have}. Download the new portable zip, close WinOrbit and unzip it over this copy; your settings are kept.")
+                : Lang.F($"You have {have}. Download the installer and run it; your settings are kept."),
                 "T.Accent", Kit.Buttons(
                     Kit.Btn("Skip this version", () => { Updates.Skip(); ShowUpdates(); }),
                     Kit.Btn("What's new", () => Island.IslandWindow.OpenUri(Updates.ReleasesUrl)),
@@ -301,7 +301,7 @@ public sealed class HomePage : PageBase
         else if (!p.UpdateAsked)
         {
             _updates.Children.Add(Kit.Notice(Glyph.Download, "Get told when there's an update?",
-                Updates.AutomaticText + (p.NetworkAllowed ? "" : " This turns on internet access for updates only.") + " Change it any time in Settings › Privacy & network.",
+                Lang.F($"{Updates.AutomaticText}{(p.NetworkAllowed ? "" : Lang.T(" This turns on internet access for updates only."))} Change it any time in Settings › Privacy & network."),
                 "T.Accent", Kit.Buttons(
                     Kit.Btn("No thanks", () => { Updates.SetAutomatic(false); ShowUpdates(); }),
                     Kit.Btn("Yes, tell me", () => { Updates.SetAutomatic(true); ShowUpdates(); }, Glyph.Check, true))));
@@ -315,7 +315,7 @@ public sealed class HomePage : PageBase
         g.Margin = new Thickness(0, 0, 0, 10);
         g.Children.Add(Ui.Icon(glyph, 14, "T.Accent").With(t => t.Margin = new Thickness(0, 0, 9, 0)));
         g.Children.Add(Ui.Text(title, "Text.Body", 13.5, FontWeights.SemiBold).At(0, 1));
-        if (more is not null) g.Children.Add(Ui.IconButton(Glyph.Right, "Open " + title, more, 26).At(0, 2).With(b => b.Margin = new Thickness(0, -4, -6, -4)));
+        if (more is not null) g.Children.Add(Ui.IconButton(Glyph.Right, Lang.F($"Open {title}"), more, 26).At(0, 2).With(b => b.Margin = new Thickness(0, -4, -6, -4)));
         return g;
     }
 
@@ -358,10 +358,10 @@ public sealed class HomePage : PageBase
             var m = Hub.Media;
             var has = m.HasTrack;
             if (_mediaTitle is null || _mediaArtist is null) return;
-            if (_pillText is not null) _pillText.Text = has ? m.DisplayTitle : "Nothing playing";
+            if (_pillText is not null) _pillText.Text = has ? m.DisplayTitle : Lang.T("Nothing playing");
             if (_play is not null) _play.Content = m.IsPlaying ? Glyph.Pause : Glyph.Play;
-            _mediaTitle.Text = has ? m.DisplayTitle : "Nothing playing";
-            _mediaArtist.Text = has ? $"{m.Artist}{(m.Source.Length > 0 ? " · " + m.Source : "")}" : "Media from any app appears here";
+            _mediaTitle.Text = has ? m.DisplayTitle : Lang.T("Nothing playing");
+            _mediaArtist.Text = has ? $"{m.Artist}{(m.Source.Length > 0 ? " · " + m.Source : "")}" : Lang.T("Media from any app appears here");
         }
         Media();
         Live(() => Hub.Media.Changed += Media, () => Hub.Media.Changed -= Media);
@@ -373,7 +373,7 @@ public sealed class HomePage : PageBase
 public sealed class AppearancePage : PageBase
 {
     public override string Title => "Appearance";
-    public override string Subtitle => "Choose a theme, set dark and light behaviour, accent colours, typography and motion. Changes apply instantly.";
+    public override string Subtitle => Lang.T("Choose a theme, set dark and light behaviour, accent colours, typography and motion. Changes apply instantly.");
 
     private static readonly string[] Fonts = { "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", "Bahnschrift", "Cascadia Code", "Inter", "Aptos", "Selawik" };
 
@@ -385,9 +385,9 @@ public sealed class AppearancePage : PageBase
         var t = Hub.Theme.Current;
         var modes = new[] { ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Light, ThemeMode.Scheduled };
         var schedule = Kit.Buttons(
-            Ui.Text("Light at", "Text.Caption").With(x => x.VerticalAlignment = VerticalAlignment.Center),
+            Ui.Text(Lang.T("Light at"), "Text.Caption").With(x => x.VerticalAlignment = VerticalAlignment.Center),
             TimeBox(t.LightAt, v => Hub.Theme.Edit(x => x.LightAt = v)),
-            Ui.Text("Dark at", "Text.Caption").With(x => { x.VerticalAlignment = VerticalAlignment.Center; x.Margin = new Thickness(14, 0, 0, 0); }),
+            Ui.Text(Lang.T("Dark at"), "Text.Caption").With(x => { x.VerticalAlignment = VerticalAlignment.Center; x.Margin = new Thickness(14, 0, 0, 0); }),
             TimeBox(t.DarkAt, v => Hub.Theme.Edit(x => x.DarkAt = v)));
         var scheduleRow = Kit.Row("Schedule", "Switch at fixed times each day.", schedule);
         scheduleRow.Visibility = t.Mode == ThemeMode.Scheduled ? Visibility.Visible : Visibility.Collapsed;
@@ -400,9 +400,9 @@ public sealed class AppearancePage : PageBase
                 }, "Colour mode"), false),
             scheduleRow)));
 
-        var darkAccent = new ColorField(ColorMath.Parse(t.AccentDark), "Dark mode accent");
+        var darkAccent = new ColorField(ColorMath.Parse(t.AccentDark), Lang.T("Dark mode accent"));
         darkAccent.Changed += c => Hub.Theme.Edit(x => { x.AccentDark = ColorMath.Hex(c); x.AccentFromWallpaper = false; });
-        var lightAccent = new ColorField(ColorMath.Parse(t.AccentLight), "Light mode accent");
+        var lightAccent = new ColorField(ColorMath.Parse(t.AccentLight), Lang.T("Light mode accent"));
         lightAccent.Changed += c => Hub.Theme.Edit(x => { x.AccentLight = ColorMath.Hex(c); x.AccentFromWallpaper = false; });
         var custom = new StackPanel { Visibility = t.AccentFromWallpaper ? Visibility.Collapsed : Visibility.Visible };
         custom.Children.Add(Kit.Row("Dark mode accent", null, darkAccent));
@@ -412,9 +412,9 @@ public sealed class AppearancePage : PageBase
         {
             var dot = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13), BorderThickness = new Thickness(1), Background = new SolidColorBrush(ColorMath.Parse(Hub.Theme.IsDark ? preset.Dark : preset.Light)) };
             dot.SetResourceReference(Border.BorderBrushProperty, "T.StrokeStrong");
-            var pick = new Button { Content = dot, ToolTip = preset.Name, Margin = new Thickness(0, 0, 4, 4), Padding = new Thickness(3) };
+            var pick = new Button { Content = dot, ToolTip = Lang.T(preset.Name), Margin = new Thickness(0, 0, 4, 4), Padding = new Thickness(3) };
             pick.SetResourceReference(StyleProperty, "Button.Icon");
-            System.Windows.Automation.AutomationProperties.SetName(pick, preset.Name + " accent");
+            System.Windows.Automation.AutomationProperties.SetName(pick, Lang.F($"{Lang.T(preset.Name)} accent"));
             var chosen = preset;
             pick.Click += (_, _) => ThemeSpread.Change(() => Hub.Theme.Edit(x =>
             {
@@ -458,7 +458,7 @@ public sealed class AppearancePage : PageBase
             {
                 Hub.Settings.General.ReducedMotion = v; Hub.Store.Save(); Hub.Theme.Apply();
             }, false),
-            Kit.Adv(Kit.SliderRow("Animation intensity", "How lively transitions feel: higher is quicker with a bit more bounce, lower is slower and softer. 0 turns animations off.", 0, 1.5, t.Animation, v => Hub.Theme.Edit(x => x.Animation = v), v => v < 0.05 ? "Off" : $"{v * 100:0}%"))));
+            Kit.Adv(Kit.SliderRow("Animation intensity", "How lively transitions feel: higher is quicker with a bit more bounce, lower is slower and softer. 0 turns animations off.", 0, 1.5, t.Animation, v => Hub.Theme.Edit(x => x.Animation = v), v => v < 0.05 ? Lang.T("Off") : $"{v * 100:0}%"))));
 
         var materials = new[] { "acrylic", "mica", "glass" };
         var lens = HasLiquidLook(t);
@@ -466,7 +466,7 @@ public sealed class AppearancePage : PageBase
             Kit.ToggleRow("Liquid glass", !Hub.Settings.General.CurvedGlass
                     ? "Off because Curved glass edges is off. Turning liquid glass on turns curved edges back on."
                     : lens ?"A thick, rounded rim that bends your wallpaper round the edges of the island, widgets and launcher, and moves when the glass does. Off keeps a thin, calm frosted edge."
-                    : $"This look has a thin, calm edge. Turning liquid glass on switches to {Hub.Theme.Find(ThemeEngine.LiquidFallback)?.Name ?? "a liquid look"}, with a thick rim that bends your wallpaper.",
+                    : Lang.F($"This look has a thin, calm edge. Turning liquid glass on switches to {Hub.Theme.Find(ThemeEngine.LiquidFallback)?.Name ?? Lang.T("a liquid look")}, with a thick rim that bends your wallpaper."),
                 Hub.Theme.LiquidShowing, v => { Hub.Theme.SetLiquidGlass(v); Rebuild(); }, false, Glyph.Drop),
             Kit.Adv(Kit.ToggleRow("Curved glass edges", "The wallpaper bends round the rim of the island, widgets and launcher like thick glass, and the edge catches the light under the pointer. Uses the graphics card; turns itself off if WinOrbit falls back to software rendering.",
                 Hub.Settings.General.CurvedGlass, v => { Hub.Settings.General.CurvedGlass = v; Hub.Store.Save(); Hub.Theme.Apply(); Rebuild(); })),
@@ -503,9 +503,7 @@ public sealed class AppearancePage : PageBase
     /// <summary>The Live glass switch, here and on the first start.</summary>
     internal static FrameworkElement LiveGlassRow(bool divider = true) =>
         Kit.ToggleRow("Live glass", LiveGlass.Supported
-                ? "Glass shows the windows behind it, not just your wallpaper. Uses Windows' screen capture only while glass is showing and something changes; the small blurred picture stays in memory, never saved or sent. The Screen glow's ripple uses it too, with one sharp picture each time. "
-                  + "Screenshots include WinOrbit: the glass holds still for a moment while you take one. Screen recordings and screen sharing leave WinOrbit out, or the glass would capture itself. Glass surface only. Off by default."
-                  + (Hub.LiveGlass?.Problem is { } problem ? " Currently off: " + problem : "")
+                ? Lang.F($"Glass shows the windows behind it, not just your wallpaper. Uses Windows' screen capture only while glass is showing and something changes; the small blurred picture stays in memory, never saved or sent. The Screen glow's ripple uses it too, with one sharp picture each time. Screenshots include WinOrbit: the glass holds still for a moment while you take one. Screen recordings and screen sharing leave WinOrbit out, or the glass would capture itself. Glass surface only. Off by default.{(Hub.LiveGlass?.Problem is { } problem ? Lang.F($" Currently off: {problem}") : "")}")
                 : "Needs Windows 11: earlier versions mark a captured screen with a yellow frame.",
             Hub.Settings.General.LiveGlass, v => { Hub.Settings.General.LiveGlass = v; Hub.Store.Save(); Hub.LiveGlass?.Apply(); }, divider, Glyph.View)
             .With(r => r.IsEnabled = LiveGlass.Supported);
@@ -534,10 +532,10 @@ public sealed class AppearancePage : PageBase
             sp.Children.Add(Swatch(theme));
             var text = new StackPanel { Margin = new Thickness(14, 10, 14, 12) };
             var title = Ui.Grid("*,auto");
-            title.Children.Add(Ui.Text(theme.Name, "Text.Body", 13.5, FontWeights.SemiBold).With(x => x.TextTrimming = TextTrimming.CharacterEllipsis));
+            title.Children.Add(Ui.Text(theme.Shown, "Text.Body", 13.5, FontWeights.SemiBold).With(x => x.TextTrimming = TextTrimming.CharacterEllipsis));
             if (active) title.Children.Add(Ui.Icon(Glyph.Check, 12, "T.Accent").At(0, 1));
             text.Children.Add(title);
-            text.Children.Add(Ui.Text(theme.BuiltIn ? theme.Description : (theme.BasedOn.Length > 0 ? "Your theme · based on " + (Presets.All.FirstOrDefault(p => p.Id == theme.BasedOn)?.Name ?? "a preset") : "Your theme"), "Text.Caption", 11.5)
+            text.Children.Add(Ui.Text(theme.BuiltIn ? Lang.T(theme.Description) : (theme.BasedOn.Length > 0 ? Lang.F($"Your theme · based on {(Presets.All.FirstOrDefault(p => p.Id == theme.BasedOn)?.Name ?? Lang.T("a preset"))}") : Lang.T("Your theme")), "Text.Caption", 11.5)
                 .With(x => { x.MaxHeight = 34; x.TextTrimming = TextTrimming.CharacterEllipsis; x.Margin = new Thickness(0, 3, 0, 0); }));
             sp.Children.Add(text);
             card.Child = sp;
@@ -552,7 +550,7 @@ public sealed class AppearancePage : PageBase
             };
             card.MouseEnter += (_, _) => card.SetResourceReference(Border.BackgroundProperty, "T.CardHover");
             card.MouseLeave += (_, _) => card.SetResourceReference(Border.BackgroundProperty, "T.CardGlass");
-            System.Windows.Automation.AutomationProperties.SetName(pick, "Theme " + theme.Name + (active ? ", selected" : ""));
+            System.Windows.Automation.AutomationProperties.SetName(pick, (active ? Lang.F($"Theme {theme.Name}, selected") : Lang.F($"Theme {theme.Name}")));
             wrap.Children.Add(pick);
         }
         return wrap;
@@ -610,8 +608,8 @@ public sealed class AppearancePage : PageBase
 // =================================================================================================
 public sealed class StudioPage : PageBase
 {
-    public override string Title => "Liquid Glass Editor";
-    public override string Subtitle => "Shape the glass material itself. The preview uses your real wallpaper; the island and widgets update live as you drag.";
+    public override string Title => Lang.T("Liquid Glass Editor");
+    public override string Subtitle => Lang.T("Shape the glass material itself. The preview uses your real wallpaper; the island and widgets update live as you drag.");
 
     private bool _editDark = Hub.Theme.IsDark;
     private StackPanel? _sliders;
@@ -627,22 +625,22 @@ public sealed class StudioPage : PageBase
         var stage = new PreviewStage { Height = 380 };
         var island = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var eq = new Equalizer { Margin = new Thickness(0, 0, 7, 0) };
-        var status = Ui.Text("Focus", "Text.Body", 12, FontWeights.SemiBold);
+        var status = Ui.Text(Lang.T("Focus"), "Text.Body", 12, FontWeights.SemiBold);
         island.Children.Add(eq);
         island.Children.Add(status);
         var pill = stage.AddGlass(0.32, 0.05, 0.36, 0.095, island, 19);
         var panel = new StackPanel { Margin = new Thickness(15), Width = 165 };
-        panel.Children.Add(Ui.Text("Motion preview", "Text.Title", 17));
-        var message = Ui.Text("Try a focus session here.", "Text.Caption", 12);
+        panel.Children.Add(Ui.Text(Lang.T("Motion preview"), "Text.Title", 17));
+        var message = Ui.Text(Lang.T("Try a focus session here."), "Text.Caption", 12);
         message.Margin = new Thickness(0, 4, 0, 12);
         panel.Children.Add(message);
         var progress = new ProgressBar { Maximum = 1, Height = 5 };
-        System.Windows.Automation.AutomationProperties.SetName(progress, "Preview progress");
+        System.Windows.Automation.AutomationProperties.SetName(progress, Lang.T("Preview progress"));
         panel.Children.Add(progress);
         var chips = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 14, 0, 0) };
         var advance = new Button { FontSize = 12, Padding = new Thickness(12, 6, 12, 6) };
         advance.SetResourceReference(StyleProperty, "Button.Accent");
-        var reset = new Button { Content = "Reset", FontSize = 12, Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(8, 0, 0, 0) };
+        var reset = new Button { Content = Lang.T("Reset"), FontSize = 12, Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(8, 0, 0, 0) };
         chips.Children.Add(advance);
         chips.Children.Add(reset);
         panel.Children.Add(chips);
@@ -650,7 +648,7 @@ public sealed class StudioPage : PageBase
         var widget = new StackPanel { Margin = new Thickness(12), HorizontalAlignment = HorizontalAlignment.Center };
         var now = DateTime.Now;
         widget.Children.Add(Ui.Text(now.ToString("HH:mm"), "Text.Display", 34).With(t => t.HorizontalAlignment = HorizontalAlignment.Center));
-        widget.Children.Add(Ui.Text(now.ToString("ddd, d MMM", CultureInfo.CurrentCulture), "Text.Caption", 12).With(t => t.HorizontalAlignment = HorizontalAlignment.Center));
+        widget.Children.Add(Ui.Text(Fmt.On(now, "ddd, d MMM"), "Text.Caption", 12).With(t => t.HorizontalAlignment = HorizontalAlignment.Center));
         stage.AddGlass(0.6, 0.24, 0.34, 0.27, new Viewbox { Child = widget, StretchDirection = StretchDirection.DownOnly });
         var ring = new Grid { Margin = new Thickness(8) };
         var arc = new Ring { Thickness = 4 };
@@ -669,9 +667,9 @@ public sealed class StudioPage : PageBase
             var running = next == 1;
             var done = next == 2;
             double value = done ? 1 : running ? 0.6 : 0;
-            status.Text = done ? "Complete" : running ? "Focusing" : "Focus";
-            message.Text = done ? "Session complete." : running ? "10 minutes left." : "Try a focus session here.";
-            advance.Content = done ? "Replay" : running ? "Finish" : "Start";
+            status.Text = done ? Lang.T("Complete") : running ? Lang.T("Focusing") : Lang.T("Focus");
+            message.Text = done ? Lang.T("Session complete.") : running ? Lang.T("10 minutes left.") : Lang.T("Try a focus session here.");
+            advance.Content = done ? Lang.T("Replay") : running ? Lang.T("Finish|be done") : Lang.T("Start");
             reset.IsEnabled = next != 0;
             step.Content = running ? Glyph.Check : Glyph.Play;
             time.Text = done ? "00:00" : running ? "10:00" : "25:00";
@@ -697,8 +695,8 @@ public sealed class StudioPage : PageBase
         var bar = Ui.Grid("*,auto", "auto");
         bar.Margin = new Thickness(0, 14, 0, 0);
         var nameSp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        nameSp.Children.Add(Ui.Text("EDITING", "Text.Label"));
-        _name = Ui.Text(Hub.Theme.Current.Name, "Text.Sub", 15);
+        nameSp.Children.Add(Ui.Text(Lang.T("EDITING"), "Text.Label"));
+        _name = Ui.Text(Hub.Theme.Current.Shown, "Text.Sub", 15);
         nameSp.Children.Add(_name);
         bar.Children.Add(nameSp);
         _undo = Ui.IconButton(Glyph.Undo, "Undo (Ctrl+Z)", Undo);
@@ -715,7 +713,7 @@ public sealed class StudioPage : PageBase
 
         // ----- controls -----
         var right = new StackPanel();
-        right.Children.Add(Kit.Segmented(new[] { "Dark glass", "Light glass" }, _editDark ? 0 : 1, i => { _editDark = i == 0; BuildSliders(); }, "Edit dark or light glass")
+        right.Children.Add(Kit.Segmented(new[] { Lang.T("Dark glass"), Lang.T("Light glass") }, _editDark ? 0 : 1, i => { _editDark = i == 0; BuildSliders(); }, "Edit dark or light glass")
             .With(s => s.Margin = new Thickness(0, 0, 0, 12)));
         _sliders = new StackPanel();
         right.Children.Add(_sliders);
@@ -734,15 +732,15 @@ public sealed class StudioPage : PageBase
         {
             var sp = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
             var head = Ui.Grid("*,auto");
-            head.Children.Add(Ui.Text(label, "Text.Body", 13.5));
+            head.Children.Add(Ui.Text(Lang.T(label), "Text.Body", 13.5));
             sp.Children.Add(head);
             var slider = Kit.Slider(min, max, val, set, fmt, 260);
             Kit.NameFromLabel(slider, label, hint);
             sp.Children.Add(slider);
-            sp.ToolTip = hint;
+            sp.ToolTip = Lang.T(hint);
             return sp;
         }
-        var tint = new ColorField(ColorMath.Parse(g.Tint), "Glass tint");
+        var tint = new ColorField(ColorMath.Parse(g.Tint), Lang.T("Glass tint"));
         tint.Changed += c => E(p => p.Tint = ColorMath.Hex(c));
         var material = new StackPanel();
         material.Children.Add(Kit.Row("Tint colour", null, tint, false));
@@ -750,7 +748,7 @@ public sealed class StudioPage : PageBase
         material.Children.Add(S("Blur", "How strongly the wallpaper behind the glass is diffused.", 0, 90, g.Blur, v => E(p => p.Blur = v), v => $"{v:0}"));
         material.Children.Add(S("Backdrop saturation", "Colour intensity of what shows through the glass.", 0.5, 2, g.BackdropSaturation, v => E(p => p.BackdropSaturation = v), v => $"{v * 100:0}%"));
         material.Children.Add(S("Refraction", "A subtle lens magnification of the backdrop.", 0, 0.2, g.Refraction, v => E(p => p.Refraction = v), v => $"{v * 100:0}%"));
-        material.Children.Add(S("Liquid lens", "A thick, rounded rim that bends the wallpaper round the glass's edges and moves when the glass does. Off (0%) keeps the classic thin curved edge. Needs Curved glass edges on and a graphics card with pixel shader 3.0.", 0, 1, g.Liquid, v => E(p => p.Liquid = v), v => v < 0.01 ? "Off" : $"{v * 100:0}%"));
+        material.Children.Add(S("Liquid lens", "A thick, rounded rim that bends the wallpaper round the glass's edges and moves when the glass does. Off (0%) keeps the classic thin curved edge. Needs Curved glass edges on and a graphics card with pixel shader 3.0.", 0, 1, g.Liquid, v => E(p => p.Liquid = v), v => v < 0.01 ? Lang.T("Off") : $"{v * 100:0}%"));
         _sliders.Children.Add(Kit.Section("Material", null, material));
 
         var light = new StackPanel();
@@ -770,7 +768,7 @@ public sealed class StudioPage : PageBase
 
     private void RefreshAll()
     {
-        if (_name is not null) _name.Text = Hub.Theme.Current.Name;
+        if (_name is not null) _name.Text = Hub.Theme.Current.Shown;
         BuildSliders();
     }
 
@@ -778,7 +776,7 @@ public sealed class StudioPage : PageBase
     {
         if (_undo is not null) _undo.IsEnabled = Hub.Theme.CanUndo;
         if (_redo is not null) _redo.IsEnabled = Hub.Theme.CanRedo;
-        if (_name is not null) _name.Text = Hub.Theme.Current.Name;
+        if (_name is not null) _name.Text = Hub.Theme.Current.Shown;
     }
 
     protected override void OnEnter()
@@ -806,7 +804,7 @@ public sealed class StudioPage : PageBase
 
     private void SaveAs()
     {
-        var name = Dialogs.Prompt("Save theme", "Name for the new theme.", Hub.Theme.Current.Name.Replace(" (custom)", "") + " copy");
+        var name = Dialogs.Prompt("Save theme", "Name for the new theme.", Lang.F($"{Hub.Theme.Current.Name.Replace(" (custom)", "")} copy"));
         if (string.IsNullOrWhiteSpace(name)) return;
         var t = Hub.Theme.SaveAsNew(Hub.Theme.Current, name);
         Hub.Theme.Use(t.Id);
@@ -818,18 +816,18 @@ public sealed class StudioPage : PageBase
         var menu = new ContextMenu();
         MenuItem I(string h, Action a, bool enabled = true) { var m = new MenuItem { Header = h, IsEnabled = enabled }; m.Click += (_, _) => a(); return m; }
         var cur = Hub.Theme.Current;
-        menu.Items.Add(I("Rename…", () =>
+        menu.Items.Add(I(Lang.T("Rename…"), () =>
         {
             if (Dialogs.Prompt("Rename theme", "New name.", cur.Name) is { Length: > 0 } n) { Hub.Theme.Edit(t => t.Name = n); RefreshAll(); }
         }, !cur.BuiltIn));
-        menu.Items.Add(I("Duplicate", () => { var t = Hub.Theme.SaveAsNew(cur, cur.Name.Replace(" (custom)", "") + " copy"); Hub.Theme.Use(t.Id); RefreshAll(); }));
+        menu.Items.Add(I(Lang.T("Duplicate"), () => { var t = Hub.Theme.SaveAsNew(cur, Lang.F($"{cur.Name.Replace(" (custom)", "")} copy")); Hub.Theme.Use(t.Id); RefreshAll(); }));
         menu.Items.Add(new Separator());
-        menu.Items.Add(I("Export theme…", () => ThemeIO.Export(cur)));
-        menu.Items.Add(I("Import theme…", () => { if (ThemeIO.Import() is { } t) { Hub.Theme.Use(t.Id); RefreshAll(); } }));
+        menu.Items.Add(I(Lang.T("Export theme…"), () => ThemeIO.Export(cur)));
+        menu.Items.Add(I(Lang.T("Import theme…"), () => { if (ThemeIO.Import() is { } t) { Hub.Theme.Use(t.Id); RefreshAll(); } }));
         menu.Items.Add(new Separator());
-        menu.Items.Add(I("Delete this theme", () =>
+        menu.Items.Add(I(Lang.T("Delete this theme"), () =>
         {
-            if (!Dialogs.Confirm("Delete theme?", $"“{cur.Name}” will be removed. Built-in themes are not affected.", "Delete")) return;
+            if (!Dialogs.Confirm("Delete theme?", Lang.F($"“{cur.Name}” will be removed. Built-in themes are not affected."), "Delete")) return;
             Hub.Theme.Delete(cur);
             Hub.Theme.Use(cur.BasedOn.Length > 0 ? cur.BasedOn : Presets.All[0].Id);
             RefreshAll();
@@ -843,7 +841,7 @@ public static class ThemeIO
 {
     public static void Export(Theme t)
     {
-        var dlg = new SaveFileDialog { Title = "Export theme", FileName = string.Concat(t.Name.Split(Path.GetInvalidFileNameChars())) + ".glasstheme", Filter = "WinOrbit theme|*.glasstheme|JSON|*.json" };
+        var dlg = new SaveFileDialog { Title = Lang.T("Export theme"), FileName = string.Concat(t.Name.Split(Path.GetInvalidFileNameChars())) + ".glasstheme", Filter = Lang.T("WinOrbit theme") + "|*.glasstheme|JSON|*.json" };
         if (dlg.ShowDialog() != true) return;
         var copy = t.Clone();
         copy.BuiltIn = false;
@@ -852,7 +850,7 @@ public static class ThemeIO
 
     public static Theme? Import()
     {
-        var dlg = new OpenFileDialog { Title = "Import theme", Filter = "WinOrbit theme|*.glasstheme;*.json" };
+        var dlg = new OpenFileDialog { Title = Lang.T("Import theme"), Filter = Lang.T("WinOrbit theme") + "|*.glasstheme;*.json" };
         if (dlg.ShowDialog() != true) return null;
         var t = Json.Import<Theme>(dlg.FileName);
         if (t is null || t.Dark is null || t.Light is null) { Dialogs.Message("Not a theme", "That file is not a valid WinOrbit theme."); return null; }
@@ -865,6 +863,6 @@ public static class ThemeIO
         }
         t.CornerRadius = Math.Clamp(t.CornerRadius, 0, 36); t.FontScale = Math.Clamp(t.FontScale, 0.85, 1.3); t.Animation = Math.Clamp(t.Animation, 0, 1.5);
         t.Gradient ??= new GradientDef();
-        return Hub.Theme.SaveAsNew(t, string.IsNullOrWhiteSpace(t.Name) ? "Imported theme" : t.Name);
+        return Hub.Theme.SaveAsNew(t, string.IsNullOrWhiteSpace(t.Name) ? Lang.T("Imported theme") : t.Name);
     }
 }

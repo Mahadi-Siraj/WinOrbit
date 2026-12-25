@@ -96,9 +96,9 @@ internal sealed class WordsWidget : WidgetView
 
     /// <summary>What it says where the words will be, while there are none.</summary>
     internal static string Hint(bool online, bool playing, bool looking, bool found) =>
-        found || online && !playing ? "The words of your song show here"
-        : !online ? "Synced lyrics are off (Settings › Privacy & network)"
-        : looking ? "Looking for the words…" : "This song has no timed words";
+        found || online && !playing ? Lang.T("The words of your song show here")
+        : !online ? Lang.T("Synced lyrics are off (Settings › Privacy & network)")
+        : looking ? Lang.T("Looking for the words…") : Lang.T("This song has no timed words");
 
     // ------------------------------------------------------------------ the song
 
@@ -209,7 +209,7 @@ internal sealed class WordsWidget : WidgetView
             if (on) _hint.Visibility = Visibility.Visible;
             Motion.To(_hint, OpacityProperty, on ? 1 : 0, on ? 250 : 160, null, () => { if (!_hinted) _hint.Visibility = Visibility.Collapsed; });
         }
-        Say(_shown.Line?.Text ?? (on ? _about.Text : "Words"));
+        Say(_shown.Line?.Text ?? (on ? _about.Text : Lang.T("Words")));
     }
 
     protected internal override void HeldChanged() { if (Running) ShowHint(); }
@@ -248,7 +248,7 @@ internal sealed class WordsWidget : WidgetView
 
     // ------------------------------------------------------------------ for screen readers
 
-    private string _said = "Words";
+    private string _said = Lang.T("Words");
 
     private void Say(string text)
     {
@@ -263,7 +263,7 @@ internal sealed class WordsWidget : WidgetView
     private sealed class WordsPeer(WordsWidget words) : FrameworkElementAutomationPeer(words), IInvokeProvider
     {
         protected override string GetNameCore() => words._said;
-        protected override string GetHelpTextCore() => S.Enabled ? "Opens Music Mode" : "";
+        protected override string GetHelpTextCore() => S.Enabled ? Lang.T("Opens Music Mode") : "";
         protected override string GetClassNameCore() => "Words";
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Button;
         protected override List<AutomationPeer>? GetChildrenCore() => null;

@@ -17,7 +17,7 @@ namespace WinOrbit.Shell.Pages;
 internal sealed class IslandStage : Grid
 {
     internal enum Pose { Closed, Sound, Card, Open }
-    internal static readonly string[] Poses = ["Closed", "Sound", "Card", "Open"];
+    internal static readonly string[] Poses = ["Closed", "Sound", "Card", Lang.Key("Open|not closed")];
 
     private static readonly DependencyProperty WideProperty = Moving("Wide", 200), TallProperty = Moving("Tall", 38),
         RoundProperty = Moving("Round", 19), ZoomProperty = Moving("Zoom", 1);
@@ -235,7 +235,7 @@ internal sealed class IslandStage : Grid
     {
         var p = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         p.Children.Add(Words(DateTime.Now.ToString(Hub.Settings.General.Use24Hour ? "HH:mm" : "h:mm"), 14));
-        if (date) p.Children.Add(Words(DateTime.Now.ToString("ddd d MMM"), 12.5, "T.Text2", false).With(t => t.Margin = new Thickness(10, 1, 0, 0)));
+        if (date) p.Children.Add(Words(Fmt.On(DateTime.Now, "ddd d MMM"), 12.5, "T.Text2", false).With(t => t.Margin = new Thickness(10, 1, 0, 0)));
         return p;
     }
 
@@ -258,8 +258,8 @@ internal sealed class IslandStage : Grid
         var p = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
         p.Children.Add(new Grid { Children = { Fill("T.Card", 40, 40, 13), Ui.Icon(Glyph.Check, 17, "T.Good").With(i => i.HorizontalAlignment = HorizontalAlignment.Center) } });
         var words = new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        words.Children.Add(Words("Timer finished", 14));
-        words.Children.Add(Words("25 minutes", 12, "T.Text2", false));
+        words.Children.Add(Words(Lang.T("Timer finished"), 14));
+        words.Children.Add(Words(Lang.T("25 minutes"), 12, "T.Text2", false));
         p.Children.Add(words);
         return p;
     }
@@ -271,8 +271,8 @@ internal sealed class IslandStage : Grid
         g.VerticalAlignment = VerticalAlignment.Center;
         g.Children.Add(new Grid { Children = { Fill("T.Own.music", 112, 112, 19), Ui.Icon(Glyph.Music, 40, "T.OnAccent").With(i => i.HorizontalAlignment = HorizontalAlignment.Center) } });
         var right = new StackPanel { Margin = new Thickness(22, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        right.Children.Add(Words("Your song", 24));
-        right.Children.Add(Words("Your artist", 17, "T.Text2", false).With(t => t.Margin = new Thickness(0, 4, 0, 18)));
+        right.Children.Add(Words(Lang.T("Your song"), 24));
+        right.Children.Add(Words(Lang.T("Your artist"), 17, "T.Text2", false).With(t => t.Margin = new Thickness(0, 4, 0, 18)));
         right.Children.Add(new Grid { Children = { Fill("T.Track", double.NaN, 7, 3.5), Fill("T.Accent", 110, 7, 3.5).With(b => b.HorizontalAlignment = HorizontalAlignment.Left) } });
         g.Children.Add(right.At(0, 1));
         return g;
@@ -284,6 +284,7 @@ internal sealed class PictureTile : RadioButton
 {
     internal PictureTile(FrameworkElement picture, string name, string about, string group, bool chosen, Action choose, Action? again = null, Action? move = null, double width = 132)
     {
+        (name, about) = (Lang.T(name), Lang.T(about));
         SetResourceReference(StyleProperty, "PictureChoice");
         GroupName = group;
         IsChecked = chosen;
@@ -370,7 +371,7 @@ internal static class LookDesk
     internal static UIElement Stage(out IslandStage stage)
     {
         var s = stage = new IslandStage(() => Now, () => S.Edge) { Height = 150 };
-        AutomationProperties.SetName(s, "Preview of your island");
+        AutomationProperties.SetName(s, Lang.T("Preview of your island"));
         var pose = Kit.Segmented(IslandStage.Poses, 0, i => s.Show((IslandStage.Pose)i), "What the preview shows");
         var segments = ((Panel)((Decorator)pose).Child).Children.OfType<Panel>().SelectMany(p => p.Children.OfType<RadioButton>()).ToArray();
         s.Posed += p => segments[(int)p].IsChecked = true;

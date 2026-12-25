@@ -62,10 +62,10 @@ public partial class IslandWindow
         box.SetResourceReference(Border.BackgroundProperty, "T.Input");
         box.SetResourceReference(Border.BorderBrushProperty, "T.Stroke");
         var row = Ui.Grid("*,auto", "auto");
-        var hint = Ui.Text("Message…", "Text.Caption", 13).With(t => { t.VerticalAlignment = VerticalAlignment.Center; t.IsHitTestVisible = false; t.Margin = new Thickness(2, 0, 0, 0); });
+        var hint = Ui.Text(Lang.T("Message…"), "Text.Caption", 13).With(t => { t.VerticalAlignment = VerticalAlignment.Center; t.IsHitTestVisible = false; t.Margin = new Thickness(2, 0, 0, 0); });
         _chatInput = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 84, MinHeight = 26, VerticalContentAlignment = VerticalAlignment.Center, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         _chatInput.SetResourceReference(StyleProperty, "TextBox.Bare");
-        System.Windows.Automation.AutomationProperties.SetName(_chatInput, "Message to the AI");
+        System.Windows.Automation.AutomationProperties.SetName(_chatInput, Lang.T("Message to the AI"));
         _chatInput.TextChanged += (_, _) => { hint.Visibility = _chatInput.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; UpdateChatButton(); };
         _chatInput.PreviewMouseDown += (_, _) => { SetInteractive(true); Dispatcher.BeginInvoke(() => _chatInput.Focus()); };
         _chatInput.PreviewKeyDown += OnChatKey;
@@ -116,8 +116,8 @@ public partial class IslandWindow
         if (_chatSend is null || _chatInput is null) return;
         var busy = Hub.AiChat.Busy;
         _chatSend.Content = Ui.Icon(busy ? GlyphStop : GlyphSend, busy ? 11 : 13, "T.OnAccent");
-        _chatSend.ToolTip = busy ? "Stop" : "Send (Enter)";
-        System.Windows.Automation.AutomationProperties.SetName(_chatSend, busy ? "Stop the answer" : "Send");
+        _chatSend.ToolTip = busy ? Lang.T("Stop") : Lang.T("Send (Enter)");
+        System.Windows.Automation.AutomationProperties.SetName(_chatSend, busy ? Lang.T("Stop the answer") : Lang.T("Send"));
         _chatSend.Opacity = busy || _chatInput.Text.Trim().Length > 0 ? 1 : 0.45;
     }
 
@@ -127,7 +127,7 @@ public partial class IslandWindow
         if (_chatList is null || _chatHead is null) return;
         var chat = Hub.AiChat;
         var p = AiChat.Current;
-        var where = Uri.TryCreate(AiChat.BaseUrl, UriKind.Absolute, out var u) ? (NetworkGate.IsLoopback(u) ? "on this PC" : u.Host) : "";
+        var where = Uri.TryCreate(AiChat.BaseUrl, UriKind.Absolute, out var u) ? (NetworkGate.IsLoopback(u) ? Lang.T("on this PC") : u.Host) : "";
         _chatHead.Text = AiChat.Model.Length > 0 ? $"{AiChat.Model} · {where}" : p.Name;
         UpdateChatButton();
 
@@ -167,10 +167,10 @@ public partial class IslandWindow
             panel.Children.Add(Kit.Btn("Set up", () => { Collapse(); App.Current.ShowMain("island"); }, Glyph.Settings, true).With(b => { b.HorizontalAlignment = HorizontalAlignment.Center; b.Margin = new Thickness(0, 12, 0, 0); }));
             return panel;
         }
-        panel.Children.Add(Ui.Text("Ask anything", "Text.Body", 15).With(t => { t.FontWeight = FontWeights.SemiBold; t.HorizontalAlignment = HorizontalAlignment.Center; }));
+        panel.Children.Add(Ui.Text(Lang.T("Ask anything"), "Text.Body", 15).With(t => { t.FontWeight = FontWeights.SemiBold; t.HorizontalAlignment = HorizontalAlignment.Center; }));
         var local = Uri.TryCreate(AiChat.BaseUrl, UriKind.Absolute, out var u) && NetworkGate.IsLoopback(u);
-        var note = local ? "Answers come from the model on this PC. Nothing leaves your computer."
-            : $"Your messages go to {u?.Host} when you press Enter, with your own key. The chat is kept only until WinOrbit closes.";
+        var note = local ? Lang.T("Answers come from the model on this PC. Nothing leaves your computer.")
+            : Lang.F($"Your messages go to {u?.Host} when you press Enter, with your own key. The chat is kept only until WinOrbit closes.");
         panel.Children.Add(Ui.Text(note, "Text.Caption", 11.5).With(t => { t.TextWrapping = TextWrapping.Wrap; t.TextAlignment = TextAlignment.Center; t.MaxWidth = 340; t.Margin = new Thickness(0, 4, 0, 0); }));
         return panel;
     }

@@ -26,7 +26,7 @@ internal static class PowerMoves
         catch (Exception ex) when (ex is Win32Exception or IOException)
         {
             Log.Warn($"Could not {move}: {ex.Message}");
-            Hub.Island.Peek(Design.Glyph.Warning, "Windows didn't allow that");
+            Hub.Island.Peek(Design.Glyph.Warning, Lang.T("Windows didn't allow that"));
         }
     }
 

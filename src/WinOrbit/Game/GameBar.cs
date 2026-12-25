@@ -161,7 +161,7 @@ internal sealed class GameBarWindow : Window
         _pill.SetResourceReference(Border.BackgroundProperty, "G.TintSmoked");
         _pill.SetResourceReference(Border.BorderBrushProperty, "G.Border");
         Content = _pill;
-        System.Windows.Automation.AutomationProperties.SetName(this, "Game bar");
+        System.Windows.Automation.AutomationProperties.SetName(this, Lang.T("Game bar"));
         SourceInitialized += (_, _) =>
         {
             _hwnd = new WindowInteropHelper(this).Handle;

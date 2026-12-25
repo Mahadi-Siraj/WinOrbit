@@ -40,7 +40,7 @@ internal sealed partial class ClockWidget
         _update = now =>
         {
             day.Text = now.ToString("dddd", Ci);
-            date.Text = Track(now.ToString("d MMMM, yyyy", Ci).ToUpper(Ci) + ".", Thin);
+            date.Text = Track(Fmt.On(now, "d MMMM, yyyy").ToUpper(Ci) + ".", Thin);
             time.Text = "-   " + TimeWithMarker(now) + "   -";
         };
         return sp;
@@ -59,7 +59,7 @@ internal sealed partial class ClockWidget
         _update = now =>
         {
             _water.Show(Fmt.Time(now, H24), HourGone(now));
-            date.Text = now.ToString("dddd, d MMMM", Ci) + (H24 ? "" : "  ·  " + now.ToString("tt", Ci));
+            date.Text = Fmt.On(now, "dddd, d MMMM") + (H24 ? "" : "  ·  " + now.ToString("tt", Ci));
         };
         return sp;
     }
@@ -102,7 +102,7 @@ internal sealed partial class ClockWidget
         {
             hello.Text = string.Join("\n", Greeting(now).ToUpper(Ci).Split(' ').Select(w => Track(w, Thin)));
             day.Text = now.ToString("ddd", Ci).TrimEnd('.');
-            date.Text = Track(now.ToString("dd MMMM", Ci).ToUpper(Ci), Thin);
+            date.Text = Track(Fmt.On(now, "dd MMMM").ToUpper(Ci), Thin);
             time.Text = Track(TimeWithMarker(now), Hair);
         };
         return sp;
@@ -333,7 +333,7 @@ internal sealed partial class ClockWidget
     /// <summary>"It's 16:35 in the afternoon. 69% of the day has passed."</summary>
     internal static string StoryLine(DateTime now, bool h24)
     {
-        var part = now.Hour switch { < 5 => "at night", < 12 => "in the morning", < 18 => "in the afternoon", < 22 => "in the evening", _ => "at night" };
-        return $"It's {Fmt.Time(now, h24)} {part}. {DayPercent(now)}% of the day has passed.";
+        var part = now.Hour switch { < 5 => Lang.T("at night"), < 12 => Lang.T("in the morning"), < 18 => Lang.T("in the afternoon"), < 22 => Lang.T("in the evening"), _ => Lang.T("at night") };
+        return Lang.F($"It's {Fmt.Time(now, h24)} {part}. {DayPercent(now)}% of the day has passed.");
     }
 }

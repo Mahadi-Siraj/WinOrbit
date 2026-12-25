@@ -103,7 +103,7 @@ public sealed class Skylight : Window
         (_lat, _lon) = Over(_place, TimeZoneInfo.Local);
         _south = _lat < 0;
         _screen = MusicMode.IslandScreen();
-        Title = "Skylight · WinOrbit";
+        Title = Lang.T("Skylight · WinOrbit");
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;      // as Music Mode: layered windows draw reliably on every driver
         ResizeMode = ResizeMode.NoResize;
@@ -113,7 +113,7 @@ public sealed class Skylight : Window
         Focusable = true;
         (Left, Top, Width, Height) = (_screen.Bounds.Left / _screen.Scale, _screen.Bounds.Top / _screen.Scale, _screen.Bounds.Width / _screen.Scale, _screen.Bounds.Height / _screen.Scale);
         SetResourceReference(FontFamilyProperty, "F.Family");
-        AutomationProperties.SetName(this, "Skylight");
+        AutomationProperties.SetName(this, Lang.T("Skylight"));
         RenderOptions.SetBitmapScalingMode(_sky, BitmapScalingMode.Linear);
         RenderOptions.SetBitmapScalingMode(_ground, BitmapScalingMode.Linear);
 
@@ -122,8 +122,8 @@ public sealed class Skylight : Window
         _day = Line(FontWeights.SemiBold, 0xF2);
         _next = Line(FontWeights.Normal, 0xC8);
         _hint = Line(FontWeights.Normal, 0xC8);
-        _hint.Text = Still ? "Drag, or use the arrow keys, to move through the day. Point at a light, or press N, for its name. Esc closes."
-            : "Drag to move through the day. Space plays all of it. Point at a light, or press N, for its name. Esc closes.";
+        _hint.Text = Still ? Lang.T("Drag, or use the arrow keys, to move through the day. Point at a light, or press N, for its name. Esc closes.")
+            : Lang.T("Drag to move through the day. Space plays all of it. Point at a light, or press N, for its name. Esc closes.");
         _name = new TextBlock { FontWeight = FontWeights.SemiBold, FontSize = 14, Foreground = Brushes.White };
         _about = new TextBlock { FontSize = 12, Foreground = Faded(0xD0), Margin = new Thickness(0, 1, 0, 0) };
         _label = new Border { Background = new SolidColorBrush(Color.FromArgb(0xD0, 0x0C, 0x10, 0x1C)), CornerRadius = new CornerRadius(10), Padding = new Thickness(11, 7, 11, 8), Child = new StackPanel { Children = { _name, _about } }, Opacity = 0 };
@@ -275,8 +275,8 @@ public sealed class Skylight : Window
         var h24 = Hub.Settings.General.Use24Hour;
         var clock = _utc.ToLocalTime();
         Set(_time, Fmt.Time(clock, h24));
-        Set(_day, clock.ToString("dddd d MMMM", CultureInfo.InvariantCulture) + (Math.Abs(Shift) < 1 ? "" : $" · {Ago(TimeSpan.FromMinutes(Shift))}"));
-        Set(_next, _place is null ? "A sky for your part of the world. Choose your town in Settings › Your place to see your own"
+        Set(_day, Fmt.On(clock, "dddd d MMMM") + (Math.Abs(Shift) < 1 ? "" : $" · {Ago(TimeSpan.FromMinutes(Shift))}"));
+        Set(_next, _place is null ? Lang.T("A sky for your part of the world. Choose your town in Settings › Your place to see your own")
             : Next(clock, d => SunDay.Of(d, _lat, _lon, TimeZoneInfo.Local), t => Fmt.Said(t, h24)));
         // White or dark, whichever can be read on the air behind it.
         var dark = OnDark(SkyPaint.At(_now!, Aim.At(_view!.Bearing, 9)), _dark);
@@ -294,13 +294,13 @@ public sealed class Skylight : Window
 
     /// <summary>"Sunset at 17:52, in 2 h 14 min".</summary>
     internal static string Next(DateTime now, Func<DateTime, SunDay> day, Func<DateTime, string> time) =>
-        SunDay.Next(now, day) is { } n ? $"{(n.Rise ? "Sunrise" : "Sunset")} at {time(n.At)}, {PrayerTimes.In(n.At - now)}" : day(now.Date).Still;
+        SunDay.Next(now, day) is { } n ? (n.Rise ? Lang.F($"Sunrise at {time(n.At)}, {PrayerTimes.In(n.At - now)}") : Lang.F($"Sunset at {time(n.At)}, {PrayerTimes.In(n.At - now)}")) : day(now.Date).Still;
 
     internal static string Ago(TimeSpan t)
     {
         var m = (int)Math.Round(Math.Abs(t.TotalMinutes));
-        var length = m < 60 ? $"{m} min" : m < 1440 ? m % 60 == 0 ? $"{m / 60} h" : $"{m / 60} h {m % 60} min" : $"{m / 1440} {(m / 1440 == 1 ? "day" : "days")}" + (m % 1440 / 60 is > 0 and var h ? $" {h} h" : "");
-        return t > TimeSpan.Zero ? $"in {length}" : $"{length} ago";
+        var length = m < 60 ? Lang.F($"{m} min") : m < 1440 ? m % 60 == 0 ? $"{m / 60} h" : Lang.F($"{m / 60} h {m % 60} min") : $"{m / 1440} {(m / 1440 == 1 ? Lang.T("day") : Lang.T("days"))}" + (m % 1440 / 60 is > 0 and var h ? $" {h} h" : "");
+        return t > TimeSpan.Zero ? Lang.F($"in {length}") : Lang.F($"{length} ago");
     }
 
     // ------------------------------------------------------------------ moving through the day

@@ -34,10 +34,10 @@ public sealed class AiChat
 {
     public static readonly AiProvider[] Providers =
     {
-        new("local", "A model on this PC (Ollama, LM Studio…)", "http://127.0.0.1:11434/v1", "", false, false, ""),
-        new("anthropic", "Claude (Anthropic)", "https://api.anthropic.com/v1", "claude-opus-5-5", true, true, "Starts with sk-ant-. Create one at console.anthropic.com › API keys."),
-        new("openai", "OpenAI", "https://api.openai.com/v1", "", true, false, "Starts with sk-. Create one at platform.openai.com › API keys."),
-        new("custom", "Another service (OpenAI-compatible)", "", "", false, false, "Only if the service asks for one."),
+        new("local", Lang.T("A model on this PC (Ollama, LM Studio…)"), "http://127.0.0.1:11434/v1", "", false, false, ""),
+        new("anthropic", Lang.T("Claude (Anthropic)"), "https://api.anthropic.com/v1", "claude-opus-5-5", true, true, Lang.T("Starts with sk-ant-. Create one at console.anthropic.com › API keys.")),
+        new("openai", "OpenAI", "https://api.openai.com/v1", "", true, false, Lang.T("Starts with sk-. Create one at platform.openai.com › API keys.")),
+        new("custom", Lang.T("Another service (OpenAI-compatible)"), "", "", false, false, Lang.T("Only if the service asks for one.")),
     };
 
     internal const string AnthropicVersion = "2026-10-21";
@@ -73,14 +73,14 @@ public sealed class AiChat
     /// <summary>What's missing before the chat can work, in plain words, or null when it's ready.</summary>
     public static string? NotReady()
     {
-        if (!S.Enabled) return "AI chat is off. Turn it on in Settings › Dynamic Island › AI chat.";
+        if (!S.Enabled) return Lang.T("AI chat is off. Turn it on in Settings › Dynamic Island › AI chat.");
         var p = Current;
-        if (BaseUrl.Length == 0) return "Enter the service's address in Settings › Dynamic Island › AI chat.";
+        if (BaseUrl.Length == 0) return Lang.T("Enter the service's address in Settings › Dynamic Island › AI chat.");
         if (AiEndpoint.Problem(p.Id, BaseUrl) is { } problem) return problem;
         var uri = new Uri(BaseUrl);
         if (NetworkGate.AiRefusal(uri, true, Hub.Settings.Privacy.NetworkAllowed) is { } why) return why;
-        if (p.NeedsKey && !HasKey(p.Id)) return $"Add your {p.Name} key in Settings › Dynamic Island › AI chat.";
-        if (Model.Length == 0) return "Choose a model in Settings › Dynamic Island › AI chat.";
+        if (p.NeedsKey && !HasKey(p.Id)) return Lang.F($"Add your {p.Name} key in Settings › Dynamic Island › AI chat.");
+        if (Model.Length == 0) return Lang.T("Choose a model in Settings › Dynamic Island › AI chat.");
         return null;
     }
 
@@ -122,7 +122,7 @@ public sealed class AiChat
             if (NotReady() is { } why) throw new AiException(why);
             attempted = true;
             await StreamAsync(answer, _cts.Token);
-            if (answer.Text.Length == 0 && answer.Note.Length == 0) answer.Note = "The model sent an empty answer.";
+            if (answer.Text.Length == 0 && answer.Note.Length == 0) answer.Note = Lang.T("The model sent an empty answer.");
         }
         catch (OperationCanceledException) when (_cts.IsCancellationRequested) { answer.Failed = answer.Stopped = true; answer.Note = "Stopped."; }
         catch (AiException ex) { answer.Failed = true; answer.Note = ex.Message; }
@@ -318,14 +318,14 @@ public sealed class AiChat
 
     private static string Str(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
 
-    private static string ErrorText(JsonElement err) => err.ValueKind == JsonValueKind.String ? err.GetString() ?? "The service reported an error."
-        : Str(err, "message") is { Length: > 0 } m ? m : "The service reported an error.";
+    private static string ErrorText(JsonElement err) => err.ValueKind == JsonValueKind.String ? err.GetString() ?? Lang.T("The service reported an error.")
+        : Str(err, "message") is { Length: > 0 } m ? m : Lang.T("The service reported an error.");
 
     /// <summary>A short note when the answer ended for a reason other than finishing.</summary>
     internal static string StopNote(string stop) => stop switch
     {
-        "max_tokens" or "length" => "The answer was cut off at its length limit.",
-        "refusal" or "content_filter" => "The model declined to answer this.",
+        "max_tokens" or "length" => Lang.T("The answer was cut off at its length limit."),
+        "refusal" or "content_filter" => Lang.T("The model declined to answer this."),
         _ => "",
     };
 
@@ -354,16 +354,16 @@ public sealed class AiChat
         said = IslandPipe.Clean(said, 200);
         var plain = status switch
         {
-            401 or 403 => $"{service} didn't accept the key. Check it in Settings › Dynamic Island › AI chat.",
-            404 => "The service doesn't know that model or address. Check the model name and address in Settings.",
-            408 or 504 => "The service took too long to answer. Try again.",
-            413 => "The conversation is too long for this model. Start a new chat.",
-            429 => $"{service} says you've reached your limit for now (too many requests, or no credit left).",
-            529 or 503 => $"{service} is busy right now. Try again in a moment.",
-            >= 500 => $"{service} had a problem ({status}). Try again in a moment.",
-            _ => $"{service} refused the request ({status}).",
+            401 or 403 => Lang.F($"{service} didn't accept the key. Check it in Settings › Dynamic Island › AI chat."),
+            404 => Lang.T("The service doesn't know that model or address. Check the model name and address in Settings."),
+            408 or 504 => Lang.T("The service took too long to answer. Try again."),
+            413 => Lang.T("The conversation is too long for this model. Start a new chat."),
+            429 => Lang.F($"{service} says you've reached your limit for now (too many requests, or no credit left)."),
+            529 or 503 => Lang.F($"{service} is busy right now. Try again in a moment."),
+            >= 500 => Lang.F($"{service} had a problem ({status}). Try again in a moment."),
+            _ => Lang.F($"{service} refused the request ({status})."),
         };
-        return said.Length > 0 && status is not (401 or 403) ? $"{plain} It said: {said}" : plain;
+        return said.Length > 0 && status is not (401 or 403) ? Lang.F($"{plain} It said: {said}") : plain;
     }
 
     private static string Explain(Exception ex)
@@ -371,10 +371,10 @@ public sealed class AiChat
         var local = Uri.TryCreate(BaseUrl, UriKind.Absolute, out var u) && NetworkGate.IsLoopback(u);
         if (ex is InvalidOperationException) return ex.Message;
         if (ex is HttpRequestException { InnerException: SocketException } || ex is HttpRequestException { StatusCode: null } && local)
-            return local ? $"Nothing answers at {u!.Authority}. Is Ollama (or LM Studio) running?" : "Couldn't reach the service. Check your internet connection.";
-        if (ex is TaskCanceledException or OperationCanceledException) return local ? "The model on this PC didn't answer in time (it may still be loading). Try again." : "The service didn't answer in time. Try again.";
-        if (ex is HttpRequestException h) return "Couldn't reach the service: " + IslandPipe.Clean(h.Message, 160);
-        return "Something went wrong: " + IslandPipe.Clean(ex.Message, 160);
+            return local ? Lang.F($"Nothing answers at {u!.Authority}. Is Ollama (or LM Studio) running?") : Lang.T("Couldn't reach the service. Check your internet connection.");
+        if (ex is TaskCanceledException or OperationCanceledException) return local ? Lang.T("The model on this PC didn't answer in time (it may still be loading). Try again.") : Lang.T("The service didn't answer in time. Try again.");
+        if (ex is HttpRequestException h) return Lang.F($"Couldn't reach the service: {IslandPipe.Clean(h.Message, 160)}");
+        return Lang.F($"Something went wrong: {IslandPipe.Clean(ex.Message, 160)}");
     }
 }
 

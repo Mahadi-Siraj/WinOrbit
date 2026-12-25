@@ -31,7 +31,7 @@ public partial class IslandWindow
     {
         if (!S.RainAlerts || Held("rain alert")) return;
         var place = Hub.Settings.Privacy.WeatherPlace;
-        var detail = chance >= 0 ? $"{chance}% chance" : "Likely";
+        var detail = chance >= 0 ? Lang.F($"{chance}% chance") : Lang.T("Likely");
         if (!string.IsNullOrWhiteSpace(place)) detail += " · " + place.Split(',')[0];
         ShowCard(Glyph.Cloud, RainAlerts.Title(minutes, what), detail, RainBlue, 6,
             onClick: S.Modules.Contains("weather") ? () => { Expand(false); ShowTab("weather"); } : null);
@@ -53,7 +53,7 @@ public partial class IslandWindow
         }
         var shown = Hub.Weather.Last;
         if (shown is not null) RenderWeather(shown);
-        else WeatherMessage(LineIcons.CloudSun, "Getting the weather…", Hub.Settings.Privacy.WeatherPlace);
+        else WeatherMessage(LineIcons.CloudSun, Lang.T("Getting the weather…"), Hub.Settings.Privacy.WeatherPlace);
         try
         {
             var r = await Hub.Weather.GetAsync(force);
@@ -63,11 +63,11 @@ public partial class IslandWindow
         catch (Exception ex)
         {
             if (_tab != "weather") return;
-            if (shown is null) WeatherMessage(LineIcons.Cloud, "Weather unavailable", ex.Message);
+            if (shown is null) WeatherMessage(LineIcons.Cloud, Lang.T("Weather unavailable"), ex.Message);
             else if (DateTime.Now - shown.Fetched > TimeSpan.FromHours(1))   // an hour-old sky is no longer "now"
             {
                 var h24 = Hub.Settings.General.Use24Hour;
-                WeatherMessage(LineIcons.Cloud, "Weather unavailable", "Last updated " + (shown.Fetched.Date == DateTime.Today ? "" : shown.Fetched.ToString("ddd ", CultureInfo.CurrentCulture)) + Fmt.Time(shown.Fetched, h24));
+                WeatherMessage(LineIcons.Cloud, Lang.T("Weather unavailable"), Lang.F($"Last updated {(shown.Fetched.Date == DateTime.Today ? "" : shown.Fetched.ToString("ddd ", CultureInfo.CurrentCulture))}{Fmt.Time(shown.Fetched, h24)}"));
                 SetSky(null);
             }
         }
@@ -75,8 +75,8 @@ public partial class IslandWindow
 
     private void WeatherOff()
     {
-        var sp = WeatherMessage(LineIcons.CloudSun, "Weather is off",
-            "It needs the internet, so it stays off until you turn it on and choose a place. Only that place's coordinates are sent, to Open-Meteo (no account).");
+        var sp = WeatherMessage(LineIcons.CloudSun, Lang.T("Weather is off"),
+            Lang.T("It needs the internet, so it stays off until you turn it on and choose a place. Only that place's coordinates are sent, to Open-Meteo (no account)."));
         var b = Ui.Button("Set up weather", () => { Collapse(); App.Current.ShowMain("settings"); });
         b.HorizontalAlignment = HorizontalAlignment.Center; b.Margin = new Thickness(0, 12, 0, 0); b.FontSize = 12;
         sp.Children.Add(b);
@@ -166,7 +166,7 @@ public partial class IslandWindow
         var turn = Ui.Text("", "Text.Caption", 11, FontWeights.SemiBold, "T.Text2");
         // Whose data this is: Open-Meteo's licence (CC BY 4.0) asks for it next to the forecast.
         var foot = new DockPanel { Margin = new Thickness(0, 3, 0, 0) };
-        foot.Children.Add(Ui.Text("Open-Meteo.com", "Text.Caption", 10, null, "T.Text3").With(t => { t.Margin = new Thickness(10, 0, 0, 0); t.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(t, Dock.Right); }));
+        foot.Children.Add(Ui.Text(Lang.T("Open-Meteo.com"), "Text.Caption", 10, null, "T.Text3").With(t => { t.Margin = new Thickness(10, 0, 0, 0); t.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(t, Dock.Right); }));
         foot.Children.Add(turn);
         days.Children.Add(foot);
         Button press = null!;
@@ -176,9 +176,9 @@ public partial class IslandWindow
         {
             var week = _weatherWeek && r.Days.Count > 1 || r.Hours.Count < 2;
             line.Show(r, week, h24, p.WeatherFahrenheit, grow);
-            turn.Text = week ? "‹ Hours" : "Week ›";
-            System.Windows.Automation.AutomationProperties.SetName(press, week ? "Show the next hours" : "Show the week");
-            press.ToolTip = week ? "Show the next hours" : "Show the week";
+            turn.Text = week ? Lang.T("‹ Hours") : Lang.T("Week ›");
+            System.Windows.Automation.AutomationProperties.SetName(press, week ? Lang.T("Show the next hours") : Lang.T("Show the week"));
+            press.ToolTip = week ? Lang.T("Show the next hours") : Lang.T("Show the week");
         }
         Lay(true);
         Grid.SetColumn(press, 2);
@@ -248,39 +248,44 @@ internal sealed record WeatherGlimpse(string Label, string Big, string Words, st
     internal static WeatherGlimpse Now(WeatherReport r, PrivacySettings p, bool h24, bool roomy)
     {
         var details = new List<string>();
-        if (r.Days.Count > 0) details.Add($"H {r.Days[0].Max:0}°  L {r.Days[0].Min:0}°");
-        details.Add($"{r.Wind:0} {(p.WeatherFahrenheit ? "mph" : "km/h")}");
+        if (r.Days.Count > 0) details.Add($"↑ {r.Days[0].Max:0}°  ↓ {r.Days[0].Min:0}°");
+        details.Add($"{r.Wind:0} {(p.WeatherFahrenheit ? Lang.T("mph") : Lang.T("km/h"))}");
         if (r.Humidity >= 0 && roomy) details.Add($"{r.Humidity}%");
         if (SunEvent(r, h24) is { } sun) details.Add(sun);
-        return new(p.WeatherPlace.ToUpper(CultureInfo.CurrentCulture), $"{r.Temperature:0}°", $"{WeatherService.Describe(r.Code, r.IsDay).Text} · feels {r.Feels:0}°", string.Join(" · ", details), r.Code, r.IsDay);
+        return new(p.WeatherPlace.ToUpper(CultureInfo.CurrentCulture), $"{r.Temperature:0}°", Lang.F($"{WeatherService.Describe(r.Code, r.IsDay).Text} · feels {r.Feels:0}°"), string.Join(" · ", details), r.Code, r.IsDay);
     }
 
     internal static WeatherGlimpse Of(WeatherHour h, WeatherReport r, PrivacySettings p, bool h24)
     {
         var today = r.Hours.Count == 0 || h.Time.Date == r.Hours[0].Time.Date;
-        return new(((today ? "Today" : h.Time.ToString("dddd", CultureInfo.CurrentCulture)) + " · " + h.Time.ToString(h24 ? "HH:mm" : "h tt", CultureInfo.CurrentCulture)).ToUpper(CultureInfo.CurrentCulture),
+        return new(((today ? Lang.T("Today") : h.Time.ToString("dddd", CultureInfo.CurrentCulture)) + " · " + h.Time.ToString(h24 ? "HH:mm" : "h tt", CultureInfo.CurrentCulture)).ToUpper(CultureInfo.CurrentCulture),
             double.IsNaN(h.Temperature) ? "–" : $"{h.Temperature:0}°", WeatherService.Describe(h.Code, h.IsDay).Text, Chance(h.RainChance, h.Code), h.Code, h.IsDay);
     }
 
     internal static WeatherGlimpse Of(WeatherDay d, PrivacySettings p, bool h24, bool today)
     {
         var small = new List<string>();
-        if (Chance(d.RainChance, d.Code) is { Length: > 0 } rain) small.Add(rain.Replace(" chance of", ""));   // next to the sun's times there is less room
-        if (d.Sunrise is { } up && d.Sunset is { } down && up > DateTime.MinValue && down > up) small.Add($"sun {Fmt.Time(up, h24)}–{Fmt.Time(down, h24)}");
-        return new((today ? "Today" : d.Date.ToString("dddd d MMMM", CultureInfo.CurrentCulture)).ToUpper(CultureInfo.CurrentCulture), $"{d.Max:0}°",
-            $"{WeatherService.Describe(d.Code).Text} · low {d.Min:0}°", string.Join(" · ", small), d.Code, true);
+        if (Chance(d.RainChance, d.Code, true) is { Length: > 0 } rain) small.Add(rain);   // next to the sun's times there is less room
+        if (d.Sunrise is { } up && d.Sunset is { } down && up > DateTime.MinValue && down > up) small.Add(Lang.F($"sun {Fmt.Time(up, h24)}–{Fmt.Time(down, h24)}"));
+        return new((today ? Lang.T("Today") : Fmt.On(d.Date, "dddd d MMMM")).ToUpper(CultureInfo.CurrentCulture), $"{d.Max:0}°",
+            Lang.F($"{WeatherService.Describe(d.Code).Text} · low {d.Min:0}°"), string.Join(" · ", small), d.Code, true);
     }
 
     /// <summary>"60% chance of snow"; nothing when the forecast has no number.</summary>
-    internal static string Chance(int percent, int code) =>
-        percent < 0 ? "" : percent < 5 ? "Dry" : $"{percent}% chance of {(code is >= 71 and <= 77 or 85 or 86 ? "snow" : "rain")}";
+    internal static string Chance(int percent, int code, bool brief = false)
+    {
+        if (percent < 5) return percent < 0 ? "" : Lang.T("Dry");
+        var snow = code is >= 71 and <= 77 or 85 or 86;
+        if (brief) return snow ? Lang.F($"{percent}% snow") : Lang.F($"{percent}% rain");
+        return snow ? Lang.F($"{percent}% chance of snow") : Lang.F($"{percent}% chance of rain");
+    }
 
     /// <summary>"Sunset 16:07" by day, "Sunrise 07:25" by night (in the place's own time).</summary>
     internal static string? SunEvent(WeatherReport r, bool h24)
     {
         var placeNow = r.Hours.Count > 0 ? r.Hours[0].Time : DateTime.Now;
-        if (r.IsDay) return r.Days.FirstOrDefault()?.Sunset is { } set ? "Sunset " + Fmt.Time(set, h24) : null;
+        if (r.IsDay) return r.Days.FirstOrDefault()?.Sunset is { } set ? Lang.F($"Sunset {Fmt.Time(set, h24)}") : null;
         var rise = r.Days.Select(d => d.Sunrise).FirstOrDefault(s => s is { } v && v > placeNow);
-        return rise is { } v2 ? "Sunrise " + Fmt.Time(v2, h24) : null;
+        return rise is { } v2 ? Lang.F($"Sunrise {Fmt.Time(v2, h24)}") : null;
     }
 }

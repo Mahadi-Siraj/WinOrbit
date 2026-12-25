@@ -62,7 +62,7 @@ public partial class IslandWindow
         _wpTop = Ui.Grid("auto,*,auto", "auto");
         _wpHero = new Border { Width = 64, Height = 36, CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 10, 0) };
         _wpHero.SetResourceReference(Border.BackgroundProperty, "T.Card");
-        _wpHeroName = Ui.Text("Reading your wallpaper…", "Text.Sub", 13).With(t => { t.VerticalAlignment = VerticalAlignment.Center; t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; });
+        _wpHeroName = Ui.Text(Lang.T("Reading your wallpaper…"), "Text.Sub", 13).With(t => { t.VerticalAlignment = VerticalAlignment.Center; t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; });
         _wpTop.Children.Add(_wpHero);
         _wpTop.Children.Add(_wpHeroName.At(0, 1));
         root.Children.Add(_wpTop);
@@ -81,9 +81,9 @@ public partial class IslandWindow
         // Bottom: Previous / Shuffle / Next, the folder, Undo.
         var bottom = Ui.Grid("auto,*,auto,auto", "auto");
         var transport = new StackPanel { Orientation = Orientation.Horizontal };
-        transport.Children.Add(WallpaperButton(LineIcons.Previous, "Previous wallpaper", () => WallpaperStep(false)));
-        transport.Children.Add(WallpaperButton(LineIcons.Shuffle, "Shuffle wallpaper", WallpaperShuffle));
-        transport.Children.Add(WallpaperButton(LineIcons.Next, "Next wallpaper", () => WallpaperStep(true)));
+        transport.Children.Add(WallpaperButton(LineIcons.Previous, Lang.T("Previous wallpaper"), () => WallpaperStep(false)));
+        transport.Children.Add(WallpaperButton(LineIcons.Shuffle, Lang.T("Shuffle wallpaper"), WallpaperShuffle));
+        transport.Children.Add(WallpaperButton(LineIcons.Next, Lang.T("Next wallpaper"), () => WallpaperStep(true)));
         bottom.Children.Add(transport);
         _wpFolderName = Ui.Text("", "Text.Caption", 11.5).With(t => { t.VerticalAlignment = VerticalAlignment.Center; t.Margin = new Thickness(10, 0, 8, 0); t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; });
         bottom.Children.Add(_wpFolderName.At(0, 1));
@@ -151,7 +151,7 @@ public partial class IslandWindow
                 _wpFolderName.Text = string.IsNullOrEmpty(name) ? folder : name;
                 _wpFolderName.ToolTip = folder;
             }
-            UpdateWallpaperNote(Directory.Exists(folder) ? null : "Folder not found");
+            UpdateWallpaperNote(Directory.Exists(folder) ? null : Lang.T("Folder not found"));
             BuildWallpaperTiles(images);
             UpdateWallpaperHero();
             await LoadWallpaperThumbsAsync(images, ct);
@@ -179,7 +179,7 @@ public partial class IslandWindow
         {
             var radios = sp.Children.OfType<RadioButton>().ToList();
             for (var i = 0; i < radios.Count; i++)
-                System.Windows.Automation.AutomationProperties.SetName(radios[i], i == 0 ? "All screens" : screens[i - 1].Label);
+                System.Windows.Automation.AutomationProperties.SetName(radios[i], i == 0 ? Lang.T("All screens") : screens[i - 1].Label);
         }
         _wpTop.Children.Add(seg.At(0, 2));
     }
@@ -222,8 +222,8 @@ public partial class IslandWindow
     {
         if (_wpHeroName is null || _wpHero is null) return;
         var path = _wpCurrent;
-        _wpHeroName.Text = path is null ? "Different pictures on each screen" : Path.GetFileName(path);
-        System.Windows.Automation.AutomationProperties.SetName(_wpHeroName, "Current wallpaper: " + _wpHeroName.Text);
+        _wpHeroName.Text = path is null ? Lang.T("Different pictures on each screen") : Path.GetFileName(path);
+        System.Windows.Automation.AutomationProperties.SetName(_wpHeroName, Lang.F($"Current wallpaper: {_wpHeroName.Text}"));
         if (string.Equals(path, _wpHeroPath, StringComparison.OrdinalIgnoreCase)) return;
         _wpHeroPath = path;
         _wpHero.SetResourceReference(Border.BackgroundProperty, "T.Card");
@@ -241,8 +241,8 @@ public partial class IslandWindow
     {
         if (_wpNote is null) return;
         string? text = problem;
-        if (text is null && Hub.Wallpaper.LiveApp is { } app) text = $"{app} is drawing your desktop; changes show when it's paused or closed";
-        if (text is null && _wpImages.Count == 0 && !_wpDemo) text = "No pictures here";
+        if (text is null && Hub.Wallpaper.LiveApp is { } app) text = Lang.F($"{app} is drawing your desktop; changes show when it's paused or closed");
+        if (text is null && _wpImages.Count == 0 && !_wpDemo) text = Lang.T("No pictures here");
         _wpNote.Text = text ?? "";
         _wpNote.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -340,10 +340,10 @@ public partial class IslandWindow
                 _wpTarget = null;
                 _wpUndo.Changing(_wpCurrent);
                 if (await WallpaperControl.SetAsync(path, _wpScreenId)) { _wpCurrent = path; _wpChanged = true; problem = null; }
-                else { problem = "Couldn't use that picture"; _wpWanted = _wpCurrent; }
+                else { problem = Lang.T("Couldn't use that picture"); _wpWanted = _wpCurrent; }
             }
         }
-        catch (Exception ex) { Core.Log.WarnOnce("Applying the wallpaper", ex); problem = "Couldn't change the wallpaper"; _wpWanted = _wpCurrent; }
+        catch (Exception ex) { Core.Log.WarnOnce("Applying the wallpaper", ex); problem = Lang.T("Couldn't change the wallpaper"); _wpWanted = _wpCurrent; }
         finally { _wpBusy = false; }
         if (!_wpChanged) _wpUndo.Clear();
         MarkWallpaperTile();
@@ -382,7 +382,7 @@ public partial class IslandWindow
     private async Task RestoreWallpaperAsync(string path)
     {
         _wpBusy = true;
-        try { if (await WallpaperControl.SetAsync(path, _wpScreenId)) _wpCurrent = path; else { _wpWanted = _wpCurrent; UpdateWallpaperNote("Couldn't go back to that picture"); } }
+        try { if (await WallpaperControl.SetAsync(path, _wpScreenId)) _wpCurrent = path; else { _wpWanted = _wpCurrent; UpdateWallpaperNote(Lang.T("Couldn't go back to that picture")); } }
         finally { _wpBusy = false; }
         MarkWallpaperTile();
         UpdateWallpaperHero();
@@ -390,7 +390,7 @@ public partial class IslandWindow
 
     private async Task AdvanceWallpaperSlideshowAsync(bool forward)
     {
-        if (!await WallpaperControl.AdvanceAsync(_wpScreenId, forward)) { UpdateWallpaperNote("Couldn't change the slideshow"); return; }
+        if (!await WallpaperControl.AdvanceAsync(_wpScreenId, forward)) { UpdateWallpaperNote(Lang.T("Couldn't change the slideshow")); return; }
         await Task.Delay(400);   // Windows swaps the picture a moment after the call
         await RefreshWallpaperCurrentAsync();
     }
@@ -411,7 +411,7 @@ public partial class IslandWindow
         _pinned = true;   // the island stays open behind the dialog
         try
         {
-            var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Choose a folder of wallpapers" };
+            var dlg = new Microsoft.Win32.OpenFolderDialog { Title = Lang.T("Choose a folder of wallpapers") };
             if (dlg.ShowDialog() != true) return;
             S.WallpaperFolder = dlg.FolderName;
             Hub.Store.Save();
@@ -441,11 +441,11 @@ public partial class IslandWindow
             var tile = new Border { Height = _wpTileHeight, CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(2), Background = g, BorderBrush = Brushes.Transparent };
             var button = new Button { Content = tile, Template = WallpaperTileTemplate, Margin = new Thickness(3) };
             button.SetResourceReference(FocusVisualStyleProperty, "Focus");
-            System.Windows.Automation.AutomationProperties.SetName(button, "Sample " + (i + 1));
+            System.Windows.Automation.AutomationProperties.SetName(button, Lang.F($"Sample {(i + 1)}"));
             _wpWrap.Children.Add(button);
             if (i == 0) { tile.SetResourceReference(Border.BorderBrushProperty, "T.Accent"); _wpHero.Background = g; }
         }
-        if (_wpHeroName is not null) _wpHeroName.Text = "Sample 1";
-        if (_wpFolderName is not null) _wpFolderName.Text = "Sample pictures";
+        if (_wpHeroName is not null) _wpHeroName.Text = Lang.T("Sample 1");
+        if (_wpFolderName is not null) _wpFolderName.Text = Lang.T("Sample pictures");
     }
 }

@@ -73,18 +73,18 @@ internal static class TrackMoves
     {
         if (Parse(query) is not { } move || Hub.Media is not { HasTrack: true } media) return null;
         if (move.Rate is { } rate)
-            return !media.CanChangeSpeed ? null : Row($"Play at {Speed(rate)}", $"{Speed(media.Rate)} now · {media.DisplayTitle}", async () =>
+            return !media.CanChangeSpeed ? null : Row(Lang.F($"Play at {Speed(rate)}"), Lang.F($"{Speed(media.Rate)} now · {media.DisplayTitle}"), async () =>
             {
-                if (!await media.SetSpeedAsync(rate)) Hub.Island.Peek(Design.Glyph.Warning, $"{media.Source} didn't change its speed");
+                if (!await media.SetSpeedAsync(rate)) Hub.Island.Peek(Design.Glyph.Warning, Lang.F($"{media.Source} didn't change its speed"));
             });
         if (!media.CanSeek) return null;
         var to = Target(move, media.Position, media.Duration);
-        var title = move.To == TimeSpan.Zero ? "Start over" : move.To is not null ? "Jump to " + Fmt.Clock(to)
-            : (move.By < TimeSpan.Zero ? "Back " : "Forward ") + Fmt.Clock(move.By!.Value.Duration());
-        return Row(title, $"To {Fmt.Clock(to)} of {Fmt.Clock(media.Duration)} · {media.DisplayTitle}", async () =>
+        var title = move.To == TimeSpan.Zero ? Lang.T("Start over") : move.To is not null ? Lang.F($"Jump to {Fmt.Clock(to)}")
+            : (move.By < TimeSpan.Zero ? Lang.T("Back ") : Lang.T("Forward ")) + Fmt.Clock(move.By!.Value.Duration());
+        return Row(title, Lang.F($"To {Fmt.Clock(to)} of {Fmt.Clock(media.Duration)} · {media.DisplayTitle}"), async () =>
         {
             // From where it is when you press Enter, not from where it was when you typed.
-            if (!await media.SeekAsync(Target(move, media.Position, media.Duration))) Hub.Island.Peek(Design.Glyph.Warning, $"{media.Source} didn't move");
+            if (!await media.SeekAsync(Target(move, media.Position, media.Duration))) Hub.Island.Peek(Design.Glyph.Warning, Lang.F($"{media.Source} didn't move"));
         });
 
         LauncherItem Row(string title, string about, Action run) =>

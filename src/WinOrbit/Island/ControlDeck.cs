@@ -111,7 +111,8 @@ public sealed class RoundToggle : StackPanel, IQuickToggle
         Children.Add(_disc);
         _label = new TextBlock { Text = label, FontSize = 10.5, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 5, 0, 0), MaxWidth = size + 30 };
         _label.SetResourceReference(TextBlock.ForegroundProperty, "T.Text");
-        Children.Add(_label);
+        _label.MaxWidth = 100;
+        Children.Add(new Viewbox { StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Center, Child = _label });   // a long name gets a little small
         AutomationProperties.SetName(this, label);
         IsOn = false;
 

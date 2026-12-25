@@ -105,10 +105,10 @@ public static class ReminderCommand
     internal static string When(DateTime when, DateTime now)
     {
         var minutes = (int)Math.Round((when - now).TotalMinutes);
-        if (minutes < 60 && when.Date == now.Date) return minutes <= 1 ? "in a minute" : $"in {minutes} minutes";
-        if (when.Date == now.Date) return "today";
-        if (when.Date == now.Date.AddDays(1)) return "tomorrow";
-        return when.ToString("ddd d MMM", CultureInfo.CurrentCulture);
+        if (minutes < 60 && when.Date == now.Date) return minutes <= 1 ? Lang.T("in a minute") : Lang.F($"in {minutes} minutes");
+        if (when.Date == now.Date) return Lang.T("today");
+        if (when.Date == now.Date.AddDays(1)) return Lang.T("tomorrow");
+        return Services.Fmt.On(when, "ddd d MMM");
     }
 
     internal static LauncherItem? Item(string query)
@@ -116,17 +116,17 @@ public static class ReminderCommand
         var now = DateTime.Now;
         if (Parse(query, now) is not { } r) return null;
         var at = Services.Fmt.Time(r.When, Hub.Settings.General.Use24Hour);
-        var sub = char.ToUpper(When(r.When, now)[0]) + When(r.When, now)[1..] + " · a card in the island at that time";
-        if (!Hub.Settings.Island.EventReminders) sub = "Event reminders are off (Dynamic Island settings), so no card will show";
+        var sub = Lang.F($"{Lang.Capital(When(r.When, now))} · a card in the island at that time");
+        if (!Hub.Settings.Island.EventReminders) sub = Lang.T("Event reminders are off (Dynamic Island settings), so no card will show");
         return new LauncherItem
         {
-            Kind = ItemKind.Action, Key = "act:remind", Title = $"Remind me at {at}: {r.Text}", Subtitle = sub, Glyph = Design.Glyph.Clock, Score = 10_000,
+            Kind = ItemKind.Action, Key = "act:remind", Title = Lang.F($"Remind me at {at}: {r.Text}"), Subtitle = sub, Glyph = Design.Glyph.Clock, Score = 10_000,
             Run = () =>
             {
                 Hub.Store.Data.Events.Add(new CalendarEvent { Date = r.When.Date, Time = r.When.TimeOfDay, Title = r.Text, AtTimeOnly = true });
                 Hub.Store.SaveData();
                 Hub.Island.RefreshCalendar();
-                Hub.Island.Peek(Design.Glyph.Clock, $"Reminder set for {at}");
+                Hub.Island.Peek(Design.Glyph.Clock, Lang.F($"Reminder set for {at}"));
             }
         };
     }

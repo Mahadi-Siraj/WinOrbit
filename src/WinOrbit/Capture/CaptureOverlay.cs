@@ -54,7 +54,7 @@ internal sealed class CaptureOverlay : Window
         UseLayoutRounding = true;
         SetResourceReference(FontFamilyProperty, "F.Family");
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
-        System.Windows.Automation.AutomationProperties.SetName(this, "Screenshot or record the screen");
+        System.Windows.Automation.AutomationProperties.SetName(this, Lang.T("Screenshot or record the screen"));
 
         _image = new Image { Source = shot, Stretch = Stretch.Fill };
         RenderOptions.SetBitmapScalingMode(_image, BitmapScalingMode.NearestNeighbor);
@@ -143,7 +143,7 @@ internal sealed class CaptureOverlay : Window
         seg.Children.Add(highlight);
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         string[] icons = { TextIcon, CameraIcon, VideoIcon };
-        string[] labels = { "Text", "Photo", "Video" };
+        string[] labels = { Lang.T("Text"), Lang.T("Photo"), Lang.T("Video") };
         var onAccent = TryFindResource("T.OnAccent") as Brush ?? Brushes.White;   // dark on a pale accent, white on a deep one
         for (var i = 0; i < 3; i++)
         {
@@ -151,7 +151,7 @@ internal sealed class CaptureOverlay : Window
             var mode = Modes[i];
             var item = Item(LineGlyph(icons[i], on ? onAccent : null), labels[i], on ? onAccent : null);
             item.Width = SegmentWidth;
-            item.ToolTip = i switch { 0 => "Copy text from the screen", 1 => "Take a screenshot", _ => "Record the screen" };
+            item.ToolTip = i switch { 0 => Lang.T("Copy text from the screen"), 1 => Lang.T("Take a screenshot"), _ => Lang.T("Record the screen") };
             item.MouseLeftButtonUp += (_, e) =>
             {
                 e.Handled = true;
@@ -165,19 +165,19 @@ internal sealed class CaptureOverlay : Window
         if (Math.Abs(from - index * SegmentWidth) > 0.5) Springs.To(_slide, TranslateTransform.XProperty, index * SegmentWidth, 0.34, 0.8);
 
         _controls.Children.Add(Divider());
-        var whole = Item(LineGlyph(ScreenIcon), "Whole screen");
-        whole.ToolTip = Video ? "Record the whole screen (Space)" : "Take the whole screen (Space)";
+        var whole = Item(LineGlyph(ScreenIcon), Lang.T("Whole screen"));
+        whole.ToolTip = Video ? Lang.T("Record the whole screen (Space)") : Lang.T("Take the whole screen (Space)");
         whole.MouseLeftButtonUp += (_, e) => { e.Handled = true; WholeScreen(); };
         _controls.Children.Add(whole);
         if (!Video)
         {
-            var colour = Item(LineGlyph(ColourIcon), "Colour");
-            colour.ToolTip = "Pick a colour from the screen (C)";
+            var colour = Item(LineGlyph(ColourIcon), Lang.T("Colour"));
+            colour.ToolTip = Lang.T("Pick a colour from the screen (C)");
             colour.MouseLeftButtonUp += (_, e) => { e.Handled = true; ScreenCapture.SwitchToColour(); };
             _controls.Children.Add(colour);
             _controls.Children.Add(Divider());
             var o = ScreenCapture.Options;
-            var mark = Chip(MarkIcon, "Mark up", o.MarkUp, "Put arrows, words and glass on the screenshot before it is copied (M)");
+            var mark = Chip(MarkIcon, Lang.T("Mark up"), o.MarkUp, Lang.T("Put arrows, words and glass on the screenshot before it is copied (M)"));
             mark.MouseLeftButtonUp += (_, e) => { e.Handled = true; ScreenCapture.Changed(() => o.MarkUp = !o.MarkUp); };
             _controls.Children.Add(mark);
         }
@@ -186,11 +186,11 @@ internal sealed class CaptureOverlay : Window
         {
             var o = ScreenCapture.Options;
             _controls.Children.Add(Divider());
-            var sound = Chip(o.SystemSound ? SoundIcon : SoundOffIcon, "Sound", o.SystemSound,
-                o.SystemSound ? "Records what your speakers play (never the microphone). Click to turn off." : "No sound. Click to record what your speakers play.");
+            var sound = Chip(o.SystemSound ? SoundIcon : SoundOffIcon, Lang.T("Sound"), o.SystemSound,
+                o.SystemSound ? Lang.T("Records what your speakers play (never the microphone). Click to turn off.") : Lang.T("No sound. Click to record what your speakers play."));
             sound.MouseLeftButtonUp += (_, e) => { e.Handled = true; ScreenCapture.Changed(() => o.SystemSound = !o.SystemSound); };
             _controls.Children.Add(sound);
-            var pointer = Chip(PointerIcon, "Pointer", o.ShowPointer, o.ShowPointer ? "The mouse pointer shows in the video. Click to hide it." : "The pointer is hidden in the video. Click to show it.");
+            var pointer = Chip(PointerIcon, Lang.T("Pointer"), o.ShowPointer, o.ShowPointer ? Lang.T("The mouse pointer shows in the video. Click to hide it.") : Lang.T("The pointer is hidden in the video. Click to show it."));
             pointer.MouseLeftButtonUp += (_, e) => { e.Handled = true; ScreenCapture.Changed(() => o.ShowPointer = !o.ShowPointer); };
             _controls.Children.Add(pointer);
             if (_layer.Selection is { } sel)
@@ -203,21 +203,21 @@ internal sealed class CaptureOverlay : Window
         _controls.Children.Add(Divider());
         var close = Item(LineGlyph(CloseIcon), null);
         close.Width = 38;
-        close.ToolTip = "Cancel (Esc)";
+        close.ToolTip = Lang.T("Cancel (Esc)");
         close.MouseLeftButtonUp += (_, e) => { e.Handled = true; ScreenCapture.CloseAll(); };
         _controls.Children.Add(close);
 
         _hint.Text = Video
-            ? _layer.Selection is null ? "Drag an area or click a window to record · Space for the whole screen · Esc to cancel"
-                                       : "Drag the edges to adjust · Enter or Record to start · Esc to choose again"
-            : "Drag an area or click a window · Space for the whole screen · Esc to cancel";
+            ? _layer.Selection is null ? Lang.T("Drag an area or click a window to record · Space for the whole screen · Esc to cancel")
+                                       : Lang.T("Drag the edges to adjust · Enter or Record to start · Esc to choose again")
+            : Lang.T("Drag an area or click a window · Space for the whole screen · Esc to cancel");
     }
 
     private FrameworkElement RecordButton(Rect sel)
     {
         var px = ToPixels(sel);
         var dot = new System.Windows.Shapes.Ellipse { Width = 10, Height = 10, Fill = Brushes.White, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-        var label = new TextBlock { Text = "Record", FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
+        var label = new TextBlock { Text = Lang.T("Record"), FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
         var size = new TextBlock { Text = $"  {(int)Math.Round(px.Width)} × {(int)Math.Round(px.Height)}", FontSize = 11.5, Foreground = new SolidColorBrush(Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF)), VerticalAlignment = VerticalAlignment.Center };
         var b = new Border
         {
@@ -225,9 +225,9 @@ internal sealed class CaptureOverlay : Window
             Background = new LinearGradientBrush(Color.FromRgb(0xFF, 0x5A, 0x4F), Color.FromRgb(0xE0, 0x2E, 0x24), 90),
             BorderBrush = new SolidColorBrush(Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1),
             Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { dot, label, size } },
-            ToolTip = "Start recording (Enter)",
+            ToolTip = Lang.T("Start recording (Enter)"),
         };
-        System.Windows.Automation.AutomationProperties.SetName(b, "Start recording");
+        System.Windows.Automation.AutomationProperties.SetName(b, Lang.T("Start recording"));
         Press(b);
         b.MouseLeftButtonUp += (_, e) => { e.Handled = true; StartRecording(); };
         return b;

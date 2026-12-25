@@ -10,7 +10,7 @@ internal static class TaskLists
             : [];
 
     internal static string Title(WidgetInstance? widget) =>
-        widget is null ? "Your day" : widget.Variant == "objectives" ? "Today's objectives" : widget.Opt("title", "Tasks");
+        widget is null ? Lang.T("Your day") : widget.Variant == "objectives" ? Lang.T("Today's objectives") : widget.Opt("title", Lang.T("Tasks"));
 
     internal static bool Open(TaskItem item) => !item.Done && !string.IsNullOrWhiteSpace(item.Text);
 

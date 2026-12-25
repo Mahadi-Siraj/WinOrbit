@@ -22,6 +22,7 @@ public static class Dialogs
             ResizeMode = ResizeMode.NoResize;
             SizeToContent = SizeToContent.Height;
             Width = width + 60;
+            title = Lang.T(title);
             Title = title;
             SetResourceReference(FontFamilyProperty, "F.Family");
             SetResourceReference(ForegroundProperty, "T.Text");
@@ -57,7 +58,7 @@ public static class Dialogs
 
         public Button AddButton(string text, bool? result, string? style = null, bool isDefault = false)
         {
-            var b = new Button { Content = text, MinWidth = 92, Margin = new Thickness(8, 0, 0, 0), IsDefault = isDefault, IsCancel = result == false };
+            var b = new Button { Content = Lang.T(text), MinWidth = 92, Margin = new Thickness(8, 0, 0, 0), IsDefault = isDefault, IsCancel = result == false };
             if (style is not null) b.SetResourceReference(StyleProperty, style);
             b.Click += (_, _) => DialogResult = result;
             Buttons.Children.Add(b);
@@ -68,12 +69,12 @@ public static class Dialogs
     public static bool Confirm(string title, string message, string ok = "Continue", string cancel = "Cancel", string? detail = null, bool defaultCancel = false)
     {
         var d = new DialogWindow(title, 440);
-        d.Body.Children.Add(Ui.Text(message, "Text.Muted"));
+        d.Body.Children.Add(Ui.Text(Lang.T(message), "Text.Muted"));
         if (!string.IsNullOrEmpty(detail))
         {
             var box = new Border { Margin = new Thickness(0, 14, 0, 0) };
             box.SetResourceReference(FrameworkElement.StyleProperty, "Card.Inset");
-            box.Child = Ui.Text(detail, "Text.Caption");
+            box.Child = Ui.Text(Lang.T(detail), "Text.Caption");
             d.Body.Children.Add(box);
         }
         d.AddButton(cancel, false, isDefault: defaultCancel);
@@ -84,17 +85,17 @@ public static class Dialogs
     public static void Message(string title, string message, string? detail = null)
     {
         var d = new DialogWindow(title, 440);
-        d.Body.Children.Add(Ui.Text(message, "Text.Muted"));
+        d.Body.Children.Add(Ui.Text(Lang.T(message), "Text.Muted"));
         if (!string.IsNullOrEmpty(detail))
         {
             var box = new Border { Margin = new Thickness(0, 14, 0, 0) };
             box.SetResourceReference(FrameworkElement.StyleProperty, "Card.Inset");
-            var tb = new TextBox { Text = detail, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 220, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontSize = 12 };
+            var tb = new TextBox { Text = Lang.T(detail), IsReadOnly = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 220, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontSize = 12 };
             tb.SetResourceReference(FrameworkElement.StyleProperty, "TextBox.Bare");
             box.Child = tb;
             d.Body.Children.Add(box);
         }
-        d.AddButton("OK", true, "Button.Accent", true);
+        d.AddButton(Lang.T("OK"), true, "Button.Accent", true);
         d.ShowDialog();
     }
 
@@ -102,10 +103,10 @@ public static class Dialogs
     public static string? Prompt(string title, string label, string initial = "", string ok = "Save")
     {
         var d = new DialogWindow(title, 400);
-        d.Body.Children.Add(Ui.Text(label, "Text.Muted").With(t => t.Margin = new Thickness(0, 0, 0, 10)));
+        d.Body.Children.Add(Ui.Text(Lang.T(label), "Text.Muted").With(t => t.Margin = new Thickness(0, 0, 0, 10)));
         var box = new TextBox { Text = initial };
         d.Body.Children.Add(box);
-        d.AddButton("Cancel", false);
+        d.AddButton(Lang.T("Cancel"), false);
         d.AddButton(ok, true, "Button.Accent", true);
         d.Loaded += (_, _) => { box.Focus(); box.SelectAll(); };
         return d.ShowDialog() == true ? box.Text.Trim() : null;
@@ -115,14 +116,14 @@ public static class Dialogs
     public static int Choose(string title, string label, IList<string> options, int selected = 0)
     {
         var d = new DialogWindow(title, 400);
-        d.Body.Children.Add(Ui.Text(label, "Text.Muted").With(t => t.Margin = new Thickness(0, 0, 0, 10)));
+        d.Body.Children.Add(Ui.Text(Lang.T(label), "Text.Muted").With(t => t.Margin = new Thickness(0, 0, 0, 10)));
         var list = new ListBox { MaxHeight = 280 };
-        foreach (var o in options) list.Items.Add(o);
+        foreach (var o in options) list.Items.Add(Lang.T(o));
         list.SelectedIndex = Math.Clamp(selected, 0, Math.Max(0, options.Count - 1));
         list.MouseDoubleClick += (_, _) => d.DialogResult = true;
         d.Body.Children.Add(list);
-        d.AddButton("Cancel", false);
-        d.AddButton("Select", true, "Button.Accent", true);
+        d.AddButton(Lang.T("Cancel"), false);
+        d.AddButton(Lang.T("Select"), true, "Button.Accent", true);
         return d.ShowDialog() == true ? list.SelectedIndex : -1;
     }
 }

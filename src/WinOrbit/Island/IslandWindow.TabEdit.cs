@@ -30,11 +30,11 @@ public partial class IslandWindow
         picker.Changed += () => { Hub.Store.Save(); Hub.Island.Apply(); Note(); };
         picker.NeedsSetup += _ =>
         {
-            Peek(Glyph.Info, "AI chat has its own setup in Settings");
+            Peek(Glyph.Info, Lang.T("AI chat has its own setup in Settings"));
             App.Current.ShowMain("island");
         };
 
-        var hint = new TextBlock { Text = "Click to show or hide · drag to move", VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        var hint = new TextBlock { Text = Lang.T("Click to show or hide · drag to move"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
         hint.SetResourceReference(StyleProperty, "Text.Caption");
         room.SetResourceReference(TextBlock.ForegroundProperty, "T.Text2");
         void Note()
@@ -45,10 +45,10 @@ public partial class IslandWindow
             room.ToolTip = TabChoice.RoomText(count, r);
         }
         Note();
-        var done = new Button { Content = "Done", Padding = new Thickness(14, 3, 14, 3), FontSize = 12, MinHeight = 26 };
+        var done = new Button { Content = Lang.T("Done"), Padding = new Thickness(14, 3, 14, 3), FontSize = 12, MinHeight = 26 };
         done.SetResourceReference(StyleProperty, "Button.Accent");
         done.Click += (_, _) => ShowTab(_tab);
-        System.Windows.Automation.AutomationProperties.SetName(done, "Done choosing tabs");
+        System.Windows.Automation.AutomationProperties.SetName(done, Lang.T("Done choosing tabs"));
 
         var header = new DockPanel { Margin = new Thickness(2, -2, 0, 4) };
         DockPanel.SetDock(done, Dock.Right);

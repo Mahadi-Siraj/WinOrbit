@@ -22,15 +22,15 @@ internal sealed class MarkupWindow : Window
     private const int MaxSide = 7680;   // an 8K screen; anything larger is a photo, and is brought down to this
     private static readonly (MarkKind Kind, string Name, string Tip, Key Key, string Icon)[] Tools =
     [
-        (MarkKind.Hide, "Hide", "Drag over what nobody should see (H)", Key.H, "M3.5 12 C6 7.8 9 6 12 6 C15 6 18 7.8 20.5 12 C18 16.2 15 18 12 18 C9 18 6 16.2 3.5 12 Z M5 19.5 L19 4.5"),
-        (MarkKind.Arrow, "Arrow", "Drag from the tail to the point (A)", Key.A, "M5 19 L18.5 5.5 M9.5 5.5 H18.5 V14.5"),
-        (MarkKind.Box, "Box", "Drag a box (B)", Key.B, "M4 8 A2.5 2.5 0 0 1 6.5 5.5 H17.5 A2.5 2.5 0 0 1 20 8 V16 A2.5 2.5 0 0 1 17.5 18.5 H6.5 A2.5 2.5 0 0 1 4 16 Z"),
-        (MarkKind.Pen, "Pen", "Draw freely (P)", Key.P, "M4 17 C7 8 10 8 11 13 C12 18 15 17 20 7"),
-        (MarkKind.Marker, "Marker", "Draw over words (M)", Key.M, "M5 19.5 H19 M8 15.5 L15.5 5 L19 7.6 L11.6 16 H8 Z"),
-        (MarkKind.Number, "Number", "Click to place 1, 2, 3 (N)", Key.N, "M12 20 A8 8 0 1 0 12 4 A8 8 0 1 0 12 20 Z M10.4 9.6 L12.5 8.4 V15.6"),
-        (MarkKind.Text, "Text", "Click and type (T)", Key.T, "M5 6 H19 M12 6 V19 M9 19 H15"),
+        (MarkKind.Hide, Lang.T("Hide"), Lang.T("Drag over what nobody should see (H)"), Key.H, "M3.5 12 C6 7.8 9 6 12 6 C15 6 18 7.8 20.5 12 C18 16.2 15 18 12 18 C9 18 6 16.2 3.5 12 Z M5 19.5 L19 4.5"),
+        (MarkKind.Arrow, Lang.T("Arrow"), Lang.T("Drag from the tail to the point (A)"), Key.A, "M5 19 L18.5 5.5 M9.5 5.5 H18.5 V14.5"),
+        (MarkKind.Box, Lang.T("Box"), Lang.T("Drag a box (B)"), Key.B, "M4 8 A2.5 2.5 0 0 1 6.5 5.5 H17.5 A2.5 2.5 0 0 1 20 8 V16 A2.5 2.5 0 0 1 17.5 18.5 H6.5 A2.5 2.5 0 0 1 4 16 Z"),
+        (MarkKind.Pen, Lang.T("Pen"), Lang.T("Draw freely (P)"), Key.P, "M4 17 C7 8 10 8 11 13 C12 18 15 17 20 7"),
+        (MarkKind.Marker, Lang.T("Marker"), Lang.T("Draw over words (M)"), Key.M, "M5 19.5 H19 M8 15.5 L15.5 5 L19 7.6 L11.6 16 H8 Z"),
+        (MarkKind.Number, Lang.T("Number"), Lang.T("Click to place 1, 2, 3 (N)"), Key.N, "M12 20 A8 8 0 1 0 12 4 A8 8 0 1 0 12 20 Z M10.4 9.6 L12.5 8.4 V15.6"),
+        (MarkKind.Text, Lang.T("Text"), Lang.T("Click and type (T)"), Key.T, "M5 6 H19 M12 6 V19 M9 19 H15"),
     ];
-    private const string Quiet = "Drag, click or draw on the picture · Ctrl+Z takes back · Enter when you are done";
+    private static readonly string Quiet = Lang.T("Drag, click or draw on the picture · Ctrl+Z takes back · Enter when you are done");
 
     private readonly BitmapSource _picture;
     private readonly double _thick;
@@ -85,7 +85,7 @@ internal sealed class MarkupWindow : Window
         _picture = picture;
         int w = picture.PixelWidth, h = picture.PixelHeight;
         _thick = Markup.Thick(w, h);
-        Title = "Mark up the screenshot";
+        Title = Lang.T("Mark up the screenshot");
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         Background = Brushes.Transparent;
@@ -102,7 +102,7 @@ internal sealed class MarkupWindow : Window
         _layer = new MarkLayer(_thick) { IsHitTestVisible = false };
         // The sheet is as large as the picture and drawn smaller, so everything on it is in the picture's own pixels.
         _sheet = new Grid { Width = w, Height = h, ClipToBounds = true, Background = Brushes.Transparent, Cursor = Cursors.Cross, Children = { image, _layer, _typing } };
-        AutomationProperties.SetName(_sheet, "The screenshot");
+        AutomationProperties.SetName(_sheet, Lang.T("The screenshot"));
         // The window opens in the middle of the screen the pointer is on.
         Native.GetCursorPos(out var at);
         FitTo(Monitors.FromPoint(at.X, at.Y));
@@ -130,20 +130,20 @@ internal sealed class MarkupWindow : Window
             _colours.Add((colour, b));
             second.Children.Add(holder);
         }
-        _hideButton = Plain("Hide private details", "Looks for email addresses, phone and card numbers, passwords and keys in the picture and hides them");
+        _hideButton = Plain(Lang.T("Hide private details"), Lang.T("Looks for email addresses, phone and card numbers, passwords and keys in the picture and hides them"));
         _hideButton.Margin = new Thickness(12, 0, 0, 0);
         _hideButton.Click += async (_, _) => await HidePrivate();
-        _undoButton = Plain("Undo", "Takes the last mark back (Ctrl+Z)");
+        _undoButton = Plain(Lang.T("Undo"), Lang.T("Takes the last mark back (Ctrl+Z)"));
         _undoButton.IsEnabled = false;
         _undoButton.Click += (_, _) => Undo();
-        var cancel = Plain("Cancel", "Closes without keeping the marks (Esc)");
+        var cancel = Plain(Lang.T("Cancel"), Lang.T("Closes without keeping the marks (Esc)"));
         cancel.Click += (_, _) => Leave();
-        var done = _done = Plain("Done", "Copies the finished picture (Enter)");
+        var done = _done = Plain(Lang.T("Done"), Lang.T("Copies the finished picture (Enter)"));
         done.SetResourceReference(StyleProperty, "Button.Accent");
         done.Click += (_, _) => Finish();
         foreach (var b in new[] { _hideButton, _undoButton, cancel, done }) second.Children.Add(b);
 
-        _hint = Ui.Text(fromFile ? "The finished picture is a new one. The first screenshot stays in its folder as it was." : Quiet, "Text.Caption", 12, null, "T.Text2");
+        _hint = Ui.Text(fromFile ? Lang.T("The finished picture is a new one. The first screenshot stays in its folder as it was.") : Quiet, "Text.Caption", 12, null, "T.Text2");
         _hint.HorizontalAlignment = HorizontalAlignment.Center;
         _hint.TextAlignment = TextAlignment.Center;
         _hint.Margin = new Thickness(0, 10, 0, 0);
@@ -319,14 +319,14 @@ internal sealed class MarkupWindow : Window
         box.SetResourceReference(StyleProperty, "TextBox.Bare");
         box.Background = new SolidColorBrush(_colour);
         box.Foreground = box.CaretBrush = new SolidColorBrush(SurfaceTokens.OnAccent(_colour));
-        AutomationProperties.SetName(box, "Words on the picture");
+        AutomationProperties.SetName(box, Lang.T("Words on the picture"));
         Canvas.SetLeft(box, p.X);
         Canvas.SetTop(box, p.Y);
         _box = box;
         _typing.Children.Add(box);
         box.Loaded += (_, _) => box.Focus();
         box.LostKeyboardFocus += (_, _) => { if (IsActive) EndText(true); };   // another app in front may be where the words come from
-        Tell("Type, then Enter · Esc drops the words");
+        Tell(Lang.T("Type, then Enter · Esc drops the words"));
     }
 
     private void EndText(bool keep)
@@ -346,21 +346,21 @@ internal sealed class MarkupWindow : Window
         EndText(true);
         _looking = true;
         _hideButton.IsEnabled = _done.IsEnabled = false;   // a picture that is done now would leave with nothing hidden
-        Tell("Looking for private details…");
+        Tell(Lang.T("Looking for private details…"));
         var (outcome, lines) = await PictureText.ReadLinesAsync(_picture, Int32Rect.Empty, ScreenText.CloseReadScale(_picture.PixelWidth, _picture.PixelHeight, PictureText.MaxSide));
         _looking = false;
         if (!IsLoaded || _finished) return;
         _hideButton.IsEnabled = _done.IsEnabled = true;
-        if (outcome == PictureText.Outcome.NoLanguage) { Tell("Windows has no text-recognition language. Add one in Settings › Time & language, or drag with Hide."); return; }
-        if (outcome == PictureText.Outcome.Failed) { Tell("Couldn’t read the picture. Drag with Hide over what nobody should see."); return; }
+        if (outcome == PictureText.Outcome.NoLanguage) { Tell(Lang.T("Windows has no text-recognition language. Add one in Settings › Time & language, or drag with Hide.")); return; }
+        if (outcome == PictureText.Outcome.Failed) { Tell(Lang.T("Couldn’t read the picture. Drag with Hide over what nobody should see.")); return; }
         var boxes = PrivateBits.Find(lines, _picture).Where(b => !_marks.Any(m => m.Kind == MarkKind.Hide && m.Area.Contains(b))).ToList();
         var hidden = boxes.Select(b => Hidden(_picture, b)).OfType<Mark>().ToArray();
         if (hidden.Length > 0) Add(hidden);
         Tell(hidden.Length switch
         {
-            0 => "Found nothing that looks private. Names, faces and pictures aren’t looked for, so check the rest yourself.",
-            1 => "Hid 1 private detail. It can miss some, so look the rest over.",
-            var n => $"Hid {n} private details. It can miss some, so look the rest over.",
+            0 => Lang.T("Found nothing that looks private. Names, faces and pictures aren’t looked for, so check the rest yourself."),
+            1 => Lang.T("Hid 1 private detail. It can miss some, so look the rest over."),
+            var n => Lang.F($"Hid {n} private details. It can miss some, so look the rest over."),
         });
     }
 
@@ -409,7 +409,7 @@ internal sealed class MarkupWindow : Window
     private void Finish()
     {
         if (_finished) return;
-        if (_looking) { Tell("Still looking for private details…"); return; }
+        if (_looking) { Tell(Lang.T("Still looking for private details…")); return; }
         EndText(true);
         _finished = true;
         var done = _marks.Count == 0 ? _picture : Markup.Render(_picture, _marks);

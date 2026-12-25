@@ -29,7 +29,7 @@ internal static class TaskCommand
             if (lists.Count > 1) title = $"{++number} · {title}";
             if (add && term.Length > 0)
             {
-                results.Add(Row($"Add to {title}", term, () => TaskLists.Add(widget, term)));
+                results.Add(Row(Lang.F($"Add to {title}"), term, () => TaskLists.Add(widget, term)));
                 if (results.Count == max) break;
                 continue;
             }
@@ -37,17 +37,17 @@ internal static class TaskCommand
             foreach (var item in list)
             {
                 if (item.Done != done || string.IsNullOrWhiteSpace(item.Text)
-                    || !words.All(w => item.Text.Contains(w, StringComparison.CurrentCultureIgnoreCase))) continue;
-                results.Add(Row(item.Text, $"{title} · Enter to " + (done ? "reopen" : "complete"),
+                    || !words.All(w => item.Text.Contains(w, StringComparison.OrdinalIgnoreCase))) continue;
+                results.Add(Row(item.Text, (done ? Lang.F($"{title} · Enter to reopen") : Lang.F($"{title} · Enter to complete")),
                     () => TaskLists.Change(widget, item, !done)));
                 if (results.Count == max) return results;
             }
         }
         if (lists.Count == 0)
-            results.Add(Row("No visible task lists", "Enter to manage widgets", () => App.Current.ShowMain("widgets")));
+            results.Add(Row(Lang.T("No visible task lists"), Lang.T("Enter to manage widgets"), () => App.Current.ShowMain("widgets")));
         else if (results.Count == 0)
-            results.Add(Row(add ? "What do you need to do?" : "No matching tasks",
-                "Try /task add Buy milk or /task done", () => { }));
+            results.Add(Row(add ? Lang.T("What do you need to do?") : Lang.T("No matching tasks"),
+                Lang.T("Try /task add Buy milk or /task done"), () => { }));
         return results;
     }
 

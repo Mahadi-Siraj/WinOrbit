@@ -63,7 +63,7 @@ public static class WallpaperControl
                 {
                     if (dw.GetMonitorDevicePathAt(i, out var id) != 0 || string.IsNullOrEmpty(id)) continue;
                     if (dw.GetMonitorRECT(id, out _) != 0) continue;   // a detached display
-                    list.Add(new WallpaperScreen(id, "Screen " + (list.Count + 1)));
+                    list.Add(new WallpaperScreen(id, Lang.F($"Screen {(list.Count + 1)}")));
                 }
                 return list;
             });

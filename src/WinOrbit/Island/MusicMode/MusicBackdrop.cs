@@ -69,14 +69,14 @@ internal sealed class MusicBackdrop : Grid
         Children.Add(new Rectangle { Fill = Grain() });   // hides the steps between very dark colours
     }
 
-    internal const string PictureFilter = "Pictures|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff;*.webp;*.heic;*.jfif";
+    internal static string PictureFilter => Lang.T("Pictures") + "|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff;*.webp;*.heic;*.jfif";
     /// <summary>Whether a file is a picture that can go behind the words, by its name.</summary>
     internal static bool IsPicture(string file) => System.IO.Path.GetExtension(file) is { Length: > 1 } end && PictureFilter.Contains("*" + end.ToLowerInvariant() + ";", StringComparison.Ordinal) || file.EndsWith(".jfif", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Lets the user choose a picture, or null when they change their mind.</summary>
     internal static string? Choose(Window? owner)
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Choose a picture for Music Mode", Filter = PictureFilter };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = Lang.T("Choose a picture for Music Mode"), Filter = PictureFilter };
         if (dialog.ShowDialog(owner) != true) return null;
         Chosen++;
         return dialog.FileName;

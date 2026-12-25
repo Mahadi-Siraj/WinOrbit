@@ -17,10 +17,10 @@ public sealed partial class SettingsPage
 
         var today = Prayers.On(DateTime.Now) is { } t
             ? string.Join(" · ", t.Select((at, i) => $"{PrayerTimes.Name((Prayer)i, at.DayOfWeek)} {Prayers.Time(at)}"))
-            : Here.Place is null ? "Choose a place to see today's times." : "The sun does not rise or set here today.";
+            : Here.Place is null ? Lang.T("Choose a place to see today's times.") : Lang.T("The sun does not rise or set here today.");
         var methods = PrayerTimes.Methods;
         var auto = PrayerTimes.Methods.First(m => m.Id == PrayerTimes.MethodFor("auto", Region()).Id);
-        var names = methods.Select(m => m.Name).Prepend($"Automatic ({auto.Name})").ToList();
+        var names = methods.Select(m => m.Name).Prepend(Lang.F($"Automatic ({auto.Name})")).ToList();
         var chosen = Math.Max(0, Array.FindIndex(methods, m => m.Id == s.Method) + 1);
         var corrections = s.Corrections.Count == 5 && s.Corrections.Any(c => c != 0) ? string.Join("  ", s.Corrections.Select(c => c > 0 ? $"+{c}" : c.ToString())) : "None";
 
@@ -30,7 +30,7 @@ public sealed partial class SettingsPage
             Kit.Row("Place", Here.Place?.Name ?? "No place chosen", Kit.Btn("Change…", () => App.Current.ShowSetting("settings", "Your place"))),
             Kit.Row("Method", "Communities use different angles for Fajr and Isha.", Kit.Combo(names, chosen, i => { s.Method = i == 0 ? "auto" : methods[i - 1].Id; Changed(); }, 300)),
             Kit.Row("Asr", "When a shadow is as long as its object, or twice as long.", Kit.Segmented(["Standard", "Hanafi"], s.Hanafi ? 1 : 0, i => { s.Hanafi = i == 1; Changed(); }, "Asr")),
-            Kit.Row("Corrections", $"Minutes for Fajr, Dhuhr, Asr, Maghrib and Isha: {corrections}", Kit.Btn("Change…", () =>
+            Kit.Row("Corrections", Lang.F($"Minutes for Fajr, Dhuhr, Asr, Maghrib and Isha: {corrections}"), Kit.Btn("Change…", () =>
             {
                 var typed = Dialogs.Prompt("Corrections", "Five numbers, in minutes: Fajr, Dhuhr, Asr, Maghrib, Isha. For example 0 2 0 0 -3.", s.Corrections.Count == 5 ? string.Join(" ", s.Corrections) : "0 0 0 0 0");
                 if (string.IsNullOrWhiteSpace(typed)) return;
@@ -38,7 +38,7 @@ public sealed partial class SettingsPage
                 s.Corrections = [.. five];
                 Changed();
             })),
-            Kit.Row("Hijri date", PrayerTimes.Hijri(DateTime.Now, s.HijriShift)?.Text ?? "Not known for this year.", Kit.Segmented(["A day earlier", "As calculated", "A day later"], Math.Clamp(s.HijriShift, -1, 1) + 1, i => { s.HijriShift = i - 1; Changed(); }, "Hijri date")),
+            Kit.Row("Hijri date", PrayerTimes.Hijri(DateTime.Now, s.HijriShift)?.Text ?? "Not known for this year.", Kit.Segmented([Lang.T("A day earlier"), Lang.T("As calculated"), Lang.T("A day later")], Math.Clamp(s.HijriShift, -1, 1) + 1, i => { s.HijriShift = i - 1; Changed(); }, "Hijri date")),
             Kit.ToggleRow("Say it on the island", "A quiet card when a prayer's time begins. No sound.", s.Remind, v => { s.Remind = v; Hub.Store.Save(); }));
     }
 

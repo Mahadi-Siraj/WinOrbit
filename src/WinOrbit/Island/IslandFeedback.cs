@@ -187,7 +187,7 @@ internal sealed class IslandFeedback
     internal void ListFinished(int count)
     {
         if (!F.Glow || !F.Work || count < 1) return;
-        if (Pulse(GlowCue.Success)) _island.Peek(Glyph.Check, count == 1 ? "Task complete" : $"All {count} tasks complete");
+        if (Pulse(GlowCue.Success)) _island.Peek(Glyph.Check, count == 1 ? Lang.T("Task complete") : Lang.F($"All {count} tasks complete"));
     }
 
     internal void CheckTasks(DateTime now)

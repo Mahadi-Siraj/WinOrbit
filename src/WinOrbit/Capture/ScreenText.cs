@@ -159,7 +159,7 @@ public static class ScreenText
     {
         var lines = text.Split('\n').Length;
         var words = text.Split(new[] { ' ', '\n', '\r', '\t' }, StringSplitOptions.RemoveEmptyEntries).Length;
-        var title = lines > 1 ? $"Copied {lines} lines" : words == 1 ? "Copied a word" : $"Copied {words} words";
+        var title = lines > 1 ? Lang.F($"Copied {lines} lines") : words == 1 ? Lang.T("Copied a word") : Lang.F($"Copied {words} words");
         var first = text.Split('\n')[0].Trim();
         if (first.Length > 64) first = first[..61].TrimEnd() + "…";
         return (title, first);

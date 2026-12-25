@@ -153,15 +153,14 @@ internal sealed class WeatherThread : FrameworkElement
     internal static string DayWords(IReadOnlyList<WeatherHour> hours, bool h24)
     {
         var known = hours.Where(h => !double.IsNaN(h.Temperature)).ToList();
-        if (known.Count == 0) return "The next hours are not known";
+        if (known.Count == 0) return Lang.T("The next hours are not known");
         WeatherHour high = known.MaxBy(h => h.Temperature)!, low = known.MinBy(h => h.Temperature)!, wet = known.MaxBy(h => h.RainChance)!;
         string At(DateTime t) => t.ToString(h24 ? "HH:mm" : "h tt", CultureInfo.CurrentCulture);
-        return $"The next {hours.Count - 1} hours: highest {high.Temperature:0}° at {At(high.Time)}, lowest {low.Temperature:0}° at {At(low.Time)}"
-            + (wet.RainChance >= 30 ? $", rain most likely at {At(wet.Time)}, {wet.RainChance}%" : ", hardly any rain") + ". Arrow keys look along it.";
+        return Lang.F($"The next {hours.Count - 1} hours: highest {high.Temperature:0}° at {At(high.Time)}, lowest {low.Temperature:0}° at {At(low.Time)}{(wet.RainChance >= 30 ? Lang.F($", rain most likely at {At(wet.Time)}, {wet.RainChance}%") : Lang.T(", hardly any rain"))}. Arrow keys look along it.");
     }
 
     internal static string WeekWords(IReadOnlyList<WeatherDay> days) =>
-        "The week: " + string.Join("; ", days.Select(d => $"{d.Date.ToString("dddd", CultureInfo.CurrentCulture)} {WeatherService.Describe(d.Code).Text.ToLowerInvariant()}, {d.Min:0}° to {d.Max:0}°")) + ". Arrow keys look along it.";
+        Lang.F($"The week: {string.Join("; ", days.Select(d => Lang.F($"{d.Date.ToString("dddd", CultureInfo.CurrentCulture)} {WeatherService.Describe(d.Code).Text.ToLowerInvariant()}, {d.Min:0}° to {d.Max:0}°")))}. Arrow keys look along it.");
 
     // ------------------------------------------------------------------ drawing
 
@@ -318,7 +317,7 @@ internal sealed class WeatherThread : FrameworkElement
             shape.DrawRoundedRectangle(fill, null, new Rect(x - wide / 2, a, wide, b - a), wide / 2, wide / 2);
             Put(words, Text($"{d.Max:0}°", 11, ink), x, a - 15);
             Put(words, Text($"{d.Min:0}°", 11, soft), x, b + 1);
-            var name = Text(i == 0 ? "Today" : d.Date.ToString("ddd", CultureInfo.CurrentCulture), 10.5, i == 0 ? ink : soft);
+            var name = Text(i == 0 ? Lang.T("Today") : d.Date.ToString("ddd", CultureInfo.CurrentCulture), 10.5, i == 0 ? ink : soft);
             Put(words, name, x, Base + 1);
             if (d.RainChance >= 30) words.DrawEllipse(blue, null, new Point(x + name.Width / 2 + 5, Base + 1 + name.Height / 2), 2, 2);
         }

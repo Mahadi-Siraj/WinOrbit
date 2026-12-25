@@ -14,11 +14,9 @@ internal sealed class WindowsRecovery(string path)
         /// <summary>For <c>--revert-tweaks</c>: the uninstaller keeps the recovery file unless this is 0.</summary>
         internal int ExitCode => Pending == 0 ? 0 : 1;
 
-        internal string Title => Pending > 0 ? "Some settings still need attention" : Lost > 0 ? "Restored, except the wallpaper" : "Settings restored";
+        internal string Title => Pending > 0 ? Lang.T("Some settings still need attention") : Lost > 0 ? Lang.T("Restored, except the wallpaper") : Lang.T("Settings restored");
 
-        internal string Message => $"{Restored} setting(s) were restored."
-            + (Lost > 0 ? " Your original wallpaper picture no longer exists, so it can’t be put back. Choose a wallpaper in Windows Settings › Personalisation › Background." : "")
-            + (Pending > 0 ? $" {Pending} remain in the backup. Check access, connect the drive that holds the original wallpaper, then retry." : "");
+        internal string Message => Lang.F($"{Restored} setting(s) were restored.{(Lost > 0 ? Lang.T(" Your original wallpaper picture no longer exists, so it can’t be put back. Choose a wallpaper in Windows Settings › Personalisation › Background.") : "")}{(Pending > 0 ? Lang.F($" {Pending} remain in the backup. Check access, connect the drive that holds the original wallpaper, then retry.") : "")}");
     }
 
     /// <summary>

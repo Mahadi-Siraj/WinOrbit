@@ -70,19 +70,19 @@ internal sealed class BatteryWidget : WidgetView
     internal static (bool HasBattery, int? Percent, bool Charging, string Value, string Line) Describe(byte acLine, byte flags, byte percent, int secondsLeft)
     {
         // BatteryFlag 128 = no system battery, 255 = unknown; percent 255 = unknown.
-        if (flags == 255 && percent == 255 && acLine == 255) return (false, null, false, "—", "Power unknown");
-        if ((flags & 128) != 0 || percent > 100) return (false, null, false, "AC", "No battery");
+        if (flags == 255 && percent == 255 && acLine == 255) return (false, null, false, "—", Lang.T("Power unknown"));
+        if ((flags & 128) != 0 || percent > 100) return (false, null, false, "AC", Lang.T("No battery"));
         var charging = acLine == 1;
         var full = charging && percent >= 100;
-        var line = full ? "Fully charged"
-            : charging ? "Charging"
-            : secondsLeft > 0 ? Left(TimeSpan.FromSeconds(secondsLeft)) + " left"
-            : "On battery";
+        var line = full ? Lang.T("Fully charged")
+            : charging ? Lang.T("Charging")
+            : secondsLeft > 0 ? Lang.F($"{Left(TimeSpan.FromSeconds(secondsLeft))} left")
+            : Lang.T("On battery");
         return (true, percent, charging, $"{percent}%", line);
     }
 
     /// <summary>Time left on battery, short: "3 h 10 min", "45 min".</summary>
-    internal static string Left(TimeSpan t) => t.TotalHours >= 1 ? $"{(int)t.TotalHours} h {t.Minutes} min" : $"{Math.Max(1, t.Minutes)} min";
+    internal static string Left(TimeSpan t) => t.TotalHours >= 1 ? Lang.F($"{(int)t.TotalHours} h {t.Minutes} min") : Lang.F($"{Math.Max(1, t.Minutes)} min");
 
     private void OnPower(bool _) => Refresh();
     private void OnPercent(int _) => Refresh();
@@ -179,12 +179,12 @@ internal sealed class DrivesWidget : WidgetView
         tag.Children.Add(plateFill); tag.Children.Add(plate);
         var label = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(16, 0, 18, 0), VerticalAlignment = VerticalAlignment.Center };
         label.Children.Add(WidgetLook.Caps(d.Name.TrimEnd('\\'), 10.5, "T.Text").With(t => t.Margin = new Thickness(0, 0, 10, 0)));
-        label.Children.Add(WidgetLook.Data(Fmt.Size(d.Free) + " free", 11, "T.Text2"));
+        label.Children.Add(WidgetLook.Data(Lang.F($"{Fmt.Size(d.Free)} free"), 11, "T.Text2"));
         tag.Children.Add(label);
         row.Children.Add(tag);
 
         // The diamond: an outline, filled from the bottom to the share in use, the percentage inside.
-        var diamond = new Grid { Width = 34, Height = 34, Margin = new Thickness(-4, 0, 0, 0), ToolTip = $"{d.Name.TrimEnd('\\')} {used:0}% used · {Fmt.Size(d.Free)} free of {Fmt.Size(d.Total)}" };
+        var diamond = new Grid { Width = 34, Height = 34, Margin = new Thickness(-4, 0, 0, 0), ToolTip = Lang.F($"{d.Name.TrimEnd('\\')} {used:0}% used · {Fmt.Size(d.Free)} free of {Fmt.Size(d.Total)}") };
         var shape = Geometry.Parse("M 17,1 L 33,17 L 17,33 L 1,17 Z");
         var fill = new Shapes.Path { Data = shape, Opacity = 0.85 };
         fill.SetResourceReference(Shapes.Shape.FillProperty, used >= 90 ? "T.Warn" : "T.Accent");
@@ -216,28 +216,28 @@ internal sealed class QuoteWidget : WidgetView
     /// <summary>Short, well-known lines with their usual attribution.</summary>
     internal static readonly (string Text, string Author)[] BuiltIn =
     {
-        ("The best way to predict the future is to invent it.", "Alan Kay"),
-        ("Simplicity is prerequisite for reliability.", "Edsger W. Dijkstra"),
-        ("Less is more.", "Ludwig Mies van der Rohe"),
-        ("Good design is as little design as possible.", "Dieter Rams"),
-        ("Form follows function.", "Louis Sullivan"),
-        ("Stay hungry. Stay foolish.", "Steve Jobs"),
-        ("Talk is cheap. Show me the code.", "Linus Torvalds"),
-        ("Make it work, make it right, make it fast.", "Kent Beck"),
-        ("Programs must be written for people to read, and only incidentally for machines to execute.", "Harold Abelson"),
-        ("Imagination is more important than knowledge.", "Albert Einstein"),
-        ("The journey of a thousand miles begins with one step.", "Lao Tzu"),
-        ("Well done is better than well said.", "Benjamin Franklin"),
-        ("We are what we repeatedly do.", "Will Durant"),
-        ("Fortune favours the bold.", "Virgil"),
-        ("Seize the day.", "Horace"),
-        ("The unexamined life is not worth living.", "Socrates"),
-        ("I think, therefore I am.", "René Descartes"),
-        ("Hope is the thing with feathers.", "Emily Dickinson"),
-        ("Not all those who wander are lost.", "J. R. R. Tolkien"),
-        ("The only thing we have to fear is fear itself.", "Franklin D. Roosevelt"),
-        ("Dwell on the beauty of life. Watch the stars, and see yourself running with them.", "Marcus Aurelius"),
-        ("The happiness of your life depends upon the quality of your thoughts.", "Marcus Aurelius"),
+        (Lang.T("The best way to predict the future is to invent it."), Lang.T("Alan Kay")),
+        (Lang.T("Simplicity is prerequisite for reliability."), Lang.T("Edsger W. Dijkstra")),
+        (Lang.T("Less is more."), Lang.T("Ludwig Mies van der Rohe")),
+        (Lang.T("Good design is as little design as possible."), Lang.T("Dieter Rams")),
+        (Lang.T("Form follows function."), Lang.T("Louis Sullivan")),
+        (Lang.T("Stay hungry. Stay foolish."), Lang.T("Steve Jobs")),
+        (Lang.T("Talk is cheap. Show me the code."), Lang.T("Linus Torvalds")),
+        (Lang.T("Make it work, make it right, make it fast."), Lang.T("Kent Beck")),
+        (Lang.T("Programs must be written for people to read, and only incidentally for machines to execute."), Lang.T("Harold Abelson")),
+        (Lang.T("Imagination is more important than knowledge."), Lang.T("Albert Einstein")),
+        (Lang.T("The journey of a thousand miles begins with one step."), Lang.T("Lao Tzu")),
+        (Lang.T("Well done is better than well said."), Lang.T("Benjamin Franklin")),
+        (Lang.T("We are what we repeatedly do."), Lang.T("Will Durant")),
+        (Lang.T("Fortune favours the bold."), "Virgil"),
+        (Lang.T("Seize the day."), "Horace"),
+        (Lang.T("The unexamined life is not worth living."), "Socrates"),
+        (Lang.T("I think, therefore I am."), Lang.T("René Descartes")),
+        (Lang.T("Hope is the thing with feathers."), Lang.T("Emily Dickinson")),
+        (Lang.T("Not all those who wander are lost."), Lang.T("J. R. R. Tolkien")),
+        (Lang.T("The only thing we have to fear is fear itself."), Lang.T("Franklin D. Roosevelt")),
+        (Lang.T("Dwell on the beauty of life. Watch the stars, and see yourself running with them."), Lang.T("Marcus Aurelius")),
+        (Lang.T("The happiness of your life depends upon the quality of your thoughts."), Lang.T("Marcus Aurelius")),
     };
 
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background);

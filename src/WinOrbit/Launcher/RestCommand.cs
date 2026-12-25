@@ -44,8 +44,8 @@ internal static class RestCommand
     private static LauncherItem Row(bool hide, DateTime until, DateTime now, double score) => new()
     {
         Kind = ItemKind.Action, Key = hide ? "act:away" : "act:quiet", Glyph = hide ? Glyph.View : Glyph.Moon, Score = score,
-        Title = (hide ? "Hide the island until " : "Quiet until ") + IslandRest.Said(until, now, Hub.Settings.General.Use24Hour),
-        Subtitle = hide ? "Its shortcut brings it back sooner. Timers still ring" : "Pop-ups stay away. Timers, reminders and calls still show",
+        Title = (hide ? Lang.T("Hide the island until ") : Lang.T("Quiet until ")) + IslandRest.Said(until, now, Hub.Settings.General.Use24Hour),
+        Subtitle = hide ? Lang.T("Its shortcut brings it back sooner. Timers still ring") : Lang.T("Pop-ups stay away. Timers, reminders and calls still show"),
         Run = () => Start(hide, until),
     };
 
@@ -56,17 +56,17 @@ internal static class RestCommand
         var rest = Hub.Island.Rest;
         var (now, h24) = (DateTime.Now, Hub.Settings.General.Use24Hour);
         yield return rest.QuietUntil is { } quiet
-            ? new() { Kind = ItemKind.Action, Key = "act:quiet", Glyph = Glyph.Moon, Title = "End quiet", Subtitle = "It would end at " + IslandRest.Said(quiet, now, h24), Keywords = "quiet off stop loud pop-ups island", Run = rest.EndQuiet }
-            : new() { Kind = ItemKind.Action, Key = "act:quiet", Glyph = Glyph.Moon, Title = "Quiet for an hour", Subtitle = "Or type “quiet 2h” or “quiet until 6pm”", Keywords = "quiet silence hush mute pop-ups notifications cards island snooze", Run = () => Start(false, DateTime.Now.AddHours(1)) };
+            ? new() { Kind = ItemKind.Action, Key = "act:quiet", Glyph = Glyph.Moon, Title = Lang.T("End quiet"), English = "End quiet", Subtitle = Lang.F($"It would end at {IslandRest.Said(quiet, now, h24)}"), Keywords = "quiet off stop loud pop-ups island", Run = rest.EndQuiet }
+            : new() { Kind = ItemKind.Action, Key = "act:quiet", Glyph = Glyph.Moon, Title = Lang.T("Quiet for an hour"), English = "Quiet for an hour", Subtitle = Lang.T("Or type “quiet 2h” or “quiet until 6pm”"), Keywords = "quiet silence hush mute pop-ups notifications cards island snooze", Run = () => Start(false, DateTime.Now.AddHours(1)) };
         yield return rest.AwayUntil is { } away
-            ? new() { Kind = ItemKind.Action, Key = "act:away", Glyph = Glyph.View, Title = "Bring the island back", Subtitle = "It would come back at " + IslandRest.Said(away, now, h24), Keywords = "show island hidden dynamic", Run = rest.ComeBack }
-            : new() { Kind = ItemKind.Action, Key = "act:away", Glyph = Glyph.View, Title = "Hide the island for an hour", Subtitle = "Or type “hide island 30 min”", Keywords = "hide island dynamic away gone snooze", Run = () => Start(true, DateTime.Now.AddHours(1)) };
+            ? new() { Kind = ItemKind.Action, Key = "act:away", Glyph = Glyph.View, Title = Lang.T("Bring the island back"), English = "Bring the island back", Subtitle = Lang.F($"It would come back at {IslandRest.Said(away, now, h24)}"), Keywords = "show island hidden dynamic", Run = rest.ComeBack }
+            : new() { Kind = ItemKind.Action, Key = "act:away", Glyph = Glyph.View, Title = Lang.T("Hide the island for an hour"), English = "Hide the island for an hour", Subtitle = Lang.T("Or type “hide island 30 min”"), Keywords = "hide island dynamic away gone snooze", Run = () => Start(true, DateTime.Now.AddHours(1)) };
     }
 
     internal static void Start(bool hide, DateTime until)
     {
         if (hide) { Hub.Island.Rest.StepAway(until); return; }
         Hub.Island.Rest.KeepQuiet(until);
-        Hub.Island.Peek(Glyph.Moon, "Quiet until " + IslandRest.Said(until, DateTime.Now, Hub.Settings.General.Use24Hour));
+        Hub.Island.Peek(Glyph.Moon, Lang.F($"Quiet until {IslandRest.Said(until, DateTime.Now, Hub.Settings.General.Use24Hour)}"));
     }
 }

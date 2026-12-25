@@ -72,8 +72,8 @@ public sealed class LauncherWindow : Window
         _box.FontSize = 21;
         _box.VerticalContentAlignment = VerticalAlignment.Center;
         _box.VerticalAlignment = VerticalAlignment.Center;
-        AutomationProperties.SetName(_box, "Search apps, settings and actions");
-        AutomationProperties.SetHelpText(_box, "Use Up and Down to choose a result, Enter to select, Control Enter to turn a setting on or off, Control K for more actions, Escape to clear or close.");
+        AutomationProperties.SetName(_box, Lang.T("Search apps, settings and actions"));
+        AutomationProperties.SetHelpText(_box, Lang.T("Use Up and Down to choose a result, Enter to select, Control Enter to turn a setting on or off, Control K for more actions, Escape to clear or close."));
         _box.TextChanged += (_, _) =>
         {
             Refresh();
@@ -82,7 +82,7 @@ public sealed class LauncherWindow : Window
         _box.PreviewKeyDown += OnKey;
         // The Menu key and Shift+F10 mean the chosen result; a right click in the box keeps the box's own menu.
         _box.PreviewKeyUp += (_, e) => { if (e.Key == Key.Apps) e.Handled = ShowMore(); };
-        _hint.Text = "Search apps, settings, files — or type a sum";
+        _hint.Text = Lang.T("Search apps, settings, files — or type a sum");
         _hint.FontSize = 21;
         _hint.IsHitTestVisible = false;
         _hint.VerticalAlignment = VerticalAlignment.Center;
@@ -287,7 +287,7 @@ public sealed class LauncherWindow : Window
         ShowHint();
         if (_results.Count == 0)
         {
-            _list.Children.Add(Ui.Text(_box.Text.Length == 0 ? "Start typing. The apps you open most will show up here. Or try one of these:" : "No matches.", "Text.Caption", 12.5).With(t => t.Margin = new Thickness(12, 6, 12, 8)));
+            _list.Children.Add(Ui.Text(_box.Text.Length == 0 ? Lang.T("Start typing. The apps you open most will show up here. Or try one of these:") : Lang.T("No matches."), "Text.Caption", 12.5).With(t => t.Margin = new Thickness(12, 6, 12, 8)));
             if (_box.Text.Length == 0) _list.Children.Add(ToTry());
             return;
         }
@@ -311,7 +311,7 @@ public sealed class LauncherWindow : Window
             chip.Margin = new Thickness(3);
             chip.Padding = new Thickness(11, 5, 11, 5);
             chip.FontSize = 12;
-            AutomationProperties.SetName(chip, "Try " + line);
+            AutomationProperties.SetName(chip, Lang.F($"Try {line}"));
             panel.Children.Add(chip);
         }
         return panel;
@@ -319,11 +319,11 @@ public sealed class LauncherWindow : Window
 
     private void ShowHint()
     {
-        var flip = Selected?.Switch is { } plain ? $"     Ctrl+Enter  Turn {(plain.IsOn(Hub.Settings) ? "off" : "on")}" : "";
-        if (Selected is { } s && HasMore(s)) flip += "     Ctrl+K  More";
-        var undo = UndoOffered ? "     Ctrl+Z  Undo" : "";
-        _footer.Text = _box.Text.Length == 0 && !UndoOffered ? (_results.Count == 0 ? "" : "Try  " + string.Join("   ·   ", RightNow.Three(_opened))) :
-            $"↑ ↓  Choose     Enter  Select{flip}{undo}     Esc  Clear";
+        var flip = Selected?.Switch is { } plain ? (plain.IsOn(Hub.Settings) ? Lang.T("     Ctrl+Enter  Turn off") : Lang.T("     Ctrl+Enter  Turn on")) : "";
+        if (Selected is { } s && HasMore(s)) flip += Lang.T("     Ctrl+K  More");
+        var undo = UndoOffered ? Lang.T("     Ctrl+Z  Undo") : "";
+        _footer.Text = _box.Text.Length == 0 && !UndoOffered ? (_results.Count == 0 ? "" : Lang.F($"Try  {string.Join("   ·   ", RightNow.Three(_opened))}")) :
+            Lang.F($"↑ ↓  Choose     Enter  Select{flip}{undo}     Esc  Clear");
         _undo.Visibility = UndoOffered ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -347,16 +347,16 @@ public sealed class LauncherWindow : Window
         _flipped = (plain, was);
         _undoOffer.Stop();
         _undoOffer.Start();
-        AutomationProperties.SetName(_undo, "Undo " + plain.Label);
+        AutomationProperties.SetName(_undo, Lang.F($"Undo {Lang.T(plain.Label)}"));
         ShowSwitches();
-        Say($"{plain.Label} {(on ? "on" : "off")}. Control Z to undo.");
+        Say((on ? Lang.F($"{Lang.T(plain.Label)} on. Control Z to undo.") : Lang.F($"{Lang.T(plain.Label)} off. Control Z to undo.")));
     }
 
     internal void UndoFlip()
     {
         if (_flipped is not { } last) return;
         EndUndoOffer();
-        if (Set(last.Setting, last.Was)) Say($"{last.Setting.Label} {(last.Was ? "on" : "off")} again.");
+        if (Set(last.Setting, last.Was)) Say((last.Was ? Lang.F($"{Lang.T(last.Setting.Label)} on again.") : Lang.F($"{Lang.T(last.Setting.Label)} off again.")));
         ShowSwitches();
     }
 
@@ -481,13 +481,13 @@ public sealed class LauncherWindow : Window
 
     private void RunExtra(ResultActions.Extra extra)
     {
-        if (extra.Id == "forget") { extra.Run(); Refresh(); Say("Forgotten."); return; }
+        if (extra.Id == "forget") { extra.Run(); Refresh(); Say(Lang.T("Forgotten.")); return; }
         Dismiss();
         try { extra.Run(); }
         catch (Exception ex)
         {
             Log.Warn($"Launcher action {extra.Id} failed: {ex.GetType().Name}");
-            Hub.Island.Peek(Glyph.Warning, "Windows couldn't do that");
+            Hub.Island.Peek(Glyph.Warning, Lang.T("Windows couldn't do that"));
         }
     }
 
@@ -515,21 +515,21 @@ public sealed class LauncherWindow : Window
     {
         var name = item.Kind switch
         {
-            ItemKind.Web => "Web search",
-            ItemKind.Recent => "Recent file",
-            ItemKind.File when item.File is not null => "File",
-            ItemKind.Clip => "Clipboard result",
-            ItemKind.Checklist => "Task result",
-            ItemKind.Shelf => "Shelf result",
-            ItemKind.Option when item.Switch is { } plain => $"{item.Title}, {(plain.IsOn(Hub.Settings) ? "on" : "off")}",
+            ItemKind.Web => Lang.T("Web search"),
+            ItemKind.Recent => Lang.T("Recent file"),
+            ItemKind.File when item.File is not null => Lang.T("File"),
+            ItemKind.Clip => Lang.T("Clipboard result"),
+            ItemKind.Checklist => Lang.T("Task result"),
+            ItemKind.Shelf => Lang.T("Shelf result"),
+            ItemKind.Option when item.Switch is { } plain => $"{item.Title}, {(plain.IsOn(Hub.Settings) ? Lang.T("on") : Lang.T("off"))}",
             _ => item.Title
         };
-        return confirm ? $"{name}. Select again to confirm." : $"{name}, {index + 1} of {count}.";
+        return confirm ? Lang.F($"{name}. Select again to confirm.") : Lang.F($"{name}, {index + 1} of {count}.");
     }
 
     private void AnnounceSelection()
     {
-        var message = _results.Count == 0 ? "No matches." :
+        var message = _results.Count == 0 ? Lang.T("No matches.") :
             Announcement(_results[_selected], _selected, _results.Count, _armed is not null);
         Say(message);
     }
@@ -587,7 +587,7 @@ public sealed class LauncherWindow : Window
         {
             _armed = item.Key;
             var label = _labels[_selected].Subtitle;
-            label.Text = "Select again to confirm";
+            label.Text = Lang.T("Select again to confirm");
             label.SetResourceReference(TextBlock.ForegroundProperty, "T.Warn");
             AnnounceSelection();
             return;
@@ -598,14 +598,14 @@ public sealed class LauncherWindow : Window
         {
             LauncherIndex.Used(item);
             item.Run();
-            if (item.Kind == ItemKind.Calc) Hub.Island.Peek(Glyph.Copy, "Result copied");
+            if (item.Kind == ItemKind.Calc) Hub.Island.Peek(Glyph.Copy, Lang.T("Result copied"));
         }
         catch (Exception ex)
         {
             if (item.Kind is ItemKind.Clip or ItemKind.Checklist or ItemKind.Shelf)
             {
                 Log.Warn("Local launcher action failed: " + ex.GetType().Name);
-                Hub.Island.Peek(Glyph.Warning, "Item unavailable");
+                Hub.Island.Peek(Glyph.Warning, Lang.T("Item unavailable"));
                 return;
             }
             Log.Warn($"Launcher could not open {item.Title}: {ex.Message}");

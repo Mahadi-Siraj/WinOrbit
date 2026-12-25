@@ -169,18 +169,42 @@ internal static partial class AgentHook
             "WebFetch" or "WebSearch" or "web_fetch" or "google_web_search" => "Looking something up",
             "Task" or "Agent" => "Working with a helper",
             "" => "Working",
-            _ => "Using " + tool,
+            _ => $"Using {tool}",
         };
         return verb is "Editing" or "Reading" && file.Length > 0 ? $"{verb} {file}" : verb;
+    }
+
+    private static readonly HashSet<string> Known =
+    [
+        Lang.Key("Needs your attention"), Lang.Key("Wants your permission"), Lang.Key("Finished"), Lang.Key("Editing"), Lang.Key("Reading"),
+        Lang.Key("Searching"), Lang.Key("Looking something up"), Lang.Key("Working with a helper"), Lang.Key("Working"),
+        Lang.Key("Running the tests"), Lang.Key("Building"), Lang.Key("Running a command")
+    ];
+
+    /// <summary>
+    /// A line from the hook as the island shows it. The hook writes English, because the stage is read from its first
+    /// word; what the tool itself wrote stays as it came.
+    /// </summary>
+    internal static string Shown(string text)
+    {
+        if (Lang.IsEnglish) return text;
+        if (Known.Contains(text)) return Lang.T(text);
+        if (After("Wants to use ") is { } wanted) return Lang.F($"Wants to use {wanted}");
+        if (After("Editing ") is { } edited) return Lang.F($"Editing {edited}");
+        if (After("Reading ") is { } read) return Lang.F($"Reading {read}");
+        if (After("Using ") is { } used) return Lang.F($"Using {used}");
+        return text;
+
+        string? After(string start) => text.StartsWith(start, StringComparison.Ordinal) ? text[start.Length..] : null;
     }
 
     /// <summary>What sort of command it is. The command itself never leaves the hook.</summary>
     internal static string CommandAction(string command) =>
         TestCommand().IsMatch(command) ? "Running the tests" : BuildCommand().IsMatch(command) ? "Building" : "Running a command";
 
-    [System.Text.RegularExpressions.GeneratedRegex(@"(^|[\s;&|/\\])((dotnet|npm|pnpm|yarn|bun|cargo|go|mvn|deno|make|swift|flutter)( run)? test\b|npx (jest|vitest|playwright)|(pytest|jest|vitest|ctest|rspec|phpunit|tox)\b|gradlew? test\b)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    [System.Text.RegularExpressions.GeneratedRegex(@"(^|[\s;&|/\\])((dotnet|npm|pnpm|yarn|bun|cargo|go|mvn|deno|make|swift|flutter)( run)? test\b|npx (jest|vitest|playwright)|(pytest|jest|vitest|ctest|rspec|phpunit|tox)\b|gradlew? test\b)", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
     private static partial System.Text.RegularExpressions.Regex TestCommand();
-    [System.Text.RegularExpressions.GeneratedRegex(@"(^|[\s;&|/\\])((dotnet|npm|pnpm|yarn|bun|cargo|go|deno|swift|flutter)( run)? build\b|msbuild\b|cmake --build|tsc\b|make( all)?\s*$|gradlew? (build|assemble)\b)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    [System.Text.RegularExpressions.GeneratedRegex(@"(^|[\s;&|/\\])((dotnet|npm|pnpm|yarn|bun|cargo|go|deno|swift|flutter)( run)? build\b|msbuild\b|cmake --build|tsc\b|make( all)?\s*$|gradlew? (build|assemble)\b)", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
     private static partial System.Text.RegularExpressions.Regex BuildCommand();
 
     /// <summary>The stage a step belongs to; None for one that says nothing about it.</summary>
@@ -464,13 +488,13 @@ public sealed class AgentBoard
         "gemini" => "Gemini CLI",
         "cursor" => "Cursor",
         "copilot" => "Copilot",
-        _ => agent.Length > 0 ? char.ToUpperInvariant(agent[0]) + agent[1..] : "Agent",
+        _ => agent.Length > 0 ? char.ToUpperInvariant(agent[0]) + agent[1..] : Lang.T("Agent"),
     };
 
     /// <summary>"in 32 s", "in 4 min": how long a request took.</summary>
-    internal static string Took(TimeSpan t) => t.TotalSeconds < 60 ? $"in {Math.Max(1, (int)t.TotalSeconds)} s" : "in " + Ago(t);
+    internal static string Took(TimeSpan t) => t.TotalSeconds < 60 ? Lang.F($"in {Math.Max(1, (int)t.TotalSeconds)} s") : Lang.F($"in {Ago(t)}");
 
     /// <summary>"just now", "4 min", "2 h".</summary>
     internal static string Ago(TimeSpan t) =>
-        t.TotalSeconds < 45 ? "just now" : t.TotalMinutes < 60 ? $"{Math.Max(1, (int)Math.Round(t.TotalMinutes))} min" : $"{(int)t.TotalHours} h";
+        t.TotalSeconds < 45 ? Lang.T("just now") : t.TotalMinutes < 60 ? Lang.F($"{Math.Max(1, (int)Math.Round(t.TotalMinutes))} min") : $"{(int)t.TotalHours} h";
 }

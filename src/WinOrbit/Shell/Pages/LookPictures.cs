@@ -12,21 +12,22 @@ namespace WinOrbit.Shell.Pages;
 /// </summary>
 internal static class LookPictures
 {
-    internal sealed record Choice(string Id, string About);
+    /// <param name="Name">What it is called, where the id alone could mean two things.</param>
+    internal sealed record Choice(string Id, string About, string? Name = null);
 
     internal static readonly Choice[] Shapes =
     [
-        new("Capsule", "Fully round"), new("Rounded", "Soft corners"), new("Square", "Crisp corners"),
-        new("Notch", "Flush with the edge"), new("Drop", "Tight at the edge")
+        new("Capsule", Lang.T("Fully round")), new("Rounded", Lang.T("Soft corners")), new("Square", Lang.T("Crisp corners")),
+        new("Notch", Lang.T("Flush with the edge")), new("Drop", Lang.T("Tight at the edge"), Lang.Key("Drop|of water"))
     ];
     internal static readonly Choice[] Materials =
     [
-        new("Glass", "Frosts your wallpaper"), new("Gradient", "Accent into wallpaper"), new("Smoked", "Deep tint"),
-        new("Solid", "Your theme's colour"), new("Black", "True black, lightest to run")
+        new("Glass", Lang.T("Frosts your wallpaper")), new("Gradient", Lang.T("Accent into wallpaper")), new("Smoked", Lang.T("Deep tint")),
+        new("Solid", Lang.T("Your theme's colour")), new("Black", Lang.T("True black, lightest to run"))
     ];
-    internal static readonly Choice[] Motions = [new("Calm", "Soft, no bounce"), new("Lively", "Springy, pops in")];
+    internal static readonly Choice[] Motions = [new("Calm", Lang.T("Soft, no bounce")), new("Lively", Lang.T("Springy, pops in"))];
     internal static readonly Choice[] Thicknesses = [new("Slim", ""), new("Regular", ""), new("Tall", "")];
-    internal static readonly Choice[] Edges = [new("Top", ""), new("Bottom", "Above the taskbar"), new("Left", ""), new("Right", "")];
+    internal static readonly Choice[] Edges = [new("Top", ""), new("Bottom", Lang.T("Above the taskbar")), new("Left", ""), new("Right", "")];
 
     /// <summary>The look with one choice made in it. Fine-tuning that the choice replaces goes with it.</summary>
     internal static IslandLook With(IslandLook look, string what, string id)
@@ -73,14 +74,14 @@ internal static class LookPictures
         Func<string> now, Action<Choice> choose, bool moves, double size = 1)
     {
         var panel = new WrapPanel();
-        AutomationProperties.SetName(panel, what);
+        AutomationProperties.SetName(panel, Lang.T(what));
         foreach (var c in choices)
         {
             // Size is not what these compare, and a large island would not fit.
             IslandLook Drawn() { var l = look(c)(); l.Scale = 1; return l; }
             var stage = new IslandStage(Drawn, () => edge(c), size, brief: true) { Height = 64 };
             Action? play = moves ? stage.Play : null;
-            var tile = new PictureTile(stage, c.Id, c.About, what, now() == c.Id, () => choose(c), play, play);
+            var tile = new PictureTile(stage, c.Name ?? c.Id, c.About, what, now() == c.Id, () => choose(c), play, play);
             var drawn = Drawn();
             var at = edge(c);
             void Follow()

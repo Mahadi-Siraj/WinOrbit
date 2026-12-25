@@ -52,14 +52,14 @@ public abstract class WidgetView : Grid
 
     protected static MenuItem Item(string header, Action click, bool isChecked = false)
     {
-        var m = new MenuItem { Header = header, IsChecked = isChecked };
+        var m = new MenuItem { Header = Lang.T(header), IsChecked = isChecked };
         m.Click += (_, _) => click();
         return m;
     }
 
     protected MenuItem Choice(string header, string optionKey, params (string Label, string Value)[] options)
     {
-        var parent = new MenuItem { Header = header };
+        var parent = new MenuItem { Header = Lang.T(header) };
         var current = optionKey == "variant" ? Instance.Variant : Instance.Opt(optionKey);
         foreach (var (label, value) in options)
             parent.Items.Add(Item(label, () =>
@@ -82,6 +82,10 @@ public sealed record WidgetKind(string Id, string Name, string Description, stri
 {
     /// <summary>The look a new widget of this kind starts with: "" (glass card) or "bare".</summary>
     public string DefaultStyle { get; init; } = "";
+
+    public string Name { get; } = Lang.T(Name);
+    public string Description { get; } = Lang.T(Description);
+    public string Category { get; } = Lang.T(Category);
 }
 
 /// <summary>
@@ -122,7 +126,7 @@ public static class WidgetSizes
         foreach (var s in All)
         {
             var size = Of(s.Cols, s.Rows);
-            if (size.Width >= minWidth && size.Height >= minHeight) yield return (s.Id, s.Name);
+            if (size.Width >= minWidth && size.Height >= minHeight) yield return (s.Id, Lang.T(s.Name));
         }
     }
 }
@@ -182,7 +186,7 @@ public sealed class WidgetWindow : Window
     {
         Instance = instance;
         Kind = kind;
-        Title = "WinOrbit · " + kind.Name;
+        Title = Lang.F($"WinOrbit · {kind.Name}");
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         Background = Brushes.Transparent;
@@ -590,19 +594,19 @@ public sealed class WidgetWindow : Window
         if (menu.Items.Count > 0) menu.Items.Add(new Separator());
 
         var current = WidgetSizes.Match(Instance.Width, Instance.Height);
-        var size = new MenuItem { Header = "Size" };
+        var size = new MenuItem { Header = Lang.T("Size") };
         foreach (var (id, name) in WidgetSizes.Fitting(Kind.MinWidth, Kind.MinHeight))
         {
             var s = WidgetSizes.Of(id);
             size.Items.Add(MenuItemOf($"{name}  ({s.Width:0} × {s.Height:0})", () => Resize(id), current == id));
         }
         if (size.Items.Count > 0) menu.Items.Add(size);
-        var style = new MenuItem { Header = "Look" };
+        var style = new MenuItem { Header = Lang.T("Look") };
         style.Items.Add(MenuItemOf("Glass card", () => SetStyle(""), !IsBare(Instance)));
         style.Items.Add(MenuItemOf("Bare (on the wallpaper)", () => SetStyle("bare"), IsBare(Instance)));
         menu.Items.Add(style);
 
-        var opacity = new MenuItem { Header = "Opacity" };
+        var opacity = new MenuItem { Header = Lang.T("Opacity") };
         foreach (var v in new[] { 1.0, 0.85, 0.7, 0.55, 0.4 })
         {
             var item = new MenuItem { Header = $"{v * 100:0}%", IsChecked = Math.Abs(Instance.Opacity - v) < 0.03 };
@@ -636,7 +640,7 @@ public sealed class WidgetWindow : Window
 
     private static MenuItem MenuItemOf(string header, Action click, bool isChecked = false)
     {
-        var m = new MenuItem { Header = header, IsChecked = isChecked };
+        var m = new MenuItem { Header = Lang.T(header), IsChecked = isChecked };
         m.Click += (_, _) => click();
         return m;
     }

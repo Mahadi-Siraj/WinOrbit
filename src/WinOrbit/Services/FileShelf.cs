@@ -310,9 +310,9 @@ public sealed partial class FileShelf
     {
         var ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
         var choices = new List<(string, ShelfConvert)>();
-        if (ext is not (".jpg" or ".jpeg")) choices.Add(("Save as JPG", ShelfConvert.Jpg));
-        if (ext != ".png") choices.Add(("Save as PNG", ShelfConvert.Png));
-        choices.Add(("Smaller copy for sharing", ShelfConvert.Smaller));
+        if (ext is not (".jpg" or ".jpeg")) choices.Add((Lang.T("Save as JPG"), ShelfConvert.Jpg));
+        if (ext != ".png") choices.Add((Lang.T("Save as PNG"), ShelfConvert.Png));
+        choices.Add((Lang.T("Smaller copy for sharing"), ShelfConvert.Smaller));
         return choices;
     }
 
@@ -321,7 +321,7 @@ public sealed partial class FileShelf
     {
         var name = System.IO.Path.GetFileNameWithoutExtension(source);
         if (string.IsNullOrWhiteSpace(name)) name = "picture";
-        return name + (smaller ? " (small)" : "") + extension;
+        return name + (smaller ? Lang.T(" (small)") : "") + extension;
     }
 
     /// <summary>A free file name in <paramref name="dir"/>: "name.ext", else "name (2).ext", "name (3).ext"…</summary>
@@ -388,10 +388,10 @@ public sealed partial class FileShelf
     /// <summary>How the shelf's header reads.</summary>
     internal static string Summary(int files, int texts) => (files, texts) switch
     {
-        (0, 0) => "File shelf",
-        (_, 0) => files == 1 ? "1 file" : $"{files} files",
-        (0, _) => texts == 1 ? "1 snippet" : $"{texts} snippets",
-        _ => $"{(files == 1 ? "1 file" : $"{files} files")} · {(texts == 1 ? "1 snippet" : $"{texts} snippets")}",
+        (0, 0) => Lang.T("File shelf"),
+        (_, 0) => files == 1 ? Lang.T("1 file") : Lang.F($"{files} files"),
+        (0, _) => texts == 1 ? Lang.T("1 snippet") : Lang.F($"{texts} snippets"),
+        _ => $"{(files == 1 ? Lang.T("1 file") : Lang.F($"{files} files"))} · {(texts == 1 ? Lang.T("1 snippet") : Lang.F($"{texts} snippets"))}",
     };
 }
 
@@ -425,7 +425,7 @@ public static class ShelfSendTo
                 var link = shell.CreateShortcut(path);
                 link.TargetPath = exe;
                 link.Arguments = "--shelf";
-                link.Description = "Put these on WinOrbit's file shelf";
+                link.Description = Lang.T("Put these on WinOrbit's file shelf");
                 link.IconLocation = (Environment.ProcessPath ?? exe) + ",0";
                 link.Save();
             }

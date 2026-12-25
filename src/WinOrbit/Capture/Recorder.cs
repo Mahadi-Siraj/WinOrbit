@@ -80,7 +80,7 @@ internal sealed class Recorder
             _itemW = _item.Size.Width;
             _itemH = _item.Size.Height;
             if (area.X < 0 || area.Y < 0 || area.X + area.Width > _itemW || area.Y + area.Height > _itemH)
-                throw new ArgumentException("The area is outside the screen.");
+                throw new ArgumentException(Lang.T("The area is outside the screen."));
             _box = new Native.D3D11_BOX { Left = (uint)area.X, Top = (uint)area.Y, Right = (uint)(area.X + area.Width), Bottom = (uint)(area.Y + area.Height), Back = 1 };
             for (var i = 0; i < Slots; i++)
             {
@@ -108,7 +108,7 @@ internal sealed class Recorder
     /// </summary>
     public static async Task<Recorder> StartAsync(IntPtr monitor, Int32Rect area, RecordOptions o, string path)
     {
-        if (!GraphicsCaptureSession.IsSupported()) throw new NotSupportedException("This version of Windows can't record the screen.");
+        if (!GraphicsCaptureSession.IsSupported()) throw new NotSupportedException(Lang.T("This version of Windows can't record the screen."));
         var r = await Task.Run(() => new Recorder(monitor, area, o, path));
         try
         {
@@ -168,15 +168,15 @@ internal sealed class Recorder
         var prepared = await transcoder.PrepareMediaStreamSourceTranscodeAsync(_mss, _file, profile);
         if (!prepared.CanTranscode)
             throw new InvalidOperationException(prepared.FailureReason == TranscodeFailureReason.CodecNotFound
-                ? "Windows has no video encoder on this PC (the Media Feature Pack may be missing)."
-                : "Windows couldn't set up the video encoder (" + prepared.FailureReason + ").");
+                ? Lang.T("Windows has no video encoder on this PC (the Media Feature Pack may be missing).")
+                : Lang.F($"Windows couldn't set up the video encoder ({prepared.FailureReason})."));
 
         _pool.FrameArrived += OnFrame;
         _session.StartCapture();
         _loopback?.Start();
         _clock.Start();
         _transcode = prepared.TranscodeAsync().AsTask();
-        _ = _transcode.ContinueWith(t => { if (t.IsFaulted && !_stopping) Fail("The encoder stopped: " + t.Exception?.InnerException?.Message); }, TaskScheduler.Default);
+        _ = _transcode.ContinueWith(t => { if (t.IsFaulted && !_stopping) Fail(Lang.F($"The encoder stopped: {t.Exception?.InnerException?.Message}")); }, TaskScheduler.Default);
         Log.Info($"Screen recording: {Width}×{Height} → {ow}×{oh} at {o.Fps} fps, {(_loopback is null ? "no sound" : $"sound {_loopback.Rate} Hz")}, pointer {(o.Pointer ? "on" : "off")}");
     }
 
@@ -193,7 +193,7 @@ internal sealed class Recorder
             else if (t - _lastVideo < _minGap) return;
             if (frame.ContentSize.Width != _itemW || frame.ContentSize.Height != _itemH)
             {
-                Fail("The screen's resolution changed, so the recording stopped there.");
+                Fail(Lang.T("The screen's resolution changed, so the recording stopped there."));
                 return;
             }
             var slot = TakeSlot();
@@ -205,7 +205,7 @@ internal sealed class Recorder
             _lastSlot = slot;
             Push(slot, t);
         }
-        catch (Exception ex) { Fail("Recording failed: " + ex.Message); }
+        catch (Exception ex) { Fail(Lang.F($"Recording failed: {ex.Message}")); }
     }
 
     private void Push(Slot slot, long t)
@@ -274,14 +274,14 @@ internal sealed class Recorder
         if (_transcode is { } t)
         {
             var done = await Task.WhenAny(t, Task.Delay(TimeSpan.FromSeconds(20)));
-            if (done != t) _error ??= "Windows took too long to finish the video.";
-            else if (t.IsCanceled) _error ??= "The encoder cancelled the recording.";
-            else if (t.IsFaulted) _error ??= "The encoder failed: " + t.Exception?.InnerException?.Message;
+            if (done != t) _error ??= Lang.T("Windows took too long to finish the video.");
+            else if (t.IsCanceled) _error ??= Lang.T("The encoder cancelled the recording.");
+            else if (t.IsFaulted) _error ??= Lang.F($"The encoder failed: {t.Exception?.InnerException?.Message}");
             else finished = true;
         }
         Cleanup("recording stream", () => _file?.Dispose());
         Release();
-        if (_frames == 0) _error ??= "Nothing was recorded.";
+        if (_frames == 0) _error ??= Lang.T("Nothing was recorded.");
         var saved = finished && _frames > 0;
         Log.Info($"Screen recording: stopped after {Elapsed.TotalSeconds:0.0} s, {_frames} frames ({_dropped} skipped while the encoder was busy), {(saved ? "saved" : "not saved")}{(_error is null ? "" : " — " + _error)}");
         return (saved, _error);
@@ -496,7 +496,7 @@ internal sealed class Recorder
                 }
                 Emit(true);
             }
-            catch (Exception ex) { _fail("the sound stopped: " + ex.Message); }
+            catch (Exception ex) { _fail(Lang.F($"the sound stopped: {ex.Message}")); }
             finally
             {
                 Cleanup("loopback stream", () => _client.Stop());

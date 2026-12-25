@@ -33,9 +33,9 @@ public partial class IslandWindow
     /// <summary>"Release to park · report.pdf", "Release to park 3 files", "Release to park the text".</summary>
     internal static string ReleaseLabel(IReadOnlyList<string>? files, string? text)
     {
-        if (files is { Count: > 1 }) return $"Release to park {files.Count} files";
-        if (files is { Count: 1 }) return "Release to park · " + Path.GetFileName(files[0].TrimEnd('\\', '/'));
-        return "Release to park the " + (text is not null && FileShelf.IsLink(text) ? "link" : "text");
+        if (files is { Count: > 1 }) return Lang.F($"Release to park {files.Count} files");
+        if (files is { Count: 1 }) return Lang.F($"Release to park · {Path.GetFileName(files[0].TrimEnd('\\', '/'))}");
+        return (text is not null && FileShelf.IsLink(text) ? Lang.T("Release to park the link") : Lang.T("Release to park the text"));
     }
 
     /// <param name="files">What is held, and <paramref name="tiles"/> the other things that could be done with it.</param>
@@ -299,7 +299,7 @@ public partial class IslandWindow
         {
             if (!_expanded || _tab != "shelf") { timer.Stop(); CloseMouth(); return; }
             if (++step < 30) return;   // let the island open first
-            if (step == 30) OpenMouth("Release to park · holiday.jpg");
+            if (step == 30) OpenMouth(Lang.F($"Release to park · {"holiday.jpg"}"));
             var t = (step - 30) / 60.0;
             var at = new Point(Pill.ActualWidth * (0.85 - 0.25 * t), Pill.ActualHeight * (0.98 - 0.25 * t));
             LeanTo(at);
@@ -326,7 +326,7 @@ public partial class IslandWindow
     private void DemoTiles(string aim)
     {
         if (_dragVisit.Active) return;
-        string[] files = aim switch { "text" => ["holiday.jpg"], "mixed" => ["holiday.jpg", "tickets.pdf", "packing list.txt"], _ => ["holiday.jpg", "beach.jpg", "sunset.jpg"] };
+        string[] files = aim switch { "text" => ["holiday.jpg"], "mixed" => ["holiday.jpg", "tickets.pdf", Lang.T("packing list.txt")], _ => ["holiday.jpg", "beach.jpg", "sunset.jpg"] };
         var show = aim.Length == 0;
         Expand(false); ShowTab("shelf");
         var start = DateTime.UtcNow;

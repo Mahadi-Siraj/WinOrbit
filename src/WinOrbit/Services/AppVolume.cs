@@ -60,7 +60,7 @@ public static class AppVolume
             .Select(g =>
             {
                 var first = g.First();
-                var name = first.System ? "System sounds" : g.Select(s => s.Name).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) ?? first.Process;
+                var name = first.System ? Lang.T("System sounds") : g.Select(s => s.Name).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) ?? first.Process;
                 return new App(g.Key, name, g.Select(s => s.ExePath).FirstOrDefault(p => p is not null), g.Max(s => s.Volume), g.All(s => s.Muted), g.Any(s => s.State == StateActive), first.System);
             })
             .OrderBy(a => a.System).ThenByDescending(a => a.Active).ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)

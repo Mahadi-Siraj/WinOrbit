@@ -41,7 +41,7 @@ public static class DesktopSets
         new DesktopSet
         {
             Id = "set-orbit", Name = "Orbit", BuiltIn = true, ThemeId = "liquid-frosted", LiquidGlass = true, Glance = "status",
-            Description = "Airy Orbit letters in the middle, a music line and what you're listening to under them, system slashes in the corner. Liquid glass.",
+            Description = Lang.T("Airy Orbit letters in the middle, a music line and what you're listening to under them, system slashes in the corner. Liquid glass."),
             Widgets = new()
             {
                 P("clock", "orbit", 512, 160, 0.5, 0.36), P("visualiser", "", 512, 96, 0.5, 0.53), P("media", "listening", 512, 112, 0.5, 0.65),
@@ -51,7 +51,7 @@ public static class DesktopSets
         new DesktopSet
         {
             Id = "set-poster", Name = "Poster", BuiltIn = true, ThemeId = "pure-liquid-glass", LiquidGlass = false, Glance = "clock",
-            Description = "A big condensed poster date on the left, a quote a day under it, your music and drive space on the right. Classic glass.",
+            Description = Lang.T("A big condensed poster date on the left, a quote a day under it, your music and drive space on the right. Classic glass."),
             Widgets = new()
             {
                 P("clock", "poster", 336, 336, 0.2, 0.42), P("quote", "", 512, 160, 0.24, 0.8), P("media", "listening", 512, 112, 0.76, 0.86),
@@ -61,7 +61,7 @@ public static class DesktopSets
         new DesktopSet
         {
             Id = "set-terminal", Name = "Terminal", BuiltIn = true, ThemeId = "amoled-black", LiquidGlass = false, Glance = "system",
-            Description = "Monospaced time, a slashes readout of CPU, memory and graphics, the song as a caption. Everything in terminal letters.",
+            Description = Lang.T("Monospaced time, a slashes readout of CPU, memory and graphics, the song as a caption. Everything in terminal letters."),
             Widgets = new()
             {
                 P("clock", "mono", 336, 160, 0.5, 0.38), P("system", "slashes", 336, 160, 0.5, 0.56), P("media", "caption", 336, 160, 0.5, 0.74),
@@ -70,8 +70,8 @@ public static class DesktopSets
         },
         new DesktopSet
         {
-            Id = "set-heavy", Name = "Heavy night", BuiltIn = true, ThemeId = "midnight", Glance = "quiet",
-            Description = "Heavy time over the city, drive diamonds beside it, a music line, what's playing and a quote. Midnight glass.",
+            Id = "set-heavy", Name = Lang.T("Heavy night"), BuiltIn = true, ThemeId = "midnight", Glance = "quiet",
+            Description = Lang.T("Heavy time over the city, drive diamonds beside it, a music line, what's playing and a quote. Midnight glass."),
             Widgets = new()
             {
                 P("clock", "heavy", 336, 160, 0.5, 0.28), P("drives", "", 336, 160, 0.8, 0.16), P("visualiser", "", 512, 96, 0.5, 0.46),
@@ -81,7 +81,7 @@ public static class DesktopSets
         new DesktopSet
         {
             Id = "set-hairline", Name = "Hairline", BuiltIn = true, ThemeId = "liquid-clear", LiquidGlass = true, Glance = "clock",
-            Description = "A tall hairline stack with the greeting, the song under it and a quote on the right. Nearly clear liquid glass.",
+            Description = Lang.T("A tall hairline stack with the greeting, the song under it and a quote on the right. Nearly clear liquid glass."),
             Widgets = new()
             {
                 P("clock", "hairline", 336, 336, 0.22, 0.42), P("media", "listening", 512, 112, 0.25, 0.76), P("quote", "", 512, 160, 0.76, 0.84),
@@ -127,7 +127,7 @@ public static class DesktopSets
         var clean = new DesktopSet
         {
             Id = Guid.NewGuid().ToString("N")[..10],
-            Name = Trim(set.Name, 60) is { Length: > 0 } n ? n : "Shared set",
+            Name = Trim(set.Name, 60) is { Length: > 0 } n ? n : Lang.T("Shared set"),
             Description = Trim(set.Description, 300),
             ThemeId = Trim(set.ThemeId, 80),
             Glance = glances.Contains(set.Glance) ? set.Glance : "",
@@ -190,14 +190,14 @@ public static class DesktopSets
         Log.Info($"Desktop set applied: {set.Name}");
         Hub.Profiles.NotifyChanged();
         Changed?.Invoke();
-        Hub.Island.Peek(Glyph.Personalize, $"{set.Name} set");
+        Hub.Island.Peek(Glyph.Personalize, Lang.F($"{set.Name} set"));
     }
 
     /// <summary>The desktop as it is now, as a set (positions as shares of each display, private options left out).</summary>
     public static DesktopSet Capture(string name)
     {
         var s = Hub.Settings;
-        var set = new DesktopSet { Name = name, ThemeId = s.ActiveThemeId, Glance = s.Island.Glance, LiquidGlass = s.General.LiquidGlass, Description = "Saved from my desktop." };
+        var set = new DesktopSet { Name = name, ThemeId = s.ActiveThemeId, Glance = s.Island.Glance, LiquidGlass = s.General.LiquidGlass, Description = Lang.T("Saved from my desktop.") };
         foreach (var w in s.Widgets.Where(w => w.Visible && Widgets.WidgetCatalog.Find(w.Kind) is not null).Take(MaxWidgets))
         {
             var mon = Monitors.Find(w.Monitor);

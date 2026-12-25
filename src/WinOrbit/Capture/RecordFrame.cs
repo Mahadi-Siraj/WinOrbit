@@ -210,7 +210,7 @@ internal sealed class RecordFrame : Window
 
         public StopPill(Point centreTop)
         {
-            Title = "Stop recording";
+            Title = Lang.T("Stop recording");
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
             Background = Brushes.Transparent;
@@ -222,7 +222,7 @@ internal sealed class RecordFrame : Window
             WindowStartupLocation = WindowStartupLocation.Manual;
             SetResourceReference(FontFamilyProperty, "F.Family");
             Cursor = Cursors.Hand;
-            ToolTip = "Stop recording";
+            ToolTip = Lang.T("Stop recording");
             _time = new TextBlock { Text = "0:00", FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
             System.Windows.Documents.Typography.SetNumeralAlignment(_time, FontNumeralAlignment.Tabular);
             var square = new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(2.5), Background = Brushes.White, Margin = new Thickness(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -235,7 +235,7 @@ internal sealed class RecordFrame : Window
                 Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.4, Color = Colors.Black },
             };
             Content = pill;
-            System.Windows.Automation.AutomationProperties.SetName(this, "Stop recording");
+            System.Windows.Automation.AutomationProperties.SetName(this, Lang.T("Stop recording"));
             Loaded += (_, _) => { Left = centreTop.X - ActualWidth / 2; Top = centreTop.Y; };
             SourceInitialized += (_, _) =>
             {

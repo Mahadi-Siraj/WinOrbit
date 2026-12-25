@@ -102,6 +102,8 @@ The first time WinOrbit opens, Home walks you through four short steps.
 
 A new install starts in solid black (**AMOLED Black**, or plain white in light mode) with five island tabs (Media, Control Centre, Focus timer, Calendar and File shelf), and without cards for USB drives and the keyboard language. Everything else is one switch away in **Dynamic Island**. Updating from an older version changes none of your choices.
 
+**Language.** WinOrbit speaks English, Spanish, French, German and Brazilian Portuguese. It starts in the language of Windows if it knows it, and in English if not. Change it at the top of **Settings › General**, or at the top of the first step of the setup; WinOrbit starts again to change it. What you *type* in the launcher (`timer 10 min`, `gym fri 6pm`) is understood in English only. Missing your language, or a word is wrong? Put a file such as `hu.json` in `%APPDATA%\WinOrbit\languages` with lines like `"Save": "Mentés"`; whatever it leaves out stays in English. [The Spanish file](../src/WinOrbit/Languages/es.json) lists every text.
+
 The setup also asks how you want it: black, liquid glass or frosted glass, and dark, light or whatever Windows uses. **Fit to this PC** looks at the memory, processor, graphics card and battery (nothing leaves your PC) and picks a level; you can choose another one there or later in **Settings › General**:
 
 * **Light**, for small or older PCs: fewer frames for small moving things and no blur passes. A new install also starts without the system widget, and with **Low memory mode** when there is less than about 6 GB.
@@ -148,7 +150,7 @@ Long explanations are folded away behind **More** on every settings page.
 
 * **Looks**: Quiet, Pebble, Neon, Blueprint, Jelly and Embers change everything at once. **Save my look** keeps yours. **Copy look code** puts it on the clipboard as a short code for a friend, and **Paste look code** uses one. A code holds only the look.
 * **Colours**: sound, brightness, music, timers, downloads, files, calendar and AI each have a colour. Sound starts out green. Pick your own, or **Accent** to follow your accent colour.
-* **Shape, Motion, Timing and Light**: 22 sliders, from the height and corners to how far it bounces and how long a card stays. Each starts on **Automatic**; a dot marks what you changed and the arrow puts it back.
+* **Shape, Motion, Timing, Rim and halo**: 22 sliders, from the height and corners to how far it bounces and how long a card stays. Each starts on **Automatic**; a dot marks what you changed and the arrow puts it back.
 * **Undo**, **Redo** and **Hold to compare** (shows the island as it was before you started).
 
 Saved looks stay when you switch profiles.

@@ -13,21 +13,21 @@ internal static class OwnWordEditor
     internal static bool Open(LauncherWord? word = null)
     {
         var words = Hub.Settings.General.LauncherWords;
-        if (word is null && words.Count >= OwnWords.MostWords) { Dialogs.Message("That's a lot of words", $"The launcher keeps {OwnWords.MostWords}. Remove one first."); return false; }
-        var d = new Dialogs.DialogWindow(word is null ? "A word of your own" : "Change this word", 500);
+        if (word is null && words.Count >= OwnWords.MostWords) { Dialogs.Message("That's a lot of words", Lang.F($"The launcher keeps {OwnWords.MostWords}. Remove one first.")); return false; }
+        var d = new Dialogs.DialogWindow(word is null ? Lang.T("A word of your own") : Lang.T("Change this word"), 500);
         TextBox name = new() { Text = word?.Name ?? "", MaxLength = OwnWords.LongestName },
             steps = new() { Text = string.Join(Environment.NewLine, word?.Steps ?? []), AcceptsReturn = true, MinHeight = 96, MaxHeight = 180, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, TextWrapping = TextWrapping.NoWrap, VerticalContentAlignment = VerticalAlignment.Top };
-        AutomationProperties.SetName(name, "The word to type");
-        AutomationProperties.SetName(steps, "What it does, one thing on each line");
+        AutomationProperties.SetName(name, Lang.T("The word to type"));
+        AutomationProperties.SetName(steps, Lang.T("What it does, one thing on each line"));
         var read = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
         AutomationProperties.SetLiveSetting(read, AutomationLiveSetting.Polite);
 
         TextBlock Label(string text, double top) => Ui.Text(text, "Text.Muted").With(t => t.Margin = new Thickness(0, top, 0, 6));
-        d.Body.Children.Add(Label("The word to type in the launcher", 0));
+        d.Body.Children.Add(Label(Lang.T("The word to type in the launcher"), 0));
         d.Body.Children.Add(name);
-        d.Body.Children.Add(Label("What it does, one thing on each line", 14));
+        d.Body.Children.Add(Label(Lang.T("What it does, one thing on each line"), 14));
         d.Body.Children.Add(steps);
-        d.Body.Children.Add(Ui.Text("A web address with {} takes what you type after the word: https://www.youtube.com/results?search_query={}. WinOrbit's own phrases work too: “timer 50 min”, “volume 20”.", "Text.Caption").With(t => t.Margin = new Thickness(0, 8, 0, 0)));
+        d.Body.Children.Add(Ui.Text(Lang.T("A web address with {} takes what you type after the word: https://www.youtube.com/results?search_query={}. WinOrbit's own phrases work too: “timer 50 min”, “volume 20”."), "Text.Caption").With(t => t.Margin = new Thickness(0, 8, 0, 0)));
         var pick = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
         void Pick(string text, string glyph, Func<IEnumerable<string>> ask) => pick.Children.Add(Shell.Pages.Kit.Btn(text, () =>
         {
@@ -35,22 +35,22 @@ internal static class OwnWordEditor
             steps.Text = string.Join(Environment.NewLine, lines);
             steps.CaretIndex = steps.Text.Length;
         }, glyph).With(b => b.Margin = new Thickness(0, 0, 8, 0)));
-        Pick("App", Glyph.Tiles, () => From("Which app?", LauncherIndex.AppNames()));
+        Pick("App", Glyph.Tiles, () => From(Lang.T("Which app?"), LauncherIndex.AppNames()));
         Pick("File", Glyph.Page, () =>
         {
-            var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Choose a file or program", Multiselect = true };
+            var dialog = new Microsoft.Win32.OpenFileDialog { Title = Lang.T("Choose a file or program"), Multiselect = true };
             return dialog.ShowDialog(d) == true ? dialog.FileNames : [];
         });
         Pick("Folder", Glyph.Folder, () =>
         {
-            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose a folder" };
+            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Lang.T("Choose a folder") };
             return dialog.ShowDialog(d) == true ? [dialog.FolderName] : [];
         });
-        Pick("Action", Glyph.Settings, () => From("Which action?", OwnWords.Offered()));
+        Pick("Action", Glyph.Settings, () => From(Lang.T("Which action?"), OwnWords.Offered()));
         d.Body.Children.Add(pick);
         d.Body.Children.Add(read);
-        d.AddButton("Cancel", false);
-        var save = d.AddButton("Save", true, "Button.Accent", true);
+        d.AddButton(Lang.T("Cancel"), false);
+        var save = d.AddButton(Lang.T("Save"), true, "Button.Accent", true);
 
         static IEnumerable<string> From(string title, IReadOnlyList<string> list) => Dialogs.Choose(title, "", [.. list]) is var i and >= 0 && i < list.Count ? [list[i]] : [];
         IEnumerable<string> Lines() => steps.Text.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0);
@@ -62,7 +62,7 @@ internal static class OwnWordEditor
             var lines = Lines().ToList();
             var understood = lines.Select(l => OwnWords.Read(l, snapshot)).ToList();
             foreach (var (kind, value) in understood.Take(OwnWords.MostSteps)) read.Children.Add(Line(kind, value));
-            var wrong = OwnWords.Wrong(name.Text.Trim(), words.Where(w => w != word)) ?? (lines.Count > OwnWords.MostSteps ? $"At most {OwnWords.MostSteps} things for one word." : null);
+            var wrong = OwnWords.Wrong(name.Text.Trim(), words.Where(w => w != word)) ?? (lines.Count > OwnWords.MostSteps ? Lang.F($"At most {OwnWords.MostSteps} things for one word.") : null);
             if (wrong is not null && name.Text.Length + lines.Count > 0) read.Children.Add(Ui.Text(wrong, "Text.Caption").With(t => t.Margin = new Thickness(0, 4, 0, 0)));
             save.IsEnabled = wrong is null && lines.Count > 0 && understood.All(u => u.Kind != StepKind.Unknown);
         }
@@ -90,12 +90,12 @@ internal static class OwnWordEditor
     {
         var (glyph, says) = kind switch
         {
-            StepKind.Link => (Glyph.Globe, value.Contains(OwnWords.Slot) ? "Opens a site with what you type" : "Opens a site"),
-            StepKind.File when System.IO.Directory.Exists(value) => (Glyph.Folder, "Opens a folder"),
-            StepKind.File => (Glyph.Page, System.IO.File.Exists(value) ? "Opens a file" : "Not there right now"),
-            StepKind.App => (Glyph.Tiles, "Starts an app"),
-            StepKind.Action => (Glyph.Settings, "WinOrbit does it"),
-            _ => (Glyph.Warning, "Not understood")
+            StepKind.Link => (Glyph.Globe, value.Contains(OwnWords.Slot) ? Lang.T("Opens a site with what you type") : Lang.T("Opens a site")),
+            StepKind.File when System.IO.Directory.Exists(value) => (Glyph.Folder, Lang.T("Opens a folder")),
+            StepKind.File => (Glyph.Page, System.IO.File.Exists(value) ? Lang.T("Opens a file") : Lang.T("Not there right now")),
+            StepKind.App => (Glyph.Tiles, Lang.T("Starts an app")),
+            StepKind.Action => (Glyph.Settings, Lang.T("WinOrbit does it")),
+            _ => (Glyph.Warning, Lang.T("Not understood"))
         };
         var row = new Grid { Margin = new Thickness(0, 3, 0, 0), ColumnDefinitions = { new() { Width = new GridLength(24) }, new() { Width = new GridLength(178) }, new() } };
         row.Children.Add(Ui.Icon(glyph, 13).At(0, 0));

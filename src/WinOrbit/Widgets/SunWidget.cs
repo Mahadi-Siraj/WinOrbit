@@ -108,13 +108,13 @@ internal sealed class SunWidget : WidgetView
         if (_head is null || _big is null) return;
         if (Here.Place is not { } place)
         {
-            const string why = "Choose a place in Settings › Your place.";
+            var why = Lang.T("Choose a place in Settings › Your place.");
             _body.Children.Clear();
             _body.RowDefinitions.Clear();
             _body.Children.Add(WidgetLook.Head("Sun"));
             _body.Children.Add(Ui.Text(why, "Text.Caption", 12.5).With(t => t.VerticalAlignment = VerticalAlignment.Center));
             _head = null;
-            AutomationProperties.SetName(this, "Sun. " + why);
+            AutomationProperties.SetName(this, Lang.F($"Sun. {why}"));
             return;
         }
         var now = DateTime.Now;
@@ -126,17 +126,17 @@ internal sealed class SunWidget : WidgetView
         var length = SunDay.Length(day.Light);
         var narrow = _rise is null;
 
-        var head = looking ? date.ToString("ddd d MMM", CultureInfo.CurrentCulture)
+        var head = looking ? Fmt.On(date, "ddd d MMM")
             : next is not { } n ? day.Still
-            : narrow ? n.Rise ? "Sunrise" : "Sunset"
-            : $"{(n.Rise ? "Sunrise" : "Sunset")} {PrayerTimes.In(n.At - now)}";
+            : narrow ? n.Rise ? Lang.T("Sunrise") : Lang.T("Sunset")
+            : $"{(n.Rise ? Lang.T("Sunrise") : Lang.T("Sunset"))} {PrayerTimes.In(n.At - now)}";
         WidgetLook.SetCaps(_head, head);
         if (narrow && !looking && next is { } soon) { _big.Inlines.Clear(); _big.Text = Prayers.Time(soon.At); }
         else Units(_big, length, _size);
 
         if (_rise is not null && _set is not null)
         {
-            (_rise.Text, _set.Text) = day is { Rise: { } r, Set: { } s } ? ($"↑ {Prayers.Time(r)}", $"↓ {Prayers.Time(s)}") : ("", looking ? day.Up ? "sun all day" : "no sun" : "");
+            (_rise.Text, _set.Text) = day is { Rise: { } r, Set: { } s } ? ($"↑ {Prayers.Time(r)}", $"↓ {Prayers.Time(s)}") : ("", looking ? day.Up ? Lang.T("sun all day") : Lang.T("no sun") : "");
             // The one that comes next stands out.
             Mark(_rise, !looking && next?.Rise == true);
             Mark(_set, !looking && next?.Rise == false);
@@ -144,13 +144,13 @@ internal sealed class SunWidget : WidgetView
         if (_length is not null && _gold is not null)
         {
             var today = looking ? SunDay.Length((day.Light - On(now.Date).Light).Duration()) : "";
-            _length.Text = !looking ? $"Light {SunDay.Change(day.Light, On(date.AddDays(-1)).Light)}"
-                : day.Light == On(now.Date).Light ? "As light as today" : $"{today} {(day.Light > On(now.Date).Light ? "more" : "less")} light than today";
-            _gold.Text = day.Golden is [var early, var late] ? $"Golden hour to {Prayers.Time(early.To)}, from {Prayers.Time(late.From)}" : "";
+            _length.Text = !looking ? Lang.F($"Light {SunDay.Change(day.Light, On(date.AddDays(-1)).Light)}")
+                : day.Light == On(now.Date).Light ? Lang.T("As light as today") : (day.Light > On(now.Date).Light ? Lang.F($"{today} more light than today") : Lang.F($"{today} less light than today"));
+            _gold.Text = day.Golden is [var early, var late] ? Lang.F($"Golden hour to {Prayers.Time(early.To)}, from {Prayers.Time(late.From)}") : "";
         }
         _year.Show(place.Lat, place.Lon, now, day, looking ? _look : -1);
-        var times = day is { Rise: { } up, Set: { } down } ? $"Sunrise {Prayers.Time(up)}, sunset {Prayers.Time(down)}, {length} of light" : day.Up ? "The sun stays up" : "The sun stays down";
-        AutomationProperties.SetName(this, $"Sun. {(looking ? date.ToString("D", CultureInfo.CurrentCulture) : "Today")}: {times}");
+        var times = day is { Rise: { } up, Set: { } down } ? Lang.F($"Sunrise {Prayers.Time(up)}, sunset {Prayers.Time(down)}, {length} of light") : day.Up ? Lang.T("The sun stays up") : Lang.T("The sun stays down");
+        AutomationProperties.SetName(this, Lang.F($"Sun. {(looking ? date.ToString("D", CultureInfo.CurrentCulture) : Lang.T("Today"))}: {times}"));
     }
 
     private static void Mark(TextBlock t, bool on)
@@ -254,7 +254,7 @@ internal sealed class YearOfLight : FrameworkElement
         private int Today => Year._now.DayOfYear - 1;
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Slider;
         protected override string GetClassNameCore() => nameof(YearOfLight);
-        protected override string GetNameCore() => "Day of the year";
+        protected override string GetNameCore() => Lang.T("Day of the year");
         public override object? GetPattern(PatternInterface pattern) => pattern == PatternInterface.RangeValue ? this : base.GetPattern(pattern);
         public void SetValue(double value)
         {

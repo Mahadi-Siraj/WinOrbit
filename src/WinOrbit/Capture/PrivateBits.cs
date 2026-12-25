@@ -13,7 +13,7 @@ namespace WinOrbit.Capture;
 internal static partial class PrivateBits
 {
     // Text recognition sometimes puts a space round "@" and ".", so those are allowed. Too much hidden beats too little.
-    [GeneratedRegex(@"[\w.+-]+\s?@\s?[\w-]+(\s?\.\s?[\w-]{2,})+", RegexOptions.IgnoreCase, 200)]
+    [GeneratedRegex(@"[\w.+-]+\s?@\s?[\w-]+(\s?\.\s?[\w-]{2,})+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 200)]
     private static partial Regex Email();
     [GeneratedRegex(@"(?<![\w.,])[+(]{0,2}\d[\d\s().\-/]{6,24}\d(?!\w)", RegexOptions.None, 200)]
     private static partial Regex Digits();
@@ -24,12 +24,12 @@ internal static partial class PrivateBits
     [GeneratedRegex(@"[A-Za-z0-9_\-+/=]{20,}", RegexOptions.None, 200)]
     private static partial Regex Key();
     private const string Names = @"pass(word|code|phrase)|pwd|pin( code)?|otp|api[ _-]?key|secret( key)?|token|(security|verification|login|access|sms|one[- ]time) code|cvv|cvc";
-    [GeneratedRegex(@"\b(" + Names + @"|code|pass)\s?[:=]\s?(?<it>\S.*)", RegexOptions.IgnoreCase, 200)]
+    [GeneratedRegex(@"\b(" + Names + @"|code|pass)\s?[:=]\s?(?<it>\S.*)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 200)]
     private static partial Regex Named();
     // Without a colon only something with a digit in it counts, or "a password you remember" would go too.
-    [GeneratedRegex(@"\b(" + Names + @")( is)?\s+(?<it>(?=\S*\d)\S{3,}(\s\d{2,4}\b)?)|\bcode( is)?\s+(?<it>([A-Z]-)?\d{3,4}[ -]?\d{1,4}\b)|(?<![\w-])(?<it>([A-Z]-)?\d{3,4}[ -]?\d{1,4}) is (your|the)\b", RegexOptions.IgnoreCase, 200)]
+    [GeneratedRegex(@"\b(" + Names + @")( is)?\s+(?<it>(?=\S*\d)\S{3,}(\s\d{2,4}\b)?)|\bcode( is)?\s+(?<it>([A-Z]-)?\d{3,4}[ -]?\d{1,4}\b)|(?<![\w-])(?<it>([A-Z]-)?\d{3,4}[ -]?\d{1,4}) is (your|the)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 200)]
     private static partial Regex Told();
-    [GeneratedRegex(@"\b(" + Names + @")\s?[:=]?$", RegexOptions.IgnoreCase, 200)]
+    [GeneratedRegex(@"\b(" + Names + @")\s?[:=]?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 200)]
     private static partial Regex Label();
     [GeneratedRegex(@"^((19|20)\d\d[-./](0?[1-9]|1[0-2])[-./](0?[1-9]|[12]\d|3[01])|(0?[1-9]|[12]\d|3[01])[-./](0?[1-9]|[12]\d|3[01])[-./]((19|20)\d\d|\d\d))(?=\s|$)[\s\-/]*", RegexOptions.None, 200)]
     private static partial Regex Date();

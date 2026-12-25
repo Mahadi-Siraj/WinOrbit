@@ -300,11 +300,11 @@ public sealed class AiUsage : IDisposable
     /// <summary>"2 h 14 min", "38 min", "under a minute".</summary>
     internal static string Left(TimeSpan t)
     {
-        if (t <= TimeSpan.FromMinutes(1)) return "under a minute";
+        if (t <= TimeSpan.FromMinutes(1)) return Lang.T("under a minute");
         var h = (int)t.TotalHours;
         var min = t.Minutes + (t.Seconds > 0 ? 1 : 0);
         if (min == 60) { h++; min = 0; }
-        return h > 0 ? (min > 0 ? $"{h} h {min} min" : $"{h} h") : $"{min} min";
+        return h > 0 ? (min > 0 ? Lang.F($"{h} h {min} min") : $"{h} h") : Lang.F($"{min} min");
     }
 
     /// <summary>Follow new writes while someone is looking (the Usage tab is open); stop when they aren't.</summary>

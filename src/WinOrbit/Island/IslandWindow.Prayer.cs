@@ -16,7 +16,7 @@ public partial class IslandWindow
     private string CapsuleDate(DateTime now) =>
         Glance == "prayer" && Prayers.Around(now).Next is { } next
             ? $"{PrayerTimes.Name(next.Prayer, next.At.DayOfWeek)} {Prayers.Time(next.At)}"
-            : now.ToString("ddd d MMM", CultureInfo.CurrentCulture);
+            : Fmt.On(now, "ddd d MMM");
 
     /// <summary>A prayer that began in the last minutes and was not said yet: up to ten, so a busy island can say it a little later.</summary>
     internal static bool PrayerDue(DateTime? began, DateTime now, DateTime said) => began is { } at && at != said && now - at < TimeSpan.FromMinutes(10);
@@ -32,5 +32,5 @@ public partial class IslandWindow
     }
 
     private void ShowPrayer(Prayer prayer, DateTime at, DateTime? next) =>
-        ShowCard(Glyph.Clock, PrayerTimes.Name(prayer, at.DayOfWeek), Prayers.Time(at) + (next is { } then ? $" · next at {Prayers.Time(then)}" : ""), PrayerGreen, 10);
+        ShowCard(Glyph.Clock, PrayerTimes.Name(prayer, at.DayOfWeek), Prayers.Time(at) + (next is { } then ? Lang.F($" · next at {Prayers.Time(then)}") : ""), PrayerGreen, 10);
 }

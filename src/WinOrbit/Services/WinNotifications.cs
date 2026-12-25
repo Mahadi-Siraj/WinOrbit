@@ -183,7 +183,7 @@ public sealed class WinNotifications : IDisposable
             string app = "", id = "";
             try { app = n.AppInfo?.DisplayInfo?.DisplayName ?? ""; id = n.AppInfo?.AppUserModelId ?? ""; } catch { }
             if (title.Length == 0 && body.Length == 0) return null;
-            return new WinNote(n.Id, id, app.Length > 0 ? app : "An app", title, body, n.CreationTime);
+            return new WinNote(n.Id, id, app.Length > 0 ? app : Lang.T("An app"), title, body, n.CreationTime);
         }
         catch { return null; }
     }
@@ -220,7 +220,7 @@ public sealed class WinNotifications : IDisposable
 
     /// <summary>What the card says: the sender or subject, then the app and the message (or just the app when text is hidden).</summary>
     internal static (string Title, string Sub) CardTexts(WinNote n, bool showText) =>
-        !showText ? (n.App, "New notification")
+        !showText ? (n.App, Lang.T("New notification"))
         : n.Body.Length == 0 ? (n.Title, n.App)
         : (n.Title, n.App + " · " + n.Body);
 
@@ -347,17 +347,16 @@ public sealed class WinNotifications : IDisposable
 
     /// <summary>What "Clear all…" asks, with the exact number, including the ones the tab has no room for.</summary>
     internal static (string Title, string Message) ClearQuestion(int count) =>
-        (count == 1 ? "Clear 1 notification?" : $"Clear all {count} notifications?",
-            (count == 1 ? "This removes it from Windows Notification Center too."
-                : $"This removes all {count} from Windows Notification Center too" + (count > VisibleLimit ? $", including {count - VisibleLimit} older ones not shown here." : "."))
-            + " Notifications that arrive or change after this will stay.");
+        (count == 1 ? Lang.T("Clear 1 notification?") : Lang.F($"Clear all {count} notifications?"),
+            Lang.F($"{(count == 1 ? Lang.T("This removes it from Windows Notification Center too.")
+                : Lang.F($"This removes all {count} from Windows Notification Center too{(count > VisibleLimit ? Lang.F($", including {count - VisibleLimit} older ones not shown here.") : ".")}"))} Notifications that arrive or change after this will stay."));
 
     /// <summary>"now", "4 min", "2 h", "Mon".</summary>
     internal static string When(DateTimeOffset at, DateTimeOffset now)
     {
         var t = now - at;
         if (t < TimeSpan.FromMinutes(1)) return "now";
-        if (t < TimeSpan.FromHours(1)) return $"{(int)t.TotalMinutes} min";
+        if (t < TimeSpan.FromHours(1)) return Lang.F($"{(int)t.TotalMinutes} min");
         if (t < TimeSpan.FromHours(24)) return $"{(int)t.TotalHours} h";
         return at.LocalDateTime.ToString("ddd");
     }

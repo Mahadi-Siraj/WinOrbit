@@ -26,7 +26,7 @@ public static class AppPackage
     public static bool Packaged => FamilyName is not null;
 
     /// <summary>How this copy was installed, for the bug-report summary.</summary>
-    public static string Kind => Packaged ? "Microsoft Store" : Paths.Portable ? "portable" : "installer";
+    public static string Kind => Packaged ? Lang.T("Microsoft Store") : Paths.Portable ? "portable" : "installer";
 
     private static string? ReadFamilyName()
     {
@@ -102,8 +102,8 @@ public static class AppPackage
     public static bool CanChangeWindowsSettings => _canChange ??= !Packaged || RegistryWritesReachWindows(ReadManifest());
 
     /// <summary>What the switches say instead when <see cref="CanChangeWindowsSettings"/> is false.</summary>
-    public const string WindowsSettingsNote =
-        "This copy of WinOrbit comes from a Microsoft Store package that Windows doesn't let change its own settings, so these open Windows Settings instead. The version from GitHub can change them for you.";
+    public static readonly string WindowsSettingsNote =
+        Lang.T("This copy of WinOrbit comes from a Microsoft Store package that Windows doesn't let change its own settings, so these open Windows Settings instead. The version from GitHub can change them for you.");
 
     private static string? ReadManifest()
     {

@@ -21,6 +21,7 @@ public static class Program
             return;
         }
         StartJitProfile(args);
+        Lang.Start();   // before the first style is read: those hold words too
         var app = new App();
         app.InitializeComponent();
         app.Run();

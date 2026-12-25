@@ -196,14 +196,14 @@ public sealed class RainmeterService
                 if (plugin.Length > 0)
                 {
                     if (plugin.Equals("RunCommand", StringComparison.OrdinalIgnoreCase))
-                        AddOnce(skin.Launches, ini.Get(section, "Program") is { Length: > 0 } prog ? prog : "a command (RunCommand)");
+                        AddOnce(skin.Launches, ini.Get(section, "Program") is { Length: > 0 } prog ? prog : Lang.T("a command (RunCommand)"));
                     else if (!BundledPlugins.Contains(plugin)) AddOnce(skin.ThirdPartyPlugins, plugin);
                 }
                 foreach (var v in ini.Values(section))
                     foreach (var target in LaunchTargets(v)) AddOnce(skin.Launches, target);
             }
         }
-        catch (Exception ex) { skin.LoadError = "Could not read skin file: " + ex.Message; }
+        catch (Exception ex) { skin.LoadError = Lang.F($"Could not read skin file: {ex.Message}"); }
     }
 
     /// <summary>Plugins installed with Rainmeter 4.5 itself; these are not third-party code.</summary>
@@ -233,7 +233,7 @@ public sealed class RainmeterService
         {
             var t = m.Groups[1].Value.Trim();
             if (t.Length == 0 || t.StartsWith('!')) continue;
-            if (System.Text.RegularExpressions.Regex.IsMatch(t, "^(https?|mailto|ftp):", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) continue;
+            if (System.Text.RegularExpressions.Regex.IsMatch(t, "^(https?|mailto|ftp):", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)) continue;
             var file = t.Split(' ')[0];
             var lower = t.ToLowerInvariant();
             if (ProgramExtensions.Any(e => file.EndsWith(e, StringComparison.OrdinalIgnoreCase) || lower.Contains(e + " ") || lower.EndsWith(e)) ||
@@ -360,9 +360,9 @@ public sealed class RainmeterService
             info.Plugins = entries.Where(e => e.StartsWith("Plugins\\", StringComparison.OrdinalIgnoreCase) && e.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)).Select(Path.GetFileName).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             info.Layouts = entries.Where(e => e.StartsWith("Layouts\\", StringComparison.OrdinalIgnoreCase)).Select(e => e.Split('\\')).Where(p => p.Length > 2).Select(p => p[1]).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             info.Valid = manifest is not null && (info.Skins.Count > 0 || info.Layouts.Count > 0);
-            if (!info.Valid) info.Error = manifest is null ? "This file has no RMSKIN.ini, so it is not a Rainmeter skin package." : "The package contains no skins or layouts.";
+            if (!info.Valid) info.Error = manifest is null ? Lang.T("This file has no RMSKIN.ini, so it is not a Rainmeter skin package.") : Lang.T("The package contains no skins or layouts.");
         }
-        catch (Exception ex) { info.Error = "The file could not be read as a Rainmeter package: " + ex.Message; }
+        catch (Exception ex) { info.Error = Lang.F($"The file could not be read as a Rainmeter package: {ex.Message}"); }
         return info;
     }
 

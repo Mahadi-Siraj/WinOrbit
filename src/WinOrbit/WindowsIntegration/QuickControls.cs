@@ -162,9 +162,9 @@ public static class QuickControls
 
     public static readonly (string Name, Guid Id)[] PowerModes =
     {
-        ("Efficiency", new Guid("961cc777-2547-4f9d-8174-7d86181b8a7a")),
-        ("Balanced", Guid.Empty),
-        ("Performance", new Guid("ded574b5-45a0-4f42-8737-46345c09c238")),
+        (Lang.T("Efficiency"), new Guid("961cc777-2547-4f9d-8174-7d86181b8a7a")),
+        (Lang.T("Balanced"), Guid.Empty),
+        (Lang.T("Performance"), new Guid("ded574b5-45a0-4f42-8737-46345c09c238")),
     };
 
     private static readonly Guid BalancedPlan = new("381b4222-f694-41f0-9685-ff5bb260df2e");

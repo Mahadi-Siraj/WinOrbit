@@ -25,8 +25,8 @@ internal static class RightNow
             items.Add(Row("event", e.Title.Trim(), $"{In(e.Start!.Value - now)} · {Fmt.Time(e.Start.Value, h24)}", Glyph.Calendar, () => Hub.Island.OpenTab("calendar")));
         if (Hub.Timers is { IsActive: true } timer)
         {
-            var left = timer.Mode == TimerMode.Stopwatch ? $"{DayMath.Long(timer.Elapsed)} so far" : $"{Left(timer.Remaining)} left";
-            items.Add(Row("timer", $"{timer.ModeLabel} · {left}", timer.Running ? "Running · Enter shows it" : "Paused · Enter goes on", Glyph.Stopwatch,
+            var left = timer.Mode == TimerMode.Stopwatch ? Lang.F($"{DayMath.Long(timer.Elapsed)} so far") : Lang.F($"{Left(timer.Remaining)} left");
+            items.Add(Row("timer", $"{timer.ModeLabel} · {left}", timer.Running ? Lang.T("Running · Enter shows it") : Lang.T("Paused · Enter goes on"), Glyph.Stopwatch,
                 () => { if (timer.Running) Hub.Island.OpenTab("focus"); else timer.Start(); }));   // never stops one: Enter is pressed out of habit
         }
         if (Hub.Island?.Downloads is { Last: { } last } && Fresh(last.At, now, FreshFile) && File.Exists(last.Path))
@@ -35,14 +35,14 @@ internal static class RightNow
             items.Add(new LauncherItem
             {
                 Kind = ItemKind.File, Key = "file", Title = Path.GetFileName(last.Path), Glyph = Glyph.Download,
-                Subtitle = "Just downloaded · Enter " + (safe ? "opens it" : "shows it in its folder"), File = () => new(last.Path),
+                Subtitle = Lang.F($"Just downloaded · Enter {(safe ? Lang.T("opens it") : Lang.T("shows it in its folder"))}"), File = () => new(last.Path),
                 Run = () => { if (safe) IslandWindow.OpenFile(last.Path); else ResultActions.ShowInFolder(last.Path); }
             });
         }
         if (Hub.Clipboard?.Items.FirstOrDefault() is { Kind: ClipKind.Link, Pinned: false } clip && Fresh(clip.At, now, FreshLink) && Site(clip.Text) is { } site)
-            items.Add(new LauncherItem { Kind = ItemKind.Clip, Key = "clip", Title = "Open " + site, Subtitle = "The link you just copied", Glyph = Glyph.Link, Run = () => IslandWindow.OpenLink(clip.Text) });
+            items.Add(new LauncherItem { Kind = ItemKind.Clip, Key = "clip", Title = Lang.F($"Open {site}"), Subtitle = Lang.T("The link you just copied"), Glyph = Glyph.Link, Run = () => IslandWindow.OpenLink(clip.Text) });
         if (Hub.Media is { HasTrack: true, IsPlaying: false } media && !string.IsNullOrWhiteSpace(media.Title))
-            items.Add(Row("song", "Carry on with " + media.Title, string.IsNullOrWhiteSpace(media.Artist) ? "Paused" : media.Artist + " · paused", Glyph.Play, media.PlayPause));
+            items.Add(Row("song", Lang.F($"Carry on with {media.Title}"), string.IsNullOrWhiteSpace(media.Artist) ? Lang.T("Paused") : Lang.F($"{media.Artist} · paused"), Glyph.Play, media.PlayPause));
         return items.Take(Most).ToList();
     }
 
@@ -56,10 +56,10 @@ internal static class RightNow
 
     internal static bool Fresh(DateTime at, DateTime now, TimeSpan most) => at <= now.AddSeconds(2) && now - at <= most;
 
-    internal static string In(TimeSpan ahead) => ahead <= TimeSpan.FromMinutes(1) ? "In a minute" : "In " + Left(ahead);
+    internal static string In(TimeSpan ahead) => ahead <= TimeSpan.FromMinutes(1) ? Lang.T("In a minute") : Lang.F($"In {Left(ahead)}");
 
     /// <summary>Rounded up: with 90 seconds to go there are two minutes on the clock.</summary>
-    internal static string Left(TimeSpan t) => t < TimeSpan.FromMinutes(1) ? "under a minute" : LeaveBy.Length((int)Math.Ceiling(t.TotalMinutes));
+    internal static string Left(TimeSpan t) => t < TimeSpan.FromMinutes(1) ? Lang.T("under a minute") : LeaveBy.Length((int)Math.Ceiling(t.TotalMinutes));
 
     /// <summary>Where a link goes, by name only: what comes after it can be private and long.</summary>
     internal static string? Site(string link) =>

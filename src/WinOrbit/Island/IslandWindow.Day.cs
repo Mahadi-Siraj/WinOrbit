@@ -110,8 +110,8 @@ public partial class IslandWindow
     }
 
     private void ShowDayEnded(string kind, DateTime end, bool longest, bool real = true) =>
-        ShowCard(GlyphDay, $"{Hub.Day.Name(kind)} ended {Fmt.Time(end, Hub.Settings.General.Use24Hour)}", longest ? $"Nobody stopped it for {DayMath.Longest.TotalHours:0} hours" : "The PC was asleep or off after that", OwnColour(kind), 8,
-            actions: [(Glyph.Play, "Go on", () => { if (real && Hub.Day.Run is null) Hub.Day.Start(kind); })]);
+        ShowCard(GlyphDay, Lang.F($"{Hub.Day.Name(kind)} ended {Fmt.Time(end, Hub.Settings.General.Use24Hour)}"), longest ? Lang.F($"Nobody stopped it for {DayMath.Longest.TotalHours:0} hours") : Lang.T("The PC was asleep or off after that"), OwnColour(kind), 8,
+            actions: [(Glyph.Play, Lang.T("Go on"), () => { if (real && Hub.Day.Run is null) Hub.Day.Start(kind); })]);
 
     private void OnThirsty()
     {
@@ -121,8 +121,8 @@ public partial class IslandWindow
     }
 
     private void ShowThirsty(bool real = true) =>
-        ShowCard(GlyphWater, "Time for some water", $"{Hub.Day.Sips(DateTime.Now).Count} of {Hub.Day.WaterGoal} glasses today", OwnColour("water"), 8,
-            actions: [(Glyph.Check, "I drank one", () => { if (real) Hub.Day.Sip(); })]);
+        ShowCard(GlyphWater, Lang.T("Time for some water"), Lang.F($"{Hub.Day.Sips(DateTime.Now).Count} of {Hub.Day.WaterGoal} glasses today"), OwnColour("water"), 8,
+            actions: [(Glyph.Check, Lang.T("I drank one"), () => { if (real) Hub.Day.Sip(); })]);
 
     internal const string GlyphWater = "\uEB42";
 }

@@ -66,14 +66,14 @@ public partial class IslandWindow
 
     private void PaintCall()
     {
-        var apps = CallDemo ? new[] { "Teams" } : (IReadOnlyList<string>)Hub.Privacy.Microphone;
+        var apps = CallDemo ? new[] { Lang.T("Teams") } : (IReadOnlyList<string>)Hub.Privacy.Microphone;
         CCallText.Text = MicMeter.Label(apps, _callMuted);
-        CCallText.ToolTip = apps.Count > 0 ? "Using your microphone: " + string.Join(", ", apps) : null;
+        CCallText.ToolTip = apps.Count > 0 ? Lang.F($"Using your microphone: {string.Join(", ", apps)}") : null;
         var c = _callMuted ? CallRed : CallOrange;
         CCallGlyph.Text = _callMuted ? GlyphMicOff : GlyphMic;
         CCallGlyph.Foreground = new SolidColorBrush(c);
         CCallMute.Background = new SolidColorBrush(Color.FromArgb(0x33, c.R, c.G, c.B));
-        CCallMute.ToolTip = _callMuted ? "Turn the microphone back on" : "Mute the microphone";
+        CCallMute.ToolTip = _callMuted ? Lang.T("Turn the microphone back on") : Lang.T("Mute the microphone");
         System.Windows.Automation.AutomationProperties.SetName(CCallMute, (string)CCallMute.ToolTip);
         CCallEq.Tint(_callMuted ? Color.FromArgb(0x80, 0xA1, 0xA1, 0xAA) : CallOrange);
         CCallEq.Visibility = _callMuted ? Visibility.Collapsed : Visibility.Visible;
@@ -92,10 +92,10 @@ public partial class IslandWindow
     internal bool MicChanged(bool? muted, bool worked)
     {
         if (_expanded || !IsVisible) return false;
-        if (muted is not { } off) Peek(Glyph.Warning, "There is no microphone", 2);
-        else if (!worked) Peek(Glyph.Warning, "Windows didn't allow that change", 2);
+        if (muted is not { } off) Peek(Glyph.Warning, Lang.T("There is no microphone"), 2);
+        else if (!worked) Peek(Glyph.Warning, Lang.T("Windows didn't allow that change"), 2);
         else if (_callTimer?.IsEnabled == true && !CallDemo) { CheckCallMute(); Pop(CCallGlyph, 0.6); Droplet(0.45); }
-        else Peek(off ? GlyphMicOff : GlyphMic, off ? "Microphone muted" : "Microphone on", 1.8);
+        else Peek(off ? GlyphMicOff : GlyphMic, off ? Lang.T("Microphone muted") : Lang.T("Microphone on"), 1.8);
         return true;
     }
 
@@ -139,7 +139,7 @@ public partial class IslandWindow
     {
         var mute = !_callMuted;
         if (CallDemo) _demoMuted = mute;   // the preview never touches the real microphone
-        else if (!Audio.SetMicMute(mute)) { Peek(Glyph.Warning, "Windows didn't allow that change", 1.6); return; }
+        else if (!Audio.SetMicMute(mute)) { Peek(Glyph.Warning, Lang.T("Windows didn't allow that change"), 1.6); return; }
         _callMuted = mute;
         PaintCall();
         UpdateCallDrive();
@@ -227,7 +227,7 @@ public partial class IslandWindow
         if (step > 0) Hub.Media.Next(); else Hub.Media.Previous();
         // The glass gives a little in the direction of the swipe and springs back.
         if (!_expanded) Springs.Kick(PillShift, SideEdge ? TranslateTransform.YProperty : TranslateTransform.XProperty, -step * 260, 0, 0.34, 0.5);
-        if (!_expanded && !S.PeekOnMediaChange) Peek(step > 0 ? "" : "", step > 0 ? "Next track" : "Previous track", 1.2);
+        if (!_expanded && !S.PeekOnMediaChange) Peek(step > 0 ? "" : "", step > 0 ? Lang.T("Next track") : Lang.T("Previous track"), 1.2);
         return true;
     }
 }

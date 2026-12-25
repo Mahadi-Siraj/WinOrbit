@@ -36,7 +36,7 @@ public sealed class WelcomeFlow : Border
         _done = done;
         var s = Hub.Settings;
         _original = new Original(s);
-        _starter = DesktopSets.Capture("Keep it simple");
+        _starter = DesktopSets.Capture(Lang.T("Keep it simple"));
         _starter.Id = Keep;
         _startup = WindowsIntegration.Startup.Enabled;
         SetResourceReference(StyleProperty, "Card");
@@ -55,7 +55,7 @@ public sealed class WelcomeFlow : Border
         _body.Children.Clear();
 
         var top = Ui.Grid("*,auto");
-        top.Children.Add(Ui.Text($"WELCOME TO WINORBIT  ·  STEP {_step + 1} OF {Steps}", "Text.Label", 10));
+        top.Children.Add(Ui.Text(Lang.F($"WELCOME TO WINORBIT  ·  STEP {_step + 1} OF {Steps}"), "Text.Label", 10));
         var dots = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         for (var i = 0; i < Steps; i++)
         {
@@ -68,10 +68,10 @@ public sealed class WelcomeFlow : Border
 
         var (title, text) = _step switch
         {
-            0 => ("Make this desktop yours", "Try a layout on your wallpaper. Your desktop stays as it is until you choose Apply and continue."),
-            1 => ("Pick your colours", "Solid black is the lightest and suits any wallpaper. Glass shows the wallpaper through it. Changes appear on your desktop right away."),
-            2 => ("Meet your island", "It sits at the edge of your screen and grows when something happens. Pick a look; the real one follows."),
-            _ => ("Last few switches", "Each one can be changed later in Settings."),
+            0 => (Lang.T("Make this desktop yours"), Lang.T("Try a layout on your wallpaper. Your desktop stays as it is until you choose Apply and continue.")),
+            1 => (Lang.T("Pick your colours"), Lang.T("Solid black is the lightest and suits any wallpaper. Glass shows the wallpaper through it. Changes appear on your desktop right away.")),
+            2 => (Lang.T("Meet your island"), Lang.T("It sits at the edge of your screen and grows when something happens. Pick a look; the real one follows.")),
+            _ => (Lang.T("Last few switches"), Lang.T("Each one can be changed later in Settings.")),
         };
         _body.Children.Add(Ui.Text(title, "Text.Title", 24).With(t => t.Margin = new Thickness(0, 10, 0, 4)));
         _body.Children.Add(Ui.Text(text, "Text.Muted").With(t => { t.TextWrapping = TextWrapping.Wrap; t.Margin = new Thickness(0, 0, 0, 16); t.MaxWidth = 760; t.HorizontalAlignment = HorizontalAlignment.Left; }));
@@ -80,10 +80,11 @@ public sealed class WelcomeFlow : Border
 
         var nav = Ui.Grid("auto,*,auto,auto");
         nav.Margin = new Thickness(0, 18, 0, 2);
-        nav.Children.Add(Kit.Btn("Skip setup", Leave).With(b => b.ToolTip = "Keep everything as it is now"));
+        nav.Children.Add(Kit.Btn("Skip setup", Leave).With(b => b.ToolTip = Lang.T("Keep everything as it is now")));
         if (_step > 0) nav.Children.Add(Kit.Btn("Back", () => { _step = Move(_step, false); Render(); _owner()?.ToTop(); }, Glyph.Left).At(0, 2).With(b => b.Margin = new Thickness(0, 0, 8, 0)));
+        else nav.Children.Add(SettingsPage.LanguageBox("home").At(0, 1).With(b => { b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(12, 0, 0, 0); }));
         var last = _step == Steps - 1;
-        nav.Children.Add(Kit.Btn(last ? "Finish" : _step == 0 ? "Apply and continue" : "Next", () =>
+        nav.Children.Add(Kit.Btn(last ? "Finish|be done" : _step == 0 ? "Apply and continue" : "Next", () =>
         {
             if (last) { Finish(); return; }
             if (_step == 0) ApplyLook();
@@ -119,8 +120,8 @@ public sealed class WelcomeFlow : Border
                 Background = new ImageBrush(Island.IslandWindow.SampleCover().Art), Child = Ui.Icon(Glyph.Music, 17, "T.OnAccent") };
             row.Children.Add(cover);
             var song = new StackPanel { Margin = new Thickness(12, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-            song.Children.Add(Ui.Text("Golden Hour", "Text.Body", 14, FontWeights.SemiBold));
-            song.Children.Add(Ui.Text("Preview a song on your island. No sound plays.", "Text.Caption", 12).With(t => t.TextWrapping = TextWrapping.Wrap));
+            song.Children.Add(Ui.Text(Lang.T("Golden Hour"), "Text.Body", 14, FontWeights.SemiBold));
+            song.Children.Add(Ui.Text(Lang.T("Preview a song on your island. No sound plays."), "Text.Caption", 12).With(t => t.TextWrapping = TextWrapping.Wrap));
             row.Children.Add(song.At(0, 1));
             row.Children.Add(Kit.Btn("Try the island", () => Hub.Island.Demo("welcome-song"), Glyph.Music).At(0, 2));
             root.Children.Add(row);
@@ -169,7 +170,7 @@ public sealed class WelcomeFlow : Border
                 tick.Visibility = selected ? Visibility.Visible : Visibility.Hidden;
                 button.SetResourceReference(BorderBrushProperty, selected ? "T.Accent" : "T.Rim");
                 button.SetResourceReference(BackgroundProperty, selected ? "T.WashStrong" : "T.CardGlass");
-                System.Windows.Automation.AutomationProperties.SetName(button, name + (selected ? ", selected" : ""));
+                System.Windows.Automation.AutomationProperties.SetName(button, name + (selected ? Lang.T(", selected") : ""));
             }
         }
 
@@ -177,10 +178,10 @@ public sealed class WelcomeFlow : Border
         {
             var (icon, caption) = set.Id switch
             {
-                "set-orbit" => (Glyph.Music, "Music and motion"),
-                "set-poster" => (Glyph.Calendar, "Bold type and quotes"),
-                "set-terminal" => (Glyph.System, "Live system stats"),
-                _ => (Glyph.Tiles, "Your starting layout")
+                "set-orbit" => (Glyph.Music, Lang.T("Music and motion")),
+                "set-poster" => (Glyph.Calendar, Lang.T("Bold type and quotes")),
+                "set-terminal" => (Glyph.System, Lang.T("Live system stats")),
+                _ => (Glyph.Tiles, Lang.T("Your starting layout"))
             };
             var line = Ui.Grid("auto,*,auto");
             line.Children.Add(Ui.Icon(icon, 16, "T.Accent").With(t => t.Margin = new Thickness(0, 0, 10, 0)));
@@ -226,11 +227,11 @@ public sealed class WelcomeFlow : Border
         var island = sample.AddGlass(0.38, 0.05, 0.24, 0.12, pill, 14);
         var clock = new StackPanel { Margin = new Thickness(16, 12, 16, 12) };
         clock.Children.Add(Ui.Text(DateTime.Now.ToString("HH:mm"), "Text.Display", 34));
-        clock.Children.Add(Ui.Text(DateTime.Now.ToString("dddd d MMMM", CultureInfo.InvariantCulture), "Text.Caption", 11));
+        clock.Children.Add(Ui.Text(Fmt.On(DateTime.Now, "dddd d MMMM"), "Text.Caption", 11));
         var clockCard = sample.AddGlass(0.06, 0.3, 0.34, 0.5, clock, 18);
         var music = new StackPanel { Margin = new Thickness(16, 12, 16, 12) };
-        music.Children.Add(Ui.Text("NOW PLAYING", "Text.Label", 9.5));
-        music.Children.Add(Ui.Text("Your music", "Text.Body", 13, FontWeights.SemiBold).With(t => t.Margin = new Thickness(0, 6, 0, 2)));
+        music.Children.Add(Ui.Text(Lang.T("NOW PLAYING"), "Text.Label", 9.5));
+        music.Children.Add(Ui.Text(Lang.T("Your music"), "Text.Body", 13, FontWeights.SemiBold).With(t => t.Margin = new Thickness(0, 6, 0, 2)));
         music.Children.Add(new ProgressBar { Value = 42, Height = 3, Margin = new Thickness(0, 8, 0, 0) });
         var musicCard = sample.AddGlass(0.56, 0.36, 0.38, 0.4, music, 18);
         Dress(island, Hub.Settings.Island.Material);
@@ -241,7 +242,7 @@ public sealed class WelcomeFlow : Border
         frame.SizeChanged += (_, _) => frame.Clip = new RectangleGeometry(new Rect(0, 0, frame.ActualWidth, frame.ActualHeight), 16, 16);
         root.Children.Add(frame);
         // Under software rendering no glass gets a lens, so say why the sample can't show the difference.
-        var noGpu = Ui.Text("This window is being drawn without the graphics card, so the sample can't show the lens. The island and widgets show it whenever the graphics card draws them.", "Text.Caption", 11.5)
+        var noGpu = Ui.Text(Lang.T("This window is being drawn without the graphics card, so the sample can't show the lens. The island and widgets show it whenever the graphics card draws them."), "Text.Caption", 11.5)
             .With(t => { t.TextWrapping = TextWrapping.Wrap; t.Margin = new Thickness(2, -6, 0, 12); t.Visibility = Visibility.Collapsed; });
         sample.Loaded += (_, _) => noGpu.Visibility = LiquidGlassEffect.Usable(sample) ? Visibility.Collapsed : Visibility.Visible;
         root.Children.Add(noGpu);
@@ -249,11 +250,11 @@ public sealed class WelcomeFlow : Border
         var liquid = Hub.Theme.LiquidShowing;
         var solid = Hub.Theme.Glass.TintOpacity >= 1;
         var choices = Ui.Grid("*,8,*,8,*");
-        choices.Children.Add(Choice(Option(Glyph.Moon, Hub.Theme.IsDark ? "Black" : "White", "One solid colour. Easy to read, and the lightest on your PC."),
+        choices.Children.Add(Choice(Option(Glyph.Moon, Hub.Theme.IsDark ? Lang.T("Black") : Lang.T("White"), Lang.T("One solid colour. Easy to read, and the lightest on your PC.")),
             solid, "Solid black or white", () => Wear(() => Hub.Theme.Use(ThemeEngine.FirstLook))));
-        choices.Children.Add(Choice(Option(Glyph.Drop, "Liquid glass", "Edges bend and magnify your wallpaper like a real lens."),
+        choices.Children.Add(Choice(Option(Glyph.Drop, Lang.T("Liquid glass"), Lang.T("Edges bend and magnify your wallpaper like a real lens.")),
             liquid, "Liquid glass", () => Wear(() => Hub.Theme.SetLiquidGlass(true))).At(0, 2));
-        choices.Children.Add(Choice(Option(Glyph.Picture, "Frosted glass", "Soft and see-through, with no lens."),
+        choices.Children.Add(Choice(Option(Glyph.Picture, Lang.T("Frosted glass"), Lang.T("Soft and see-through, with no lens.")),
             !liquid && !solid, "Frosted glass", () => Wear(() =>
             {
                 if (Hub.Theme.Glass.TintOpacity >= 1) Hub.Theme.Use(ThemeEngine.LiquidFallback);
@@ -319,7 +320,7 @@ public sealed class WelcomeFlow : Border
                 ? "5 minutes after it starts and every 48 hours, WinOrbit asks the Microsoft Store whether there's a newer version, and a card lets you update through the Store. If internet access is off, this turns it on for updates only."
                 : "Every 48 hours WinOrbit asks GitHub for the latest version number, and a card links you straight to the download when there's a new one. Nothing is installed by itself. If internet access is off, this turns it on for updates only.",
             s.Privacy.UpdateCheck && s.Privacy.NetworkAllowed, v => Updates.SetAutomatic(v), true, Glyph.Download));
-        root.Children.Add(Ui.Text($"Press {s.General.HotkeyLauncher} anywhere to search apps and settings.", "Text.Caption", 12).With(t => t.Margin = new Thickness(2, 10, 0, 0)));
+        root.Children.Add(Ui.Text(Lang.F($"Press {s.General.HotkeyLauncher} anywhere to search apps and settings."), "Text.Caption", 12).With(t => t.Margin = new Thickness(2, 10, 0, 0)));
         return root;
     }
 

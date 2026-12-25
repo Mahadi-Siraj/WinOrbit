@@ -43,17 +43,17 @@ public static class WidgetCatalog
     /// </summary>
     public static readonly (string Kind, string Variant, string Name, string About, string Size)[] Companions =
     {
-        ("media", "record", "Now playing · Record", "The cover is the sleeve, and the record slides out and turns. Turn it by hand to move through the song.", "m"),
-        ("media", "caption", "Now playing · Caption", "The song between two hairlines, centred. Controls show on hover.", "m"),
-        ("media", "listening", "Now you're listening", "The artist and the song under a spaced heading, the song in the accent colour.", "w"),
-        ("visualiser", "", "Music line", "A thin line that moves with what's playing. Rests flat when nothing plays.", "m"),
-        ("words", "", "Words", "The line being sung, on your wallpaper. Nothing between songs. Needs synced lyrics.", "w"),
-        ("quote", "", "Quote", "A quote a day with its author in the accent colour, or your own.", "w"),
-        ("battery", "", "Battery", "Charge as a slim outline and a percentage, with time left.", "s"),
-        ("drives", "", "Drive space · Diamonds", "Each drive as a diamond that fills up, free space beside it.", "m"),
-        ("system", "slashes", "System · Slashes", "CPU, RAM and GPU as a terminal readout of slashes.", "m"),
-        ("weather", "line", "Weather · Line", "The place and the sky in spaced capitals. Needs weather turned on.", "m"),
-        ("recyclebin", "label", "Recycle bin · Label", "Files and size beside the bin. Double-click opens it.", "m"),
-        ("launcher", "icons", "Launcher · Icon row", "Your apps as one row of monochrome icons, no names.", "m"),
+        ("media", "record", Lang.T("Now playing · Record"), Lang.T("The cover is the sleeve, and the record slides out and turns. Turn it by hand to move through the song."), "m"),
+        ("media", "caption", Lang.T("Now playing · Caption"), Lang.T("The song between two hairlines, centred. Controls show on hover."), "m"),
+        ("media", "listening", Lang.T("Now you're listening"), Lang.T("The artist and the song under a spaced heading, the song in the accent colour."), "w"),
+        ("visualiser", "", Lang.T("Music line"), Lang.T("A thin line that moves with what's playing. Rests flat when nothing plays."), "m"),
+        ("words", "", "Words", Lang.T("The line being sung, on your wallpaper. Nothing between songs. Needs synced lyrics."), "w"),
+        ("quote", "", "Quote", Lang.T("A quote a day with its author in the accent colour, or your own."), "w"),
+        ("battery", "", "Battery", Lang.T("Charge as a slim outline and a percentage, with time left."), "s"),
+        ("drives", "", Lang.T("Drive space · Diamonds"), Lang.T("Each drive as a diamond that fills up, free space beside it."), "m"),
+        ("system", "slashes", Lang.T("System · Slashes"), Lang.T("CPU, RAM and GPU as a terminal readout of slashes."), "m"),
+        ("weather", "line", Lang.T("Weather · Line"), Lang.T("The place and the sky in spaced capitals. Needs weather turned on."), "m"),
+        ("recyclebin", "label", Lang.T("Recycle bin · Label"), Lang.T("Files and size beside the bin. Double-click opens it."), "m"),
+        ("launcher", "icons", Lang.T("Launcher · Icon row"), Lang.T("Your apps as one row of monochrome icons, no names."), "m"),
     };
 }

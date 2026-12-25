@@ -97,8 +97,8 @@ public static class Log
 
     public static string Tail(int lines = 60)
     {
-        try { return File.Exists(File_) ? string.Join(Environment.NewLine, File.ReadLines(File_).TakeLast(lines)) : "(log is empty)"; }
-        catch { return "(log unavailable)"; }
+        try { return File.Exists(File_) ? string.Join(Environment.NewLine, File.ReadLines(File_).TakeLast(lines)) : Lang.T("(log is empty)"); }
+        catch { return Lang.T("(log unavailable)"); }
     }
 }
 

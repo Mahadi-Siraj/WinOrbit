@@ -15,8 +15,14 @@ namespace WinOrbit.Shell.Pages;
 // =================================================================================================
 public sealed class WallpaperPage : PageBase
 {
-    public override string Title => "Wallpaper & Gradients";
-    public override string Subtitle => "WinOrbit reads your wallpaper locally, extracts its colours and blends every surface into it.";
+    private static string FitName(WallpaperFit fit) => fit switch
+    {
+        WallpaperFit.Center => Lang.T("Center"), WallpaperFit.Tile => Lang.T("Tile"), WallpaperFit.Stretch => Lang.T("Stretch"),
+        WallpaperFit.Fit => Lang.T("Fit"), WallpaperFit.Fill => Lang.T("Fill"), _ => Lang.T("Span")
+    };
+
+    public override string Title => Lang.T("Wallpaper & Gradients");
+    public override string Subtitle => Lang.T("WinOrbit reads your wallpaper locally, extracts its colours and blends every surface into it.");
 
     private Border? _gradientPreview;
     private StackPanel? _stops;
@@ -33,13 +39,13 @@ public sealed class WallpaperPage : PageBase
 
         var info = new StackPanel();
         var path = Hub.Wallpaper.CurrentPath;
-        info.Children.Add(Ui.Text("CURRENT WALLPAPER", "Text.Label"));
-        var liveName = Hub.Wallpaper.UsingLiveCapture ? $"{Hub.Wallpaper.LiveApp} (live)" : null;
-        info.Children.Add(Ui.Text(liveName ?? (string.IsNullOrEmpty(path) ? "Solid colour" : Path.GetFileName(path)), "Text.Sub", 15).With(t => { t.Margin = new Thickness(0, 4, 0, 2); t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; }));
-        info.Children.Add(Ui.Text((Hub.Wallpaper.UsingLiveCapture ? $"Snapshot {Hub.Wallpaper.LastCapture:HH:mm} · " : $"Fit: {Hub.Wallpaper.Fit} · ") + $"{(Hub.Wallpaper.Palette.AverageLuminance > 0.5 ? "bright" : "dark")} image" + (Monitors.All().Count > 1 ? $" · {Monitors.All().Count} displays" : ""), "Text.Caption", 12));
-        info.Children.Add(Ui.Text("EXTRACTED PALETTE", "Text.Label").With(t => t.Margin = new Thickness(0, 18, 0, 8)));
+        info.Children.Add(Ui.Text(Lang.T("CURRENT WALLPAPER"), "Text.Label"));
+        var liveName = Hub.Wallpaper.UsingLiveCapture ? Lang.F($"{Hub.Wallpaper.LiveApp} (live)") : null;
+        info.Children.Add(Ui.Text(liveName ?? (string.IsNullOrEmpty(path) ? Lang.T("Solid colour") : Path.GetFileName(path)), "Text.Sub", 15).With(t => { t.Margin = new Thickness(0, 4, 0, 2); t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; }));
+        info.Children.Add(Ui.Text((Hub.Wallpaper.Palette.AverageLuminance > 0.5 ? Lang.F($"{(Hub.Wallpaper.UsingLiveCapture ? Lang.F($"Snapshot {Hub.Wallpaper.LastCapture:HH:mm} · ") : Lang.F($"Fit: {FitName(Hub.Wallpaper.Fit)} · "))}bright image{(Monitors.All().Count > 1 ? Lang.F($" · {Monitors.All().Count} displays") : "")}") : Lang.F($"{(Hub.Wallpaper.UsingLiveCapture ? Lang.F($"Snapshot {Hub.Wallpaper.LastCapture:HH:mm} · ") : Lang.F($"Fit: {FitName(Hub.Wallpaper.Fit)} · "))}dark image{(Monitors.All().Count > 1 ? Lang.F($" · {Monitors.All().Count} displays") : "")}")), "Text.Caption", 12));
+        info.Children.Add(Ui.Text(Lang.T("EXTRACTED PALETTE"), "Text.Label").With(t => t.Margin = new Thickness(0, 18, 0, 8)));
         info.Children.Add(HomePage.PaletteStrip(30, c => ThemeSpread.Change(() => Hub.Theme.Edit(x => { x.AccentFromWallpaper = false; x.AccentDark = ColorMath.Hex(ColorMath.ForMode(c, true)); x.AccentLight = ColorMath.Hex(ColorMath.ForMode(c, false)); }))));
-        info.Children.Add(Ui.Text("Click a colour to use it as your accent.", "Text.Caption", 11.5));
+        info.Children.Add(Ui.Text(Lang.T("Click a colour to use it as your accent."), "Text.Caption", 11.5));
         info.Children.Add(Kit.Buttons(
             Kit.Btn("Change wallpaper", () => Island.IslandWindow.OpenUri("ms-settings:personalization-background"), Glyph.Picture),
             Kit.Btn("Re-scan", async () => { await Hub.Wallpaper.RefreshAsync(true); Rebuild(); }, Glyph.Refresh)).With(b => b.Margin = new Thickness(0, 16, 0, 0)));
@@ -52,7 +58,7 @@ public sealed class WallpaperPage : PageBase
                 Hub.Settings.WallpaperAutoExtract = v; Hub.Store.Save(); Hub.Theme.Apply();
             }, false),
             Kit.ToggleRow("Match live wallpapers", Hub.Wallpaper.LiveApp is { } app
-                    ? $"{app} is drawing your desktop. WinOrbit takes an in-memory snapshot of just the wallpaper layer every few minutes (paused during fullscreen apps) so the glass matches what you see. Nothing is saved to disk."
+                    ? Lang.F($"{app} is drawing your desktop. WinOrbit takes an in-memory snapshot of just the wallpaper layer every few minutes (paused during fullscreen apps) so the glass matches what you see. Nothing is saved to disk.")
                     : "For Wallpaper Engine and Lively Wallpaper. Takes an in-memory snapshot of just the wallpaper layer every few minutes; never captures other windows.",
                 Hub.Settings.LiveWallpaperCapture, async v => { Hub.Settings.LiveWallpaperCapture = v; Hub.Store.Save(); await Hub.Wallpaper.RefreshAsync(true); Rebuild(); }),
             Kit.Row("Updates", "Changes are detected the moment Windows reports a new wallpaper or slideshow image — no polling.", Kit.Chip("Automatic", "T.Good", Glyph.Check)))));
@@ -89,8 +95,8 @@ public sealed class WallpaperPage : PageBase
         foreach (var (name, stops) in GradientPresets)
         {
             var def = new GradientDef { FromWallpaper = false, Angle = 135, Stops = stops.Select((c, i) => new GradientStopDef(c, i / (double)(stops.Length - 1))).ToList() };
-            var b = new Border { Width = 132, Height = 76, Margin = new Thickness(6), CornerRadius = new CornerRadius(12), Cursor = Cursors.Hand, Background = ThemeEngine.BuildGradient(def, def.Stops, 1), ToolTip = "Use " + name };
-            b.Child = Ui.Text(name, "Text.Caption", 11.5, FontWeights.SemiBold).With(t => { t.Foreground = Brushes.White; t.VerticalAlignment = VerticalAlignment.Bottom; t.Margin = new Thickness(10, 0, 0, 8); });
+            var b = new Border { Width = 132, Height = 76, Margin = new Thickness(6), CornerRadius = new CornerRadius(12), Cursor = Cursors.Hand, Background = ThemeEngine.BuildGradient(def, def.Stops, 1), ToolTip = Lang.F($"Use {Lang.T(name)}") };
+            b.Child = Ui.Text(Lang.T(name), "Text.Caption", 11.5, FontWeights.SemiBold).With(t => { t.Foreground = Brushes.White; t.VerticalAlignment = VerticalAlignment.Bottom; t.Margin = new Thickness(10, 0, 0, 8); });
             b.MouseLeftButtonUp += (_, _) =>
             {
                 Hub.Theme.Edit(t => { t.Gradient.FromWallpaper = false; t.Gradient.Stops = def.Stops.Select(s => new GradientStopDef(s.Color, s.Offset)).ToList(); });
@@ -133,11 +139,11 @@ public sealed class WallpaperPage : PageBase
         for (var i = 0; i < list.Count; i++)
         {
             var index = i;
-            var field = new ColorField(ColorMath.Parse(list[i].Color), $"Stop {i + 1} colour");
+            var field = new ColorField(ColorMath.Parse(list[i].Color), Lang.F($"Stop {i + 1} colour"));
             field.Changed += c => Edit(t => t.Gradient.Stops[index].Color = ColorMath.Hex(c));
             var row = Kit.Buttons(field,
                 Kit.Slider(0, 1, list[i].Offset, v => Edit(t => t.Gradient.Stops[index].Offset = Math.Round(v, 3)), v => $"{v * 100:0}%", 180)
-                    .With(s => Kit.NameFromLabel(s, $"Stop {index + 1} position", null)),
+                    .With(s => Kit.NameFromLabel(s, Lang.F($"Stop {index + 1} position"), null)),
                 Ui.IconButton(Glyph.Delete, "Remove stop", () => { if (Hub.Theme.Current.Gradient.Stops.Count <= 2) return; Edit(t => t.Gradient.Stops.RemoveAt(index)); RenderStops(); }));
             row.Margin = new Thickness(0, 4, 0, 4);
             _stops.Children.Add(row);
@@ -165,29 +171,29 @@ public sealed class WallpaperPage : PageBase
 // =================================================================================================
 public sealed class IslandPage : PageBase
 {
-    public override string Title => "Dynamic Island";
-    public override string Subtitle => "Click it to open, scroll on it for volume, drag it to move. " + Hub.Settings.General.HotkeyIsland + " opens it from the keyboard.";
+    public override string Title => Lang.T("Dynamic Island");
+    public override string Subtitle => Lang.F($"Click it to open, scroll on it for volume, drag it to move. {Hub.Settings.General.HotkeyIsland} opens it from the keyboard.");
     private static IslandSettings S => Hub.Settings.Island;
     /// <summary>How long copies can be kept; 0 is until WinOrbit quits.</summary>
     private static readonly int[] ClipHours = [0, 1, 8, 24];
     /// <summary>What a tab is for, shown under its name in Island layout.</summary>
     private static string TabBlurb(string id) => id switch
     {
-        "media" => "Artwork, progress, transport, volume and lyrics.",
-        "system" => "CPU, memory, GPU (with temperature on NVIDIA), network, disk.",
-        "controls" => "Volume, brightness (DDC/CI), Wi-Fi, Bluetooth and quick toggles.",
-        "focus" => "Pomodoro, countdown and stopwatch.",
-        "calendar" => "The month, your events (kept on this PC) and reminders.",
-        "day" => "Study, work and business time, water, what is next and to do, on one line. Names and goals below.",
-        "weather" => "Now, the next hours and days. Needs weather turned on in Settings › Privacy.",
-        "notes" => "A scratchpad saved on this PC.",
-        "clipboard" => "Recent copies: text, links, images, files. Needs Clipboard history.",
-        "shelf" => "Drag files onto the island to park them; drag them out into any app later.",
-        "agents" => "AI coding sessions and when one needs you (Coding agents, below).",
-        "usage" => "Claude Code usage: the 5-hour window, 7 days, today (AI usage, below).",
-        "notifications" => "Your Windows notifications (Notifications, below).",
-        "wallpaper" => "Change the desktop picture from a folder: previous, shuffle, next, undo. Off until you turn it on.",
-        "ai" => "Ask an AI model. Turn it on in AI chat below: it has its own setup.",
+        "media" => Lang.T("Artwork, progress, transport, volume and lyrics."),
+        "system" => Lang.T("CPU, memory, GPU (with temperature on NVIDIA), network, disk."),
+        "controls" => Lang.T("Volume, brightness (DDC/CI), Wi-Fi, Bluetooth and quick toggles."),
+        "focus" => Lang.T("Pomodoro, countdown and stopwatch."),
+        "calendar" => Lang.T("The month, your events (kept on this PC) and reminders."),
+        "day" => Lang.T("Study, work and business time, water, what is next and to do, on one line. Names and goals below."),
+        "weather" => Lang.T("Now, the next hours and days. Needs weather turned on in Settings › Privacy."),
+        "notes" => Lang.T("A scratchpad saved on this PC."),
+        "clipboard" => Lang.T("Recent copies: text, links, images, files. Needs Clipboard history."),
+        "shelf" => Lang.T("Drag files onto the island to park them; drag them out into any app later."),
+        "agents" => Lang.T("AI coding sessions and when one needs you (Coding agents, below)."),
+        "usage" => Lang.T("Claude Code usage: the 5-hour window, 7 days, today (AI usage, below)."),
+        "notifications" => Lang.T("Your Windows notifications (Notifications, below)."),
+        "wallpaper" => Lang.T("Change the desktop picture from a folder: previous, shuffle, next, undo. Off until you turn it on."),
+        "ai" => Lang.T("Ask an AI model. Turn it on in AI chat below: it has its own setup."),
         _ => "",
     };
 
@@ -201,7 +207,7 @@ public sealed class IslandPage : PageBase
         var current = Array.FindIndex(presets, p => Math.Abs(p.W - S.PanelWidth) < 1 && Math.Abs(p.H - S.PanelHeight) < 1);
         var sizeNote = new TextBlock { FontSize = 12, Margin = new Thickness(0, 2, 0, 0) };
         sizeNote.SetResourceReference(TextBlock.ForegroundProperty, "T.Text2");
-        void Note() => sizeNote.Text = $"Opens at {S.PanelWidth:0} × {S.PanelHeight:0} (Control Centre {S.PanelHeight + 76:0} tall), times the island's Scale.";
+        void Note() => sizeNote.Text = Lang.F($"Opens at {S.PanelWidth:0} × {S.PanelHeight:0} (Control Centre {S.PanelHeight + 76:0} tall), times the island's Scale.");
         Note();
         void Resize(double w, double h)
         {
@@ -221,7 +227,7 @@ public sealed class IslandPage : PageBase
         var preview = new Island.TabBarPreview { Margin = new Thickness(0, 4, 0, 10) };
         var picker = new Island.TabPicker(false, TabBlurb);
         picker.Changed += () => { Save(); preview.Refresh(); };
-        picker.NeedsSetup += _ => Hub.Island.Peek(Glyph.Info, "Turn on AI chat below: it has its own setup");
+        picker.NeedsSetup += _ => Hub.Island.Peek(Glyph.Info, Lang.T("Turn on AI chat below: it has its own setup"));
         var sets = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
         foreach (var (pname, hint, ids) in Island.TabChoice.Presets)
         {
@@ -235,20 +241,20 @@ public sealed class IslandPage : PageBase
         tabs.Children.Add(picker);
         var folder = new TextBlock { FontSize = 12, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 300 };
         folder.SetResourceReference(TextBlock.ForegroundProperty, "T.Text2");
-        void FolderNote() => folder.Text = string.IsNullOrEmpty(S.WallpaperFolder) ? "Automatic" : System.IO.Path.GetFileName(S.WallpaperFolder.TrimEnd('\\', '/')) is { Length: > 0 } n ? n : S.WallpaperFolder;
+        void FolderNote() => folder.Text = string.IsNullOrEmpty(S.WallpaperFolder) ? Lang.T("Automatic") : System.IO.Path.GetFileName(S.WallpaperFolder.TrimEnd('\\', '/')) is { Length: > 0 } n ? n : S.WallpaperFolder;
         FolderNote();
         var wallpaperRow = Kit.Row("Wallpaper tab folder", "Where the Wallpaper tab finds pictures. Automatic uses the folder of your current wallpaper.",
             Kit.Buttons(folder,
                 Kit.Btn("Choose…", () =>
                 {
-                    var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Choose a folder of wallpapers" };
+                    var dlg = new Microsoft.Win32.OpenFolderDialog { Title = Lang.T("Choose a folder of wallpapers") };
                     if (dlg.ShowDialog() != true) return;
                     S.WallpaperFolder = dlg.FolderName;
                     FolderNote();
                     Save();
                 }, tooltip: "Choose the Wallpaper tab folder"),
                 Kit.Btn("Automatic", () => { S.WallpaperFolder = ""; FolderNote(); Save(); }, tooltip: "Let the Wallpaper tab pick the folder")));
-        System.Windows.Automation.AutomationProperties.SetName(folder, "Wallpaper tab folder");
+        System.Windows.Automation.AutomationProperties.SetName(folder, Lang.T("Wallpaper tab folder"));
         return Kit.Fold(Glyph.Tiles, "Island layout", "Which tabs it has, in which order, and how big it opens.", "Keep only what you use, in the order you like, at the size you like. On the island, ←/→ or the number keys switch between tabs.", Kit.FoldState.None,
             size, tabs, wallpaperRow, ControlTilesRow(),
             Kit.Row("Reset", "Standard size, every tab back in its usual order.", Kit.Btn("Reset layout", () => { S.TabOrder.Clear(); Resize(460, 290); Rebuild(); }), false));
@@ -271,7 +277,7 @@ public sealed class IslandPage : PageBase
                 box.IsChecked = on;
                 box.IsEnabled = on ? shown.Count > 1 : !full;
             }
-            note.Text = full ? "All eight places are taken. Switch one off to swap it for another." : $"{shown.Count} of eight places used. A new one goes to the end.";
+            note.Text = full ? Lang.T("All eight places are taken. Switch one off to swap it for another.") : Lang.F($"{shown.Count} of eight places used. A new one goes to the end.");
         }
         foreach (var (id, name) in Island.ControlTiles.All)
         {
@@ -306,23 +312,23 @@ public sealed class IslandPage : PageBase
         {
             var kind = d.Of(id);
             var name = new TextBox { Text = Hub.Day.Name(id), Width = 110, MaxLength = 16, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
-            var usual = DaySettings.NameOf(id);
-            System.Windows.Automation.AutomationProperties.SetName(name, usual + ": its name");
+            var usual = DaySettings.Shown(id, null);
+            System.Windows.Automation.AutomationProperties.SetName(name, Lang.F($"{usual}: its name"));
             name.LostFocus += (_, _) =>
             {
-                kind.Name = name.Text.Trim() is { Length: > 0 } n ? n : usual;
-                name.Text = kind.Name;
+                kind.Name = name.Text.Trim() is { Length: > 0 } n && n != usual ? n : DaySettings.NameOf(id);
+                name.Text = Hub.Day.Name(id);
                 Keep();
             };
-            var goal = Kit.Slider(0, 600, kind.GoalMinutes, v => { kind.GoalMinutes = (int)Math.Round(v); Keep(); }, v => v < 1 ? "No goal" : DayMath.Long(TimeSpan.FromMinutes(Math.Round(v))), 150, 15);
-            Kit.NameFromLabel(goal, usual + ": goal for a day", null);
+            var goal = Kit.Slider(0, 600, kind.GoalMinutes, v => { kind.GoalMinutes = (int)Math.Round(v); Keep(); }, v => v < 1 ? Lang.T("No goal") : DayMath.Long(TimeSpan.FromMinutes(Math.Round(v))), 150, 15);
+            Kit.NameFromLabel(goal, Lang.F($"{usual}: goal for a day"), null);
             rows.Add(Kit.Row(usual, "What you call it, and how much of it you want in a day.", Kit.Buttons(name, goal)));
         }
         rows.Add(Kit.SliderRow("Glasses of water a day", null, 1, 20, Hub.Day.WaterGoal, v => { d.WaterGoal = (int)Math.Round(v); Keep(); }, v => $"{v:0}", step: 1));
         var every = new[] { 0, 60, 90, 120 };
         rows.Add(Kit.Row("Remind me to drink", "A card on the island when that long has passed without a glass, between 7 in the morning and 10 at night. Not after you had enough for the day.",
             Kit.Segmented(new[] { "Off", "1 h", "1½ h", "2 h" }, Math.Max(0, Array.IndexOf(every, d.WaterEvery)), i => { d.WaterEvery = every[i]; Keep(); }, "Remind me to drink")));
-        rows.Add(Try(("Water card", "water"), ("Ended while asleep", "day-ended")));
+        rows.Add(Try((Lang.T("Water card"), "water"), (Lang.T("Ended while asleep"), "day-ended")));
         return Kit.Fold(Island.IslandWindow.GlyphDay, "Your day", "Time for study and work, and water.", "Three things you spend time on, each with its own colour, and the glasses you drink.", Kit.FoldState.First, [.. rows]);
     }
 
@@ -330,7 +336,7 @@ public sealed class IslandPage : PageBase
         Kit.Row("Open the Skylight", "The sky over your town as it is right now fills the screen, with the time standing behind the hills. Drag to move through the day, point at a light for its name. Worked out on this PC, with nothing sent anywhere.",
             Kit.Btn("Open", WinOrbit.Skylight.Skylight.Open, tooltip: "Open the Skylight"), false),
         Kit.Row("When I step away", "With nobody at the PC, the Skylight opens by itself, and goes at the first touch. It stays away from videos, calls, games and presentations. The screen still turns off when Windows is set to.",
-            Kit.Combo(StepAway.Choices.Select(m => m == 0 ? "Off" : m == 1 ? "After 1 minute" : $"After {m} minutes"), Math.Max(0, Array.IndexOf(StepAway.Choices, Hub.Settings.General.SkylightAway)),
+            Kit.Combo(StepAway.Choices.Select(m => m == 0 ? Lang.T("Off") : m == 1 ? Lang.T("After 1 minute") : Lang.F($"After {m} minutes")), Math.Max(0, Array.IndexOf(StepAway.Choices, Hub.Settings.General.SkylightAway)),
                 i => { Hub.Settings.General.SkylightAway = StepAway.Choices[i]; Hub.Store.Save(); Hub.StepAway.Renew(); }, 150)));
 
     private static Border MusicModeSection()
@@ -342,14 +348,14 @@ public sealed class IslandPage : PageBase
         var file = new TextBlock { FontSize = 12, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 240 };
         file.SetResourceReference(TextBlock.ForegroundProperty, "T.Text2");
         FrameworkElement? own = null;
-        void Say(string text) { file.Text = text; System.Windows.Automation.AutomationProperties.SetName(file, "Music Mode picture: " + text); }
+        void Say(string text) { file.Text = text; System.Windows.Automation.AutomationProperties.SetName(file, Lang.F($"Music Mode picture: {text}")); }
         async void Own()
         {
             string path = o.Picture, name = System.IO.Path.GetFileName(path);
             own!.Visibility = o.Background == "picture" ? Visibility.Visible : Visibility.Collapsed;
-            Say(path.Length == 0 ? "None chosen" : name);
+            Say(path.Length == 0 ? Lang.T("None chosen") : name);
             // A drive that is gone can take seconds to say so.
-            if (o.Background == "picture" && path.Length > 0 && !await Task.Run(() => System.IO.File.Exists(path)) && path == o.Picture) Say("Not found: " + name);
+            if (o.Background == "picture" && path.Length > 0 && !await Task.Run(() => System.IO.File.Exists(path)) && path == o.Picture) Say(Lang.F($"Not found: {name}"));
         }
         own = Kit.Row("Your picture", "It is darkened so that the words stay easy to read. You can also drop a picture on Music Mode.", Kit.Buttons(file, Kit.Btn("Choose…", () =>
         {
@@ -378,7 +384,7 @@ public sealed class IslandPage : PageBase
             own,
             Kit.ToggleRow("Edge light", "A light in the cover's colours goes round the edge, a little brighter when the music is louder.", o.EdgeLight, v => { o.EdgeLight = v; Keep(); }),
             Kit.Row("When I step away", "With music on and nobody at the PC, Music Mode opens by itself, and goes at the first touch. It stays away from videos, calls, games and presentations. The screen still turns off when Windows is set to.",
-                Kit.Combo(StepAway.Choices.Select(m => m == 0 ? "Off" : m == 1 ? "After 1 minute" : $"After {m} minutes"), Math.Max(0, Array.IndexOf(StepAway.Choices, o.WhenAway)), i => { o.WhenAway = StepAway.Choices[i]; Keep(); Hub.StepAway.Renew(); }, 150)),
+                Kit.Combo(StepAway.Choices.Select(m => m == 0 ? Lang.T("Off") : m == 1 ? Lang.T("After 1 minute") : Lang.F($"After {m} minutes")), Math.Max(0, Array.IndexOf(StepAway.Choices, o.WhenAway)), i => { o.WhenAway = StepAway.Choices[i]; Keep(); Hub.StepAway.Renew(); }, 150)),
             Kit.Adv(Kit.ToggleRow("Lite mode", "No drifting, no glow, no opening animation. WinOrbit does this by itself on battery and on PCs with weak graphics.", o.Lite, v => { o.Lite = v; Keep(); })),
             Kit.Adv(SettingsPage.HotkeyRow("Shortcut to open or close it", Hub.Settings.General.HotkeyMusic, v => Hub.Settings.General.HotkeyMusic = v, about: "None until you choose one: click the box, then press the keys together.")),
             Kit.Adv(Kit.SliderRow("Words for every song", "Some Bluetooth headphones play a moment late. Move the words later to match. One song that is off can be set in Music Mode's own options.",
@@ -394,7 +400,7 @@ public sealed class IslandPage : PageBase
         var a = Hub.Settings.Ai;
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 2, 0, 0), MaxWidth = 420 };
         status.SetResourceReference(TextBlock.ForegroundProperty, "T.Text2");
-        void Status() => status.Text = AiChat.NotReady() ?? "Ready. Open the island and pick the AI tab.";
+        void Status() => status.Text = AiChat.NotReady() ?? Lang.T("Ready. Open the island and pick the AI tab.");
         var details = new StackPanel();
 
         void Build()
@@ -404,7 +410,7 @@ public sealed class IslandPage : PageBase
             if (p.Id is "local" or "custom")
             {
                 var url = new TextBox { Text = AiChat.BaseUrl, Width = 260 };
-                System.Windows.Automation.AutomationProperties.SetName(url, "Address");
+                System.Windows.Automation.AutomationProperties.SetName(url, Lang.T("Address"));
                 url.LostFocus += (_, _) =>
                 {
                     if (AiChat.Current != p || !url.IsLoaded) return;
@@ -414,7 +420,7 @@ public sealed class IslandPage : PageBase
                     if (v.Length > 0 && AiEndpoint.Problem(p.Id, v) is { } problem)
                     {
                         url.Text = AiChat.BaseUrl;
-                        status.Text = problem + " Address unchanged.";
+                        status.Text = Lang.F($"{problem} Address unchanged.");
                         return;
                     }
                     a.BaseUrl = v == p.DefaultBase ? "" : v;
@@ -432,7 +438,7 @@ public sealed class IslandPage : PageBase
             {
                 var has = AiChat.HasKey(p.Id);
                 var box = new PasswordBox { Width = 190 };
-                System.Windows.Automation.AutomationProperties.SetName(box, "Key");
+                System.Windows.Automation.AutomationProperties.SetName(box, Lang.T("Key"));
                 var buttons = new List<UIElement> { box, Kit.Btn(has ? "Replace" : "Save key", () =>
                 {
                     if (box.Password.Trim().Length == 0) return;
@@ -442,11 +448,10 @@ public sealed class IslandPage : PageBase
                     Status();
                 }, accent: !has) };
                 if (has) buttons.Add(Kit.Btn("Remove", () => { AiChat.ForgetKey(p.Id); Hub.AiChat.Clear(); Build(); Status(); }));
-                details.Children.Add(Kit.Row("Your key", (has ? "A key is saved. " : "") + p.KeyHint
-                    + " It's kept in Windows Credential Manager (encrypted for your Windows account), never in WinOrbit's settings, and sent only to this service.", Kit.Buttons(buttons.ToArray())));
+                details.Children.Add(Kit.Row("Your key", Lang.F($"{(has ? Lang.T("A key is saved. ") : "")}{p.KeyHint} It's kept in Windows Credential Manager (encrypted for your Windows account), never in WinOrbit's settings, and sent only to this service."), Kit.Buttons(buttons.ToArray())));
             }
             var model = new TextBox { Text = AiChat.Model, Width = 200 };
-            System.Windows.Automation.AutomationProperties.SetName(model, "Model");
+            System.Windows.Automation.AutomationProperties.SetName(model, Lang.T("Model"));
             void SetModel(string v) { v = v.Trim(); model.Text = v.Length > 0 ? v : p.DefaultModel; a.Model = v == p.DefaultModel ? "" : v; Hub.Store.Save(); Status(); }
             model.LostFocus += (_, _) => SetModel(model.Text);
             Button? pick = null;
@@ -456,7 +461,7 @@ public sealed class IslandPage : PageBase
                 var names = p.Anthropic ? new List<string> { "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5" } : new List<string>();
                 if (!p.Anthropic)
                 {
-                    status.Text = "Asking the service for its models…";
+                    status.Text = Lang.T("Asking the service for its models…");
                     var token = Hub.AiChat.ModelListToken;
                     try
                     {
@@ -465,8 +470,8 @@ public sealed class IslandPage : PageBase
                         Status();
                     }
                     catch (Exception) when (token.IsCancellationRequested || pick?.IsLoaded != true) { return; }
-                    catch (Exception ex) { status.Text = ex is InvalidOperationException or AiException ? ex.Message : "Couldn't get the list: " + ex.Message; return; }
-                    if (names.Count == 0) { status.Text = "The service lists no models. For Ollama, download one first (ollama pull llama3.2)."; return; }
+                    catch (Exception ex) { status.Text = ex is InvalidOperationException or AiException ? ex.Message : Lang.F($"Couldn't get the list: {ex.Message}"); return; }
+                    if (names.Count == 0) { status.Text = Lang.T("The service lists no models. For Ollama, download one first (ollama pull llama3.2)."); return; }
                 }
                 var menu = new ContextMenu { PlacementTarget = pick, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
                 foreach (var n in names) menu.Items.Add(new MenuItem { Header = n, IsChecked = n == AiChat.Model }.With(m => m.Click += (_, _) => SetModel(n)));
@@ -507,7 +512,7 @@ public sealed class IslandPage : PageBase
         b = Kit.Btn(label, () =>
         {
             try { Clipboard.SetText(text()); } catch { return; }
-            b!.Content = "Copied";
+            b!.Content = Lang.T("Copied");
             var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
             t.Tick += (_, _) => { t.Stop(); b.Content = label; };
             t.Start();
@@ -519,7 +524,7 @@ public sealed class IslandPage : PageBase
 
     private void ImportCalendar()
     {
-        var dlg = new Microsoft.Win32.OpenFileDialog { Title = "Import calendar events", Filter = "Calendar file|*.ics;*.ical;*.ifb" };
+        var dlg = new Microsoft.Win32.OpenFileDialog { Title = Lang.T("Import calendar events"), Filter = Lang.T("Calendar file") + "|*.ics;*.ical;*.ifb" };
         if (dlg.ShowDialog() != true) return;
         try
         {
@@ -556,12 +561,12 @@ public sealed class IslandPage : PageBase
         {
             panel.Children.Clear();
             foreach (var app in list.ToList())
-                panel.Children.Add(Kit.Btn(app, () => { list.Remove(app); Save(); Fill(); }, Glyph.Cancel, tooltip: $"Remove {app}").With(b => b.Margin = new Thickness(0, 0, 8, 8)));
+                panel.Children.Add(Kit.Btn(app, () => { list.Remove(app); Save(); Fill(); }, Glyph.Cancel, tooltip: Lang.F($"Remove {app}")).With(b => b.Margin = new Thickness(0, 0, 8, 8)));
             panel.Children.Add(Kit.Btn("Add app…", () =>
             {
                 var apps = RunningApps.List().Where(a => !list.Contains(a.Process, StringComparer.OrdinalIgnoreCase)).ToList();
                 var options = apps.Select(a => a.Name.Equals(a.Process, StringComparison.OrdinalIgnoreCase) ? a.Name : $"{a.Name}  ({a.Process})").ToList();
-                options.Add("Type a program name…");
+                options.Add(Lang.T("Type a program name…"));
                 var i = Dialogs.Choose("Add app", "Apps open right now. Open the one you want first if it isn't here.", options);
                 if (i < 0) return;
                 var pick = i < apps.Count ? apps[i].Process : Dialogs.Prompt("Add app", "Program name, as in Task Manager's Details tab (e.g. obs64 or vlc.exe)", "", "Add")?.Trim();
@@ -587,7 +592,7 @@ public sealed class IslandPage : PageBase
                 Kit.Btn("Turn on", () => { S.Enabled = true; Save(); Rebuild(); }, null, true)));
 
         var monitors = Monitors.All();
-        var monitorOptions = new List<string> { "Primary display", "Every display" };
+        var monitorOptions = new List<string> { Lang.T("Primary display"), Lang.T("Every display") };
         monitorOptions.AddRange(monitors.Select(m => m.Label));
         var selected = S.Monitor == "primary" ? 0 : S.Monitor == "all" ? 1 : 2 + Math.Max(0, monitors.FindIndex(m => m.Device == S.Monitor));
         var size = Kit.Slider(0.8, 1.4, S.Scale, v => { if (Math.Abs(v - S.Scale) > 0.004) LookDesk.Change("direct:Size", () => S.Scale = Math.Round(v, 2)); }, v => $"{v * 100:0}%");
@@ -608,8 +613,8 @@ public sealed class IslandPage : PageBase
         {
             place.Children.Clear();
             place.Children.Add(Kit.Adv(Kit.SliderRow(Side ? "Vertical offset" : "Horizontal offset", "Distance from the middle of the edge. You can also drag the island.", -900, 900, S.OffsetX, v => { S.OffsetX = Math.Round(v); Save(); }, v => $"{v:0}")));
-            place.Children.Add(Kit.Adv(Kit.SliderRow($"Distance from {(S.Edge == "Top" ? "top" : S.Edge == "Bottom" ? "the taskbar" : "the edge")}", null, 0, 120, S.OffsetY, v => { S.OffsetY = Math.Round(v); Save(); }, v => $"{v:0} px")));
-            place.Children.Add(Kit.Row("Centre the island", S.OffsetX == 0 ? "It's exactly centred now." : $"It's {Math.Abs(S.OffsetX):0} px {(S.OffsetX < 0 ? (Side ? "above" : "left") : (Side ? "below" : "right"))} of centre.",
+            place.Children.Add(Kit.Adv(Kit.SliderRow(Lang.F($"Distance from {(S.Edge == "Top" ? Lang.T("top") : S.Edge == "Bottom" ? Lang.T("the taskbar") : Lang.T("the edge"))}"), null, 0, 120, S.OffsetY, v => { S.OffsetY = Math.Round(v); Save(); }, v => $"{v:0} px")));
+            place.Children.Add(Kit.Row("Centre the island", S.OffsetX == 0 ? "It's exactly centred now." : Lang.F($"It's {Math.Abs(S.OffsetX):0} px {(S.OffsetX < 0 ? (Side ? Lang.T("above") : Lang.T("left")) : (Side ? Lang.T("below") : Lang.T("right")))} of centre."),
                 Kit.Btn("Centre now", () => { Hub.Island.Centre(); Place(); }, Glyph.Check, true)));
         }
         Place();
@@ -640,10 +645,10 @@ public sealed class IslandPage : PageBase
         Children.Add(FeedbackSection.Greetings());
         string[] skies = ["Off", "Weather", "Snow", "Rain"];
         Children.Add(Kit.Fold(Glyph.Cloud, "Weather in the glass", "The small island as a snow globe, or a window in the rain.", null, Kit.FoldState.None,
-            Kit.WideRow("What falls", "Snow settles in the closed island and whirls up when you point at it, carry it or close it. Rain gathers in drops that run down now and then. " + (Hub.Weather.Enabled
-                    ? "With the weather shows whatever falls at your place, and nothing when it is dry. It checks the forecast about every half hour."
-                    : "With the weather needs Weather (with your place) in Settings › Privacy & network."),
-                Kit.Segmented(["Off", "With the weather", "Snow", "Rain"], Math.Max(0, Array.IndexOf(skies, S.WeatherInGlass)), i => { S.WeatherInGlass = skies[i]; Save(); })),
+            Kit.WideRow("What falls", Lang.F($"Snow settles in the closed island and whirls up when you point at it, carry it or close it. Rain gathers in drops that run down now and then. {(Hub.Weather.Enabled
+                    ? Lang.T("With the weather shows whatever falls at your place, and nothing when it is dry. It checks the forecast about every half hour.")
+                    : Lang.T("With the weather needs Weather (with your place) in Settings › Privacy & network."))}"),
+                Kit.Segmented(["Off", Lang.T("With the weather"), "Snow", "Rain"], Math.Max(0, Array.IndexOf(skies, S.WeatherInGlass)), i => { S.WeatherInGlass = skies[i]; Save(); })),
             Try(("Snow", "snow"), ("Rain", "drops"))));
         Children.Add(MusicModeSection());
         Children.Add(SkylightSection());
@@ -655,42 +660,42 @@ public sealed class IslandPage : PageBase
             Kit.ToggleRow("Volume and brightness meter", "Changing the volume — keyboard keys, the taskbar, scrolling on the island — or a laptop's brightness shows a glass meter in the capsule.", S.VolumeHud, v => { S.VolumeHud = v; Save(); }, false, Glyph.Volume),
             Kit.ToggleRow("Caps Lock, Num Lock and Scroll Lock", "A key cap with its light when you switch one. WinOrbit asks Windows whether the three lock lights are on about eight times a second; it never sees what you type.", S.LockKeyAlerts, v => { S.LockKeyAlerts = v; Save(); }, true, Glyph.Keyboard),
             Kit.Adv(Kit.ToggleRow("Keyboard language", "A key cap with the language (EN, BN, FR…) when you switch keyboards with Win+Space, Alt+Shift or the taskbar. Only runs when you have more than one keyboard: WinOrbit then asks Windows which keyboard the app in front uses, four times a second. It never sees what you type.", S.LanguageAlerts, v => { S.LanguageAlerts = v; Save(); }, true, Glyph.Globe)),
-            Try(("Volume", "volume"), ("Microphone", "mic"), ("Caps Lock", "caps"), ("Keyboard language", "language"))));
+            Try(("Volume", "volume"), ("Microphone", "mic"), (Lang.T("Caps Lock"), "caps"), (Lang.T("Keyboard language"), "language"))));
         Children.Add(Kit.Fold(Glyph.Bluetooth, "Devices and connections", "Wi-Fi, headphones, drives and Windows switching modes.", null, Kit.FoldState.Count,
             Kit.ToggleRow("Wi-Fi and Ethernet", "Connected (with the network's name), disconnected, and when the internet behind it is gone or back. Read locally from Windows; nothing is sent anywhere.", S.NetworkAlerts, v => { S.NetworkAlerts = v; Save(); }, true, Glyph.Wifi),
             Kit.ToggleRow("Bluetooth devices", "Your paired headphones, keyboards, mice and phones connecting and disconnecting.", S.BluetoothAlerts, v => { S.BluetoothAlerts = v; Save(); }, true, Glyph.Bluetooth),
             Kit.Adv(Kit.ToggleRow("USB devices", "Drives, mice, controllers and other USB devices plugged in or removed, by name.", S.UsbAlerts, v => { S.UsbAlerts = v; Save(); }, true, Glyph.Usb)),
             Kit.Adv(Kit.ToggleRow("Display and system modes", "Dark or light mode, night light and airplane mode switching on or off. Windows signals each change; nothing is checked on a timer.", S.SystemAlerts, v => { S.SystemAlerts = v; Save(); }, true, Glyph.Moon)),
-            Try(("Wi-Fi", "wifi"), ("No internet", "no-internet"), ("Back online", "back-online"), ("Bluetooth", "bluetooth"), ("USB", "usb"), ("Wi-Fi off", "wifi-radio"), ("Bluetooth on", "bt-radio"), ("Dark mode", "dark"), ("Night light", "night"), ("Airplane mode", "airplane"))));
+            Try(("Wi-Fi", "wifi"), (Lang.T("No internet"), "no-internet"), (Lang.T("Back online"), "back-online"), ("Bluetooth", "bluetooth"), ("USB", "usb"), (Lang.T("Wi-Fi off"), "wifi-radio"), (Lang.T("Bluetooth on"), "bt-radio"), (Lang.T("Dark mode"), "dark"), (Lang.T("Night light"), "night"), (Lang.T("Airplane mode"), "airplane"))));
         Children.Add(Kit.Fold(Glyph.Photo, "Files and copies", "Screenshots, downloads and what you copied.", null, Kit.FoldState.Count,
             Kit.ToggleRow("Screenshots", "A card with a thumbnail when a screenshot lands in your Screenshots folder (Win+PrtScn, Snipping Tool). Click it to open the picture, drag it straight into a chat or email, or show it in its folder.", S.ScreenshotCards, v => { S.ScreenshotCards = v; Save(); }, true, Glyph.Photo),
             Kit.ToggleRow("Download activity","Watches your Downloads folder for files that browsers are still downloading, and shows a card when one finishes — click it to open the file, or drag it into any app. Only file names are read, locally.", S.WatchDownloads, v => { S.WatchDownloads = v; Save(); }, true, Glyph.Download),
             Kit.ToggleRow("Clipboard history", "Keeps the last 40 copied items in memory for the Clipboard tab. Pinned text is saved; everything else is forgotten when WinOrbit quits. Private copies (password managers) are skipped.", S.ClipboardHistory, v => { S.ClipboardHistory = v; Save(); Hub.Clipboard.Apply(); }, true, Glyph.Copy),
             Kit.Adv(Kit.Row("Forget copies after", "How long a copy stays in the history. Pinned text stays, and Windows keeps the very last copy for pasting.",
-                Kit.Segmented([.. ClipHours.Select(h => h == 0 ? "Until it quits" : h == 1 ? "1 hour" : $"{h} hours")], Math.Max(0, Array.IndexOf(ClipHours, S.ClipboardHours)), i => { S.ClipboardHours = ClipHours[i]; Save(); Hub.Clipboard.Expire(); }), true, Glyph.Clock)),
+                Kit.Segmented([.. ClipHours.Select(h => h == 0 ? Lang.T("Until it quits") : h == 1 ? Lang.T("1 hour") : Lang.F($"{h} hours"))], Math.Max(0, Array.IndexOf(ClipHours, S.ClipboardHours)), i => { S.ClipboardHours = ClipHours[i]; Save(); Hub.Clipboard.Expire(); }), true, Glyph.Clock)),
             Kit.Adv(Kit.ToggleRow("Forget copies when I lock the PC", "Clears the history each time the lock screen shows. Pinned text stays.", S.ClipboardForgetOnLock, v => { S.ClipboardForgetOnLock = v; Save(); }, true, Glyph.Lock)),
-            Try(("Screenshot", "screenshot"), ("Recording", "record"), ("Download", "download"), ("Timer done", "timer-done"), ("Drop a file", "shelf-drop"), ("Drop tiles", "shelf-tiles"), ("Take it out", "shelf-out"))));
+            Try(("Screenshot", "screenshot"), ("Recording", "record"), ("Download", "download"), (Lang.T("Timer done"), "timer-done"), (Lang.T("Drop a file"), "shelf-drop"), (Lang.T("Drop tiles"), "shelf-tiles"), (Lang.T("Take it out"), "shelf-out"))));
         string[] sounds = ["Off", .. Ambience.Kinds];
         Children.Add(Kit.Fold(Glyph.Calendar, "Reminders and focus", "Events that are about to start, rain, and your focus time.", null, Kit.FoldState.Count,
             Kit.ToggleRow("Event reminders", "A card ten minutes before, and when, an event you added in the island's calendar starts. With travel time on the event, the island counts down the last half hour and shows one card when it is time to leave.", S.EventReminders, v => { S.EventReminders = v; Save(); }, true, Glyph.Calendar),
             Kit.ToggleRow("One Lap", "While you focus, one small dot leaves the island and goes once round the edge of the screen. It is home when the block ends. A notch marks an event that comes before then. The switch is on the island's Focus tab too.", S.OneLap, v => { S.OneLap = v; Save(); Hub.Island.Lap.Apply(); }, true, Glyph.Stopwatch),
             Kit.Row("Focus sound", "Rain, sea, fire or a deep hum while a focus block runs. It is made as it plays, so it never repeats. It steps aside when a call starts, and when it goes quiet the block is over. Pick one to hear it.",
-                Kit.Segmented([.. sounds.Select(k => k == "Off" ? "Quiet" : k)], Math.Max(0, Array.IndexOf(sounds, S.FocusSound)), i => { S.FocusSound = sounds[i]; Save(); Hub.FocusSound.Preview(sounds[i]); })),
+                Kit.Segmented([.. sounds.Select(k => k == "Off" ? Lang.T("Quiet") : k)], Math.Max(0, Array.IndexOf(sounds, S.FocusSound)), i => { S.FocusSound = sounds[i]; Save(); Hub.FocusSound.Preview(sounds[i]); })),
             Kit.Adv(Kit.SliderRow("Focus sound level", "On top of the PC's volume.", 0.1, 1, S.FocusSoundLevel, v => { S.FocusSoundLevel = v; Save(); if (S.FocusSound != "Off") Hub.FocusSound.Preview(S.FocusSound); }, v => $"{v * 100:0}%")),
             Kit.Adv(Kit.ToggleRow("Rain soon", Hub.Weather.Enabled
                     ? "A card when rain or snow is likely within two hours while it's dry now, once per spell. Checks the forecast for your place about every half hour, even when no weather is on screen; each check shows in the network ledger."
                     : "Turn on Weather (with your place) in Settings › Privacy & network first. Then it checks the forecast about every half hour and shows a card when rain is likely within two hours.",
                 S.RainAlerts, v => { S.RainAlerts = v; Save(); }, true, Glyph.Cloud)),
-            Try(("Event reminder", "event"), ("Time to leave", "leave"), ("One Lap", "lap"), ("Focus done", "focus-done"), ("Rain soon", "rain"))));
+            Try((Lang.T("Event reminder"), "event"), (Lang.T("Time to leave"), "leave"), (Lang.T("One Lap"), "lap"), (Lang.T("Focus done"), "focus-done"), (Lang.T("Rain soon"), "rain"))));
         Children.Add(Kit.Fold(Glyph.Shield, "Calls and privacy", "Which app is using your microphone, camera or location.", null, Kit.FoldState.Count,
             Kit.ToggleRow("Privacy dots", "Orange while any app uses your microphone, green for the camera, blue for your location — hover to see which app. Read locally from Windows' own privacy records.", S.PrivacyDot, v => { S.PrivacyDot = v; Save(); }, true, Glyph.Shield),
             Kit.Adv(Kit.ToggleRow("Microphone pill", "During a call (or whenever an app uses your microphone) the capsule shows the app, bars that follow your voice and a mute button. Mute is Windows' own microphone mute, so it works in every app. The level is read from Windows' meter; WinOrbit never records or opens the microphone itself.", S.CallPill, v => { S.CallPill = v; Save(); }, true, GlyphMicRow)),
-            Try(("Microphone pill", "call"))));
+            Try((Lang.T("Microphone pill"), "call"))));
         var hiddenPlayers = new StackPanel();
         void ShowHiddenPlayers()
         {
             hiddenPlayers.Children.Clear();
-            if (S.HiddenPlayers.Count == 0) hiddenPlayers.Children.Add(Kit.Row("Hidden apps", "To hide one, click the app's name above the song on the island's music tab.", Ui.Text("None", "Text.Sub")));
+            if (S.HiddenPlayers.Count == 0) hiddenPlayers.Children.Add(Kit.Row("Hidden apps", "To hide one, click the app's name above the song on the island's music tab.", Ui.Text(Lang.T("None"), "Text.Sub")));
             foreach (var app in S.HiddenPlayers.ToList())
                 hiddenPlayers.Children.Add(Kit.Row(app, "Hidden: its music and videos don't show in WinOrbit.", Kit.Btn("Show again", () => { Hub.Media.Hide(app, false); ShowHiddenPlayers(); })));
         }
@@ -703,17 +708,17 @@ public sealed class IslandPage : PageBase
             Kit.ToggleRow("Lyrics in the capsule", Hub.Settings.Privacy.LyricsEnabled ? "Shows the line being sung instead of the song title." : "Turn on Synced lyrics in Settings › Privacy & network first.", S.LyricsInCapsule, v => { S.LyricsInCapsule = v; Save(); }, true, Glyph.Note),
             Kit.ToggleRow("Swipe to skip tracks", "Swipe sideways on the island with two fingers on a touchpad, or tilt the mouse wheel, to go to the next or previous track.", S.SwipeToSkip, v => { S.SwipeToSkip = v; Save(); }, true, Glyph.Music),
             hiddenPlayers,
-            Try(("New song", "song"), ("Music Mode", "music"))));
+            Try((Lang.T("New song"), "song"), (Lang.T("Music Mode"), "music"))));
         Children.Add(Kit.Fold(Glyph.Tiles, "Two things at once", "What happens when a second activity or alert arrives.", null, Kit.FoldState.Count,
             Kit.ToggleRow("Two live activities", "When two things run at once (a timer and music, a download and a call), the capsule shows the more important one and the other waits in a round bubble beside it: the album art, or a ring that empties as the timer runs. Click the bubble to open its tab. Off: the capsule shows one at a time.", S.TwoActivities, v => { S.TwoActivities = v; Save(); }, true, ""),
             Kit.Adv(Kit.ToggleRow("Side bubble for short alerts", "While the capsule shows music, a call, a timer or a download, short alerts (Caps Lock, keyboard language, \"copied\", microphone muted…) split off into a small bubble beside it instead of replacing it, then flow back in.", S.SplitAlerts, v => { S.SplitAlerts = v; Save(); }, true, Glyph.Info)),
-            Try(("Two activities", "two"), ("Side bubble", "split"))));
+            Try((Lang.T("Two activities"), "two"), (Lang.T("Side bubble"), "split"))));
         Children.Add(Kit.Adv(Kit.Fold(Glyph.Launch, "From your scripts and apps", "Let programs on this PC show cards and activities.", null, Kit.FoldState.Count,
             Kit.ToggleRow("Cards from your scripts and apps", @"Lets programs you run on this PC show a short card on the island — ""Build finished"", ""Backup done"" — by writing one line of JSON to the local pipe \\.\pipe\WinOrbit.Island. Only programs running as you can connect; it is never reachable from the network. Each card names the program that sent it, shows plain text only (no links or buttons), and each program gets a few cards at a time. The user guide has a one-line example. Off by default.",
                 S.AppCards, v => { S.AppCards = v; Save(); }, true, Glyph.Info),
             Kit.ToggleRow("Live activities from your scripts and apps", @"Lets programs you run on this PC keep a live activity in the capsule, like the island's own timer: a backup's progress ring, a build's step, a game server's player count or a countdown. They write lines of JSON to the same local pipe (\\.\pipe\WinOrbit.Island); only programs running as you can connect, and never over the network. Looks, icons and colours come from a fixed set, everything shows the program's name, and nothing can open, run or link to anything. At most two per program and four in all; one that stops updating for ten minutes ends by itself. Nothing is saved. The user guide has examples. Off by default.",
                 S.AppActivities, v => { S.AppActivities = v; Save(); }, true, ""),
-            Try(("App activity", "activity")))));
+            Try((Lang.T("App activity"), "activity")))));
 
         Children.Add(Kit.Heading("Tabs with their own setup"));
         Children.Add(DaySection());
@@ -721,12 +726,12 @@ public sealed class IslandPage : PageBase
         Children.Add(Kit.Adv(Kit.Fold(GlyphAgentsRow, "Coding agents", "See what your AI coding tools are doing.", "See what AI coding tools on this PC are doing — Claude Code, Codex or your own scripts — in an Agents tab on the island, with a card when one needs your OK and a short note when it's done. Off by default. WinOrbit doesn't change those tools' settings: copy the setup for each tool you use.", Kit.FoldState.First,
             Kit.ToggleRow("Coding agents", @"Adds the Agents tab and listens for the tools' updates on the local pipe \\.\pipe\WinOrbit.Island (programs running as you only; never reachable from the network). Each session shows a short title (its first request), its folder's name and a few words like ""Editing app.cs"". Nothing is saved: the list is in memory, sessions drop off after three hours of silence or when their window is closed, and turning this off clears it.",
                 S.CodingAgents, v => { S.CodingAgents = v; Save(); }, false, GlyphAgentsRow),
-            Kit.Row("Claude Code", @"Copy, then paste into %USERPROFILE%\.claude\settings.json (merge it with any hooks you already have) — or paste it into Claude Code and ask it to add these hooks. Claude never waits for WinOrbit: every hook runs in the background.",
-                CopyButton("Copy setup", () => AgentSetup.ClaudeCode(exe))),
+            Kit.Row("Claude Code", Lang.T(@"Copy, then paste into %USERPROFILE%\.claude\settings.json (merge it with any hooks you already have) — or paste it into Claude Code and ask it to add these hooks. Claude never waits for WinOrbit: every hook runs in the background."),
+                CopyButton(Lang.T("Copy setup"), () => AgentSetup.ClaudeCode(exe))),
             Kit.Row("Codex", @"Add this line to %USERPROFILE%\.codex\config.toml (near the top, before any [section]). Codex reports when it finishes a turn.",
-                CopyButton("Copy line", () => AgentSetup.Codex(exe))),
+                CopyButton(Lang.T("Copy line"), () => AgentSetup.Codex(exe))),
             Kit.Row("Your own tool", @"Send one line of JSON — session, state (working, needs-you, done or ended), title, text, folder — to ""WinOrbit.exe --agent <name>"". The button copies a PowerShell example.",
-                CopyButton("Copy example", () => AgentSetup.Own(exe))),
+                CopyButton(Lang.T("Copy example"), () => AgentSetup.Own(exe))),
             Kit.Row("Preview", "The card a session shows when it needs you.", Kit.Btn("Needs you", () => Hub.Island.Demo("agent"))))));
 
         Children.Add(Kit.Fold("\uEC4A", "AI usage", "How much Claude Code has used, and when it resets.", "How much Claude Code has used: the current 5-hour window and when it resets, the last seven days, and today by model and project. Read from the files Claude Code already keeps on this PC, so nothing goes online and no account is needed. Off by default.", Kit.FoldState.First,
@@ -741,8 +746,8 @@ public sealed class IslandPage : PageBase
         void ShowAccess()
         {
             var a = Services.WinNotifications.Access;
-            access.Text = a == Windows.UI.Notifications.Management.UserNotificationListenerAccessStatus.Allowed ? "Windows lets WinOrbit read notifications."
-                : "Windows doesn't let apps read notifications right now. Turn on \"Notification access\" (Settings › Privacy & security › Notifications) for WinOrbit to show them.";
+            access.Text = a == Windows.UI.Notifications.Management.UserNotificationListenerAccessStatus.Allowed ? Lang.T("Windows lets WinOrbit read notifications.")
+                : Lang.T("Windows doesn't let apps read notifications right now. Turn on \"Notification access\" (Settings › Privacy & security › Notifications) for WinOrbit to show them.");
         }
         ShowAccess();
         var muted = new StackPanel();
@@ -758,7 +763,7 @@ public sealed class IslandPage : PageBase
                 S.Notifications, async v =>
                 {
                     S.Notifications = v; Save();
-                    if (v && !await Services.WinNotifications.AskAsync()) Hub.Island.Peek("", "Allow notification access in Windows Settings");
+                    if (v && !await Services.WinNotifications.AskAsync()) Hub.Island.Peek("", Lang.T("Allow notification access in Windows Settings"));
                     ShowAccess();
                 }, true, ""),
             Kit.ToggleRow("Show message text", "Off: the island shows only the app's name and \"New notification\", so a message isn't on screen while you share it.",
@@ -778,7 +783,7 @@ public sealed class IslandPage : PageBase
         var imported = Hub.Store.Data.Events.Count(e => e.Source is not null);
         Children.Add(Kit.Adv(Kit.Fold(Glyph.Calendar, "Calendar events", "Bring in events from another calendar.", "Bring in events from Outlook, Google Calendar or Apple Calendar: export the calendar as an .ics file, then import it here. It is a one-time copy onto this PC — nothing syncs and nothing goes online.", Kit.FoldState.None,
             Kit.Row("Import an .ics file", "Repeating events are filled in from 30 days ago to a year ahead. Importing the same calendar again updates its events instead of doubling them.", Kit.Btn("Import…", ImportCalendar, Glyph.Import), false),
-            Kit.Row("Remove imported events", imported == 0 ? "No imported events." : $"{imported} imported event{(imported == 1 ? "" : "s")}. Events you typed in the island stay.",
+            Kit.Row("Remove imported events", imported == 0 ? "No imported events." : (imported == 1 ? Lang.F($"{imported} imported event. Events you typed in the island stay.") : Lang.F($"{imported} imported events. Events you typed in the island stay.")),
                 Kit.Btn("Remove", () =>
                 {
                     if (!Dialogs.Confirm("Remove imported events?", "Every event that came from an .ics file is removed from WinOrbit. Events you typed yourself are kept, and your other calendars are not touched.", "Remove")) return;
@@ -797,10 +802,10 @@ public sealed class IslandPage : PageBase
             Kit.ToggleRow("Make way for windows", "Stays in view on the desktop and slides away only while a window covers its place. Touch that edge of the screen to call it back for a moment.", S.MakeWay, v => { S.MakeWay = v; Save(); }),
             Kit.ToggleRow("Expand on hover", "Opens after resting the pointer on it briefly.", S.ExpandOnHover, v => { S.ExpandOnHover = v; Save(); }),
             Kit.Adv(Kit.SliderRow("Hover delay", "How long the pointer must rest before it opens, so sweeping past the top of the screen doesn't open it.", 0, 1200, S.HoverDelayMs, v => { S.HoverDelayMs = (int)Math.Round(v / 20) * 20; Save(); }, v => $"{v:0} ms", true, 20)),
-            Kit.Adv(Kit.SliderRow("Shrink after", "Seconds without any interaction before the open island shrinks back (2.5 s after the pointer leaves). 0 keeps it open until you click away.", 0, 30, S.AutoCollapseSeconds, v => { S.AutoCollapseSeconds = (int)v; Save(); }, v => v < 1 ? "Never" : $"{v:0} s", true, 1))));
+            Kit.Adv(Kit.SliderRow("Shrink after", "Seconds without any interaction before the open island shrinks back (2.5 s after the pointer leaves). 0 keeps it open until you click away.", 0, 30, S.AutoCollapseSeconds, v => { S.AutoCollapseSeconds = (int)v; Save(); }, v => v < 1 ? Lang.T("Never") : $"{v:0} s", true, 1))));
 
         Children.Add(Kit.Fold(Glyph.Keyboard, "Accessibility", "Using it with the keyboard, and less motion.", null, Kit.FoldState.None,
-            Kit.Row("Keyboard", $"{Hub.Settings.General.HotkeyIsland} opens the island and gives it keyboard focus. Tab moves between controls, Esc closes. The island never steals focus when clicked with the mouse.", Kit.Btn("Change shortcut", () => Owner?.Navigate("settings")), false),
+            Kit.Row("Keyboard", Lang.F($"{Hub.Settings.General.HotkeyIsland} opens the island and gives it keyboard focus. Tab moves between controls, Esc closes. The island never steals focus when clicked with the mouse."), Kit.Btn("Change shortcut", () => Owner?.Navigate("settings")), false),
             Kit.Row("Motion", "Reduce motion in Appearance turns off all island animation.", Kit.Btn("Appearance", () => Owner?.Navigate("appearance")))));
     }
 }
@@ -809,7 +814,7 @@ public sealed class IslandPage : PageBase
 public sealed class WidgetsPage : PageBase
 {
     public override string Title => "Widgets";
-    public override string Subtitle => "Add glass widgets to your desktop. Drag to move, use the corner grip to resize, right-click any widget for its options. Hold Alt while dragging to ignore the grid.";
+    public override string Subtitle => Lang.T("Add glass widgets to your desktop. Drag to move, use the corner grip to resize, right-click any widget for its options. Hold Alt while dragging to ignore the grid.");
     private StackPanel? _placed;
     private static LayoutSettings L => Hub.Settings.Layout;
 
@@ -849,9 +854,9 @@ public sealed class WidgetsPage : PageBase
             stage.Children.Add(preview);
             var sp = new StackPanel();
             sp.Children.Add(stage);
-            sp.Children.Add(Ui.Text(name, "Text.Body", 13, FontWeights.SemiBold).With(t => t.Margin = new Thickness(2, 9, 0, 0)));
-            var card = new Button { Width = 264, Margin = new Thickness(6), Padding = new Thickness(10, 10, 10, 10), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Top, ToolTip = $"Add the {name} clock to your desktop", Content = sp };
-            System.Windows.Automation.AutomationProperties.SetName(card, $"Add the {name} clock");
+            sp.Children.Add(Ui.Text(Lang.T(name), "Text.Body", 13, FontWeights.SemiBold).With(t => t.Margin = new Thickness(2, 9, 0, 0)));
+            var card = new Button { Width = 264, Margin = new Thickness(6), Padding = new Thickness(10, 10, 10, 10), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Top, ToolTip = Lang.F($"Add the {Lang.T(name)} clock to your desktop"), Content = sp };
+            System.Windows.Automation.AutomationProperties.SetName(card, Lang.F($"Add the {Lang.T(name)} clock"));
             card.Click += (_, _) => { Hub.Widgets.Add("clock", id, new Dictionary<string, string> { ["style"] = "bare" }, null, size); RenderPlaced(); };
             clocks.Children.Add(card);
         }
@@ -866,11 +871,11 @@ public sealed class WidgetsPage : PageBase
             _previews.Add(preview);
             var sp = new StackPanel();
             sp.Children.Add(new Viewbox { Height = 112, Stretch = System.Windows.Media.Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = preview });
-            sp.Children.Add(Ui.Text(name, "Text.Body", 13, FontWeights.SemiBold).With(t => t.Margin = new Thickness(2, 9, 0, 2)));
-            sp.Children.Add(Ui.Text(about, "Text.Caption", 11.5).With(t => { t.Margin = new Thickness(2, 0, 0, 0); t.Height = 32; t.TextTrimming = TextTrimming.CharacterEllipsis; }));
-            var card = new Button { Width = 264, Margin = new Thickness(6), Padding = new Thickness(10), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Top, ToolTip = $"Add {name} to your desktop", Content = sp };
+            sp.Children.Add(Ui.Text(Lang.T(name), "Text.Body", 13, FontWeights.SemiBold).With(t => t.Margin = new Thickness(2, 9, 0, 2)));
+            sp.Children.Add(Ui.Text(Lang.T(about), "Text.Caption", 11.5).With(t => { t.Margin = new Thickness(2, 0, 0, 0); t.Height = 32; t.TextTrimming = TextTrimming.CharacterEllipsis; }));
+            var card = new Button { Width = 264, Margin = new Thickness(6), Padding = new Thickness(10), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Top, ToolTip = Lang.F($"Add {Lang.T(name)} to your desktop"), Content = sp };
             KeyboardNavigation.SetTabNavigation(sp, KeyboardNavigationMode.None);
-            System.Windows.Automation.AutomationProperties.SetName(card, $"Add {name}");
+            System.Windows.Automation.AutomationProperties.SetName(card, Lang.F($"Add {Lang.T(name)}"));
             card.Click += (_, _) => { Hub.Widgets.Add("glance", id, new Dictionary<string, string> { ["style"] = bare ? "bare" : "" }, null, size); RenderPlaced(); };
             day.Children.Add(card);
         }
@@ -881,15 +886,15 @@ public sealed class WidgetsPage : PageBase
         foreach (var (kindId, variant, name, about, size) in WidgetCatalog.Companions)
         {
             if (WidgetCatalog.Find(kindId) is not { } kind) continue;
-            var card = new Button { Width = 196, Margin = new Thickness(6), Padding = new Thickness(16, 14, 16, 14), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Top, ToolTip = $"Add {name} to your desktop" };
-            System.Windows.Automation.AutomationProperties.SetName(card, "Add " + kind.Name);
+            var card = new Button { Width = 196, Margin = new Thickness(6), Padding = new Thickness(16, 14, 16, 14), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Top, ToolTip = Lang.F($"Add {Lang.T(name)} to your desktop") };
+            System.Windows.Automation.AutomationProperties.SetName(card, Lang.F($"Add {kind.Name}"));
             var sp = new StackPanel();
             var head = Ui.Grid("auto,*,auto");
             head.Children.Add(Ui.Icon(kind.Glyph, 15, "T.Accent").With(t => t.VerticalAlignment = VerticalAlignment.Center));
             head.Children.Add(Ui.Icon(Glyph.Add, 12, "T.Text3").At(0, 2));
             sp.Children.Add(head);
-            sp.Children.Add(Ui.Text(name, "Text.Body", 13.5, FontWeights.SemiBold).With(t => t.Margin = new Thickness(0, 10, 0, 2)));
-            sp.Children.Add(Ui.Text(about, "Text.Caption", 11.5).With(t => { t.Height = 46; t.TextTrimming = TextTrimming.CharacterEllipsis; }));
+            sp.Children.Add(Ui.Text(Lang.T(name), "Text.Body", 13.5, FontWeights.SemiBold).With(t => t.Margin = new Thickness(0, 10, 0, 2)));
+            sp.Children.Add(Ui.Text(Lang.T(about), "Text.Caption", 11.5).With(t => { t.Height = 46; t.TextTrimming = TextTrimming.CharacterEllipsis; }));
             card.Content = sp;
             card.Click += (_, _) => { Hub.Widgets.Add(kindId, variant, new Dictionary<string, string> { ["style"] = "bare" }, null, size); RenderPlaced(); };
             matching.Children.Add(card);
@@ -900,8 +905,8 @@ public sealed class WidgetsPage : PageBase
         foreach (var group in WidgetCatalog.All.Where(k => AddOns.ShowsWidget(k.Id)).GroupBy(k => k.Category))
         foreach (var kind in group)
         {
-            var card = new Button { Width = 196, Margin = new Thickness(6), Padding = new Thickness(16, 14, 16, 14), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Top, ToolTip = "Add " + kind.Name };
-            System.Windows.Automation.AutomationProperties.SetName(card, "Add " + kind.Name);
+            var card = new Button { Width = 196, Margin = new Thickness(6), Padding = new Thickness(16, 14, 16, 14), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Top, ToolTip = Lang.F($"Add {kind.Name}") };
+            System.Windows.Automation.AutomationProperties.SetName(card, Lang.F($"Add {kind.Name}"));
             var sp = new StackPanel();
             var head = Ui.Grid("auto,*,auto");
             var badge = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(10), Child = Ui.Icon(kind.Glyph, 15, "T.Accent") };
@@ -922,7 +927,7 @@ public sealed class WidgetsPage : PageBase
         Children.Add(Kit.Fold(Glyph.Monitor, "On your desktop", "Show, change or remove what is there now.", null, Kit.FoldState.None, _placed));
 
         Children.Add(Kit.Fold(Glyph.Tiles, "Layout", "Material, grid and how they sit.", null, Kit.FoldState.None,
-            Kit.ToggleRow("Show widgets", $"Shortcut: {Hub.Settings.General.HotkeyWidgets}", L.WidgetsVisible, v => { L.WidgetsVisible = v; Hub.Store.Save(); Hub.Widgets.Apply(); }, false),
+            Kit.ToggleRow("Show widgets", Lang.F($"Shortcut: {Hub.Settings.General.HotkeyWidgets}"), L.WidgetsVisible, v => { L.WidgetsVisible = v; Hub.Store.Save(); Hub.Widgets.Apply(); }, false),
             Kit.Row("Material", "What widget cards are made of. Glass frosts your wallpaper, Gradient fades from your accent colour into your wallpaper's colours, Smoked is a deep tint, Solid is the theme's colour, Black is true black. Bare widgets stay straight on the wallpaper.",
                 Kit.Segmented(GlassSurface.Materials, Math.Max(0, Array.IndexOf(GlassSurface.Materials, GlassSurface.Material(L.WidgetMaterial))), i => { L.WidgetMaterial = GlassSurface.Materials[i]; Hub.Store.Save(); Hub.Widgets.Apply(); }, "Widget material")),
             Kit.Adv(Kit.ToggleRow("Match the clock's lettering", "Widgets take their letters from your clock: mono with Mono and Dot matrix, condensed with Poster, Label, Week, Heavy and Script, airy with Orbit, Hairline, Spaced and Story.", L.MatchClockLettering, v => { L.MatchClockLettering = v; Hub.Store.Save(); Hub.Widgets.RefreshLettering(); })),
@@ -946,8 +951,8 @@ public sealed class WidgetsPage : PageBase
         var o = Hub.Settings.GameBar;
         var g = Hub.Settings.General;
         void Save() { Hub.Store.Save(); Hub.GameBar.Apply(); }
-        var corners = new[] { "Top left", "Top right", "Bottom left", "Bottom right" };
-        var shortcut = string.IsNullOrWhiteSpace(g.HotkeyGameBar) ? "Set a shortcut in Settings › Keyboard shortcuts." : $"Press {g.HotkeyGameBar} to show or hide it any time, in a game or on the desktop.";
+        var corners = new[] { Lang.T("Top left"), Lang.T("Top right"), Lang.T("Bottom left"), Lang.T("Bottom right") };
+        var shortcut = string.IsNullOrWhiteSpace(g.HotkeyGameBar) ? Lang.T("Set a shortcut in Settings › Keyboard shortcuts.") : Lang.F($"Press {g.HotkeyGameBar} to show or hide it any time, in a game or on the desktop.");
         return Kit.Fold(Glyph.Game, "Game bar", "CPU, GPU and RAM in a corner while you play.", "CPU, GPU and RAM load in a corner of the screen while you play, with the graphics card's temperature when its driver reports it. Clicks go straight through to the game, and it measures only while it's showing.", Kit.FoldState.None,
             Kit.ToggleRow("Show in full-screen games", "Appears when a game fills the screen and goes when it closes. Browsers, video players and slide shows don't count. Hide it in a game with the shortcut; the next game shows it again.",
                 o.AutoInGames, v => { o.AutoInGames = v; Save(); }, false, ""),
@@ -967,7 +972,7 @@ public sealed class WidgetsPage : PageBase
         var list = Hub.Settings.Widgets;
         if (list.Count == 0)
         {
-            _placed.Children.Add(Ui.Text("No widgets yet. Pick one above — it appears on your desktop immediately.", "Text.Muted").With(t => t.Margin = new Thickness(0, 6, 0, 12)));
+            _placed.Children.Add(Ui.Text(Lang.T("No widgets yet. Pick one above — it appears on your desktop immediately."), "Text.Muted").With(t => t.Margin = new Thickness(0, 6, 0, 12)));
             return;
         }
         var first = true;
@@ -977,33 +982,33 @@ public sealed class WidgetsPage : PageBase
             if (kind is null || !AddOns.ShowsWidget(w.Kind)) continue;
             var mon = Monitors.Find(w.Monitor);
             var controls = Kit.Buttons(
-                Kit.Switch(w.Visible, v => { Hub.Widgets.SetVisible(w, v); }, "Show " + kind.Name),
+                Kit.Switch(w.Visible, v => { Hub.Widgets.SetVisible(w, v); }, Lang.F($"Show {kind.Name}")),
                 Kit.Slider(0.2, 1, w.Opacity, v => { w.Opacity = Math.Round(v, 2); Hub.Widgets.WindowOf(w)?.ApplyAppearance(); Hub.Store.Save(); }, v => $"{v * 100:0}%", 110)
-                    .With(s => Kit.NameFromLabel(s, kind.Name + " opacity", null)),
-                Ui.IconButton(Glyph.Delete, "Remove " + kind.Name, () => { Hub.Widgets.Remove(w); RenderPlaced(); }));
+                    .With(s => Kit.NameFromLabel(s, Lang.F($"{kind.Name} opacity"), null)),
+                Ui.IconButton(Glyph.Delete, Lang.F($"Remove {kind.Name}"), () => { Hub.Widgets.Remove(w); RenderPlaced(); }));
             var size = WidgetSizes.Match(w.Width, w.Height) is { } sid ? WidgetSizes.All.First(s => s.Id == sid).Name : $"{w.Width:0}×{w.Height:0}";
-            var style = kind.Id == "clock" ? " · " + (ClockWidget.Styles.FirstOrDefault(s => s.Id == w.Variant).Name ?? "Minimal") : "";
-            _placed.Children.Add(Kit.Row(kind.Name + style, $"{mon.Label} · {size}{(WidgetWindow.IsBare(w) ? " · bare" : "")}{(w.Pinned ? " · always on top" : "")}", controls, !first, kind.Glyph));
+            var style = kind.Id == "clock" ? Lang.F($" · {Lang.T(ClockWidget.Styles.FirstOrDefault(s => s.Id == w.Variant).Name ?? "Minimal")}") : "";
+            _placed.Children.Add(Kit.Row(kind.Name + style, $"{mon.Label} · {size}{(WidgetWindow.IsBare(w) ? Lang.T(" · bare") : "")}{(w.Pinned ? Lang.T(" · always on top") : "")}", controls, !first, kind.Glyph));
             first = false;
         }
     }
 
     private void ImportSet()
     {
-        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = $"WinOrbit desktop set|*{DesktopSets.Extension}" };
+        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = Lang.T("WinOrbit desktop set") + "|*" + DesktopSets.Extension };
         if (dlg.ShowDialog() != true) return;
         DesktopSet? set = null;
         try { set = DesktopSets.Import(dlg.FileName); }
         catch (Exception ex) { Log.Error("Import set failed", ex); Dialogs.Message("Couldn’t import the set", ex.Message); return; }
         if (set is null) { Dialogs.Message("Not a desktop set", "That file isn't a WinOrbit desktop set, or none of its widgets are ones WinOrbit has."); return; }
-        if (Dialogs.Confirm("Set imported", $"“{set.Name}” is with your sets now. Use it?", "Use it", "Later", "The widgets on your desktop are replaced. Profiles › Restore previous desktop brings them back."))
+        if (Dialogs.Confirm("Set imported", Lang.F($"“{set.Name}” is with your sets now. Use it?"), "Use it", "Later", "The widgets on your desktop are replaced. Profiles › Restore previous desktop brings them back."))
             DesktopSets.Apply(set);
     }
 
     private static void ExportSet(DesktopSet set)
     {
         var safe = string.Concat(set.Name.Where(c => !Path.GetInvalidFileNameChars().Contains(c))).Trim();
-        var dlg = new Microsoft.Win32.SaveFileDialog { FileName = (safe.Length > 0 ? safe : "Desktop set") + DesktopSets.Extension, Filter = $"WinOrbit desktop set|*{DesktopSets.Extension}" };
+        var dlg = new Microsoft.Win32.SaveFileDialog { FileName = (safe.Length > 0 ? safe : Lang.T("Desktop set")) + DesktopSets.Extension, Filter = Lang.T("WinOrbit desktop set") + "|*" + DesktopSets.Extension };
         if (dlg.ShowDialog() != true) return;
         try { DesktopSets.Export(set, dlg.FileName); }
         catch (Exception ex) { Log.Error("Export set failed", ex); Dialogs.Message("Couldn't save the set", ex.Message); }
@@ -1012,7 +1017,7 @@ public sealed class WidgetsPage : PageBase
     /// <summary>Put a set on the desktop after saying what happens to the widgets there now.</summary>
     internal static bool ConfirmAndApply(DesktopSet set)
     {
-        if (Hub.Settings.Widgets.Count > 0 && !Dialogs.Confirm($"Use the {set.Name} set?", "Your widgets are replaced by the set's, and the theme, the island's glance and liquid glass change with it.", "Use it", "Cancel",
+        if (Hub.Settings.Widgets.Count > 0 && !Dialogs.Confirm(Lang.F($"Use the {set.Name} set?"), "Your widgets are replaced by the set's, and the theme, the island's glance and liquid glass change with it.", "Use it", "Cancel",
                 "Profiles › Restore previous desktop brings back what you have now.")) return false;
         DesktopSets.Apply(set);
         return true;
@@ -1023,25 +1028,25 @@ public sealed class WidgetsPage : PageBase
     {
         var active = Hub.Settings.ActiveSetId == set.Id;
         var sp = new StackPanel();
-        var stage = new Button { Padding = new Thickness(0), BorderThickness = new Thickness(0), Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = $"Use the {set.Name} set", Content = SetPreview(set, 372, previews) };
-        System.Windows.Automation.AutomationProperties.SetName(stage, $"Use the {set.Name} set");
+        var stage = new Button { Padding = new Thickness(0), BorderThickness = new Thickness(0), Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = Lang.F($"Use the {set.Name} set"), Content = SetPreview(set, 372, previews) };
+        System.Windows.Automation.AutomationProperties.SetName(stage, Lang.F($"Use the {set.Name} set"));
         stage.Click += (_, _) => ConfirmAndApply(set);
         sp.Children.Add(stage);
         var head = Ui.Grid("*,auto");
         head.Margin = new Thickness(2, 11, 0, 2);
         head.Children.Add(Ui.Text(set.Name, "Text.Body", 14, FontWeights.SemiBold));
-        if (active) head.Children.Add(Ui.Text("IN USE", "Text.Label", 9.5).With(t => { t.SetResourceReference(TextBlock.ForegroundProperty, "T.Accent"); t.VerticalAlignment = VerticalAlignment.Center; }).At(0, 1));
+        if (active) head.Children.Add(Ui.Text(Lang.T("IN USE"), "Text.Label", 9.5).With(t => { t.SetResourceReference(TextBlock.ForegroundProperty, "T.Accent"); t.VerticalAlignment = VerticalAlignment.Center; }).At(0, 1));
         sp.Children.Add(head);
         sp.Children.Add(Ui.Text(set.Description, "Text.Caption", 11.5).With(t => { t.Margin = new Thickness(2, 0, 0, 0); t.Height = 48; t.TextTrimming = TextTrimming.CharacterEllipsis; }));
         var theme = set.ThemeId.Length > 0 ? Hub.Theme.Find(set.ThemeId)?.Name : null;
-        var facts = string.Join(" · ", new[] { theme, set.LiquidGlass switch { true => "liquid glass", false => "no liquid glass", _ => null }, $"{set.Widgets.Count} widgets" }.Where(s => s is not null));
+        var facts = string.Join(" · ", new[] { theme, set.LiquidGlass switch { true => Lang.T("liquid glass"), false => Lang.T("no liquid glass"), _ => null }, Lang.F($"{set.Widgets.Count} widgets") }.Where(s => s is not null));
         sp.Children.Add(Ui.Text(facts, "Text.Label", 9.5).With(t => { t.Margin = new Thickness(2, 6, 0, 10); t.TextTrimming = TextTrimming.CharacterEllipsis; }));
         var buttons = new List<UIElement> { Kit.Btn(active ? "Use again" : "Use", () => ConfirmAndApply(set), null, !active) };
         buttons.Add(Ui.IconButton(Glyph.Share, "Share this set as a file", () => ExportSet(set)));
         if (!set.BuiltIn)
             buttons.Add(Ui.IconButton(Glyph.Delete, "Delete this set", () =>
             {
-                if (Dialogs.Confirm("Delete this set?", $"“{set.Name}” is removed from your sets. Widgets on the desktop stay as they are.", "Delete")) DesktopSets.Delete(set);
+                if (Dialogs.Confirm("Delete this set?", Lang.F($"“{set.Name}” is removed from your sets. Widgets on the desktop stay as they are."), "Delete")) DesktopSets.Delete(set);
             }));
         sp.Children.Add(Kit.Buttons(buttons.ToArray()));
         var card = Kit.Card(sp, new Thickness(12));

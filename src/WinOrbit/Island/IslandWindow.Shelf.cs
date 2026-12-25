@@ -124,13 +124,13 @@ public partial class IslandWindow
     {
         if (added <= 0) return;
         var n = Hub.Shelf.Count;
-        Peek(GlyphShelf, added == n ? (n == 1 ? "On the shelf" : $"{n} on the shelf") : $"{added} added · {n} on the shelf", 2);
+        Peek(GlyphShelf, added == n ? (n == 1 ? Lang.T("On the shelf") : Lang.F($"{n} on the shelf")) : Lang.F($"{added} added · {n} on the shelf"), 2);
     }
 
     internal void ShowShelved(int added)
     {
         if (added > 0) AnnounceShelf(added);
-        else Peek(GlyphShelf, "Already on the shelf", 1.8);
+        else Peek(GlyphShelf, Lang.T("Already on the shelf"), 1.8);
     }
 
     /// <summary>"Put on the shelf" on a screenshot or download card.</summary>
@@ -151,7 +151,7 @@ public partial class IslandWindow
             else if (Clipboard.ContainsText()) added = Hub.Shelf.AddText(Clipboard.GetText()) ? 1 : 0;
         }
         catch (Exception ex) { Log.Warn("Shelf paste: " + ex.Message); }
-        if (added == 0) Say(Glyph.Info, "Nothing on the clipboard to shelve", 1.8);
+        if (added == 0) Say(Glyph.Info, Lang.T("Nothing on the clipboard to shelve"), 1.8);
         else AnnounceShelf(added);
     }
 
@@ -174,10 +174,10 @@ public partial class IslandWindow
         ShelfTools.Children.Clear();
         ShelfTools.Tag = Hub.Shelf.Job;
         if (Hub.Shelf.Job is { } job) ShelfTools.Children.Add(ShelfTool(Glyph.Cancel, CancelTip, job.Cancel));
-        ShelfTools.Children.Add(ShelfTool(GlyphPaste, "Paste from the clipboard", PasteToShelf));
+        ShelfTools.Children.Add(ShelfTool(GlyphPaste, Lang.T("Paste from the clipboard"), PasteToShelf));
         if (files > 1) ShelfTools.Children.Add(DragAllHandle(files));
-        if (files > 0 && Hub.Shelf.Job is null) ShelfTools.Children.Add(ShelfTool(GlyphZip, "Zip all files into one archive (added to the shelf)", ZipShelf));
-        if (items.Count > 0) ShelfTools.Children.Add(ShelfTool(Glyph.Delete, "Clear the shelf (your files stay where they are)", Hub.Shelf.Clear));
+        if (files > 0 && Hub.Shelf.Job is null) ShelfTools.Children.Add(ShelfTool(GlyphZip, Lang.T("Zip all files into one archive (added to the shelf)"), ZipShelf));
+        if (items.Count > 0) ShelfTools.Children.Add(ShelfTool(Glyph.Delete, Lang.T("Clear the shelf (your files stay where they are)"), Hub.Shelf.Clear));
 
         foreach (var item in items.ToList()) ShelfList.Children.Add(ShelfChip(item));
         // Forget icons of things no longer on the shelf (a converted copy made again under the same name must not show the old one).
@@ -192,9 +192,9 @@ public partial class IslandWindow
     /// <summary>A handle that drags every file on the shelf out at once.</summary>
     private FrameworkElement DragAllHandle(int files)
     {
-        var handle = new ShelfPart(AutomationControlType.Button) { Width = 28, Height = 28, CornerRadius = new CornerRadius(8), Margin = new Thickness(2, 0, 0, 0), Cursor = Cursors.SizeAll, Background = Brushes.Transparent, ToolTip = $"Drag all {files} files out at once" };
+        var handle = new ShelfPart(AutomationControlType.Button) { Width = 28, Height = 28, CornerRadius = new CornerRadius(8), Margin = new Thickness(2, 0, 0, 0), Cursor = Cursors.SizeAll, Background = Brushes.Transparent, ToolTip = Lang.F($"Drag all {files} files out at once") };
         handle.Child = Ui.Icon(GlyphDragAll, 13, "T.Text2").With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.VerticalAlignment = VerticalAlignment.Center; });
-        System.Windows.Automation.AutomationProperties.SetName(handle, "Drag all files");
+        System.Windows.Automation.AutomationProperties.SetName(handle, Lang.T("Drag all files"));
         handle.MouseEnter += (_, _) => handle.SetResourceReference(Border.BackgroundProperty, "T.Card");
         handle.MouseLeave += (_, _) => handle.Background = Brushes.Transparent;
         DragSource(handle, () => new DataObject(DataFormats.FileDrop, Hub.Shelf.FilePaths.Where(p => File.Exists(p) || Directory.Exists(p)).ToArray()),
@@ -301,7 +301,7 @@ public partial class IslandWindow
     private void ShowConvertMenu(FrameworkElement target, ShelfItem item)
     {
         var menu = new ContextMenu { PlacementTarget = target, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-        var read = new MenuItem { Header = "Copy text in picture" };
+        var read = new MenuItem { Header = Lang.T("Copy text in picture") };
         read.Click += (_, _) => CopyPictureText(item.Path);
         menu.Items.Add(read);
         menu.Items.Add(new Separator());
@@ -325,31 +325,31 @@ public partial class IslandWindow
 
     private async void ConvertShelf(ShelfItem item, ShelfConvert to)
     {
-        Say(GlyphConvert, "Converting…", 6);
+        Say(GlyphConvert, Lang.T("Converting…"), 6);
         var path = await Hub.Shelf.ConvertAsync(item.Path, to);
-        Say(path is null ? Glyph.Warning : GlyphConvert, path is null ? "Couldn't convert that picture" : $"{Path.GetFileName(path)} is on the shelf", 2.2);
+        Say(path is null ? Glyph.Warning : GlyphConvert, path is null ? Lang.T("Couldn't convert that picture") : Lang.F($"{Path.GetFileName(path)} is on the shelf"), 2.2);
     }
 
     /// <summary>Reads the picture's text on this PC (Windows' own text recognition) and puts it on the clipboard.</summary>
     private async void CopyPictureText(string path)
     {
-        Say(Glyph.Note, "Reading the text…", 8);
+        Say(Glyph.Note, Lang.T("Reading the text…"), 8);
         var (outcome, text) = await PictureText.ReadAsync(path);
         switch (outcome)
         {
             case PictureText.Outcome.Read:
                 try { Clipboard.SetText(text); Say(Glyph.Copy, PictureText.CopiedNote(text), 2.2); }
-                catch (Exception ex) { Log.Warn("Picture text copy: " + ex.Message); Say(Glyph.Warning, "Couldn't reach the clipboard", 2); }
+                catch (Exception ex) { Log.Warn("Picture text copy: " + ex.Message); Say(Glyph.Warning, Lang.T("Couldn't reach the clipboard"), 2); }
                 break;
-            case PictureText.Outcome.NoText: Say(Glyph.Note, "No text found in that picture", 2); break;
-            case PictureText.Outcome.NoLanguage: Say(Glyph.Warning, "Windows has no text-recognition language", 3); break;
-            default: Say(Glyph.Warning, "Couldn't read that picture", 2); break;
+            case PictureText.Outcome.NoText: Say(Glyph.Note, Lang.T("No text found in that picture"), 2); break;
+            case PictureText.Outcome.NoLanguage: Say(Glyph.Warning, Lang.T("Windows has no text-recognition language"), 3); break;
+            default: Say(Glyph.Warning, Lang.T("Couldn't read that picture"), 2); break;
         }
     }
 
     private void CopyShelfText(string text)
     {
-        try { Clipboard.SetText(text); Peek(Glyph.Copy, "Copied — press Ctrl+V to paste", 1.6); }
+        try { Clipboard.SetText(text); Peek(Glyph.Copy, Lang.T("Copied — press Ctrl+V to paste"), 1.6); }
         catch (Exception ex) { Log.Warn("Shelf copy: " + ex.Message); }
     }
 
@@ -368,9 +368,9 @@ public partial class IslandWindow
             data.SetImage(img);
             data.SetFileDropList(new System.Collections.Specialized.StringCollection { path });
             Clipboard.SetDataObject(data, true);
-            Peek(Glyph.Copy, "Picture copied — press Ctrl+V to paste", 1.8);
+            Peek(Glyph.Copy, Lang.T("Picture copied — press Ctrl+V to paste"), 1.8);
         }
-        catch (Exception ex) { Log.Warn("Shelf copy picture: " + ex.Message); Peek(Glyph.Warning, "Couldn't copy that picture", 1.8); }
+        catch (Exception ex) { Log.Warn("Shelf copy picture: " + ex.Message); Peek(Glyph.Warning, Lang.T("Couldn't copy that picture"), 1.8); }
     }
 
     /// <summary>Only web addresses (http/https) are ever opened, in the default browser, and only on a double-click.</summary>

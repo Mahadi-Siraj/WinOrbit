@@ -26,8 +26,8 @@ public sealed class ClipItem
 
     public string Preview => Kind switch
     {
-        ClipKind.Files => Files.Length == 1 ? Path.GetFileName(Files[0]) : $"{Files.Length} files",
-        ClipKind.Image => "Image",
+        ClipKind.Files => Files.Length == 1 ? Path.GetFileName(Files[0]) : Lang.F($"{Files.Length} files"),
+        ClipKind.Image => Lang.T("Image"),
         _ => Text.Length > 300 ? Text[..300] : Text
     };
 }

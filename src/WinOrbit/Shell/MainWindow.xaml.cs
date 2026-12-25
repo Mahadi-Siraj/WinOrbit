@@ -14,18 +14,18 @@ public partial class MainWindow : Window
 {
     private static readonly List<(string Id, string Glyph, string Name, Func<PageBase> Create)> _pages = new()
     {
-        ("home", DockIcons.Home, "Home", () => new HomePage()),
-        ("appearance", DockIcons.Appearance, "Appearance", () => new AppearancePage()),
-        ("studio", DockIcons.Lens, "Liquid Glass Editor", () => new StudioPage()),
-        ("wallpaper", DockIcons.Scene, "Wallpaper & Gradients", () => new WallpaperPage()),
-        ("island", DockIcons.Island, "Dynamic Island", () => new IslandPage()),
-        ("master", DockIcons.Master, "Master mode", () => new MasterPage()),
-        ("widgets", DockIcons.Widgets, "Widgets", () => new WidgetsPage()),
-        ("rainmeter", DockIcons.Meter, "Rainmeter", () => new RainmeterPage()),
-        ("tweaks", DockIcons.Desktop, "Windows Tweaks", () => new TweaksPage()),
-        ("profiles", DockIcons.Profiles, "Profiles", () => new ProfilesPage()),
-        ("settings", DockIcons.Settings, "Settings", () => new SettingsPage()),
-        ("about", DockIcons.About, "About & Diagnostics", () => new AboutPage()),
+        ("home", DockIcons.Home, Lang.T("Home"), () => new HomePage()),
+        ("appearance", DockIcons.Appearance, Lang.T("Appearance"), () => new AppearancePage()),
+        ("studio", DockIcons.Lens, Lang.T("Liquid Glass Editor"), () => new StudioPage()),
+        ("wallpaper", DockIcons.Scene, Lang.T("Wallpaper & Gradients"), () => new WallpaperPage()),
+        ("island", DockIcons.Island, Lang.T("Dynamic Island"), () => new IslandPage()),
+        ("master", DockIcons.Master, Lang.T("Master mode"), () => new MasterPage()),
+        ("widgets", DockIcons.Widgets, Lang.T("Widgets"), () => new WidgetsPage()),
+        ("rainmeter", DockIcons.Meter, Lang.T("Rainmeter"), () => new RainmeterPage()),
+        ("tweaks", DockIcons.Desktop, Lang.T("Windows Tweaks"), () => new TweaksPage()),
+        ("profiles", DockIcons.Profiles, Lang.T("Profiles"), () => new ProfilesPage()),
+        ("settings", DockIcons.Settings, Lang.T("Settings"), () => new SettingsPage()),
+        ("about", DockIcons.About, Lang.T("About & Diagnostics"), () => new AboutPage()),
     };
 
     private PageBase? _current;
@@ -67,7 +67,7 @@ public partial class MainWindow : Window
         StateChanged += (_, _) =>
         {
             MaxButton.Content = WindowState == WindowState.Maximized ? "" : "";
-            System.Windows.Automation.AutomationProperties.SetName(MaxButton, WindowState == WindowState.Maximized ? "Restore down" : "Maximise");
+            System.Windows.Automation.AutomationProperties.SetName(MaxButton, WindowState == WindowState.Maximized ? Lang.T("Restore down") : Lang.T("Maximise"));
             // A maximised chrome-less window overhangs the screen by the resize border; pad it back in.
             Frame.Margin = WindowState == WindowState.Maximized && !_layered ? new Thickness(7) : new Thickness(0);
             RoundCorners();
@@ -117,7 +117,7 @@ public partial class MainWindow : Window
         SearchResults.Children.Clear();
         if (SearchBox.Text.Trim().Length < 2) { SearchPopup.IsOpen = false; return; }
         if (_hits.Count == 0)
-            SearchResults.Children.Add(Ui.Text("No settings match.", "Text.Caption", 12.5).With(t => t.Margin = new Thickness(10, 8, 10, 8)));
+            SearchResults.Children.Add(Ui.Text(Lang.T("No settings match."), "Text.Caption", 12.5).With(t => t.Margin = new Thickness(10, 8, 10, 8)));
         for (var i = 0; i < _hits.Count; i++)
         {
             var hit = _hits[i];
@@ -133,7 +133,7 @@ public partial class MainWindow : Window
         }
         SearchPopup.IsOpen = true;
         if (_hits.Count > 0) ChooseHit(0, announce: true);
-        else SearchFeedback.Announce(SearchBox, "WinOrbit.Settings.Selection", "No settings match.");
+        else SearchFeedback.Announce(SearchBox, "WinOrbit.Settings.Selection", Lang.T("No settings match."));
     }
 
     private void ChooseHit(int index, bool announce = false)
@@ -144,7 +144,7 @@ public partial class MainWindow : Window
         {
             var hit = _hits[index];
             SearchFeedback.Announce(SearchBox, "WinOrbit.Settings.Selection",
-                $"{hit.Label}, {hit.PageName}, {index + 1} of {_hits.Count}.");
+                Lang.F($"{hit.Label}, {hit.PageName}, {index + 1} of {_hits.Count}."));
         }
     }
 
@@ -371,7 +371,7 @@ public partial class MainWindow : Window
         {
             _current = p.Create();
             _current.Owner = this;
-            PageTitle.Text = _current.Title;
+            PageTitle.Text = Lang.T(_current.Title);
             PageSubtitle.Text = _current.Subtitle;
             PageSubtitle.Visibility = string.IsNullOrEmpty(_current.Subtitle) ? Visibility.Collapsed : Visibility.Visible;
             PageHost.Content = _current;
@@ -388,7 +388,7 @@ public partial class MainWindow : Window
         {
             Log.Error($"Page {p.Id} failed", ex);
             PinnedSlot.Content = null;
-            PageHost.Content = Ui.Text("This page could not be shown. Details are in the log (About & Diagnostics).\n\n" + ex.Message, "Text.Muted");
+            PageHost.Content = Ui.Text(Lang.F($"This page could not be shown. Details are in the log (About & Diagnostics).\n\n{ex.Message}"), "Text.Muted");
         }
     }
 
@@ -406,11 +406,11 @@ public partial class MainWindow : Window
     private void UpdateProfileChip()
     {
         var p = Hub.Profiles.Find(Hub.Settings.ActiveProfileId);
-        ProfileName.Text = p?.Name ?? "Custom";
-        ProfileChip.ToolTip = "Switch profile · " + ProfileName.Text;
+        ProfileName.Text = p?.Name ?? Lang.T("Custom");
+        ProfileChip.ToolTip = Lang.F($"Switch profile · {ProfileName.Text}");
         System.Windows.Automation.AutomationProperties.SetName(ProfileChip, ProfileChip.ToolTip.ToString());
         ProfileGlyph.Text = p?.Glyph ?? Glyph.Personalize;
-        SideSubtitle.Text = Hub.Theme.Current.Name;
+        SideSubtitle.Text = Hub.Theme.Current.Shown;
     }
 
     private void OnProfileChip(object sender, RoutedEventArgs e)
@@ -423,7 +423,7 @@ public partial class MainWindow : Window
             menu.Items.Add(item);
         }
         menu.Items.Add(new Separator());
-        var manage = new MenuItem { Header = "Manage profiles…" };
+        var manage = new MenuItem { Header = Lang.T("Manage profiles…") };
         manage.Click += (_, _) => Navigate("profiles");
         menu.Items.Add(manage);
         menu.PlacementTarget = (UIElement)sender;

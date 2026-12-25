@@ -11,8 +11,8 @@ namespace WinOrbit.Shell.Pages;
 
 internal static class FeedbackSection
 {
-    private const string NotNow = "Show the island and leave full screen, quiet mode, high contrast or capture to preview.";
-    private const string NoGpu = "The animations need a graphics card and are off in low memory mode.";
+    private static readonly string NotNow = Lang.T("Show the island and leave full screen, quiet mode, high contrast or capture to preview.");
+    private static readonly string NoGpu = Lang.T("The animations need a graphics card and are off in low memory mode.");
 
     private static void Save()
     {
@@ -63,7 +63,7 @@ internal static class FeedbackSection
                 Enable();
             }, true, Glyph.Monitor);
         preview = Kit.Btn("Plug in", Try, Glyph.Play, true);
-        AutomationProperties.SetName(preview, "Preview plugging in");
+        AutomationProperties.SetName(preview, Lang.T("Preview plugging in"));
         Enable();
         refresh = () => Kit.SwitchOf(onScreen).IsChecked = f.ChargeOnScreen;
 
@@ -90,8 +90,8 @@ internal static class FeedbackSection
             var fill = new LinearGradientBrush(ColorMath.FromHsl(hue - spread, 0.95, 0.58), ColorMath.FromHsl(hue + spread, 0.95, 0.68), 35);
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             row.Children.Add(new Border { Width = 13, Height = 13, CornerRadius = new CornerRadius(7), Background = fill, Margin = new Thickness(0, 0, 8, 0) });
-            row.Children.Add(new TextBlock { Text = label });
-            var button = Kit.Btn("Preview " + label, () =>
+            row.Children.Add(new TextBlock { Text = Lang.T(label) });
+            var button = Kit.Btn(Lang.F($"Preview {Lang.T(label)}"), () =>
             {
                 status.Text = Hub.Island.Feedback.Pulse(cue, preview: true) ? "" : NotNow;
             });
@@ -141,7 +141,7 @@ internal static class FeedbackSection
             Kit.SliderRow("Intensity", null, 10, 100, Math.Clamp(f.Strength, 10, 100), v => { f.Strength = (int)Math.Round(v); Hub.Store.Save(); },
                 v => $"{v:0}%", step: 5),
             Kit.WideRow("Try a colour", "Previews work with screen glow off. In the launcher, try “glow music left”.", samples),
-            new Expander { Header = "Choose events and checklist time", Content = groups });
+            new Expander { Header = Lang.T("Choose events and checklist time"), Content = groups });
     }
 
     /// <summary>The master switch: on greets at both moments unless one is already chosen, off stops both.</summary>
@@ -158,7 +158,7 @@ internal static class FeedbackSection
         AutomationProperties.SetLiveSetting(notice, AutomationLiveSetting.Polite);
         UIElement Message(bool wake)
         {
-            string title = wake ? "Welcome back" : "Startup message";
+            string title = wake ? Lang.T("Welcome back") : Lang.T("Startup message");
             var box = new TextBox { Width = 200, MaxLength = 48, Text = wake ? f.WakeText : f.StartText };
             AutomationProperties.SetName(box, title);
             box.TextChanged += (_, _) =>
@@ -170,9 +170,9 @@ internal static class FeedbackSection
             var preview = Kit.Btn("Try it", () =>
             {
                 notice.Text = Hub.Island.Feedback.Greet(wake, preview: true) ? "" :
-                    "Show and collapse the island, then leave full screen, quiet mode, high contrast or capture.";
+                    Lang.T("Show and collapse the island, then leave full screen, quiet mode, high contrast or capture.");
             });
-            AutomationProperties.SetName(preview, "Preview " + title);
+            AutomationProperties.SetName(preview, Lang.F($"Preview {title}"));
             return Kit.Row(title, wake ? "Leave blank for “Welcome back”." : "Leave blank for a greeting based on the time of day.", Kit.Buttons(box, preview));
         }
         Grid master = null!;

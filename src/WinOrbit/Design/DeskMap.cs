@@ -25,7 +25,7 @@ internal sealed class DeskMap : Canvas
         Width = width; Height = height;
         ClipToBounds = true;
         SnapsToDevicePixels = true;
-        AutomationProperties.SetName(this, "Where the windows of this desk are");
+        AutomationProperties.SetName(this, Lang.T("Where the windows of this desk are"));
         var screens = Monitors.All();
         var layout = Lay(run.Desk.Windows, [.. screens.Select(s => (s.Device, s.Bounds, s.Work))], width, height);
         foreach (var r in layout.Screens) Children.Add(Pane(r, height > 60 ? 6 : 4, "T.Input", "T.Stroke"));

@@ -16,7 +16,7 @@ namespace WinOrbit.Shell.Pages;
 public sealed class ProfilesPage : PageBase
 {
     public override string Title => "Profiles";
-    public override string Subtitle => "A profile is a complete desktop: theme, Dynamic Island, widget layout and motion. Switch manually, or let simple rules switch for you.";
+    public override string Subtitle => Lang.T("A profile is a complete desktop: theme, Dynamic Island, widget layout and motion. Switch manually, or let simple rules switch for you.");
 
     protected override void Build()
     {
@@ -41,22 +41,22 @@ public sealed class ProfilesPage : PageBase
         body.Children.Add(Kit.ToggleRow("When a fullscreen app or game is running", "Switch to the chosen profile, and back again when it closes.", a.FullscreenRule, v => { a.FullscreenRule = v; Hub.Store.Save(); }, false, Glyph.Game));
         body.Children.Add(Kit.Row("Fullscreen profile", null, Kit.Combo(names, Math.Max(0, ids.IndexOf(a.FullscreenProfileId)), i => { a.FullscreenProfileId = ids[i]; Hub.Store.Save(); })));
 
-        body.Children.Add(Ui.Text("BY TIME OF DAY", "Text.Label").With(t => t.Margin = new Thickness(0, 18, 0, 4)));
+        body.Children.Add(Ui.Text(Lang.T("BY TIME OF DAY"), "Text.Label").With(t => t.Margin = new Thickness(0, 18, 0, 4)));
         foreach (var rule in a.TimeRules.ToList())
         {
             var time = new TextBox { Text = rule.Time, Width = 70, TextAlignment = TextAlignment.Center };
             time.LostFocus += (_, _) => { if (TimeSpan.TryParse(time.Text, out var ts) && ts < TimeSpan.FromDays(1)) { rule.Time = $"{ts.Hours:00}:{ts.Minutes:00}"; time.Text = rule.Time; Hub.Store.Save(); Hub.Profiles.ArmTimeRules(); } else time.Text = rule.Time; };
             body.Children.Add(Kit.Row("At", null, Kit.Buttons(time,
-                Ui.Text("switch to", "Text.Caption").With(t => t.VerticalAlignment = VerticalAlignment.Center),
+                Ui.Text(Lang.T("switch to"), "Text.Caption").With(t => t.VerticalAlignment = VerticalAlignment.Center),
                 Kit.Combo(names, Math.Max(0, ids.IndexOf(rule.ProfileId)), i => { rule.ProfileId = ids[i]; Hub.Store.Save(); }, 170),
                 Ui.IconButton(Glyph.Delete, "Remove rule", () => { a.TimeRules.Remove(rule); Hub.Store.Save(); Hub.Profiles.ArmTimeRules(); Rebuild(); }))));
         }
         body.Children.Add(Kit.Btn("Add time rule", () => { a.TimeRules.Add(new TimeRule { Time = "22:00", ProfileId = "night" }); Hub.Store.Save(); Hub.Profiles.ArmTimeRules(); Rebuild(); }, Glyph.Add).With(b => { b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 6, 0, 0); }));
 
-        body.Children.Add(Ui.Text("WHEN AN APP IS IN FRONT", "Text.Label").With(t => t.Margin = new Thickness(0, 18, 0, 4)));
+        body.Children.Add(Ui.Text(Lang.T("WHEN AN APP IS IN FRONT"), "Text.Label").With(t => t.Margin = new Thickness(0, 18, 0, 4)));
         foreach (var rule in a.AppRules.ToList())
         {
-            var proc = new TextBox { Text = rule.ProcessName, Width = 150, ToolTip = "Process name, e.g. code or photoshop" };
+            var proc = new TextBox { Text = rule.ProcessName, Width = 150, ToolTip = Lang.T("Process name, e.g. code or photoshop") };
             proc.LostFocus += (_, _) => { rule.ProcessName = proc.Text.Trim(); Hub.Store.Save(); };
             body.Children.Add(Kit.Row("App", null, Kit.Buttons(proc,
                 Ui.Text("uses", "Text.Caption").With(t => t.VerticalAlignment = VerticalAlignment.Center),
@@ -91,14 +91,14 @@ public sealed class ProfilesPage : PageBase
         head.Children.Add(badge);
         var titles = new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         titles.Children.Add(Ui.Text(p.Name, "Text.Body", 14.5, FontWeights.SemiBold));
-        titles.Children.Add(Ui.Text(p.BuiltIn ? "Built-in" : $"{p.Widgets.Count} widget{(p.Widgets.Count == 1 ? "" : "s")}", "Text.Caption", 11.5));
+        titles.Children.Add(Ui.Text(p.BuiltIn ? Lang.T("Built-in") : (p.Widgets.Count == 1 ? Lang.F($"{p.Widgets.Count} widget") : Lang.F($"{p.Widgets.Count} widgets")), "Text.Caption", 11.5));
         head.Children.Add(titles.At(0, 1));
         if (active) head.Children.Add(Kit.Chip("Active", "T.Good").At(0, 2));
         sp.Children.Add(head);
-        var theme = Hub.Theme.Find(p.ThemeId)?.Name ?? "Theme missing";
-        sp.Children.Add(Ui.Text(p.Description.Length > 0 ? p.Description : $"{theme} · {(p.Island.Enabled ? "island on" : "island off")}{(p.ReducedMotion ? " · reduced motion" : "")}", "Text.Caption", 12)
+        var theme = Hub.Theme.Find(p.ThemeId)?.Name ?? Lang.T("Theme missing");
+        sp.Children.Add(Ui.Text(p.Description.Length > 0 ? p.Description : $"{theme} · {(p.Island.Enabled ? Lang.T("island on") : Lang.T("island off"))}{(p.ReducedMotion ? Lang.T(" · reduced motion") : "")}", "Text.Caption", 12)
             .With(t => { t.Margin = new Thickness(0, 12, 0, 0); t.Height = 50; t.TextTrimming = TextTrimming.CharacterEllipsis; }));
-        sp.Children.Add(Ui.Text("THEME · " + theme.ToUpperInvariant(), "Text.Label", 9.5).With(t => t.Margin = new Thickness(0, 6, 0, 10)));
+        sp.Children.Add(Ui.Text(Lang.F($"THEME · {theme.ToUpperInvariant()}"), "Text.Label", 9.5).With(t => t.Margin = new Thickness(0, 6, 0, 10)));
         var buttons = Ui.Grid("*,auto");
         buttons.Children.Add(Kit.Btn(active ? "Re-apply" : "Apply", () => { Hub.Profiles.Apply(p); Rebuild(); }, null, !active).With(b => b.HorizontalAlignment = HorizontalAlignment.Left));
         var more = Ui.IconButton(Glyph.More, "More actions", () => { });
@@ -106,11 +106,11 @@ public sealed class ProfilesPage : PageBase
         {
             var m = new ContextMenu();
             MenuItem I(string h, Action a, bool en = true) { var i = new MenuItem { Header = h, IsEnabled = en }; i.Click += (_, _) => a(); return i; }
-            m.Items.Add(I("Update with current desktop", () => { if (Dialogs.Confirm("Update profile?", $"“{p.Name}” will be replaced with your current theme, island and widget layout.", "Update")) { Hub.Profiles.UpdateFromCurrent(p); Rebuild(); } }, !p.BuiltIn));
-            m.Items.Add(I("Duplicate", () => { Hub.Profiles.Duplicate(p, p.Name + " copy"); Rebuild(); }));
-            m.Items.Add(I("Rename…", () => { if (Dialogs.Prompt("Rename profile", "New name.", p.Name) is { Length: > 0 } n) { Hub.Profiles.Rename(p, n); Rebuild(); } }, !p.BuiltIn));
+            m.Items.Add(I(Lang.T("Update with current desktop"), () => { if (Dialogs.Confirm("Update profile?", Lang.F($"“{p.Name}” will be replaced with your current theme, island and widget layout."), "Update")) { Hub.Profiles.UpdateFromCurrent(p); Rebuild(); } }, !p.BuiltIn));
+            m.Items.Add(I(Lang.T("Duplicate"), () => { Hub.Profiles.Duplicate(p, Lang.F($"{p.Name} copy")); Rebuild(); }));
+            m.Items.Add(I(Lang.T("Rename…"), () => { if (Dialogs.Prompt("Rename profile", "New name.", p.Name) is { Length: > 0 } n) { Hub.Profiles.Rename(p, n); Rebuild(); } }, !p.BuiltIn));
             m.Items.Add(new Separator());
-            m.Items.Add(I("Delete", () => { if (Dialogs.Confirm("Delete profile?", $"“{p.Name}” will be removed. Your current desktop is not changed.", "Delete")) { Hub.Profiles.Delete(p); Rebuild(); } }, !p.BuiltIn));
+            m.Items.Add(I(Lang.T("Delete"), () => { if (Dialogs.Confirm("Delete profile?", Lang.F($"“{p.Name}” will be removed. Your current desktop is not changed."), "Delete")) { Hub.Profiles.Delete(p); Rebuild(); } }, !p.BuiltIn));
             m.PlacementTarget = more; m.IsOpen = true;
         };
         buttons.Children.Add(more.At(0, 1));
@@ -124,7 +124,7 @@ public sealed class ProfilesPage : PageBase
         var all = Hub.Profiles.All.ToList();
         var i = Dialogs.Choose("Export profile", "Choose a profile to export. Notes and tasks are not included.", all.Select(p => p.Name).ToList());
         if (i < 0) return;
-        var dlg = new SaveFileDialog { FileName = all[i].Name + ".glassprofile", Filter = "WinOrbit profile|*.glassprofile" };
+        var dlg = new SaveFileDialog { FileName = all[i].Name + ".glassprofile", Filter = Lang.T("WinOrbit profile") + "|*.glassprofile" };
         if (dlg.ShowDialog() != true) return;
         var p = Json.Clone(all[i]);
         p.BuiltIn = false;
@@ -134,7 +134,7 @@ public sealed class ProfilesPage : PageBase
 
     private void ImportProfile()
     {
-        var dlg = new OpenFileDialog { Filter = "WinOrbit profile|*.glassprofile;*.json" };
+        var dlg = new OpenFileDialog { Filter = Lang.T("WinOrbit profile") + "|*.glassprofile;*.json" };
         if (dlg.ShowDialog() != true) return;
         var b = Json.Import<ProfileBundle>(dlg.FileName);
         if (b?.Profile is null) { Dialogs.Message("Not a profile", "That file is not a WinOrbit profile."); return; }
@@ -142,7 +142,7 @@ public sealed class ProfilesPage : PageBase
         if (b.Theme is not null) { var t = Hub.Theme.SaveAsNew(b.Theme, b.Theme.Name); b.Profile.ThemeId = t.Id; }
         else if (Hub.Theme.Find(b.Profile.ThemeId) is null) b.Profile.ThemeId = Presets.All[0].Id;
         var copy = Hub.Profiles.Duplicate(b.Profile, b.Profile.Name);
-        Dialogs.Message("Profile imported", $"“{copy.Name}” is ready. Apply it whenever you like.");
+        Dialogs.Message("Profile imported", Lang.F($"“{copy.Name}” is ready. Apply it whenever you like."));
         Rebuild();
     }
 
@@ -156,23 +156,39 @@ public sealed partial class SettingsPage : PageBase
     protected override void OnLeave() => _placeSearch?.Cancel();
 
     public override string Title => "Settings";
-    public override string Subtitle => "Start-up, shortcuts, privacy and your data.";
+    public override string Subtitle => Lang.T("Start-up, shortcuts, privacy and your data.");
     private static GeneralSettings G => Hub.Settings.General;
 
     /// <summary>How much WinOrbit may ask of the PC, with what it found and what that means. Used by the first start too.</summary>
     internal static FrameworkElement EffortRow()
     {
         var says = Ui.Text("", "Text.Caption", 12).With(t => { t.TextWrapping = TextWrapping.Wrap; t.Margin = new Thickness(44, 0, 0, 8); });
-        void Say() => says.Text = (G.Effort == "Auto" ? $"Auto picked {PcFit.Level} for this PC. " : "") + PcFit.Explain(PcFit.Level);
+        void Say() => says.Text = (G.Effort == "Auto" ? Lang.F($"Auto picked {Lang.T(PcFit.Labels[Array.IndexOf(PcFit.Names, PcFit.Level.ToString())])} for this PC. ") : "") + PcFit.Explain(PcFit.Level);
         Say();
         var row = new StackPanel();
-        row.Children.Add(Kit.Row("Fit to this PC", $"Found: {PcFit.Facts.Words}.", Kit.Segmented(PcFit.Names, Math.Max(0, Array.IndexOf(PcFit.Names, G.Effort)), i =>
+        row.Children.Add(Kit.Row("Fit to this PC", Lang.F($"Found: {PcFit.Facts.Words}."), Kit.Segmented(PcFit.Labels, Math.Max(0, Array.IndexOf(PcFit.Names, G.Effort)), i =>
         {
             G.Effort = PcFit.Names[i]; Hub.Store.Save(); Say();
         }, "Fit to this PC"), true, Glyph.Chip));
         row.Children.Add(says);
         return row;
     }
+    /// <summary>Every language by its own name, so it can be found by somebody who can't read the one in use. A choice starts WinOrbit again on <paramref name="page"/>.</summary>
+    internal static ComboBox LanguageBox(string page)
+    {
+        var choices = Lang.Choices(Lang.OwnCodes());
+        var box = new ComboBox { Width = 200, ItemsSource = choices.Select(c => c.Own).ToList(), SelectedIndex = Math.Max(0, choices.ToList().FindIndex(c => c.Code.Equals(G.Language, StringComparison.OrdinalIgnoreCase))) };
+        System.Windows.Automation.AutomationProperties.SetName(box, Lang.T("Language"));
+        box.SelectionChanged += (_, _) =>
+        {
+            if (box.SelectedIndex < 0) return;
+            G.Language = choices[box.SelectedIndex].Code;
+            Hub.Store.Save();
+            if (Lang.Pick(G.Language, Lang.Windows, Lang.OwnCodes()) != Lang.Code) App.Current.Restart(page);
+        };
+        return box;
+    }
+
     private static PrivacySettings P => Hub.Settings.Privacy;
 
     protected override void Build()
@@ -185,6 +201,7 @@ public sealed partial class SettingsPage : PageBase
                 Kit.Row("Off for now", string.Join(", ", off) + ".", Kit.Btn("Turn back on and restart", () => ((App)Application.Current).EndSafeMode(), Glyph.Refresh), false, Glyph.Warning)));
 
         Children.Add(Kit.Open(Kit.Fold(Glyph.Settings, "General", "Starting with Windows, clock and memory.", null, Kit.FoldState.None,
+            Kit.Row("Language", "WinOrbit starts again to change it.", LanguageBox("settings"), false, Glyph.Globe),
             Kit.ToggleRow("Start with Windows", AppPackage.Packaged ? "Adds WinOrbit to Windows' Startup apps (Settings › Apps › Startup). Starts quietly in the tray." : "Adds WinOrbit to your sign-in apps (per-user, no admin). Starts quietly in the tray.",
                 Startup.Enabled, SetStartup, false),
             Kit.ToggleRow("Keep running when the window is closed", "The island and widgets stay on your desktop; reopen from the tray icon.", G.CloseToTray, v => { G.CloseToTray = v; Hub.Store.Save(); }),
@@ -202,7 +219,7 @@ public sealed partial class SettingsPage : PageBase
             Kit.Adv(Kit.ToggleRow("Software rendering for this window", "Only if this window ever appears blank. WinOrbit normally notices that itself and opens the window another way. Takes effect when the window is reopened.",
                 G.ForceSoftwareRendering, v => { G.ForceSoftwareRendering = v; Hub.Store.Save(); })),
             Kit.Adv(Kit.Row("Rainmeter page", "Automatic shows it only when Rainmeter is installed or running (with advanced settings on). Always show lists it in simple settings too.",
-                Kit.Combo(new[] { "Automatic", "Always show", "Hide" }, Array.IndexOf(new[] { "auto", "always", "never" }, Hub.Settings.Rainmeter.PageVisibility) is var i and >= 0 ? i : 0, i =>
+                Kit.Combo(new[] { "Automatic", Lang.T("Always show"), "Hide" }, Array.IndexOf(new[] { "auto", "always", "never" }, Hub.Settings.Rainmeter.PageVisibility) is var i and >= 0 ? i : 0, i =>
                 {
                     Hub.Settings.Rainmeter.PageVisibility = new[] { "auto", "always", "never" }[i];
                     Hub.Store.Save();
@@ -210,7 +227,7 @@ public sealed partial class SettingsPage : PageBase
                 }, 170))))));
 
         var failures = App.HotkeyFailures;
-        Children.Add(Kit.Fold(Glyph.Keyboard, "Keyboard shortcuts", failures.Count > 0 ? $"Already used by another app: {string.Join(", ", failures)}. Choose a different one." : "Open the island, search, copy text and capture.", "Use Ctrl, Alt, Shift or Win plus a key, for example Ctrl+Alt+Space. They work in every app.", Kit.FoldState.None,
+        Children.Add(Kit.Fold(Glyph.Keyboard, "Keyboard shortcuts", failures.Count > 0 ? Lang.F($"Already used by another app: {string.Join(", ", failures)}. Choose a different one.") : "Open the island, search, copy text and capture.", "Use Ctrl, Alt, Shift or Win plus a key, for example Ctrl+Alt+Space. They work in every app.", Kit.FoldState.None,
             HotkeyRow("Open the Dynamic Island", G.HotkeyIsland, v => G.HotkeyIsland = v, false),
             HotkeyRow("Search apps, settings and actions", G.HotkeyLauncher, v => G.HotkeyLauncher = v),
             HotkeyRow("Copy text from screen", G.HotkeyText, v => G.HotkeyText = v),
@@ -230,14 +247,13 @@ public sealed partial class SettingsPage : PageBase
 
         var C = Hub.Settings.Capture;
         Children.Add(Kit.Fold(Glyph.Photo, "Screenshots & screen recording", "What the capture bar saves and shows.",
-            (string.IsNullOrWhiteSpace(G.HotkeyCapture) ? "Search \"screenshot\" or \"record\" in the launcher" : $"Press {G.HotkeyCapture} (or search \"screenshot\" or \"record\" in the launcher)")
-            + " for the capture bar: Photo or Video, then an area, a window or the whole screen. Everything stays on this PC.", Kit.FoldState.None,
+            Lang.F($"{(string.IsNullOrWhiteSpace(G.HotkeyCapture) ? Lang.T("Search \"screenshot\" or \"record\" in the launcher") : Lang.F($"Press {G.HotkeyCapture} (or search \"screenshot\" or \"record\" in the launcher)"))} for the capture bar: Photo or Video, then an area, a window or the whole screen. Everything stays on this PC."), Kit.FoldState.None,
             Kit.ToggleRow("Keep screenshots", "Saves each screenshot in Pictures › Screenshots as well as copying it. Off: it's only copied.", C.SavePhotos, v => { C.SavePhotos = v; Hub.Store.Save(); }, false, Glyph.Photo),
             Kit.ToggleRow("Record sound", "Records what your speakers play along with the video (never the microphone).", C.SystemSound, v => { C.SystemSound = v; Hub.Store.Save(); }, true, Glyph.Volume),
             Kit.ToggleRow("Show the pointer in recordings", null, C.ShowPointer, v => { C.ShowPointer = v; Hub.Store.Save(); }),
             Kit.ToggleRow("Count down before recording", "3, 2, 1 in the middle of the area, so you're ready when it starts.", C.Countdown, v => { C.Countdown = v; Hub.Store.Save(); }),
             Kit.Adv(Kit.Row("Frame rate", "60 is smoothest; 30 makes files about half the size.",
-                Kit.Segmented(new[] { "60 fps", "30 fps" }, C.Fps == 30 ? 1 : 0, i => { C.Fps = i == 1 ? 30 : 60; Hub.Store.Save(); }, "Frame rate"))),
+                Kit.Segmented(new[] { Lang.T("60 fps"), Lang.T("30 fps") }, C.Fps == 30 ? 1 : 0, i => { C.Fps = i == 1 ? 30 : 60; Hub.Store.Save(); }, "Frame rate"))),
             Kit.Row("Recordings", "Saved as MP4 in Videos › Screen Recordings.", Kit.Btn("Open folder", () =>
             {
                 try { System.Diagnostics.Process.Start("explorer.exe", $"\"{Capture.ScreenCapture.VideosFolder()}\""); }
@@ -255,7 +271,7 @@ public sealed partial class SettingsPage : PageBase
 
         // ---- privacy ----
         var weatherBody = new StackPanel { IsEnabled = P.NetworkAllowed, Opacity = P.NetworkAllowed ? 1 : 0.5 };
-        var place = Ui.Text(P.WeatherPlace.Length > 0 ? P.WeatherPlace : "No place chosen", "Text.Caption", 12.5);
+        var place = Ui.Text(P.WeatherPlace.Length > 0 ? P.WeatherPlace : Lang.T("No place chosen"), "Text.Caption", 12.5);
         weatherBody.Children.Add(Kit.ToggleRow("Weather widget", "Weather data by Open-Meteo.com, free to use under CC BY 4.0 (no account, no key). Sends only the coordinates of the place you choose, at most twice an hour while the widget is visible.", P.WeatherEnabled, v => { P.WeatherEnabled = v; Hub.Store.Save(); Hub.Weather.Invalidate(); Hub.Widgets.Apply(); }, false, Glyph.Cloud));
         weatherBody.Children.Add(Kit.Row("Place", null, Kit.Buttons(place, Kit.Btn("Choose…", async () =>
         {
@@ -301,8 +317,8 @@ public sealed partial class SettingsPage : PageBase
             }, false, Glyph.Globe),
             weatherBody,
         };
-        privacy.Add(Kit.ToggleRow("Tell me about updates", Updates.AutomaticText + (P.NetworkAllowed ? "" : " This turns on internet access for updates only; other internet features stay off until you turn them on.")
-                + (P.UpdateLastCheck is { } last ? $" Last checked {last:d MMM, HH:mm}." : ""),
+        privacy.Add(Kit.ToggleRow("Tell me about updates", Updates.AutomaticText + (P.NetworkAllowed ? "" : Lang.T(" This turns on internet access for updates only; other internet features stay off until you turn them on."))
+                + (P.UpdateLastCheck is { } last ? Lang.F($" Last checked {last:d MMM, HH:mm}.") : ""),
             P.UpdateCheck, v => { Updates.SetAutomatic(v); Rebuild(); }, true, Glyph.Download));
         privacy.Add(Kit.Row("Check for updates now", Updates.FromStore ? "Asks the Microsoft Store once, right now (needs the switch above)." : "Asks once, right now (needs the switch above).",
             Kit.Btn("Check now", CheckForUpdate, Glyph.Refresh)));
@@ -310,7 +326,7 @@ public sealed partial class SettingsPage : PageBase
             privacy.ToArray()));
 
         // ---- data ----
-        Children.Add(Kit.Fold(Glyph.Folder, "Your data", "Back up, restore or reset.", $"Everything is stored in {Paths.Root}" + (Paths.Portable ? " (portable mode)." : AppPackage.Packaged ? ". Windows deletes this folder when you uninstall the Microsoft Store version, so export a backup first if you might come back." : "."), Kit.FoldState.None,
+        Children.Add(Kit.Fold(Glyph.Folder, "Your data", "Back up, restore or reset.", Lang.F($"Everything is stored in {Paths.Root}{(Paths.Portable ? Lang.T(" (portable mode).") : AppPackage.Packaged ? Lang.T(". Windows deletes this folder when you uninstall the Microsoft Store version, so export a backup first if you might come back.") : ".")}"), Kit.FoldState.None,
             Kit.Row("Back up everything", "One .zip with your settings, themes, profiles, desktop sets, notes and tasks.", Kit.Btn("Export backup…", ExportBackup, Glyph.Export), false),
             Kit.Adv(Kit.Row("Open data folder", "Settings, themes, profiles, desktop sets, notes, logs and backups as plain JSON files.", Kit.Btn("Open", () => Process.Start("explorer.exe", $"\"{Paths.Root}\""), Glyph.Folder))),
             Kit.Row("Restore a backup", "Brings back your setup and content. What WinOrbit may use, and whether automation and AI chat are on, stays as it is on this PC. A recovery copy is saved first.", Kit.Btn("Restore…", RestoreBackup, Glyph.Import)),
@@ -358,12 +374,12 @@ public sealed partial class SettingsPage : PageBase
 
     internal static void WarnIfTaken(string gesture)
     {
-        if (gesture.Length > 0 && App.HotkeyFailures.Contains(gesture)) Dialogs.Message("Shortcut in use", $"{gesture} is already used by another app or another WinOrbit shortcut. Try another combination.");
+        if (gesture.Length > 0 && App.HotkeyFailures.Contains(gesture)) Dialogs.Message("Shortcut in use", Lang.F($"{gesture} is already used by another app or another WinOrbit shortcut. Try another combination."));
     }
 
     internal static Grid HotkeyRow(string label, string value, Action<string> set, bool divider = true, string? about = null)
     {
-        var box = new TextBox { Text = value, Width = 180, IsReadOnly = true, ToolTip = "Click, then press the new combination. Backspace clears it.", Cursor = Cursors.Hand };
+        var box = new TextBox { Text = value, Width = 180, IsReadOnly = true, ToolTip = Lang.T("Click, then press the new combination. Backspace clears it."), Cursor = Cursors.Hand };
         box.PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Tab && (Keyboard.Modifiers & ~ModifierKeys.Shift) == 0) return;   // on to the next control
@@ -390,20 +406,20 @@ public sealed partial class SettingsPage : PageBase
 
     private static void ExportBackup()
     {
-        var dlg = new SaveFileDialog { FileName = $"WinOrbit backup {DateTime.Now:yyyy-MM-dd}.zip", Filter = "Zip archive|*.zip" };
+        var dlg = new SaveFileDialog { FileName = $"WinOrbit backup {DateTime.Now:yyyy-MM-dd}.zip", Filter = Lang.T("Zip archive") + "|*.zip" };
         if (dlg.ShowDialog() != true) return;
         if (!Hub.Store.TryFlush()) { Dialogs.Message("Couldn’t save changes", "Check free space and write access, then try again."); return; }
         try
         {
             DataBackup.Export(Paths.Root, dlg.FileName);
-            Dialogs.Message("Backup saved", "Your WinOrbit data was saved to " + dlg.FileName);
+            Dialogs.Message("Backup saved", Lang.F($"Your WinOrbit data was saved to {dlg.FileName}"));
         }
         catch (Exception ex) { Dialogs.Message("Backup failed", ex.Message); }
     }
 
     private void RestoreBackup()
     {
-        var dlg = new OpenFileDialog { Filter = "WinOrbit backup|*.zip" };
+        var dlg = new OpenFileDialog { Filter = Lang.T("WinOrbit backup") + "|*.zip" };
         if (dlg.ShowDialog() != true) return;
         if (!Dialogs.Confirm("Restore this backup?", "Matching settings, data, themes, profiles, desktop sets and lyrics files on this PC are replaced. A copy of them is saved in the backups folder first.", "Restore",
                 detail: "Comes back: your setup and content, including automation rules, weather place, AI service and model, and capture choices.\n\n"
@@ -458,8 +474,8 @@ public sealed partial class SettingsPage : PageBase
 // =================================================================================================
 public sealed class AboutPage : PageBase
 {
-    public override string Title => "About & Diagnostics";
-    public override string Subtitle => "What WinOrbit is doing, what it stores and what it costs — measured live.";
+    public override string Title => Lang.T("About & Diagnostics");
+    public override string Subtitle => Lang.T("What WinOrbit is doing, what it stores and what it costs — measured live.");
     private TextBlock? _ram, _cpu, _threads, _rm, _uptime;
     private System.Windows.Threading.DispatcherTimer? _timer;
     /// <summary>Low memory mode is in effect now (the setting itself applies from the next start).</summary>
@@ -475,14 +491,14 @@ public sealed class AboutPage : PageBase
         head.Children.Add(new Image { Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/winorbit.ico")), Width = 64, Height = 64 });
         var t = new StackPanel { Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         t.Children.Add(Ui.Text("WinOrbit", "Text.Title", 24));
-        t.Children.Add(Ui.Text($"Version {v?.ToString(3)} · .NET {Environment.Version} · Windows build {Environment.OSVersion.Version.Build}" + (Paths.Portable ? " · portable" : ""), "Text.Caption", 12.5));
-        t.Children.Add(Ui.Text("A Liquid Glass desktop for Windows. Local-first, no telemetry. Not code-signed, so Windows SmartScreen may warn on first install.", "Text.Caption", 12.5).With(x => x.Margin = new Thickness(0, 4, 0, 0)));
+        t.Children.Add(Ui.Text(Lang.F($"Version {v?.ToString(3)} · .NET {Environment.Version} · Windows build {Environment.OSVersion.Version.Build}{(Paths.Portable ? Lang.T(" · portable") : "")}"), "Text.Caption", 12.5));
+        t.Children.Add(Ui.Text(Lang.T("A Liquid Glass desktop for Windows. Local-first, no telemetry. Not code-signed, so Windows SmartScreen may warn on first install."), "Text.Caption", 12.5).With(x => x.Margin = new Thickness(0, 4, 0, 0)));
         if (AppInfo.Author.Length > 0 || AppInfo.InstagramUrl is not null || AppInfo.GitHubUrl is not null)
         {
             var made = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
-            if (AppInfo.Author.Length > 0) made.Children.Add(Ui.Text("Made by " + AppInfo.Author, "Text.Body", 13, FontWeights.SemiBold).With(x => { x.VerticalAlignment = VerticalAlignment.Center; x.Margin = new Thickness(0, 0, 12, 0); }));
-            if (AppInfo.InstagramUrl is { } ig) made.Children.Add(Kit.Btn("Instagram  @" + AppInfo.Instagram.TrimStart('@'), () => Island.IslandWindow.OpenUri(ig), null, false, ig).With(b => b.Margin = new Thickness(0, 0, 8, 0)));
-            if (AppInfo.GitHubUrl is { } gh) made.Children.Add(Kit.Btn("GitHub  " + AppInfo.GitHubName, () => Island.IslandWindow.OpenUri(gh), null, false, gh));
+            if (AppInfo.Author.Length > 0) made.Children.Add(Ui.Text(Lang.F($"Made by {AppInfo.Author}"), "Text.Body", 13, FontWeights.SemiBold).With(x => { x.VerticalAlignment = VerticalAlignment.Center; x.Margin = new Thickness(0, 0, 12, 0); }));
+            if (AppInfo.InstagramUrl is { } ig) made.Children.Add(Kit.Btn(Lang.F($"Instagram  @{AppInfo.Instagram.TrimStart('@')}"), () => Island.IslandWindow.OpenUri(ig), null, false, ig).With(b => b.Margin = new Thickness(0, 0, 8, 0)));
+            if (AppInfo.GitHubUrl is { } gh) made.Children.Add(Kit.Btn(Lang.F($"GitHub  {AppInfo.GitHubName}"), () => Island.IslandWindow.OpenUri(gh), null, false, gh));
             t.Children.Add(made);
         }
         head.Children.Add(t.At(0, 1));
@@ -490,10 +506,10 @@ public sealed class AboutPage : PageBase
 
         // No GitHub account needed: email and Instagram come first, GitHub is there for people who use it.
         var ways = new List<UIElement> { Kit.Btn("Email", EmailFeedback, Glyph.Mail, true, AppInfo.Email) };
-        if (AppInfo.InstagramMessageUrl is { } dm) ways.Add(Kit.Btn("Instagram  @" + AppInfo.Instagram.TrimStart('@'), () => Island.IslandWindow.OpenUri(dm), null, false, "Send a direct message on Instagram"));
+        if (AppInfo.InstagramMessageUrl is { } dm) ways.Add(Kit.Btn(Lang.F($"Instagram  @{AppInfo.Instagram.TrimStart('@')}"), () => Island.IslandWindow.OpenUri(dm), null, false, "Send a direct message on Instagram"));
         ways.Add(Kit.Btn("GitHub", () => Island.IslandWindow.OpenUri(AppInfo.IssuesUrl), null, false, "Open an issue on GitHub (needs a GitHub account)"));
         Children.Add(Kit.Section("Report a bug or share an idea", "No GitHub account needed. Email starts a message with your setup summary already in it (versions, displays and settings; nothing personal), so you only have to say what happened. You can read and change it before sending.",
-            Kit.Row("Get in touch", $"{AppInfo.Email} · Instagram @{AppInfo.Instagram.TrimStart('@')} · or GitHub if you use it.", Kit.Buttons(ways.ToArray()), false)));
+            Kit.Row("Get in touch", Lang.F($"{AppInfo.Email} · Instagram @{AppInfo.Instagram.TrimStart('@')} · or GitHub if you use it."), Kit.Buttons(ways.ToArray()), false)));
 
         _ram =Ui.Text("—", "Text.Body", 14, FontWeights.SemiBold); _cpu = Ui.Text("—", "Text.Body", 14, FontWeights.SemiBold);
         _threads = Ui.Text("—", "Text.Body", 14, FontWeights.SemiBold); _rm = Ui.Text("—", "Text.Body", 14, FontWeights.SemiBold);
@@ -509,18 +525,18 @@ public sealed class AboutPage : PageBase
                     : Hub.Settings.General.ForceSoftwareRendering ? "Software rendering is forced in Settings."
                     : Layered ? "Drawn on the graphics card. The graphics driver did not show this window when it was drawn straight to the screen, so it is drawn as a layer." : "Drawn on the graphics card (DirectX).",
                 Kit.Chip(LowMemoryRunning ? "Low memory" : Hub.Settings.General.ForceSoftwareRendering ? "Software" : "Hardware", "T.Good")),
-            Kit.Row("Sensors", $"GPU: {(Hub.Monitor.GpuAvailable ? Hub.Monitor.GpuSource : "not available until a monitor is shown")}{(Hub.Monitor.GpuTempAvailable ? " (with temperature)" : "")}. CPU temperature is not shown: Windows has no reliable, admin-free source for it.", Kit.Btn("Trim memory", App.TrimMemory)))));
+            Kit.Row("Sensors", Lang.F($"GPU: {(Hub.Monitor.GpuAvailable ? Hub.Monitor.GpuSource : Lang.T("not available until a monitor is shown"))}{(Hub.Monitor.GpuTempAvailable ? Lang.T(" (with temperature)") : "")}. CPU temperature is not shown: Windows has no reliable, admin-free source for it."), Kit.Btn("Trim memory", App.TrimMemory)))));
 
         var stores = new[]
         {
-            ("settings.json", "Theme choice, island, widget layout, preferences, automation rules."),
-            ("data.json", "Your notes, tasks and focus-session history."),
-            ("themes\\, profiles\\, sets\\", "Themes, profiles and desktop sets you created or imported."),
-            ("backups\\", "Original Windows settings before WinOrbit changed them."),
-            ("logs\\winorbit.log", "Local diagnostic log (max ~1 MB). Never uploaded."),
+            ("settings.json", Lang.T("Theme choice, island, widget layout, preferences, automation rules.")),
+            ("data.json", Lang.T("Your notes, tasks and focus-session history.")),
+            (Lang.T("themes\\, profiles\\, sets\\"), Lang.T("Themes, profiles and desktop sets you created or imported.")),
+            ("backups\\", Lang.T("Original Windows settings before WinOrbit changed them.")),
+            ("logs\\winorbit.log", Lang.T("Local diagnostic log (max ~1 MB). Never uploaded.")),
         };
         var storeRows = stores.Select((s, i) => (UIElement)Kit.Row(s.Item1, s.Item2, new Border(), i > 0)).ToArray();
-        Children.Add(Kit.Fold(Glyph.Folder, "What WinOrbit stores", "Every file it keeps, all on this PC.", $"All in {Paths.Root}. Nothing is stored anywhere else, except the per-user Windows settings you explicitly change.", Kit.FoldState.None, storeRows));
+        Children.Add(Kit.Fold(Glyph.Folder, "What WinOrbit stores", "Every file it keeps, all on this PC.", Lang.F($"All in {Paths.Root}. Nothing is stored anywhere else, except the per-user Windows settings you explicitly change."), Kit.FoldState.None, storeRows));
 
         var ledger = Hub.Net.Ledger;
         var net = new StackPanel();
@@ -534,24 +550,24 @@ public sealed class AboutPage : PageBase
         Children.Add(Kit.Fold(Glyph.Globe, "Network ledger", "Every time it went online, and why.", "There is no telemetry, analytics or crash reporting in WinOrbit. Opening a link sends you to your own browser.", Kit.FoldState.None, net));
 
         var log = new TextBox { Text = Log.Tail(40), IsReadOnly = true, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 11.5, Height = 220, TextWrapping = TextWrapping.NoWrap, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalContentAlignment = VerticalAlignment.Top };
-        System.Windows.Automation.AutomationProperties.SetName(log, "Diagnostics log");
+        System.Windows.Automation.AutomationProperties.SetName(log, Lang.T("Diagnostics log"));
         Children.Add(Kit.Fold(Glyph.Diagnostic, "Diagnostics log", "For a bug report.", null, Kit.FoldState.None, log,
             Kit.Buttons(Kit.Btn("Refresh", () => log.Text = Log.Tail(40), Glyph.Refresh), Kit.Btn("Open log folder", () => Process.Start("explorer.exe", $"\"{Paths.Logs}\""), Glyph.Folder),
                 CopyButton()).With(b => b.Margin = new Thickness(0, 12, 0, 8))));
-        Children.Add(Ui.Text("“Copy for a bug report” copies versions, displays and how the island is set up — no names of networks, devices, files or places, and no log lines. Read it before you post it anywhere.", "Text.Caption", 12, brush: "T.Text3").With(x => { x.TextWrapping = TextWrapping.Wrap; x.Margin = new Thickness(4, -4, 4, 12); }));
+        Children.Add(Ui.Text(Lang.T("“Copy for a bug report” copies versions, displays and how the island is set up — no names of networks, devices, files or places, and no log lines. Read it before you post it anywhere."), "Text.Caption", 12, brush: "T.Text3").With(x => { x.TextWrapping = TextWrapping.Wrap; x.Margin = new Thickness(4, -4, 4, 12); }));
     }
 
     /// <summary>A new email in the user's own mail app, with the setup summary in it. Without a mail app, the address is copied.</summary>
     private static void EmailFeedback()
     {
         var version = Updates.Norm(Updates.Current).ToString(3);
-        var body = "What happened, or your idea:\n\n\n\nSteps to make it happen again (for a bug):\n\n\n\n-- Setup summary (no personal details; delete anything you'd rather not share) --\n" + Summary();
+        var body = $"What happened, or your idea:\n\n\n\nSteps to make it happen again (for a bug):\n\n\n\n-- Setup summary (no personal details; delete anything you'd rather not share) --\n{Summary()}";
         try { Process.Start(new ProcessStartInfo(AppInfo.MailTo(AppInfo.Email, $"WinOrbit {version}: bug or idea", body)) { UseShellExecute = true }); }
         catch (Exception ex)
         {
             Log.Info("No mail app for mailto: " + ex.Message);
             try { Clipboard.SetText(AppInfo.Email); } catch { }
-            Dialogs.Message("No email app set up", $"Windows has no email app for this. The address {AppInfo.Email} is copied: paste it into Gmail, Outlook or any email in your browser.",
+            Dialogs.Message("No email app set up", Lang.F($"Windows has no email app for this. The address {AppInfo.Email} is copied: paste it into Gmail, Outlook or any email in your browser."),
                 "“Copy for a bug report” on this page copies your setup summary to paste in too.");
         }
     }
@@ -569,7 +585,7 @@ public sealed class AboutPage : PageBase
         catch { return; }
         // Say it worked, then go back to the normal label.
         var label = button.Content;
-        button.Content = "Copied — paste it into your bug report";
+        button.Content = Lang.T("Copied — paste it into your bug report");
         var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
         t.Tick += (_, _) => { t.Stop(); button.Content = label; };
         t.Start();
@@ -627,12 +643,12 @@ public sealed class AboutPage : PageBase
         var cpu = (p.TotalProcessorTime - _lastCpu).TotalMilliseconds / Math.Max(1, (now - _lastAt).TotalMilliseconds) / Environment.ProcessorCount * 100;
         _lastCpu = p.TotalProcessorTime; _lastAt = now;
         if (_ram is null) return;
-        _ram.Text = $"{p.PrivateMemorySize64 / 1048576.0:0} MB private · {p.WorkingSet64 / 1048576.0:0} MB working set";
+        _ram.Text = Lang.F($"{p.PrivateMemorySize64 / 1048576.0:0} MB private · {p.WorkingSet64 / 1048576.0:0} MB working set");
         _cpu!.Text = $"{cpu:0.0}%";
-        _threads!.Text = $"{Application.Current.Windows.Count} windows · {p.Threads.Count} threads · {p.HandleCount} handles";
+        _threads!.Text = Lang.F($"{Application.Current.Windows.Count} windows · {p.Threads.Count} threads · {p.HandleCount} handles");
         _uptime!.Text = Fmt.Uptime(now - p.StartTime.ToUniversalTime());
         var rm = Process.GetProcessesByName("Rainmeter");
-        _rm!.Text = rm.Length == 0 ? "Not running" : $"{rm.Sum(x => { try { return x.PrivateMemorySize64; } catch { return 0; } }) / 1048576.0:0} MB";
+        _rm!.Text = rm.Length == 0 ? Lang.T("Not running") : $"{rm.Sum(x => { try { return x.PrivateMemorySize64; } catch { return 0; } }) / 1048576.0:0} MB";
         foreach (var x in rm) x.Dispose();
     }
 }

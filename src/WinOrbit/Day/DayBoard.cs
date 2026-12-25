@@ -39,7 +39,7 @@ internal sealed class DayBoard : Grid
     /// <summary>The box to type into (the island only).</summary>
     internal TextBox? Box { get; }
     private readonly TextBlock? _hint;
-    internal const string Hint = "water · study 45m · dentist fri 3pm · a task";
+    internal static readonly string Hint = Lang.T("water · study 45m · dentist fri 3pm · a task");
 
     /// <summary>A stretch's menu is about to open.</summary>
     internal Action<ContextMenu>? MenuOpening { get; init; }
@@ -58,7 +58,7 @@ internal sealed class DayBoard : Grid
         _undo.FontSize = 11;
         _undo.MinHeight = 0;
         _undo.Margin = new Thickness(6, -3, -6, -3);
-        AutomationProperties.SetName(_undo, "Undo the last correction of your day");
+        AutomationProperties.SetName(_undo, Lang.T("Undo the last correction of your day"));
 
         // The day and what it holds so far.
         var head = Ui.Grid("*,auto,auto");
@@ -136,8 +136,8 @@ internal sealed class DayBoard : Grid
 
         if (place == DayPlace.Large) return;
         Box = new TextBox { FontSize = 12.5, MaxLength = 200, MinHeight = 0, Height = 32, Padding = new Thickness(8, 0, 8, 0), VerticalContentAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(Box, "Add to your day");
-        AutomationProperties.SetHelpText(Box, "Type water, study 45m, an event with a day and time, or a task, and press Enter");
+        AutomationProperties.SetName(Box, Lang.T("Add to your day"));
+        AutomationProperties.SetHelpText(Box, Lang.T("Type water, study 45m, an event with a day and time, or a task, and press Enter"));
         Box.KeyDown += (_, e) => { if (e.Key == Key.Enter && !string.IsNullOrWhiteSpace(Box.Text)) { Say(Add(Box.Text)); Box.Clear(); e.Handled = true; } };
         Box.TextChanged += (_, _) => _hint!.Visibility = Box.Text.Length > 0 ? Visibility.Collapsed : Visibility.Visible;
         _hint = Ui.Text(Hint, "Text.Caption", 12, null, "T.Text2");
@@ -183,7 +183,7 @@ internal sealed class DayBoard : Grid
 
         var streak = Hub.Day.Streak();
         _sum.Text = DayNow.Sum(DayMath.Time(pieces), streak, _place != DayPlace.Island);
-        WidgetLook.SetCaps(_date, _place == DayPlace.Island ? now.ToString("ddd d MMM", CultureInfo.CurrentCulture) : "Day");
+        WidgetLook.SetCaps(_date, _place == DayPlace.Island ? Fmt.On(now, "ddd d MMM") : "Day");
         if (_next is not null) ShowNext(DayNow.Next(Hub.Store.Data.Events, now), now);
         if (_tasks is not null) ShowTasks();
         _week?.Show(now.Date, Hub.Day.Pieces);
@@ -193,7 +193,7 @@ internal sealed class DayBoard : Grid
 
     private void ShowNext(CalendarEvent? next, DateTime now)
     {
-        var when = next is null ? "Next" : DayNow.When(next, now, Hub.Settings.General.Use24Hour);
+        var when = next is null ? Lang.T("Next") : DayNow.When(next, now, Hub.Settings.General.Use24Hour);
         var opens = next is not null && OpenCalendar is not null && CanOpenCalendar?.Invoke() != false;
         var shown = (when, next?.Title, next?.Date, opens);
         if (_next!.Children.Count > 0 && shown == _nextShown) return;   // the same button stays, and the focus on it
@@ -201,17 +201,17 @@ internal sealed class DayBoard : Grid
         var focused = _next.Children.OfType<Button>().Any(b => b.IsKeyboardFocused);
         _next.Children.Clear();
         var stack = new StackPanel();
-        stack.Children.Add(WidgetLook.Caps(next is null || _place == DayPlace.Large ? when : "Next · " + when, 10).With(t => t.TextTrimming = TextTrimming.CharacterEllipsis));
-        var title = Ui.Text(next?.Title ?? "Nothing planned", "Text.Body", 13, null, next is null ? "T.Text2" : "T.Text");
+        stack.Children.Add(WidgetLook.Caps(next is null || _place == DayPlace.Large ? when : Lang.F($"Next · {when}"), 10).With(t => t.TextTrimming = TextTrimming.CharacterEllipsis));
+        var title = Ui.Text(next?.Title ?? Lang.T("Nothing planned"), "Text.Body", 13, null, next is null ? "T.Text2" : "T.Text");
         title.TextWrapping = _place == DayPlace.Island ? TextWrapping.Wrap : TextWrapping.NoWrap;
         title.TextTrimming = TextTrimming.CharacterEllipsis;
         title.MaxHeight = _place == DayPlace.Island ? 36 : 18;
         title.Margin = new Thickness(0, 3, 0, 0);
         stack.Children.Add(title);
         if (!opens) { _next.Children.Add(stack); return; }
-        var press = new Button { Content = stack, Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(-8, -4, 0, 0), HorizontalContentAlignment = HorizontalAlignment.Left, ToolTip = "Open the calendar" };
+        var press = new Button { Content = stack, Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(-8, -4, 0, 0), HorizontalContentAlignment = HorizontalAlignment.Left, ToolTip = Lang.T("Open the calendar") };
         press.SetResourceReference(StyleProperty, "Button.Ghost");
-        AutomationProperties.SetName(press, $"Next: {next!.Title}, {DayNow.When(next, now, Hub.Settings.General.Use24Hour)}. Open the calendar");
+        AutomationProperties.SetName(press, Lang.F($"Next: {next!.Title}, {DayNow.When(next, now, Hub.Settings.General.Use24Hour)}. Open the calendar"));
         press.Click += (_, _) => OpenCalendar!(next.Date);
         _next.Children.Add(press);
         if (focused) Dispatcher.BeginInvoke(DispatcherPriority.Input, () => press.Focus());
@@ -226,10 +226,10 @@ internal sealed class DayBoard : Grid
         var wide = _tasks.ActualWidth > 60 ? _tasks.ActualWidth : _place == DayPlace.Island ? 250 : 144;
         var show = all.Where(t => TaskLists.Open(t.Task) || t.Task.Done && _ticked.Contains(t.Task)).ToList();
         var open = show.Count(t => TaskLists.Open(t.Task));
-        if (_place == DayPlace.Island) _tasks.Children.Add(WidgetLook.Caps(open == 0 ? "To do" : $"To do · {open} left", 10));
+        if (_place == DayPlace.Island) _tasks.Children.Add(WidgetLook.Caps(open == 0 ? "To do" : Lang.F($"To do · {open} left"), 10));
         if (show.Count == 0)
         {
-            var none = Ui.Text(all.Any(t => t.Task.Done) ? "All done" : "Nothing to do", "Text.Body", 13, null, "T.Text2");
+            var none = Ui.Text(all.Any(t => t.Task.Done) ? Lang.T("All done") : Lang.T("Nothing to do"), "Text.Body", 13, null, "T.Text2");
             none.Margin = new Thickness(0, 3, 0, 0);
             _tasks.Children.Add(none);
             return;
@@ -265,22 +265,22 @@ internal sealed class DayBoard : Grid
             Hub.Store.Data.Events.Add(ev);
             Hub.Store.SaveData();
             Hub.Island?.RefreshCalendar();
-            return $"In your calendar: {ev.Title}, {DayNow.When(ev, DateTime.Now, Hub.Settings.General.Use24Hour)}";
+            return Lang.F($"In your calendar: {ev.Title}, {DayNow.When(ev, DateTime.Now, Hub.Settings.General.Use24Hour)}");
         }
         TaskLists.Add(TaskLists.Visible(Hub.Settings).FirstOrDefault(), text);
-        return "Added to your tasks";
+        return Lang.T("Added to your tasks");
     }
 
     /// <summary>Does it and says what is so now.</summary>
     internal static string Do(DayAsk ask)
     {
-        var time = Hub.Day.Run is { } run ? $"{Hub.Day.Name(run.Kind)} · {DayMath.Long(Hub.Day.RunTime)}" : "Nothing was running";
+        var time = Hub.Day.Run is { } run ? $"{Hub.Day.Name(run.Kind)} · {DayMath.Long(Hub.Day.RunTime)}" : Lang.T("Nothing was running");
         DayWords.Do(ask);
         return ask.Act switch
         {
-            DayAct.Water => $"Glass {Hub.Day.Sips(DateTime.Now).Count} of {Hub.Day.WaterGoal}",
+            DayAct.Water => Lang.F($"Glass {Hub.Day.Sips(DateTime.Now).Count} of {Hub.Day.WaterGoal}"),
             DayAct.Stop => time,
-            _ => ask.Minutes > 0 ? $"{Hub.Day.Name(ask.Kind)} for {DayMath.Long(TimeSpan.FromMinutes(ask.Minutes))}" : $"{Hub.Day.Name(ask.Kind)} is running"
+            _ => ask.Minutes > 0 ? Lang.F($"{Hub.Day.Name(ask.Kind)} for {DayMath.Long(TimeSpan.FromMinutes(ask.Minutes))}") : Lang.F($"{Hub.Day.Name(ask.Kind)} is running")
         };
     }
 
@@ -303,12 +303,12 @@ internal sealed class DayBoard : Grid
         }
         var length = span.End - span.Start;
         foreach (var minutes in new[] { 5, 15, 30, 60 })
-            if (length > TimeSpan.FromMinutes(minutes)) menu.Items.Add(Item($"Ended {DayMath.Long(TimeSpan.FromMinutes(minutes))} earlier", () => Hub.Day.Shorten(span, minutes)));
+            if (length > TimeSpan.FromMinutes(minutes)) menu.Items.Add(Item(Lang.F($"Ended {DayMath.Long(TimeSpan.FromMinutes(minutes))} earlier"), () => Hub.Day.Shorten(span, minutes)));
         if (menu.Items.Count > 0) menu.Items.Add(new Separator());
         foreach (var id in DayBook.KindIds)
-            if (id != span.Kind) menu.Items.Add(Item($"Change to {Hub.Day.Name(id)}", () => Hub.Day.Change(span, id)));
+            if (id != span.Kind) menu.Items.Add(Item(Lang.F($"Change to {Hub.Day.Name(id)}"), () => Hub.Day.Change(span, id)));
         menu.Items.Add(new Separator());
-        menu.Items.Add(Item("Remove", () => Hub.Day.Remove(span)));
+        menu.Items.Add(Item(Lang.T("Remove"), () => Hub.Day.Remove(span)));
         opening?.Invoke(menu);
         return menu;
     }
@@ -323,18 +323,18 @@ internal static class DayNow
 
     internal static string When(CalendarEvent e, DateTime now, bool h24)
     {
-        if (e.Start is not { } s) return e.Date.Date == now.Date ? "today" : e.Date.ToString("ddd d MMM", CultureInfo.CurrentCulture);
+        if (e.Start is not { } s) return e.Date.Date == now.Date ? Lang.T("today") : Fmt.On(e.Date, "ddd d MMM");
         var minutes = (int)Math.Ceiling((s - now).TotalMinutes);
-        if (minutes <= 0 && minutes > -5) return "now";
-        if (minutes is > 0 and < 180) return "in " + LeaveBy.Length(minutes);
+        if (minutes <= 0 && minutes > -5) return Lang.T("now");
+        if (minutes is > 0 and < 180) return Lang.F($"in {LeaveBy.Length(minutes)}");
         var at = Fmt.Time(s, h24);
-        return s.Date == now.Date ? at : s.Date == now.Date.AddDays(1) ? "tomorrow " + at : s.ToString("ddd d MMM ", CultureInfo.CurrentCulture) + at;
+        return s.Date == now.Date ? at : s.Date == now.Date.AddDays(1) ? Lang.F($"tomorrow {at}") : Fmt.On(s, "ddd d MMM ") + at;
     }
 
     internal static string Sum(TimeSpan time, int streak, bool brief)
     {
         var t = time >= TimeSpan.FromMinutes(1) ? DayMath.Long(time) : "";
-        var s = streak < 2 ? "" : brief ? $"{streak} days" : $"{streak} days in a row";
+        var s = streak < 2 ? "" : brief ? Lang.F($"{streak} days") : Lang.F($"{streak} days in a row");
         return t.Length > 0 && s.Length > 0 ? $"{t} · {s}" : t + s;
     }
 

@@ -297,7 +297,7 @@ public partial class IslandWindow
         _ = Dispatcher.InvokeAsync(async () =>
         {
             await Task.Delay(900);
-            if (PillBusy || SatelliteShowing) ShowSatellite(null, "A", true, "Caps Lock on", null, 2.6);
+            if (PillBusy || SatelliteShowing) ShowSatellite(null, "A", true, Lang.T("Caps Lock on"), null, 2.6);
         });
     }
 
@@ -377,14 +377,14 @@ public partial class IslandWindow
                 if (media.Art is { } art) { SatArt.Background = new ImageBrush(art) { Stretch = Stretch.UniformToFill }; SatActGlyph.Visibility = Visibility.Collapsed; }
                 else { SatArt.SetResourceReference(Border.BackgroundProperty, "T.AccentSoft"); SatActGlyph.Text = Glyph.Music; SatActGlyph.Visibility = Visibility.Visible; }
                 SatArt.Margin = new Thickness(0);
-                tip = media.IsPlaying ? $"Playing · {media.DisplayTitle}" : $"Paused · {media.DisplayTitle}";
+                tip = media.IsPlaying ? Lang.F($"Playing · {media.DisplayTitle}") : Lang.F($"Paused · {media.DisplayTitle}");
                 break;
             case "timer":
                 SatArt.Background = null;
                 SatRing.Value = timers.Mode == TimerMode.Stopwatch ? 1 : 1 - timers.Progress;
                 SatActGlyph.Text = Glyph.Stopwatch;
                 SatActGlyph.Visibility = Visibility.Visible;
-                tip = $"{timers.ModeLabel} · {timers.Display}{(timers.Running ? "" : " (paused)")}";
+                tip = $"{timers.ModeLabel} · {timers.Display}{(timers.Running ? "" : Lang.T(" (paused)"))}";
                 break;
             case "leave":
                 SatArt.Background = null;
@@ -404,7 +404,7 @@ public partial class IslandWindow
                 SatArt.Background = null;
                 SatActGlyph.Text = Glyph.Download;
                 SatActGlyph.Visibility = Visibility.Visible;
-                tip = $"Downloading · {_downloads.Active?.Name}";
+                tip = Lang.F($"Downloading · {_downloads.Active?.Name}");
                 break;
             case "app" or "app2":
                 tip = ShowSecondActivity(id);
@@ -413,7 +413,7 @@ public partial class IslandWindow
                 SatArt.Background = null;
                 SatActGlyph.Text = "\uE720";
                 SatActGlyph.Visibility = Visibility.Visible;
-                tip = "Microphone in use";
+                tip = Lang.T("Microphone in use");
                 break;
         }
         if (id is not ("app" or "app2")) SatActGlyph.SetResourceReference(TextBlock.ForegroundProperty, id == "call" ? "T.Text" : id == "day" && Hub.Day.Run is { } runs ? "T.Own." + runs.Kind : SubjectColours.KeyFor(SatActGlyph.Text));
@@ -457,7 +457,7 @@ public partial class IslandWindow
     private void DemoTwo()
     {
         var t = Hub.Timers;
-        if (!Hub.Media.HasTrack) Peek(Glyph.Music, "Play some music, then try again", 2.4);
+        if (!Hub.Media.HasTrack) Peek(Glyph.Music, Lang.T("Play some music, then try again"), 2.4);
         if (t.IsActive || _twoDemo is not null) return;
         var (mode, total) = (t.Mode, t.Total);
         t.SetCountdown(TimeSpan.FromMinutes(3));

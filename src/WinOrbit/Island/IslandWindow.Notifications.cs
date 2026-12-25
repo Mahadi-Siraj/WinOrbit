@@ -24,7 +24,7 @@ public partial class IslandWindow
         var (title, sub) = WinNotifications.CardTexts(n, S.NotificationText);
         ShowCard(GlyphBell, title, sub, NoteTint, 6, logo: n.Logo,
             onClick: () => WinNotifications.Open(n),
-            actions: new (string, string, Action)[] { (Glyph.Cancel, "Dismiss", () => Hub.Island.Notes.Dismiss(n)) });
+            actions: new (string, string, Action)[] { (Glyph.Cancel, Lang.T("Dismiss"), () => Hub.Island.Notes.Dismiss(n)) });
     }
 
     public void OnNotificationsChanged()
@@ -46,27 +46,27 @@ public partial class IslandWindow
 
         if (WinNotifications.Access != UserNotificationListenerAccessStatus.Allowed)
         {
-            head.Children.Add(Ui.Text("Windows isn't sharing notifications", "Text.Caption"));
+            head.Children.Add(Ui.Text(Lang.T("Windows isn't sharing notifications"), "Text.Caption"));
             var box = new StackPanel { Margin = new Thickness(4, 6, 4, 0) };
-            box.Children.Add(Ui.Text("Allow WinOrbit to read notifications in Windows Settings › Privacy & security › Notifications, then come back here.", "Text.Sub", 13).With(t => t.TextWrapping = TextWrapping.Wrap));
+            box.Children.Add(Ui.Text(Lang.T("Allow WinOrbit to read notifications in Windows Settings › Privacy & security › Notifications, then come back here."), "Text.Sub", 13).With(t => t.TextWrapping = TextWrapping.Wrap));
             box.Children.Add(Kit.Btn("Open notification privacy", () => OpenUri("ms-settings:privacy-notifications"), GlyphBell, true).With(b => { b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 12, 0, 0); }));
             root.Children.Add(box.At(1, 0));
             return;
         }
 
-        var count = list.Count > shown.Length ? $"Newest {shown.Length} of {list.Count}" :
-            list.Count == 0 ? "No notifications" : $"{list.Count} notification{(list.Count == 1 ? "" : "s")}";
+        var count = list.Count > shown.Length ? Lang.F($"Newest {shown.Length} of {list.Count}") :
+            list.Count == 0 ? Lang.T("No notifications") : (list.Count == 1 ? Lang.F($"{list.Count} notification") : Lang.F($"{list.Count} notifications"));
         head.Children.Add(Ui.Text(count, "Text.Caption").With(t => t.VerticalAlignment = VerticalAlignment.Center));
         if (shown.Length > 0)
-            head.Children.Add(new Button { Content = "Clear all…", HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(12, 4, 12, 4), FontSize = 12 }
+            head.Children.Add(new Button { Content = Lang.T("Clear all…"), HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(12, 4, 12, 4), FontSize = 12 }
                 .With(b => b.Click += (_, _) => ClearNotifications()));
 
         if (list.Count == 0)
         {
             var empty = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 18) };
             empty.Children.Add(Ui.Icon(GlyphBell, 26, "T.Text3").With(t => t.HorizontalAlignment = HorizontalAlignment.Center));
-            empty.Children.Add(Ui.Text("You're all caught up", "Text.Sub", 14).With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 10, 0, 0); }));
-            empty.Children.Add(Ui.Text("New notifications pop up on the island and wait here.", "Text.Caption", 11.5).With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 4, 0, 0); }));
+            empty.Children.Add(Ui.Text(Lang.T("You're all caught up"), "Text.Sub", 14).With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 10, 0, 0); }));
+            empty.Children.Add(Ui.Text(Lang.T("New notifications pop up on the island and wait here."), "Text.Caption", 11.5).With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 4, 0, 0); }));
             root.Children.Add(empty.At(1, 0));
             return;
         }
@@ -93,7 +93,7 @@ public partial class IslandWindow
         var (title, message) = WinNotifications.ClearQuestion(all.Length);
         if (!Dialogs.Confirm(title, message, "Clear all")) return;
         var failed = await notes.DismissAllAsync(all, session);
-        if (failed > 0) Dialogs.Message("Some notifications stayed", $"Windows could not dismiss {failed}. Check notification access and try again.");
+        if (failed > 0) Dialogs.Message("Some notifications stayed", Lang.F($"Windows could not dismiss {failed}. Check notification access and try again."));
     }
 
     private FrameworkElement NoteRow(WinNote n, DateTimeOffset now)
@@ -109,7 +109,7 @@ public partial class IslandWindow
         top.Children.Add(Ui.Text(WinNotifications.When(n.At, now), "Text.Caption", 11).With(t => t.HorizontalAlignment = HorizontalAlignment.Right));
         text.Children.Add(top);
         var showText = S.NotificationText;
-        text.Children.Add(Ui.Text(showText ? n.Title : "New notification", "Text.Body", 13, FontWeights.SemiBold).With(t => { t.TextTrimming = TextTrimming.CharacterEllipsis; t.Margin = new Thickness(0, 1, 0, 0); }));
+        text.Children.Add(Ui.Text(showText ? n.Title : Lang.T("New notification"), "Text.Body", 13, FontWeights.SemiBold).With(t => { t.TextTrimming = TextTrimming.CharacterEllipsis; t.Margin = new Thickness(0, 1, 0, 0); }));
         if (showText && n.Body.Length > 0)
             text.Children.Add(Ui.Text(n.Body, "Text.Sub", 12).With(t => { t.TextWrapping = TextWrapping.Wrap; t.TextTrimming = TextTrimming.CharacterEllipsis; t.MaxHeight = 34; t.Margin = new Thickness(0, 1, 0, 0); }));
         g.Children.Add(text.At(0, 1));
@@ -124,9 +124,9 @@ public partial class IslandWindow
 
         var muted = S.NotificationMuted.Contains(n.App, StringComparer.OrdinalIgnoreCase);
         var menu = new ContextMenu();
-        menu.Items.Add(new MenuItem { Header = "Open " + n.App }.With(m => m.Click += (_, _) => { WinNotifications.Open(n); Collapse(); }));
-        menu.Items.Add(new MenuItem { Header = muted ? $"Pop up again for {n.App}" : $"Don't pop up for {n.App}" }.With(m => m.Click += (_, _) => { MuteApp(n.App, !muted); }));
-        menu.Items.Add(new MenuItem { Header = "Dismiss" }.With(m => m.Click += (_, _) => Hub.Island.Notes.Dismiss(n)));
+        menu.Items.Add(new MenuItem { Header = Lang.F($"Open {n.App}") }.With(m => m.Click += (_, _) => { WinNotifications.Open(n); Collapse(); }));
+        menu.Items.Add(new MenuItem { Header = muted ? Lang.F($"Pop up again for {n.App}") : Lang.F($"Don't pop up for {n.App}") }.With(m => m.Click += (_, _) => { MuteApp(n.App, !muted); }));
+        menu.Items.Add(new MenuItem { Header = Lang.T("Dismiss") }.With(m => m.Click += (_, _) => Hub.Island.Notes.Dismiss(n)));
         row.ContextMenu = menu;
 
         row.MouseLeftButtonUp += (_, e) =>
@@ -158,16 +158,16 @@ public partial class IslandWindow
         S.NotificationMuted.RemoveAll(m => m.Equals(app, StringComparison.OrdinalIgnoreCase));
         if (mute) S.NotificationMuted.Add(app);
         Hub.Store.Save();
-        Peek(GlyphBell, mute ? $"{app} won't pop up on the island" : $"{app} pops up again", 2);
+        Peek(GlyphBell, mute ? Lang.F($"{app} won't pop up on the island") : Lang.F($"{app} pops up again"), 2);
         RenderNotifications();
     }
 
     /// <summary>Preview (Island settings › Preview): a sample notification card, made up on the spot.</summary>
     private void DemoNotification()
     {
-        var sample = new WinNote(0, "", "Messages", "Alex", "Are we still on for 6? I booked the table near the window.", DateTimeOffset.Now);
+        var sample = new WinNote(0, "", Lang.T("Messages"), Lang.T("Alex"), Lang.T("Are we still on for 6? I booked the table near the window."), DateTimeOffset.Now);
         var (title, sub) = WinNotifications.CardTexts(sample, S.NotificationText);
         ShowCard(GlyphBell, title, sub, NoteTint, 6, onClick: () => { },
-            actions: new (string, string, Action)[] { (Glyph.Cancel, "Dismiss", () => { }) });
+            actions: new (string, string, Action)[] { (Glyph.Cancel, Lang.T("Dismiss"), () => { }) });
     }
 }

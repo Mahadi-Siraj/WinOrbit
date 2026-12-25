@@ -57,6 +57,8 @@ public sealed class Theme
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Name { get; set; } = "Untitled";
+    /// <summary>The name as it is shown: a changed copy says so in the chosen language, while the file keeps the English mark.</summary>
+    [JsonIgnore] public string Shown => Name.EndsWith(" (custom)", StringComparison.Ordinal) ? Name[..^9] + Lang.T(" (custom)") : Name;
     public string Description { get; set; } = "";
     public bool BuiltIn { get; set; }
     /// <summary>Built-in theme this one was customised from, used by "Reset to default".</summary>
@@ -441,6 +443,8 @@ public sealed class GameBarSettings
 
 public sealed class GeneralSettings
 {
+    /// <summary>The language of WinOrbit's own words ("es"), or "auto" for the one Windows is in. Read by <see cref="Lang"/> before the rest.</summary>
+    public string Language { get; set; } = "auto";
     public bool RunAtStartup { get; set; }
     public bool CloseToTray { get; set; } = true;
     public bool ReducedMotion { get; set; }
@@ -807,6 +811,11 @@ public sealed class DaySettings
         return kind;
     }
 
+    /// <summary>What a kind is called on screen: the name it was given, or its usual one in the app's language.</summary>
+    internal static string Shown(string id, string? name) =>
+        string.IsNullOrWhiteSpace(name) || name.Trim() == NameOf(id) ? Lang.T(NameOf(id)) : name.Trim();
+
+    /// <summary>The usual name, in English: that is what the settings keep.</summary>
     internal static string NameOf(string id) => id switch { "study" => "Study", "work" => "Work", "business" => "Business", "focus" => "Focus", _ => id };
 }
 

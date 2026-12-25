@@ -48,7 +48,7 @@ public abstract class PageBase : StackPanel
         // Simple settings: say what's hidden on this page and offer to show it, instead of leaving people to wonder.
         var hidden = Kit.HiddenAdvanced(this);
         if (hidden > 0 && Hub.Ready && !Hub.Settings.General.Advanced)
-            Children.Add(Kit.Notice(Glyph.Settings, "Simple settings", $"{hidden} more advanced {(hidden == 1 ? "setting is" : "settings are")} hidden on this page. Search still finds every setting.", "T.Accent",
+            Children.Add(Kit.Notice(Glyph.Settings, "Simple settings", (hidden == 1 ? Lang.F($"{hidden} more advanced setting is hidden on this page. Search still finds every setting.") : Lang.F($"{hidden} more advanced settings are hidden on this page. Search still finds every setting.")), "T.Accent",
                 Kit.Btn("Show advanced settings", () => Kit.SetAdvanced(true, Owner))));
     }
 
@@ -123,8 +123,8 @@ public static class Kit
         card.SetResourceReference(FrameworkElement.StyleProperty, "Card");
         card.Padding = new Thickness(22, 18, 22, 10);
         var stack = new StackPanel();
-        if (!string.IsNullOrEmpty(title)) stack.Children.Add(Ui.Text(title, "Text.Sub"));
-        if (!string.IsNullOrEmpty(description)) stack.Children.Add(Ui.Text(description, "Text.Caption", 12.5).With(t => t.Margin = new Thickness(0, 3, 0, 0)));
+        if (!string.IsNullOrEmpty(title)) stack.Children.Add(Ui.Text(Lang.T(title), "Text.Sub"));
+        if (!string.IsNullOrEmpty(description)) stack.Children.Add(Ui.Text(Lang.T(description), "Text.Caption", 12.5).With(t => t.Margin = new Thickness(0, 3, 0, 0)));
         if (!string.IsNullOrEmpty(title) || !string.IsNullOrEmpty(description)) stack.Children.Add(new Border { Height = 8 });
         foreach (var c in content) stack.Children.Add(c);
         card.Child = stack;
@@ -154,23 +154,33 @@ public static class Kit
         return text.Length - shown.Length < 25 ? null : shown;
     }
 
+    /// <summary>
+    /// The sentences about going online are found by English words, so in another language an explanation that has one
+    /// (or that isn't a plain text from the language file) is always shown whole.
+    /// </summary>
+    private static bool MayShorten(string english, string brief) =>
+        Lang.IsEnglish || (Lang.Knows(english) && !GoesOnline.IsMatch(english) && brief.Length > 0);
+
     /// <summary>An explanation in one line, with the rest a click away. <paramref name="what"/> names it for a screen reader.</summary>
     internal static TextBlock About(string what, string text)
     {
-        if (Shortened(text) is not { } brief) return Ui.Text(text, "Text.Caption", 12);
+        var english = text;
+        text = Lang.T(text);
+        what = Lang.T(what);
+        if (Shortened(text) is not { } brief || !MayShorten(english, brief)) return Ui.Text(text, "Text.Caption", 12);
         var block = Ui.Text("", "Text.Caption", 12);
         var words = new Run(brief + " ");
-        var say = new Run("More");
+        var say = new Run(Lang.T("More"));
         var link = new Hyperlink(say) { Focusable = true };
         link.SetResourceReference(TextElement.ForegroundProperty, "T.Text");
-        System.Windows.Automation.AutomationProperties.SetName(link, "More about " + what);
+        System.Windows.Automation.AutomationProperties.SetName(link, Lang.F($"More about {what}"));
         var open = false;
         link.Click += (_, _) =>
         {
             open = !open;
             words.Text = (open ? text : brief) + " ";
-            say.Text = open ? "Less" : "More";
-            System.Windows.Automation.AutomationProperties.SetName(link, say.Text + " about " + what);
+            say.Text = open ? Lang.T("Less") : Lang.T("More");
+            System.Windows.Automation.AutomationProperties.SetName(link, Lang.F($"{say.Text} about {what}"));
         };
         block.Inlines.Clear();
         block.Inlines.Add(words);
@@ -202,8 +212,8 @@ public static class Kit
         head.Margin = new Thickness(0, 9, 0, 9);
         head.Children.Add(Ui.Icon(glyph, 18, SettingsColours.Icon(glyph)).With(t => { t.Width = 22; t.Margin = new Thickness(2, 0, 14, 0); }));
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        words.Children.Add(Ui.Text(title, "Text.Body", 14.5, FontWeights.SemiBold));
-        words.Children.Add(Ui.Text(about, "Text.Caption", 12).With(t => t.Margin = new Thickness(0, 1, 0, 0)));
+        words.Children.Add(Ui.Text(Lang.T(title), "Text.Body", 14.5, FontWeights.SemiBold));
+        words.Children.Add(Ui.Text(Lang.T(about), "Text.Caption", 12).With(t => t.Margin = new Thickness(0, 1, 0, 0)));
         head.Children.Add(words.At(0, 1));
 
         var stack = new StackPanel();
@@ -215,8 +225,8 @@ public static class Kit
             if (c is FrameworkElement { Tag: SearchTag { Label: "Preview" } tag } row) row.Tag = tag with { Label = "Preview: " + title };
         }
         var fold = new Expander { Header = head, Content = stack };
-        System.Windows.Automation.AutomationProperties.SetName(fold, title);
-        System.Windows.Automation.AutomationProperties.SetHelpText(fold, about);
+        System.Windows.Automation.AutomationProperties.SetName(fold, Lang.T(title));
+        System.Windows.Automation.AutomationProperties.SetHelpText(fold, Lang.T(about));
         Remember(fold, title);
 
         (Grid Row, ToggleButton Switch)[] switches = state == FoldState.None ? [] : [.. content.OfType<Grid>()
@@ -246,12 +256,12 @@ public static class Kit
         return card;
     }
 
-    internal static string FoldText(int on, int all) => all == 0 ? "" : all == 1 ? on == 1 ? "On" : "Off" : on == 0 ? "All off" : $"{on} of {all} on";
+    internal static string FoldText(int on, int all) => all == 0 ? "" : all == 1 ? on == 1 ? Lang.T("On") : Lang.T("Off") : on == 0 ? Lang.T("All off") : Lang.F($"{on} of {all} on");
 
     /// <summary>The name over several folds.</summary>
     internal static TextBlock Heading(string text)
     {
-        var t = Ui.Text(text, "Text.Sub").With(t => t.Margin = new Thickness(4, 18, 0, 10));
+        var t = Ui.Text(Lang.T(text), "Text.Sub").With(t => t.Margin = new Thickness(4, 18, 0, 10));
         System.Windows.Automation.AutomationProperties.SetHeadingLevel(t, System.Windows.Automation.AutomationHeadingLevel.Level2);
         return t;
     }
@@ -281,7 +291,7 @@ public static class Kit
         var col = 0;
         if (glyph is not null) { g.Children.Add(Ui.Icon(glyph, 17, SettingsColours.Icon(glyph)).With(t => { t.Margin = new Thickness(0, 0, 14, 0); t.Width = 20; })); col = 1; }
         var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 10, 18, 10) };
-        left.Children.Add(Ui.Text(label, "Text.Body", 14));
+        left.Children.Add(Ui.Text(Lang.T(label), "Text.Body", 14));
         if (!string.IsNullOrEmpty(description)) left.Children.Add(About(label, description).With(t => t.Margin = new Thickness(0, 2, 0, 0)));
         g.Children.Add(left.At(0, col));
         if (control is FrameworkElement fe) fe.VerticalAlignment = VerticalAlignment.Center;
@@ -328,9 +338,9 @@ public static class Kit
         if (target is not (System.Windows.Controls.Slider or ComboBox or TextBox or PasswordBox or ToggleButton)) return;
         if (target is ContentControl { Content: string text } && !string.IsNullOrWhiteSpace(text) && text.Length > 1) return;
         if (!string.IsNullOrEmpty(System.Windows.Automation.AutomationProperties.GetName(target))) return;
-        System.Windows.Automation.AutomationProperties.SetName(target, label);
+        System.Windows.Automation.AutomationProperties.SetName(target, Lang.T(label));
         if (!string.IsNullOrEmpty(description) && string.IsNullOrEmpty(System.Windows.Automation.AutomationProperties.GetHelpText(target)))
-            System.Windows.Automation.AutomationProperties.SetHelpText(target, description);
+            System.Windows.Automation.AutomationProperties.SetHelpText(target, Lang.T(description));
     }
 
     /// <summary>Whether a row's control goes under its label: when it would take more than 45 % of the row.</summary>
@@ -340,7 +350,7 @@ public static class Kit
     {
         var t = new ToggleButton { IsChecked = value };
         t.SetResourceReference(FrameworkElement.StyleProperty, "Switch");
-        if (name is not null) System.Windows.Automation.AutomationProperties.SetName(t, name);
+        if (name is not null) System.Windows.Automation.AutomationProperties.SetName(t, Lang.T(name));
         t.Checked += (_, _) => changed(true);
         t.Unchecked += (_, _) => changed(false);
         return t;
@@ -360,8 +370,8 @@ public static class Kit
         var toggle = SwitchOf(master);
         var stack = new StackPanel();
         foreach (var d in details) stack.Children.Add(d);
-        var options = new Expander { Header = "Options", Content = stack };
-        var name = ((SearchTag)master.Tag).Label + " options";
+        var options = new Expander { Header = Lang.T("Options"), Content = stack };
+        var name = Lang.F($"{Lang.T(((SearchTag)master.Tag).Label)} options");
         System.Windows.Automation.AutomationProperties.SetName(options, name);
         Remember(options, name);
         toggle.Checked += (_, _) => options.IsExpanded = true;
@@ -400,12 +410,12 @@ public static class Kit
         for (var i = 0; i < options.Count; i++)
         {
             var index = i;
-            var rb = new RadioButton { Content = options[i], GroupName = group, IsChecked = i == selected };
+            var rb = new RadioButton { Content = Lang.T(options[i]), GroupName = group, IsChecked = i == selected };
             rb.SetResourceReference(FrameworkElement.StyleProperty, "Segment");
             rb.Checked += (_, _) => changed(index);
             sp.Children.Add(rb);
         }
-        if (name is not null) System.Windows.Automation.AutomationProperties.SetName(sp, name);
+        if (name is not null) System.Windows.Automation.AutomationProperties.SetName(sp, Lang.T(name));
         host.Child = new SelectionTrack { Radius = 8, Children = { sp } };
         return host;
     }
@@ -413,7 +423,7 @@ public static class Kit
     public static ComboBox Combo(IEnumerable<string> items, int selected, Action<int> changed, double width = 220)
     {
         var c = new ComboBox { Width = width };
-        foreach (var i in items) c.Items.Add(i);
+        foreach (var i in items) c.Items.Add(Lang.T(i));
         c.SelectedIndex = selected;
         c.SelectionChanged += (_, _) => { if (c.SelectedIndex >= 0) changed(c.SelectedIndex); };
         return c;
@@ -427,7 +437,7 @@ public static class Kit
     {
         var g = new Grid { MinHeight = 52, Tag = new SearchTag(label, description ?? "") };
         var sp = new StackPanel { Margin = new Thickness(0, 12, 0, 10) };
-        sp.Children.Add(Ui.Text(label, "Text.Body", 14));
+        sp.Children.Add(Ui.Text(Lang.T(label), "Text.Body", 14));
         if (!string.IsNullOrEmpty(description)) sp.Children.Add(About(label, description).With(t => t.Margin = new Thickness(0, 2, 0, 0)));
         if (content is FrameworkElement fe) fe.Margin = new Thickness(0, 10, 0, 0);
         NameFromLabel(content, label, description);
@@ -467,7 +477,8 @@ public static class Kit
 
     public static Button Btn(string text, Action click, string? glyph = null, bool accent = false, string? tooltip = null)
     {
-        var b = new Button { ToolTip = tooltip };
+        text = Lang.T(text);
+        var b = new Button { ToolTip = tooltip is null ? null : Lang.T(tooltip) };
         if (accent) b.SetResourceReference(FrameworkElement.StyleProperty, "Button.Accent");
         if (glyph is null) b.Content = text;
         else
@@ -493,7 +504,7 @@ public static class Kit
         b.Loaded += (_, _) => { if (b.TryFindResource(brush) is SolidColorBrush s) b.Background = new SolidColorBrush(s.Color) { Opacity = 0.16 }; };
         var sp = new StackPanel { Orientation = Orientation.Horizontal };
         if (glyph is not null) sp.Children.Add(Ui.Icon(glyph, 11, brush).With(t => t.Margin = new Thickness(0, 0, 5, 0)));
-        sp.Children.Add(Ui.Text(text, "Text.Caption", 11.5, FontWeights.SemiBold, brush));
+        sp.Children.Add(Ui.Text(Lang.T(text), "Text.Caption", 11.5, FontWeights.SemiBold, brush));
         b.Child = sp;
         return b;
     }
@@ -507,8 +518,8 @@ public static class Kit
         var g = Ui.Grid("auto,*,auto");
         g.Children.Add(Ui.Icon(glyph, 18, brush).With(t => { t.VerticalAlignment = VerticalAlignment.Top; t.Margin = new Thickness(0, 2, 14, 0); }));
         var sp = new StackPanel();
-        sp.Children.Add(Ui.Text(title, "Text.Body", 14, FontWeights.SemiBold));
-        sp.Children.Add(Ui.Text(text, "Text.Caption", 12.5).With(t => t.Margin = new Thickness(0, 3, 0, 0)));
+        sp.Children.Add(Ui.Text(Lang.T(title), "Text.Body", 14, FontWeights.SemiBold));
+        sp.Children.Add(Ui.Text(Lang.T(text), "Text.Caption", 12.5).With(t => t.Margin = new Thickness(0, 3, 0, 0)));
         g.Children.Add(sp.At(0, 1));
         if (action is not null) g.Children.Add(action.At(0, 2).With(a => { if (a is FrameworkElement fe) { fe.VerticalAlignment = VerticalAlignment.Center; fe.Margin = new Thickness(16, 0, 0, 0); } }));
         var b = Card(g, new Thickness(18, 14, 18, 14));
@@ -613,7 +624,7 @@ public sealed class ColorField : Button
         };
         stack.Children.Add(hex);
 
-        stack.Children.Add(Ui.Text("FROM YOUR WALLPAPER", "Text.Label").With(t => t.Margin = new Thickness(0, 14, 0, 6)));
+        stack.Children.Add(Ui.Text(Lang.T("FROM YOUR WALLPAPER"), "Text.Label").With(t => t.Margin = new Thickness(0, 14, 0, 6)));
         var swatches = new WrapPanel();
         var p = Hub.Wallpaper.Palette;
         var suggestions = new[] { p.Accent, p.Secondary, p.Complement }.Concat(p.Swatches.Take(5))

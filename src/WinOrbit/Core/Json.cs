@@ -26,7 +26,7 @@ public static class Json
         catch (JsonException) { return null; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            throw new StorageException("Couldn’t read this file. Check its location and permissions.", ex);
+            throw new StorageException(Lang.T("Couldn’t read this file. Check its location and permissions."), ex);
         }
     }
 
@@ -129,7 +129,7 @@ public static class Json
     internal static void WriteRequired<T>(string path, T value)
     {
         if (!Write(path, value))
-            throw new StorageException($"Couldn’t save {Path.GetFileName(path)}. Check free space and write access, then try again.");
+            throw new StorageException(Lang.F($"Couldn’t save {Path.GetFileName(path)}. Check free space and write access, then try again."));
     }
 
     internal static void DeleteRequired(string path)
@@ -137,7 +137,7 @@ public static class Json
         try { File.Delete(path); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            throw new StorageException($"Couldn’t remove {Path.GetFileName(path)}. Check file permissions, then try again.", ex);
+            throw new StorageException(Lang.F($"Couldn’t remove {Path.GetFileName(path)}. Check file permissions, then try again."), ex);
         }
     }
 

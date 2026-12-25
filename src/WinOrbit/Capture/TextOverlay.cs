@@ -89,9 +89,9 @@ internal sealed class TextOverlay : FrozenWindow
     private Point? _down;
     private bool _dragging;
 
-    public TextOverlay(MonitorInfo mon, BitmapSource shot) : base(mon, shot, "Copy text", "Copy text from screen", "\uE8D2")
+    public TextOverlay(MonitorInfo mon, BitmapSource shot) : base(mon, shot, Lang.T("Copy text"), Lang.T("Copy text from screen"), "\uE8D2")
     {
-        Say("Finding text…");
+        Say(Lang.T("Finding text…"));
 
         Room.Children.Insert(1, _layer);
         Loaded += async (_, _) =>
@@ -116,10 +116,10 @@ internal sealed class TextOverlay : FrozenWindow
         _layer.Show(lines, 1 / PixelsPerDip);
         Say(outcome switch
         {
-            PictureText.Outcome.Read => "Drag over text or click a line · [Ctrl] [A] all · [Shift] one line · [Esc] cancel",
-            PictureText.Outcome.NoLanguage => "Windows has no text-recognition language — add one in Settings › Time & language",
-            PictureText.Outcome.NoText => "No text found here — drag over an area to read it closely · [Esc] cancel",
-            _ => "Couldn't read the screen — drag over an area to try closely",
+            PictureText.Outcome.Read => Lang.T("Drag over text or click a line · [Ctrl] [A] all · [Shift] one line · [Esc] cancel"),
+            PictureText.Outcome.NoLanguage => Lang.T("Windows has no text-recognition language — add one in Settings › Time & language"),
+            PictureText.Outcome.NoText => Lang.T("No text found here — drag over an area to read it closely · [Esc] cancel"),
+            _ => Lang.T("Couldn't read the screen — drag over an area to try closely"),
         });
     }
 
@@ -215,7 +215,7 @@ internal sealed class TextOverlay : FrozenWindow
     {
         if (Shot is null || _busy) return;
         _busy = true;
-        Say("Reading…");
+        Say(Lang.T("Reading…"));
         var area = ScreenText.ReadArea(selection, picked, ShotWidth, ShotHeight, allLines: _lines);
         var text = "";
         IReadOnlyList<ReadLine> shown = picked;
@@ -226,12 +226,12 @@ internal sealed class TextOverlay : FrozenWindow
             var closePicked = ScreenText.Picked(close, ScreenText.Grown(selection, picked));
             text = ScreenText.Join(closePicked, oneLine);
             if (text.Length > 0) shown = closePicked;
-            if (outcome == PictureText.Outcome.NoLanguage) { Say("Windows has no text-recognition language — add one in Settings › Time & language"); _busy = false; return; }
+            if (outcome == PictureText.Outcome.NoLanguage) { Say(Lang.T("Windows has no text-recognition language — add one in Settings › Time & language")); _busy = false; return; }
         }
         if (text.Length == 0) text = ScreenText.Join(picked, oneLine);
         if (text.Length == 0)
         {
-            Say("No text there — try a larger area · [Esc] cancel");
+            Say(Lang.T("No text there — try a larger area · [Esc] cancel"));
             _layer.Select(null, Array.Empty<ReadLine>());
             _busy = false;
             return;
@@ -239,7 +239,7 @@ internal sealed class TextOverlay : FrozenWindow
         if (!await CaptureClipboard.CopyAsync(() => Clipboard.SetText(text), () => IsLoaded))
         {
             if (!IsLoaded) return;
-            Say("Couldn't reach the clipboard — try again");
+            Say(Lang.T("Couldn't reach the clipboard — try again"));
             _busy = false;
             return;
         }
@@ -412,7 +412,7 @@ internal sealed class TextOverlay : FrozenWindow
 
         private void DrawCount(DrawingContext dc, Rect s, int words, Color accent, double w, double h)
         {
-            var label = new FormattedText(words == 1 ? "1 word" : $"{words} words", System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+            var label = new FormattedText(words == 1 ? Lang.T("1 word") : Lang.F($"{words} words"), System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
                 new Typeface(TextElementFamily(), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), 11.5, Brushes.White, VisualTreeHelper.GetDpi(this).PixelsPerDip);
             var pill = new Rect(0, 0, label.Width + 16, label.Height + 6);
             var x = Math.Clamp(s.Right - pill.Width, 4, w - pill.Width - 4);

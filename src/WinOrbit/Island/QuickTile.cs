@@ -98,7 +98,7 @@ public sealed class QuickTile : Grid, IQuickToggle
             else Motion.To(_fill, OpacityProperty, value ? 1 : 0, 300, Motion.Settle);
             Motion.To(_sheen, OpacityProperty, value ? 0.95 : 0.55, 300);
             // Keep the old ink until the fill has mostly spread (or drained), so the name never vanishes into it.
-            if (reveal) { _ = InkLater(value, value ? 70 : 200); AutomationProperties.SetItemStatus(this, value ? "On" : "Off"); return; }
+            if (reveal) { _ = InkLater(value, value ? 70 : 200); AutomationProperties.SetItemStatus(this, value ? Lang.T("On") : Lang.T("Off")); return; }
             Ink(value);
         }
     }
@@ -146,7 +146,7 @@ public sealed class QuickTile : Grid, IQuickToggle
             }
             _beadFill.SetResourceReference(Shape.FillProperty, fg);
             _beadFill.Opacity = value ? 0.2 : 0.1;
-            AutomationProperties.SetItemStatus(this, value ? "On" : "Off");
+            AutomationProperties.SetItemStatus(this, value ? Lang.T("On") : Lang.T("Off"));
         }
     }
 
@@ -257,18 +257,19 @@ public sealed class QuickTile : Grid, IQuickToggle
         beadGrid.Children.Add(_pathBox);
         _bead.Child = beadGrid;
         content.Children.Add(_bead);
-        _label = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Left };
+        _label = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 140 };
         _status = new TextBlock { FontSize = 10.5, Opacity = 0.7, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Left };
-        Grid.SetRow(_label, 2);
+        var fitted = new Viewbox { StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left, Child = _label };   // a long name gets a little smaller before it is cut
+        Grid.SetRow(fitted, 2);
         Grid.SetRow(_status, 3);
-        content.Children.Add(_label);
+        content.Children.Add(fitted);
         content.Children.Add(_status);
         Children.Add(content);
 
         _chevron = new TextBlock
         {
             Text = Design.Glyph.Right, FontSize = 9, Opacity = 0, Width = 22, Height = 22, TextAlignment = TextAlignment.Center,
-            Padding = new Thickness(0, 6, 0, 0), Margin = new Thickness(0, 4, 4, 0), Background = Brushes.Transparent, ToolTip = "Open settings"
+            Padding = new Thickness(0, 6, 0, 0), Margin = new Thickness(0, 4, 4, 0), Background = Brushes.Transparent, ToolTip = Lang.T("Open settings")
         };
         _chevron.SetResourceReference(StyleProperty, "Icon");
         _chevron.HorizontalAlignment = HorizontalAlignment.Right;

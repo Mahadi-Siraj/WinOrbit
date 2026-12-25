@@ -53,14 +53,13 @@ internal static class DataBackup
         {
             get
             {
-                var text = "WinOrbit is now using the restored settings.";
+                var text = Lang.T("WinOrbit is now using the restored settings.");
                 if (Skipped.Count > 0)
-                    text += $"\n\n{Skipped.Count} {(Skipped.Count == 1 ? "file" : "files")} in the backup couldn’t be read and {(Skipped.Count == 1 ? "was" : "were")} skipped: "
-                        + string.Join(", ", Skipped.Take(8)) + (Skipped.Count > 8 ? $" and {Skipped.Count - 8} more." : ".");
+                    text += (Skipped.Count == 1 ? Lang.F($"\n\n{Skipped.Count} file in the backup couldn’t be read and was skipped: {string.Join(", ", Skipped.Take(8))}{(Skipped.Count > 8 ? Lang.F($" and {Skipped.Count - 8} more.") : ".")}") : Lang.F($"\n\n{Skipped.Count} files in the backup couldn’t be read and were skipped: {string.Join(", ", Skipped.Take(8))}{(Skipped.Count > 8 ? Lang.F($" and {Skipped.Count - 8} more.") : ".")}"));
                 if (LeftOut > 0)
-                    text += $"\n\n{LeftOut} {(LeftOut == 1 ? "item" : "items")} on another computer {(LeftOut == 1 ? "was" : "were")} left out: Windows would sign in there by itself. Add {(LeftOut == 1 ? "it" : "them")} again if you still use {(LeftOut == 1 ? "it" : "them")}.";
+                    text += (LeftOut == 1 ? Lang.F($"\n\n{LeftOut} item on another computer was left out: Windows would sign in there by itself. Add it again if you still use it.") : Lang.F($"\n\n{LeftOut} items on another computer were left out: Windows would sign in there by itself. Add them again if you still use them."));
                 if (AiPaused)
-                    text += "\n\nAI chat is off because the backup uses a different AI service or address. Check it in Settings › Dynamic Island › AI chat, then turn it on again.";
+                    text += Lang.T("\n\nAI chat is off because the backup uses a different AI service or address. Check it in Settings › Dynamic Island › AI chat, then turn it on again.");
                 return text;
             }
         }
@@ -82,10 +81,10 @@ internal static class DataBackup
                 foreach (var entry in zip.Entries.Where(e => Includes(e.FullName)))
                 {
                     var name = entry.FullName.Replace('\\', '/');
-                    if (!names.Add(name)) throw new InvalidDataException("Duplicate backup entry.");
+                    if (!names.Add(name)) throw new InvalidDataException(Lang.T("Duplicate backup entry."));
                     // Includes only lets our own names through. This makes sure of it where the files are written.
                     var file = Path.GetFullPath(Path.Combine(stage.FullName, name));
-                    if (!file.StartsWith(stage.FullName + Path.DirectorySeparatorChar, StringComparison.Ordinal)) throw new InvalidDataException("A file in this backup points outside it.");
+                    if (!file.StartsWith(stage.FullName + Path.DirectorySeparatorChar, StringComparison.Ordinal)) throw new InvalidDataException(Lang.T("A file in this backup points outside it."));
                     Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                     try
                     {
@@ -102,7 +101,7 @@ internal static class DataBackup
                 }
 
             if (staged.Count == 0)
-                throw new InvalidDataException(skipped.Count == 0 ? "No WinOrbit files found in this backup." : "None of the files in this backup could be read.");
+                throw new InvalidDataException(skipped.Count == 0 ? Lang.T("No WinOrbit files found in this backup.") : Lang.T("None of the files in this backup could be read."));
             Export(root, Path.Combine(backups.FullName, $"before-restore-{DateTime.Now:yyyyMMdd-HHmmss-fffffff}.zip"));
             Commit(root, stage.FullName, staged);
             return new(skipped, aiPaused, leftOut);
@@ -149,7 +148,7 @@ internal static class DataBackup
                 }
                 catch (Exception ex) { incomplete = true; Log.Error("Backup rollback", ex); }
             }
-            if (incomplete) throw new IOException("Restore was interrupted. Recover your previous data from the before-restore ZIP in backups.");
+            if (incomplete) throw new IOException(Lang.T("Restore was interrupted. Recover your previous data from the before-restore ZIP in backups."));
             throw;
         }
     }

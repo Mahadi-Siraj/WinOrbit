@@ -101,9 +101,9 @@ public static class Updates
 
     /// <summary>What the button reports.</summary>
     internal static string Message(Version? latest, Version current) =>
-        latest is null ? "Couldn't read the latest version."
-        : IsNewer(latest, current) ? $"WinOrbit {Norm(latest).ToString(3)} is available (you have {Norm(current).ToString(3)})."
-        : $"You have the latest version ({Norm(current).ToString(3)}).";
+        latest is null ? Lang.T("Couldn't read the latest version.")
+        : IsNewer(latest, current) ? Lang.F($"WinOrbit {Norm(latest).ToString(3)} is available (you have {Norm(current).ToString(3)}).")
+        : Lang.F($"You have the latest version ({Norm(current).ToString(3)}).");
 
     /// <summary>
     /// The file itself, so nobody has to find their way round GitHub: the installer, or the portable zip for a portable
@@ -145,8 +145,8 @@ public static class Updates
 
     /// <summary>What the automatic check does, for the switch in Settings, Home's question and the welcome page.</summary>
     public static string AutomaticText => FromStore
-        ? "5 minutes after WinOrbit starts, and then every 48 hours, it asks the Microsoft Store (through Windows) whether there's a newer version. When there is, a card on the island and a note on Home let you update through the Store. Nothing installs without your click, though the Store may also update WinOrbit by itself, as it does other apps."
-        : "WinOrbit asks GitHub for the latest version number when it starts (if 48 hours have passed) and every 48 hours. When there's a new version, a card on the island and a note on Home link straight to the download. Nothing else is sent, and nothing is downloaded or installed by itself.";
+        ? Lang.T("5 minutes after WinOrbit starts, and then every 48 hours, it asks the Microsoft Store (through Windows) whether there's a newer version. When there is, a card on the island and a note on Home let you update through the Store. Nothing installs without your click, though the Store may also update WinOrbit by itself, as it does other apps.")
+        : Lang.T("WinOrbit asks GitHub for the latest version number when it starts (if 48 hours have passed) and every 48 hours. When there's a new version, a card on the island and a note on Home link straight to the download. Nothing else is sent, and nothing is downloaded or installed by itself.");
 
     private static DispatcherTimer? _timer;
     private static bool _lookedThisRun;
@@ -198,7 +198,7 @@ public static class Updates
         Available = Norm(latest);
         AvailableChanged?.Invoke();
         if (Hub.Island.Rest.Holds("update")) return;   // Home shows it
-        Hub.Island.Card(Glyph.Download, $"WinOrbit {Available.ToString(3)} is out", "Click to see what's new and get it", Color.FromRgb(0x5B, 0x9B, 0xFF), 8,
+        Hub.Island.Card(Glyph.Download, Lang.F($"WinOrbit {Available.ToString(3)} is out"), Lang.T("Click to see what's new and get it"), Color.FromRgb(0x5B, 0x9B, 0xFF), 8,
             () => App.Current.ShowMain("home"));
     }
 

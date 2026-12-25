@@ -35,7 +35,7 @@ internal static class ShelfSearch
                 results.Add(new LauncherItem
                 {
                     Kind = ItemKind.Shelf, Key = "shelf", Title = name, Glyph = Glyph.Folder,
-                    Subtitle = $"Show in Explorer · {Path.GetDirectoryName(trimmed)}",
+                    Subtitle = Lang.F($"Show in Explorer · {Path.GetDirectoryName(trimmed)}"),
                     File = () => new(path),
                     Run = () => Reveal(path)
                 });
@@ -46,8 +46,8 @@ internal static class ShelfSearch
             results.Add(new LauncherItem
             {
                 Kind = ItemKind.Shelf, Key = "shelf-none", Glyph = Glyph.Folder,
-                Title = !enabled ? "File shelf is off" : paths.Count == 0 ? "No files on the shelf" : "No matching names on the shelf",
-                Subtitle = enabled ? "Drop files on the island to keep them here" : "Enable Dynamic Island and its File shelf tab"
+                Title = !enabled ? Lang.T("File shelf is off") : paths.Count == 0 ? Lang.T("No files on the shelf") : Lang.T("No matching names on the shelf"),
+                Subtitle = enabled ? Lang.T("Drop files on the island to keep them here") : Lang.T("Enable Dynamic Island and its File shelf tab")
             });
         return results;
     }
@@ -57,7 +57,7 @@ internal static class ShelfSearch
         if (!Enabled || !Hub.Shelf.FilePaths.Contains(path, StringComparer.OrdinalIgnoreCase) || !Path.IsPathFullyQualified(path) ||
             path.Contains('"') || (!File.Exists(path) && !Directory.Exists(path)))
         {
-            Hub.Island.Peek(Glyph.Folder, "Shelf item unavailable");
+            Hub.Island.Peek(Glyph.Folder, Lang.T("Shelf item unavailable"));
             return;
         }
         var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");

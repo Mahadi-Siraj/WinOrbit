@@ -42,14 +42,14 @@ internal sealed class FocusBars : FrameworkElement
     internal static double Full(int minutes, int most) => minutes <= 0 ? 0 : (double)minutes / Math.Max(60, most);
 
     internal static string Words(int[] minutes, DateTime today, CultureInfo culture) => string.Join('\n', minutes.Select((m, i) =>
-        $"{(i == Days - 1 ? "Today" : today.AddDays(i - Days + 1).ToString("dddd", culture))}: {(m == 0 ? "none" : LeaveBy.Length(m))}"));
+        $"{(i == Days - 1 ? Lang.T("Today") : today.AddDays(i - Days + 1).ToString("dddd", culture))}: {(m == 0 ? Lang.T("none") : LeaveBy.Length(m))}"));
 
     internal void Show(int[] minutes, DateTime today)
     {
         var words = Words(minutes, today, CultureInfo.GetCultureInfo("en-US"));
         if (words.Equals(ToolTip)) return;
         ToolTip = words;
-        AutomationProperties.SetName(this, "Focus in the last seven days. " + words.Replace("\n", ", "));
+        AutomationProperties.SetName(this, Lang.F($"Focus in the last seven days. {words.Replace("\n", ", ")}"));
         _minutes = minutes;
         InvalidateVisual();
     }

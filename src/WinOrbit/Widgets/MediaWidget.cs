@@ -113,9 +113,9 @@ internal sealed class MediaWidget : WidgetView
     /// </summary>
     internal static (string Head, string First, string Second) ListeningLines(bool hasTrack, string title, string artist, string source)
     {
-        if (!hasTrack) return ("Nothing playing", "", "Start music in any app");
+        if (!hasTrack) return (Lang.T("Nothing playing"), "", Lang.T("Start music in any app"));
         var who = !string.IsNullOrWhiteSpace(artist) ? artist.Trim() : source?.Trim() ?? "";
-        return ("# Now you're listening #", who.Length > 0 ? who + " • " : "", title.Trim());
+        return (Lang.T("# Now you're listening #"), who.Length > 0 ? who + " • " : "", title.Trim());
     }
 
     private void UpdateListening()
@@ -135,8 +135,8 @@ internal sealed class MediaWidget : WidgetView
         if (Listening) { UpdateListening(); return; }
         var m = Hub.Media;
         var has = m.HasTrack;
-        _title.Text = has ? m.DisplayTitle : "Nothing playing";
-        _artist.Text = has ? (string.IsNullOrWhiteSpace(m.Artist) ? m.Source : m.Artist) : "Start music in any app";
+        _title.Text = has ? m.DisplayTitle : Lang.T("Nothing playing");
+        _artist.Text = has ? (string.IsNullOrWhiteSpace(m.Artist) ? m.Source : m.Artist) : Lang.T("Start music in any app");
         WidgetLook.SetCaps(_source, has && !string.IsNullOrWhiteSpace(m.Source) ? m.Source : "Now playing");
         _play.Content = m.IsPlaying ? Glyph.Pause : Glyph.Play;
         _controls.Opacity = ControlsOpacity(IsMouseOver);
@@ -147,7 +147,7 @@ internal sealed class MediaWidget : WidgetView
     protected override void OnStart() { Hub.Media.Changed += Update; Update(); }
     protected override void OnStop() => Hub.Media.Changed -= Update;
     internal static readonly (string Label, string Value)[] Styles =
-        [("Artwork and controls", ""), ("Record", "record"), ("Caption", "caption"), ("Now you're listening", "listening")];
+        [(Lang.T("Artwork and controls"), ""), (Lang.Key("Record|the disc"), "record"), ("Caption", "caption"), (Lang.T("Now you're listening"), "listening")];
 
     public override void BuildMenu(ItemCollection items) => StyleMenu(items, Choice("Style", "variant", Styles));
 

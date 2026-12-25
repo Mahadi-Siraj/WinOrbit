@@ -74,10 +74,25 @@ internal sealed class IslandRest(Func<DateTime>? clock = null)
     {
         var all = missed.OrderByDescending(m => m.Count).ToList();
         var more = all.Skip(3).Sum(m => m.Count);
-        return string.Join(" · ", all.Take(3).Select(m => $"{m.Count.ToString(CultureInfo.InvariantCulture)} {(m.Count == 1 ? m.What : Many(m.What))}")) + (more > 0 ? $" · {more} more" : "");
+        return string.Join(" · ", all.Take(3).Select(m => Said(m.What, m.Count))) + (more > 0 ? Lang.F($" · {more} more") : "");
     }
 
-    private static string Many(string what) => what.EndsWith('y') ? what[..^1] + "ies" : what + "s";
+    private static string Said(string what, int n) => what switch
+    {
+        "notification" => n == 1 ? Lang.F($"{n} notification") : Lang.F($"{n} notifications"),
+        "download" => n == 1 ? Lang.F($"{n} download") : Lang.F($"{n} downloads"),
+        "connection" => n == 1 ? Lang.F($"{n} connection") : Lang.F($"{n} connections"),
+        "update" => n == 1 ? Lang.F($"{n} update") : Lang.F($"{n} updates"),
+        "reminder" => n == 1 ? Lang.F($"{n} reminder") : Lang.F($"{n} reminders"),
+        "event" => n == 1 ? Lang.F($"{n} event") : Lang.F($"{n} events"),
+        "call" => n == 1 ? Lang.F($"{n} call") : Lang.F($"{n} calls"),
+        "app card" => n == 1 ? Lang.F($"{n} app card") : Lang.F($"{n} app cards"),
+        "agent note" => n == 1 ? Lang.F($"{n} agent note") : Lang.F($"{n} agent notes"),
+        "rain alert" => n == 1 ? Lang.F($"{n} rain alert") : Lang.F($"{n} rain alerts"),
+        "glass of water" => n == 1 ? Lang.F($"{n} glass of water") : Lang.F($"{n} glasses of water"),
+        "song" => n == 1 ? Lang.F($"{n} song") : Lang.F($"{n} songs"),
+        _ => $"{n} {what}{(n == 1 ? "" : "s")}"
+    };
 
     /// <summary>The next seven in the morning that is at least two hours off.</summary>
     internal static DateTime Morning(DateTime now)
@@ -87,5 +102,5 @@ internal sealed class IslandRest(Func<DateTime>? clock = null)
     }
 
     /// <summary>"14:05", "7:00 am tomorrow".</summary>
-    internal static string Said(DateTime until, DateTime now, bool h24) => Fmt.Said(until, h24) + (until.Date > now.Date ? " tomorrow" : "");
+    internal static string Said(DateTime until, DateTime now, bool h24) => Fmt.Said(until, h24) + (until.Date > now.Date ? Lang.T(" tomorrow") : "");
 }

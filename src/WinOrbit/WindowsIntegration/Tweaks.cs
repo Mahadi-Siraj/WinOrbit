@@ -45,71 +45,71 @@ public static class Tweaks
     {
         new Tweak
         {
-            Id = "apps-theme", Name = "App mode", Tier = TweakTier.Supported, Options = new[] { "Dark", "Light" },
-            Description = "Whether apps use dark or light mode (Settings › Personalisation › Colours).",
-            SideEffects = "Open apps switch immediately.",
+            Id = "apps-theme", Name = Lang.Key("App mode"), Tier = TweakTier.Supported, Options = new[] { "Dark", "Light" },
+            Description = Lang.Key("Whether apps use dark or light mode (Settings › Personalisation › Colours)."),
+            SideEffects = Lang.Key("Open apps switch immediately."),
             Read = () => ReadInt(Personalize, "AppsUseLightTheme", 0) == 1 ? 1 : 0,
             Write = v => { SetInt(Personalize, "AppsUseLightTheme", v); Native.BroadcastSettingChange("ImmersiveColorSet"); },
             Touches = new[] { (Personalize, "AppsUseLightTheme") }
         },
         new Tweak
         {
-            Id = "system-theme", Name = "Windows mode", Tier = TweakTier.Supported, Options = new[] { "Dark", "Light" },
-            Description = "Dark or light for the taskbar, Start and system flyouts.",
-            SideEffects = "The taskbar redraws; accent on taskbar is unavailable in light mode.",
+            Id = "system-theme", Name = Lang.Key("Windows mode"), Tier = TweakTier.Supported, Options = new[] { "Dark", "Light" },
+            Description = Lang.Key("Dark or light for the taskbar, Start and system flyouts."),
+            SideEffects = Lang.Key("The taskbar redraws; accent on taskbar is unavailable in light mode."),
             Read = () => ReadInt(Personalize, "SystemUsesLightTheme", 0) == 1 ? 1 : 0,
             Write = v => { SetInt(Personalize, "SystemUsesLightTheme", v); Native.BroadcastSettingChange("ImmersiveColorSet"); },
             Touches = new[] { (Personalize, "SystemUsesLightTheme") }
         },
         new Tweak
         {
-            Id = "transparency", Name = "Transparency effects", Tier = TweakTier.Supported,
-            Description = "Windows' own translucency for the taskbar, Start and Mica windows. WinOrbit's glass works either way.",
-            SideEffects = "Turning it off makes system surfaces opaque and saves a little GPU work.",
+            Id = "transparency", Name = Lang.Key("Transparency effects"), Tier = TweakTier.Supported,
+            Description = Lang.Key("Windows' own translucency for the taskbar, Start and Mica windows. WinOrbit's glass works either way."),
+            SideEffects = Lang.Key("Turning it off makes system surfaces opaque and saves a little GPU work."),
             Read = () => ReadInt(Personalize, "EnableTransparency", 1),
             Write = v => { SetInt(Personalize, "EnableTransparency", v); Native.BroadcastSettingChange("ImmersiveColorSet"); },
             Touches = new[] { (Personalize, "EnableTransparency") }
         },
         new Tweak
         {
-            Id = "accent-taskbar", Name = "Accent on Start and taskbar", Tier = TweakTier.Supported,
-            Description = "Tint Start and the taskbar with the accent colour. Requires Windows mode = Dark.",
-            SideEffects = "Ignored by Windows while Windows mode is Light.",
+            Id = "accent-taskbar", Name = Lang.Key("Accent on Start and taskbar"), Tier = TweakTier.Supported,
+            Description = Lang.Key("Tint Start and the taskbar with the accent colour. Requires Windows mode = Dark."),
+            SideEffects = Lang.Key("Ignored by Windows while Windows mode is Light."),
             Read = () => ReadInt(Personalize, "ColorPrevalence", 0),
             Write = v => { SetInt(Personalize, "ColorPrevalence", v); Native.BroadcastSettingChange("ImmersiveColorSet"); },
             Touches = new[] { (Personalize, "ColorPrevalence") }
         },
         new Tweak
         {
-            Id = "accent-titlebars", Name = "Accent on title bars and borders", Tier = TweakTier.Supported,
-            Description = "Colour window title bars and borders with the accent colour.",
-            SideEffects = "Applies to apps that use the standard Windows frame.",
+            Id = "accent-titlebars", Name = Lang.Key("Accent on title bars and borders"), Tier = TweakTier.Supported,
+            Description = Lang.Key("Colour window title bars and borders with the accent colour."),
+            SideEffects = Lang.Key("Applies to apps that use the standard Windows frame."),
             Read = () => ReadInt(Dwm, "ColorPrevalence", 0),
             Write = v => { SetInt(Dwm, "ColorPrevalence", v); Native.BroadcastSettingChange("ImmersiveColorSet"); },
             Touches = new[] { (Dwm, "ColorPrevalence") }
         },
         new Tweak
         {
-            Id = "animations", Name = "Animation effects", Tier = TweakTier.Supported,
-            Description = "Windows' own window and control animations (SPI_SETCLIENTAREAANIMATION).",
-            SideEffects = "Off makes Windows feel snappier and also enables Reduced Motion in apps that respect it.",
+            Id = "animations", Name = Lang.Key("Animation effects"), Tier = TweakTier.Supported,
+            Description = Lang.Key("Windows' own window and control animations (SPI_SETCLIENTAREAANIMATION)."),
+            SideEffects = Lang.Key("Off makes Windows feel snappier and also enables Reduced Motion in apps that respect it."),
             Read = () => { var v = 0; RequireSuccess(Native.SystemParametersInfoBool(Native.SPI_GETCLIENTAREAANIMATION, 0, ref v, 0)); return v != 0 ? 1 : 0; },
             Write = v => RequireSuccess(Native.SystemParametersInfoSet(Native.SPI_SETCLIENTAREAANIMATION, 0, new IntPtr(v), Native.SPIF_UPDATEINIFILE | Native.SPIF_SENDCHANGE)),
         },
         new Tweak
         {
-            Id = "taskbar-align", Name = "Taskbar alignment", Tier = TweakTier.Tweak, Options = new[] { "Left", "Centre" },
-            Description = "Position of the taskbar icons. WinOrbit's island looks best with centred icons.",
-            SideEffects = "The taskbar re-lays out its icons.",
+            Id = "taskbar-align", Name = Lang.Key("Taskbar alignment"), Tier = TweakTier.Tweak, Options = new[] { "Left", "Centre" },
+            Description = Lang.Key("Position of the taskbar icons. WinOrbit's island looks best with centred icons."),
+            SideEffects = Lang.Key("The taskbar re-lays out its icons."),
             Read = () => ReadInt(Advanced, "TaskbarAl", 1),
             Write = v => { SetInt(Advanced, "TaskbarAl", v); Native.BroadcastSettingChange("TraySettings"); },
             Touches = new[] { (Advanced, "TaskbarAl") }
         },
         new Tweak
         {
-            Id = "taskbar-autohide", Name = "Automatically hide the taskbar", Tier = TweakTier.Supported, Disruptive = true,
-            Description = "Hides the taskbar until the pointer touches the bottom edge (documented AppBar API).",
-            SideEffects = "Maximised windows grow to fill the screen; widgets placed near the bottom may need re-arranging.",
+            Id = "taskbar-autohide", Name = Lang.Key("Automatically hide the taskbar"), Tier = TweakTier.Supported, Disruptive = true,
+            Description = Lang.Key("Hides the taskbar until the pointer touches the bottom edge (documented AppBar API)."),
+            SideEffects = Lang.Key("Maximised windows grow to fill the screen; widgets placed near the bottom may need re-arranging."),
             Read = () => { var d = new Native.APPBARDATA { cbSize = Marshal.SizeOf<Native.APPBARDATA>() }; return ((int)Native.SHAppBarMessage(Native.ABM_GETSTATE, ref d) & Native.ABS_AUTOHIDE) != 0 ? 1 : 0; },
             Write = v =>
             {
@@ -120,18 +120,18 @@ public static class Tweaks
         },
         new Tweak
         {
-            Id = "taskbar-search", Name = "Taskbar search", Tier = TweakTier.Tweak, Options = new[] { "Hidden", "Icon", "Box", "Icon and label" },
-            Description = "How search appears on the taskbar. Hiding it gives a cleaner, more minimal bar.",
-            SideEffects = "Search remains available from Start and with Win+S.",
+            Id = "taskbar-search", Name = Lang.Key("Taskbar search"), Tier = TweakTier.Tweak, Options = new[] { "Hidden", "Icon", "Box", Lang.T("Icon and label") },
+            Description = Lang.Key("How search appears on the taskbar. Hiding it gives a cleaner, more minimal bar."),
+            SideEffects = Lang.Key("Search remains available from Start and with Win+S."),
             Read = () => ReadInt(Search, "SearchboxTaskbarMode", 2),
             Write = v => { SetInt(Search, "SearchboxTaskbarMode", v); Native.BroadcastSettingChange("TraySettings"); },
             Touches = new[] { (Search, "SearchboxTaskbarMode") }
         },
         new Tweak
         {
-            Id = "taskview", Name = "Task view button", Tier = TweakTier.Tweak,
-            Description = "Show or hide the Task view button on the taskbar.",
-            SideEffects = "Task view stays available with Win+Tab.",
+            Id = "taskview", Name = Lang.Key("Task view button"), Tier = TweakTier.Tweak,
+            Description = Lang.Key("Show or hide the Task view button on the taskbar."),
+            SideEffects = Lang.Key("Task view stays available with Win+Tab."),
             Read = () => ReadInt(Advanced, "ShowTaskViewButton", 1),
             Write = v => { SetInt(Advanced, "ShowTaskViewButton", v); Native.BroadcastSettingChange("TraySettings"); },
             Touches = new[] { (Advanced, "ShowTaskViewButton") }
@@ -366,10 +366,10 @@ public static class Startup
     {
         _ when IsOn(state) == wanted => null,
         (true, Windows.ApplicationModel.StartupTaskState.DisabledByUser) =>
-            "WinOrbit was switched off in Windows' Startup apps, and only you can switch it back on there: Settings › Apps › Startup.",
-        (true, Windows.ApplicationModel.StartupTaskState.DisabledByPolicy) => "A policy on this PC (set by your organisation or an administrator) stops apps from starting at sign-in.",
-        (false, Windows.ApplicationModel.StartupTaskState.EnabledByPolicy) => "A policy on this PC (set by your organisation or an administrator) starts WinOrbit at sign-in.",
-        _ => "Windows didn't change it. Try Settings › Apps › Startup.",
+            Lang.T("WinOrbit was switched off in Windows' Startup apps, and only you can switch it back on there: Settings › Apps › Startup."),
+        (true, Windows.ApplicationModel.StartupTaskState.DisabledByPolicy) => Lang.T("A policy on this PC (set by your organisation or an administrator) stops apps from starting at sign-in."),
+        (false, Windows.ApplicationModel.StartupTaskState.EnabledByPolicy) => Lang.T("A policy on this PC (set by your organisation or an administrator) starts WinOrbit at sign-in."),
+        _ => Lang.T("Windows didn't change it. Try Settings › Apps › Startup."),
     };
 
     private static void SetRunKey(bool on)
@@ -401,14 +401,14 @@ public static class ThirdParty
 
     public static readonly Tool[] Tools =
     {
-        new("TranslucentTB", "Makes the taskbar transparent, blurred or acrylic.", "https://github.com/TranslucentTB/TranslucentTB",
-            "Open source, available on the Microsoft Store. Works without modifying system files."),
-        new("Windhawk", "Mods for Explorer, taskbar and Start, including rounded/floating taskbar styles.", "https://windhawk.net",
-            "Open source, but works by injecting code into Explorer. Powerful; use with care and only mods you trust."),
-        new("Mica For Everyone", "Applies Mica/Acrylic backdrops to apps that don't use them.", "https://github.com/MicaForEveryone/MicaForEveryone",
-            "Open source. Uses documented DWM attributes on other apps' windows; some apps render oddly."),
-        new("Rainmeter", "Skinnable desktop widgets — WinOrbit manages it on the Rainmeter page.", "https://www.rainmeter.net",
-            "Open source (GPL). WinOrbit never installs it for you."),
+        new("TranslucentTB", Lang.T("Makes the taskbar transparent, blurred or acrylic."), "https://github.com/TranslucentTB/TranslucentTB",
+            Lang.T("Open source, available on the Microsoft Store. Works without modifying system files.")),
+        new("Windhawk", Lang.T("Mods for Explorer, taskbar and Start, including rounded/floating taskbar styles."), "https://windhawk.net",
+            Lang.T("Open source, but works by injecting code into Explorer. Powerful; use with care and only mods you trust.")),
+        new(Lang.T("Mica For Everyone"), Lang.T("Applies Mica/Acrylic backdrops to apps that don't use them."), "https://github.com/MicaForEveryone/MicaForEveryone",
+            Lang.T("Open source. Uses documented DWM attributes on other apps' windows; some apps render oddly.")),
+        new("Rainmeter", Lang.T("Skinnable desktop widgets — WinOrbit manages it on the Rainmeter page."), "https://www.rainmeter.net",
+            Lang.T("Open source (GPL). WinOrbit never installs it for you.")),
     };
 
     public static void Open(string url)

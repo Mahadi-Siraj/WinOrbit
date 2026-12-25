@@ -152,10 +152,10 @@ public static class WorldTime
     /// <summary>"3 h ahead of you", "5 h 30 min behind you", "same time as you".</summary>
     internal static string Relative(TimeSpan diff)
     {
-        if (diff == TimeSpan.Zero) return "same time as you";
+        if (diff == TimeSpan.Zero) return Lang.T("same time as you");
         var a = diff.Duration();
-        var text = a.Minutes == 0 ? $"{(int)a.TotalHours} h" : (int)a.TotalHours == 0 ? $"{a.Minutes} min" : $"{(int)a.TotalHours} h {a.Minutes} min";
-        return text + (diff > TimeSpan.Zero ? " ahead of you" : " behind you");
+        var text = a.Minutes == 0 ? $"{(int)a.TotalHours} h" : (int)a.TotalHours == 0 ? Lang.F($"{a.Minutes} min") : $"{(int)a.TotalHours} h {a.Minutes} min";
+        return diff > TimeSpan.Zero ? Lang.F($"{text} ahead of you") : Lang.F($"{text} behind you");
     }
 
     internal static LauncherItem? Item(string query)
@@ -165,11 +165,12 @@ public static class WorldTime
         var there = TimeZoneInfo.ConvertTimeFromUtc(utc, found.Zone);
         var diff = found.Zone.GetUtcOffset(utc) - TimeZoneInfo.Local.GetUtcOffset(utc);
         var time = Services.Fmt.Time(there, Hub.Settings.General.Use24Hour);
-        var day = there.ToString("ddd d MMM", CultureInfo.CurrentCulture);
-        var copy = $"{time} in {found.Name} ({day})";
+        var day = Services.Fmt.On(there, "ddd d MMM");
+        var title = Lang.F($"{time} in {found.Name}");
+        var copy = $"{title} ({day})";
         return new LauncherItem
         {
-            Kind = ItemKind.Calc, Key = "time", Title = $"{time} in {found.Name}", Subtitle = $"{day} · {Relative(diff)} · Enter copies", Glyph = Design.Glyph.Globe, Score = 10_000,
+            Kind = ItemKind.Calc, Key = "time", Title = title, Subtitle = Lang.F($"{day} · {Relative(diff)} · Enter copies"), Glyph = Design.Glyph.Globe, Score = 10_000,
             Run = () => System.Windows.Clipboard.SetText(copy)
         };
     }

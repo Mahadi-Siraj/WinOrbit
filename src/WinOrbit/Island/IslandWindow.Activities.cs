@@ -105,13 +105,13 @@ public partial class IslandWindow
         CAppGlyph.Foreground = ink;
         CAppTitle.Text = a.Title;
         var trailing = a.Trailing(now);
-        if (a.State == ActivityState.Attention && trailing.Length == 0) trailing = "Needs you";
+        if (a.State == ActivityState.Attention && trailing.Length == 0) trailing = Lang.T("Needs you");
         CAppValue.Text = trailing;
         CAppValue.Foreground = ink;
         CAppValue.Visibility = trailing.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         var tip = a.Text.Length > 0 ? $"{a.Title} · {a.Text}" : a.Title;
-        CApp.ToolTip = $"{tip}\nFrom {a.Sender}";
-        System.Windows.Automation.AutomationProperties.SetName(CApp, $"{tip}, {trailing}, from {a.Sender}");
+        CApp.ToolTip = Lang.F($"{tip}\nFrom {a.Sender}");
+        System.Windows.Automation.AutomationProperties.SetName(CApp, Lang.F($"{tip}, {trailing}, from {a.Sender}"));
     }
 
     /// <summary>A countdown ticks once a second, only while it is on screen in the capsule or the bubble.</summary>
@@ -157,14 +157,14 @@ public partial class IslandWindow
         SatActGlyph.Visibility = Visibility.Visible;
         SatActGlyph.Foreground = ink;
         var trailing = a.Trailing(now);
-        return $"{a.Title}{(trailing.Length > 0 ? " · " + trailing : "")} · from {a.Sender}";
+        return Lang.F($"{a.Title}{(trailing.Length > 0 ? " · " + trailing : "")} · from {a.Sender}");
     }
 
     /// <summary>A program's activity asked for attention: a card that names the program (no click action, as for every pipe card).</summary>
     public void ActivityNeedsYou(AppActivity a)
     {
         if (!ActivityAllowed(a) || Held("app card")) return;
-        var line = a.Text.Length > 0 ? $"{a.Sender} · {a.Text}" : $"{a.Sender} · Needs your attention";
+        var line = a.Text.Length > 0 ? $"{a.Sender} · {a.Text}" : Lang.F($"{a.Sender} · Needs your attention");
         ShowCard(a.Glyph, a.Title, line, ActivityWaiting, 6);
     }
 

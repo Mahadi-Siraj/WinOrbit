@@ -14,6 +14,7 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 ▶ **[Watch the demo on YouTube](https://youtube.com/shorts/vw55eK8Is8I)**: no download needed.
 
 ### New in 2.1
+- 🌍 **In your language**: Spanish, French, German and Brazilian Portuguese, next to English. WinOrbit follows the language of Windows, and you can choose another in Settings. What you type in the launcher stays in English for now
 - ✂️ **Copy text from screen** (Ctrl+Alt+T): the screens freeze, the text on them lights up, drag over what you want and it's copied. Windows' own text recognition, on this PC
 - 🖍️ **Mark up screenshots**: arrows, boxes, numbers and words. **Hide private details** finds emails, phone numbers, cards and keys and puts glass over them that can't be taken off again (it can miss some, so check)
 - 🔍 **Magnifying lens**: a round glass flies out of the island to your pointer and enlarges the live screen under it. Clicks go through it; Ctrl + wheel zooms

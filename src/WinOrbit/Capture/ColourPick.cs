@@ -85,7 +85,7 @@ public static class ColourPick
     {
         CloseAll();
         var many = text.Split(Environment.NewLine).Length;
-        Hub.Island?.Card(Icon, many > 1 ? $"{many} colours copied" : text + " copied", many > 1 ? text.Replace(Environment.NewLine, "  ") : char.ToUpperInvariant(ColourName.Words(colour)[0]) + ColourName.Words(colour)[1..], colour, 3.2, () => { });
+        Hub.Island?.Card(Icon, many > 1 ? Lang.F($"{many} colours copied") : Lang.F($"{text} copied"), many > 1 ? text.Replace(Environment.NewLine, "  ") : char.ToUpperInvariant(ColourName.Words(colour)[0]) + ColourName.Words(colour)[1..], colour, 3.2, () => { });
     }
 }
 
@@ -112,7 +112,7 @@ internal sealed class ColourOverlay : FrozenWindow
 
     private static CaptureSettings Options => Hub.Settings.Capture;
 
-    public ColourOverlay(MonitorInfo mon, BitmapSource shot) : base(mon, shot, "Pick a colour", "Pick a colour", ColourPick.Icon)
+    public ColourOverlay(MonitorInfo mon, BitmapSource shot) : base(mon, shot, Lang.T("Pick a colour"), Lang.T("Pick a colour"), ColourPick.Icon)
     {
         Cursor = Cursors.None;
         Hint();
@@ -159,7 +159,7 @@ internal sealed class ColourOverlay : FrozenWindow
     private static LinearGradientBrush Light(double top, double bottom) =>
         new(Color.FromArgb((byte)(255 * top), 255, 255, 255), Color.FromArgb((byte)(255 * bottom), 255, 255, 255), 90);
 
-    private void Hint() => Say($"Click to copy · [Shift] keep several · [F] {Options.ColourFormat.ToUpperInvariant()} · [Wheel] closer · [Esc] cancel");
+    private void Hint() => Say(Lang.F($"Click to copy · [Shift] keep several · [F] {Options.ColourFormat.ToUpperInvariant()} · [Wheel] closer · [Esc] cancel"));
 
     /// <summary>Show the drop where the pointer is, before it has moved.</summary>
     internal void Begin()
@@ -244,7 +244,7 @@ internal sealed class ColourOverlay : FrozenWindow
         var kept = ColourPick.Kept;
         _kept.Visibility = _reads.Visibility = kept.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (kept.Count == 0) return;
-        _reads.Text = "On the last one " + ColourName.Reads(_now, kept[^1]);
+        _reads.Text = Lang.F($"On the last one {ColourName.Reads(_now, kept[^1])}");
         if (_kept.Children.Count == kept.Count) return;
         _kept.Children.Clear();
         foreach (var c in kept)
@@ -324,7 +324,7 @@ internal sealed class ColourOverlay : FrozenWindow
         if (!await CaptureClipboard.CopyAsync(() => Clipboard.SetText(text), () => IsLoaded))
         {
             _done = false;
-            if (IsLoaded) Say("Couldn't reach the clipboard — try again");
+            if (IsLoaded) Say(Lang.T("Couldn't reach the clipboard — try again"));
             return;
         }
         if (Motion.Intensity > 0.01 && Hub.Island?.CapsuleOn(Mon.Device) is { } island) await FlyTo(PointFromScreen(island));

@@ -141,7 +141,9 @@ Last updated 24 December 2026. 2.0 is released; everything marked *(2.1)* is bui
 - [x] Microphone mute shortcut, with the call's length in the pill *(2.1)*
 - [x] Option to keep the island behind maximised windows *(2.1: Make way for windows)*
 - [ ] Island follows the pointer between monitors
-- [ ] Translations (top 5–10 languages)
+- [x] WinOrbit in more languages: Spanish, French, German and Brazilian Portuguese *(2.1)*
+- [ ] Languages written from right to left, and Asian scripts
+- [ ] Launcher commands in the chosen language
 
 ## Waiting on the owner
 - [ ] Replace Windows' own volume and brightness pop-up (recommendation: leave it; see [DECISIONS.md](DECISIONS.md))

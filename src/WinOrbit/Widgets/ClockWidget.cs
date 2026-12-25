@@ -23,8 +23,8 @@ internal sealed partial class ClockWidget : WidgetView
     {
         ("", "Minimal", "m"), ("water", "Water", "m"), ("orbit", "Orbit", "w"), ("hairline", "Hairline", "l"), ("poster", "Poster", "l"),
         ("label", "Label", "m"), ("week", "Week", "w"), ("heavy", "Heavy", "m"), ("story", "Story", "w"),
-        ("stacked", "Stacked", "m"), ("date", "Ambient date", "m"), ("greeting", "Greeting", "w"), ("spaced", "Spaced", "w"),
-        ("outline", "Outline", "m"), ("bigdate", "Big date", "m"), ("script", "Script", "m"), ("mono", "Mono", "m"), ("dots", "Dot matrix", "m"),
+        ("stacked", "Stacked", "m"), ("date", Lang.T("Ambient date"), "m"), ("greeting", "Greeting", "w"), ("spaced", "Spaced", "w"),
+        ("outline", "Outline", "m"), ("bigdate", Lang.T("Big date"), "m"), ("script", "Script", "m"), ("mono", "Mono", "m"), ("dots", Lang.T("Dot matrix"), "m"),
     };
 
     private static readonly FontFamily ScriptFont = new("Segoe Script, Ink Free, Segoe Print, Segoe UI");
@@ -107,7 +107,7 @@ internal sealed partial class ClockWidget : WidgetView
     internal const string Hair = " ", Thin = " ";
 
     /// <summary>"Good morning" from 5:00, "Good afternoon" from 12:00, "Good evening" from 18:00, "Good night" after midnight.</summary>
-    internal static string Greeting(DateTime now) => now.Hour switch { < 5 => "Good night", < 12 => "Good morning", < 18 => "Good afternoon", _ => "Good evening" };
+    internal static string Greeting(DateTime now) => now.Hour switch { < 5 => Lang.T("Good night"), < 12 => Lang.T("Good morning"), < 18 => Lang.T("Good afternoon"), _ => Lang.T("Good evening") };
 
     /// <summary>How much of today has gone, 0–100.</summary>
     internal static int DayPercent(DateTime now) => (int)Math.Clamp(Math.Floor(now.TimeOfDay.TotalMinutes / 14.4), 0, 100);
@@ -132,7 +132,7 @@ internal sealed partial class ClockWidget : WidgetView
             time.Text = Fmt.Time(now, H24);
             tail.Text = Seconds ? now.ToString("ss", Ci) : H24 ? "" : now.ToString("tt", Ci);
             tail.Visibility = tail.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-            date.Text = now.ToString("dddd, d MMMM", Ci);
+            date.Text = Fmt.On(now, "dddd, d MMMM");
         };
         return sp;
     }
@@ -148,7 +148,7 @@ internal sealed partial class ClockWidget : WidgetView
         _update = now =>
         {
             hh.Text = Hours(now, H24); mm.Text = now.ToString("mm", Ci);
-            side.Text = now.ToString("dddd", Ci) + "\n" + now.ToString("d MMMM", Ci);
+            side.Text = now.ToString("dddd", Ci) + "\n" + Fmt.On(now, "d MMMM");
         };
         return g;
     }
@@ -192,7 +192,7 @@ internal sealed partial class ClockWidget : WidgetView
         {
             hello.Text = Track(Greeting(now).ToUpper(Ci), Thin);
             day.Text = now.ToString("dddd", Ci);
-            date.Text = now.ToString("d MMMM", Ci);
+            date.Text = Fmt.On(now, "d MMMM");
             time.Text = Fmt.Time(now, H24);
         };
         return sp;
@@ -211,7 +211,7 @@ internal sealed partial class ClockWidget : WidgetView
         _update = now =>
         {
             day.Text = Track(now.ToString("dddd", Ci).ToUpper(Ci), " ");
-            date.Text = Track(now.ToString("d MMMM yyyy", Ci).ToUpper(Ci), Hair);
+            date.Text = Track(Fmt.On(now, "d MMMM yyyy").ToUpper(Ci), Hair);
             time.Text = "—   " + Fmt.Time(now, H24) + "   —";
         };
         return sp;
@@ -238,7 +238,7 @@ internal sealed partial class ClockWidget : WidgetView
             hh.Data = Numerals(Hours(now, H24), family, FontWeights.Bold, 70);
             mm.Data = Numerals(now.ToString("mm", Ci), family, FontWeights.Bold, 70);
             day.Text = Track(now.ToString("ddd", Ci).ToUpper(Ci), Thin);
-            date.Text = now.ToString("d MMM", Ci);
+            date.Text = Fmt.On(now, "d MMM");
             ampm.Text = H24 ? "" : now.ToString("tt", Ci);
             ampm.Visibility = ampm.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         };
@@ -299,7 +299,7 @@ internal sealed partial class ClockWidget : WidgetView
         {
             day.Text = now.ToString("dddd", Ci);
             time.Text = Fmt.Time(now, H24);
-            date.Text = Track(now.ToString("d MMMM yyyy", Ci).ToUpper(Ci), Thin);
+            date.Text = Track(Fmt.On(now, "d MMMM yyyy").ToUpper(Ci), Thin);
         };
         return sp;
     }
@@ -330,7 +330,7 @@ internal sealed partial class ClockWidget : WidgetView
             date.Text = now.ToString("ddd dd.MM.yyyy", Ci).ToLower(Ci) + (H24 ? "" : "  " + now.ToString("tt", Ci).ToLower(Ci));
             var p = DayPercent(now);
             for (var k = 0; k < cells.Count; k++) cells[k].SetResourceReference(Shapes.Shape.FillProperty, k < p / 10 ? "T.Accent" : "T.Track");
-            pct.Text = $"{p}% of today";
+            pct.Text = Lang.F($"{p}% of today");
         };
         return sp;
     }
@@ -358,7 +358,7 @@ internal sealed partial class ClockWidget : WidgetView
         {
             var (lit, unlit) = DotShapes(Hours(now, H24) + ":" + now.ToString("mm", CultureInfo.InvariantCulture), 7, 3);
             on.Data = lit; off.Data = unlit;
-            date.Text = Track(now.ToString("ddd d MMM", Ci).ToUpper(Ci), " ");
+            date.Text = Track(Fmt.On(now, "ddd d MMM").ToUpper(Ci), " ");
             ampm.Text = H24 ? "" : now.ToString("tt", Ci).ToUpper(Ci);
             ampm.Visibility = ampm.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         };

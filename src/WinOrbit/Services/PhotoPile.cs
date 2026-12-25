@@ -71,8 +71,8 @@ internal static partial class PhotoPile
         YearsAgoToday(t, today) switch
         {
             0 => t.ToString("MMMM yyyy", CultureInfo.CurrentCulture),
-            1 => "A year ago today",
-            var n => $"{n} years ago today"
+            1 => Lang.T("A year ago today"),
+            var n => Lang.F($"{n} years ago today")
         };
 
     /// <summary>The day's order: what was taken on this day in earlier years, then the rest shuffled, another way each day.</summary>

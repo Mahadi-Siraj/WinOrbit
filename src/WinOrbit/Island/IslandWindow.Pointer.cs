@@ -107,7 +107,7 @@ public partial class IslandWindow
     {
         if (e.ChangedButton != MouseButton.Middle || _expanded || !Hub.Media.HasTrack) return;
         e.Handled = true;
-        Peek(Hub.Media.IsPlaying ? Glyph.Pause : Glyph.Play, Hub.Media.IsPlaying ? "Paused" : "Playing", 1.2);
+        Peek(Hub.Media.IsPlaying ? Glyph.Pause : Glyph.Play, Hub.Media.IsPlaying ? Lang.T("Paused") : Lang.T("Playing"), 1.2);
         Hub.Media.PlayPause();
     }
 
@@ -119,7 +119,7 @@ public partial class IslandWindow
         if (v is null) return false;
         var nv = VolumeAfter(v.Value, delta);
         Audio.SetVolume(nv);
-        if (!S.VolumeHud) Peek(nv <= 0.001 ? Glyph.Mute : Glyph.Volume, $"Volume {nv * 100:0}%", 1.4);   // otherwise the HUD shows it
+        if (!S.VolumeHud) Peek(nv <= 0.001 ? Glyph.Mute : Glyph.Volume, Lang.F($"Volume {nv * 100:0}%"), 1.4);   // otherwise the HUD shows it
         return true;
     }
 
@@ -128,23 +128,23 @@ public partial class IslandWindow
         var menu = new ContextMenu();
         void Add(string header, Action action, bool? check = null)
         {
-            var item = new MenuItem { Header = header, IsChecked = check == true };
+            var item = new MenuItem { Header = Lang.T(header), IsChecked = check == true };
             item.Click += (_, _) => action();
             menu.Items.Add(item);
         }
-        Add("Open WinOrbit", () => App.Current.ShowMain("island"));
-        Add("Choose tabs…", EditTabs);
+        Add(Lang.T("Open WinOrbit"), () => App.Current.ShowMain("island"));
+        Add(Lang.T("Choose tabs…"), EditTabs);
         menu.Items.Add(new Separator());
-        Add("Expand on hover", () => { S.ExpandOnHover = !S.ExpandOnHover; Hub.Store.Save(); }, S.ExpandOnHover);
-        Add("Auto-hide", () => { S.AutoHide = !S.AutoHide; Hub.Store.Save(); Hub.Island.Apply(); }, S.AutoHide);
-        Add("Make way for windows", () => { S.MakeWay = !S.MakeWay; Hub.Store.Save(); Hub.Island.Apply(); }, S.MakeWay);
-        Add("Centre the island", Centre);
-        Add("Keep centred", () => { S.KeepCentred = !S.KeepCentred; if (S.KeepCentred) Centre(); Hub.Store.Save(); }, S.KeepCentred);
-        Add("Reset to top centre", () => { S.Edge = "Top"; S.OffsetX = 0; S.OffsetY = 10; S.PerMonitorOffset.Clear(); Hub.Store.Save(); Hub.Island.Apply(); });
-        var edges = new MenuItem { Header = "Screen edge" };
+        Add(Lang.T("Expand on hover"), () => { S.ExpandOnHover = !S.ExpandOnHover; Hub.Store.Save(); }, S.ExpandOnHover);
+        Add(Lang.T("Auto-hide"), () => { S.AutoHide = !S.AutoHide; Hub.Store.Save(); Hub.Island.Apply(); }, S.AutoHide);
+        Add(Lang.T("Make way for windows"), () => { S.MakeWay = !S.MakeWay; Hub.Store.Save(); Hub.Island.Apply(); }, S.MakeWay);
+        Add(Lang.T("Centre the island"), Centre);
+        Add(Lang.T("Keep centred"), () => { S.KeepCentred = !S.KeepCentred; if (S.KeepCentred) Centre(); Hub.Store.Save(); }, S.KeepCentred);
+        Add(Lang.T("Reset to top centre"), () => { S.Edge = "Top"; S.OffsetX = 0; S.OffsetY = 10; S.PerMonitorOffset.Clear(); Hub.Store.Save(); Hub.Island.Apply(); });
+        var edges = new MenuItem { Header = Lang.T("Screen edge") };
         foreach (var edge in Edges)
         {
-            var item = new MenuItem { Header = edge, IsChecked = Edge == edge };
+            var item = new MenuItem { Header = Lang.T(edge), IsChecked = Edge == edge };
             item.Click += (_, _) => { S.Edge = edge; S.OffsetX = 0; S.PerMonitorOffset.Clear(); Hub.Store.Save(); Hub.Island.Apply(); };
             edges.Items.Add(item);
         }

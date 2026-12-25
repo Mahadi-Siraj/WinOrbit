@@ -30,11 +30,11 @@ internal sealed class WorldClockWidget : WidgetView
 
     internal static readonly City[] Cities =
     [
-        new("UTC", "UTC"), new("Pacific Standard Time", "Los Angeles", 34.05, -118.24), new("Eastern Standard Time", "New York", 40.71, -74.01),
-        new("E. South America Standard Time", "São Paulo", -23.55, -46.63), new("GMT Standard Time", "London", 51.51, -0.13),
-        new("W. Europe Standard Time", "Berlin", 52.52, 13.41), new("Arabian Standard Time", "Dubai", 25.2, 55.27), new("India Standard Time", "Mumbai", 19.08, 72.88),
-        new("Singapore Standard Time", "Singapore", 1.35, 103.82), new("China Standard Time", "Shanghai", 31.23, 121.47),
-        new("Tokyo Standard Time", "Tokyo", 35.68, 139.69), new("AUS Eastern Standard Time", "Sydney", -33.87, 151.21)
+        new("UTC", "UTC"), new("Pacific Standard Time", Lang.Key("Los Angeles"), 34.05, -118.24), new("Eastern Standard Time", Lang.Key("New York"), 40.71, -74.01),
+        new("E. South America Standard Time", Lang.Key("São Paulo"), -23.55, -46.63), new("GMT Standard Time", Lang.Key("London"), 51.51, -0.13),
+        new("W. Europe Standard Time", Lang.Key("Berlin"), 52.52, 13.41), new("Arabian Standard Time", Lang.Key("Dubai"), 25.2, 55.27), new("India Standard Time", Lang.Key("Mumbai"), 19.08, 72.88),
+        new("Singapore Standard Time", Lang.Key("Singapore"), 1.35, 103.82), new("China Standard Time", Lang.Key("Shanghai"), 31.23, 121.47),
+        new("Tokyo Standard Time", Lang.Key("Tokyo"), 35.68, 139.69), new("AUS Eastern Standard Time", Lang.Key("Sydney"), -33.87, 151.21)
     ];
 
     /// <summary>The most cities one widget shows (a Large widget fits five rows).</summary>
@@ -104,7 +104,7 @@ internal sealed class WorldClockWidget : WidgetView
             var dot = new Shapes.Ellipse { Width = 6, Height = 6, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
             row.Children.Add(dot);
             var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            left.Children.Add(WidgetLook.Caps(city.Name, 11, "T.Text").With(t => t.TextTrimming = TextTrimming.CharacterEllipsis));
+            left.Children.Add(WidgetLook.Caps(Lang.T(city.Name), 11, "T.Text").With(t => t.TextTrimming = TextTrimming.CharacterEllipsis));
             var said = WidgetLook.Data("", 10.5, "T.Text3").With(t => t.Margin = new Thickness(0, 2, 0, 0));
             left.Children.Add(said);
             row.Children.Add(left.At(0, 1));
@@ -121,7 +121,7 @@ internal sealed class WorldClockWidget : WidgetView
             _rows.Children.Add(row);
             if (under) { strip!.Margin = new Thickness(16, 6, 0, 0); _rows.Children.Add(strip); }
         }
-        if (_shown.Count == 0) _rows.Children.Add(Ui.Text("Right-click to choose cities.", "Text.Caption"));
+        if (_shown.Count == 0) _rows.Children.Add(Ui.Text(Lang.T("Right-click to choose cities."), "Text.Caption"));
         Fill();
     }
 
@@ -154,16 +154,16 @@ internal sealed class WorldClockWidget : WidgetView
             var there = TimeZoneInfo.ConvertTimeFromUtc(utc, r.Zone);
             // A filled dot in daylight, a hollow one at night.
             var day = Sun(r.City, r.Zone, utc) > SunMath.Rise;
-            r.Dot.ToolTip = day ? "Daytime there" : "Night there";
+            r.Dot.ToolTip = day ? Lang.T("Daytime there") : Lang.T("Night there");
             r.Dot.StrokeThickness = day ? 0 : 1.2;
             if (day) r.Dot.SetResourceReference(Shapes.Shape.FillProperty, "T.Accent"); else r.Dot.Fill = null;
             r.Dot.SetResourceReference(Shapes.Shape.StrokeProperty, "T.Text3");
             r.Time.Text = Fmt.Time(there, h24);
-            r.Under.Text = r == _pointed ? $"at {Fmt.Said(here, h24)} here" : Relative(r.Zone.GetUtcOffset(utc) - TimeZoneInfo.Local.GetUtcOffset(utc), there.Date, here.Date);
+            r.Under.Text = r == _pointed ? Lang.F($"at {Fmt.Said(here, h24)} here") : Relative(r.Zone.GetUtcOffset(utc) - TimeZoneInfo.Local.GetUtcOffset(utc), there.Date, here.Date);
             if (sky) r.Strip?.Show(t => Sun(r.City, r.Zone, t), Midnight(now, r.Zone), now);
             r.Strip?.Mark(_pointed is null ? 0 : (utc - now).TotalDays);
         }
-        AutomationProperties.SetName(this, "World clock. " + string.Join(". ", _shown.Select(r => $"{r.City.Name} {Fmt.Said(TimeZoneInfo.ConvertTimeFromUtc(utc, r.Zone), h24)}, {r.Under.Text}")));
+        AutomationProperties.SetName(this, Lang.F($"World clock. {string.Join(". ", _shown.Select(r => $"{Lang.T(r.City.Name)} {Fmt.Said(TimeZoneInfo.ConvertTimeFromUtc(utc, r.Zone), h24)}, {r.Under.Text}"))}"));
     }
 
     /// <summary>How high the sun stands there: worked out where the place is known, else as if it rose at 6:00 and set at 18:00.</summary>
@@ -184,8 +184,8 @@ internal sealed class WorldClockWidget : WidgetView
     /// <summary>The line under a city: "+5.5h", "−8h · yesterday", "same time".</summary>
     internal static string Relative(TimeSpan diff, DateTime thereDate, DateTime hereDate)
     {
-        var rel = diff == TimeSpan.Zero ? "same time" : $"{(diff > TimeSpan.Zero ? "+" : "−")}{Math.Abs(diff.TotalHours).ToString("0.##", CultureInfo.InvariantCulture)}h";
-        if (thereDate.Date != hereDate.Date) rel += thereDate.Date > hereDate.Date ? " · tomorrow" : " · yesterday";
+        var rel = diff == TimeSpan.Zero ? Lang.T("same time") : $"{(diff > TimeSpan.Zero ? "+" : "−")}{Math.Abs(diff.TotalHours).ToString("0.##", CultureInfo.InvariantCulture)}h";
+        if (thereDate.Date != hereDate.Date) rel += thereDate.Date > hereDate.Date ? Lang.T(" · tomorrow") : Lang.T(" · yesterday");
         return rel;
     }
 
@@ -194,12 +194,12 @@ internal sealed class WorldClockWidget : WidgetView
 
     public override void BuildMenu(ItemCollection items)
     {
-        var cities = new MenuItem { Header = "Cities" };
+        var cities = new MenuItem { Header = Lang.T("Cities") };
         var zones = Zones;
         void Keep() { Instance.Options["zones"] = string.Join(';', zones); Save(); Build(); }
         foreach (var kept in Cities.Select(c => c.Id).Concat(zones.Where(z => z.Contains('|'))))
         {
-            var item = Item(Read(kept).Name, () => { if (!zones.Remove(kept)) zones.Add(kept); Keep(); }, zones.Contains(kept));
+            var item = Item(Lang.T(Read(kept).Name), () => { if (!zones.Remove(kept)) zones.Add(kept); Keep(); }, zones.Contains(kept));
             // Only five fit: once five are ticked, untick one before adding another (no silent sixth that never shows).
             if (!CanToggle(zones, kept)) Full(item);
             cities.Items.Add(item);
@@ -208,7 +208,7 @@ internal sealed class WorldClockWidget : WidgetView
         var other = Item("Another city…", () =>
         {
             if (Dialogs.Prompt("Another city", "A city or country", "", "Add") is not { } typed || string.IsNullOrWhiteSpace(typed)) return;
-            if (WorldTime.Zone(typed) is not { } found) { Dialogs.Message("City not found", $"There is no “{typed.Trim()}” in the list. Try the nearest big city in the same time zone."); return; }
+            if (WorldTime.Zone(typed) is not { } found) { Dialogs.Message("City not found", Lang.F($"There is no “{typed.Trim()}” in the list. Try the nearest big city in the same time zone.")); return; }
             var city = Named(found.Zone.Id, found.Name);
             if (zones.Contains(city.Kept)) return;
             zones.Add(city.Kept);
@@ -221,7 +221,7 @@ internal sealed class WorldClockWidget : WidgetView
         static void Full(MenuItem item)
         {
             item.IsEnabled = false;
-            item.ToolTip = $"Up to {MaxCities} cities: untick one first";
+            item.ToolTip = Lang.F($"Up to {MaxCities} cities: untick one first");
             ToolTipService.SetShowOnDisabled(item, true);
         }
     }
@@ -230,7 +230,7 @@ internal sealed class WorldClockWidget : WidgetView
     internal static City Named(string zone, string name)
     {
         var clean = name.Replace('|', ' ').Replace(';', ' ').Trim();
-        return Cities.FirstOrDefault(c => c.Id == zone && c.Name.Equals(clean, StringComparison.CurrentCultureIgnoreCase)) ?? Read($"{zone}|{clean}");
+        return Cities.FirstOrDefault(c => c.Id == zone && (c.Name.Equals(clean, StringComparison.OrdinalIgnoreCase) || Lang.T(c.Name).Equals(clean, StringComparison.OrdinalIgnoreCase))) ?? Read($"{zone}|{clean}");
     }
 }
 

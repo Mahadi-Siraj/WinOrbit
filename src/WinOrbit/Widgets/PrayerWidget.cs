@@ -50,16 +50,16 @@ internal sealed class PrayerWidget : WidgetView
         var (_, next) = Prayers.Around(now);
         if (Here.Place is not { } place || Prayers.On(now) is not { } times || next is not { } coming)
         {
-            var why = Here.Place is null ? "Choose a place in Settings › Your place." : "The sun does not rise or set here today.";
+            var why = Here.Place is null ? Lang.T("Choose a place in Settings › Your place.") : Lang.T("The sun does not rise or set here today.");
             Add(WidgetLook.Head("Prayer times"), GridLength.Auto);
             Add(Ui.Text(why, "Text.Caption", 12.5).With(t => t.VerticalAlignment = VerticalAlignment.Center), new GridLength(1, GridUnitType.Star));
-            AutomationProperties.SetName(this, "Prayer times. " + why);
+            AutomationProperties.SetName(this, Lang.F($"Prayer times. {why}"));
             return;
         }
 
         var name = PrayerTimes.Name(coming.Prayer, coming.At.DayOfWeek);
         var left = PrayerTimes.In(coming.At - now);
-        AutomationProperties.SetName(this, $"Prayer times. {name} at {Prayers.Time(coming.At)}, {left}");
+        AutomationProperties.SetName(this, Lang.F($"Prayer times. {name} at {Prayers.Time(coming.At)}, {left}"));
         _path.Set(times, coming.At, place.Lat, place.Lon, now);
 
         if (Across < Narrow)

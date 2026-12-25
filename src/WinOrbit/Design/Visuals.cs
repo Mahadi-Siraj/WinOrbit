@@ -234,8 +234,8 @@ public sealed class MonthView : Grid
         _title.SetResourceReference(TextBlock.ForegroundProperty, "T.Text");
         top.Children.Add(_title);
         var nav = new StackPanel { Orientation = Orientation.Horizontal };
-        nav.Children.Add(NavButton(Glyph.Left, -1, "Previous month"));
-        nav.Children.Add(NavButton(Glyph.Right, 1, "Next month"));
+        nav.Children.Add(NavButton(Glyph.Left, -1, Lang.T("Previous month")));
+        nav.Children.Add(NavButton(Glyph.Right, 1, Lang.T("Next month")));
         SetColumn(nav, 1);
         top.Children.Add(nav);
         Children.Add(top);
@@ -404,6 +404,7 @@ public static class Ui
 
     public static Button IconButton(string glyph, string tooltip, Action click, double size = 34, string style = "Button.Icon")
     {
+        tooltip = Lang.T(tooltip);
         var b = new Button { Content = glyph, ToolTip = tooltip, Width = size, Height = size, FontSize = Math.Max(11, size * 0.42) };
         b.SetResourceReference(FrameworkElement.StyleProperty, style);
         System.Windows.Automation.AutomationProperties.SetName(b, tooltip);
@@ -413,7 +414,7 @@ public static class Ui
 
     public static Button Button(string text, Action click, string? style = null)
     {
-        var b = new Button { Content = text };
+        var b = new Button { Content = Lang.T(text) };
         if (style is not null) b.SetResourceReference(FrameworkElement.StyleProperty, style);
         b.Click += (_, _) => click();
         return b;

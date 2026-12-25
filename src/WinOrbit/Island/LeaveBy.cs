@@ -87,12 +87,12 @@ internal static class LeaveBy
 
     /// <summary>"Focus ends 15:50, you leave 15:40".</summary>
     internal static string OverrunLine(TimerMode mode, DateTime ends, DateTime by, bool travels, bool h24) =>
-        $"{(mode == TimerMode.Focus ? "Focus" : "Timer")} ends {Fmt.Time(ends, h24)}, {(travels ? "you leave" : "event starts")} {Fmt.Time(by, h24)}";
+        (mode == TimerMode.Focus ? (travels ? Lang.F($"Focus ends {Fmt.Time(ends, h24)}, you leave {Fmt.Time(by, h24)}") : Lang.F($"Focus ends {Fmt.Time(ends, h24)}, event starts {Fmt.Time(by, h24)}")) : (travels ? Lang.F($"Timer ends {Fmt.Time(ends, h24)}, you leave {Fmt.Time(by, h24)}") : Lang.F($"Timer ends {Fmt.Time(ends, h24)}, event starts {Fmt.Time(by, h24)}")));
 
     /// <summary>One step longer; after the longest, none again.</summary>
     internal static int Step(int minutes) => Steps.FirstOrDefault(s => s > minutes);
 
     /// <summary>"20 min", "1 h", "1 h 30 min".</summary>
     internal static string Length(int minutes) =>
-        minutes < 60 ? $"{minutes} min" : $"{minutes / 60} h{(minutes % 60 > 0 ? $" {minutes % 60} min" : "")}";
+        minutes < 60 ? Lang.F($"{minutes} min") : $"{minutes / 60} h{(minutes % 60 > 0 ? Lang.F($" {minutes % 60} min") : "")}";
 }

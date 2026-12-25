@@ -13,8 +13,8 @@ public sealed partial class SettingsPage
     {
         var s = Hub.Settings.Place;
         void Changed() { Hub.Store.Save(); Hub.Widgets.RefreshTime(); Hub.Island.Apply(); Rebuild(); }
-        var place = Here.Place is { } p ? p.Name + (s.Lat is null ? " (the weather's place)" : "")
-            + (PrayerTimes.FarZone(p.Lon, TimeZoneInfo.Local.GetUtcOffset(DateTime.Now)) ? ". Far from this PC's time zone: the times are on this PC's clock." : "") : "No place chosen";
+        var place = Here.Place is { } p ? p.Name + (s.Lat is null ? Lang.T(" (the weather's place)") : "")
+            + (PrayerTimes.FarZone(p.Lon, TimeZoneInfo.Local.GetUtcOffset(DateTime.Now)) ? Lang.T(". Far from this PC's time zone: the times are on this PC's clock.") : "") : Lang.T("No place chosen");
         return Kit.Fold(Glyph.Globe, "Your place", "For the sun, the moon and Skylight. It stays on this PC.",
             "The Sun widget, Skylight, the moon and the launcher's sunrise and sunset are worked out for this place, without internet. Without one of your own, the weather's place is used.", Kit.FoldState.None,
             Kit.Row("Place", place, Kit.Buttons(

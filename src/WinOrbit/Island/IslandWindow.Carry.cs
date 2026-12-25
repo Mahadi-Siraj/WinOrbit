@@ -230,7 +230,7 @@ public partial class IslandWindow
         var centred = !OffCentre && _pressOffsetX != 0 && !S.KeepCentred;
         if (centred && glided) Caught();
         _seat?.Leave(centred);
-        if (centred) Peek(Glyph.Check, "Centred", 1.0);
+        if (centred) Peek(Glyph.Check, Lang.T("Centred"), 1.0);
         else if (OffCentre && !_expanded && !_card && Math.Abs(Offset().X - _pressOffsetX) >= 1) OfferCentre();
     }
 
@@ -238,9 +238,9 @@ public partial class IslandWindow
     private void OfferCentre()
     {
         if (!IsVisible || !S.SplitAlerts || SatelliteShowing && _alertInBubble) return;
-        ShowSatellite(GlyphCentre, null, false, "Centre", null, 4);
-        Satellite.ToolTip = "Put the island back in the middle";
-        System.Windows.Automation.AutomationProperties.SetName(Satellite, "Centre the island");
+        ShowSatellite(GlyphCentre, null, false, Lang.T("Centre"), null, 4);
+        Satellite.ToolTip = Lang.T("Put the island back in the middle");
+        System.Windows.Automation.AutomationProperties.SetName(Satellite, Lang.T("Centre the island"));
         _satClick = Centre;
     }
 

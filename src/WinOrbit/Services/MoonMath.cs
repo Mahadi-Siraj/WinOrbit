@@ -52,8 +52,8 @@ internal static class MoonMath
 
     internal static string Name(MoonPhase phase) => phase switch
     {
-        MoonPhase.New => "New moon", MoonPhase.WaxingCrescent => "Waxing crescent", MoonPhase.FirstQuarter => "First quarter", MoonPhase.WaxingGibbous => "Waxing gibbous",
-        MoonPhase.Full => "Full moon", MoonPhase.WaningGibbous => "Waning gibbous", MoonPhase.LastQuarter => "Last quarter", _ => "Waning crescent"
+        MoonPhase.New => Lang.T("New moon"), MoonPhase.WaxingCrescent => Lang.T("Waxing crescent"), MoonPhase.FirstQuarter => Lang.T("First quarter"), MoonPhase.WaxingGibbous => Lang.T("Waxing gibbous"),
+        MoonPhase.Full => Lang.T("Full moon"), MoonPhase.WaningGibbous => Lang.T("Waning gibbous"), MoonPhase.LastQuarter => Lang.T("Last quarter"), _ => Lang.T("Waning crescent")
     };
 
     /// <summary>The next moment the moon is <paramref name="ahead"/> degrees ahead of the sun: 0 for new, 180 for full.</summary>
@@ -71,7 +71,7 @@ internal static class MoonMath
     }
 
     /// <summary>"today", "tomorrow" or "in 12 days", by the calendar.</summary>
-    internal static string When(DateTime day, DateTime today) => (day.Date - today.Date).Days switch { <= 0 => "today", 1 => "tomorrow", var n => $"in {n} days" };
+    internal static string When(DateTime day, DateTime today) => (day.Date - today.Date).Days switch { <= 0 => Lang.T("today"), 1 => Lang.T("tomorrow"), var n => Lang.F($"in {n} days") };
 
     /// <summary>Whether the moon is seen upside down, as it is from the south: known from a place, else guessed from the clock's zone.</summary>
     internal static bool FromSouth(double? latitude, string zone) => latitude is { } lat ? lat < 0 : South.Contains(zone);

@@ -42,7 +42,7 @@ public static class AudioDevices
                     if (all.Item(i, out var d) != 0 || d is null) continue;
                     try
                     {
-                        if (IdOf(d) is { } id) list.Add(new Device(id, NameOf(d) ?? "Audio device", id == defaultId));
+                        if (IdOf(d) is { } id) list.Add(new Device(id, NameOf(d) ?? Lang.T("Audio device"), id == defaultId));
                     }
                     finally { Marshal.ReleaseComObject(d); }
                 }

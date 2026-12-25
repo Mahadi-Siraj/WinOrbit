@@ -26,26 +26,26 @@ public partial class IslandWindow
         ShowScreenshotCard(path, Thumbnail(path));
     }
 
-    private void ShowScreenshotCard(string path, ImageSource? thumb, string title = "Screenshot saved")
+    private void ShowScreenshotCard(string path, ImageSource? thumb, string? title = null)
     {
-        ShowCard(Glyph.Photo, title, "Click to open · drag to share", Shot, 6, art: thumb,
+        ShowCard(Glyph.Photo, title ?? Lang.T("Screenshot saved"), Lang.T("Click to open · drag to share"), Shot, 6, art: thumb,
             onClick: () => OpenFile(path), files: [path], actions: PictureActions(path));
     }
 
     /// <summary>A screenshot's card can also open it for marking up.</summary>
-    private (string, string, Action)[] PictureActions(string path) => [(Glyph.Edit, "Mark up", () => Capture.MarkupWindow.Open(path)), .. FileActions(path)];
+    private (string, string, Action)[] PictureActions(string path) => [(Glyph.Edit, Lang.T("Mark up"), () => Capture.MarkupWindow.Open(path)), .. FileActions(path)];
 
     /// <summary>The buttons on a file card: show it in its folder, and put it on the shelf (when the shelf tab is on).</summary>
     private (string, string, Action)[] FileActions(string path) => S.Modules.Contains("shelf")
-        ? new (string, string, Action)[] { (GlyphShelf, "Put on the shelf", () => ShelveFromCard(path)), (Glyph.Folder, "Show in folder", () => ShowInFolder(path)) }
-        : new (string, string, Action)[] { (Glyph.Folder, "Show in folder", () => ShowInFolder(path)) };
+        ? new (string, string, Action)[] { (GlyphShelf, Lang.T("Put on the shelf"), () => ShelveFromCard(path)), (Glyph.Folder, Lang.T("Show in folder"), () => ShowInFolder(path)) }
+        : new (string, string, Action)[] { (Glyph.Folder, Lang.T("Show in folder"), () => ShowInFolder(path)) };
 
     private void ShowDownloadCard(string path)
     {
         var name = Path.GetFileName(path);
         var open = SafeToOpen(path);
         // Programs and scripts are never run from a click on the island: the card shows them in their folder instead.
-        ShowCard(Glyph.Download, name, open ? "Downloaded · click to open" : "Downloaded · click to show in folder", Connected, 6, finishFrom: OwnColour("download"),
+        ShowCard(Glyph.Download, name, open ? Lang.T("Downloaded · click to open") : Lang.T("Downloaded · click to show in folder"), Connected, 6, finishFrom: OwnColour("download"),
             onClick: open ? () => OpenFile(path) : () => ShowInFolder(path), files: [path], actions: FileActions(path));
     }
 
@@ -114,8 +114,8 @@ public partial class IslandWindow
     private void DemoScreenshot()
     {
         var latest = ScreenshotLatest();
-        if (latest is not null) ShowScreenshotCard(latest, Thumbnail(latest), "Latest screenshot");
-        else ShowCard(Glyph.Photo, "Screenshot saved", "Click to open · drag to share", Shot, 4);
+        if (latest is not null) ShowScreenshotCard(latest, Thumbnail(latest), Lang.T("Latest screenshot"));
+        else ShowCard(Glyph.Photo, Lang.T("Screenshot saved"), Lang.T("Click to open · drag to share"), Shot, 4);
     }
 
     private static string? ScreenshotLatest()

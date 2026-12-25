@@ -16,16 +16,16 @@ internal static class SkyChart
             if (at.Z > 0.01 && view.Place(at) is { } p && p.X > 0 && p.X < view.Width && p.Y > 0) all.Add(new(name, about, p.X, p.Y, reach, lines));
         }
         var close = Math.Max(16, view.Height * 0.018);
-        Add("The sun", Where(sky.Sun), sky.Sun, Math.Max(close, view.Degree * 2.4));
-        Add("The moon", $"{MoonMath.Name(MoonMath.Phase(sky.Ahead))}, {MoonMath.Lit(sky.Ahead) * 100:0} % lit", sky.Moon, Math.Max(close, view.Degree * 3.2));
+        Add(Lang.T("The sun"), Where(sky.Sun), sky.Sun, Math.Max(close, view.Degree * 2.4));
+        Add(Lang.T("The moon"), Lang.F($"{MoonMath.Name(MoonMath.Phase(sky.Ahead))}, {MoonMath.Lit(sky.Ahead) * 100:0} % lit"), sky.Moon, Math.Max(close, view.Degree * 3.2));
         var dark = SkyPaint.Dark(sky.Sun.Height);
         if (dark < 0.15) return all;
-        foreach (var p in Enum.GetValues<Wanderer>()) Add(p.ToString(), $"Planet, {Where(sky.Over(SkyMath.Planet(p, utc)))}", sky.Over(SkyMath.Planet(p, utc)), close);
+        foreach (var p in Enum.GetValues<Wanderer>()) Add(Planet(p), Lang.F($"Planet, {Where(sky.Over(SkyMath.Planet(p, utc)))}"), sky.Over(SkyMath.Planet(p, utc)), close);
         if (dark < 0.6) return all;
         foreach (var s in Stars.Bright)
         {
             var home = Stars.Figures.FirstOrDefault(f => f.Lines.Contains(s.Name));
-            Add(s.Name, home.Name is null ? "Star" : $"In {home.Name}", sky.Over(s.At), close, home.Lines);
+            Add(s.Name, home.Name is null ? Lang.T("Star") : Lang.F($"Part of {Lang.T(home.Name)}"), sky.Over(s.At), close, home.Lines);
         }
         return all;
     }
@@ -43,8 +43,13 @@ internal static class SkyChart
         return best;
     }
 
-    private static readonly string[] Winds = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
-    internal static string Where(Aim a) => $"{a.Height:0}° up in the {Winds[(int)Math.Round(a.Bearing / 45) % 8]}";
+    private static string Planet(Wanderer p) => p switch
+    {
+        Wanderer.Venus => Lang.T("Venus"), Wanderer.Mars => Lang.T("Mars"), Wanderer.Jupiter => Lang.T("Jupiter"), _ => Lang.T("Saturn")
+    };
+
+    private static readonly string[] Winds = [Lang.Key("north"), Lang.Key("north-east"), Lang.Key("east"), Lang.Key("south-east"), Lang.Key("south"), Lang.Key("south-west"), Lang.Key("west"), Lang.Key("north-west")];
+    internal static string Where(Aim a) => Lang.F($"{a.Height:0}° up in the {Lang.T(Winds[(int)Math.Round(a.Bearing / 45) % 8])}");
 
     /// <summary>The lines of a figure on the picture, each from star to star; those that reach behind you are left out.</summary>
     internal static IEnumerable<((double X, double Y) A, (double X, double Y) B)> Lines(string[] figure, SkyMath sky, SkyView view)

@@ -111,6 +111,7 @@ internal static class PlainWords
         ["widgets/Show in full-screen games"] = "cpu gpu fps performance fullscreen",
         ["tweaks/Automatically hide the taskbar"] = "taskbar",
         ["profiles/When a fullscreen app or game is running"] = "play profile",
+        ["settings/Language"] = "translation english spanish idioma español langue sprache lingua taal dil bahasa język språk",
         ["settings/Start with Windows"] = "startup login boot launch automatic",
         ["settings/Keep running when the window is closed"] = "quit exit close tray background",
         ["settings/24-hour clock"] = "12 am pm hour time",

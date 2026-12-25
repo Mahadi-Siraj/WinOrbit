@@ -14,6 +14,8 @@ public sealed class LauncherItem
     public ItemKind Kind { get; init; }
     public string Key { get; init; } = "";          // stable id for usage ranking
     public string Title { get; init; } = "";
+    /// <summary>What it is called in English: what people's own words keep, so those still work after the language is changed.</summary>
+    internal string English { get => field ?? Title; init; }
     public string Subtitle { get; init; } = "";
     public string Keywords { get; init; } = "";
     public string Glyph { get; init; } = Design.Glyph.Launch;
@@ -30,7 +32,7 @@ public sealed class LauncherItem
     /// <summary>The same result with another line under it, saying why it is here.</summary>
     internal LauncherItem Because(string reason) => new()
     {
-        Kind = Kind, Key = Key, Title = Title, Subtitle = reason, Keywords = Keywords, Glyph = Glyph, AppId = AppId, Run = Run,
+        Kind = Kind, Key = Key, Title = Title, English = English, Subtitle = reason, Keywords = Keywords, Glyph = Glyph, AppId = AppId, Run = Run,
         File = File, Confirm = Confirm, Switch = Switch, Score = Score
     };
 }
@@ -51,7 +53,7 @@ public static class LauncherIndex
     internal static LauncherItem? AppWithId(string id) => Apps.Items.FirstOrDefault(i => id.Equals(i.AppId, StringComparison.OrdinalIgnoreCase));
     internal static IReadOnlyList<string> AppNames() => [.. Apps.Items.Select(i => i.Title).Order(StringComparer.CurrentCultureIgnoreCase)];
     /// <summary>The actions that ask for a second Enter, also as a step of a word of your own.</summary>
-    internal static readonly string[] AsksFirst = ["Lock the PC", "Sleep", "Restart the PC", "Shut down the PC", "Sign out"];
+    internal static readonly string[] AsksFirst = [Lang.Key("Lock the PC"), "Sleep", Lang.Key("Restart the PC"), Lang.Key("Shut down the PC"), Lang.Key("Sign out")];
 
     private static List<LauncherItem> LoadApps()
     {
@@ -69,7 +71,7 @@ public static class LauncherIndex
             var appId = id;
             list.Add(new LauncherItem
             {
-                Kind = ItemKind.App, Key = "app:" + id, Title = name, Subtitle = "App", AppId = appId, Glyph = Design.Glyph.Launch,
+                Kind = ItemKind.App, Key = "app:" + id, Title = name, Subtitle = Lang.T("App"), AppId = appId, Glyph = Design.Glyph.Launch,
                 Run = () => Process.Start(new ProcessStartInfo("explorer.exe", "shell:AppsFolder\\" + appId) { UseShellExecute = true })
             });
         }
@@ -81,28 +83,28 @@ public static class LauncherIndex
     // ------------------------------------------------------------------ fixed entries
     private static readonly (string Title, string Uri, string Keywords)[] WindowsSettings =
     {
-        ("Display", "display", "screen resolution scale monitor hdr"), ("Night light", "nightlight", "blue light warm"), ("Sound", "sound", "audio speakers microphone output"),
-        ("Notifications", "notifications", "alerts"), ("Focus", "quiethours", "do not disturb dnd"), ("Power & battery", "powersleep", "sleep power mode battery"),
-        ("Storage", "storagesense", "disk space cleanup"), ("Multitasking", "multitasking", "snap windows alt tab"), ("Clipboard", "clipboard", "win+v history"),
-        ("About this PC", "about", "system specs rename pc"), ("Bluetooth & devices", "bluetooth", "devices pair headphones"), ("Printers & scanners", "printers", "print"),
-        ("Mouse", "mousetouchpad", "pointer cursor speed touchpad"), ("Typing", "typing", "keyboard autocorrect"), ("Wi-Fi", "network-wifi", "wireless internet network"),
-        ("Ethernet", "network-ethernet", "wired network"), ("VPN", "network-vpn", "proxy"), ("Airplane mode", "network-airplanemode", "flight"),
-        ("Background", "personalization-background", "wallpaper"), ("Colours", "colors", "accent dark light theme transparency"), ("Lock screen", "lockscreen", ""),
-        ("Themes", "themes", "cursor icons"), ("Fonts", "fonts", ""), ("Start", "personalization-start", "start menu"), ("Taskbar", "taskbar", "tray icons alignment"),
-        ("Installed apps", "appsfeatures", "uninstall programs"), ("Default apps", "defaultapps", "browser open with"), ("Startup apps", "startupapps", "sign in boot"),
-        ("Sign-in options", "signinoptions", "password pin hello"), ("Date & time", "dateandtime", "clock timezone"), ("Language & region", "regionlanguage", "locale"),
-        ("Game Mode", "gaming-gamemode", "games performance"), ("Accessibility: Text size", "easeofaccess-display", "bigger text"), ("Privacy & security", "privacy", "permissions"),
-        ("Microphone permissions", "privacy-microphone", "mic"), ("Camera permissions", "privacy-webcam", "webcam"), ("Location", "privacy-location", "gps"),
-        ("Windows Update", "windowsupdate", "updates upgrade"), ("Windows Security", "windowsdefender", "antivirus defender firewall"), ("Recovery", "recovery", "reset restore"),
-        ("Troubleshoot", "troubleshoot", "fix problems"), ("For developers", "developers", "dev mode")
+        (Lang.Key("Display"), "display", "screen resolution scale monitor hdr"), (Lang.Key("Night light"), "nightlight", "blue light warm"), (Lang.Key("Sound"), "sound", "audio speakers microphone output"),
+        (Lang.Key("Notifications"), "notifications", "alerts"), (Lang.Key("Focus"), "quiethours", "do not disturb dnd"), (Lang.Key("Power & battery"), "powersleep", "sleep power mode battery"),
+        (Lang.Key("Storage"), "storagesense", "disk space cleanup"), (Lang.Key("Multitasking"), "multitasking", "snap windows alt tab"), (Lang.Key("Clipboard"), "clipboard", "win+v history"),
+        (Lang.Key("About this PC"), "about", "system specs rename pc"), (Lang.Key("Bluetooth & devices"), "bluetooth", "devices pair headphones"), (Lang.Key("Printers & scanners"), "printers", "print"),
+        (Lang.Key("Mouse"), "mousetouchpad", "pointer cursor speed touchpad"), (Lang.Key("Typing"), "typing", "keyboard autocorrect"), (Lang.Key("Wi-Fi"), "network-wifi", "wireless internet network"),
+        (Lang.Key("Ethernet"), "network-ethernet", "wired network"), (Lang.Key("VPN"), "network-vpn", "proxy"), (Lang.Key("Airplane mode"), "network-airplanemode", "flight"),
+        (Lang.Key("Background"), "personalization-background", "wallpaper"), (Lang.Key("Colours"), "colors", "accent dark light theme transparency"), (Lang.Key("Lock screen"), "lockscreen", ""),
+        (Lang.Key("Themes"), "themes", "cursor icons"), (Lang.Key("Fonts"), "fonts", ""), (Lang.Key("Start menu"), "personalization-start", ""), (Lang.Key("Taskbar"), "taskbar", "tray icons alignment"),
+        (Lang.Key("Installed apps"), "appsfeatures", "uninstall programs"), (Lang.Key("Default apps"), "defaultapps", "browser open with"), (Lang.Key("Startup apps"), "startupapps", "sign in boot"),
+        (Lang.Key("Sign-in options"), "signinoptions", "password pin hello"), (Lang.Key("Date & time"), "dateandtime", "clock timezone"), (Lang.Key("Language & region"), "regionlanguage", "locale"),
+        (Lang.Key("Game Mode"), "gaming-gamemode", "games performance"), (Lang.Key("Accessibility: Text size"), "easeofaccess-display", "bigger text"), (Lang.Key("Privacy & security"), "privacy", "permissions"),
+        (Lang.Key("Microphone permissions"), "privacy-microphone", "mic"), (Lang.Key("Camera permissions"), "privacy-webcam", "webcam"), (Lang.Key("Location"), "privacy-location", "gps"),
+        (Lang.Key("Windows Update"), "windowsupdate", "updates upgrade"), (Lang.Key("Windows Security"), "windowsdefender", "antivirus defender firewall"), (Lang.Key("Recovery"), "recovery", "reset restore"),
+        (Lang.Key("Troubleshoot"), "troubleshoot", "fix problems"), (Lang.Key("For developers"), "developers", "dev mode")
     };
 
     private static readonly (string Id, string Title, string Keywords)[] WinOrbitPages =
     {
-        ("home", "Home", "overview"), ("appearance", "Appearance", "theme dark light mode accent"), ("studio", "Liquid Glass Editor", "glass blur tint studio"),
-        ("wallpaper", "Wallpaper & Gradients", "wallpaper engine colours gradient"), ("island", "Dynamic Island", "notch capsule pill"), ("master", "Master mode", "customise fine tune corners bounce colours look code"), ("widgets", "Widgets", "clock calendar weather desktop"),
-        ("rainmeter", "Rainmeter", "skins rmskin"), ("tweaks", "Windows Tweaks", "taskbar animations transparency"), ("profiles", "Profiles", "gaming study automation"),
-        ("settings", "Settings", "shortcuts privacy network startup"), ("about", "About & Diagnostics", "memory cpu log ledger")
+        ("home", Lang.Key("Home"), "overview"), ("appearance", Lang.Key("Appearance"), "theme dark light mode accent"), ("studio", Lang.Key("Liquid Glass Editor"), "glass blur tint studio"),
+        ("wallpaper", Lang.Key("Wallpaper & Gradients"), "wallpaper engine colours gradient"), ("island", Lang.Key("Dynamic Island"), "notch capsule pill"), ("master", Lang.Key("Master mode"), "customise fine tune corners bounce colours look code"), ("widgets", Lang.Key("Widgets"), "clock calendar weather desktop"),
+        ("rainmeter", Lang.Key("Rainmeter"), "skins rmskin"), ("tweaks", Lang.Key("Windows Tweaks"), "taskbar animations transparency"), ("profiles", Lang.Key("Profiles"), "gaming study automation"),
+        ("settings", Lang.Key("Settings"), "shortcuts privacy network startup"), ("about", Lang.Key("About & Diagnostics"), "memory cpu log ledger")
     };
 
     /// <summary>The program an entry of Windows' app list starts, or null for Store and web apps.</summary>
@@ -126,41 +128,41 @@ public static class LauncherIndex
     private static IEnumerable<LauncherItem> Fixed()
     {
         foreach (var (title, uri, kw) in WindowsSettings)
-            yield return new LauncherItem { Kind = ItemKind.Setting, Key = "ms:" + uri, Title = title, Subtitle = "Windows Settings", Keywords = kw + " settings", Glyph = Design.Glyph.Settings, Run = () => Island.IslandWindow.OpenUri("ms-settings:" + uri) };
+            yield return new LauncherItem { Kind = ItemKind.Setting, Key = "ms:" + uri, Title = Lang.T(title), English = title, Subtitle = Lang.T("Windows Settings"), Keywords = kw + " settings " + title, Glyph = Design.Glyph.Settings, Run = () => Island.IslandWindow.OpenUri("ms-settings:" + uri) };
         foreach (var (id, title, kw) in WinOrbitPages)
         {
             if (id == "rainmeter" && !Hub.Rainmeter.PageWanted()) continue;
-            yield return new LauncherItem { Kind = ItemKind.WinOrbit, Key = "gw:" + id, Title = title, Subtitle = "WinOrbit", Keywords = kw + " winorbit", Glyph = Design.Glyph.Home, Run = () => App.Current.ShowMain(id) };
+            yield return new LauncherItem { Kind = ItemKind.WinOrbit, Key = "gw:" + id, Title = Lang.T(title), English = title, Subtitle = "WinOrbit", Keywords = kw + " winorbit " + title, Glyph = Design.Glyph.Home, Run = () => App.Current.ShowMain(id) };
         }
-        LauncherItem Act(string key, string title, string sub, string kw, string glyph, Action run, bool confirm = false)
-            => new() { Kind = ItemKind.Action, Key = "act:" + key, Title = title, Subtitle = sub, Keywords = kw, Glyph = glyph, Run = run, Confirm = confirm };
+        LauncherItem Act(string key, string title, string sub, string kw, string glyph, Action run, bool confirm = false, string? english = null)
+            => new() { Kind = ItemKind.Action, Key = "act:" + key, Title = Lang.T(title), English = english ?? title, Subtitle = Lang.T(sub), Keywords = Lang.IsEnglish ? kw : kw + " " + title, Glyph = glyph, Run = run, Confirm = confirm };
         var dark = QuickControls.WindowsDark;
         yield return Act("dark", dark ? "Switch to light mode" : "Switch to dark mode", "Windows and WinOrbit", "dark mode light mode theme", Design.Glyph.Color, () => { if (!QuickControls.SetWindowsDark(!dark)) Island.IslandWindow.OpenUri("ms-settings:colors"); });
         var night = QuickControls.NightLightOn;
         if (night is not null) yield return Act("night", night.Value ? "Turn night light off" : "Turn night light on", "Display", "night light blue warm", Design.Glyph.Moon, () => { if (!QuickControls.SetNightLight(!night.Value)) Island.IslandWindow.OpenUri("ms-settings:nightlight"); });
         yield return Act("awake", QuickControls.KeepAwake ? "Stop keeping the PC awake" : "Keep the PC awake", "Until switched off or WinOrbit quits", "awake caffeine sleep screen on", Design.Glyph.Clock, () =>
         {
-            if (!QuickControls.SetKeepAwake(!QuickControls.KeepAwake)) Hub.Island.Peek(Design.Glyph.Warning, "Windows could not change Keep awake");
+            if (!QuickControls.SetKeepAwake(!QuickControls.KeepAwake)) Hub.Island.Peek(Design.Glyph.Warning, Lang.T("Windows could not change Keep awake"));
         });
         var t = Hub.Timers;
-        if (t.Running) yield return Act("timer-stop", $"Stop the {t.Spoken} ({t.Display} left)", "Timer", "stop timer focus pause", Design.Glyph.Stopwatch, () => t.Stop());
-        else yield return Act("focus", $"Start a {t.FocusMinutes}-minute focus", "Focus timer", "focus pomodoro timer start work", Design.Glyph.Stopwatch, () => { t.SetMode(Services.TimerMode.Focus); t.Start(); });
-        yield return Act("text", "Copy text from screen", string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyText) ? "Drag over any text on screen" : "Drag over any text on screen · " + Hub.Settings.General.HotkeyText,
+        if (t.Running) yield return Act("timer-stop", Lang.F($"Stop the {t.Spoken} ({t.Display} left)"), "Timer", "stop timer focus pause", Design.Glyph.Stopwatch, () => t.Stop());
+        else yield return Act("focus", Lang.F($"Start a {t.FocusMinutes}-minute focus"), "Focus timer", "focus pomodoro timer start work", Design.Glyph.Stopwatch, () => { t.SetMode(Services.TimerMode.Focus); t.Start(); }, english: $"Start a {t.FocusMinutes}-minute focus");
+        yield return Act("text", "Copy text from screen", string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyText) ? "Drag over any text on screen" : Lang.F($"Drag over any text on screen · {Hub.Settings.General.HotkeyText}"),
             "copy text screen ocr extract read recognise recognize grab", "", () => Capture.TextGrab.StartSoon());
-        yield return Act("colour", "Pick a colour from the screen", "Point at anything; a click copies it as " + Hub.Settings.Capture.ColourFormat.ToUpperInvariant(), "colour color picker eyedropper dropper hex rgb hsl pick", Capture.ColourPick.Icon, () => Capture.ColourPick.StartSoon());
+        yield return Act("colour", "Pick a colour from the screen", Lang.F($"Point at anything; a click copies it as {Hub.Settings.Capture.ColourFormat.ToUpperInvariant()}"), "colour color picker eyedropper dropper hex rgb hsl pick", Capture.ColourPick.Icon, () => Capture.ColourPick.StartSoon());
         yield return Act("lens", Capture.ReadingLens.Active ? "Close the magnifying lens" : "Magnifying lens", "A round glass at the pointer enlarges the screen · Ctrl + wheel zooms", "magnifying lens magnifier glass zoom enlarge bigger loupe read small text accessibility", Capture.ReadingLens.Icon, () => Capture.ReadingLens.ToggleSoon());
         var capture = string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyCapture) ? "" : " · " + Hub.Settings.General.HotkeyCapture;
         if (Capture.ScreenCapture.Recording)
-            yield return Act("record-stop", $"Stop recording ({Services.Fmt.Clock(Capture.ScreenCapture.Elapsed)})", "Screen recording", "stop recording record screen video capture",
+            yield return Act("record-stop", Lang.F($"Stop recording ({Services.Fmt.Clock(Capture.ScreenCapture.Elapsed)})"), "Screen recording", "stop recording record screen video capture",
                 Design.Glyph.Cancel, () => Capture.ScreenCapture.StopRecording());
         else
         {
-            yield return Act("screenshot", "Take a screenshot", "An area, a window or the whole screen" + capture, "screenshot screen shot snip snipping capture picture print screen prtscn",
+            yield return Act("screenshot", "Take a screenshot", Lang.F($"An area, a window or the whole screen{capture}"), "screenshot screen shot snip snipping capture picture print screen prtscn",
                 Design.Glyph.Photo, () => Capture.ScreenCapture.StartSoon("photo"));
-            yield return Act("record", "Record the screen", "An area or the whole screen, as an MP4 video" + capture, "record screen recording video capture film clip mp4",
+            yield return Act("record", "Record the screen", Lang.F($"An area or the whole screen, as an MP4 video{capture}"), "record screen recording video capture film clip mp4",
                 Island.IslandWindow.RecordGlyph, () => Capture.ScreenCapture.StartSoon("video"));
         }
-        if (Hub.Settings.MusicMode.Enabled) yield return Act("now-playing", "Now playing", Hub.Media.HasTrack ? $"{Hub.Media.DisplayTitle} · open Music Mode" : "Music Mode: the words, full screen", "now playing music mode song lyrics player full view spotify karaoke",
+        if (Hub.Settings.MusicMode.Enabled) yield return Act("now-playing", "Now playing", Hub.Media.HasTrack ? Lang.F($"{Hub.Media.DisplayTitle} · open Music Mode") : "Music Mode: the words, full screen", "now playing music mode song lyrics player full view spotify karaoke",
             Design.Glyph.Music, () => Island.MusicMode.Preview());
         yield return Act("skylight", "Skylight", "The sky over your town right now, full screen, with a big clock", "skylight sky stars night ambient clock screensaver screen saver planets constellation calm full screen",
             Design.Glyph.Moon, () => Skylight.Skylight.Open());
@@ -176,7 +178,7 @@ public static class LauncherIndex
         if (micMuted is not null) yield return Act("mic", micMuted.Value ? "Unmute microphone" : "Mute microphone", "Default microphone", "microphone mic mute unmute", "", () => Hub.Island.ToggleMic());
         yield return Act("dnd", "Do not disturb", "Opens the notification centre", "dnd do not disturb notifications focus quiet", "", () => Island.IslandWindow.OpenUri("ms-actioncenter:"));
         foreach (var p in Hub.Profiles.All)
-            yield return Act("profile:" + p.Id, $"Profile: {p.Name}", p.Description, "profile mode " + p.Name, p.Glyph, () => Hub.Profiles.Apply(p));
+            yield return Act("profile:" + p.Id, Lang.F($"Profile: {p.Name}"), p.Description, "profile mode " + p.Id + " " + p.Name, p.Glyph, () => Hub.Profiles.Apply(p), english: $"Profile: {p.Name}");
         yield return Act(OwnWords.NewKey["act:".Length..], "Make a word of your own", "One word that opens apps, files, sites and more", "own word alias shortcut custom command macro routine keyword", Design.Glyph.Launch, () => OwnWordEditor.Open());
         yield return Act("lock", AsksFirst[0], "Press Enter again to lock", "lock screen away", Design.Glyph.Lock, () => Interop.Native.LockWorkStation(), true);
         yield return Act("sleep", AsksFirst[1], "Press Enter again to put the PC to sleep", "sleep suspend standby", Design.Glyph.Moon, () => Interop.Native.SetSuspendState(false, false, false), true);
@@ -208,7 +210,7 @@ public static class LauncherIndex
                     items.Add(new LauncherItem
                     {
                         Kind = ItemKind.Recent, Key = "recent:" + name, Title = name,
-                        Subtitle = "Recent · " + file.LastWriteTime.ToString("d MMM"), Glyph = Design.Glyph.Page, File = () => new(target),
+                        Subtitle = Lang.F($"Recent · {Fmt.On(file.LastWriteTime, "d MMM")}"), Glyph = Design.Glyph.Page, File = () => new(target),
                         Run = () => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })
                     });
                 }
@@ -262,7 +264,7 @@ public static class LauncherIndex
                 .Select(u => (u.Key, Habit: RightNow.Habit(data.LaunchParts.GetValueOrDefault(u.Key), part), Bonus: UsageBonus(u.Value, data.LaunchedAt.TryGetValue(u.Key, out var at) ? at : null, now)))
                 .OrderByDescending(u => u.Bonus * (1 + u.Habit))
                 .Select(u => (Item: all.FirstOrDefault(i => i.Key == u.Key), u.Habit)).Where(u => u.Item is not null)
-                .Select(u => u.Habit >= RightNow.HabitCounts ? u.Item!.Because("You often open this around now") : u.Item!).Take(max - results.Count));
+                .Select(u => u.Habit >= RightNow.HabitCounts ? u.Item!.Because(Lang.T("You often open this around now")) : u.Item!).Take(max - results.Count));
             return results;
         }
 
@@ -271,10 +273,10 @@ public static class LauncherIndex
         if (Calculator.TryEvaluate(q, out var value))
         {
             var text = Calculator.Format(value);
-            results.Add(new LauncherItem { Kind = ItemKind.Calc, Key = "calc", Title = "= " + text, Subtitle = "Enter copies the result", Glyph = "", Score = 10_000, Run = () => Clipboard.SetText(text) });
+            results.Add(new LauncherItem { Kind = ItemKind.Calc, Key = "calc", Title = "= " + text, Subtitle = Lang.T("Enter copies the result"), Glyph = "", Score = 10_000, Run = () => Clipboard.SetText(text) });
         }
         if (Units.TryConvert(q, out var converted))
-            results.Add(new LauncherItem { Kind = ItemKind.Calc, Key = "unit", Title = "= " + converted, Subtitle = "Enter copies the result", Glyph = "", Score = 10_000, Run = () => Clipboard.SetText(converted) });
+            results.Add(new LauncherItem { Kind = ItemKind.Calc, Key = "unit", Title = "= " + converted, Subtitle = Lang.T("Enter copies the result"), Glyph = "", Score = 10_000, Run = () => Clipboard.SetText(converted) });
         if (GlowCommand.Item(q) is { } glow) results.Add(glow);
         if (DayCommand.Item(q) is { } day) results.Add(day);
         if (SleepCommand.Item(q, Hub.Sleep, Hub.Media.IsPlaying) is { } sleep) results.Add(sleep);
@@ -311,7 +313,7 @@ public static class LauncherIndex
             _ => "https://duckduckgo.com/?q="
         } + Uri.EscapeDataString(q);
         var engineName = engine switch { "google" => "Google", "bing" => "Bing", _ => "DuckDuckGo" };
-        if (results.Count < max) results.Add(new LauncherItem { Kind = ItemKind.Web, Key = "web", Title = $"Search {engineName} for “{q}”", Subtitle = "Opens in your browser", Glyph = Design.Glyph.Globe, Run = () => Island.IslandWindow.OpenUri(url) });
+        if (results.Count < max) results.Add(new LauncherItem { Kind = ItemKind.Web, Key = "web", Title = Lang.F($"Search {engineName} for “{q}”"), Subtitle = Lang.T("Opens in your browser"), Glyph = Design.Glyph.Globe, Run = () => Island.IslandWindow.OpenUri(url) });
         return results;
     }
 

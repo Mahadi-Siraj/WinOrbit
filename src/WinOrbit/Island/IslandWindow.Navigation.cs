@@ -54,9 +54,9 @@ public partial class IslandWindow
 
     private static readonly (string Id, string Glyph, string Name)[] AllTabs =
     {
-        ("media", Glyph.Music, "Media"), ("system", Glyph.Chip, "System"), ("controls", Glyph.Settings, "Control Centre"),
-        ("focus", Glyph.Stopwatch, "Focus timer"), ("calendar", Glyph.Calendar, "Calendar"), ("day", GlyphDay, "Day"), ("weather", Glyph.Cloud, "Weather"), ("notes", Glyph.Note, "Notes"),
-        ("clipboard", Glyph.Copy, "Clipboard"), ("shelf", GlyphShelf, "File shelf"), ("agents", GlyphAgents, "Coding agents"), ("usage", GlyphUsage, "AI usage"), ("notifications", GlyphBell, "Notifications"), ("ai", GlyphAi, "AI chat"), ("wallpaper", GlyphWallpaper, "Wallpaper")
+        ("media", Glyph.Music, Lang.T("Media")), ("system", Glyph.Chip, Lang.T("System")), ("controls", Glyph.Settings, Lang.T("Control Centre")),
+        ("focus", Glyph.Stopwatch, Lang.T("Focus timer")), ("calendar", Glyph.Calendar, Lang.T("Calendar")), ("day", GlyphDay, Lang.T("Day")), ("weather", Glyph.Cloud, Lang.T("Weather")), ("notes", Glyph.Note, Lang.T("Notes")),
+        ("clipboard", Glyph.Copy, Lang.T("Clipboard")), ("shelf", GlyphShelf, Lang.T("File shelf")), ("agents", GlyphAgents, Lang.T("Coding agents")), ("usage", GlyphUsage, Lang.T("AI usage")), ("notifications", GlyphBell, Lang.T("Notifications")), ("ai", GlyphAi, Lang.T("AI chat")), ("wallpaper", GlyphWallpaper, Lang.T("Wallpaper"))
     };
 
     private List<string> ActiveTabs()
@@ -110,7 +110,7 @@ public partial class IslandWindow
             rb.Content = icon;
             rb.Checked += (_, _) => { if (!_loadingUi) ShowTab((string)rb.Tag); };
             rb.Click += (_, _) => { if (_editingTabs) ShowTab((string)rb.Tag); };   // clicking a tab while choosing tabs ends it
-            rb.ToolTip = $"{t.Name} · right-click to choose tabs";
+            rb.ToolTip = Lang.F($"{t.Name} · right-click to choose tabs");
             Tabs.Children.Add(rb);
         }
     }

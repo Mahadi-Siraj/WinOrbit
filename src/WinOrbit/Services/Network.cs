@@ -34,11 +34,11 @@ public sealed class NetworkGate
     /// </summary>
     internal static string? AiRefusal(Uri uri, bool aiOn, bool networkOn)
     {
-        if (!aiOn) return "AI chat is turned off in Settings.";
-        if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) return "Only http and https addresses work.";
+        if (!aiOn) return Lang.T("AI chat is turned off in Settings.");
+        if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) return Lang.T("Only http and https addresses work.");
         if (IsLoopback(uri)) return null;
-        if (!networkOn) return "Network access is off (Settings › Privacy & network). Only a model on this PC works without it.";
-        if (uri.Scheme != Uri.UriSchemeHttps) return "Online services must use https.";
+        if (!networkOn) return Lang.T("Network access is off (Settings › Privacy & network). Only a model on this PC works without it.");
+        if (uri.Scheme != Uri.UriSchemeHttps) return Lang.T("Online services must use https.");
         return null;
     }
 
@@ -68,7 +68,7 @@ public sealed class NetworkGate
         // Waiting for the first byte: a local model may need a while to load; an online one shouldn't.
         using var first = CancellationTokenSource.CreateLinkedTokenSource(ct);
         first.CancelAfter(TimeSpan.FromSeconds(IsLoopback(uri) ? 180 : 60));
-        var host = IsLoopback(uri) ? uri.Host + " (this PC)" : uri.Host;
+        var host = IsLoopback(uri) ? Lang.F($"{uri.Host} (this PC)") : uri.Host;
         try
         {
             var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, first.Token);
@@ -312,21 +312,21 @@ public sealed class WeatherService
 
     /// <summary>WMO weather code → (description, line icon path from <see cref="Design.LineIcons"/>); clear nights show the moon.</summary>
     public static (string Text, string Icon) Describe(int code, bool isDay) =>
-        !isDay && code is 0 or 1 ? (code == 0 ? "Clear" : "Mostly clear", Design.LineIcons.Moon) : Describe(code);
+        !isDay && code is 0 or 1 ? (code == 0 ? Lang.T("Clear|sky") : Lang.T("Mostly clear"), Design.LineIcons.Moon) : Describe(code);
 
     /// <summary>WMO weather code → (description, line icon path from <see cref="Design.LineIcons"/>).</summary>
     public static (string Text, string Icon) Describe(int code) => code switch
     {
-        0 => ("Clear", Design.LineIcons.Sun),
-        1 or 2 => ("Partly cloudy", Design.LineIcons.CloudSun),
-        3 => ("Overcast", Design.LineIcons.Cloud),
-        45 or 48 => ("Fog", Design.LineIcons.Fog),
-        >= 51 and <= 57 => ("Drizzle", Design.LineIcons.Rain),
-        >= 61 and <= 67 => ("Rain", Design.LineIcons.Rain),
-        >= 71 and <= 77 => ("Snow", Design.LineIcons.Snow),
-        >= 80 and <= 82 => ("Showers", Design.LineIcons.Rain),
-        85 or 86 => ("Snow showers", Design.LineIcons.Snow),
-        >= 95 => ("Thunderstorm", Design.LineIcons.Storm),
-        _ => ("Unknown", Design.LineIcons.Cloud)
+        0 => (Lang.T("Clear|sky"), Design.LineIcons.Sun),
+        1 or 2 => (Lang.T("Partly cloudy"), Design.LineIcons.CloudSun),
+        3 => (Lang.T("Overcast"), Design.LineIcons.Cloud),
+        45 or 48 => (Lang.T("Fog"), Design.LineIcons.Fog),
+        >= 51 and <= 57 => (Lang.T("Drizzle"), Design.LineIcons.Rain),
+        >= 61 and <= 67 => (Lang.T("Rain"), Design.LineIcons.Rain),
+        >= 71 and <= 77 => (Lang.T("Snow"), Design.LineIcons.Snow),
+        >= 80 and <= 82 => (Lang.T("Showers"), Design.LineIcons.Rain),
+        85 or 86 => (Lang.T("Snow showers"), Design.LineIcons.Snow),
+        >= 95 => (Lang.T("Thunderstorm"), Design.LineIcons.Storm),
+        _ => (Lang.T("Unknown"), Design.LineIcons.Cloud)
     };
 }

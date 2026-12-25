@@ -12,7 +12,7 @@ namespace WinOrbit.Widgets;
 internal sealed class FocusWidget : WidgetView
 {
     private readonly Ring _ring = new() { Thickness = 8 };
-    private readonly TextBlock _time = Ui.Text("25:00", "Text.Display", 34), _mode = Ui.Text("Focus", "Text.Caption", 12), _stats = Ui.Text("", "Text.Caption", 11.5);
+    private readonly TextBlock _time = Ui.Text("25:00", "Text.Display", 34), _mode = Ui.Text(Lang.T("Focus"), "Text.Caption", 12), _stats = Ui.Text("", "Text.Caption", 11.5);
     private readonly Button _start;
 
     public FocusWidget(WidgetInstance i) : base(i)
@@ -44,8 +44,8 @@ internal sealed class FocusWidget : WidgetView
         _time.Text = t.Display;
         _mode.Text = t.ModeLabel;
         _ring.Value = t.Mode == TimerMode.Stopwatch ? (t.Elapsed.TotalSeconds % 60) / 60.0 : 1 - t.Progress;
-        _start.Content = t.Running ? "Pause" : t.IsActive ? "Resume" : "Start";
-        _stats.Text = t.CompletedToday == 0 ? "No sessions yet today" : $"Today: {t.CompletedToday} session{(t.CompletedToday == 1 ? "" : "s")} · {t.MinutesToday} min";
+        _start.Content = t.Running ? Lang.T("Pause") : t.IsActive ? Lang.T("Resume") : Lang.T("Start");
+        _stats.Text = t.CompletedToday == 0 ? Lang.T("No sessions yet today") : (t.CompletedToday == 1 ? Lang.F($"Today: {t.CompletedToday} session · {t.MinutesToday} min") : Lang.F($"Today: {t.CompletedToday} sessions · {t.MinutesToday} min"));
     }
 
     protected override void OnStart() { Hub.Timers.Changed += Update; Update(); }
@@ -54,17 +54,17 @@ internal sealed class FocusWidget : WidgetView
     public override void BuildMenu(ItemCollection items)
     {
         var t = Hub.Timers;
-        var mode = new MenuItem { Header = "Mode" };
+        var mode = new MenuItem { Header = Lang.T("Mode") };
         mode.Items.Add(Item("Focus (Pomodoro)", () => t.SetMode(TimerMode.Focus), t.Mode is TimerMode.Focus or TimerMode.Break));
         mode.Items.Add(Item("Countdown", () => t.SetMode(TimerMode.Countdown), t.Mode == TimerMode.Countdown));
         mode.Items.Add(Item("Stopwatch", () => t.SetMode(TimerMode.Stopwatch), t.Mode == TimerMode.Stopwatch));
         items.Add(mode);
-        var len = new MenuItem { Header = "Length" };
+        var len = new MenuItem { Header = Lang.T("Length") };
         foreach (var m in new[] { 5, 10, 15, 25, 45, 50, 60, 90 })
-            len.Items.Add(Item($"{m} minutes", () => t.SetMode(t.Mode is TimerMode.Stopwatch or TimerMode.Break ? TimerMode.Focus : t.Mode, m), Math.Abs(t.Total.TotalMinutes - m) < 0.01 && t.Mode != TimerMode.Stopwatch));
+            len.Items.Add(Item(Lang.F($"{m} minutes"), () => t.SetMode(t.Mode is TimerMode.Stopwatch or TimerMode.Break ? TimerMode.Focus : t.Mode, m), Math.Abs(t.Total.TotalMinutes - m) < 0.01 && t.Mode != TimerMode.Stopwatch));
         items.Add(len);
-        var brk = new MenuItem { Header = "Break length" };
-        foreach (var m in new[] { 3, 5, 10, 15 }) brk.Items.Add(Item($"{m} minutes", () => t.BreakMinutes = m, t.BreakMinutes == m));
+        var brk = new MenuItem { Header = Lang.T("Break length") };
+        foreach (var m in new[] { 3, 5, 10, 15 }) brk.Items.Add(Item(Lang.F($"{m} minutes"), () => t.BreakMinutes = m, t.BreakMinutes == m));
         items.Add(brk);
     }
 }
@@ -73,16 +73,16 @@ internal sealed class FocusWidget : WidgetView
 internal sealed class NotesWidget : WidgetView
 {
     private readonly TextBox _box = new() { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontSize = 13.5 };
-    private readonly TextBlock _hint = Ui.Text("Write a note…", "Text.Caption", 13.5, null, "T.Text3");
+    private readonly TextBlock _hint = Ui.Text(Lang.T("Write a note…"), "Text.Caption", 13.5, null, "T.Text3");
     private bool _loading;
 
     public NotesWidget(WidgetInstance i) : base(i)
     {
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        Children.Add(WidgetLook.Head(Instance.Opt("title", "Notes")));
+        Children.Add(WidgetLook.Head(Instance.Opt("title", Lang.T("Notes"))));
         _box.SetResourceReference(StyleProperty, "TextBox.Bare");
-        System.Windows.Automation.AutomationProperties.SetName(_box, "Note text");
+        System.Windows.Automation.AutomationProperties.SetName(_box, Lang.T("Note text"));
         _hint.IsHitTestVisible = false;
         Children.Add(_hint.At(1, 0));
         Children.Add(_box.At(1, 0));
@@ -106,7 +106,7 @@ internal sealed class NotesWidget : WidgetView
 
     public override void BuildMenu(ItemCollection items) => items.Add(Item("Rename…", () =>
     {
-        if (Dialogs.Prompt("Rename note", "Title shown at the top of this note.", Instance.Opt("title", "NOTES")) is { Length: > 0 } t) { Instance.Options["title"] = t.ToUpperInvariant(); Save(); Host?.Rebuild(); }
+        if (Dialogs.Prompt("Rename note", "Title shown at the top of this note.", Instance.Opt("title", Lang.T("NOTES"))) is { Length: > 0 } t) { Instance.Options["title"] = t.ToUpperInvariant(); Save(); Host?.Rebuild(); }
     }));
 }
 
@@ -140,8 +140,8 @@ internal sealed class TasksWidget : WidgetView
         Children.Add(head);
         Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _list, Focusable = false }.At(1, 0));
         _input.Margin = new Thickness(0, 8, 4, 0);
-        _input.ToolTip = "Type a task and press Enter";
-        System.Windows.Automation.AutomationProperties.SetName(_input, "New task");
+        _input.ToolTip = Lang.T("Type a task and press Enter");
+        System.Windows.Automation.AutomationProperties.SetName(_input, Lang.T("New task"));
         _input.KeyDown += (_, e) =>
         {
             if (e.Key != Key.Enter || string.IsNullOrWhiteSpace(_input.Text)) return;
@@ -208,13 +208,13 @@ internal sealed class TasksWidget : WidgetView
         {
             _undoButton = new Button
             {
-                Content = _undo.Count == 1 ? "Undo deletion" : $"Restore {_undo.Count} tasks",
+                Content = _undo.Count == 1 ? Lang.T("Undo deletion") : Lang.F($"Restore {_undo.Count} tasks"),
                 HorizontalAlignment = HorizontalAlignment.Left, FontSize = 12, Padding = new Thickness(9, 4, 9, 4)
             };
             _undoButton.Click += (_, _) => Undo();
             _list.Children.Insert(0, _undoButton);
         }
-        if (items.Count == 0) _list.Children.Add(Ui.Text("Nothing here yet. Add your first item below.", "Text.Caption", 12, null, "T.Text3"));
+        if (items.Count == 0) _list.Children.Add(Ui.Text(Lang.T("Nothing here yet. Add your first item below."), "Text.Caption", 12, null, "T.Text3"));
         _count.Text = items.Count == 0 ? "" : $"{items.Count(t => t.Done)}/{items.Count}";
     }
 
@@ -223,7 +223,7 @@ internal sealed class TasksWidget : WidgetView
 
     public override void BuildMenu(ItemCollection items)
     {
-        items.Add(Choice("Kind", "variant", ("Tasks", ""), ("Daily objectives", "objectives")));
+        items.Add(Choice("Kind", "variant", ("Tasks", ""), (Lang.T("Daily objectives"), "objectives")));
         if (Items.Any(t => t.Done)) items.Add(Item("Clear completed", () => Remove(null)));
         if (_undo.Count > 0) items.Add(Item("Undo task removal", Undo));
     }

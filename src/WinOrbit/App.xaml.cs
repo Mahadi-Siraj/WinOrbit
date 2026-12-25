@@ -33,9 +33,10 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
-        base.OnStartup(e);        // English everywhere, on every thread, whatever language Windows uses (the week still starts on the region's first day).
-        var english = Fmt.English(CultureInfo.CurrentCulture);
-        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = english;
+        base.OnStartup(e);
+        // One language everywhere, on every thread: the one WinOrbit's words are in (the week still starts on the region's first day).
+        var spoken = Fmt.Spoken(CultureInfo.CurrentCulture, Lang.Code);
+        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = spoken;
 
         // ---- helper that links to classic Windows Media Player (started by the running WinOrbit) ----
         var link = Array.FindIndex(e.Args, a => a.Equals("--wmp-link", StringComparison.OrdinalIgnoreCase));
@@ -159,8 +160,8 @@ public partial class App : Application
         Hub.Sleep = new SleepTimer(Hub.Media, Hub.Media.PauseAllAsync, () => Hub.Media.AnyPlaying, Audio.Output,
             v => { store.Data.VolumeBeforeSleep = v; store.SaveData(); }, store.Data.VolumeBeforeSleep);
         Hub.Sleep.OutputsChanged();   // the last fade was cut short: the volume from before it
-        Hub.Sleep.Fading += () => Hub.Island.Peek(Design.Glyph.Moon, "Good night");
-        Hub.Sleep.Slept += quiet => { if (!quiet) Hub.Island.Peek(Design.Glyph.Warning, "Couldn't pause it, so the sound is off"); };
+        Hub.Sleep.Fading += () => Hub.Island.Peek(Design.Glyph.Moon, Lang.T("Good night"));
+        Hub.Sleep.Slept += quiet => { if (!quiet) Hub.Island.Peek(Design.Glyph.Warning, Lang.T("Couldn't pause it, so the sound is off")); };
         Hub.Day = new DayBook(store, Hub.Timers);
         Hub.Day.Load();
         Hub.Foreground = new ForegroundWatcher();
@@ -305,10 +306,8 @@ public partial class App : Application
         var gc = GC.GetGCMemoryInfo(GCKind.Any);
         using var self = Process.GetCurrentProcess();
         static string Mb(long bytes) => $"{bytes / 1048576.0:0.0} MB";
-        var gens = string.Join(", ", gc.GenerationInfo.ToArray().Select((g, i) => $"{(i < 3 ? "gen" + i : i == 3 ? "LOH" : "POH")} {Mb(g.SizeAfterBytes)}"));
-        return $"Memory: private {Mb(self.PrivateMemorySize64)}, working set {Mb(self.WorkingSet64)}; .NET heap {Mb(gc.HeapSizeBytes)} " +
-               $"(committed {Mb(gc.TotalCommittedBytes)}, fragmented {Mb(gc.FragmentedBytes)}; {gens}); allocated so far {Mb(GC.GetTotalAllocatedBytes())}; " +
-               $"windows {Current.Windows.Count}, threads {self.Threads.Count}, handles {self.HandleCount}";
+        var gens = string.Join(", ", gc.GenerationInfo.ToArray().Select((g, i) => $"{(i < 3 ? $"gen{i}" : i == 3 ? "LOH" : "POH")} {Mb(g.SizeAfterBytes)}"));
+        return $"Memory: private {Mb(self.PrivateMemorySize64)}, working set {Mb(self.WorkingSet64)}; .NET heap {Mb(gc.HeapSizeBytes)} (committed {Mb(gc.TotalCommittedBytes)}, fragmented {Mb(gc.FragmentedBytes)}; {gens}); allocated so far {Mb(GC.GetTotalAllocatedBytes())}; windows {Current.Windows.Count}, threads {self.Threads.Count}, handles {self.HandleCount}";
     }
 
     /// <summary>
@@ -466,37 +465,37 @@ public partial class App : Application
         var m = _trayMenu;
         m.Items.Clear();
         MenuItem Item(string header, Action a, bool check = false) { var i = new MenuItem { Header = header, IsChecked = check }; i.Click += (_, _) => a(); return i; }
-        m.Items.Add(Item("Open WinOrbit", () => ShowMain(null)));
-        m.Items.Add(Item($"Search…   {Hub.Settings.General.HotkeyLauncher}", ToggleLauncher));
+        m.Items.Add(Item(Lang.T("Open WinOrbit"), () => ShowMain(null)));
+        m.Items.Add(Item(Lang.F($"Search…   {Hub.Settings.General.HotkeyLauncher}"), ToggleLauncher));
         m.Items.Add(new Separator());
-        m.Items.Add(Item("Dynamic Island", () => { Hub.Settings.Island.Enabled = !Hub.Settings.Island.Enabled; Hub.Store.Save(); Hub.Island.Apply(); }, Hub.Settings.Island.Enabled));
+        m.Items.Add(Item(Lang.T("Dynamic Island"), () => { Hub.Settings.Island.Enabled = !Hub.Settings.Island.Enabled; Hub.Store.Save(); Hub.Island.Apply(); }, Hub.Settings.Island.Enabled));
         if (Hub.Settings.Island.Enabled) foreach (var item in Hub.Island.RestMenus(() => { Hub.Settings.Island.Enabled = false; Hub.Store.Save(); Hub.Island.Apply(); })) m.Items.Add(item);
-        m.Items.Add(Item("Desktop widgets", () => Hub.Widgets.ToggleAll(), Hub.Settings.Layout.WidgetsVisible));
+        m.Items.Add(Item(Lang.T("Desktop widgets"), () => Hub.Widgets.ToggleAll(), Hub.Settings.Layout.WidgetsVisible));
         var liquid = Hub.Theme.LiquidShowing;
-        m.Items.Add(Item("Liquid glass", () => Hub.Theme.SetLiquidGlass(!liquid), liquid));
+        m.Items.Add(Item(Lang.T("Liquid glass"), () => Hub.Theme.SetLiquidGlass(!liquid), liquid));
         if (LiveGlass.Supported)
         {
             var live = Hub.Settings.General.LiveGlass;
-            m.Items.Add(Item("Live glass", () => { Hub.Settings.General.LiveGlass = !live; Hub.Store.Save(); Hub.LiveGlass?.Apply(); }, live));
+            m.Items.Add(Item(Lang.T("Live glass"), () => { Hub.Settings.General.LiveGlass = !live; Hub.Store.Save(); Hub.LiveGlass?.Apply(); }, live));
         }
-        var sets = new MenuItem { Header = "Desktop set" };
+        var sets = new MenuItem { Header = Lang.T("Desktop set") };
         foreach (var d in DesktopSets.All) sets.Items.Add(Item(d.Name, () => DesktopSets.Apply(d), d.Id == Hub.Settings.ActiveSetId));
         m.Items.Add(sets);
-        var profiles = new MenuItem { Header = "Profile" };
+        var profiles = new MenuItem { Header = Lang.T("Profile") };
         foreach (var p in Hub.Profiles.All) profiles.Items.Add(Item(p.Name, () => Hub.Profiles.Apply(p), p.Id == Hub.Settings.ActiveProfileId));
         m.Items.Add(profiles);
-        var themes = new MenuItem { Header = "Theme" };
-        foreach (var t in Hub.Theme.Offered) themes.Items.Add(Item(t.Name, () => Hub.Theme.Use(t.Id), t.Id == Hub.Settings.ActiveThemeId));
+        var themes = new MenuItem { Header = Lang.T("Theme") };
+        foreach (var t in Hub.Theme.Offered) themes.Items.Add(Item(t.Shown, () => Hub.Theme.Use(t.Id), t.Id == Hub.Settings.ActiveThemeId));
         m.Items.Add(themes);
         m.Items.Add(new Separator());
-        m.Items.Add(Item(string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyText) ? "Copy text from screen" : $"Copy text from screen   {Hub.Settings.General.HotkeyText}", () => Capture.TextGrab.StartSoon(350)));
-        m.Items.Add(Item(string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyColour) ? "Pick a colour" : $"Pick a colour   {Hub.Settings.General.HotkeyColour}", () => Capture.ColourPick.StartSoon(350)));
-        m.Items.Add(Item(string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyLens) ? "Magnifying lens" : $"Magnifying lens   {Hub.Settings.General.HotkeyLens}", () => Capture.ReadingLens.ToggleSoon(350), Capture.ReadingLens.Active));
-        if (Capture.ScreenCapture.Recording) m.Items.Add(Item($"Stop recording ({Fmt.Clock(Capture.ScreenCapture.Elapsed)})", Capture.ScreenCapture.StopRecording));
-        else m.Items.Add(Item(string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyCapture) ? "Screenshot or record…" : $"Screenshot or record…   {Hub.Settings.General.HotkeyCapture}", () => Capture.ScreenCapture.StartSoon(null, 350)));
-        m.Items.Add(Item("Screenshot with WinOrbit", TakeSnapshot));
-        m.Items.Add(Item("Report a bug or idea…", () => ShowMain("about")));
-        m.Items.Add(Item("Quit WinOrbit", Quit));
+        m.Items.Add(Item(string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyText) ? Lang.T("Copy text from screen") : Lang.F($"Copy text from screen   {Hub.Settings.General.HotkeyText}"), () => Capture.TextGrab.StartSoon(350)));
+        m.Items.Add(Item(string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyColour) ? Lang.T("Pick a colour") : Lang.F($"Pick a colour   {Hub.Settings.General.HotkeyColour}"), () => Capture.ColourPick.StartSoon(350)));
+        m.Items.Add(Item(string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyLens) ? Lang.T("Magnifying lens") : Lang.F($"Magnifying lens   {Hub.Settings.General.HotkeyLens}"), () => Capture.ReadingLens.ToggleSoon(350), Capture.ReadingLens.Active));
+        if (Capture.ScreenCapture.Recording) m.Items.Add(Item(Lang.F($"Stop recording ({Fmt.Clock(Capture.ScreenCapture.Elapsed)})"), Capture.ScreenCapture.StopRecording));
+        else m.Items.Add(Item(string.IsNullOrWhiteSpace(Hub.Settings.General.HotkeyCapture) ? Lang.T("Screenshot or record…") : Lang.F($"Screenshot or record…   {Hub.Settings.General.HotkeyCapture}"), () => Capture.ScreenCapture.StartSoon(null, 350)));
+        m.Items.Add(Item(Lang.T("Screenshot with WinOrbit"), TakeSnapshot));
+        m.Items.Add(Item(Lang.T("Report a bug or idea…"), () => ShowMain("about")));
+        m.Items.Add(Item(Lang.T("Quit WinOrbit"), Quit));
         m.Placement = PlacementMode.MousePoint;
         m.IsOpen = true;
         // A tray menu must own the foreground or it will not close when clicking elsewhere.

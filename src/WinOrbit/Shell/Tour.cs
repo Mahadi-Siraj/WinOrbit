@@ -34,7 +34,7 @@ internal sealed class Tour : Grid
     {
         _stops = stops;
         _done = done;
-        AutomationProperties.SetName(this, "Show me around");
+        AutomationProperties.SetName(this, Lang.T("Show me around"));
         KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
         KeyboardNavigation.SetControlTabNavigation(this, KeyboardNavigationMode.Cycle);
         var dim = new CombinedGeometry(GeometryCombineMode.Exclude, _all, _hole);
@@ -138,7 +138,7 @@ internal sealed class Tour : Grid
         var body = new StackPanel();
         var head = Ui.Grid("auto,*,auto");
         head.Children.Add(stop.Glyph.Length > 2 ? Ui.LineIcon(stop.Glyph, 20, "T.Accent") : Ui.Icon(stop.Glyph, 18, "T.Accent"));
-        head.Children.Add(Ui.Text($"{_at + 1} of {_stops.Count}", "Text.Caption", 12).At(0, 2));
+        head.Children.Add(Ui.Text(Lang.F($"{_at + 1} of {_stops.Count}"), "Text.Caption", 12).At(0, 2));
         body.Children.Add(head);
         var title = Ui.Text(stop.Title, "Text.Title", 19);
         title.Margin = new Thickness(0, 10, 0, 4);
@@ -165,8 +165,8 @@ internal sealed class Tour : Grid
         nav.Children.Add(next.At(0, 3));
         body.Children.Add(nav);
         _card.Child = body;
-        AutomationProperties.SetName(next, last ? "Finish the tour" : "Next stop");   // Home has a Next of its own, for music
-        AutomationProperties.SetHelpText(next, $"{stop.Title}. {stop.Text}{(stop.Keys.Length > 0 ? $" Shortcut: {stop.Keys}." : "")}");
+        AutomationProperties.SetName(next, last ? Lang.T("Finish the tour") : Lang.T("Next stop"));   // Home has a Next of its own, for music
+        AutomationProperties.SetHelpText(next, $"{stop.Title}. {stop.Text}{(stop.Keys.Length > 0 ? Lang.F($" Shortcut: {stop.Keys}.") : "")}");
         Dispatcher.BeginInvoke(DispatcherPriority.Input, () => next.Focus());
     }
 
@@ -174,17 +174,21 @@ internal sealed class Tour : Grid
     internal static List<Stop> Places(Core.AppSettings s, Func<string, FrameworkElement?> page, FrameworkElement search)
     {
         var stops = new List<Stop>();
-        var edge = s.Island.Edge.ToLowerInvariant();
+        var edge = s.Island.Edge switch
+        {
+            "Bottom" => Lang.T("bottom|edge of the screen"), "Left" => Lang.T("left|edge of the screen"),
+            "Right" => Lang.T("right|edge of the screen"), _ => Lang.T("top|edge of the screen")
+        };
         if (s.Island.Enabled)
         {
-            stops.Add(new(Glyph.More, "Your island", $"It sits at the {edge} of your screen and grows when something happens: music, a timer, a download, a call. Click it to open it.", s.General.HotkeyIsland, null, "Open it", () => Hub.Island.Expand()));
-            stops.Add(new(Glyph.Copy, "Drop files on it", "Drag any file to the island and let go. It waits there until you drag it out again, even into another app.", "", null, "Show me", () => Hub.Island.Demo("shelf-drop")));
+            stops.Add(new(Glyph.More, Lang.T("Your island"), Lang.F($"It sits at the {edge} of your screen and grows when something happens: music, a timer, a download, a call. Click it to open it."), s.General.HotkeyIsland, null, Lang.T("Open it"), () => Hub.Island.Expand()));
+            stops.Add(new(Glyph.Copy, Lang.T("Drop files on it"), Lang.T("Drag any file to the island and let go. It waits there until you drag it out again, even into another app."), "", null, Lang.T("Show me"), () => Hub.Island.Demo("shelf-drop")));
         }
-        stops.Add(new(Glyph.Search, "Find anything", "Apps, files, sums and settings, from anywhere in Windows. Just start typing.", s.General.HotkeyLauncher, null, "Open the launcher", () => ((App)Application.Current).ToggleLauncher()));
-        stops.Add(new(DockIcons.Island, "Make the island yours", "Its look, its size, its tabs and what may show up on it.", "", () => page("island")));
-        stops.Add(new(DockIcons.Widgets, "Widgets", "Clocks, music, weather and more for your desktop. Add one, then drag it where you like.", "", () => page("widgets")));
-        stops.Add(new(DockIcons.Appearance, "Colours and glass", "Black, frosted or liquid glass, dark or light.", "", () => page("appearance")));
-        stops.Add(new(Glyph.Search, "Lost? Search", "Type what you want to change, such as battery or lyrics, and jump straight to it. This tour is under Settings, General.", "Ctrl+K", () => search));
+        stops.Add(new(Glyph.Search, Lang.T("Find anything"), Lang.T("Apps, files, sums and settings, from anywhere in Windows. Just start typing."), s.General.HotkeyLauncher, null, Lang.T("Open the launcher"), () => ((App)Application.Current).ToggleLauncher()));
+        stops.Add(new(DockIcons.Island, Lang.T("Make the island yours"), Lang.T("Its look, its size, its tabs and what may show up on it."), "", () => page("island")));
+        stops.Add(new(DockIcons.Widgets, Lang.T("Widgets"), Lang.T("Clocks, music, weather and more for your desktop. Add one, then drag it where you like."), "", () => page("widgets")));
+        stops.Add(new(DockIcons.Appearance, Lang.T("Colours and glass"), Lang.T("Black, frosted or liquid glass, dark or light."), "", () => page("appearance")));
+        stops.Add(new(Glyph.Search, Lang.T("Lost? Search"), Lang.T("Type what you want to change, such as battery or lyrics, and jump straight to it. This tour is under Settings, General."), "Ctrl+K", () => search));
         return stops;
     }
 }

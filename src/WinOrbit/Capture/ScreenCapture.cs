@@ -142,8 +142,8 @@ public static class ScreenCapture
                 catch (Exception ex) { Log.Warn("Screenshot: couldn't save — " + ex.GetType().Name); path = null; }
             }
             var copied = await CopyImageAsync(picture, png);
-            var detail = $"{picture.PixelWidth} × {picture.PixelHeight}" + (copied ? "" : " · clipboard unavailable")
-                + (Options.SavePhotos && path is null ? " · save failed" : "");
+            var detail = $"{picture.PixelWidth} × {picture.PixelHeight}" + (copied ? "" : Lang.T(" · clipboard unavailable"))
+                + (Options.SavePhotos && path is null ? Lang.T(" · save failed") : "");
             Log.Info($"Screenshot: {picture.PixelWidth}×{picture.PixelHeight}, {(copied ? "copied" : "not copied")}{(path is null ? "" : ", saved")}");
             if (!Jobs.Closing && !(Hub.Island?.Captured(path, Thumb(picture), false, detail, copied) ?? false)
                 && (!copied || (Options.SavePhotos && path is null)))
@@ -158,10 +158,10 @@ public static class ScreenCapture
 
     internal static string PhotoTitle(bool copied, bool saved) => (copied, saved) switch
     {
-        (true, true) => "Screenshot copied and saved",
-        (true, false) => "Screenshot copied",
-        (false, true) => "Screenshot saved",
-        _ => "Screenshot couldn’t be kept"
+        (true, true) => Lang.T("Screenshot copied and saved"),
+        (true, false) => Lang.T("Screenshot copied"),
+        (false, true) => Lang.T("Screenshot saved"),
+        _ => Lang.T("Screenshot couldn’t be kept")
     };
 
     internal static async Task SaveNewPhotoAsync(string path, byte[] png)
@@ -238,7 +238,7 @@ public static class ScreenCapture
         {
             var dir = VideosFolder();
             var free = FreeBytes(dir);
-            if (free is { } f && f < 1L << 30) throw new IOException($"Only {Fmt.Size(f)} free on that drive; a recording needs at least 1 GB.");
+            if (free is { } f && f < 1L << 30) throw new IOException(Lang.F($"Only {Fmt.Size(f)} free on that drive; a recording needs at least 1 GB."));
             var path = Unique(dir, VideoName(DateTime.Now), File.Exists);
             _frame = new RecordFrame(mon, even);
             _frame.Show();
@@ -258,7 +258,7 @@ public static class ScreenCapture
         catch (Exception ex)
         {
             Log.Error("Screen recording", ex);
-            Hub.Island?.Card(Glyph.Warning, "Couldn't start recording", ex.Message, Red, 6, () => { });
+            Hub.Island?.Card(Glyph.Warning, Lang.T("Couldn't start recording"), ex.Message, Red, 6, () => { });
         }
         finally
         {
@@ -285,7 +285,7 @@ public static class ScreenCapture
         var (path, saved, problem, length) = done;
         if (!saved)
         {
-            Hub.Island?.Card(Glyph.Warning, "The recording couldn't be saved", problem ?? "Something went wrong.", Red, 6, () => { });
+            Hub.Island?.Card(Glyph.Warning, Lang.T("The recording couldn't be saved"), problem ?? Lang.T("Something went wrong."), Red, 6, () => { });
             return;
         }
         var size = File.Exists(path) ? Fmt.Size(new FileInfo(path).Length) : "";
@@ -371,7 +371,7 @@ public static class ScreenCapture
         var ext = Path.GetExtension(name);
         for (var i = 2; exists(path); i++)
         {
-            if (i >= 1000) throw new IOException("No available capture file name. Try again in a moment.");
+            if (i >= 1000) throw new IOException(Lang.T("No available capture file name. Try again in a moment."));
             path = Path.Combine(dir, $"{stem} ({i}){ext}");
         }
         return path;

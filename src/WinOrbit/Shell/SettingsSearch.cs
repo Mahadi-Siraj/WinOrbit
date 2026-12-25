@@ -26,7 +26,9 @@ public static class SettingsSearch
     private sealed record Entry(string PageId, string PageName, string Label, string Description, bool HasSwitch, bool Section)
     {
         // Index once. The scorer no longer joins these strings for every row on every keystroke.
-        internal string Keywords { get; } = Description + " " + PageName;
+        internal string Keywords { get; } = Description + " " + PageName + (Lang.IsEnglish ? "" : " " + Label);
+        /// <summary>What the row says on screen; <see cref="Label"/> stays English, because the row is found by it.</summary>
+        internal string Shown { get; } = Lang.T(Label);
         internal string Extra { get; } = PlainWords.ExtraFor(PageId, Label);
     }
 
@@ -51,7 +53,7 @@ public static class SettingsSearch
             var rows = Walk(page).Where(e => e.Tag is Kit.SearchTag t && !string.IsNullOrWhiteSpace(t.Label)).Select(e =>
             {
                 var tag = (Kit.SearchTag)e.Tag;
-                return new Entry(next.Id, next.Name, tag.Label, tag.Description, e is Grid g && g.Children.OfType<System.Windows.Controls.Primitives.ToggleButton>().Any(), e is not Grid);
+                return new Entry(next.Id, Lang.T(next.Name), tag.Label, tag.Description, e is Grid g && g.Children.OfType<System.Windows.Controls.Primitives.ToggleButton>().Any(), e is not Grid);
             }).Distinct().ToList();
             _index.AddRange(rows);
         }
@@ -86,7 +88,7 @@ public static class SettingsSearch
         var hits = new List<SettingHit>();
         foreach (var entry in _index)
         {
-            double score = Launcher.LauncherIndex.Match(q, entry.Label, entry.Keywords);
+            double score = Launcher.LauncherIndex.Match(q, entry.Shown, entry.Keywords);
             if (score <= 0 && entry.Description.Contains(q, StringComparison.OrdinalIgnoreCase)) score = 150;
             if (score > 0) hits.Add(new(entry.PageId, entry.PageName, entry.Label, entry.Description, score));
         }

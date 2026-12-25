@@ -16,7 +16,8 @@ Status: **Decided** · **Proposed** (recommended, waiting for the owner) · **Wa
 | 3 Dec 2026 | Build the nine competitor gaps plus the game bar (copy text, AI usage, notifications, capture and recording, music view, pipe live activities, AI chat, palettes, game bar), to "big brand" polish. | Decided (built for 2.1) | From the competitor test of 21 island apps; see the roadmap. |
 | 3 Dec 2026 | Calm motion is the default; Lively is the option. | Decided | Calm follows how Apple's island moves (studied frame by frame). Restful to watch all day, and fewer frames cost less CPU. |
 | Nov 2026 | AI chat only as an opt-in tab, with a model on your PC or your own key. Never on by default, never with a WinOrbit account. | Decided | Asked for in comments; costs nothing while off; keys stay in Windows Credential Manager. |
-| Nov 2026 | Translations later, not now (top 5–10 languages when they come). | Decided | One person maintains the app; English first. |
+| 25 Dec 2026 | WinOrbit's own windows are translated: Spanish first, then more languages in the Latin and Cyrillic alphabets. Right-to-left and Asian scripts wait. | Decided (replaces "later, not now", Nov 2026) | People asked for it. The texts live in one file per language and a test fails when one is missing, so it stays maintainable. Right-to-left needs mirrored layouts, and the island's type is not drawn for Asian scripts yet. |
+| 25 Dec 2026 | Commands typed in the launcher stay in English in every language. | Decided | Each command is a small parser with its own tests; translating words like `timer 10 min` well is a job of its own. |
 | 2.0 | The update check is opt-in, asked once, at most every 48 hours, and never installs anything by itself. | Decided | Replaces "only when clicked". Users asked to be told about updates; privacy stays intact. |
 | 2.0 | The Clock glance stays the default; Eyes is opt-in. | Decided | Desktop pets are the first thing most people turn off. |
 | Nov 2026 | Live radio: rejected. | Decided | Stream licensing and always-on network go against WinOrbit's principles. |
@@ -45,7 +46,7 @@ Status: **Decided** · **Proposed** (recommended, waiting for the owner) · **Wa
 | 11 Dec 2026 | GitHub secret scanning on. | Decided (on) | Free protection against committing a key. |
 | Nov 2026 | Signing: the Microsoft Store (Microsoft signs Store packages) plus the SignPath Foundation application for the GitHub builds. Never pay for a certificate for now; never claim a build is signed when it isn't. | Decided | Free routes first. Unsigned builds stay labelled as unsigned. See [CODE_SIGNING_POLICY.md](../CODE_SIGNING_POLICY.md). |
 | Nov 2026 | Every release lists SHA-256 checksums; builds happen only on GitHub Actions. | Decided | People can check what they downloaded; nothing is built on a personal PC. |
-| Nov 2026 | Docs, releases and posts are in English only. | Decided | One maintainer; translations come later. |
+| Nov 2026 | Docs, releases and posts are in English only. | Decided | One maintainer. |
 | 2.0 | Promo videos: calm product-launch style (cards, kinetic type, about 60 s, the top 3–5 features). | Decided | Heavy phonk-style edits were tried and rejected. |
 
 ## How the work is done

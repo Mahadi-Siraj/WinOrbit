@@ -185,7 +185,7 @@ internal sealed class DayBook
     internal DayRun? Run => Data.Run;
     internal static IReadOnlyList<string> KindIds { get; } = ["study", "work", "business"];
     internal DayKind Kind(string id) => _settings().Kinds.FirstOrDefault(k => k?.Id == id) ?? new DayKind { Id = id, Name = DaySettings.NameOf(id) };
-    internal string Name(string id) => Kind(id).Name is { } n && !string.IsNullOrWhiteSpace(n) ? n.Trim() : DaySettings.NameOf(id);
+    internal string Name(string id) => DaySettings.Shown(id, Kind(id).Name);
     internal int WaterGoal => Math.Clamp(_settings().WaterGoal, 1, 30);
     internal TimeSpan RunTime => Run is { } r && DateTime.UtcNow - r.Start is { } t && t > TimeSpan.Zero ? t : TimeSpan.Zero;
 

@@ -153,7 +153,7 @@ public sealed class SkylightTests
         var night = Seen(Utc(1, 14, 23));
         Assert.DoesNotContain(night, t => t.Name == "The sun");
         var rigel = night.Single(t => t.Name == "Rigel");
-        Assert.Equal("In Orion", rigel.About);
+        Assert.Equal("Part of Orion", rigel.About);
         Assert.Same(rigel, SkyChart.At(night, rigel.X + 3, rigel.Y - 2));
         Assert.Null(SkyChart.At([rigel], rigel.X + 200, rigel.Y));
     }

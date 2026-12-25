@@ -24,16 +24,16 @@ public sealed partial class SettingsPage
         var rows = words.OrderBy(w => w.Name, StringComparer.CurrentCultureIgnoreCase).Select(w =>
         {
             var change = Kit.Btn("Change", () => { if (OwnWordEditor.Open(w)) Rebuild(); });
-            var remove = Ui.IconButton(Glyph.Delete, $"Remove {w.Name}", () =>
+            var remove = Ui.IconButton(Glyph.Delete, Lang.F($"Remove {w.Name}"), () =>
             {
-                if (!Dialogs.Confirm($"Remove “{w.Name}”?", "Only the word goes. What it opens stays where it is.", "Remove")) return;
+                if (!Dialogs.Confirm(Lang.F($"Remove “{w.Name}”?"), "Only the word goes. What it opens stays where it is.", "Remove")) return;
                 words.Remove(w);
                 Keep();
             });
-            AutomationProperties.SetName(change, $"Change {w.Name}");
+            AutomationProperties.SetName(change, Lang.F($"Change {w.Name}"));
             return (UIElement)Kit.Row(w.Name, OwnWords.Says(w), Kit.Buttons(change, remove));
         }).ToList();
-        var starters = StarterWords.Where(s => words.All(w => !w.Name.Equals(s.Name, StringComparison.CurrentCultureIgnoreCase)))
+        var starters = StarterWords.Where(s => words.All(w => !w.Name.Equals(s.Name, StringComparison.OrdinalIgnoreCase)))
             .Select(s => (UIElement)Kit.Btn(s.Name, () => { words.Add(new LauncherWord { Name = s.Name, Steps = [s.Step] }); Keep(); }, Glyph.Add, tooltip: s.Step)).ToArray();
         if (starters.Length > 0) rows.Add(Kit.Row("Start with one of these", "“yt lofi beats” searches YouTube, “wiki moon” Wikipedia, “maps coffee” Google Maps, in your own browser.", Kit.Buttons(starters)));
         rows.Add(Kit.Row("New word", "Pick apps, files, folders and actions, or write web addresses.", Kit.Btn("Make a word", () => { if (OwnWordEditor.Open()) Rebuild(); }, Glyph.Add), false));

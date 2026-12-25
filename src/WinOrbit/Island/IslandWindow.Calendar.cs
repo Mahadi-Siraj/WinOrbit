@@ -86,16 +86,16 @@ public partial class IslandWindow
         var ci = CultureInfo.CurrentCulture;
         var d = _calDay;
         var today = DateTime.Today;
-        var prefix = d == today ? "Today · " : d == today.AddDays(1) ? "Tomorrow · " : d == today.AddDays(-1) ? "Yesterday · " : "";
+        var prefix = d == today ? Lang.T("Today · ") : d == today.AddDays(1) ? Lang.T("Tomorrow · ") : d == today.AddDays(-1) ? Lang.T("Yesterday · ") : "";
         CalDay.Text = (prefix + d.ToString("dddd", ci)).ToUpper(ci);
         CalNumber.Text = d.Day.ToString(ci);
         CalMonth.Text = d.ToString("MMMM yyyy", ci);
-        CalWeek.Text = $"Week {ISOWeek.GetWeekOfYear(d)} · day {d.DayOfYear}";
+        CalWeek.Text = Lang.F($"Week {ISOWeek.GetWeekOfYear(d)} · day {d.DayOfYear}");
 
         CalEvents.Children.Clear();
         var list = EventsOn(Events, d);
         if (list.Count == 0)
-            CalEvents.Children.Add(Ui.Text(d == today ? "Nothing planned today" : "Nothing planned", "Text.Caption", 12, brush: "T.Text3").With(t => t.Margin = new Thickness(0, 2, 0, 0)));
+            CalEvents.Children.Add(Ui.Text(d == today ? Lang.T("Nothing planned today") : Lang.T("Nothing planned"), "Text.Caption", 12, brush: "T.Text3").With(t => t.Margin = new Thickness(0, 2, 0, 0)));
         foreach (var ev in list) CalEvents.Children.Add(EventRow(ev));
     }
 
@@ -110,14 +110,14 @@ public partial class IslandWindow
         row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var bar = new Border { Width = 3, CornerRadius = new CornerRadius(1.5), Margin = new Thickness(0, 2, 7, 2), Background = Frozen(new SolidColorBrush(EventRed)) };
-        var when = Ui.Text(ev.Start is { } s ? Fmt.Time(s, Hub.Settings.General.Use24Hour) : "All day", "Text.Caption", 11.5, FontWeights.SemiBold, "T.Text2");
+        var when = Ui.Text(ev.Start is { } s ? Fmt.Time(s, Hub.Settings.General.Use24Hour) : Lang.T("All day"), "Text.Caption", 11.5, FontWeights.SemiBold, "T.Text2");
         when.Margin = new Thickness(0, 0, 7, 0); when.VerticalAlignment = VerticalAlignment.Center; when.MinWidth = 34;
         var title = Ui.Text(ev.Title, "Text.Body", 12.5);
         title.TextTrimming = TextTrimming.CharacterEllipsis; title.VerticalAlignment = VerticalAlignment.Center; title.ToolTip = ev.Title;
         // Faded out rather than hidden, so the keyboard (Tab) and screen readers can still reach it.
-        var remove = new Button { Content = Glyph.Cancel, FontSize = 9, Width = 20, Height = 20, ToolTip = "Remove", Opacity = 0 };
+        var remove = new Button { Content = Glyph.Cancel, FontSize = 9, Width = 20, Height = 20, ToolTip = Lang.T("Remove"), Opacity = 0 };
         remove.SetResourceReference(StyleProperty, "Button.Icon");
-        System.Windows.Automation.AutomationProperties.SetName(remove, "Remove " + ev.Title);
+        System.Windows.Automation.AutomationProperties.SetName(remove, Lang.F($"Remove {ev.Title}"));
         remove.Click += (_, _) =>
         {
             Events.Remove(ev);
@@ -154,16 +154,16 @@ public partial class IslandWindow
         {
             var at = LeaveBy.At(ev, TimeZoneInfo.Local);
             leave.Visibility = at is null ? Visibility.Collapsed : Visibility.Visible;
-            if (at is { } utc) leave.Text = $"Leave {Fmt.Time(utc.ToLocalTime(), Hub.Settings.General.Use24Hour)} · {LeaveBy.Length(ev.TravelMinutes)} away";
-            button.ToolTip = at is null ? "Click to add travel time" : leave.Text + ". Click for longer";
-            System.Windows.Automation.AutomationProperties.SetName(button, $"{when.Text}, {ev.Title}. {(at is null ? "No travel time" : leave.Text)}");
+            if (at is { } utc) leave.Text = Lang.F($"Leave {Fmt.Time(utc.ToLocalTime(), Hub.Settings.General.Use24Hour)} · {LeaveBy.Length(ev.TravelMinutes)} away");
+            button.ToolTip = at is null ? Lang.T("Click to add travel time") : Lang.F($"{leave.Text}. Click for longer");
+            System.Windows.Automation.AutomationProperties.SetName(button, $"{when.Text}, {ev.Title}. {(at is null ? Lang.T("No travel time") : leave.Text)}");
         }
         button.Click += (_, _) => { ev.TravelMinutes = LeaveBy.Step(ev.TravelMinutes); Hub.Store.SaveData(); Show(); Poke(); };
         Show();
         return button;
     }
 
-    private const string AddHint = "Add… e.g. Gym fri 6pm";
+    private static readonly string AddHint = Lang.T("Add… e.g. Gym fri 6pm");
 
     private void OnCalAddChanged(object sender, TextChangedEventArgs e)
     {
@@ -180,7 +180,7 @@ public partial class IslandWindow
         Events.Add(ev);
         Hub.Store.SaveData();
         CalAdd.Text = "";
-        if (guess.Length > 0) CalAddHint.Text = "Guessed: " + guess;
+        if (guess.Length > 0) CalAddHint.Text = Lang.F($"Guessed: {guess}");
         _calDay = ev.Date;   // "fri" on a Tuesday: show where it went
         UpdateCalendar();
         CalView.Select(_calDay);
@@ -248,7 +248,7 @@ public partial class IslandWindow
         _leaveDemo ?? (S.EventReminders ? LeaveBy.Next(Events, DateTime.UtcNow, TimeZoneInfo.Local) : null);
 
     private string LeaveTip() => _leave is not { } l ? "" :
-        $"Leave in {l.Minutes} {(l.Minutes == 1 ? "minute" : "minutes")} · {l.Event.Title} {Fmt.Time(l.Event.Start!.Value, Hub.Settings.General.Use24Hour)}";
+        (l.Minutes == 1 ? Lang.F($"Leave in {l.Minutes} minute · {l.Event.Title} {Fmt.Time(l.Event.Start!.Value, Hub.Settings.General.Use24Hour)}") : Lang.F($"Leave in {l.Minutes} minutes · {l.Event.Title} {Fmt.Time(l.Event.Start!.Value, Hub.Settings.General.Use24Hour)}"));
 
     /// <summary>Called from RefreshCompact: "Leave in 12" in the capsule.</summary>
     private void UpdateLeave(bool show)
@@ -256,7 +256,7 @@ public partial class IslandWindow
         CLeave.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         if (show)
         {
-            CLeaveText.Text = $"Leave in {_leave!.Value.Minutes}";
+            CLeaveText.Text = Lang.F($"Leave in {_leave!.Value.Minutes}");
             CLeave.ToolTip = LeaveTip();
             System.Windows.Automation.AutomationProperties.SetName(CLeaveText, LeaveTip());
             if (!_leaveShown && CNormal.Visibility == Visibility.Visible && !_expanded) { Pop(CLeave); Droplet(0.8); }
@@ -268,7 +268,7 @@ public partial class IslandWindow
     private void DemoLeave()
     {
         var at = DateTime.Today.AddHours(DateTime.Now.Hour + 1);
-        var ev = new CalendarEvent { Date = at.Date, Time = at.TimeOfDay, Title = "Dentist", TravelMinutes = 20 };
+        var ev = new CalendarEvent { Date = at.Date, Time = at.TimeOfDay, Title = Lang.T("Dentist"), TravelMinutes = 20 };
         _leaveDemo = (ev, 12);
         _leaveShown = false;   // appear with the usual pop
         RefreshCompact();
@@ -289,13 +289,13 @@ public partial class IslandWindow
         Hub.Island.Rest.Misses(ev.AtTimeOnly ? "reminder" : "event", Counts);
         if (ev.AtTimeOnly)
         {
-            ShowCard(Glyph.Clock, ev.Title, "Reminder · " + at, EventRed, 10);
+            ShowCard(Glyph.Clock, ev.Title, Lang.F($"Reminder · {at}"), EventRed, 10);
             try { System.Media.SystemSounds.Asterisk.Play(); } catch { }
             return;
         }
-        if (LeaveBy.Travels(ev)) { ShowCard(Glyph.Calendar, "Time to leave", $"{ev.Title} {at}", EventRed, 10); _cardStays = _card; return; }
+        if (LeaveBy.Travels(ev)) { ShowCard(Glyph.Calendar, Lang.T("Time to leave"), $"{ev.Title} {at}", EventRed, 10); _cardStays = _card; return; }
         var minutes = (int)Math.Ceiling((start - now).TotalMinutes - 0.05);
-        var sub = minutes >= 2 ? $"In {minutes} minutes · {at}" : now < start ? $"In a minute · {at}" : "Now · " + at;
+        var sub = minutes >= 2 ? Lang.F($"In {minutes} minutes · {at}") : now < start ? Lang.F($"In a minute · {at}") : Lang.F($"Now · {at}");
         ShowCard(Glyph.Calendar, ev.Title, sub, EventRed, minutes >= 2 ? 5 : 7);
     }
 }

@@ -8,10 +8,10 @@ internal static class ControlTiles
     /// <summary>Everything there is to pick from. The first eight are the usual ones.</summary>
     internal static readonly (string Id, string Name)[] All =
     [
-        ("night", "Night light"), ("dark", "Dark mode"), ("saver", "Energy saver"), ("power", "Power mode"),
-        ("mic", "Microphone"), ("awake", "Keep awake"), ("focus", "Focus"), ("widgets", "Widgets"),
-        ("timer", "Timer"), ("photo", "Screenshot"), ("lock", "Lock"), ("screenoff", "Screen off"),
-        ("music", "Music Mode"), ("skylight", "Skylight"),
+        ("night", Lang.T("Night light")), ("dark", Lang.T("Dark mode")), ("saver", Lang.T("Energy saver")), ("power", Lang.T("Power mode")),
+        ("mic", Lang.T("Microphone")), ("awake", Lang.T("Keep awake")), ("focus", Lang.T("Focus")), ("widgets", Lang.T("Widgets")),
+        ("timer", Lang.T("Timer")), ("photo", Lang.T("Screenshot")), ("lock", Lang.T("Lock")), ("screenoff", Lang.T("Screen off")),
+        ("music", Lang.T("Music Mode")), ("skylight", Lang.T("Skylight")),
     ];
 
     /// <summary>The saved choice without what this version doesn't know. Nothing saved, or nothing left of it, means the usual eight.</summary>

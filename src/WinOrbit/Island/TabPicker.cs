@@ -59,9 +59,9 @@ internal static class TabChoice
     /// <summary>Ready-made sets, for one-click picking. AI chat is never in one: it has its own setup.</summary>
     internal static readonly (string Name, string Hint, string[] Ids)[] Presets =
     {
-        ("Essentials", "Music, controls, calendar and notes", ["media", "controls", "calendar", "notes"]),
-        ("Everyday", "The usual set, with timer, weather and clipboard", ["media", "controls", "focus", "calendar", "weather", "notes", "clipboard"]),
-        ("Everything", "Every tab except AI chat", IslandWindow.TabList.Select(t => t.Id).Where(id => !NeedsSetup(id)).ToArray()),
+        (Lang.T("Essentials"), Lang.T("Music, controls, calendar and notes"), ["media", "controls", "calendar", "notes"]),
+        (Lang.T("Everyday"), Lang.T("The usual set, with timer, weather and clipboard"), ["media", "controls", "focus", "calendar", "weather", "notes", "clipboard"]),
+        (Lang.T("Everything"), Lang.T("Every tab except AI chat"), IslandWindow.TabList.Select(t => t.Id).Where(id => !NeedsSetup(id)).ToArray()),
     };
 
     /// <summary>Turns on exactly the tabs in <paramref name="ids"/> (AI chat stays as it is).</summary>
@@ -85,12 +85,17 @@ internal static class TabChoice
     internal static double BarWidth() => IslandWindow.PanelSize(S.PanelWidth, S.PanelHeight).Width - 28 - 134;
 
     internal static string RoomText(int count, Room room) =>
-        $"{count} tab{(count == 1 ? "" : "s")} · " + room switch
+        (count == 1 ? Lang.F($"{count} tab · {(room switch
         {
-            Room.Roomy => "roomy",
-            Room.Snug => "snug",
-            _ => "cramped: the icons shrink. Turn a few off, or make the island wider",
-        };
+            Room.Roomy => Lang.T("roomy"),
+            Room.Snug => Lang.T("snug"),
+            _ => Lang.T("cramped: the icons shrink. Turn a few off, or make the island wider"),
+        })}") : Lang.F($"{count} tabs · {(room switch
+        {
+            Room.Roomy => Lang.T("roomy"),
+            Room.Snug => Lang.T("snug"),
+            _ => Lang.T("cramped: the icons shrink. Turn a few off, or make the island wider"),
+        })}"));
 }
 
 /// <summary>
@@ -117,7 +122,7 @@ internal sealed class TabChip : ToggleButton
         RenderTransform = new TransformGroup { Children = { _scale, _shift } };
         Template = Plain;
         AutomationProperties.SetName(this, name);
-        AutomationProperties.SetHelpText(this, "Space shows or hides this tab. Ctrl and the arrow keys move it.");
+        AutomationProperties.SetHelpText(this, Lang.T("Space shows or hides this tab. Ctrl and the arrow keys move it."));
         ToolTip = blurb is null ? name : null;
 
         _bead = new Border { Width = compact ? 28 : 32, Height = compact ? 28 : 32, CornerRadius = new CornerRadius(compact ? 14 : 16), VerticalAlignment = VerticalAlignment.Center };
@@ -192,7 +197,7 @@ internal sealed class TabChip : ToggleButton
         _icon.SetResourceReference(TextBlock.ForegroundProperty, on ? "T.OnAccent" : "T.Text2");
         _name.SetResourceReference(TextBlock.ForegroundProperty, on ? "T.Text" : "T.Text2");
         _tick.Visibility = on ? Visibility.Visible : Visibility.Hidden;
-        AutomationProperties.SetItemStatus(this, on ? "Shown" : "Hidden");
+        AutomationProperties.SetItemStatus(this, on ? Lang.T("Shown") : Lang.T("Hidden"));
     }
 
     /// <summary>Raised when the chip is switched by a click, the keyboard or a screen reader (all of them come through OnToggle).</summary>
@@ -297,7 +302,7 @@ internal sealed class TabPicker : UniformGrid
         if (!on && !Children.OfType<TabChip>().Any(c => c.IsChecked == true))
         {
             chip.IsChecked = true;
-            Hub.Island.Peek(Glyph.Info, "The island needs at least one tab");
+            Hub.Island.Peek(Glyph.Info, Lang.T("The island needs at least one tab"));
             return;
         }
         TabChoice.Set(chip.Id, on);
@@ -376,7 +381,7 @@ internal sealed class TabBarPreview : StackPanel
         if (Hub.Ready) Resources.MergedDictionaries.Add(Hub.Theme.ChosenAccent);   // as on the island, not as in Settings
         var bar = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(4), HorizontalAlignment = HorizontalAlignment.Left, Child = _icons };
         bar.SetResourceReference(Border.BackgroundProperty, "T.Input");
-        AutomationProperties.SetName(bar, "Tab bar preview");
+        AutomationProperties.SetName(bar, Lang.T("Tab bar preview"));
         Children.Add(bar);
         _room.SetResourceReference(TextBlock.ForegroundProperty, "T.Text2");
         Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { _dot, _room } });

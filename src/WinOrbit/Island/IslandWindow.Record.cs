@@ -85,14 +85,14 @@ public partial class IslandWindow
     /// <summary>A screenshot or recording WinOrbit just made. Without a file (not kept), the card only says it was copied.</summary>
     internal void ShowCaptured(string? path, ImageSource? thumb, bool video, string detail, bool copied)
     {
-        var title = video ? "Screen recording saved" : ScreenCapture.PhotoTitle(copied, path is not null);
+        var title = video ? Lang.T("Screen recording saved") : ScreenCapture.PhotoTitle(copied, path is not null);
         var glyph = video ? RecordGlyph : Glyph.Photo;
         if (path is null || !File.Exists(path))
         {
             ShowCard(glyph, title, detail, Shot, 4, art: thumb);
             return;
         }
-        ShowCard(glyph, title, detail + " · click to open · drag to share", Shot, 7, art: thumb,
+        ShowCard(glyph, title, Lang.F($"{detail} · click to open · drag to share"), Shot, 7, art: thumb,
             onClick: () => OpenFile(path), files: [path], actions: video ? FileActions(path) : PictureActions(path));
     }
 

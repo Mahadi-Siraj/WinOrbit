@@ -31,7 +31,7 @@ Updated 16 December 2026. This is the owner's call: change it here when it chang
 6. ~~**Taskbar-free mode.**~~ Dropped 24 Dec 2026, with its dock ([DECISIONS.md](DECISIONS.md)). The next headline is open.
 7. **Music Mode.** Built for 2.1: full screen and window, album-coloured background, edge light, Constellation, Big Word and Lines. Next: prototype Liquid and Orbital lyrics against their conditions ([research 11](research/11-music-mode.md), [14 §69](research/14-feature-decisions-and-inventory.md#69-candidate-signature-features), [§73](research/14-feature-decisions-and-inventory.md#73-the-music-reference-collection)).
 8. **Signature features** marked *Build* in [research 14 §69](research/14-feature-decisions-and-inventory.md#69-candidate-signature-features): an activity queue (one main, two side, "+N"), Adaptive Island as visible rules with undo, one-click desktop transformation, a device hub with honest battery data, Visual Focus mode, universal quick actions.
-9. **Later.** ARM64 build; translations (top 5–10 languages); island follows the pointer between monitors; media extras (playback speed, hide chosen apps, wavy progress bar); microphone mute shortcut; option to stay behind maximised windows. Possibly a Mac/Linux sister app, which would be its own project.
+9. **Later.** ARM64 build; island follows the pointer between monitors; media extras (playback speed, hide chosen apps, wavy progress bar); microphone mute shortcut; option to stay behind maximised windows. Possibly a Mac/Linux sister app, which would be its own project.
 
 Every new feature still goes through the [admission test](PLAYBOOK.md#feature-admission-test) and the [scoring card](research/14-feature-decisions-and-inventory.md#74-feature-comparison-framework).
 
@@ -113,7 +113,7 @@ Collected from the owner's messages and notes, so nothing gets forgotten. Each s
 * **Test the many other island apps** against WinOrbit (only signed or open-source ones are installed by Claude).
 * **Better launch videos:** consider voice-over and sound effects; reach the right audience; a new Short before each release.
 * **Use helpful tools, skills and plugins** if they raise quality, after checking each one is safe (no unvetted installs).
-* **Translations** later (top 5–10 languages), and possibly a **Mac/Linux sister app**.
+* Possibly a **Mac/Linux sister app**.
 * **WinOrbit + Claude link (owner, 16 Dec 2026; planned, build after 22 Dec).** The owner asked to sign in to WinOrbit's AI chat with their Claude account. **Not allowed:** Anthropic's Agent SDK docs say third-party developers may not "offer claude.ai login or rate limits" without prior approval; apps use API keys. So WinOrbit never uses the owner's Pro/Max plan and never routes its chat through Claude Code. What already exists: the Coding agents tab (Claude Code hooks report working / needs you / done; the island pops a card when Claude needs you and a peek when it finishes) and the AI usage tab. The plan makes that link easy and more useful:
   1. **One-click connect.** Replace "Copy setup" with *Connect Claude Code*: a confirmation pop-up shows exactly what will be added to `%USERPROFILE%\.claude\settings.json`, WinOrbit keeps a backup, adds its six async hooks next to the user's own (never replacing or duplicating them), and shows "Connected". *Disconnect* removes only WinOrbit's hooks. A merge function with unit tests: keeps other hooks and settings, runs twice without duplicates, refuses a file it can't parse (says so, changes nothing).
   2. **Jump to Claude.** Each agent row and the "needs you" card get an *Open* button: the Claude app if it is installed, otherwise a terminal in the session's folder. Check the Claude app's launch method (URI or app ID) in its docs before building; hide the button when nothing suitable is found.
@@ -172,7 +172,7 @@ Wave 2 — **done** (17 Nov 2026):
 Wave 3 (reach and trust):
 7. **ARM64 build** (requested in threads). Cross-compiling is easy; it can't be tested without ARM hardware.
 8. **Code signing.** Unsigned self-contained .NET installers get flagged by Windows Defender (a top complaint in the NabyScape thread). This needs a certificate (cost) or the Microsoft Store.
-9. **Languages** — Spanish and others were asked for.
+9. ✅ **Languages** — Spanish and others were asked for; built in 2.1.
 10. ✅ **Notifications in the island** — built in 2.1. Windows asks the user once; the Store package gets change events, and the GitHub builds ask Windows for the list every 2 seconds (10 during Do not disturb or a game), because unpackaged apps get no events. Clock-app alarms and timers show up the same way, as notifications.
 11. **Do not disturb on/off from the island** — Windows 11 keeps DND state in an undocumented kernel store with no public API; revisit if Microsoft documents one.
 
@@ -235,7 +235,7 @@ Still open:
 2. ~~**Automatic update check**~~ — built in 2.0 at the owner's request: opt-in, asked once, every 48 hours (see below).
 3. **README demo GIF and 1.2/1.3 screenshots.**
 4. **Microsoft Store (MSIX)** — the package is ready ([STORE.md](STORE.md)); submitting needs a Partner Center account, which the owner has to open. Store installs are signed by Microsoft, so they skip the SmartScreen warning.
-5. Items from Wave 3 above (ARM64, code signing, languages). For signing, the SignPath Foundation offers free certificates to open-source projects; applying is the owner's call. Until then builds stay unsigned.
+5. Items from Wave 3 above (ARM64, code signing). For signing, the SignPath Foundation offers free certificates to open-source projects; applying is the owner's call. Until then builds stay unsigned.
 6. **Display scaling 125 % / 150 %** — the code is per-monitor-DPI aware, but changing the test PC's scaling needs the owner's OK.
 
 2.0 — **released 25 Nov 2026**:

@@ -86,5 +86,5 @@ internal static class AgentWindow
         return Label(Native.Processes().TryGetValue(pid, out var p) ? p.Name : "");
     }
 
-    internal static string Label(string program) => Terminals.Contains(program, StringComparer.OrdinalIgnoreCase) ? "Back to terminal" : "Back to its window";
+    internal static string Label(string program) => Terminals.Contains(program, StringComparer.OrdinalIgnoreCase) ? Lang.T("Back to terminal") : Lang.T("Back to its window");
 }

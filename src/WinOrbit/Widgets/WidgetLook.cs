@@ -87,7 +87,7 @@ internal static class WidgetLook
         return t;
     }
 
-    public static void SetCaps(TextBlock t, string text) => t.Text = ClockWidget.Track(text.ToUpper(CultureInfo.CurrentCulture), Current.CapsGap);
+    public static void SetCaps(TextBlock t, string text) => t.Text = ClockWidget.Track(Lang.T(text).ToUpper(CultureInfo.CurrentCulture), Current.CapsGap);
 
     /// <summary>Small data in the monospaced font.</summary>
     public static TextBlock Data(string text, double size = 11.5, string brush = "T.Text2")

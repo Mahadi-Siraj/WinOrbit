@@ -84,7 +84,7 @@ public sealed class KeyboardLanguage : IDisposable
             code = ci.TwoLetterISOLanguageName.ToUpperInvariant();
             language = ci.DisplayName;
         }
-        catch (CultureNotFoundException) { code = langId.ToString("X4"); language = "Keyboard"; }
+        catch (CultureNotFoundException) { code = langId.ToString("X4"); language = Lang.T("Keyboard"); }
         var layout = LayoutName(hkl) ?? "";
         // "English (United States)" over "US" reads well; repeating the language as the layout doesn't.
         if (layout.Length > 0 && language.StartsWith(layout, StringComparison.OrdinalIgnoreCase)) layout = "";

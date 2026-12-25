@@ -101,7 +101,7 @@ public static class PlanCommand
             // "Gym at 7", typed at two in the afternoon: seven this evening.
             var today = day is null ? onDay is null && clock.Groups["bare"].Success : day.Groups["rel"].Value.Equals("today", StringComparison.OrdinalIgnoreCase);
             if (read.Guessed && today && now.Date + time <= now && time < TimeSpan.FromHours(12)) time += TimeSpan.FromHours(12);
-            if (read.Guessed) guesses.Add(time.Value.Hours switch { < 12 => "morning", 12 => "midday", < 18 => "afternoon", _ => "evening" });
+            if (read.Guessed) guesses.Add(time.Value.Hours switch { < 12 => Lang.T("morning"), 12 => Lang.T("midday"), < 18 => Lang.T("afternoon"), _ => Lang.T("evening") });
         }
         DateTime date;
         if (day is not null)
@@ -112,7 +112,7 @@ public static class PlanCommand
         }
         else if (onDay is { } picked) date = picked.Date;
         else if (now.Date + time > now) date = now.Date;
-        else { date = now.Date.AddDays(1); guesses.Insert(0, "tomorrow"); }
+        else { date = now.Date.AddDays(1); guesses.Insert(0, Lang.T("tomorrow")); }
         return new(date, time, travel, title, string.Join(", ", guesses));
     }
 
@@ -162,8 +162,8 @@ public static class PlanCommand
         {
             var ahead = ((int)named!.Value - (int)today.DayOfWeek + 7) % 7;
             if (m.Groups["next"].Success)   // people mean two different days by it; the one in next week, Monday to Sunday
-                return (today.AddDays(7 - ((int)today.DayOfWeek + 6) % 7 + ((int)named.Value + 6) % 7), "next week");
-            return ahead > 0 ? (today.AddDays(ahead), "") : over ? (today.AddDays(7), "") : (today, "today");
+                return (today.AddDays(7 - ((int)today.DayOfWeek + 6) % 7 + ((int)named.Value + 6) % 7), Lang.T("next week"));
+            return ahead > 0 ? (today.AddDays(ahead), "") : over ? (today.AddDays(7), "") : (today, Lang.T("today"));
         }
         var month = Third("janfebmaraprmayjunjulaugsepoctnovdec", "m") + 1;
         var number = int.Parse(m.Groups["d"].Value, CultureInfo.InvariantCulture);
@@ -192,7 +192,7 @@ public static class PlanCommand
         {
             // Slashes and dots are read the way this PC writes dates: 3/4 is a different day in London and New York.
             var read = w.Groups["iso"].Success ? DateTime.TryParseExact(w.Value, "yyyy-M-d", CultureInfo.InvariantCulture, DateTimeStyles.None, out var on)
-                : DateTime.TryParse(w.Value, CultureInfo.CurrentCulture, DateTimeStyles.None, out on);
+                : DateTime.TryParse(w.Value, Services.Fmt.Typed, DateTimeStyles.None, out on);
             return read && on.Date >= now.Date ? (on.Date, Tidy(Written.Replace(rest, DayMark.ToString(), 1))) : null;
         }
         var days = Day.Matches(rest);
@@ -297,12 +297,12 @@ public static class PlanCommand
     {
         // The island's clock leaves am and pm out; here they are the point.
         string At(DateTime t) => Services.Fmt.Said(t, h24);
-        string On(DateTime d) => d.ToString((d - now).TotalDays > 300 ? "ddd d MMM yyyy" : "ddd d MMM", CultureInfo.CurrentCulture);
-        if (p.Time is not { } time) return On(p.Date) + ", all day";
+        string On(DateTime d) => Services.Fmt.On(d, (d - now).TotalDays > 300 ? "ddd d MMM yyyy" : "ddd d MMM");
+        if (p.Time is not { } time) return Lang.F($"{On(p.Date)}, all day");
         var said = $"{On(p.Date)}, {At(p.Date + time)}";
         if (LeaveBy.At(p.Event(), zone) is not { } utc) return said;
         var leave = TimeZoneInfo.ConvertTimeFromUtc(utc, zone);
-        return $"{said}, leave {At(leave)}{(leave.Date == p.Date ? "" : " on " + On(leave.Date))}";
+        return Lang.F($"{said}, leave {At(leave)}{(leave.Date == p.Date ? "" : Lang.F($" on {On(leave.Date)}"))}");
     }
 
     internal static LauncherItem? Item(string query)
@@ -310,19 +310,19 @@ public static class PlanCommand
         var now = DateTime.Now;
         if (Parse(query, now) is not { } p) return null;
         var said = Said(p, now, Hub.Settings.General.Use24Hour, TimeZoneInfo.Local);
-        var sub = (p.Guess.Length > 0 ? $"Guessed: {p.Guess} · " : "") + "Goes in the island's calendar";
-        if (p.Time is not null && !Hub.Settings.Island.EventReminders) sub += " · event reminders are off, so no card will show";
-        else if (LeaveBy.At(p.Event(), TimeZoneInfo.Local) <= DateTime.UtcNow) sub += " · that leaving time has passed";
+        var sub = Lang.F($"{(p.Guess.Length > 0 ? Lang.F($"Guessed: {p.Guess} · ") : "")}Goes in the island's calendar");
+        if (p.Time is not null && !Hub.Settings.Island.EventReminders) sub += Lang.T(" · event reminders are off, so no card will show");
+        else if (LeaveBy.At(p.Event(), TimeZoneInfo.Local) <= DateTime.UtcNow) sub += Lang.T(" · that leaving time has passed");
         return new LauncherItem
         {
             // The lowest score there is: every app, setting and file that fits comes first.
-            Kind = ItemKind.Action, Key = "act:plan", Title = $"Add {said}: {p.Title}", Subtitle = sub, Glyph = Design.Glyph.Calendar, Score = 1,
+            Kind = ItemKind.Action, Key = "act:plan", Title = Lang.F($"Add {said}: {p.Title}"), Subtitle = sub, Glyph = Design.Glyph.Calendar, Score = 1,
             Run = () =>
             {
                 Hub.Store.Data.Events.Add(p.Event());
                 Hub.Store.SaveData();
                 Hub.Island.RefreshCalendar();
-                Hub.Island.Peek(Design.Glyph.Calendar, "Added " + said);
+                Hub.Island.Peek(Design.Glyph.Calendar, Lang.F($"Added {said}"));
             }
         };
     }

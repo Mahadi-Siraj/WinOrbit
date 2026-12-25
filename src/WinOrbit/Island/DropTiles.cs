@@ -225,38 +225,38 @@ internal static class DropWords
 
     internal static (string Glyph, string Name, string About) Tile(ShelfAction what, IReadOnlyList<string> files) => what switch
     {
-        ShelfAction.Zip => (GlyphZip, "Zip", files.Count == 1 ? "Into one file" : $"{files.Count} files into one"),
-        ShelfAction.Smaller => (GlyphSmaller, "Smaller copy", files.Count == 1 ? "Easy to share" : $"Of all {files.Count} pictures"),
-        _ => (GlyphText, "Copy text", "From the picture"),
+        ShelfAction.Zip => (GlyphZip, Lang.T("Zip"), files.Count == 1 ? Lang.T("Into one file") : Lang.F($"{files.Count} files into one")),
+        ShelfAction.Smaller => (GlyphSmaller, Lang.T("Smaller copy"), files.Count == 1 ? Lang.T("Easy to share") : Lang.F($"Of all {files.Count} pictures")),
+        _ => (GlyphText, Lang.T("Copy text"), Lang.T("From the picture")),
     };
 
     /// <summary>The heading while the files are held over a tile.</summary>
     internal static string Release(ShelfAction what, IReadOnlyList<string> files) => what switch
     {
-        ShelfAction.Zip => "Release to zip " + (files.Count == 1 ? Name(files[0]) : $"{files.Count} files"),
-        ShelfAction.Smaller => files.Count == 1 ? "Release for a smaller copy · " + Name(files[0]) : $"Release for {files.Count} smaller copies",
-        _ => "Release to copy its text · " + Name(files[0]),
+        ShelfAction.Zip => Lang.F($"Release to zip {(files.Count == 1 ? Name(files[0]) : Lang.F($"{files.Count} files"))}"),
+        ShelfAction.Smaller => files.Count == 1 ? Lang.F($"Release for a smaller copy · {Name(files[0])}") : Lang.F($"Release for {files.Count} smaller copies"),
+        _ => Lang.F($"Release to copy its text · {Name(files[0])}"),
     };
 
     internal static string Working(ShelfAction what, IReadOnlyList<string> files) => what == ShelfAction.Zip
-        ? "Zipping " + (files.Count == 1 ? Name(files[0]) : $"{files.Count} files")
-        : files.Count == 1 ? $"Making {Name(files[0])} smaller" : $"Making {files.Count} pictures smaller";
+        ? Lang.F($"Zipping {(files.Count == 1 ? Name(files[0]) : Lang.F($"{files.Count} files"))}")
+        : files.Count == 1 ? Lang.F($"Making {Name(files[0])} smaller") : Lang.F($"Making {files.Count} pictures smaller");
 
     /// <summary>What came of it. A copy that would not have been smaller is no success, and says so.</summary>
     internal static (string Title, string Subtitle) Result(ShelfAction what, IReadOnlyList<string> files, ShelfMade made)
     {
-        if (made.End == ShelfEnd.Cancelled) return ("Cancelled", "Nothing was saved");
-        var unread = made.Unread == 0 ? "" : $" · {made.Unread} couldn't be read";
-        if (made.End == ShelfEnd.NotSmaller) return ("Already small", files.Count == 1 ? "No copy made: it would not be smaller" : "No copies made: none would be smaller" + unread);
+        if (made.End == ShelfEnd.Cancelled) return (Lang.T("Cancelled"), Lang.T("Nothing was saved"));
+        var unread = made.Unread == 0 ? "" : Lang.F($" · {made.Unread} couldn't be read");
+        if (made.End == ShelfEnd.NotSmaller) return (Lang.T("Already small"), files.Count == 1 ? Lang.T("No copy made: it would not be smaller") : Lang.F($"No copies made: none would be smaller{unread}"));
         if (made.End == ShelfEnd.Failed)
-            return (what == ShelfAction.Zip ? "Couldn't make the zip" : files.Count == 1 ? "Couldn't read that picture" : "Couldn't read those pictures", "Nothing was saved; your files are as they were");
+            return (what == ShelfAction.Zip ? Lang.T("Couldn't make the zip") : files.Count == 1 ? Lang.T("Couldn't read that picture") : Lang.T("Couldn't read those pictures"), Lang.T("Nothing was saved; your files are as they were"));
         // Pictures and films don't shrink in a zip: then there is only one size to tell.
         var (before, after) = (Fmt.Size(made.Before), Fmt.Size(made.After));
-        var sizes = made.After >= made.Before || before == after ? after : $"{before} to {after}";
-        var rest = made.Already + made.Unread == 0 ? " · on the shelf"
-            : (made.Already == 0 ? "" : $" · {made.Already} {(made.Already == 1 ? "was" : "were")} small already") + unread;
-        var title = what == ShelfAction.Zip ? (files.Count == 1 ? Name(files[0]) : files.Count - made.Unread == 1 ? "1 file" : $"{files.Count - made.Unread} files") + " zipped"
-            : files.Count == 1 ? Name(made.Files[0]) : made.Files.Count == 1 ? "1 smaller copy" : $"{made.Files.Count} smaller copies";
+        var sizes = made.After >= made.Before || before == after ? after : Lang.F($"{before} to {after}");
+        var rest = made.Already + made.Unread == 0 ? Lang.T(" · on the shelf")
+            : (made.Already == 0 ? "" : (made.Already == 1 ? Lang.F($" · {made.Already} was small already") : Lang.F($" · {made.Already} were small already"))) + unread;
+        var title = what == ShelfAction.Zip ? Lang.F($"{(files.Count == 1 ? Name(files[0]) : files.Count - made.Unread == 1 ? Lang.T("1 file") : Lang.F($"{files.Count - made.Unread} files"))} zipped")
+            : files.Count == 1 ? Name(made.Files[0]) : made.Files.Count == 1 ? Lang.T("1 smaller copy") : Lang.F($"{made.Files.Count} smaller copies");
         return (title, sizes + rest);
     }
 }

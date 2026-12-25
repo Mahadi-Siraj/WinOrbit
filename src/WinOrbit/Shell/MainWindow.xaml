@@ -1,6 +1,7 @@
 <Window x:Class="WinOrbit.Shell.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:w="clr-namespace:WinOrbit"
         xmlns:d="clr-namespace:WinOrbit.Design"
         Title="WinOrbit" Width="1180" Height="780" MinWidth="880" MinHeight="580"
         WindowStartupLocation="CenterScreen" Background="Transparent" UseLayoutRounding="True"
@@ -45,11 +46,11 @@
                     <d:SelectionTrack Radius="15" Inset="1">
                         <ListBox x:Name="Nav" ItemContainerStyle="{StaticResource NavItem}" SelectionChanged="OnNav"
                                  ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.CanContentScroll="False"
-                                 AutomationProperties.Name="Sections" KeyboardNavigation.TabNavigation="Once"/>
+                                 AutomationProperties.Name="{w:Text 'Sections'}" KeyboardNavigation.TabNavigation="Once"/>
                     </d:SelectionTrack>
                 </Border>
                 <Button Grid.Row="2" x:Name="ProfileChip" Padding="8,9" Margin="0,12,0,0" Click="OnProfileChip"
-                        HorizontalContentAlignment="Stretch" AutomationProperties.Name="Switch profile" ToolTip="Switch profile">
+                        HorizontalContentAlignment="Stretch" AutomationProperties.Name="{w:Text 'Switch profile'}" ToolTip="{w:Text 'Switch profile'}">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="40"/>
@@ -60,7 +61,7 @@
                             <TextBlock x:Name="ProfileGlyph" Style="{StaticResource Icon}" Foreground="{DynamicResource T.Accent}" FontSize="15"/>
                         </Border>
                         <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="PROFILE" Style="{StaticResource Text.Label}" FontSize="10"/>
+                            <TextBlock Text="{w:Text 'PROFILE'}" Style="{StaticResource Text.Label}" FontSize="10"/>
                             <TextBlock x:Name="ProfileName" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
                         <TextBlock Grid.Column="2" Text="&#xE70D;" Style="{StaticResource Icon}" FontSize="10" Margin="7,0" Foreground="{DynamicResource T.Text3}"/>
@@ -86,11 +87,11 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource T.Text3}" Margin="0,0,8,0"/>
-                                <TextBlock x:Name="SearchHint" Grid.Column="1" Text="Search settings" FontSize="12.5" Foreground="{DynamicResource T.Text3}" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                                <TextBlock x:Name="SearchHint" Grid.Column="1" Text="{w:Text 'Search settings'}" FontSize="12.5" Foreground="{DynamicResource T.Text3}" VerticalAlignment="Center" IsHitTestVisible="False"/>
                                 <TextBlock Grid.Column="2" Text="Ctrl K" FontSize="11" Foreground="{DynamicResource T.Text3}" VerticalAlignment="Center" Margin="6,0,6,0" IsHitTestVisible="False"/>
                                 <TextBox x:Name="SearchBox" Grid.Column="1" Style="{StaticResource TextBox.Bare}" FontSize="12.5" VerticalAlignment="Center"
-                                         AutomationProperties.Name="Search settings" AutomationProperties.AcceleratorKey="Ctrl+K"
-                                         AutomationProperties.HelpText="Use Up and Down to choose a result. Enter moves to the setting."
+                                         AutomationProperties.Name="{w:Text 'Search settings'}" AutomationProperties.AcceleratorKey="Ctrl+K"
+                                         AutomationProperties.HelpText="{w:Text 'Use Up and Down to choose a result. Enter moves to the setting.'}"
                                          TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKey" LostKeyboardFocus="OnSearchLostFocus"/>
                             </Grid>
                         </Border>
@@ -105,9 +106,9 @@
                     </Grid>
 
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" WindowChrome.IsHitTestVisibleInChrome="True">
-                        <Button Style="{StaticResource Button.Caption}" Content="&#xE921;" Click="OnMinimize" AutomationProperties.Name="Minimise"/>
-                        <Button x:Name="MaxButton" Style="{StaticResource Button.Caption}" Content="&#xE922;" Click="OnMaximize" AutomationProperties.Name="Maximise"/>
-                        <Button Style="{StaticResource Button.Caption}" Content="&#xE8BB;" Click="OnClose" AutomationProperties.Name="Close"/>
+                        <Button Style="{StaticResource Button.Caption}" Content="&#xE921;" Click="OnMinimize" AutomationProperties.Name="{w:Text 'Minimise'}"/>
+                        <Button x:Name="MaxButton" Style="{StaticResource Button.Caption}" Content="&#xE922;" Click="OnMaximize" AutomationProperties.Name="{w:Text 'Maximise'}"/>
+                        <Button Style="{StaticResource Button.Caption}" Content="&#xE8BB;" Click="OnClose" AutomationProperties.Name="{w:Text 'Close'}"/>
                     </StackPanel>
                 </Grid>
 

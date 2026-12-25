@@ -24,8 +24,8 @@ internal static class Markup
     /// <summary>The colours to mark with. They sit on other people's pictures, so they are the same in every theme.</summary>
     internal static readonly (string Name, Color Colour)[] Colours =
     [
-        ("Red", Color.FromRgb(0xFF, 0x3B, 0x30)), ("Orange", Color.FromRgb(0xFF, 0x95, 0x00)), ("Yellow", Color.FromRgb(0xFF, 0xD6, 0x0A)),
-        ("Green", Color.FromRgb(0x30, 0xD1, 0x58)), ("Blue", Color.FromRgb(0x0A, 0x84, 0xFF)), ("Black", Color.FromRgb(0x11, 0x13, 0x18)), ("White", Colors.White),
+        (Lang.T("Red"), Color.FromRgb(0xFF, 0x3B, 0x30)), (Lang.T("Orange"), Color.FromRgb(0xFF, 0x95, 0x00)), (Lang.T("Yellow"), Color.FromRgb(0xFF, 0xD6, 0x0A)),
+        (Lang.T("Green"), Color.FromRgb(0x30, 0xD1, 0x58)), (Lang.T("Blue"), Color.FromRgb(0x0A, 0x84, 0xFF)), (Lang.T("Black"), Color.FromRgb(0x11, 0x13, 0x18)), (Lang.T("White"), Colors.White),
     ];
 
     /// <summary>How thick a line is: enough to see on a full screen, not too much on a small cut-out.</summary>

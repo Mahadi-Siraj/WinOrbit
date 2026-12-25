@@ -115,7 +115,7 @@ public sealed partial class LiveGlass
         var wait = RetryAfter(_failures, now);
         _failures.Add(now);
         _failures.RemoveAll(f => now - f >= TimeSpan.FromMinutes(10));
-        Stop(wait is null ? problem + " It failed several times, so it stays off until you turn it off and on." : problem);
+        Stop(wait is null ? Lang.F($"{problem} It failed several times, so it stays off until you turn it off and on.") : problem);
         if (wait is not { } w) return;
         _retry?.Stop();
         _retry = new DispatcherTimer(w, DispatcherPriority.Background, (_, _) =>
@@ -154,7 +154,7 @@ public sealed partial class LiveGlass
 
     // ----- the Microsoft Store version: Windows' permission to capture -----
     private const string Programmatic = "graphicsCaptureProgrammatic", Borderless = "graphicsCaptureWithoutBorder";
-    internal const string NoCapturePermission = "Windows hasn't allowed WinOrbit to capture the screen without a border. Allow it in Windows Settings › Privacy & security (Screenshot borders, and Screenshots and apps), then turn live glass off and on.";
+    internal static readonly string NoCapturePermission = Lang.T("Windows hasn't allowed WinOrbit to capture the screen without a border. Allow it in Windows Settings › Privacy & security (Screenshot borders, and Screenshots and apps), then turn live glass off and on.");
     private bool _asking, _asked;
 
     public enum CaptureStep { Go, Ask, Refused }
@@ -351,7 +351,7 @@ public sealed partial class LiveGlass
         if (_gpu is null)
         {
             try { _gpu = Gpu.Create(); }
-            catch (Exception ex) { Log.Warn("Live glass: " + ex.Message); Recover("The graphics card could not be used for it."); return; }
+            catch (Exception ex) { Log.Warn("Live glass: " + ex.Message); Recover(Lang.T("The graphics card could not be used for it.")); return; }
         }
         foreach (var mon in monitors.Where(m => want.Contains(m.Device) && !_feeds.ContainsKey(m.Device)))
         {
@@ -360,7 +360,7 @@ public sealed partial class LiveGlass
             {
                 Log.Warn("Live glass: " + ex.Message);
                 if (ex is NotSupportedException) Stop(ex.Message);
-                else Recover("Windows didn't allow the screen to be captured.");
+                else Recover(Lang.T("Windows didn't allow the screen to be captured."));
                 return;
             }
         }
@@ -542,7 +542,7 @@ public sealed partial class LiveGlass
     private void Fail(Exception ex)
     {
         Log.Error("Live glass", ex);
-        _ui.BeginInvoke(() => { if (_on) Recover("It stopped after a graphics error."); });
+        _ui.BeginInvoke(() => { if (_on) Recover(Lang.T("It stopped after a graphics error.")); });
     }
 
     // ------------------------------------------------------------------ one screen

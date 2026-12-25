@@ -92,28 +92,28 @@ public static class TimerCommand
     /// <summary>"5-minute timer", "1 h 30 min timer", "90-second timer".</summary>
     internal static string Describe(TimeSpan t)
     {
-        if (t.TotalSeconds < 60) return $"{(int)t.TotalSeconds}-second timer";
-        if (t.TotalMinutes < 60 && t.Seconds == 0) return $"{(int)t.TotalMinutes}-minute timer";
+        if (t.TotalSeconds < 60) return Lang.F($"{(int)t.TotalSeconds}-second timer");
+        if (t.TotalMinutes < 60 && t.Seconds == 0) return Lang.F($"{(int)t.TotalMinutes}-minute timer");
         var parts = new List<string>();
         if ((int)t.TotalHours > 0) parts.Add($"{(int)t.TotalHours} h");
         if (t.Minutes > 0) parts.Add($"{t.Minutes} min");
         if (t.Seconds > 0) parts.Add($"{t.Seconds} s");
-        if (parts.Count == 1 && t.Minutes == 0 && t.Seconds == 0) return $"{(int)t.TotalHours}-hour timer";
-        return string.Join(" ", parts) + " timer";
+        if (parts.Count == 1 && t.Minutes == 0 && t.Seconds == 0) return Lang.F($"{(int)t.TotalHours}-hour timer");
+        return Lang.F($"{string.Join(" ", parts)} timer");
     }
 
     /// <summary>The launcher result for a timer phrase, or null.</summary>
     internal static LauncherItem? Item(string query, TimerService timers)
     {
         if (Parse(query) is not { } c) return null;
-        var replaces = timers.IsActive ? $" · replaces the running {timers.Spoken}" : "";
+        var replaces = timers.IsActive ? Lang.F($" · replaces the running {timers.Spoken}") : "";
         return c.Mode switch
         {
-            TimerMode.Stopwatch => new LauncherItem { Kind = ItemKind.Action, Key = "act:stopwatch", Title = "Start the stopwatch", Subtitle = "Shows in the island" + replaces, Glyph = Design.Glyph.Stopwatch, Score = 10_000,
+            TimerMode.Stopwatch => new LauncherItem { Kind = ItemKind.Action, Key = "act:stopwatch", Title = Lang.T("Start the stopwatch"), Subtitle = Lang.F($"Shows in the island{replaces}"), Glyph = Design.Glyph.Stopwatch, Score = 10_000,
                 Run = () => { timers.SetMode(TimerMode.Stopwatch); timers.Start(); } },
-            TimerMode.Focus => new LauncherItem { Kind = ItemKind.Action, Key = "act:focus-n", Title = $"Start a {(int)c.Length.TotalMinutes}-minute focus", Subtitle = "Focus timer, then a break" + replaces, Glyph = Design.Glyph.Stopwatch, Score = 10_000,
+            TimerMode.Focus => new LauncherItem { Kind = ItemKind.Action, Key = "act:focus-n", Title = Lang.F($"Start a {(int)c.Length.TotalMinutes}-minute focus"), Subtitle = Lang.F($"Focus timer, then a break{replaces}"), Glyph = Design.Glyph.Stopwatch, Score = 10_000,
                 Run = () => { timers.SetMode(TimerMode.Focus, (int)c.Length.TotalMinutes); timers.Start(); } },
-            _ => new LauncherItem { Kind = ItemKind.Action, Key = "act:countdown", Title = c.Label is { } label ? $"{label}: {Describe(c.Length)}" : "Start a " + Describe(c.Length), Subtitle = "Counts down in the island; a sound and a card when it's done" + replaces, Glyph = Design.Glyph.Stopwatch, Score = 10_000,
+            _ => new LauncherItem { Kind = ItemKind.Action, Key = "act:countdown", Title = c.Label is { } label ? $"{label}: {Describe(c.Length)}" : Lang.F($"Start a {Describe(c.Length)}"), Subtitle = Lang.F($"Counts down in the island; a sound and a card when it's done{replaces}"), Glyph = Design.Glyph.Stopwatch, Score = 10_000,
                 Run = () => { timers.SetCountdown(c.Length, c.Label); timers.Start(); } },
         };
     }

@@ -141,7 +141,7 @@ public sealed class ProfileService
         ApplyBrightness(copy.Brightness);
         Log.Info($"Profile applied: {p.Name}{(automatic ? " (automation)" : "")}");
         Changed?.Invoke();
-        Hub.Island.Peek(Glyph.Profiles, $"{p.Name} profile");
+        Hub.Island.Peek(Glyph.Profiles, Lang.F($"{p.Name} profile"));
     }
 
     /// <summary>A profile by id or by name, ignoring case and spaces ("lofi", "Lo-fi", "night").</summary>
@@ -257,48 +257,48 @@ public sealed class ProfileService
     {
         new Profile
         {
-            Id = "study", Name = "Study", BuiltIn = true, Glyph = Glyph.Education, ThemeId = "study",
-            Description = "Clean desktop, a calm clock, focus timer and calendar. Notifications-free island.",
+            Id = "study", Name = Lang.T("Study"), BuiltIn = true, Glyph = Glyph.Education, ThemeId = "study",
+            Description = Lang.T("Clean desktop, a calm clock, focus timer and calendar. Notifications-free island."),
             Island = new IslandSettings { ShowMedia = false, PeekOnMediaChange = false, ModulesVersion = IslandSettings.LatestTabs, Modules = new() { "focus", "calendar", "notes", "media" } },
             Widgets = new() { W("clock", 260, 128, "stacked"), W("focus", 256, 264), W("calendar", 272, 268) },
             Layout = new LayoutSettings { Margin = 36, Spacing = 18 }
         },
         new Profile
         {
-            Id = "gaming", Name = "Gaming", BuiltIn = true, Glyph = Glyph.Game, ThemeId = "gaming",
-            Description = "Island tucked away and hidden in fullscreen, a compact monitor, minimal motion.",
+            Id = "gaming", Name = Lang.T("Gaming"), BuiltIn = true, Glyph = Glyph.Game, ThemeId = "gaming",
+            Description = Lang.T("Island tucked away and hidden in fullscreen, a compact monitor, minimal motion."),
             Island = new IslandSettings { AutoHide = true, HideInFullscreen = true, ShowDate = false, ShowSystem = true, PeekOnMediaChange = false, ModulesVersion = IslandSettings.LatestTabs, Modules = new() { "system", "media", "controls" } },
             Widgets = new() { W("system", 272, 250, "rings") },
             Layout = new LayoutSettings(), ReducedMotion = true
         },
         new Profile
         {
-            Id = "productivity", Name = "Productivity", BuiltIn = true, Glyph = Glyph.Work, ThemeId = "productivity",
-            Description = "Calendar, tasks, notes, media controls and a system monitor.",
+            Id = "productivity", Name = Lang.T("Productivity"), BuiltIn = true, Glyph = Glyph.Work, ThemeId = "productivity",
+            Description = Lang.T("Calendar, tasks, notes, media controls and a system monitor."),
             Island = new IslandSettings { ModulesVersion = IslandSettings.LatestTabs, Modules = new() { "media", "calendar", "focus", "notes", "system", "controls" } },
             Widgets = new() { W("calendar", 272, 268), W("tasks", 272, 250), W("media", 336, 128), W("system", 272, 250) },
             Layout = new LayoutSettings { Margin = 24, Spacing = 14 }
         },
         new Profile
         {
-            Id = "lofi", Name = "Lo-fi", BuiltIn = true, Glyph = Glyph.Music, ThemeId = "neon",
-            Description = "Music up front: a big clock, a visualiser and now playing in Neon glass. New songs pop up on the island.",
+            Id = "lofi", Name = Lang.T("Lo-fi"), BuiltIn = true, Glyph = Glyph.Music, ThemeId = "neon",
+            Description = Lang.T("Music up front: a big clock, a visualiser and now playing in Neon glass. New songs pop up on the island."),
             Island = new IslandSettings { ShowMedia = true, PeekOnMediaChange = true, ModulesVersion = IslandSettings.LatestTabs, Modules = new() { "media", "calendar", "controls" } },
             Widgets = new() { W("clock", 336, 160, "heavy", ("place", "center")), W("visualiser", 512, 96, "", ("place", "center")), W("media", 336, 128, "", ("place", "center")) },
             Layout = new LayoutSettings { Margin = 32, Spacing = 16 }
         },
         new Profile
         {
-            Id = "minimal", Name = "Minimal", BuiltIn = true, Glyph = Glyph.Personalize, ThemeId = "pure-liquid-glass",
-            Description = "Just your wallpaper, one elegant clock and a quiet island.",
+            Id = "minimal", Name = Lang.T("Minimal"), BuiltIn = true, Glyph = Glyph.Personalize, ThemeId = "pure-liquid-glass",
+            Description = Lang.T("Just your wallpaper, one elegant clock and a quiet island."),
             Island = new IslandSettings { ShowDate = false, ShowMedia = true, ModulesVersion = IslandSettings.LatestTabs, Modules = new() { "media", "calendar", "controls" } },
             Widgets = new() { W("clock", 360, 150, "", ("place", "center")) },
             Layout = new LayoutSettings()
         },
         new Profile
         {
-            Id = "night", Name = "Night", BuiltIn = true, Glyph = Glyph.Moon, ThemeId = "midnight",
-            Description = "Dark Midnight glass, reduced motion, dimmer display where supported.",
+            Id = "night", Name = Lang.T("Night"), BuiltIn = true, Glyph = Glyph.Moon, ThemeId = "midnight",
+            Description = Lang.T("Dark Midnight glass, reduced motion, dimmer display where supported."),
             Island = new IslandSettings { Opacity = 0.9, PeekOnMediaChange = false, ModulesVersion = IslandSettings.LatestTabs, Modules = new() { "media", "calendar", "controls" } },
             Widgets = new() { W("clock", 260, 128, "date") },
             Layout = new LayoutSettings(), ReducedMotion = true, Brightness = 35

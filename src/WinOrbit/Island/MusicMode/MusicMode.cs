@@ -162,7 +162,7 @@ public sealed class MusicMode : Window
         _m = source;
         if (_away = away) { Native.GetCursorPos(out _rested); _lastInput = StepAway.LastInput(); }
         _screen = IslandScreen();
-        Title = "Music Mode · WinOrbit";
+        Title = Lang.T("Music Mode · WinOrbit");
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;   // layered windows draw reliably on every GPU driver, where an ordinary one can stay blank
         ResizeMode = ResizeMode.NoResize;
@@ -173,11 +173,11 @@ public sealed class MusicMode : Window
         AllowDrop = true;
         SetResourceReference(FontFamilyProperty, "F.Family");
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
-        AutomationProperties.SetName(this, "Music Mode");
+        AutomationProperties.SetName(this, Lang.T("Music Mode"));
 
         _edge = new MusicEdge(source is SamplePlayer ? () => 0.5 : () => Math.Sqrt(Hub.Audio.Peak()));   // the sample makes no sound
         _scene.Children.Add(_backdrop);
-        _backdrop.Missed += () => { if (_closing) return; ShowPanel(); if (S.Picture.Length > 0) Hint("Your picture can’t be opened, so this is Aura. Choose another one in the options"); };
+        _backdrop.Missed += () => { if (_closing) return; ShowPanel(); if (S.Picture.Length > 0) Hint(Lang.T("Your picture can’t be opened, so this is Aura. Choose another one in the options")); };
         _scene.Children.Add(_edge);
         _scene.Children.Add(_stageHost);
         _scene.Children.Add(_night);
@@ -200,7 +200,7 @@ public sealed class MusicMode : Window
         _bigTitle = Label("", 30, FontWeights.Bold).With(t => { t.Margin = new Thickness(0, 26, 0, 0); t.TextAlignment = TextAlignment.Center; });
         _bigArtist = Label("", 17, FontWeights.Normal, 0.78).With(t => { t.Margin = new Thickness(0, 5, 0, 0); t.TextAlignment = TextAlignment.Center; });
         _note = Label("", 14, FontWeights.Normal, 0.72).With(t => { t.Margin = new Thickness(0, 20, 0, 0); t.TextAlignment = TextAlignment.Center; t.TextWrapping = TextWrapping.Wrap; });
-        _ask = Button("Show synced lyrics", "Show synced lyrics", () => Hub.AcceptOnline(a => a.AcceptLyrics(true)), solid: true).With(b => { b.HorizontalAlignment = HorizontalAlignment.Center; b.Margin = new Thickness(0, 16, 0, 0); });
+        _ask = Button(Lang.T("Show synced lyrics"), Lang.T("Show synced lyrics"), () => Hub.AcceptOnline(a => a.AcceptLyrics(true)), solid: true).With(b => { b.HorizontalAlignment = HorizontalAlignment.Center; b.Margin = new Thickness(0, 16, 0, 0); });
         _quiet = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 560, Margin = new Thickness(0, 90, 0, 0), Children = { _bigCover, _bigTitle, _bigArtist, _note, _ask } };
         _hud.Children.Add(_quiet);
 
@@ -209,7 +209,7 @@ public sealed class MusicMode : Window
         _title = Label("", 17, FontWeights.SemiBold);
         _artist = Label("", 13, FontWeights.Normal, 0.78).With(t => t.Margin = new Thickness(0, 1, 0, 3));
         _times = Label("", 11.5, FontWeights.SemiBold, 0.8).With(t => { t.VerticalAlignment = VerticalAlignment.Center; t.Margin = new Thickness(10, 0, 0, 0); System.Windows.Documents.Typography.SetNumeralAlignment(t, FontNumeralAlignment.Tabular); });
-        _seek = new Bar("Position in song", 2) { Width = 150, OfSong = true };
+        _seek = new Bar(Lang.T("Position in song"), 2) { Width = 150, OfSong = true };
         _seek.Dragging += v => { ShowTimes(TimeSpan.FromSeconds(_m.Duration.TotalSeconds * v)); Stir(); };
         _seek.Committed += v => Seek(_m.Duration.TotalSeconds * v);
         _card = new Grid
@@ -227,23 +227,23 @@ public sealed class MusicMode : Window
         _hud.Children.Add(_controls);
 
         // ---- the buttons, which show when the pointer moves
-        _shuffle = Button(Icon("\uE8B1", 15), "Shuffle", () => Try(_m.ToggleShuffleAsync(), _m.CanShuffle, "shuffle"), 40, 40, tip: "Shuffle (S)");
-        _prev = Button(Icon(Glyph.Previous, 18), "Previous song", () => _m.Previous(), 46, 46);
-        _play = Button(Icon(Glyph.Play, 22), "Play or pause", () => _m.PlayPause(), 60, 60, solid: true, tip: "Play or pause (Space)").With(b => b.Margin = new Thickness(8, 0, 8, 0));
-        _next = Button(Icon(Glyph.Next, 18), "Next song", () => _m.Next(), 46, 46);
-        _repeat = Button(Icon("\uE8EE", 15), "Repeat", () => Try(_m.CycleRepeatAsync(), _m.CanRepeat, "repeat"), 40, 40, tip: "Repeat (R)");
+        _shuffle = Button(Icon("\uE8B1", 15), Lang.T("Shuffle"), () => Try(_m.ToggleShuffleAsync(), _m.CanShuffle, Lang.T("Shuffle didn't change"), Lang.F($"{_m.Source} doesn't let other apps change shuffle")), 40, 40, tip: Lang.T("Shuffle (S)"));
+        _prev = Button(Icon(Glyph.Previous, 18), Lang.T("Previous song"), () => _m.Previous(), 46, 46);
+        _play = Button(Icon(Glyph.Play, 22), Lang.T("Play or pause"), () => _m.PlayPause(), 60, 60, solid: true, tip: Lang.T("Play or pause (Space)")).With(b => b.Margin = new Thickness(8, 0, 8, 0));
+        _next = Button(Icon(Glyph.Next, 18), Lang.T("Next song"), () => _m.Next(), 46, 46);
+        _repeat = Button(Icon("\uE8EE", 15), Lang.T("Repeat"), () => Try(_m.CycleRepeatAsync(), _m.CanRepeat, Lang.T("Repeat didn't change"), Lang.F($"{_m.Source} doesn't let other apps change repeat")), 40, 40, tip: Lang.T("Repeat (R)"));
         _transport = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Children = { _shuffle, _prev, _play, _next, _repeat } };
         _controls.Children.Add(_transport);
 
         _look = Label("", 13, FontWeights.SemiBold);
-        _looks = Button(new StackPanel { Orientation = Orientation.Horizontal, Children = { _look, Icon("\uE70E", 10).With(t => t.Margin = new Thickness(9, 1, 0, 0)) } }, "Choose a look", () => TogglePicker(!_picker!.IsVisible)).With(b => b.Background = Veil);
+        _looks = Button(new StackPanel { Orientation = Orientation.Horizontal, Children = { _look, Icon("\uE70E", 10).With(t => t.Margin = new Thickness(9, 1, 0, 0)) } }, Lang.T("Choose a look"), () => TogglePicker(!_picker!.IsVisible)).With(b => b.Background = Veil);
         _picker = new MusicPicker(PickStyle, () => (_m.Position.TotalSeconds - Shift, _m.Rate, _m.IsPlaying)) { Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom };
         _picker.MouseLeftButtonDown += (_, e) => e.Handled = true;
-        var options = Button(Icon(Glyph.Settings, 16), "Music Mode options", TogglePanel, 40, 40).With(b => { b.Margin = new Thickness(8, 0, 0, 0); b.Background = Veil; });
+        var options = Button(Icon(Glyph.Settings, 16), Lang.T("Music Mode options"), TogglePanel, 40, 40).With(b => { b.Margin = new Thickness(8, 0, 0, 0); b.Background = Veil; });
         _controls.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Children = { _looks, options } });
 
-        _size = Button(Icon("\uE73F", 14), "Show in a window", () => { S.Windowed = !S.Windowed; Hub.Store.Save(); Place(); }, 40, 40, tip: "Window or full screen (F)");
-        var close = Button(Icon("\uE8BB", 13), "Close Music Mode", Close, 40, 40, tip: "Close (Esc)");
+        _size = Button(Icon("\uE73F", 14), Lang.T("Show in a window"), () => { S.Windowed = !S.Windowed; Hub.Store.Save(); Place(); }, 40, 40, tip: Lang.T("Window or full screen (F)"));
+        var close = Button(Icon("\uE8BB", 13), Lang.T("Close Music Mode"), Close, 40, 40, tip: Lang.T("Close (Esc)"));
         _corner = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Children = { _size, close } };
         _controls.Children.Add(_corner);
 
@@ -255,23 +255,23 @@ public sealed class MusicMode : Window
             Hub.Store.Save();
             ShowBackdrop();
             ShowPanel();
-        }, ("aura", "Aura"), ("cover", "Cover"), ("spill", "Spill"), ("picture", "Picture"), ("black", "Black"));
-        _picture = Button("", "Choose a picture", ChoosePicture, 34).With(b => { b.Background = Veil; b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 8, 0, 0); });
+        }, ("aura", Lang.T("Aura")), ("cover", Lang.T("Cover")), ("spill", Lang.T("Spill")), ("picture", Lang.T("Picture")), ("black", Lang.T("Black")));
+        _picture = Button("", Lang.T("Choose a picture"), ChoosePicture, 34).With(b => { b.Background = Veil; b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 8, 0, 0); });
         _nudge = Label("", 13, FontWeights.SemiBold).With(t => { t.MinWidth = 62; t.TextAlignment = TextAlignment.Center; t.VerticalAlignment = VerticalAlignment.Center; });
         _estimated = Label("", 12, FontWeights.Normal, 0.72).With(t => { t.TextWrapping = TextWrapping.Wrap; t.Margin = new Thickness(0, 6, 0, 0); });
-        _volume = new Bar("Volume") { Margin = new Thickness(0, 4, 0, 0) };
+        _volume = new Bar(Lang.T("Volume")) { Margin = new Thickness(0, 4, 0, 0) };
         _volume.Dragging += v => { Audio.SetVolume(v, quiet: true); Stir(); };   // the bar shows the level; the island's meter stays away
         _volume.Committed += v => Audio.SetVolume(v, quiet: true);
         _sleep = new Choice(PickSleep, SleepChoices);
         _sleepText = Label("", 12, FontWeights.Normal, 0.72).With(t => { t.TextWrapping = TextWrapping.Wrap; t.Margin = new Thickness(0, 6, 0, 0); });
-        _sleepPart = new StackPanel { Visibility = _m is SamplePlayer ? Visibility.Collapsed : Visibility.Visible, Children = { Head("Fall asleep to it"), _sleep.With(b => b.HorizontalAlignment = HorizontalAlignment.Left), _sleepText } };
+        _sleepPart = new StackPanel { Visibility = _m is SamplePlayer ? Visibility.Collapsed : Visibility.Visible, Children = { Head(Lang.T("Fall asleep to it")), _sleep.With(b => b.HorizontalAlignment = HorizontalAlignment.Left), _sleepText } };
         _playerName = Label("", 13, FontWeights.SemiBold);
-        var player = Button(_playerName, "Choose which app to control", () => { }, 34).With(b => { b.Background = Veil; b.HorizontalAlignment = HorizontalAlignment.Left; });
-        player.Click += (_, _) => { if (_m is SamplePlayer) Hint("This is a preview: play music in any app and it shows here"); else ShowPlayers(player); };
-        _ownFile = Button("", "Lyrics file", OwnFile, 34).With(b => { b.Background = Veil; b.HorizontalAlignment = HorizontalAlignment.Left; });
-        _others = Button("Try others", "Try other words for this song", TryOthers, 34, tip: "Looks for another version of the words, and remembers it for this song").With(b => { b.Background = Veil; b.Margin = new Thickness(0, 0, 8, 0); });
-        _hide = Button("", "Hide", HideWords, 34).With(b => b.Background = Veil);
-        _wrong = new StackPanel { Children = { Head("Not the right words?"), new StackPanel { Orientation = Orientation.Horizontal, Children = { _others, _hide } } } };
+        var player = Button(_playerName, Lang.T("Choose which app to control"), () => { }, 34).With(b => { b.Background = Veil; b.HorizontalAlignment = HorizontalAlignment.Left; });
+        player.Click += (_, _) => { if (_m is SamplePlayer) Hint(Lang.T("This is a preview: play music in any app and it shows here")); else ShowPlayers(player); };
+        _ownFile = Button("", Lang.T("Lyrics file"), OwnFile, 34).With(b => { b.Background = Veil; b.HorizontalAlignment = HorizontalAlignment.Left; });
+        _others = Button(Lang.T("Try others"), Lang.T("Try other words for this song"), TryOthers, 34, tip: Lang.T("Looks for another version of the words, and remembers it for this song")).With(b => { b.Background = Veil; b.Margin = new Thickness(0, 0, 8, 0); });
+        _hide = Button("", Lang.T("Hide"), HideWords, 34).With(b => b.Background = Veil);
+        _wrong = new StackPanel { Children = { Head(Lang.T("Not the right words?")), new StackPanel { Orientation = Orientation.Horizontal, Children = { _others, _hide } } } };
         static TextBlock Head(string text) => Label(text, 12, FontWeights.SemiBold, 0.72).With(t => t.Margin = new Thickness(0, 16, 0, 7));
         _panel = new Border
         {
@@ -281,19 +281,19 @@ public sealed class MusicMode : Window
             {
                 Children =
                 {
-                    Head("Background"), _background.With(b => b.HorizontalAlignment = HorizontalAlignment.Left), _picture,
-                    Head("Word timing for this song"),
+                    Head(Lang.T("Background")), _background.With(b => b.HorizontalAlignment = HorizontalAlignment.Left), _picture,
+                    Head(Lang.T("Word timing for this song")),
                     new StackPanel { Orientation = Orientation.Horizontal, Children =
                     {
-                        Button("Sooner", "Show the words sooner", () => Nudge(-0.1), 34, tip: "Sooner ( [ )").With(b => b.Background = Veil), _nudge,
-                        Button("Later", "Show the words later", () => Nudge(0.1), 34, tip: "Later ( ] )").With(b => b.Background = Veil),
+                        Button(Lang.T("Sooner"), Lang.T("Show the words sooner"), () => Nudge(-0.1), 34, tip: Lang.T("Sooner ( [ )")).With(b => b.Background = Veil), _nudge,
+                        Button(Lang.T("Later"), Lang.T("Show the words later"), () => Nudge(0.1), 34, tip: Lang.T("Later ( ] )")).With(b => b.Background = Veil),
                     } },
                     _estimated,
                     _wrong,
-                    Head("Your own lyrics"), _ownFile,
-                    Head("Volume"), _volume,
+                    Head(Lang.T("Your own lyrics")), _ownFile,
+                    Head(Lang.T("Volume")), _volume,
                     _sleepPart,
-                    Head("Player"), player,
+                    Head(Lang.T("Player")), player,
                 },
             } },
         };
@@ -308,7 +308,7 @@ public sealed class MusicMode : Window
 
         _stages["lines"] = _column;
         _column.Redraw += Frame;
-        _column.Picked += at => { if (_m.CanSeek) Seek(at + Shift); else Hint($"{_m.Source} doesn't let other apps jump to a line"); };
+        _column.Picked += at => { if (_m.CanSeek) Seek(at + Shift); else Hint(Lang.F($"{_m.Source} doesn't let other apps jump to a line")); };
 
         _wake.Tick += (_, _) => { _wake.Stop(); Frame(); };
         _idle.Tick += (_, _) => { if (_panel.IsVisible || _picker.IsVisible || _controls.IsKeyboardFocusWithin && _showedByKey || _seek.IsDragging) return; _idle.Stop(); ShowControls(false); };
@@ -442,7 +442,7 @@ public sealed class MusicMode : Window
         }
         Round();
         ((TextBlock)_size.Content).Text = InWindow ? "\uE740" : "\uE73F";
-        AutomationProperties.SetName(_size, InWindow ? "Fill the screen" : "Show in a window");
+        AutomationProperties.SetName(_size, InWindow ? Lang.T("Fill the screen") : Lang.T("Show in a window"));
         Look();
     }
 
@@ -603,7 +603,7 @@ public sealed class MusicMode : Window
     {
         var now = DateTime.Now;
         _time.Text = Fmt.Time(now, Hub.Settings.General.Use24Hour);
-        _date.Text = now.ToString("dddd d MMMM");
+        _date.Text = Fmt.On(now, "dddd d MMMM");
         _minute.Interval = TimeSpan.FromSeconds(60 - now.Second) + TimeSpan.FromMilliseconds(40);
         _minute.Start();
         // What never changes place can leave a mark on an OLED screen, so clock and song move a few pixels as the minute changes.
@@ -617,7 +617,7 @@ public sealed class MusicMode : Window
         var known = _m.HasTrack && _m.Duration > TimeSpan.Zero;
         _seek.Visibility = _times.Visibility = known ? Visibility.Visible : Visibility.Hidden;
         _seek.Interactive = _m.CanSeek;
-        _seek.ToolTip = !_m.CanSeek ? $"{_m.Source} doesn't let other apps change the position" : _chorus.Count > 0 ? "C goes to the next chorus" : null;
+        _seek.ToolTip = !_m.CanSeek ? Lang.F($"{_m.Source} doesn't let other apps change the position") : _chorus.Count > 0 ? Lang.T("C goes to the next chorus") : null;
         _seek.Marks = known ? SongShape.Marks(_chorus, Shift, _m.Duration.TotalSeconds) : [];
         if (!known || _seek.IsDragging) return;
         _seek.Value = _m.Position.TotalSeconds / _m.Duration.TotalSeconds;
@@ -642,16 +642,16 @@ public sealed class MusicMode : Window
         if (_m.IsPlaying) Hub.Sleep.Wake();
         var m = _m;
         var artist = string.Join(" · ", new[] { m.Artist, m.Album }.Where(s => !string.IsNullOrWhiteSpace(s)));
-        _title.Text = _bigTitle.Text = m.HasTrack ? m.DisplayTitle : "Nothing is playing";
-        _artist.Text = _bigArtist.Text = m.HasTrack ? artist : "Start music or a video in any app";
-        _playerName.Text = m.HasTrack && m.Source.Length > 0 ? m.Source : "No player";
+        _title.Text = _bigTitle.Text = m.HasTrack ? m.DisplayTitle : Lang.T("Nothing is playing");
+        _artist.Text = _bigArtist.Text = m.HasTrack ? artist : Lang.T("Start music or a video in any app");
+        _playerName.Text = m.HasTrack && m.Source.Length > 0 ? m.Source : Lang.T("No player");
         ((TextBlock)_play.Content).Text = m.IsPlaying ? Glyph.Pause : Glyph.Play;
-        AutomationProperties.SetName(_play, m.IsPlaying ? "Pause" : "Play");
+        AutomationProperties.SetName(_play, m.IsPlaying ? Lang.T("Pause") : Lang.T("Play"));
         _play.IsEnabled = _prev.IsEnabled = _next.IsEnabled = m.HasTrack;
-        Toggle(_shuffle, "Shuffle", m.CanShuffle, m.Shuffle == true);
-        Toggle(_repeat, "Repeat", m.CanRepeat, m.Repeat is MediaRepeat.List or MediaRepeat.Track);
+        Toggle(_shuffle, Lang.T("Shuffle"), m.CanShuffle, m.Shuffle == true);
+        Toggle(_repeat, Lang.T("Repeat"), m.CanRepeat, m.Repeat is MediaRepeat.List or MediaRepeat.Track);
         ((TextBlock)_repeat.Content).Text = m.Repeat == MediaRepeat.Track ? "\uE8ED" : "\uE8EE";
-        _repeat.ToolTip = m.Repeat switch { MediaRepeat.List => "Repeating all (R)", MediaRepeat.Track => "Repeating this song (R)", _ => "Repeat (R)" };
+        _repeat.ToolTip = m.Repeat switch { MediaRepeat.List => Lang.T("Repeating all (R)"), MediaRepeat.Track => Lang.T("Repeating this song (R)"), _ => Lang.T("Repeat (R)") };
         Dim();
         var song = _songKey;
         _songKey = m.HasTrack ? MusicModeSettings.SongKey(m.Title, m.Artist) : "";
@@ -668,13 +668,13 @@ public sealed class MusicMode : Window
     {
         b.Opacity = allowed ? 1 : 0.35;
         b.Background = on && allowed ? VeilOver : Brushes.Transparent;
-        AutomationProperties.SetItemStatus(b, on ? "On" : "Off");
-        AutomationProperties.SetName(b, on ? name + ", on" : name);
+        AutomationProperties.SetItemStatus(b, on ? Lang.T("On") : Lang.T("Off"));
+        AutomationProperties.SetName(b, on ? Lang.F($"{name}, on") : name);
     }
 
-    private async void Try(Task<bool> change, bool allowed, string what)
+    private async void Try(Task<bool> change, bool allowed, string stuck, string refused)
     {
-        if (!await change) Hint(allowed ? $"{char.ToUpper(what[0])}{what[1..]} didn't change" : $"{_m.Source} doesn't let other apps change {what}");
+        if (!await change) Hint(allowed ? stuck : refused);
     }
 
     private void ShowArt()
@@ -756,15 +756,15 @@ public sealed class MusicMode : Window
         var version = ++_lyricsVersion;
         if (!sameSong) SetWords([], null);   // another recording of the same song keeps its words until the new ones are here
         if (!m.HasTrack) { Note(""); return; }
-        if (!words.IsCompleted && _quietOnly) Note("Looking for the words…");
+        if (!words.IsCompleted && _quietOnly) Note(Lang.T("Looking for the words…"));
         var lines = await words;
         if (version != _lyricsVersion) return;
         var sung = lines is { Count: > 0 } ? LyricTiming.Build(lines, m.Duration.TotalSeconds) : [];
         var plain = sung.Count == 0 && m is not SamplePlayer ? Hub.Lyrics.Plain : null;
         SetWords(sung, plain);
         if (sung.Count > 0 || plain is not null) return;
-        if (Hub.Lyrics.Enabled) Note(CanOwn && Hub.Lyrics.TurnedDown(_m.Title, _m.Artist) ? "You turned the words off for this song. The options bring them back." : "No words found for this song.");
-        else Note("See the words in time with the song? WinOrbit looks them up at lrclib.net, a free lyrics site. It sends the song’s title, artist, album and length, and nothing about you.", ask: true);
+        if (Hub.Lyrics.Enabled) Note(CanOwn && Hub.Lyrics.TurnedDown(_m.Title, _m.Artist) ? Lang.T("You turned the words off for this song. The options bring them back.") : Lang.T("No words found for this song."));
+        else Note(Lang.T("See the words in time with the song? WinOrbit looks them up at lrclib.net, a free lyrics site. It sends the song’s title, artist, album and length, and nothing about you."), ask: true);
     }
 
     private void SetWords(IReadOnlyList<SungLine> lines, string? plain)
@@ -776,8 +776,8 @@ public sealed class MusicMode : Window
         _quietOnly = lines.Count == 0 && plain is null;
         ShowStage();
         ShowPanel();
-        if (plain is not null) Hint(Hub.Lyrics.Placing ? "These words were timed to another version. WinOrbit is listening for where they go."
-            : "These words have no times, so they don’t follow the song. Scroll to read them.");
+        if (plain is not null) Hint(Hub.Lyrics.Placing ? Lang.T("These words were timed to another version. WinOrbit is listening for where they go.")
+            : Lang.T("These words have no times, so they don’t follow the song. Scroll to read them."));
     }
 
     private void Note(string text, bool ask = false)
@@ -835,7 +835,7 @@ public sealed class MusicMode : Window
     {
         S.Style = style;
         Hub.Store.Save();
-        if (_plain is not null && style != "lines") Hint("This song’s words have no times, so they can only be shown as lines");
+        if (_plain is not null && style != "lines") Hint(Lang.T("This song’s words have no times, so they can only be shown as lines"));
         ShowStage();
     }
 
@@ -845,12 +845,12 @@ public sealed class MusicMode : Window
         S.SetNudge(_songKey, CurrentNudge + by);
         Hub.Store.Save();
         ShowPanel();
-        Hint("Words " + NudgeText(CurrentNudge));
+        Hint(Lang.F($"Words {NudgeText(CurrentNudge)}"));
         _fall.Snap();   // other words may be due now
         Frame();
     }
 
-    internal static string NudgeText(double seconds) => Math.Abs(seconds) < 0.05 ? "on time" : $"{Math.Abs(seconds):0.0} s {(seconds < 0 ? "sooner" : "later")}";
+    internal static string NudgeText(double seconds) => Math.Abs(seconds) < 0.05 ? Lang.T("on time") : $"{Math.Abs(seconds):0.0} s {(seconds < 0 ? Lang.T("sooner") : Lang.T("later"))}";
 
     private bool _trying;
     private async void TryOthers()
@@ -859,14 +859,14 @@ public sealed class MusicMode : Window
         _trying = true;
         try
         {
-            Hint("Looking for other words…");
+            Hint(Lang.T("Looking for other words…"));
             var answer = await Hub.Lyrics.TryOthersAsync();
             if (_closing) return;
-            if (answer is LyricsService.Others.Found) Hint(_plain is null ? "Are these better? They are kept for this song" : "Other words, but without times. They are kept for this song");
-            else if (answer is LyricsService.Others.Timing) Hint("The same words with other times. They are kept for this song");
-            else if (answer is LyricsService.Others.First) Hint("That was the last one, so here is the first again");
-            else if (answer is LyricsService.Others.None) Hint("There are no other words for this song. You can add a lyrics file, or hide these");
-            else if (answer is LyricsService.Others.NoAnswer) Hint("The lyrics site didn’t answer. Try again in a moment");
+            if (answer is LyricsService.Others.Found) Hint(_plain is null ? Lang.T("Are these better? They are kept for this song") : Lang.T("Other words, but without times. They are kept for this song"));
+            else if (answer is LyricsService.Others.Timing) Hint(Lang.T("The same words with other times. They are kept for this song"));
+            else if (answer is LyricsService.Others.First) Hint(Lang.T("That was the last one, so here is the first again"));
+            else if (answer is LyricsService.Others.None) Hint(Lang.T("There are no other words for this song. You can add a lyrics file, or hide these"));
+            else if (answer is LyricsService.Others.NoAnswer) Hint(Lang.T("The lyrics site didn’t answer. Try again in a moment"));
         }
         catch (Exception ex) { Log.WarnOnce("Other lyrics", ex); }
         finally { _trying = false; }
@@ -878,7 +878,7 @@ public sealed class MusicMode : Window
         var hide = _lines.Count > 0 || _plain is not null;
         if (!hide && !Hub.Lyrics.TurnedDown(_m.Title, _m.Artist)) return;   // a second press, while they are being looked up
         Hub.Lyrics.Hide(_m.Title, _m.Artist, hide);
-        Hint(hide ? "No words for this song from now on" : "Looking for the words…");
+        Hint(hide ? Lang.T("No words for this song from now on") : Lang.T("Looking for the words…"));
         ShowPanel();
     }
 
@@ -893,23 +893,23 @@ public sealed class MusicMode : Window
         if (!CanOwn) { HintNoSong(); return; }
         if (HasOwn)
         {
-            if (Hub.Lyrics.Own!.Remove(_m.Title, _m.Artist)) { Hint("Your lyrics file was removed from this song"); Hub.Lyrics.OwnChanged(); ShowPanel(); }
-            else Hint("The lyrics file couldn’t be removed");
+            if (Hub.Lyrics.Own!.Remove(_m.Title, _m.Artist)) { Hint(Lang.T("Your lyrics file was removed from this song")); Hub.Lyrics.OwnChanged(); ShowPanel(); }
+            else Hint(Lang.T("The lyrics file couldn’t be removed"));
             return;
         }
         // The next song may start while the user is still choosing.
         var (title, artist, name) = (_m.Title, _m.Artist, _m.DisplayTitle);
-        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Choose a lyrics file for " + name, Filter = "Synced lyrics (*.lrc)|*.lrc|Text files (*.txt)|*.txt" };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = Lang.F($"Choose a lyrics file for {name}"), Filter = Lang.T("Synced lyrics") + " (*.lrc)|*.lrc|" + Lang.T("Text files") + " (*.txt)|*.txt" };
         if (dialog.ShowDialog(this) == true) AddOwn(title, artist, name, dialog.FileName);
     }
 
-    private void HintNoSong() => Hint(_m is SamplePlayer || !_m.HasTrack ? "Play a song first, then add its lyrics" : $"{_m.Source} doesn’t say which song this is, so its lyrics can’t be kept");
+    private void HintNoSong() => Hint(_m is SamplePlayer || !_m.HasTrack ? Lang.T("Play a song first, then add its lyrics") : Lang.F($"{_m.Source} doesn’t say which song this is, so its lyrics can’t be kept"));
 
     private void AddOwn(string title, string artist, string name, string file)
     {
         if (_closing) return;
         if (Hub.Lyrics.Own?.Add(title, artist, file) is { } problem) { Hint(problem); return; }
-        Hint("Lyrics added to " + name);
+        Hint(Lang.F($"Lyrics added to {name}"));
         Hub.Lyrics.OwnChanged();
         ShowPanel();
     }
@@ -996,20 +996,20 @@ public sealed class MusicMode : Window
         _fall.Release(Stage, _floor);
     }
 
-    private static readonly (string Id, string Name)[] SleepChoices = [("off", "Off"), ("15", "15 min"), ("30", "30 min"), ("60", "1 hour"), ("song", "This song")];
+    private static readonly (string Id, string Name)[] SleepChoices = [("off", Lang.T("Off")), ("15", Lang.T("15 min")), ("30", Lang.T("30 min")), ("60", Lang.T("1 hour")), ("song", Lang.T("This song"))];
 
     private void PickSleep(string id)
     {
         if (id == "off") Hub.Sleep.Cancel();
         else if (id != "song") Hub.Sleep.Start(TimeSpan.FromMinutes(int.Parse(id)));
-        else if (!Hub.Sleep.StartAfterSong()) Hint("Nothing is playing");
+        else if (!Hub.Sleep.StartAfterSong()) Hint(Lang.T("Nothing is playing"));
         ShowSleep();
     }
 
     private void ShowSleep()
     {
         _sleep.Pick(!Hub.Sleep.Active ? "off" : Hub.Sleep.AfterSong ? "song" : Hub.Sleep.Length is { } l ? $"{l.TotalMinutes:0.##}" : "");
-        _sleepText.Text = Hub.Sleep.Active ? Launcher.SleepCommand.Words(Hub.Sleep) + ". The sound and the light fade first." : "The music fades out and pauses by itself.";
+        _sleepText.Text = Hub.Sleep.Active ? Lang.F($"{Launcher.SleepCommand.Words(Hub.Sleep)}. The sound and the light fade first.") : Lang.T("The music fades out and pauses by itself.");
     }
 
     private void OnSleep()
@@ -1053,18 +1053,18 @@ public sealed class MusicMode : Window
         if (!_panel.IsVisible) return;
         _background.Pick(S.Background);
         _picture.Visibility = S.Background == "picture" ? Visibility.Visible : Visibility.Collapsed;
-        _picture.Content = _backdrop.Failed ? "Can’t open it. Choose another…" : "Choose another picture…";
+        _picture.Content = _backdrop.Failed ? Lang.T("Can’t open it. Choose another…") : Lang.T("Choose another picture…");
         AutomationProperties.SetName(_picture, (string)_picture.Content);
         _nudge.Text = NudgeText(CurrentNudge);
-        _estimated.Text = _lines.Count == 0 ? "" : _lines.Count(l => l.Exact) * 2 > _lines.Count ? "This song’s lyrics say when each word is sung." : "Word timing is estimated: these lyrics only say when each line starts.";
+        _estimated.Text = _lines.Count == 0 ? "" : _lines.Count(l => l.Exact) * 2 > _lines.Count ? Lang.T("This song’s lyrics say when each word is sung.") : Lang.T("Word timing is estimated: these lyrics only say when each line starts.");
         _estimated.Visibility = _lines.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        _ownFile.Content = HasOwn ? "Remove your lyrics file" : "Add a lyrics file (.lrc)…";
+        _ownFile.Content = HasOwn ? Lang.T("Remove your lyrics file") : Lang.T("Add a lyrics file (.lrc)…");
         AutomationProperties.SetName(_ownFile, (string)_ownFile.Content);
         var words = _lines.Count > 0 || _plain is not null;
         var off = !words && CanOwn && Hub.Lyrics.TurnedDown(_m.Title, _m.Artist);
         _wrong.Visibility = CanOwn && Hub.Lyrics.Enabled && !HasOwn && (words || off) ? Visibility.Visible : Visibility.Collapsed;
         _others.Visibility = words ? Visibility.Visible : Visibility.Collapsed;
-        _hide.Content = off ? "Show the words again" : "Hide for this song";
+        _hide.Content = off ? Lang.T("Show the words again") : Lang.T("Hide for this song");
         AutomationProperties.SetName(_hide, (string)_hide.Content);
         _volume.Value = Audio.GetVolume() ?? 0;
         ShowSleep();
@@ -1127,9 +1127,9 @@ public sealed class MusicMode : Window
     /// <summary>Skip to the good part.</summary>
     private void Chorus()
     {
-        if (!_m.CanSeek) { if (_m.HasTrack) Hint($"{_m.Source} doesn't let other apps change the position"); return; }
+        if (!_m.CanSeek) { if (_m.HasTrack) Hint(Lang.F($"{_m.Source} doesn't let other apps change the position")); return; }
         if (SongShape.Next(_chorus, _m.Position.TotalSeconds - Shift) is { } at) Seek(at + Shift);
-        else Hint(_lines.Count > 0 ? "No part of this song clearly comes back" : "The chorus is found from the song’s timed words, and there are none");
+        else Hint(_lines.Count > 0 ? Lang.T("No part of this song clearly comes back") : Lang.T("The chorus is found from the song’s timed words, and there are none"));
     }
 
     /// <summary>The player switcher: follow whichever app plays, or stick with one (also used by the island's media tab).</summary>
@@ -1137,23 +1137,23 @@ public sealed class MusicMode : Window
     {
         var players = await Hub.Media.PlayersAsync();
         var menu = new ContextMenu { PlacementTarget = anchor, Placement = PlacementMode.Bottom };
-        var auto = new MenuItem { Header = "Follow whatever is playing", IsChecked = Hub.Media.Pinned is null };
+        var auto = new MenuItem { Header = Lang.T("Follow whatever is playing"), IsChecked = Hub.Media.Pinned is null };
         auto.Click += (_, _) => Hub.Media.Follow(null);
         menu.Items.Add(auto);
         if (players.Count > 0) menu.Items.Add(new Separator());
         foreach (var p in players)
         {
-            var what = p.Title.Length > 0 ? (p.Artist.Length > 0 ? $"{p.Title} · {p.Artist}" : p.Title) : p.Playing ? "Playing" : "Paused";
-            var item = new MenuItem { Header = $"{p.Name}  —  {(what.Length <= 46 ? what : what[..45].TrimEnd() + "…")}", IsChecked = Hub.Media.Pinned == p.Id || (Hub.Media.Pinned is null && p.Shown), ToolTip = p.Playing ? "Playing" : "Paused" };
+            var what = p.Title.Length > 0 ? (p.Artist.Length > 0 ? $"{p.Title} · {p.Artist}" : p.Title) : p.Playing ? Lang.T("Playing") : Lang.T("Paused");
+            var item = new MenuItem { Header = $"{p.Name}  —  {(what.Length <= 46 ? what : what[..45].TrimEnd() + "…")}", IsChecked = Hub.Media.Pinned == p.Id || (Hub.Media.Pinned is null && p.Shown), ToolTip = p.Playing ? Lang.T("Playing") : Lang.T("Paused") };
             item.Click += (_, _) => Hub.Media.Follow(p.Id);
             menu.Items.Add(item);
         }
-        if (players.Count == 0) menu.Items.Add(new MenuItem { Header = "No other apps are playing", IsEnabled = false });
+        if (players.Count == 0) menu.Items.Add(new MenuItem { Header = Lang.T("No other apps are playing"), IsEnabled = false });
         var hidden = Hub.Settings.Island.HiddenPlayers.ToList();
         var shown = Hub.Media.HasSession ? Hub.Media.Source : "";
         if (shown.Length > 0 || hidden.Count > 0) menu.Items.Add(new Separator());
-        if (shown.Length > 0) Choice($"Don’t show {shown} in WinOrbit", shown, true);
-        foreach (var name in hidden) Choice($"Show {name} again", name, false);
+        if (shown.Length > 0) Choice(Lang.F($"Don’t show {shown} in WinOrbit"), shown, true);
+        foreach (var name in hidden) Choice(Lang.F($"Show {name} again"), name, false);
         void Choice(string text, string name, bool hide)
         {
             var item = new MenuItem { Header = text };

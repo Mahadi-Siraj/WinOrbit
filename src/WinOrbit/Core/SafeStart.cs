@@ -25,16 +25,16 @@ internal static class SafeStart
 
     internal static readonly Extra[] Extras =
     [
-        new("graphics", "Drawing on the graphics card", s => { if (s.General.LowMemoryMode) return null; s.General.LowMemoryMode = true; return "on"; }, (s, _) => s.General.LowMemoryMode = false),
-        Switch("live-glass", "Live glass", s => s.General.LiveGlass, (s, on) => s.General.LiveGlass = on),
-        Switch("wallpaper", "Following a moving wallpaper", s => s.LiveWallpaperCapture, (s, on) => s.LiveWallpaperCapture = on),
-        new("weather", "Weather in the glass", s => { var was = s.Island.WeatherInGlass; if (was == "Off") return null; s.Island.WeatherInGlass = "Off"; return was; }, (s, was) => s.Island.WeatherInGlass = was),
-        Switch("glow", "Screen glow", s => s.Feedback.Glow, (s, on) => s.Feedback.Glow = on),
-        Switch("widgets", "Widgets on the desktop", s => s.Layout.WidgetsVisible, (s, on) => s.Layout.WidgetsVisible = on),
-        Switch("game-bar", "Game bar by itself", s => s.GameBar.AutoInGames, (s, on) => s.GameBar.AutoInGames = on),
-        Switch("bars", "Bars that follow the music", s => s.Island.AudioReactive, (s, on) => s.Island.AudioReactive = on),
-        Switch("notifications", "Windows notifications", s => s.Island.Notifications, (s, on) => s.Island.Notifications = on),
-        Switch("activities", "Activities from other apps", s => s.Island.AppActivities, (s, on) => s.Island.AppActivities = on)
+        new("graphics", Lang.T("Drawing on the graphics card"), s => { if (s.General.LowMemoryMode) return null; s.General.LowMemoryMode = true; return "on"; }, (s, _) => s.General.LowMemoryMode = false),
+        Switch("live-glass", Lang.T("Live glass"), s => s.General.LiveGlass, (s, on) => s.General.LiveGlass = on),
+        Switch("wallpaper", Lang.T("Following a moving wallpaper"), s => s.LiveWallpaperCapture, (s, on) => s.LiveWallpaperCapture = on),
+        new("weather", Lang.T("Weather in the glass"), s => { var was = s.Island.WeatherInGlass; if (was == "Off") return null; s.Island.WeatherInGlass = "Off"; return was; }, (s, was) => s.Island.WeatherInGlass = was),
+        Switch("glow", Lang.T("Screen glow"), s => s.Feedback.Glow, (s, on) => s.Feedback.Glow = on),
+        Switch("widgets", Lang.T("Widgets on the desktop"), s => s.Layout.WidgetsVisible, (s, on) => s.Layout.WidgetsVisible = on),
+        Switch("game-bar", Lang.T("Game bar by itself"), s => s.GameBar.AutoInGames, (s, on) => s.GameBar.AutoInGames = on),
+        Switch("bars", Lang.T("Bars that follow the music"), s => s.Island.AudioReactive, (s, on) => s.Island.AudioReactive = on),
+        Switch("notifications", Lang.T("Windows notifications"), s => s.Island.Notifications, (s, on) => s.Island.Notifications = on),
+        Switch("activities", Lang.T("Activities from other apps"), s => s.Island.AppActivities, (s, on) => s.Island.AppActivities = on)
     ];
 
     internal static int Begin() => Begin(Count);

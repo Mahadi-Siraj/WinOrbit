@@ -155,8 +155,8 @@ internal sealed class RecordWidget : WidgetView
     {
         var has = _m.HasTrack;
         _song = Song;
-        _title.Text = has ? _m.DisplayTitle : "Nothing playing";
-        _under.Text = has ? string.IsNullOrWhiteSpace(_m.Artist) ? _m.Source : _m.Artist : "Start music in any app";
+        _title.Text = has ? _m.DisplayTitle : Lang.T("Nothing playing");
+        _under.Text = has ? string.IsNullOrWhiteSpace(_m.Artist) ? _m.Source : _m.Artist : Lang.T("Start music in any app");
         _play.Content = Playing ? Glyph.Pause : Glyph.Play;
         var cover = (has ? Plan(ActualWidth, ActualHeight).Side > 150 ? _m.LargeArt ?? _m.Art : _m.Art : null) ?? (_blank ??= MadeCover.Draw("WinOrbit", "", 512));
         if ((_sleeve.Background as ImageBrush)?.ImageSource != cover)
@@ -172,7 +172,7 @@ internal sealed class RecordWidget : WidgetView
     }
 
     private void Describe() => AutomationProperties.SetName(this, _m.HasTrack
-        ? $"Record. {_title.Text}, {_under.Text}. {(Playing ? "Playing" : "Paused")}" : "Record. Nothing playing");
+        ? Lang.F($"Record. {_title.Text}, {_under.Text}. {(Playing ? Lang.T("Playing") : Lang.T("Paused"))}") : Lang.T("Record. Nothing playing"));
 
     private double Share01 => _m.Duration > TimeSpan.Zero ? Math.Clamp((_holding ? _held : _m.Position.TotalSeconds) / _m.Duration.TotalSeconds, 0, 1) : -1;
     private void Needle() => _disc.Show(_m.HasTrack ? Share01 : -1, _m is MediaService && Hub.SongReliefs?.Current is { } shape ? shape : null);
@@ -242,7 +242,7 @@ internal sealed class RecordWidget : WidgetView
         _disc.Angle += degrees;
         var length = _m.Duration.TotalSeconds;
         _held = Math.Clamp(_held + degrees / 360 * SecondsATurn(length), 0, Math.Max(0, length - 1));
-        if (_handTurn > 4) _under.Text = $"{Clock(_held)} of {Clock(length)}";
+        if (_handTurn > 4) _under.Text = Lang.F($"{Clock(_held)} of {Clock(length)}");
         Needle();
     }
 

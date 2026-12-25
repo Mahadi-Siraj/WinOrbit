@@ -123,8 +123,8 @@ internal static class FileSearch
     internal static LauncherItem None(string text) => new()
     {
         Kind = ItemKind.File, Key = NoneKey, Glyph = Design.Glyph.Page,
-        Title = !Worth(text) ? "Type a little more of the name" : _last?.Asked == text ? "No file of that name" : "Looking…",
-        Subtitle = _last?.Asked == text ? "Only folders that Windows Search indexes are looked through" : "Files and folders by name"
+        Title = !Worth(text) ? Lang.T("Type a little more of the name") : _last?.Asked == text ? Lang.T("No file of that name") : Lang.T("Looking…"),
+        Subtitle = _last?.Asked == text ? Lang.T("Only folders that Windows Search indexes are looked through") : Lang.T("Files and folders by name")
     };
 
     /// <summary>Best name first, then the one changed last. Files already in the list, and shortcuts, are left out.</summary>
@@ -152,7 +152,7 @@ internal static class FileSearch
     internal static string Where(string path, string home)
     {
         var folder = Path.GetDirectoryName(path) ?? path;
-        if (folder.Equals(home, StringComparison.OrdinalIgnoreCase)) return "Your user folder";
+        if (folder.Equals(home, StringComparison.OrdinalIgnoreCase)) return Lang.T("Your user folder");
         if (folder.StartsWith(home + "\\", StringComparison.OrdinalIgnoreCase)) folder = folder[(home.Length + 1)..];
         var parts = folder.Split('\\', StringSplitOptions.RemoveEmptyEntries);
         return string.Join(" › ", parts.Length <= 4 ? parts : [parts[0], "…", .. parts[^2..]]);
@@ -169,7 +169,7 @@ internal static class FileSearch
         return new LauncherItem
         {
             Kind = ItemKind.File, Key = "file", Title = f.Name, Glyph = f.Folder ? Design.Glyph.Folder : Design.Glyph.Page,
-            Subtitle = (shows ? "Show in its folder · " : "") + Where(f.Path, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
+            Subtitle = (shows ? Lang.T("Show in its folder · ") : "") + Where(f.Path, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
             File = () => new(f.Path),
             Run = () =>
             {
