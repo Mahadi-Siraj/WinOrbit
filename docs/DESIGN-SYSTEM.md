@@ -34,7 +34,7 @@ Set by `ThemeEngine` on every theme change. Values are `dark / light`; *alpha* m
 | `T.Rim`, `T.Sheen`, `T.Inset`, `T.CardGlass`, `T.Gloss`, `T.Wash`, `T.WashStrong` | Glass on controls: lit rim, top sheen, groove, card fill, gloss over accent, washes | Frozen gradients built per theme |
 | `G.Tint`, `G.TintSmoked`, `G.TintSolid`, `G.Stroke` | Glass surfaces (island, widgets) | The glass tint at the readable opacity, at least 0.86 for Smoked, opaque for Solid |
 
-**Subject colours** (`Design/SubjectColours.cs`): what the island says about a thing is drawn in that thing's colour, `T.Own.sound`, `.brightness`, `.music`, `.timer`, `.download`, `.files`, `.calendar`, `.study`, `.work`, `.business`, `.water` and `.ai`. Use these, not `T.Accent`, for bars, rings and icons on the island: an accent taken from the wallpaper can be white. The user can change each one in Master mode.
+**Subject colours** (`Design/SubjectColours.cs`): what the island says about a thing is drawn in that thing's colour, `T.Own.sound`, `.brightness`, `.music`, `.timer`, `.download`, `.files`, `.calendar`, `.study`, `.work`, `.business`, `.water` and `.ai`. Use these, not `T.Accent`, for bars, rings and icons on the island: an accent taken from the wallpaper can be white. The user can change each one in Master mode. A tracker of the user's own takes one of ten of them (`Trackers.Colours`), kept by its key, so it follows the theme and Master mode too.
 
 Every text colour keeps at least 4.5:1 on the window tint and on a card, in every built-in look, light and dark (`ThemeEngine.TextAlphas` and `StatusColours`; checked by `TextContrastTests`).
 

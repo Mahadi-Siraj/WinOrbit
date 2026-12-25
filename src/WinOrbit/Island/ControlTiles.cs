@@ -11,7 +11,7 @@ internal static class ControlTiles
         ("night", Lang.T("Night light")), ("dark", Lang.T("Dark mode")), ("saver", Lang.T("Energy saver")), ("power", Lang.T("Power mode")),
         ("mic", Lang.T("Microphone")), ("awake", Lang.T("Keep awake")), ("focus", Lang.T("Focus")), ("widgets", Lang.T("Widgets")),
         ("timer", Lang.T("Timer")), ("photo", Lang.T("Screenshot")), ("lock", Lang.T("Lock")), ("screenoff", Lang.T("Screen off")),
-        ("music", Lang.T("Music Mode")), ("skylight", Lang.T("Skylight")),
+        ("music", Lang.T("Music Mode")), ("skylight", Lang.T("Skylight")), ("dashboard", Lang.T("Dashboard")),
     ];
 
     /// <summary>The saved choice without what this version doesn't know. Nothing saved, or nothing left of it, means the usual eight.</summary>

@@ -175,6 +175,10 @@ public sealed class HomePage : PageBase
         hero.Children.Add(Kit.Card(quick, new Thickness(20, 16, 20, 18)).At(0, 2));
         Children.Add(hero);
 
+        // ---------- the day, full screen ----------
+        Children.Add(Kit.Card(Kit.Row("Dashboard", "Your day over the whole screen: time, water, tasks, calendar and music.",
+            Kit.Btn("Open", Day.Dashboard.Open, tooltip: "Open the dashboard"), false, Island.IslandWindow.GlyphDay), new Thickness(20, 6, 20, 6)).With(c => c.Margin = new Thickness(0, 0, 0, 16)));
+
         _refreshFocus = null;
         // ---------- live row ----------
         var row = Ui.Grid("*,16,*,16,*", "auto");

@@ -114,6 +114,6 @@ public class IslandRestTests
     {
         var now = new DateTime(2026, 3, 10, 15, 30, 0);
         Assert.Equal("16:30", IslandRest.Said(now.AddHours(1), now, true));
-        Assert.Equal("7:00 am tomorrow", IslandRest.Said(IslandRest.Morning(now), now, false));
+        Assert.Equal("7 AM tomorrow", IslandRest.Said(IslandRest.Morning(now), now, false));
     }
 }

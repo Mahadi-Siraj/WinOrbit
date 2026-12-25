@@ -473,6 +473,7 @@ public sealed class GeneralSettings
     public string HotkeyColour { get; set; } = "";
     /// <summary>Opens the magnifying lens, or sends it home. None by default.</summary>
     public string HotkeyLens { get; set; } = "";
+    public string HotkeyDashboard { get; set; } = "";
     /// <summary>Web search in the launcher opens this engine in the user's own browser: duckduckgo, google or bing.</summary>
     public string SearchEngine { get; set; } = "duckduckgo";
     /// <summary>The launcher also finds files and folders by name, from Windows' own search index.</summary>
@@ -754,6 +755,8 @@ public sealed class TaskItem
 {
     public string Text { get; set; } = "";
     public bool Done { get; set; }
+    /// <summary>When it was put first; null for one that waits its turn.</summary>
+    public DateTime? First { get; set; }
 }
 
 public sealed class FocusSession
@@ -768,7 +771,7 @@ public sealed class DaySpan
 {
     public DateTime Start { get; set; }
     public DateTime End { get; set; }
-    /// <summary>"study", "work" or "business"; their names are in <see cref="DaySettings"/>.</summary>
+    /// <summary>The id of a "time" tracker; its name is in <see cref="DaySettings"/>.</summary>
     public string Kind { get; set; } = "";
 }
 
@@ -783,12 +786,38 @@ public sealed class DayRun
     public bool Timed { get; set; }
 }
 
-/// <summary>What one kind of time is called, and how much of it a day should have (0 = no goal).</summary>
+/// <summary>One thing you keep track of: what it is called, what is measured, and how much of it there should be (0 = no goal).</summary>
 public sealed class DayKind
 {
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
+    /// <summary>The goal of a "time" tracker.</summary>
     public int GoalMinutes { get; set; }
+    /// <summary>"time", "count" (how many), "tick" (done or not), "steps" (so many of a whole), "number" (a value you write down) or "money".</summary>
+    public string Measure { get; set; } = "time";
+    /// <summary>The goal of the others: how many, how often a week, the whole, the value aimed at, what should be left of a month's money.</summary>
+    public double Goal { get; set; }
+    /// <summary>With a weekly goal: the least that is still fine (minutes for "time"). 0 = none.</summary>
+    public double Least { get; set; }
+    /// <summary>The goal is for a week instead of a day.</summary>
+    public bool Weekly { get; set; }
+    /// <summary>Pages, kg, €…</summary>
+    public string Unit { get; set; } = "";
+    /// <summary>The id of one of the island's own colours; empty: the usual one.</summary>
+    public string Colour { get; set; } = "";
+    /// <summary>Put away: not shown, but everything it kept is still there.</summary>
+    public bool Away { get; set; }
+
+    internal DayKind Copy() => (DayKind)MemberwiseClone();
+}
+
+/// <summary>Something noted for a tracker. How many, ticks and steps have one of these a day, values and money one for each entry.</summary>
+public sealed class DayMark
+{
+    /// <summary>On the wall clock: kept without a time zone, or the mark would move to another day on a journey.</summary>
+    public DateTime On { get; set => field = DateTime.SpecifyKind(value, DateTimeKind.Unspecified); }
+    public double Amount { get; set; }
+    public string? Note { get; set; }
 }
 
 /// <summary>Your day: water and time.</summary>
@@ -800,33 +829,27 @@ public sealed class DaySettings
         new() { Id = "work", Name = "Work", GoalMinutes = 240 },
         new() { Id = "business", Name = "Business", GoalMinutes = 60 }
     };
+    /// <summary>The glass of water is one of the trackers.</summary>
+    public bool Water { get; set; } = true;
     /// <summary>Glasses a day.</summary>
     public int WaterGoal { get; set; } = 8;
     /// <summary>Minutes without a glass after which the island says so; 0 = never.</summary>
     public int WaterEvery { get; set; }
-
-    /// <summary>The kind to change, put back if the file has lost it.</summary>
-    internal DayKind Of(string id)
-    {
-        if (Kinds.FirstOrDefault(k => k?.Id == id) is { } kind) return kind;
-        Kinds.Add(kind = new DayKind { Id = id, Name = NameOf(id) });
-        return kind;
-    }
 
     /// <summary>What a kind is called on screen: the name it was given, or its usual one in the app's language.</summary>
     internal static string Shown(string id, string? name) =>
         string.IsNullOrWhiteSpace(name) || name.Trim() == NameOf(id) ? Lang.T(NameOf(id)) : name.Trim();
 
     /// <summary>The usual name, in English: that is what the settings keep.</summary>
-    internal static string NameOf(string id) => id switch { "study" => "Study", "work" => "Work", "business" => "Business", "focus" => "Focus", _ => id };
+    internal static string NameOf(string id) => id switch { "focus" => "Focus", "water" => "Water", _ => Day.Trackers.Ready.FirstOrDefault(k => k.Id == id)?.Name ?? id };
 }
 
 /// <summary>An event added in the island's calendar. Stays on this PC.</summary>
 public sealed class CalendarEvent
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..10];
-    /// <summary>The day (date part only).</summary>
-    public DateTime Date { get; set; }
+    /// <summary>The day (date part only), wherever you are.</summary>
+    public DateTime Date { get; set => field = DateTime.SpecifyKind(value, DateTimeKind.Unspecified); }
     /// <summary>Start time, or null for an all-day event.</summary>
     public TimeSpan? Time { get; set; }
     public string Title { get; set; } = "";
@@ -838,6 +861,8 @@ public sealed class CalendarEvent
     public bool AtTimeOnly { get; set; }
     /// <summary>Minutes it takes to get there; 0 = none. With travel, the island counts down to the leaving time instead of the start.</summary>
     public int TravelMinutes { get; set; }
+    /// <summary>Whether the dashboard counts down to it. Null: it decides, by whether the event comes round again and again.</summary>
+    public bool? Countdown { get; set; }
 
     [JsonIgnore] public DateTime? Start => Time is { } t ? Date.Date + t : null;
 }
@@ -872,6 +897,10 @@ public sealed class UserData
     public DayRun? Run { get; set; }
     /// <summary>Glasses of water: for each day ("2026-12-24") the minutes after midnight they were drunk at. Stays on this PC.</summary>
     public Dictionary<string, List<int>> Water { get; set; } = new();
+    /// <summary>What was noted for the other trackers, by their id. Stays on this PC.</summary>
+    public Dictionary<string, List<DayMark>> Marks { get; set; } = new();
+    /// <summary>Days on which half the goal was enough ("2026-12-24").</summary>
+    public List<string> LightDays { get; set; } = new();
 
     [JsonIgnore] public const string IslandNoteKey = "island";
     /// <summary>The task list of the day when no Tasks widget is on the desktop.</summary>

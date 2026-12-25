@@ -125,7 +125,7 @@ public class LauncherPlanTests
             string Said(string q, bool h24 = true) => PlanCommand.Said(PlanCommand.Parse(q, Now)!, Now, h24, TimeZoneInfo.Utc);
             Assert.Equal("Fri 1 Jan, 15:00", Said("dentist 1 jan 3pm"));
             Assert.Equal("Fri 1 Jan, 15:00, leave 14:40", Said("dentist 1 jan 3pm leave 20 min before"));
-            Assert.Equal("Fri 1 Jan, 3:00 pm, leave 2:40 pm", Said("dentist 1 jan 3pm leave 20 min before", false));
+            Assert.Equal("Fri 1 Jan, 3 PM, leave 2:40 PM", Said("dentist 1 jan 3pm leave 20 min before", false));
             Assert.Equal("Sat 26 Dec, 00:20, leave 23:40 on Fri 25 Dec", Said("train sat 00:20 leave 40 min before"));
             Assert.Equal("Fri 12 Mar, all day", Said("mum's birthday 12 march"));
             Assert.Equal("Fri 3 Dec 2027, all day", Said("mum's birthday 3 december"));
@@ -148,7 +148,7 @@ public class LauncherPlanTests
     [InlineData("14:30 Dentist", "2026-12-29 14:30", "Dentist", 0)]
     [InlineData("9.15 Gym", "2026-12-29 09:15", "Gym", 0)]
     [InlineData("Dentist 14:30", "2026-12-29 14:30", "Dentist", 0)]
-    [InlineData("Gym fri 6pm", "2026-12-25 18:00", "Gym", 0)]
+    [InlineData("Gym fri 6pm", "2026-12-25 18:00", "Gym", 0)] [InlineData("Gym fri 6 PM", "2026-12-25 18:00", "Gym", 0)]
     [InlineData("4pm Dentist leave 20 min before", "2026-12-29 16:00", "Dentist", 20)]
     [InlineData("Bins out", "2026-12-29", "Bins out", 0)]
     [InlineData("3 books to return", "2026-12-29", "3 books to return", 0)]

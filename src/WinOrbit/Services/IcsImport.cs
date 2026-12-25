@@ -359,7 +359,7 @@ public static class IcsImport
         foreach (var e in imported)
             if (e.Uid is not null && (travel[e.Uid].FirstOrDefault(x => x.Date == e.Date) ?? (travel[e.Uid].Count() == 1 ? travel[e.Uid].First() : null)) is { } old)
             {
-                e.TravelMinutes = old.TravelMinutes;
+                (e.TravelMinutes, e.Countdown) = (old.TravelMinutes, old.Countdown);
                 if (old.Start == e.Start && old.Date == e.Date) e.Id = old.Id;   // the same event: its card isn't shown a second time
             }
         all.RemoveAll(e => e.Uid is not null && (uids.Contains(e.Uid) || replaces is not null && (replaces.Contains((e.Uid, null)) || replaces.Contains((e.Uid, e.Date)))));

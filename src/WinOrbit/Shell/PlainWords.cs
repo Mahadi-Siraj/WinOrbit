@@ -82,7 +82,7 @@ internal static class PlainWords
         ["island/Forget copies when I lock the PC"] = "clipboard clear lock screen private",
         ["island/Words for every song"] = "lyrics early late timing",
         ["island/Day tab"] = "dashboard tracker study work business time tracking habits hours",
-        ["island/Glasses of water a day"] = "drink hydration goal",
+        ["island/What you keep track of"] = "drink hydration water glasses goal habits tracker gym pages money weight",
         ["island/Remind me to drink"] = "water reminder hydration",
         ["island/Announce track changes"] = "new song music message",
         ["island/Album colours"] = "art cover",

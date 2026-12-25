@@ -393,6 +393,7 @@ public partial class App : Application
         Reg(g.HotkeyText, Capture.TextGrab.Start);
         Reg(g.HotkeyColour, Capture.ColourPick.Start);
         Reg(g.HotkeyLens, Capture.ReadingLens.Toggle);
+        Reg(g.HotkeyDashboard, Day.Dashboard.Toggle);
         Reg(g.HotkeyCapture, () => Capture.ScreenCapture.Start());
         Reg(g.HotkeyGameBar, () => Hub.GameBar.Toggle());
         Reg(g.HotkeyMic, () => Hub.Island.ToggleMic());
@@ -467,6 +468,7 @@ public partial class App : Application
         MenuItem Item(string header, Action a, bool check = false) { var i = new MenuItem { Header = header, IsChecked = check }; i.Click += (_, _) => a(); return i; }
         m.Items.Add(Item(Lang.T("Open WinOrbit"), () => ShowMain(null)));
         m.Items.Add(Item(Lang.F($"Search…   {Hub.Settings.General.HotkeyLauncher}"), ToggleLauncher));
+        m.Items.Add(Item(Lang.T("Dashboard"), Day.Dashboard.Open));
         m.Items.Add(new Separator());
         m.Items.Add(Item(Lang.T("Dynamic Island"), () => { Hub.Settings.Island.Enabled = !Hub.Settings.Island.Enabled; Hub.Store.Save(); Hub.Island.Apply(); }, Hub.Settings.Island.Enabled));
         if (Hub.Settings.Island.Enabled) foreach (var item in Hub.Island.RestMenus(() => { Hub.Settings.Island.Enabled = false; Hub.Store.Save(); Hub.Island.Apply(); })) m.Items.Add(item);

@@ -50,7 +50,7 @@ public class DayViewTests
     public void Hours_read_the_way_the_clock_does()
     {
         Assert.Equal(["0", "12", "21"], new[] { 0, 12, 21 }.Select(h => DayLineMath.HourName(h, true)));
-        Assert.Equal(["12a", "12p", "9p"], new[] { 0, 12, 21 }.Select(h => DayLineMath.HourName(h, false)));
+        Assert.Equal(["12 AM", "12 PM", "9 PM"], new[] { 0, 12, 21 }.Select(h => DayLineMath.HourName(h, false)));
     }
 
     // ----- typed orders -----
@@ -133,17 +133,67 @@ public class DayViewTests
     {
         Assert.Equal("", DayNow.Sum(TimeSpan.Zero, 1, false));
         Assert.Equal("1 h", DayNow.Sum(H(1), 0, false));
-        Assert.Equal("1 h · 3 days in a row", DayNow.Sum(H(1), 3, false));
-        Assert.Equal("3 days", DayNow.Sum(TimeSpan.Zero, 3, true));
+        Assert.Equal("1 h · streak of 3 days", DayNow.Sum(H(1), 3, false));
+        Assert.Equal("streak 3", DayNow.Sum(TimeSpan.Zero, 3, true));
     }
 
     [Fact]
     public void Only_a_line_with_a_time_is_an_event()
     {
         Assert.Null(DayNow.Event("buy milk", Now));
-        var ev = DayNow.Event("dentist tomorrow 3pm", Now);
+        var ev = DayNow.Event("dentist tomorrow 3 PM", Now);
         Assert.Equal((Now.Date.AddDays(1), H(15)), (ev!.Date, ev.Time!.Value));
         Assert.Equal("dentist", ev.Title, ignoreCase: true);
+    }
+
+    [Fact]
+    public void What_you_type_never_moves_something_else_of_that_name()
+    {
+        var monday = Event("Gym", 4, 18);
+        List<CalendarEvent> all = [monday];
+        var typed = DayNow.Plan(all, "Gym", Now.Date.AddDays(1).AddHours(17), Now);
+        Assert.Equal((2, Now.Date.AddDays(4)), (all.Count, monday.Date));
+        // A task dropped twice on one day is one event; on another day it is another.
+        Assert.Same(typed, DayNow.Plan(all, "gym", Now.Date.AddDays(1).AddHours(19), Now, dropped: true));
+        Assert.Equal(H(19), typed.Time);
+        DayNow.Plan(all, "Gym", Now.Date.AddDays(2).AddHours(19), Now, dropped: true);
+        Assert.Equal(3, all.Count);
+        Assert.Same(monday, DayNow.Plan(all, "Gym", Now.Date.AddDays(5).AddHours(8), Now, monday));
+    }
+
+    [Fact]
+    public void A_time_alone_is_of_the_day_you_look_at()
+    {
+        var later = Now.Date.AddDays(3);
+        Assert.Equal((later, H(15)), (DayNow.Event("dentist 3 PM", Now, later)!.Date, DayNow.Event("dentist 3 PM", Now, later)!.Time!.Value));
+        Assert.True(DayNow.Event("dentist 3 PM", Now, Now.Date.AddDays(-3))!.Date >= Now.Date);
+        Assert.Null(DayNow.Event("buy milk", Now, later));
+    }
+
+    // ----- the dashboard's size and veil -----
+
+    [Fact]
+    public void Everything_gets_smaller_until_it_fits()
+    {
+        Assert.Equal(1, Dashboard.Fitting(1, 1080, u => 900 * u));
+        Assert.InRange(Dashboard.Fitting(1, 1000, u => 1200 * u), 0.78, 0.84);
+        Assert.Equal(0.5, Dashboard.Fitting(1, 100, _ => 900));     // small, but never unreadable
+    }
+
+    [Theory]
+    [InlineData("#FF101216", "#B4FFFFFF")]
+    [InlineData("#FFF4F5F7", "#B0101216")]
+    public void Quiet_words_read_on_any_wallpaper(string tint, string text)
+    {
+        static System.Windows.Media.Color C(string hex) => (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex);
+        System.Windows.Media.Color ink = C(text), solid = System.Windows.Media.Color.FromRgb(ink.R, ink.G, ink.B), black = C("#FF000000"), white = C("#FFFFFFFF");
+        var a = Dashboard.Veil(C(tint), ink, black, white);
+        Assert.InRange(a, 0.5, 0.96);
+        foreach (var wall in new[] { black, white })
+        {
+            var under = WinOrbit.Wallpaper.ColorMath.Lerp(wall, C(tint), a);
+            Assert.True(WinOrbit.Wallpaper.ColorMath.Contrast(WinOrbit.Wallpaper.ColorMath.Lerp(under, solid, ink.A / 255.0), under) >= 4.5);
+        }
     }
 
     // ----- hills and small widgets -----
@@ -151,18 +201,20 @@ public class DayViewTests
     [Fact]
     public void A_hill_grows_to_its_goal_and_a_little_past_it()
     {
-        Assert.Equal(0, HillFace.Level(TimeSpan.Zero, 60));
-        Assert.True(HillFace.Level(TimeSpan.FromMinutes(1), 600) > 0.03);   // one minute already shows
-        Assert.Equal(0.5, HillFace.Level(TimeSpan.FromMinutes(30), 60));
-        Assert.Equal(HillFace.Top, HillFace.Level(H(9), 60));
-        Assert.Equal(1, HillFace.Level(H(9), 0));                           // no goal, so nothing to pass
+        static double Hill(TimeSpan time, int goal) => TrackerFace.Drawn(Trackers.Timed(new DayKind { Id = "study", GoalMinutes = goal }, "Study", _ => time, Now, false, false));
+        Assert.Equal(0, Hill(TimeSpan.Zero, 60));
+        Assert.True(Hill(TimeSpan.FromMinutes(1), 600) > 0.03);   // one minute already shows
+        Assert.Equal(0.5, Hill(TimeSpan.FromMinutes(30), 60));
+        Assert.Equal(TrackerFace.Top, Hill(H(9), 60));
+        Assert.Equal(1, Hill(H(9), 0));                           // no goal, so nothing to pass
     }
 
     [Fact]
     public void The_now_widget_offers_what_you_did_last()
     {
-        Assert.Equal("study", GlanceWidget.LastKind([]));
-        Assert.Equal("work", GlanceWidget.LastKind([new() { Kind = "work", End = Now }, new() { Kind = "study", End = Now.AddHours(-1) }, new() { Kind = "gone", End = Now.AddHours(1) }]));
+        Assert.Equal("study", GlanceWidget.LastKind([], ["study", "work"]));
+        Assert.Equal("", GlanceWidget.LastKind([new() { Kind = "work", End = Now }], []));   // nothing on the list measures time
+        Assert.Equal("work", GlanceWidget.LastKind([new() { Kind = "work", End = Now }, new() { Kind = "study", End = Now.AddHours(-1) }, new() { Kind = "gone", End = Now.AddHours(1) }], ["study", "work"]));
     }
 
     [Fact]

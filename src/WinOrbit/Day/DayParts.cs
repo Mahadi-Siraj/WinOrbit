@@ -128,62 +128,70 @@ internal sealed class WaterGlass : Grid
     internal void Rest() => _face.Rest();
 }
 
-/// <summary>One kind of time: its name, how long today and how far to its goal. Press to start it, press again to stop.</summary>
+/// <summary>One tracker in little room: its name, its number and how far to its goal. A press does what is usual for it.</summary>
 internal sealed class KindButton : Button
 {
-    private readonly string _kind;
-    private readonly TextBlock _icon, _name, _time;
+    private readonly DayKind _kind;
+    private readonly TextBlock _icon, _name, _big;
     private readonly SegmentBar _bar;
     private readonly bool _meter;
     private bool _running;
 
+    /// <summary>A menu is about to open. Without it there is none, and the one of what is behind opens.</summary>
+    internal Action<ContextMenu>? MenuOpening { init { ContextMenu = new ContextMenu(); ContextMenuOpening += (_, _) => { ContextMenu.Items.Clear(); TrackerDesk.Menu(ContextMenu, _kind, DateTime.Today, k => TrackerDesk.Ask(k, DateTime.Today)); value?.Invoke(ContextMenu); }; } }
+
     /// <param name="meter">Off where there is no room for the bar to the goal.</param>
-    internal KindButton(string kind, bool meter, double size)
+    internal KindButton(DayKind kind, bool meter, double size)
     {
         _kind = kind;
         SetResourceReference(StyleProperty, "Button.Ghost");
         Padding = new Thickness(8, 5, 8, 7);
         MinWidth = 0;
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
-        var key = DayLine.ColourKey(kind);
+        var key = DayLine.ColourKey(kind.Id);
         _icon = Ui.Icon(Glyph.Play, 10, key);
         _icon.VerticalAlignment = VerticalAlignment.Center;
         _name = WidgetLook.Caps("", 10);
         _name.TextTrimming = TextTrimming.CharacterEllipsis;
-        _time = WidgetLook.Big(size);
+        // Values and money are longer than a time.
+        _big = WidgetLook.Big(kind.Measure is Trackers.Number or Trackers.Money ? size * 0.8 : size);
+        _big.TextTrimming = TextTrimming.CharacterEllipsis;
         _meter = meter;
         _bar = new SegmentBar(12, 4) { HotAbove = double.PositiveInfinity, Colour = key, Margin = new Thickness(0, 5, 0, 0) };
-        var time = Ui.Grid("*,auto");
-        time.Margin = new Thickness(0, 3, 0, 0);
-        time.Children.Add(_time);
-        time.Children.Add(_icon.At(0, 1));
-        Content = new StackPanel { Children = { _name, time, _bar } };
-        Click += (_, _) => Hub.Day.Toggle(_kind);
+        var value = Ui.Grid("*,auto");
+        value.Height = size * 1.34;
+        value.Margin = new Thickness(0, 3, 0, 0);
+        _big.VerticalAlignment = VerticalAlignment.Bottom;
+        value.Children.Add(_big);
+        value.Children.Add(_icon.At(0, 1));
+        Content = new StackPanel { Children = { _name, value, _bar } };
+        Click += (_, _) => TrackerDesk.Press(_kind);
     }
 
-    internal void Show(TimeSpan today, bool running)
+    internal void Show()
     {
-        var name = Hub.Day.Name(_kind);
-        var goal = Math.Clamp(Hub.Day.Kind(_kind).GoalMinutes, 0, 24 * 60);
-        WidgetLook.SetCaps(_name, name);
-        _name.SetResourceReference(TextBlock.ForegroundProperty, running ? DayLine.ColourKey(_kind) : "T.Text2");
-        _icon.Text = running ? "\uE71A" : Glyph.Play;   // a square: press to stop
-        _time.Text = DayMath.Short(today);
-        _bar.Visibility = !_meter ? Visibility.Collapsed : goal > 0 ? Visibility.Visible : Visibility.Hidden;
-        if (goal > 0) _bar.Set(today.TotalMinutes / goal * 100);
-        if (running && !_running && IsVisible) Springs.Kick(Scale(), ScaleTransform.ScaleXProperty, 0.9, 1, 0.34, 0.5);
-        _running = running;
-        AutomationProperties.SetName(this, Lang.F($"{name}: {DayMath.Long(today)}{(goal > 0 ? Lang.F($" of {DayMath.Long(TimeSpan.FromMinutes(goal))}") : "")} today, {(running ? Lang.T("running. Press to stop") : Lang.T("press to start"))}"));
-        ToolTip = running ? Lang.F($"Stop {name}") : Lang.F($"Start {name}{(goal > 0 ? Lang.F($" · goal {DayMath.Long(TimeSpan.FromMinutes(goal))} a day") : "")}");
+        var s = Hub.Day.State(_kind, DateTime.Today);
+        WidgetLook.SetCaps(_name, s.Name);
+        _name.SetResourceReference(TextBlock.ForegroundProperty, s.Running ? DayLine.ColourKey(_kind.Id) : "T.Text2");
+        var (icon, act) = TrackerTile.Act(s);
+        _icon.Text = icon;
+        _big.Text = s.Big;
+        var aims = Trackers.Goal(_kind, false) > 0 && _kind.Measure is not (Trackers.Number or Trackers.Money) || _kind.Measure == Trackers.Tick;
+        _bar.Visibility = !_meter ? Visibility.Collapsed : aims ? Visibility.Visible : Visibility.Hidden;
+        if (aims) _bar.Set(s.Level * 100);
+        if (s.Running && !_running && IsVisible) Springs.Kick(Scale(), ScaleTransform.ScaleXProperty, 0.9, 1, 0.34, 0.5);
+        _running = s.Running;
+        AutomationProperties.SetName(this, $"{s.Say}. {act}");
+        ToolTip = $"{s.Say}\n{Lang.Capital(act)}";
     }
 
     private ScaleTransform Scale()
     {
-        if (_time.RenderTransform is ScaleTransform s && !s.IsFrozen) return s;
-        _time.RenderTransformOrigin = new Point(0, 0.7);
+        if (_big.RenderTransform is ScaleTransform s && !s.IsFrozen) return s;
+        _big.RenderTransformOrigin = new Point(0, 0.7);
         s = new ScaleTransform();
         System.Windows.Data.BindingOperations.SetBinding(s, ScaleTransform.ScaleYProperty, new System.Windows.Data.Binding(nameof(s.ScaleX)) { Source = s });   // one spring for both
-        _time.RenderTransform = s;
+        _big.RenderTransform = s;
         return s;
     }
 }
@@ -196,12 +204,34 @@ internal sealed class WeekBars : FrameworkElement
 
     internal WeekBars() => SetResourceReference(InkProperty, "T.Text");
 
-    internal static List<(string Kind, TimeSpan Time)> Stack(IEnumerable<DayPiece> pieces) =>
-        new[] { "study", "work", "business", DayMath.Focus }.Select(k => (k, DayMath.Time(pieces, k))).Where(t => t.Item2 > TimeSpan.Zero).ToList();
+    /// <summary>A day was pressed. Null: the week is only to look at.</summary>
+    internal Action<DateTime>? Picked { get; init { field = value; Cursor = value is null ? null : Cursors.Hand; } }
 
-    internal void Show(DateTime today, Func<DateTime, IEnumerable<DayPiece>> pieces)
+    /// <summary>The day that stands out; today when it is none of these.</summary>
+    internal DateTime Chosen { get; set { if (field == value) return; field = value; InvalidateVisual(); } }
+
+    /// <summary>All the time in the days shown.</summary>
+    internal TimeSpan Total => _days.Aggregate(TimeSpan.Zero, (a, d) => a + Sum(d.Times));
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
-        _days = Enumerable.Range(0, 7).Select(i => today.AddDays(i - 6)).Select(d => (d, Stack(pieces(d)))).ToList();
+        base.OnMouseLeftButtonUp(e);
+        if (Picked is null || _days.Count == 0 || ActualWidth <= 0) return;
+        e.Handled = true;
+        Picked(_days[Math.Clamp((int)(e.GetPosition(this).X / ActualWidth * _days.Count), 0, _days.Count - 1)].Day);
+    }
+
+    /// <summary>The time per kind in the order of your list. What is no longer on it comes after, focus blocks last.</summary>
+    internal static List<(string Kind, TimeSpan Time)> Stack(IReadOnlyCollection<DayPiece> pieces, IReadOnlyList<string> order)
+    {
+        int Place(string kind) => kind == DayMath.Focus ? int.MaxValue : order.TakeWhile(k => k != kind).Count();
+        return pieces.Select(p => p.Kind).Distinct().OrderBy(Place).ThenBy(k => k, StringComparer.Ordinal).Select(k => (k, DayMath.Time(pieces, k))).Where(t => t.Item2 > TimeSpan.Zero).ToList();
+    }
+
+    internal void Show(DateTime today, Func<DateTime, IReadOnlyCollection<DayPiece>> pieces)
+    {
+        var order = Hub.Day.KindIds;
+        _days = Enumerable.Range(0, 7).Select(i => today.AddDays(i - 6)).Select(d => (d, Stack(pieces(d), order))).ToList();
         AutomationProperties.SetName(this, Lang.F($"Last seven days: {string.Join(", ", _days.Select(d => $"{d.Day:dddd} {DayMath.Long(Sum(d.Times))}"))}"));
         ToolTip = string.Join("\n", _days.Select(d => $"{d.Day:ddd}  {DayMath.Long(Sum(d.Times))}"));
         InvalidateVisual();
@@ -218,10 +248,12 @@ internal sealed class WeekBars : FrameworkElement
         double cell = w / 7, bar = Math.Min(10, cell * 0.5);
         var face = new Typeface(WidgetLook.Current.Data, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
         var pixels = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        var lit = _days.Any(d => d.Day == Chosen) ? Chosen : Picked is null ? _days[^1].Day : DateTime.MinValue;
         for (var i = 0; i < _days.Count; i++)
         {
             var (day, times) = _days[i];
             double x = cell * i + (cell - bar) / 2, y = h;
+            if (day == lit && Picked is not null) dc.DrawRoundedRectangle(Find("T.Track"), null, new Rect(cell * i + 3, 0, cell - 6, ActualHeight), 6, 6);
             if (times.Count == 0) dc.DrawRoundedRectangle(Find("T.Track"), null, new Rect(x, h - 2.5, bar, 2.5), 1.2, 1.2);
             foreach (var (kind, time) in times)
             {
@@ -230,7 +262,7 @@ internal sealed class WeekBars : FrameworkElement
                 y -= tall;
             }
             var name = new FormattedText(day.ToString("ddd", CultureInfo.CurrentCulture)[..1].ToUpper(CultureInfo.CurrentCulture), CultureInfo.CurrentCulture,
-                FlowDirection.LeftToRight, face, 9.5, Find(i == _days.Count - 1 ? "T.Text" : "T.Text2"), pixels);
+                FlowDirection.LeftToRight, face, 9.5, Find(day == lit ? "T.Text" : "T.Text2"), pixels);
             dc.DrawText(name, new Point(x + (bar - name.Width) / 2, h + 3));
         }
     }

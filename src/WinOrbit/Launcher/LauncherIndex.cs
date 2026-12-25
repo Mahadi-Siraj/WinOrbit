@@ -164,6 +164,8 @@ public static class LauncherIndex
         }
         if (Hub.Settings.MusicMode.Enabled) yield return Act("now-playing", "Now playing", Hub.Media.HasTrack ? Lang.F($"{Hub.Media.DisplayTitle} · open Music Mode") : "Music Mode: the words, full screen", "now playing music mode song lyrics player full view spotify karaoke",
             Design.Glyph.Music, () => Island.MusicMode.Preview());
+        yield return Act("dashboard", "Dashboard", "Your whole day, full screen: time, water, tasks, calendar and music", "dashboard day tracker overview habits study work business water tasks calendar full screen",
+            Island.IslandWindow.GlyphDay, Day.Dashboard.Open);
         yield return Act("skylight", "Skylight", "The sky over your town right now, full screen, with a big clock", "skylight sky stars night ambient clock screensaver screen saver planets constellation calm full screen",
             Design.Glyph.Moon, () => Skylight.Skylight.Open());
         yield return Act("widgets", Hub.Settings.Layout.WidgetsVisible ? "Hide widgets" : "Show widgets", "WinOrbit", "widgets desktop toggle", Design.Glyph.Tiles, () => Hub.Widgets.ToggleAll());

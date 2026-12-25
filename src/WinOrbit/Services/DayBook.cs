@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows.Threading;
 using WinOrbit.Core;
+using WinOrbit.Day;
 
 namespace WinOrbit.Services;
 
@@ -81,13 +82,8 @@ internal static class DayMath
     internal static TimeSpan Time(IEnumerable<DayPiece> pieces, string? kind = null) =>
         pieces.Where(p => kind is null || p.Kind == kind).Aggregate(TimeSpan.Zero, (sum, p) => sum + p.Length);
 
-    /// <summary>Days in a row with time on them. Today only adds to it: until it is over it cannot break it.</summary>
-    internal static int Streak(Func<DateTime, TimeSpan> time, DateTime today)
-    {
-        var days = time(today) >= StreakTime ? 1 : 0;
-        for (var d = today.AddDays(-1); days < KeepDays && time(d) >= StreakTime; d = d.AddDays(-1)) days++;
-        return days;
-    }
+    /// <summary>Days with time on them, see <see cref="Trackers.Streak"/>.</summary>
+    internal static int Streak(Func<DateTime, TimeSpan> time, DateTime today) => Trackers.Streak(d => time(d) >= StreakTime, today);
 
     /// <summary>
     /// What a run that was going at <paramref name="run"/>.Seen has become: still going, or ended. A PC that was away
@@ -134,12 +130,14 @@ internal static class DayMath
             data.Water.Remove(key);
             gone++;
         }
+        gone += data.LightDays.RemoveAll(d => string.CompareOrdinal(d, oldest) < 0);
+        gone += Trackers.Prune(data.Marks, utcNow.ToLocalTime());
         return gone > 0;
     }
 }
 
 /// <summary>
-/// Your day: water, and time for study, work and business. The island, the widget and the launcher all read and change it
+/// Your day: the time you give to things, water, and whatever else you keep track of. The island, the widget and the launcher all read and change it
 /// here, so they can never disagree. It joins what WinOrbit already keeps (focus blocks, tasks, the calendar) and stays in
 /// data.json on this PC. One kind runs at a time. A timer ticks once a minute, only while one runs.
 /// </summary>
@@ -183,14 +181,18 @@ internal sealed class DayBook
     internal DateTime Due { get => _due; set => _due = value; }
     internal DateTime Awake { get => _awake; set => _awake = value; }
     internal DayRun? Run => Data.Run;
-    internal static IReadOnlyList<string> KindIds { get; } = ["study", "work", "business"];
-    internal DayKind Kind(string id) => _settings().Kinds.FirstOrDefault(k => k?.Id == id) ?? new DayKind { Id = id, Name = DaySettings.NameOf(id) };
+
+    /// <summary>What you keep track of, in your order, the glass of water last.</summary>
+    internal List<DayKind> Shown => Trackers.Shown(_settings());
+    /// <summary>The ones that take time, in your order.</summary>
+    internal List<string> KindIds => Shown.Where(k => k.Measure == Trackers.Time).Select(k => k.Id).ToList();
+    internal DayKind Kind(string id) => id == Trackers.Water ? Trackers.Glass(_settings()) : _settings().Kinds.FirstOrDefault(k => k?.Id == id) ?? new DayKind { Id = id, Name = DaySettings.NameOf(id) };
     internal string Name(string id) => DaySettings.Shown(id, Kind(id).Name);
     internal int WaterGoal => Math.Clamp(_settings().WaterGoal, 1, 30);
     internal TimeSpan RunTime => Run is { } r && DateTime.UtcNow - r.Start is { } t && t > TimeSpan.Zero ? t : TimeSpan.Zero;
 
     /// <summary>Whether the day is used at all: the launcher offers its commands only then.</summary>
-    internal bool InUse => Data.Spans.Count > 0 || Data.Water.Count > 0 || Run is not null || _store.Settings.Island.Modules.Contains("day") || _store.Settings.Widgets.Any(w => w.Kind is "day" or "glance" && w.Visible);
+    internal bool InUse => Data.Spans.Count > 0 || Data.Water.Count > 0 || Data.Marks.Count > 0 || Run is not null || _store.Settings.Island.Modules.Contains("day") || _store.Settings.Widgets.Any(w => w.Kind is "day" or "glance" && w.Visible);
 
     /// <summary>At start: takes up a run that was going a moment ago, and ends one that was not.</summary>
     internal void Load() => Load(DateTime.UtcNow);
@@ -436,6 +438,104 @@ internal sealed class DayBook
     internal List<DayPiece> Pieces(DateTime day) => DayMath.Pieces(Data.Spans, Run, Data.Sessions, day, DateTime.UtcNow, TimeZoneInfo.Local);
     internal int Streak() => DayMath.Streak(d => DayMath.Time(Pieces(d)), DateTime.Today);
 
+    // ----- the other trackers -----
+
+    private List<DayMark> Marks(string id) => Data.Marks.TryGetValue(id, out var m) && m is not null ? m : [];
+
+    internal bool Light(DateTime day) => Data.LightDays.Contains(DayMath.Key(day));
+
+    /// <summary>A light day: half the goal is enough, and the streak goes on.</summary>
+    internal void SetLight(DateTime day, bool light)
+    {
+        var key = DayMath.Key(day);
+        if (light == Data.LightDays.Contains(key)) return;
+        if (light) Data.LightDays.Add(key); else Data.LightDays.Remove(key);
+        Raise();
+    }
+
+    /// <summary>Where a tracker stands on a day.</summary>
+    internal TrackerState State(DayKind kind, DateTime day) => kind.Id == Trackers.Water
+        ? Trackers.Counted(kind, Name(kind.Id), Sips(day).Count, Light(day))
+        : kind.Measure == Trackers.Time
+            ? Trackers.Timed(kind, Name(kind.Id), d => DayMath.Time(Pieces(d), kind.Id), day, Light(day), day.Date == DateTime.Today && Run?.Kind == kind.Id)
+            : Trackers.Marked(kind, Name(kind.Id), Marks(kind.Id), day, Light);
+
+    /// <summary>What a press on a tracker does. False: it needs a number first.</summary>
+    internal bool Press(DayKind kind, DateTime day)
+    {
+        if (kind.Id == Trackers.Water) { if (day.Date == DateTime.Today) Sip(); return true; }
+        switch (kind.Measure)
+        {
+            case Trackers.Time: if (day.Date == DateTime.Today) Toggle(kind.Id); return true;
+            case Trackers.Tick: Note(kind, Trackers.On(Marks(kind.Id), day) > 0 ? -1 : 1, day); return true;
+            case Trackers.Count or Trackers.Steps when Trackers.Single(kind): Note(kind, 1, day); return true;
+            default: return false;
+        }
+    }
+
+    /// <summary>Adds to a tracker (or takes away: a negative amount), or writes a value down.</summary>
+    internal void Note(DayKind kind, double amount, DateTime day, string? note = null)
+    {
+        if (kind.Id == Trackers.Water) { for (var n = Math.Min(Math.Abs(amount), DayMath.MostSips); n >= 1; n--) if (amount > 0) Sip(); else Unsip(); return; }
+        if (kind.Measure == Trackers.Time || amount == 0 && kind.Measure != Trackers.Number || !double.IsFinite(amount)) return;
+        var had = Data.Marks.TryGetValue(kind.Id, out var was) && was is not null;
+        var next = Trackers.Noted(kind.Measure, had ? was! : [], amount, day.Date + DateTime.Now.TimeOfDay, note);
+        // None left to take back, or ticked already: there is nothing to undo either.
+        if (kind.Measure is not (Trackers.Number or Trackers.Money) && Trackers.On(next, day) == (had ? Trackers.On(was!.Where(m => m is not null), day) : 0)) return;
+        Data.Marks[kind.Id] = next;
+        _undo = () => { if (had) Data.Marks[kind.Id] = was!; else Data.Marks.Remove(kind.Id); };
+        Raise();
+    }
+
+    /// <summary>The newest entry of a day, to take back: a value or an amount of money.</summary>
+    internal DayMark? LastNote(DayKind kind, DateTime day) => Marks(kind.Id).Where(m => m.On.Date == day.Date).MaxBy(m => m.On);
+
+    internal void Forget(DayKind kind, DayMark mark)
+    {
+        var was = Marks(kind.Id);
+        if (!was.Contains(mark)) return;
+        Data.Marks[kind.Id] = was.Where(m => m != mark).ToList();
+        _undo = () => Data.Marks[kind.Id] = was;
+        Raise();
+    }
+
+    /// <summary>Changes the list of trackers itself; undo brings the old one back.</summary>
+    internal void Arrange(Action<DaySettings> change)
+    {
+        var s = _settings();
+        var (kinds, water, glasses) = (s.Kinds.Where(k => k is not null).Select(k => k.Copy()).ToList(), s.Water, s.WaterGoal);
+        change(s);
+        // Nothing runs that cannot be seen, and nothing that has no time any more. A block may be paused, or in its break.
+        bool Lasts(string id) => s.Kinds.Any(k => k is { Away: false, Measure: Trackers.Time } && k.Id == id);
+        if (Run is { } run && !Lasts(run.Kind)) Stop();
+        if (_timed is { } timed && !Lasts(timed)) EndBlock();
+        _undo = () => { (s.Kinds, s.Water, s.WaterGoal) = (kinds, water, glasses); _store.Save(); };
+        _store.Save();
+        PlanWater();
+        Raise();
+    }
+
+    /// <summary>Whether anything was ever kept for it.</summary>
+    internal bool Used(string id) => Data.Marks.ContainsKey(id) || Data.Spans.Any(s => s.Kind == id) || Run?.Kind == id || _timed == id;
+
+    /// <summary>Whether there is one to take back on that day. A weekly count has only what that day gave it; the steps of a whole may go on any day.</summary>
+    internal bool CanTake(DayKind kind, DateTime day) => kind.Id == Trackers.Water ? day.Date == DateTime.Today && Sips(day).Count > 0
+        : kind.Measure == Trackers.Steps ? State(kind, day).Level > 0
+        : kind.Measure == Trackers.Count && Trackers.On(Marks(kind.Id), day) > 0;
+
+    /// <summary>A tracker that was put away goes for good, with everything it kept.</summary>
+    internal void Delete(string id)
+    {
+        if (Run?.Kind == id) Stop();
+        if (_timed == id) EndBlock();
+        _settings().Kinds.RemoveAll(k => k is null || k.Id == id);
+        Data.Marks.Remove(id);
+        Data.Spans.RemoveAll(s => s.Kind == id);
+        _undo = null;
+        _store.Save();
+        Raise();
+    }
+
     // ----- water -----
 
     internal IReadOnlyList<int> Sips(DateTime day) => Data.Water.TryGetValue(DayMath.Key(day), out var s) ? s : [];
@@ -465,7 +565,7 @@ internal sealed class DayBook
     internal void PlanWater()
     {
         _drink.Stop();
-        if (_settings().WaterEvery <= 0) return;
+        if (_settings() is not { Water: true, WaterEvery: > 0 }) return;
         var now = DateTime.Now;
         // The clock or the time zone went back.
         if (_awake > now) _awake = now;

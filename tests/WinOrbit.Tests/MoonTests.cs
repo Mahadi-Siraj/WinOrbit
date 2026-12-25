@@ -126,7 +126,7 @@ public class MoonTests
     {
         var (title, under) = MoonCommand.Say(180, Utc(2025, 3, 1, 12), true);
         Assert.StartsWith("Full moon ", title);
-        Assert.Matches("(am|pm)$", MoonCommand.Say(180, Utc(2025, 3, 1, 12), false).Title);
+        Assert.Matches("(AM|PM)$", MoonCommand.Say(180, Utc(2025, 3, 1, 12), false).Title);
         Assert.Contains("In 13 days", under);
         Assert.Contains("now waxing crescent", under);
     }

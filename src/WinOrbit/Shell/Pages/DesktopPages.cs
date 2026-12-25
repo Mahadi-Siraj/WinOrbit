@@ -299,38 +299,66 @@ public sealed class IslandPage : PageBase
         return all;
     }
 
-    /// <summary>The Day tab: its three kinds with a goal each, and water.</summary>
+    /// <summary>Your day: the Day tab, the dashboard, and what you keep track of.</summary>
     private static UIElement DaySection()
     {
         var d = Hub.Settings.Day;
         void Keep() { Hub.Store.Save(); Hub.Day.Refresh(); }
         var rows = new List<UIElement>
         {
-            Kit.ToggleRow("Day tab", "Adds a Day tab to the island. Press play when you study or work and the line lifts; press the glass when you drink. Focus blocks, your calendar and your tasks are on it too. There is a Day widget as well, and both show the same. All of it stays on this PC.",
+            Kit.ToggleRow("Day tab", "Adds a Day tab to the island. Press play when you study or work and the line lifts; tick off the gym, press the glass when you drink. Focus blocks, your calendar and your tasks are on it too. There is a Day widget as well, and both show the same. All of it stays on this PC.",
                 S.Modules.Contains("day"), v => { Island.TabChoice.Set("day", v); Save(); }, false, Island.IslandWindow.GlyphDay)
         };
-        foreach (var id in DayBook.KindIds)
-        {
-            var kind = d.Of(id);
-            var name = new TextBox { Text = Hub.Day.Name(id), Width = 110, MaxLength = 16, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
-            var usual = DaySettings.Shown(id, null);
-            System.Windows.Automation.AutomationProperties.SetName(name, Lang.F($"{usual}: its name"));
-            name.LostFocus += (_, _) =>
-            {
-                kind.Name = name.Text.Trim() is { Length: > 0 } n && n != usual ? n : DaySettings.NameOf(id);
-                name.Text = Hub.Day.Name(id);
-                Keep();
-            };
-            var goal = Kit.Slider(0, 600, kind.GoalMinutes, v => { kind.GoalMinutes = (int)Math.Round(v); Keep(); }, v => v < 1 ? Lang.T("No goal") : DayMath.Long(TimeSpan.FromMinutes(Math.Round(v))), 150, 15);
-            Kit.NameFromLabel(goal, Lang.F($"{usual}: goal for a day"), null);
-            rows.Add(Kit.Row(usual, "What you call it, and how much of it you want in a day.", Kit.Buttons(name, goal)));
-        }
-        rows.Add(Kit.SliderRow("Glasses of water a day", null, 1, 20, Hub.Day.WaterGoal, v => { d.WaterGoal = (int)Math.Round(v); Keep(); }, v => $"{v:0}", step: 1));
+        rows.Add(Kit.Row("Dashboard", "The same day over the whole screen: all your trackers, the sun going over the hills of your day, your calendar hanging from the line, tasks, the week and your song.",
+            Kit.Btn("Open", WinOrbit.Day.Dashboard.Open, tooltip: "Open the dashboard")));
+        // Your trackers, as they are now.
+        var list = new StackPanel();
         var every = new[] { 0, 60, 90, 120 };
-        rows.Add(Kit.Row("Remind me to drink", "A card on the island when that long has passed without a glass, between 7 in the morning and 10 at night. Not after you had enough for the day.",
-            Kit.Segmented(new[] { "Off", "1 h", "1½ h", "2 h" }, Math.Max(0, Array.IndexOf(every, d.WaterEvery)), i => { d.WaterEvery = every[i]; Keep(); }, "Remind me to drink")));
+        var drink = Kit.Row("Remind me to drink", "A card on the island when that long has passed without a glass, between 7 in the morning and 10 at night. Not after you had enough for the day.",
+            Kit.Segmented(new[] { "Off", "1 h", "1½ h", "2 h" }, Math.Max(0, Array.IndexOf(every, d.WaterEvery)), i => { d.WaterEvery = every[i]; Keep(); }, "Remind me to drink"));
+        string? listed = null;
+        var buttons = new Dictionary<(string, string), Button>();
+        void Fill()
+        {
+            var shown = Hub.Day.Shown;
+            var sign = WinOrbit.Day.Trackers.Sign(shown);
+            if (sign == listed) return;
+            listed = sign;
+            list.Children.Clear();
+            buttons.Clear();
+            drink.Visibility = shown.Any(k => k.Id == WinOrbit.Day.Trackers.Water) ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var kind in shown)
+            {
+                var name = Hub.Day.Name(kind.Id);
+                Button Act(string glyph, string tip, Action act, bool on = true)
+                {
+                    var b = Ui.IconButton(glyph, tip, () => { act(); Fill(); if (buttons.GetValueOrDefault((kind.Id, glyph)) is { IsEnabled: true } same) same.Focus(); }, 32);
+                    b.IsEnabled = on;
+                    buttons[(kind.Id, glyph)] = b;
+                    System.Windows.Automation.AutomationProperties.SetName(b, $"{name}: {tip}");
+                    return b;
+                }
+                var at = shown.IndexOf(kind);
+                var water = kind.Id == WinOrbit.Day.Trackers.Water;
+                var what = WinOrbit.Day.TrackerDesk.Words(kind.Measure).Name;
+                var goal = WinOrbit.Day.TrackerDesk.Goal(kind);
+                list.Children.Add(Kit.Row(name, goal.Length > 0 ? $"{what} · {goal}" : what, Kit.Buttons(
+                    Act(Glyph.Up, Lang.T("Move up"), () => Hub.Day.Arrange(s => WinOrbit.Day.Trackers.Move(s, kind.Id, -1)), !water && at > 0),
+                    Act(Glyph.Down, Lang.T("Move down"), () => Hub.Day.Arrange(s => WinOrbit.Day.Trackers.Move(s, kind.Id, 1)), !water && at + 1 < shown.Count(k => k.Id != WinOrbit.Day.Trackers.Water)),
+                    Act(Glyph.Edit, Lang.T("Change…"), () => WinOrbit.Day.TrackerDesk.Edit(kind)),
+                    Act(Glyph.Cancel, Lang.T("Put away"), () => Hub.Day.Arrange(s => WinOrbit.Day.Trackers.PutAway(s, kind.Id))))));
+            }
+        }
+        Fill();
+        // The dashboard and the Day tab change the list too.
+        list.Loaded += (_, _) => { Hub.Day.Changed -= Fill; Hub.Day.Changed += Fill; Fill(); };
+        list.Unloaded += (_, _) => Hub.Day.Changed -= Fill;
+        rows.Add(Kit.Row("What you keep track of", "Time, pages, the gym, money, your weight: whatever you like, in your order. The island shows the first three, the dashboard all of them.",
+            Kit.Btn("Choose…", () => { WinOrbit.Day.TrackerDesk.Choose(); Fill(); }, tooltip: "Choose what to keep track of")));
+        rows.Add(list);
+        rows.Add(drink);
         rows.Add(Try((Lang.T("Water card"), "water"), (Lang.T("Ended while asleep"), "day-ended")));
-        return Kit.Fold(Island.IslandWindow.GlyphDay, "Your day", "Time for study and work, and water.", "Three things you spend time on, each with its own colour, and the glasses you drink.", Kit.FoldState.First, [.. rows]);
+        return Kit.Fold(Island.IslandWindow.GlyphDay, "Your day", "Study, the gym, pages, money, water: what you keep track of.", null, Kit.FoldState.First, [.. rows]);
     }
 
     private static Border SkylightSection() => Kit.Fold(Glyph.Moon, "Skylight", "The real sky over your town, full screen, with a big clock.", null, Kit.FoldState.None,

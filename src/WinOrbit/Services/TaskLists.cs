@@ -54,6 +54,18 @@ internal static class TaskLists
         Save(widget);
     }
 
+    /// <summary>Puts a task before all others, or back in its place.</summary>
+    internal static void PutFirst(WidgetInstance? widget, TaskItem task, bool first, DateTime now)
+    {
+        if (!Usable(widget)) return;
+        task.First = first ? now : null;
+        Save(widget);
+    }
+
+    /// <summary>How a day is worked through: what was put first (the last one so put on top), then the lists as they are; what is done at the end.</summary>
+    internal static IEnumerable<T> InOrder<T>(IEnumerable<T> tasks, Func<T, TaskItem> task) =>
+        tasks.OrderBy(t => task(t).Done).ThenByDescending(t => task(t).First ?? DateTime.MinValue);
+
     private static void Save(WidgetInstance? widget)
     {
         Hub.Store.SaveData();

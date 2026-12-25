@@ -22,7 +22,7 @@ internal static class RightNow
         var items = new List<LauncherItem>();
         var h24 = Hub.Settings.General.Use24Hour;
         if (Next(Hub.Store.Data.Events, now) is { } e)
-            items.Add(Row("event", e.Title.Trim(), $"{In(e.Start!.Value - now)} · {Fmt.Time(e.Start.Value, h24)}", Glyph.Calendar, () => Hub.Island.OpenTab("calendar")));
+            items.Add(Row("event", e.Title.Trim(), $"{In(e.Start!.Value - now)} · {Fmt.Said(e.Start.Value, h24)}", Glyph.Calendar, () => Hub.Island.OpenTab("calendar")));
         if (Hub.Timers is { IsActive: true } timer)
         {
             var left = timer.Mode == TimerMode.Stopwatch ? Lang.F($"{DayMath.Long(timer.Elapsed)} so far") : Lang.F($"{Left(timer.Remaining)} left");

@@ -34,6 +34,7 @@ public sealed class Skylight : Window
     public static void Open()
     {
         if (_open is { } v) { v.Activate(); return; }
+        Day.Dashboard.Shut();
         Show(new Skylight(false));
     }
 

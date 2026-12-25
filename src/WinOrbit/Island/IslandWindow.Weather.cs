@@ -67,7 +67,7 @@ public partial class IslandWindow
             else if (DateTime.Now - shown.Fetched > TimeSpan.FromHours(1))   // an hour-old sky is no longer "now"
             {
                 var h24 = Hub.Settings.General.Use24Hour;
-                WeatherMessage(LineIcons.Cloud, Lang.T("Weather unavailable"), Lang.F($"Last updated {(shown.Fetched.Date == DateTime.Today ? "" : shown.Fetched.ToString("ddd ", CultureInfo.CurrentCulture))}{Fmt.Time(shown.Fetched, h24)}"));
+                WeatherMessage(LineIcons.Cloud, Lang.T("Weather unavailable"), Lang.F($"Last updated {(shown.Fetched.Date == DateTime.Today ? "" : shown.Fetched.ToString("ddd ", CultureInfo.CurrentCulture))}{Fmt.Said(shown.Fetched, h24)}"));
                 SetSky(null);
             }
         }
@@ -266,7 +266,7 @@ internal sealed record WeatherGlimpse(string Label, string Big, string Words, st
     {
         var small = new List<string>();
         if (Chance(d.RainChance, d.Code, true) is { Length: > 0 } rain) small.Add(rain);   // next to the sun's times there is less room
-        if (d.Sunrise is { } up && d.Sunset is { } down && up > DateTime.MinValue && down > up) small.Add(Lang.F($"sun {Fmt.Time(up, h24)}–{Fmt.Time(down, h24)}"));
+        if (d.Sunrise is { } up && d.Sunset is { } down && up > DateTime.MinValue && down > up) small.Add(Lang.F($"sun {Fmt.Said(up, h24)}–{Fmt.Said(down, h24)}"));
         return new((today ? Lang.T("Today") : Fmt.On(d.Date, "dddd d MMMM")).ToUpper(CultureInfo.CurrentCulture), $"{d.Max:0}°",
             Lang.F($"{WeatherService.Describe(d.Code).Text} · low {d.Min:0}°"), string.Join(" · ", small), d.Code, true);
     }
@@ -284,8 +284,8 @@ internal sealed record WeatherGlimpse(string Label, string Big, string Words, st
     internal static string? SunEvent(WeatherReport r, bool h24)
     {
         var placeNow = r.Hours.Count > 0 ? r.Hours[0].Time : DateTime.Now;
-        if (r.IsDay) return r.Days.FirstOrDefault()?.Sunset is { } set ? Lang.F($"Sunset {Fmt.Time(set, h24)}") : null;
+        if (r.IsDay) return r.Days.FirstOrDefault()?.Sunset is { } set ? Lang.F($"Sunset {Fmt.Said(set, h24)}") : null;
         var rise = r.Days.Select(d => d.Sunrise).FirstOrDefault(s => s is { } v && v > placeNow);
-        return rise is { } v2 ? Lang.F($"Sunrise {Fmt.Time(v2, h24)}") : null;
+        return rise is { } v2 ? Lang.F($"Sunrise {Fmt.Said(v2, h24)}") : null;
     }
 }

@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using DayLine = WinOrbit.Day.DayLine;
 using WinOrbit.Design;
 using WinOrbit.Services;
 
@@ -369,7 +370,7 @@ public partial class IslandWindow
         SatActivity.Visibility = Visibility.Visible;
         SatRing.Visibility = id is "timer" or "leave" or "day" ?   // a download's full size is not known, so it gets no ring
             Visibility.Visible : Visibility.Collapsed;
-        SatRing.SetResourceReference(Ring.InkProperty, id == "leave" ? "T.Own.calendar" : id == "day" && Hub.Day.Run is { } on ? "T.Own." + on.Kind : "T.Own.timer");
+        SatRing.SetResourceReference(Ring.InkProperty, id == "leave" ? "T.Own.calendar" : id == "day" && Hub.Day.Run is { } on ? DayLine.ColourKey(on.Kind) : "T.Own.timer");
         string tip;
         switch (id)
         {
@@ -416,7 +417,7 @@ public partial class IslandWindow
                 tip = Lang.T("Microphone in use");
                 break;
         }
-        if (id is not ("app" or "app2")) SatActGlyph.SetResourceReference(TextBlock.ForegroundProperty, id == "call" ? "T.Text" : id == "day" && Hub.Day.Run is { } runs ? "T.Own." + runs.Kind : SubjectColours.KeyFor(SatActGlyph.Text));
+        if (id is not ("app" or "app2")) SatActGlyph.SetResourceReference(TextBlock.ForegroundProperty, id == "call" ? "T.Text" : id == "day" && Hub.Day.Run is { } runs ? DayLine.ColourKey(runs.Kind) : SubjectColours.KeyFor(SatActGlyph.Text));
         Satellite.ToolTip = tip;
         System.Windows.Automation.AutomationProperties.SetName(Satellite, tip);
 

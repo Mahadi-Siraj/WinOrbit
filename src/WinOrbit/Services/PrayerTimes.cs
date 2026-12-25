@@ -239,5 +239,5 @@ internal static class Prayers
 
     internal static ((Prayer Prayer, DateTime At)? Last, (Prayer Prayer, DateTime At)? Next) Around(DateTime now) => PrayerTimes.Around(now, On);
 
-    internal static string Time(DateTime at) => Fmt.Time(at, Hub.Settings.General.Use24Hour);
+    internal static string Time(DateTime at) => Fmt.Said(at, Hub.Settings.General.Use24Hour);
 }

@@ -4,17 +4,18 @@ using WinOrbit.Services;
 
 namespace WinOrbit.Launcher;
 
-/// <summary>"water", "study 45m", "start work" and "stop" typed into the launcher, once you use the day at all.</summary>
+/// <summary>"water", "study 45m", "start work", "reading 12" and "stop" typed into the launcher, once you use the day at all.</summary>
 internal static class DayCommand
 {
     internal static LauncherItem? Item(string query)
     {
-        if (!Hub.Day.InUse || DayWords.Read(query, Hub.Settings.Day.Kinds, Hub.Day.Run is not null) is not { } ask) return null;
+        if (!Hub.Day.InUse || DayWords.Read(query, Hub.Settings.Day.Kinds, Hub.Day.Run is not null, Hub.Settings.Day.Water) is not { } ask) return null;
         var today = Hub.Day.Sips(DateTime.Now).Count;
         var name = Hub.Day.Name(ask.Kind.Length > 0 ? ask.Kind : Hub.Day.Run?.Kind ?? "");
         var (key, title, about) = ask.Act switch
         {
             DayAct.Water => ("act:day-water", Lang.T("Drink a glass of water"), Lang.F($"{today} of {Hub.Day.WaterGoal} today")),
+            DayAct.Note => ("act:day-note", Noted(name, ask), Hub.Day.State(Hub.Day.Kind(ask.Kind), DateTime.Today) is var s ? s.Under.Length > 0 ? $"{s.Big} · {s.Under}" : s.Big : ""),
             DayAct.Stop when Hub.Day.Run is not { } run || ask.Kind.Length > 0 && ask.Kind != run.Kind => ("", "", ""),
             DayAct.Stop => ("act:day-stop", Lang.F($"Stop {name}"), Lang.F($"{DayMath.Long(Hub.Day.RunTime)} so far")),
             _ when ask.Minutes > 0 => ("act:day-for", Lang.F($"{name} for {DayMath.Long(TimeSpan.FromMinutes(ask.Minutes))}"), Lang.T("A focus block that counts for your day")),
@@ -25,8 +26,16 @@ internal static class DayCommand
         return new LauncherItem
         {
             Kind = ItemKind.Action, Key = key, Title = title, Subtitle = about, Glyph = ask.Act == DayAct.Water ? IslandWindow.GlyphWater : IslandWindow.GlyphDay,
-            Score = Score(query, ask.Act == DayAct.Start ? name : ""), Run = () => { var said = DayBoard.Do(ask); Hub.Island.Peek(ask.Act == DayAct.Water ? IslandWindow.GlyphWater : IslandWindow.GlyphDay, said); }
+            Score = Score(query, ask.Act is DayAct.Start or DayAct.Note ? name : ""), Run = () => { var said = DayBoard.Do(ask); Hub.Island.Peek(ask.Act == DayAct.Water ? IslandWindow.GlyphWater : IslandWindow.GlyphDay, said); }
         };
+    }
+
+    private static string Noted(string name, DayAsk ask)
+    {
+        var kind = Hub.Day.Kind(ask.Kind);
+        var amount = kind.Measure switch { Trackers.Money => Trackers.Cash(ask.Amount, kind.Unit), Trackers.Tick => "", _ => Trackers.With(ask.Amount, kind.Unit) };
+        if (kind.Measure == Trackers.Tick && Hub.Day.State(kind, DateTime.Today) is { Week: { Length: 7 } week, DayOfWeek: var d } && week[d]) return Lang.F($"{name} is ticked off for today");
+        return amount.Length == 0 ? Lang.F($"Tick off {name}") : Lang.F($"Note for {name}: {amount}{(ask.Note.Length > 0 ? $" ({ask.Note})" : "")}");
     }
 
     internal const double WordScore = 60;

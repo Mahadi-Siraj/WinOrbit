@@ -28,15 +28,10 @@ internal sealed class DayWidget : WidgetView
     /// <summary>What every widget of the day can do from its menu.</summary>
     internal static void DayMenu(ItemCollection items)
     {
-        items.Add(Item("Drink a glass of water", Hub.Day.Sip));
-        foreach (var id in DayBook.KindIds)
-        {
-            var kind = id;
-            var runs = Hub.Day.Run?.Kind == kind;
-            items.Add(Item((runs ? Lang.T("Stop ") : Lang.T("Start ")) + Hub.Day.Name(kind), () => Hub.Day.Toggle(kind), runs));
-        }
+        foreach (var kind in Hub.Day.Shown) items.Add(Item(TrackerDesk.Act(kind), () => TrackerDesk.Press(kind), Hub.Day.Run?.Kind == kind.Id));
         if (Hub.Day.CanUndo) items.Add(Item("Undo the last correction", Hub.Day.Undo));
         items.Add(new Separator());
-        items.Add(Item("Names, goals and water…", () => App.Current.ShowSetting("island", "Day tab")));
+        items.Add(Item("Choose trackers…", TrackerDesk.Choose));
+        items.Add(Item("More about your day…", () => App.Current.ShowSetting("island", "Day tab")));
     }
 }

@@ -16,7 +16,7 @@ using WinOrbit.Widgets;
 namespace WinOrbit.Day;
 
 /// <summary>Where a piece of the day sits in the picture.</summary>
-internal readonly record struct Stretch(double From, double To, int Lane, DayPiece Piece);
+internal readonly record struct Stretch(double From, double To, double Lane, DayPiece Piece);
 
 /// <summary>The sums of the day line, without the drawing.</summary>
 internal static class DayLineMath
@@ -36,7 +36,7 @@ internal static class DayLineMath
     /// The pieces from left to right. None is too thin to see and none covers the one before it; where two different
     /// kinds follow at once the line changes over halfway between them.
     /// </summary>
-    internal static List<Stretch> Stretches(IReadOnlyList<DayPiece> pieces, Func<string, int> lane, double firstHour, double width)
+    internal static List<Stretch> Stretches(IReadOnlyList<DayPiece> pieces, Func<string, double> lane, double firstHour, double width)
     {
         var list = new List<Stretch>(pieces.Count);
         foreach (var p in pieces)
@@ -55,15 +55,15 @@ internal static class DayLineMath
     /// <summary>Half the way a rise or fall takes: round, but never more than the piece has room for.</summary>
     internal static double Bend(double length) => Math.Min(Curve, Math.Max(0, length) / 2);
 
-    /// <summary>Hour marks that do not crowd: every 3 hours, or every 6 on a narrow line.</summary>
-    internal static IEnumerable<int> Hours(double firstHour, double width)
+    /// <summary>Hour marks that do not crowd: every 3 hours, or every 6 on a narrow line. "12 PM" takes more room than "12".</summary>
+    internal static IEnumerable<int> Hours(double firstHour, double width, bool h24 = true)
     {
-        var step = width / (24 - firstHour) * 3 >= 34 ? 3 : 6;
+        var step = width / (24 - firstHour) * 3 >= (h24 ? 34 : 44) ? 3 : 6;
         for (var h = (int)Math.Ceiling(firstHour / step) * step; h < 24; h += step) yield return h;
     }
 
     internal static string HourName(int hour, bool h24) => h24 ? hour.ToString(CultureInfo.InvariantCulture)
-        : $"{(hour % 12 == 0 ? 12 : hour % 12)}{(hour < 12 ? "a" : "p")}";
+        : $"{(hour % 12 == 0 ? 12 : hour % 12)}{(hour < 12 ? " AM" : " PM")}";
 }
 
 /// <summary>
@@ -104,6 +104,9 @@ internal sealed class DayLine : FrameworkElement
 
     /// <summary>What stands over a line with nothing on it.</summary>
     internal string WhenEmpty { get; init; } = Lang.T("Press play and the line lifts");
+
+    /// <summary>Another day than today: nothing is now.</summary>
+    internal bool Elsewhere { get; set; }
 
     /// <summary>The menu of a piece (right-click, or Enter on the chosen one).</summary>
     internal Func<DaySpan, ContextMenu>? MenuFor { get; init; }
@@ -179,9 +182,14 @@ internal sealed class DayLine : FrameworkElement
 
     // ----- drawing -----
 
-    private int Lane(string kind) => kind switch { "study" => 3, "work" => 2, "business" => 1, _ => _pieces.Any(p => p.Kind is "business") ? 1 : 2 };
+    /// <summary>The first of your list stands highest.</summary>
+    private static double Lane(string kind)
+    {
+        var ids = Hub.Day.KindIds;
+        return Trackers.Lane(ids.IndexOf(kind), ids.Count);
+    }
 
-    internal static string ColourKey(string kind) => kind is "study" or "work" or "business" ? "T.Own." + kind : "T.Own.timer";
+    internal static string ColourKey(string kind) => "T.Own." + (kind == DayMath.Focus ? "timer" : Trackers.ColourOf(Hub.Store?.Settings.Day.Kinds, kind));
 
     private double Base => ActualHeight - 27;
     private double LaneY(double lane) => Base - lane * (Base - 6) / 3;
@@ -204,7 +212,7 @@ internal sealed class DayLine : FrameworkElement
         // Hours.
         var pixels = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var face = new Typeface(WidgetLook.Current.Data, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
-        foreach (var hour in DayLineMath.Hours(first, w))
+        foreach (var hour in DayLineMath.Hours(first, w, Hub.Settings.General.Use24Hour))
         {
             var x = DayLineMath.X(TimeSpan.FromHours(hour), first, w);
             var name = new FormattedText(DayLineMath.HourName(hour, Hub.Settings.General.Use24Hour), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face, 9.5, quiet, pixels);
@@ -237,6 +245,7 @@ internal sealed class DayLine : FrameworkElement
             dc.DrawEllipse(past ? red : null, past ? null : Pen(red, 1.8), new Point(stations[i], y0), 3.6, 3.6);
         }
 
+        if (Elsewhere) return;
         // Now.
         var tip = _stretches.Count > 0 && _stretches[^1].Piece.Live ? LaneY(_stretches[^1].Lane * Lift) : y0;
         if (Drawn < 0.995) tip = y0 + (tip - y0) * Math.Clamp((Drawn - 0.9) * 10, 0, 1);
@@ -373,7 +382,7 @@ internal sealed class DayLine : FrameworkElement
     internal static string Words(DayPiece p)
     {
         var h24 = Hub.Settings.General.Use24Hour;
-        string Time(TimeSpan t) => Fmt.Time(DateTime.Today + (t >= TimeSpan.FromHours(24) ? TimeSpan.Zero : t), h24);
+        string Time(TimeSpan t) => Fmt.Said(DateTime.Today + (t >= TimeSpan.FromHours(24) ? TimeSpan.Zero : t), h24);
         var name = p.Kind == DayMath.Focus ? DaySettings.Shown(p.Kind, null) : Hub.Day.Name(p.Kind);
         return Lang.F($"{name} · {Time(p.From)} to {(p.Live ? Lang.T("now") : Time(p.To))} · {DayMath.Long(p.Length)}");
     }

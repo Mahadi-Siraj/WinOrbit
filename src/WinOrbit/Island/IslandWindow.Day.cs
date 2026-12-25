@@ -78,7 +78,7 @@ public partial class IslandWindow
     {
         CDay.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         if (!show || Hub.Day.Run is not { } run) return;
-        var ink = "T.Own." + run.Kind;
+        var ink = DayLine.ColourKey(run.Kind);
         CDayGlyph.SetResourceReference(TextBlock.ForegroundProperty, ink);
         CDayText.SetResourceReference(RollingText.ForegroundProperty, ink);
         var text = DayTip();
@@ -87,12 +87,12 @@ public partial class IslandWindow
 
     private static string DayTip() => Hub.Day.Run is { } run ? $"{Hub.Day.Name(run.Kind)} {DayMath.Long(Hub.Day.RunTime)}" : "";
 
-    /// <summary>How much of the kind's goal today is done, for the ring round its bubble.</summary>
+    /// <summary>How much of the kind's goal is done, today or this week as it is set, for the ring round its bubble.</summary>
     private static double DayDone()
     {
         if (Hub.Day.Run is not { } run) return 0;
-        var goal = Hub.Day.Kind(run.Kind).GoalMinutes;
-        return goal <= 0 ? 1 : Math.Clamp(DayMath.Time(Hub.Day.Pieces(DateTime.Today), run.Kind).TotalMinutes / goal, 0, 1);
+        var kind = Hub.Day.Kind(run.Kind);
+        return kind.GoalMinutes <= 0 ? 1 : Math.Clamp(Hub.Day.State(kind, DateTime.Today).Level, 0, 1);
     }
 
     // ----- cards -----
@@ -110,7 +110,7 @@ public partial class IslandWindow
     }
 
     private void ShowDayEnded(string kind, DateTime end, bool longest, bool real = true) =>
-        ShowCard(GlyphDay, Lang.F($"{Hub.Day.Name(kind)} ended {Fmt.Time(end, Hub.Settings.General.Use24Hour)}"), longest ? Lang.F($"Nobody stopped it for {DayMath.Longest.TotalHours:0} hours") : Lang.T("The PC was asleep or off after that"), OwnColour(kind), 8,
+        ShowCard(GlyphDay, Lang.F($"{Hub.Day.Name(kind)} ended {Fmt.Said(end, Hub.Settings.General.Use24Hour)}"), longest ? Lang.F($"Nobody stopped it for {DayMath.Longest.TotalHours:0} hours") : Lang.T("The PC was asleep or off after that"), OwnColour(DayLine.ColourKey(kind)["T.Own.".Length..]), 8,
             actions: [(Glyph.Play, Lang.T("Go on"), () => { if (real && Hub.Day.Run is null) Hub.Day.Start(kind); })]);
 
     private void OnThirsty()

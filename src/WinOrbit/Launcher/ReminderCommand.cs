@@ -115,7 +115,7 @@ public static class ReminderCommand
     {
         var now = DateTime.Now;
         if (Parse(query, now) is not { } r) return null;
-        var at = Services.Fmt.Time(r.When, Hub.Settings.General.Use24Hour);
+        var at = Services.Fmt.Said(r.When, Hub.Settings.General.Use24Hour);
         var sub = Lang.F($"{Lang.Capital(When(r.When, now))} · a card in the island at that time");
         if (!Hub.Settings.Island.EventReminders) sub = Lang.T("Event reminders are off (Dynamic Island settings), so no card will show");
         return new LauncherItem

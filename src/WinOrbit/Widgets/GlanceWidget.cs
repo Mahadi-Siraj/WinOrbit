@@ -11,7 +11,7 @@ using WinOrbit.Services;
 namespace WinOrbit.Widgets;
 
 /// <summary>
-/// One part of your day, big enough to read from across the room: what runs now, the water, the three goals as hills, the
+/// One part of your day, big enough to read from across the room: what runs now, the water, your trackers as small pictures, the
 /// week, or the line alone. They read and change the same day as the island's Day tab.
 /// </summary>
 internal sealed class GlanceWidget : WidgetView
@@ -21,7 +21,7 @@ internal sealed class GlanceWidget : WidgetView
     [
         ("now", Lang.T("Now"), Lang.T("What is running and for how long, or what is next."), "s", false),
         ("water", Lang.T("Water"), Lang.T("A glass that fills up as you drink. Press it for each one."), "s", false),
-        ("goals", Lang.T("Goals"), Lang.T("Study, work and business as hills that grow to their goals."), "m", false),
+        ("goals", Lang.T("Goals"), Lang.T("Your first three trackers as pictures that grow to their goals."), "m", false),
         ("week", Lang.T("Week"), Lang.T("The last seven days side by side."), "s", false),
         ("line", Lang.T("Day line"), Lang.T("Only the line of your day, straight on the wallpaper."), "w", true),
     ];
@@ -53,8 +53,8 @@ internal sealed class GlanceWidget : WidgetView
     // ----- what runs now -----
 
     /// <summary>The kind the button starts: the one you did last.</summary>
-    internal static string LastKind(IEnumerable<DaySpan> spans) =>
-        spans.Where(s => DayBook.KindIds.Contains(s.Kind)).MaxBy(s => s.End)?.Kind ?? DayBook.KindIds[0];
+    internal static string LastKind(IEnumerable<DaySpan> spans, IReadOnlyList<string> kinds) =>
+        spans.Where(s => kinds.Contains(s.Kind)).MaxBy(s => s.End)?.Kind ?? kinds.FirstOrDefault() ?? "";
 
     private Action<DateTime> Now()
     {
@@ -62,11 +62,10 @@ internal sealed class GlanceWidget : WidgetView
         name.TextTrimming = TextTrimming.CharacterEllipsis;
         var big = WidgetLook.Big(38);
         var under = WidgetLook.Data("", 11);
-        var bars = DayBook.KindIds.ToDictionary(k => k, k => new SegmentBar(14, 5) { HotAbove = double.PositiveInfinity, Colour = DayLine.ColourKey(k) });
-        var meters = new Grid { Margin = new Thickness(0, 8, 0, 0), Height = 5 };
-        foreach (var b in bars.Values) meters.Children.Add(b);
+        var bar = new SegmentBar(14, 5) { HotAbove = double.PositiveInfinity };
+        var meters = new Grid { Margin = new Thickness(0, 8, 0, 0), Height = 5, Children = { bar } };
         var kind = "";
-        var press = Ui.IconButton(Glyph.Play, "Start", () => Hub.Day.Toggle(kind), 30);
+        var press = Ui.IconButton(Glyph.Play, "Start", () => { if (kind.Length > 0) Hub.Day.Toggle(kind); else TrackerDesk.Choose(); }, 30);
         var foot = Ui.Grid("*,auto");
         foot.Margin = new Thickness(0, 0, -6, -6);
         under.VerticalAlignment = VerticalAlignment.Center;
@@ -79,16 +78,29 @@ internal sealed class GlanceWidget : WidgetView
         return now =>
         {
             var run = Hub.Day.Run;
-            kind = run?.Kind is { } k && DayBook.KindIds.Contains(k) ? k : LastKind(Hub.Store.Data.Spans);
+            var kinds = Hub.Day.KindIds;
+            kind = run?.Kind is { } k && kinds.Contains(k) ? k : LastKind(Hub.Store.Data.Spans, kinds);
+            if (kind.Length == 0)
+            {
+                WidgetLook.SetCaps(name, "Now");
+                big.Text = "–";
+                bar.Visibility = Visibility.Collapsed;
+                press.Content = Glyph.Add;
+                press.ToolTip = under.Text = Lang.T("No tracker for time");
+                AutomationProperties.SetName(press, Lang.T("Choose trackers"));
+                return;
+            }
             var key = DayLine.ColourKey(kind);
+            var state = Hub.Day.State(Hub.Day.Kind(kind), now);
             var today = DayMath.Time(Hub.Day.Pieces(now.Date), kind);
-            var goal = Hub.Day.Kind(kind).GoalMinutes;
+            var goal = Trackers.Goal(Hub.Day.Kind(kind), false);
             var title = Hub.Day.Name(kind);
             WidgetLook.SetCaps(name, title);
             name.SetResourceReference(TextBlock.ForegroundProperty, run is null ? "T.Text2" : key);
             big.Text = DayMath.Short(run is null ? today : Hub.Day.RunTime);
-            foreach (var (id, bar) in bars) bar.Visibility = id == kind && goal > 0 ? Visibility.Visible : Visibility.Collapsed;
-            if (goal > 0) bars[kind].Set(today.TotalMinutes / goal * 100);
+            bar.Visibility = goal > 0 ? Visibility.Visible : Visibility.Collapsed;
+            bar.Colour = key;
+            if (goal > 0) bar.Set(state.Level * 100);
             press.Content = run is null ? Glyph.Play : "\uE71A";
             press.SetResourceReference(Control.ForegroundProperty, key);
             press.ToolTip = (run is null ? Lang.T("Start ") : Lang.T("Stop ")) + title;
@@ -130,7 +142,7 @@ internal sealed class GlanceWidget : WidgetView
             of.Text = Lang.F($"of {goal}");
             WidgetLook.SetCaps(name, sips.Count >= goal ? "Goal reached" : "Water");
             name.SetResourceReference(TextBlock.ForegroundProperty, sips.Count >= goal ? "T.Own.water" : "T.Text2");
-            var last = sips.Count == 0 ? "" : Lang.F($", the last at {Fmt.Time(now.Date.AddMinutes(sips.Max()), Hub.Settings.General.Use24Hour)}");
+            var last = sips.Count == 0 ? "" : Lang.F($", the last at {Fmt.Said(now.Date.AddMinutes(sips.Max()), Hub.Settings.General.Use24Hour)}");
             press.ToolTip = sips.Count == 0 ? Lang.T("Press for each glass of water") : Lang.F($"One more glass{last}");
             AutomationProperties.SetName(press, Lang.F($"Water: {sips.Count} of {goal} glasses today{last}. Press for one more"));
         };
@@ -140,20 +152,30 @@ internal sealed class GlanceWidget : WidgetView
 
     private Action<DateTime> Goals()
     {
-        var peaks = DayBook.KindIds.ToDictionary(k => k, k => new DayPeak(k));
-        var row = Ui.Grid("*,*,*");
-        row.Margin = new Thickness(-6, 4, -6, -6);
-        foreach (var (peak, column) in peaks.Values.Select((p, n) => (p, n))) row.Children.Add(peak.At(0, column));
+        var row = new Grid { Margin = new Thickness(-6, 4, -6, -6) };
+        var listed = "-";
         var sum = WidgetLook.Data("", 11);
         var head = WidgetLook.Head("Today", sum);
         head.Margin = new Thickness(0);
         Rows((head, false), (row, true));
-        _rest = () => { foreach (var p in peaks.Values) p.Rest(); };
+        _rest = () => { foreach (var t in row.Children.OfType<TrackerTile>()) t.Rest(); };
         return now =>
         {
-            var pieces = Hub.Day.Pieces(now.Date);
-            foreach (var (id, peak) in peaks) peak.Show(DayMath.Time(pieces, id), Hub.Day.Run?.Kind == id);
-            sum.Text = DayNow.Sum(DayMath.Time(pieces), Hub.Day.Streak(), true);
+            var kinds = Hub.Day.Shown.Take(Trackers.Front).ToList();
+            if (Trackers.Sign(kinds) is var sign && sign != listed)
+            {
+                listed = sign;
+                row.Children.Clear();
+                row.ColumnDefinitions.Clear();
+                foreach (var kind in kinds)
+                {
+                    row.Children.Add(new TrackerTile(kind, TileSize.Widget) { Ask = TrackerDesk.Press }.At(0, row.ColumnDefinitions.Count));
+                    row.ColumnDefinitions.Add(new ColumnDefinition());
+                }
+                if (kinds.Count == 0) row.Children.Add(Ui.Button("Choose what to keep track of", TrackerDesk.Choose, "Button.Ghost").With(b => b.VerticalAlignment = VerticalAlignment.Center));
+            }
+            foreach (var tile in row.Children.OfType<TrackerTile>()) tile.Show(now);
+            sum.Text = DayNow.Sum(DayMath.Time(Hub.Day.Pieces(now.Date)), ActualWidth < 240 ? 0 : Hub.Day.Streak(), true);
         };
     }
 

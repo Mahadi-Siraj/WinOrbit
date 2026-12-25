@@ -101,6 +101,6 @@ internal sealed class IslandRest(Func<DateTime>? clock = null)
         return seven >= now.AddHours(2) ? seven : seven.AddDays(1);
     }
 
-    /// <summary>"14:05", "7:00 am tomorrow".</summary>
+    /// <summary>"14:05", "7 AM tomorrow".</summary>
     internal static string Said(DateTime until, DateTime now, bool h24) => Fmt.Said(until, h24) + (until.Date > now.Date ? Lang.T(" tomorrow") : "");
 }

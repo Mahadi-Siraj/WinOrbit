@@ -664,6 +664,7 @@ public sealed class WidgetManager
         Hub.Foreground.ForegroundChanged += UpdateZOrder;
         Hub.Foreground.FullscreenChanged += OnFullscreen;
         Island.MusicMode.CoveredChanged += OnFullscreen;
+        Day.Dashboard.CoveredChanged += StepAside;
         Hub.Shell.DisplayChanged += () => ui.BeginInvoke(DispatcherPriority.Background, () =>
         {
             foreach (var w in _windows.Values) w.Place();
@@ -917,13 +918,14 @@ public sealed class WidgetManager
     /// <summary>Whether a widget has anything to do, and whether it must hide: hidden or covered it does nothing, and only one kept on top would lie over what covers it.</summary>
     internal static (bool Run, bool Aside) Covered(bool paused, bool pinned, bool under) => (!paused && !under, pinned && (paused || under));
 
-    /// <summary>Widgets kept on top would lie over a full-screen app; over Music Mode only those on its screen.</summary>
+    /// <summary>Widgets kept on top would lie over a full-screen app; over Music Mode or the dashboard only those on its screen.</summary>
     private void StepAside()
     {
-        var filled = Hub.Settings.General.PauseInFullscreen ? Island.MusicMode.CoveredDevice : null;
+        var steps = Hub.Settings.General.PauseInFullscreen;
+        string? music = steps ? Island.MusicMode.CoveredDevice : null, day = steps ? Day.Dashboard.CoveredDevice : null;
         foreach (var w in _windows.Values)
         {
-            var under = filled is not null && Monitors.FromWindow(w.Handle).Device == filled;
+            var under = (music ?? day) is not null && Monitors.FromWindow(w.Handle).Device is var on && (on == music || on == day);
             var (run, aside) = Covered(_paused, w.Instance.Pinned, under);
             w.SetRunning(run);
             if (aside == w.Aside) continue;

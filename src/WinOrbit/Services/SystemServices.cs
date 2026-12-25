@@ -816,8 +816,8 @@ public static class Fmt
         _ => pattern
     };
 
-    /// <summary>A time that isn't now, where half a day matters: "15:30" or "3:30 pm".</summary>
-    public static string Said(DateTime t, bool h24) => h24 ? Time(t, true) : Time(t, false) + (t.Hour < 12 ? " am" : " pm");
+    /// <summary>A time that isn't now, where half a day matters: "15:30", "3:30 PM" or, on the hour, "6 PM".</summary>
+    public static string Said(DateTime t, bool h24) => t.ToString(h24 ? "HH:mm" : t.Minute == 0 ? "h tt" : "h:mm tt", System.Globalization.CultureInfo.CurrentCulture);
 
     /// <summary>
     /// The culture WinOrbit runs in: English everywhere (day and month names, AM/PM, numbers), whatever language

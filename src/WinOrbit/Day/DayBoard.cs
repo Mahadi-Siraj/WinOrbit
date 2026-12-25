@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using WinOrbit.Core;
@@ -26,20 +25,19 @@ internal sealed class DayBoard : Grid
     internal DayPlace Place => _place;
     private readonly DayLine _line;
     private readonly WaterGlass _glass = new();
-    private readonly Dictionary<string, KindButton> _kinds = [];
+    /// <summary>The first trackers of your list, and the glass.</summary>
+    private readonly Grid _kinds = new();
+    private string _listed = "-";
     private readonly TextBlock _date, _sum = WidgetLook.Data("", 11, "T.Text2");
     private readonly Button _undo;
     private readonly WeekBars? _week;
-    private readonly StackPanel? _tasks;
+    private readonly DayTasks? _tasks;
+    private readonly DayBox? _box;
     private readonly Grid? _next;
     private readonly DayPulse _pulse;
-    private readonly HashSet<TaskItem> _ticked = [];   // done just now: they stay, struck out, until the board is opened again
-    private int _rows = 3;
 
     /// <summary>The box to type into (the island only).</summary>
-    internal TextBox? Box { get; }
-    private readonly TextBlock? _hint;
-    internal static readonly string Hint = Lang.T("water · study 45m · dentist fri 3pm · a task");
+    internal TextBox? Box => _box?.Box;
 
     /// <summary>A stretch's menu is about to open.</summary>
     internal Action<ContextMenu>? MenuOpening { get; init; }
@@ -61,7 +59,7 @@ internal sealed class DayBoard : Grid
         AutomationProperties.SetName(_undo, Lang.T("Undo the last correction of your day"));
 
         // The day and what it holds so far.
-        var head = Ui.Grid("*,auto,auto");
+        var head = Ui.Grid("*,auto,auto,auto");
         if (place == DayPlace.Island) { _date = WidgetLook.Caps(""); head.Children.Add(_date); }
         else
         {
@@ -72,17 +70,15 @@ internal sealed class DayBoard : Grid
         _sum.VerticalAlignment = VerticalAlignment.Center;
         head.Children.Add(_sum.At(0, 1));
         head.Children.Add(_undo.At(0, 2));
-
-        var kinds = Ui.Grid("*,*,*,auto");
-        kinds.Margin = new Thickness(-8, 0, -4, 0);   // the buttons' padding lines their text up with the rest
-        var column = 0;
-        foreach (var id in DayBook.KindIds)
+        if (place == DayPlace.Island)
         {
-            _kinds[id] = new KindButton(id, place != DayPlace.Medium, place == DayPlace.Island ? 24 : 21);
-            kinds.Children.Add(_kinds[id].At(0, column++));
+            var large = Ui.IconButton("\uE740", "Open the dashboard", Dashboard.Open, 24);
+            large.FontSize = 11;
+            large.Margin = new Thickness(6, -5, -6, -5);
+            head.Children.Add(large.At(0, 3));
         }
+
         _glass.Margin = new Thickness(2, 0, 0, 0);
-        kinds.Children.Add(_glass.At(0, 3));
 
         void Row(UIElement e, GridLength height)
         {
@@ -96,8 +92,8 @@ internal sealed class DayBoard : Grid
             head.Margin = new Thickness(0, 0, 0, 2);
             Row(head, GridLength.Auto);
             Row(_line, new GridLength(1, GridUnitType.Star));
-            kinds.Margin = new Thickness(-8, 2, -4, -8);
-            Row(kinds, GridLength.Auto);
+            _kinds.Margin = new Thickness(-8, 2, -4, -8);   // the buttons' padding lines their text up with the rest
+            Row(_kinds, GridLength.Auto);
             return;
         }
 
@@ -105,12 +101,12 @@ internal sealed class DayBoard : Grid
         Row(head, GridLength.Auto);
         _line.Height = place == DayPlace.Island ? 88 : 84;
         Row(_line, GridLength.Auto);
-        kinds.Margin = new Thickness(-8, 6, -4, 6);
-        Row(kinds, GridLength.Auto);
+        _kinds.Margin = new Thickness(-8, 6, -4, 6);
+        Row(_kinds, GridLength.Auto);
 
         var below = Ui.Grid(place == DayPlace.Island ? "2*,16,3*" : "*,16,*");
         _next = new Grid { VerticalAlignment = VerticalAlignment.Top };
-        _tasks = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
+        _tasks = new DayTasks { VerticalAlignment = VerticalAlignment.Top, Usual = place == DayPlace.Island ? 250 : 144, Heading = place == DayPlace.Island ? 10 : null };
         if (place == DayPlace.Large)
         {
             var left = new StackPanel { Children = { _next, _tasks.With(t => t.Margin = new Thickness(0, 6, 0, 0)) }, ClipToBounds = true };
@@ -128,25 +124,15 @@ internal sealed class DayBoard : Grid
         if (place == DayPlace.Island) below.SizeChanged += (_, e) =>
         {
             var rows = Math.Clamp((int)((e.NewSize.Height - 17) / 22), 1, 8);
-            if (rows == _rows) return;
-            _rows = rows;
+            if (rows == _tasks.Rows) return;
+            _tasks.Rows = rows;
             _pulse.Queue();
         };
         Row(below, new GridLength(1, GridUnitType.Star));
 
         if (place == DayPlace.Large) return;
-        Box = new TextBox { FontSize = 12.5, MaxLength = 200, MinHeight = 0, Height = 32, Padding = new Thickness(8, 0, 8, 0), VerticalContentAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(Box, Lang.T("Add to your day"));
-        AutomationProperties.SetHelpText(Box, Lang.T("Type water, study 45m, an event with a day and time, or a task, and press Enter"));
-        Box.KeyDown += (_, e) => { if (e.Key == Key.Enter && !string.IsNullOrWhiteSpace(Box.Text)) { Say(Add(Box.Text)); Box.Clear(); e.Handled = true; } };
-        Box.TextChanged += (_, _) => _hint!.Visibility = Box.Text.Length > 0 ? Visibility.Collapsed : Visibility.Visible;
-        _hint = Ui.Text(Hint, "Text.Caption", 12, null, "T.Text2");
-        _hint.IsHitTestVisible = false;
-        _hint.VerticalAlignment = VerticalAlignment.Center;
-        _hint.Margin = new Thickness(11, 0, 8, 0);
-        _hint.TextTrimming = TextTrimming.CharacterEllipsis;
-        AutomationProperties.SetLiveSetting(_hint, AutomationLiveSetting.Polite);
-        Row(new Grid { Margin = new Thickness(0, 6, 0, 0), Children = { Box, _hint } }, GridLength.Auto);
+        _box = new DayBox { Margin = new Thickness(0, 6, 0, 0) };
+        Row(_box, GridLength.Auto);
     }
 
     // ----- life -----
@@ -154,8 +140,8 @@ internal sealed class DayBoard : Grid
     internal void Start()
     {
         if (_pulse.Started) return;
-        _ticked.Clear();
-        if (_hint is not null) _hint.Text = Hint;
+        _tasks?.Forget();
+        _box?.Reset();
         _pulse.Start();
         _line.DrawIn();
     }
@@ -177,7 +163,8 @@ internal sealed class DayBoard : Grid
         var events = IslandWindow.EventsOn(Hub.Store.Data.Events, now.Date);
         var sips = Hub.Day.Sips(now);
         _line.Show(pieces, events, sips, now.TimeOfDay);
-        foreach (var (id, button) in _kinds) button.Show(DayMath.Time(pieces, id), Hub.Day.Run?.Kind == id);
+        List();
+        foreach (var button in _kinds.Children.OfType<KindButton>()) button.Show();
         _glass.Show(sips.Count, Hub.Day.WaterGoal);
         _undo.Visibility = Hub.Day.CanUndo ? Visibility.Visible : Visibility.Collapsed;
 
@@ -185,8 +172,36 @@ internal sealed class DayBoard : Grid
         _sum.Text = DayNow.Sum(DayMath.Time(pieces), streak, _place != DayPlace.Island);
         WidgetLook.SetCaps(_date, _place == DayPlace.Island ? Fmt.On(now, "ddd d MMM") : "Day");
         if (_next is not null) ShowNext(DayNow.Next(Hub.Store.Data.Events, now), now);
-        if (_tasks is not null) ShowTasks();
+        _tasks?.Show();
         _week?.Show(now.Date, Hub.Day.Pieces);
+    }
+
+    /// <summary>Lays the trackers out again when the list has changed.</summary>
+    private void List()
+    {
+        var all = Hub.Day.Shown;
+        var some = all.Where(k => k.Id != Trackers.Water).Take(Trackers.Front).ToList();
+        var water = Hub.Settings.Day.Water;
+        var now = Trackers.Sign(some) + water;
+        if (now == _listed) return;
+        _listed = now;
+        _kinds.Children.Clear();
+        _kinds.ColumnDefinitions.Clear();
+        foreach (var kind in some)
+        {
+            _kinds.ColumnDefinitions.Add(new ColumnDefinition());
+            var size = _place == DayPlace.Island ? 24 : 21;
+            var button = _place == DayPlace.Island ? new KindButton(kind, true, size) { MenuOpening = MenuOpening ?? (_ => { }) } : new KindButton(kind, _place != DayPlace.Medium, size);
+            _kinds.Children.Add(button.At(0, _kinds.ColumnDefinitions.Count - 1));
+        }
+        if (some.Count == 0)
+        {
+            _kinds.ColumnDefinitions.Add(new ColumnDefinition());
+            _kinds.Children.Add(Ui.Button("Choose what to keep track of", TrackerDesk.Choose, "Button.Ghost").With(b => b.HorizontalAlignment = HorizontalAlignment.Left));
+        }
+        if (!water) return;
+        _kinds.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _kinds.Children.Add(_glass.At(0, _kinds.ColumnDefinitions.Count - 1));
     }
 
     private (string, string?, DateTime?, bool) _nextShown;
@@ -201,7 +216,7 @@ internal sealed class DayBoard : Grid
         var focused = _next.Children.OfType<Button>().Any(b => b.IsKeyboardFocused);
         _next.Children.Clear();
         var stack = new StackPanel();
-        stack.Children.Add(WidgetLook.Caps(next is null || _place == DayPlace.Large ? when : Lang.F($"Next · {when}"), 10).With(t => t.TextTrimming = TextTrimming.CharacterEllipsis));
+        stack.Children.Add(WidgetLook.Caps(next is null || _place == DayPlace.Large || next.Date.Date != now.Date ? when : Lang.F($"Next · {when}"), 10).With(t => t.TextTrimming = TextTrimming.CharacterEllipsis));
         var title = Ui.Text(next?.Title ?? Lang.T("Nothing planned"), "Text.Body", 13, null, next is null ? "T.Text2" : "T.Text");
         title.TextWrapping = _place == DayPlace.Island ? TextWrapping.Wrap : TextWrapping.NoWrap;
         title.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -217,77 +232,51 @@ internal sealed class DayBoard : Grid
         if (focused) Dispatcher.BeginInvoke(DispatcherPriority.Input, () => press.Focus());
     }
 
-    private void ShowTasks()
-    {
-        var focused = _tasks!.Children.OfType<CheckBox>().FirstOrDefault(c => c.IsKeyboardFocused)?.Tag;
-        _tasks.Children.Clear();
-        var all = TaskLists.Everything(Hub.Settings, Hub.Store.Data).ToList();
-        // The check box gives its text all the width it asks for, so the text has to know where to end.
-        var wide = _tasks.ActualWidth > 60 ? _tasks.ActualWidth : _place == DayPlace.Island ? 250 : 144;
-        var show = all.Where(t => TaskLists.Open(t.Task) || t.Task.Done && _ticked.Contains(t.Task)).ToList();
-        var open = show.Count(t => TaskLists.Open(t.Task));
-        if (_place == DayPlace.Island) _tasks.Children.Add(WidgetLook.Caps(open == 0 ? "To do" : Lang.F($"To do · {open} left"), 10));
-        if (show.Count == 0)
-        {
-            var none = Ui.Text(all.Any(t => t.Task.Done) ? Lang.T("All done") : Lang.T("Nothing to do"), "Text.Body", 13, null, "T.Text2");
-            none.Margin = new Thickness(0, 3, 0, 0);
-            _tasks.Children.Add(none);
-            return;
-        }
-        // Open ones first, so what was ticked off makes room.
-        foreach (var (widget, task) in show.OrderBy(t => t.Task.Done).Take(_rows))
-        {
-            var text = new TextBlock { Text = task.Text, FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = wide - 32, Opacity = task.Done ? 0.6 : 1, TextDecorations = task.Done ? TextDecorations.Strikethrough : null };
-            var check = new CheckBox { IsChecked = task.Done, Content = text, Tag = task, Margin = new Thickness(0, 2, 0, 0), ToolTip = task.Text };
-            AutomationProperties.SetName(check, task.Text);
-            check.Click += (_, _) =>
-            {
-                if (check.IsChecked == true) _ticked.Add(task);
-                TaskLists.Change(widget, task, check.IsChecked == true);
-            };
-            _tasks.Children.Add(check);
-            if (ReferenceEquals(task, focused)) Dispatcher.BeginInvoke(DispatcherPriority.Input, () => check.Focus());
-        }
-    }
-
     // ----- typing -----
 
     /// <summary>Does what the line says and returns a few words about it.</summary>
-    internal static string Add(string text)
+    /// <param name="shown">The day that is looked at: a count goes to it, and so does an event whose words name no day.</param>
+    internal static string Add(string text, DateTime? shown = null)
     {
         text = text.Trim();
-        if (DayWords.Read(text, Hub.Settings.Day.Kinds, Hub.Day.Run is not null) is { } ask)
+        if (DayWords.Read(text, Hub.Settings.Day.Kinds, Hub.Day.Run is not null, Hub.Settings.Day.Water) is { } ask)
         {
-            return Do(ask);
+            return Do(ask, shown);
         }
-        if (DayNow.Event(text, DateTime.Now) is { } ev)
+        if (DayNow.Event(text, DateTime.Now, shown) is { } ev)
         {
             Hub.Store.Data.Events.Add(ev);
-            Hub.Store.SaveData();
-            Hub.Island?.RefreshCalendar();
-            return Lang.F($"In your calendar: {ev.Title}, {DayNow.When(ev, DateTime.Now, Hub.Settings.General.Use24Hour)}");
+            return Kept(ev);
         }
         TaskLists.Add(TaskLists.Visible(Hub.Settings).FirstOrDefault(), text);
         return Lang.T("Added to your tasks");
     }
 
-    /// <summary>Does it and says what is so now.</summary>
-    internal static string Do(DayAsk ask)
+    /// <summary>Puts something at a time of a day, or moves it there, and says so.</summary>
+    internal static string Plan(string title, DateTime when, CalendarEvent? moved = null, bool dropped = false) =>
+        Kept(DayNow.Plan(Hub.Store.Data.Events, title, when, DateTime.Now, moved, dropped));
+
+    private static string Kept(CalendarEvent ev)
     {
+        Hub.Store.SaveData();
+        Hub.Island?.RefreshCalendar();
+        return Lang.F($"In your calendar: {ev.Title}, {DayNow.When(ev, DateTime.Now, Hub.Settings.General.Use24Hour)}");
+    }
+
+    /// <summary>Does it and says what is so now.</summary>
+    internal static string Do(DayAsk ask, DateTime? shown = null)
+    {
+        var day = shown is { } d && d.Date < DateTime.Today ? d.Date : DateTime.Today;   // nothing can be counted for a day to come
         var time = Hub.Day.Run is { } run ? $"{Hub.Day.Name(run.Kind)} · {DayMath.Long(Hub.Day.RunTime)}" : Lang.T("Nothing was running");
-        DayWords.Do(ask);
+        DayWords.Do(ask, day);
         return ask.Act switch
         {
             DayAct.Water => Lang.F($"Glass {Hub.Day.Sips(DateTime.Now).Count} of {Hub.Day.WaterGoal}"),
             DayAct.Stop => time,
+            DayAct.Note when day != DateTime.Today => $"{Lang.Capital(Fmt.On(day, "dddd d MMMM"))}: {Hub.Day.State(Hub.Day.Kind(ask.Kind), day).Say}",
+            DayAct.Note => Hub.Day.State(Hub.Day.Kind(ask.Kind), day).Say,
             _ => ask.Minutes > 0 ? Lang.F($"{Hub.Day.Name(ask.Kind)} for {DayMath.Long(TimeSpan.FromMinutes(ask.Minutes))}") : Lang.F($"{Hub.Day.Name(ask.Kind)} is running")
         };
-    }
-
-    private void Say(string words)
-    {
-        _hint!.Text = words;
-        System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(_hint)?.RaiseAutomationEvent(System.Windows.Automation.Peers.AutomationEvents.LiveRegionChanged);
     }
 
     // ----- correcting -----
@@ -305,7 +294,7 @@ internal sealed class DayBoard : Grid
         foreach (var minutes in new[] { 5, 15, 30, 60 })
             if (length > TimeSpan.FromMinutes(minutes)) menu.Items.Add(Item(Lang.F($"Ended {DayMath.Long(TimeSpan.FromMinutes(minutes))} earlier"), () => Hub.Day.Shorten(span, minutes)));
         if (menu.Items.Count > 0) menu.Items.Add(new Separator());
-        foreach (var id in DayBook.KindIds)
+        foreach (var id in Hub.Day.KindIds)
             if (id != span.Kind) menu.Items.Add(Item(Lang.F($"Change to {Hub.Day.Name(id)}"), () => Hub.Day.Change(span, id)));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item(Lang.T("Remove"), () => Hub.Day.Remove(span)));
@@ -327,22 +316,45 @@ internal static class DayNow
         var minutes = (int)Math.Ceiling((s - now).TotalMinutes);
         if (minutes <= 0 && minutes > -5) return Lang.T("now");
         if (minutes is > 0 and < 180) return Lang.F($"in {LeaveBy.Length(minutes)}");
-        var at = Fmt.Time(s, h24);
+        var at = Fmt.Said(s, h24);
         return s.Date == now.Date ? at : s.Date == now.Date.AddDays(1) ? Lang.F($"tomorrow {at}") : Fmt.On(s, "ddd d MMM ") + at;
+    }
+
+    /// <summary>
+    /// Something gets a time: the event that is moved, else a new one. A task that is <paramref name="dropped"/> twice on one day
+    /// moves what it became there; what you type never changes something else of the same name.
+    /// </summary>
+    internal static CalendarEvent Plan(List<CalendarEvent> events, string title, DateTime when, DateTime now, CalendarEvent? moved = null, bool dropped = false)
+    {
+        title = title.Trim();
+        var ev = moved is not null && events.Contains(moved) ? moved
+            : dropped ? events.FirstOrDefault(e => e.Source is null && e.Start > now && e.Date.Date == when.Date && e.Title.Equals(title, StringComparison.OrdinalIgnoreCase)) : null;
+        if (ev is null) events.Add(ev = new CalendarEvent { Title = title });
+        (ev.Date, ev.Time) = (when.Date, when.TimeOfDay);
+        return ev;
+    }
+
+    /// <summary>What the rest of today looks like, in a sentence.</summary>
+    internal static string Ahead(IEnumerable<CalendarEvent> events, DateTime now)
+    {
+        if (events.Where(e => e.Start is { } s && s > now && s.Date == now.Date).MinBy(e => e.Start) is not { } next) return Lang.T("Nothing more planned today");
+        var minutes = (int)Math.Ceiling((next.Start!.Value - now).TotalMinutes);
+        return minutes < 10 ? Lang.F($"{next.Title} in {LeaveBy.Length(minutes)}") : Lang.F($"{LeaveBy.Length(minutes)} free, then {next.Title}");
     }
 
     internal static string Sum(TimeSpan time, int streak, bool brief)
     {
         var t = time >= TimeSpan.FromMinutes(1) ? DayMath.Long(time) : "";
-        var s = streak < 2 ? "" : brief ? Lang.F($"{streak} days") : Lang.F($"{streak} days in a row");
+        var s = streak < 2 ? "" : brief ? Lang.F($"streak {streak}") : Lang.F($"streak of {streak} days");
         return t.Length > 0 && s.Length > 0 ? $"{t} · {s}" : t + s;
     }
 
-    /// <summary>A line with a day or a time is an event; one that is only words is not.</summary>
-    internal static CalendarEvent? Event(string text, DateTime now)
+    /// <summary>A line with a day or a time is an event; one that is only words is not. A time alone is of the day <paramref name="shown"/>, when that is still to come.</summary>
+    internal static CalendarEvent? Event(string text, DateTime now, DateTime? shown = null)
     {
-        if (Launcher.PlanCommand.Read(text, now, null) is { } plan) return plan.Event();
-        var (ev, _) = IslandWindow.QuickAdd(text, now.Date, now);
+        DateTime? later = shown is { } d && d.Date > now.Date ? d.Date : null;
+        if (Launcher.PlanCommand.Read(text, now, later) is { } plan) return plan.Event();
+        var (ev, _) = IslandWindow.QuickAdd(text, later ?? now.Date, now);
         return ev.Time is null ? null : ev;
     }
 }

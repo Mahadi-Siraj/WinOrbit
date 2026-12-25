@@ -362,6 +362,7 @@ public partial class IslandWindow
         AddAction("screenoff", LineIcons.Screen, Lang.T("Screen off"), Lang.T("Until you move"), PowerMoves.ScreenOff);
         AddAction("music", LineIcons.Note, Lang.T("Music Mode"), Lang.T("Full screen"), () => MusicMode.Open());
         AddAction("skylight", LineIcons.Star, Lang.T("Skylight"), Lang.T("Full screen"), () => Skylight.Skylight.Open());
+        AddAction("dashboard", LineIcons.Grid, Lang.T("Dashboard"), Lang.T("Full screen"), Day.Dashboard.Open);
 
         // Does something once, so it never lights up.
         void AddAction(string id, string glyph, string label, string about, Action run)

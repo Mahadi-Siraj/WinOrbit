@@ -46,6 +46,7 @@ public sealed class MusicMode : Window
         }
         _open?.Close();
         Skylight.Skylight.Shut();
+        Day.Dashboard.Shut();
         _open = new MusicMode(sample ? new SamplePlayer() : Hub.Media);
         _open.Show();
         _open.Activate();

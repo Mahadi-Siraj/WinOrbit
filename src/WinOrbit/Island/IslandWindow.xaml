@@ -432,7 +432,7 @@
                                 </ScrollViewer>
                                 <Border Grid.Row="3" Style="{StaticResource Card.Inset}" Padding="10,5" Margin="0,6,0,0">
                                     <Grid>
-                                        <TextBlock x:Name="CalAddHint" Text="{w:Text 'Add… e.g. Gym fri 6pm'}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Style="{StaticResource Text.Caption}" Foreground="{DynamicResource T.Text3}" IsHitTestVisible="False" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="CalAddHint" Text="{w:Text 'Add… e.g. Gym fri 6 PM'}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Style="{StaticResource Text.Caption}" Foreground="{DynamicResource T.Text3}" IsHitTestVisible="False" VerticalAlignment="Center"/>
                                         <TextBox x:Name="CalAdd" Style="{StaticResource TextBox.Bare}" AutomationProperties.Name="{w:Text 'Add an event'}" MaxLength="80"
                                                  PreviewMouseDown="OnNotesMouseDown" TextChanged="OnCalAddChanged" KeyDown="OnCalAddKey"/>
                                     </Grid>

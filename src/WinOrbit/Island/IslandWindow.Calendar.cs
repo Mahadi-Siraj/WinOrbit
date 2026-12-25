@@ -110,7 +110,7 @@ public partial class IslandWindow
         row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var bar = new Border { Width = 3, CornerRadius = new CornerRadius(1.5), Margin = new Thickness(0, 2, 7, 2), Background = Frozen(new SolidColorBrush(EventRed)) };
-        var when = Ui.Text(ev.Start is { } s ? Fmt.Time(s, Hub.Settings.General.Use24Hour) : Lang.T("All day"), "Text.Caption", 11.5, FontWeights.SemiBold, "T.Text2");
+        var when = Ui.Text(ev.Start is { } s ? Fmt.Said(s, Hub.Settings.General.Use24Hour) : Lang.T("All day"), "Text.Caption", 11.5, FontWeights.SemiBold, "T.Text2");
         when.Margin = new Thickness(0, 0, 7, 0); when.VerticalAlignment = VerticalAlignment.Center; when.MinWidth = 34;
         var title = Ui.Text(ev.Title, "Text.Body", 12.5);
         title.TextTrimming = TextTrimming.CharacterEllipsis; title.VerticalAlignment = VerticalAlignment.Center; title.ToolTip = ev.Title;
@@ -154,7 +154,7 @@ public partial class IslandWindow
         {
             var at = LeaveBy.At(ev, TimeZoneInfo.Local);
             leave.Visibility = at is null ? Visibility.Collapsed : Visibility.Visible;
-            if (at is { } utc) leave.Text = Lang.F($"Leave {Fmt.Time(utc.ToLocalTime(), Hub.Settings.General.Use24Hour)} · {LeaveBy.Length(ev.TravelMinutes)} away");
+            if (at is { } utc) leave.Text = Lang.F($"Leave {Fmt.Said(utc.ToLocalTime(), Hub.Settings.General.Use24Hour)} · {LeaveBy.Length(ev.TravelMinutes)} away");
             button.ToolTip = at is null ? Lang.T("Click to add travel time") : Lang.F($"{leave.Text}. Click for longer");
             System.Windows.Automation.AutomationProperties.SetName(button, $"{when.Text}, {ev.Title}. {(at is null ? Lang.T("No travel time") : leave.Text)}");
         }
@@ -163,7 +163,7 @@ public partial class IslandWindow
         return button;
     }
 
-    private static readonly string AddHint = Lang.T("Add… e.g. Gym fri 6pm");
+    private static readonly string AddHint = Lang.T("Add… e.g. Gym fri 6 PM");
 
     private void OnCalAddChanged(object sender, TextChangedEventArgs e)
     {
@@ -239,7 +239,7 @@ public partial class IslandWindow
         var h24 = Hub.Settings.General.Use24Hour;
         var travels = LeaveBy.Travels(hit.Event);
         ShowCard(Glyph.Calendar, LeaveBy.OverrunLine(t.Mode, ends.ToLocalTime(), hit.By.ToLocalTime(), travels, h24),
-            travels ? $"{hit.Event.Title} {Fmt.Time(hit.Event.Start!.Value, h24)}" : hit.Event.Title, EventRed, 6);
+            travels ? $"{hit.Event.Title} {Fmt.Said(hit.Event.Start!.Value, h24)}" : hit.Event.Title, EventRed, 6);
     }
 
     // ----- time to leave -----
@@ -248,7 +248,7 @@ public partial class IslandWindow
         _leaveDemo ?? (S.EventReminders ? LeaveBy.Next(Events, DateTime.UtcNow, TimeZoneInfo.Local) : null);
 
     private string LeaveTip() => _leave is not { } l ? "" :
-        (l.Minutes == 1 ? Lang.F($"Leave in {l.Minutes} minute · {l.Event.Title} {Fmt.Time(l.Event.Start!.Value, Hub.Settings.General.Use24Hour)}") : Lang.F($"Leave in {l.Minutes} minutes · {l.Event.Title} {Fmt.Time(l.Event.Start!.Value, Hub.Settings.General.Use24Hour)}"));
+        (l.Minutes == 1 ? Lang.F($"Leave in {l.Minutes} minute · {l.Event.Title} {Fmt.Said(l.Event.Start!.Value, Hub.Settings.General.Use24Hour)}") : Lang.F($"Leave in {l.Minutes} minutes · {l.Event.Title} {Fmt.Said(l.Event.Start!.Value, Hub.Settings.General.Use24Hour)}"));
 
     /// <summary>Called from RefreshCompact: "Leave in 12" in the capsule.</summary>
     private void UpdateLeave(bool show)
@@ -285,7 +285,7 @@ public partial class IslandWindow
     private void ShowEventCard(CalendarEvent ev, DateTime now)
     {
         var start = ev.Start!.Value;
-        var at = Fmt.Time(start, Hub.Settings.General.Use24Hour);
+        var at = Fmt.Said(start, Hub.Settings.General.Use24Hour);
         Hub.Island.Rest.Misses(ev.AtTimeOnly ? "reminder" : "event", Counts);
         if (ev.AtTimeOnly)
         {

@@ -164,7 +164,7 @@ public static class WorldTime
         var utc = DateTime.UtcNow;
         var there = TimeZoneInfo.ConvertTimeFromUtc(utc, found.Zone);
         var diff = found.Zone.GetUtcOffset(utc) - TimeZoneInfo.Local.GetUtcOffset(utc);
-        var time = Services.Fmt.Time(there, Hub.Settings.General.Use24Hour);
+        var time = Services.Fmt.Said(there, Hub.Settings.General.Use24Hour);
         var day = Services.Fmt.On(there, "ddd d MMM");
         var title = Lang.F($"{time} in {found.Name}");
         var copy = $"{title} ({day})";

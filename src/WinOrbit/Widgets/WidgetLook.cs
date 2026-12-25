@@ -131,8 +131,8 @@ internal sealed class SegmentBar : UniformGrid
     private bool _hot;
 
     public double HotAbove { get; init; } = 90;
-    /// <summary>The brush of the lit cells.</summary>
-    public string Colour { get; init; } = "T.Accent";
+    /// <summary>The brush of the lit cells. A change shows with the next <see cref="Set"/>.</summary>
+    public string Colour { get; set { if (field == value) return; field = value; _lit = -1; } } = "T.Accent";
 
     public SegmentBar(int cells = 24, double height = 6)
     {

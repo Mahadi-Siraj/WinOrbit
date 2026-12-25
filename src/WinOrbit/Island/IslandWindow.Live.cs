@@ -325,6 +325,7 @@ public partial class IslandWindow
             case "record": DemoRecord(); break;
             case "music": MusicMode.Preview(); break;
             case "skylight": Skylight.Skylight.Open(); break;
+            case "dashboard": Day.Dashboard.Open(); break;
             case "music-sample": MusicMode.Open(sample: true); break;
             case "split": DemoSplit(); break;
             case "saver": ShowCard(GlyphLeaf, Lang.T("Energy saver"), Lang.T("On"), Saver, 2.6, toggle: true); break;

@@ -1,4 +1,5 @@
 using WinOrbit.Core;
+using WinOrbit.Day;
 using WinOrbit.Services;
 using Xunit;
 
@@ -68,9 +69,11 @@ public class DayBookTests
     {
         var minutes = new Dictionary<DateTime, int> { [Day.AddDays(-1)] = 30, [Day.AddDays(-2)] = 10, [Day.AddDays(-3)] = 9, [Day.AddDays(-4)] = 60 };
         TimeSpan Time(DateTime d) => Min(minutes.GetValueOrDefault(d));
-        Assert.Equal(2, DayMath.Streak(Time, Day));
+        Assert.Equal(3, DayMath.Streak(Time, Day));   // nine minutes are a missed day, and one of those is forgiven
         minutes[Day] = 15;
-        Assert.Equal(3, DayMath.Streak(Time, Day));
+        Assert.Equal(4, DayMath.Streak(Time, Day));
+        minutes.Remove(Day.AddDays(-2));
+        Assert.Equal(2, DayMath.Streak(Time, Day));   // two in a row are not
         Assert.Equal(DayMath.KeepDays, DayMath.Streak(_ => Min(60), Day));   // it ends somewhere
     }
 
@@ -390,8 +393,10 @@ public class DayBookTests
     public void A_damaged_list_of_kinds_does_no_harm()
     {
         var s = new DaySettings { Kinds = [null!, new() { Id = "work", Name = "Job" }] };
-        Assert.Equal("Job", s.Of("work").Name);
-        Assert.Equal("Study", s.Of("study").Name);
+        Assert.Equal(["work", "water"], Trackers.Shown(s).Select(k => k.Id));
+        Assert.False(Trackers.Move(s, "work", 1));
+        Trackers.Use(s, ["study", "work"]);
+        Assert.Equal(["Study", "Job"], Trackers.Shown(s).Select(k => k.Name));
         Assert.Equal("work", WinOrbit.Day.DayWords.Read("job", s.Kinds, false)?.Kind);
     }
 }
