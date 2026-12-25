@@ -329,7 +329,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [x] FAQ entry: why WinOrbit is anti-cheat safe
 - [ ] Merge profiles to Focus/Study, Gaming, Night, Minimal (+ custom)
 - [ ] Night profile: dimmer glass, Calm motion, warmer accent, fewer cards
-- [ ] Ambient view (big clock + slow gradient) without music
+- [x] Ambient view without music: the Skylight, the real sky over your town with a big clock
 - [ ] Meeting quiet mode when a call app uses the microphone
 - [ ] Restore each monitor arrangement's widget layout
 - [ ] Every automatic switch says why, with Undo; one switch to disable all automation

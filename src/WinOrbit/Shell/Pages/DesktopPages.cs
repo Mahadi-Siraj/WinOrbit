@@ -288,6 +288,13 @@ public sealed class IslandPage : PageBase
         return Kit.Fold(Island.IslandWindow.GlyphDay, "Your day", "Time for study and work, and water.", "Three things you spend time on, each with its own colour, and the glasses you drink.", Kit.FoldState.First, [.. rows]);
     }
 
+    private static Border SkylightSection() => Kit.Fold(Glyph.Moon, "Skylight", "The real sky over your town, full screen, with a big clock.", null, Kit.FoldState.None,
+        Kit.Row("Open the Skylight", "The sky over your town as it is right now fills the screen, with the time standing behind the hills. Drag to move through the day, point at a light for its name. Worked out on this PC, with nothing sent anywhere.",
+            Kit.Btn("Open", WinOrbit.Skylight.Skylight.Open, tooltip: "Open the Skylight"), false),
+        Kit.Row("When I step away", "With nobody at the PC, the Skylight opens by itself, and goes at the first touch. It stays away from videos, calls, games and presentations. The screen still turns off when Windows is set to.",
+            Kit.Combo(StepAway.Choices.Select(m => m == 0 ? "Off" : m == 1 ? "After 1 minute" : $"After {m} minutes"), Math.Max(0, Array.IndexOf(StepAway.Choices, Hub.Settings.General.SkylightAway)),
+                i => { Hub.Settings.General.SkylightAway = StepAway.Choices[i]; Hub.Store.Save(); Hub.StepAway.Renew(); }, 150)));
+
     private static Border MusicModeSection()
     {
         var o = Hub.Settings.MusicMode;
@@ -601,6 +608,7 @@ public sealed class IslandPage : PageBase
                 Kit.Segmented(["Off", "With the weather", "Snow", "Rain"], Math.Max(0, Array.IndexOf(skies, S.WeatherInGlass)), i => { S.WeatherInGlass = skies[i]; Save(); })),
             Try(("Snow", "snow"), ("Rain", "drops"))));
         Children.Add(MusicModeSection());
+        Children.Add(SkylightSection());
 
         Children.Add(Kit.Heading("Live activities"));
         // What the island shows on its own, the moment it happens. Windows pushes these events; the lock keys and the keyboard

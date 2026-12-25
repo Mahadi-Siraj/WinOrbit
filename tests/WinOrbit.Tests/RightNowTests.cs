@@ -83,7 +83,7 @@ public sealed class RightNowTests
     [Fact]
     public void Everything_offered_to_try_is_understood() => SettingsDesk.Run(() =>
     {
-        foreach (var line in RightNow.ToTry)
+        foreach (var line in RightNow.ToTry.Where(l => l != "skylight"))     // a command of the running app, not an answer
         {
             var first = LauncherIndex.Search(line, [])[0];
             Assert.True(first.Kind != ItemKind.Web, line + " only finds the web");
@@ -93,8 +93,12 @@ public sealed class RightNowTests
     [Fact]
     public void Three_to_try_are_different_and_change()
     {
-        foreach (var n in new[] { 0, 1, 2, 3, int.MaxValue, -4 }) Assert.Equal(3, RightNow.Three(n).Distinct().Count());
-        Assert.NotEqual(RightNow.Three(1), RightNow.Three(2));
+        foreach (var of in new[] { RightNow.All, RightNow.Silent })
+        {
+            foreach (var n in new[] { 0, 1, 2, 3, int.MaxValue, -4 }) Assert.Equal(3, RightNow.Three(n, of).Distinct().Count());
+            Assert.NotEqual(RightNow.Three(1, of), RightNow.Three(2, of));
+        }
+        Assert.Equal(RightNow.All.Length - 1, RightNow.Silent.Length);     // a PC without speakers isn't offered a volume
     }
 
     [Fact]

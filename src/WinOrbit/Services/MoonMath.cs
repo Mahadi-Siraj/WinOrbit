@@ -15,6 +15,13 @@ internal static class MoonMath
     /// <summary>How far the moon is ahead of the sun, 0 to 360: 0 new, 90 first quarter, 180 full, 270 last quarter.</summary>
     internal static double Ahead(DateTime utc)
     {
+        var (sun, moon, _) = Longitudes(utc);
+        return Turn(moon - sun);
+    }
+
+    /// <summary>Where the sun and the moon stand along the ecliptic, and how far the moon is above it (degrees).</summary>
+    internal static (double Sun, double Moon, double Above) Longitudes(DateTime utc)
+    {
         // The sky runs on a clock about 69 seconds ahead of ours.
         var t = ((utc - new DateTime(2000, 1, 1, 12, 0, 0, DateTimeKind.Utc)).TotalDays + 69.0 / 86400) / 36525;
         double sun = 280.46646 + 36000.76983 * t, moon = 218.3164477 + 481267.88123421 * t;
@@ -26,7 +33,9 @@ internal static class MoonMath
             + 0.053322 * Math.Sin(2 * d + a) + 0.045758 * Math.Sin(2 * d - m) - 0.040923 * Math.Sin(m - a) - 0.03472 * Math.Sin(d)
             - 0.030383 * Math.Sin(m + a) + 0.015327 * Math.Sin(2 * d - 2 * f) - 0.012528 * Math.Sin(a + 2 * f) + 0.01098 * Math.Sin(a - 2 * f)
             + 0.010675 * Math.Sin(4 * d - a) + 0.010034 * Math.Sin(3 * a);
-        return Turn(moon - sun);
+        var above = 5.128122 * Math.Sin(f) + 0.280602 * Math.Sin(a + f) + 0.277693 * Math.Sin(a - f) + 0.173237 * Math.Sin(2 * d - f)
+            + 0.055413 * Math.Sin(2 * d - a + f) + 0.046271 * Math.Sin(2 * d - a - f) + 0.032573 * Math.Sin(2 * d + f);
+        return (Turn(sun), Turn(moon), above);
     }
 
     private static double Turn(double degrees) => (degrees % 360 + 360) % 360;

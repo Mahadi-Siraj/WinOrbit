@@ -45,6 +45,7 @@ public sealed class MusicMode : Window
             return;
         }
         _open?.Close();
+        Skylight.Skylight.Shut();
         _open = new MusicMode(sample ? new SamplePlayer() : Hub.Media);
         _open.Show();
         _open.Activate();
@@ -55,6 +56,7 @@ public sealed class MusicMode : Window
     internal static void OpenAway()
     {
         if (_open is not null) return;
+        Skylight.Skylight.Shut();
         _open = new MusicMode(Hub.Media, away: true) { Topmost = true };
         _open.Show();
         _open.Activate();   // so the key that wakes it is taken here and not typed into a document
@@ -342,7 +344,7 @@ public sealed class MusicMode : Window
         Loaded += (_, _) => { Place(); Refresh(); OnMedia(); if (_away) ShowControls(false); else Stir(); Arrive(); };
     }
 
-    private static MonitorInfo IslandScreen()
+    internal static MonitorInfo IslandScreen()
     {
         var wanted = Hub.Settings.Island.Monitor;
         if (wanted is not ("" or "all")) return Monitors.Find(wanted);
@@ -512,7 +514,7 @@ public sealed class MusicMode : Window
         Wake();
     }
 
-    private static void Cover(string? device)
+    internal static void Cover(string? device)
     {
         if (CoveredDevice == device) return;
         CoveredDevice = device;

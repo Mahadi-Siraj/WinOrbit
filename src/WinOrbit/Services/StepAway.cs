@@ -6,9 +6,9 @@ using WinOrbit.WindowsIntegration;
 namespace WinOrbit.Services;
 
 /// <summary>
-/// "When I step away": music is playing and nobody has touched the PC for a while, so Music Mode opens by itself, and
-/// goes at the first touch. Nothing runs unless it is switched on and music plays; then one timer waits for the moment
-/// the PC could have been left long enough. Windows only says when the last input was, never what it was.
+/// "When I step away": nobody has touched the PC for a while, so Music Mode (with music on) or the Skylight opens by
+/// itself, and goes at the first touch. Nothing runs unless one of them is switched on; then one timer waits for the
+/// moment the PC could have been left long enough. Windows only says when the last input was, never what it was.
 /// </summary>
 internal sealed class StepAway
 {
@@ -24,15 +24,20 @@ internal sealed class StepAway
         Hub.Power.ScreenChanged += () => _timer.Dispatcher.BeginInvoke(Arm);
     }
 
-    private static int Minutes => Hub.Settings.MusicMode is { Enabled: true, WhenAway: > 0 and var m } ? m : 0;
-    private static bool Playing => Hub.Media.HasTrack && Hub.Media.IsPlaying;
+    private int _waiting;
+
+    /// <summary>How long to wait, and for which of the two. 0 minutes: for neither.</summary>
+    internal static (int Minutes, bool Music) Wanted(bool playing, int music, int sky) => playing && music > 0 ? (music, true) : (sky, false);
+    private static (int Minutes, bool Music) Wish => Wanted(Hub.Media.HasTrack && Hub.Media.IsPlaying,
+        Hub.Settings.MusicMode is { Enabled: true } m ? m.WhenAway : 0, Hub.Settings.General.SkylightAway);
 
     /// <summary>Music started or stopped, or the setting changed.</summary>
     internal void Arm()
     {
-        if (Minutes == 0 || !Playing || !Hub.Power.IsScreenShowing) { _timer.Stop(); return; }
-        if (_timer.IsEnabled) return;   // players report every few seconds; the wait goes on
-        Wait(Left(Minutes, Idle()));
+        var (minutes, _) = Wish;
+        if (minutes == 0 || !Hub.Power.IsScreenShowing) { _timer.Stop(); return; }
+        if (_timer.IsEnabled && minutes == _waiting) return;   // players report every few seconds; the wait goes on
+        Wait(Left(_waiting = minutes, Idle()));
     }
 
     /// <summary>The setting changed: count again from now.</summary>
@@ -43,10 +48,16 @@ internal sealed class StepAway
     private void Check()
     {
         _timer.Stop();
-        if (Minutes == 0 || !Playing || !Hub.Power.IsScreenShowing) return;
-        var left = Left(Minutes, Idle());
+        var (minutes, music) = Wish;
+        if (minutes == 0 || !Hub.Power.IsScreenShowing) return;
+        var left = Left(_waiting = minutes, Idle());
         if (left > TimeSpan.Zero) { Wait(left); return; }
-        if (!Island.MusicMode.IsOpen && MayOpen(Hub.Foreground.IsFullscreen, SomethingToWatch(), Hub.Sleep.Down > 0)) Island.MusicMode.OpenAway();
+        // The Skylight opened by hand stays; Music Mode in a pause is about to close by itself.
+        if (!Island.MusicMode.IsOpen && !(Skylight.Skylight.IsOpen && !(music && Skylight.Skylight.IsAway))
+            && MayOpen(Hub.Foreground.IsFullscreen, SomethingToWatch(), Hub.Sleep.Down > 0))
+        {
+            if (music) Island.MusicMode.OpenAway(); else Skylight.Skylight.OpenAway();
+        }
         Wait(Again);
     }
 

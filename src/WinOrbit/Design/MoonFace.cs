@@ -32,11 +32,11 @@ internal static class MoonFace
     private static Task<Ground>? _ground;
 
     /// <summary>Whether the ground is made. Until then <paramref name="then"/> is kept and called (on another thread) when it is.</summary>
-    internal static bool Ready(Action then)
+    internal static bool Ready(Action? then)
     {
         _ground ??= Task.Run(Make);
         if (_ground.IsCompletedSuccessfully) return true;
-        _ground.ContinueWith(_ => then(), TaskContinuationOptions.OnlyOnRanToCompletion);
+        if (then is not null) _ground.ContinueWith(_ => then(), TaskContinuationOptions.OnlyOnRanToCompletion);
         return false;
     }
 
@@ -155,7 +155,7 @@ internal static class MoonFace
         return all;
     }
 
-    private static double Noise(double x, double y, double z, int octaves)
+    internal static double Noise(double x, double y, double z, int octaves)
     {
         double sum = 0, size = 0.5, all = 0;
         for (var o = 0; o < octaves; o++)

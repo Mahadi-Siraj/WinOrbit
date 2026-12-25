@@ -96,9 +96,15 @@ internal static class RightNow
     // ---- something to try ----
 
     /// <summary>Lines that work on any PC, straight away and without the internet.</summary>
-    internal static readonly string[] ToTry =
-        ["timer 10 min", "time in Tokyo", "12 * 8.5", "6 ft in cm", "full moon", "days until 1 january", "volume 30", "remind me in 20 min to stretch", "stopwatch"];
+    private const string Louder = "volume 30";
+    internal static readonly string[] All =
+        ["timer 10 min", "time in Tokyo", "12 * 8.5", "6 ft in cm", "full moon", "skylight", "days until 1 january", Louder, "remind me in 20 min to stretch", "stopwatch"];
+
+    /// <summary>What works on this PC: one with nothing to hear sound on has no volume.</summary>
+    internal static string[] ToTry => Audio.GetVolume() is null ? Silent : All;
+    internal static readonly string[] Silent = [.. All.Where(l => l != Louder)];
 
     /// <summary>Three of them, others each time.</summary>
-    internal static string[] Three(int opened) => [.. Enumerable.Range(0, 3).Select(i => ToTry[(int)(((long)Math.Max(0, opened) * 3 + i) % ToTry.Length)])];
+    internal static string[] Three(int opened) => Three(opened, ToTry);
+    internal static string[] Three(int opened, string[] of) => [.. Enumerable.Range(0, 3).Select(i => of[(int)(((long)Math.Max(0, opened) * 3 + i) % of.Length)])];
 }
