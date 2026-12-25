@@ -60,6 +60,69 @@ public class IslandRestTests
     }
 
     [Fact]
+    public void A_call_keeps_it_quiet_until_the_microphone_has_been_free_a_moment()
+    {
+        var now = Start;
+        var rest = new IslandRest(() => now);
+        var told = new List<string>();
+        rest.Over += told.Add;
+        rest.Call(false);
+        Assert.False(rest.Quiet);
+        rest.Call(true);
+        Assert.True(rest.Quiet && rest.Holds("notification"));
+        Assert.Null(rest.QuietUntil);   // nobody knows when a call ends
+        Assert.Null(rest.Next);
+        now = now.AddHours(30);
+        rest.Check();
+        Assert.True(rest.Quiet);
+        rest.Call(false);   // push-to-talk
+        Assert.Equal(IslandRest.CallTail, rest.Next);
+        now = now.AddSeconds(3);
+        rest.Check();
+        Assert.True(rest.Quiet);
+        rest.Call(true);
+        now = now.AddSeconds(20);
+        rest.Check();
+        Assert.True(rest.Quiet && rest.Holds("download"));
+        rest.Call(false);
+        now += IslandRest.CallTail;
+        rest.Check();
+        Assert.False(rest.Quiet);
+        Assert.Null(rest.Next);
+        Assert.Equal(["1 notification · 1 download"], told);
+    }
+
+    [Fact]
+    public void A_call_with_nothing_to_tell_ends_in_silence_and_does_not_end_your_own_quiet()
+    {
+        var now = Start;
+        var rest = new IslandRest(() => now);
+        var told = new List<string>();
+        rest.Over += told.Add;
+        rest.Call(true);
+        rest.Call(false);
+        now += IslandRest.CallTail;
+        rest.Check();
+        Assert.Empty(told);
+        rest.KeepQuiet(now.AddHours(1));
+        rest.Call(true);
+        rest.Holds("song");
+        rest.Call(false);
+        now += IslandRest.CallTail;
+        rest.Check();
+        Assert.True(rest.Quiet);
+        Assert.Empty(told);
+        rest.Call(true);
+        rest.EndQuiet();
+        Assert.True(rest.Quiet);   // the call still has it
+        Assert.Equal([""], told);
+        rest.Call(false);
+        now += IslandRest.CallTail;
+        rest.Check();
+        Assert.Equal("1 song", told[^1]);
+    }
+
+    [Fact]
     public void No_rest_is_longer_than_a_day()
     {
         var rest = new IslandRest(() => Start);

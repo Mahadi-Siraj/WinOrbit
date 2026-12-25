@@ -336,7 +336,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Merge profiles to Focus/Study, Gaming, Night, Minimal (+ custom)
 - [ ] Night profile: dimmer glass, Calm motion, warmer accent, fewer cards
 - [x] Ambient view without music: the Skylight, the real sky over your town with a big clock
-- [ ] Meeting quiet mode when a call app uses the microphone
+- [x] Meeting quiet mode when an app uses the microphone (**Quiet during calls**, off by default) *(2.1)*
 - [ ] Restore each monitor arrangement's widget layout
 - [ ] Every automatic switch says why, with Undo; one switch to disable all automation
 - [ ] Profile triggers: app, schedule, power, monitor count, headphones

@@ -148,8 +148,9 @@ public sealed class IslandController
         Rest.Over += missed =>
         {
             if (missed.Length > 0) foreach (var w in _windows) w.Peek(Glyph.Info, Lang.F($"Meanwhile: {missed}"), 7);
-            else if (!Rest.Away) Peek(Glyph.Moon, Lang.T("No longer quiet"));
+            else if (!Rest.Away && !Rest.Quiet) Peek(Glyph.Moon, Lang.T("No longer quiet"));
         };
+        Hub.Privacy.Changed += FollowCall;
         Downloads = new DownloadWatcher(ui);
         Screenshots = new ScreenshotWatcher(ui);
         Rain = new RainAlerts(ui);
@@ -183,6 +184,9 @@ public sealed class IslandController
         Hub.Shell.DisplayChanged += () => ui.BeginInvoke(DispatcherPriority.Background, Apply);
     }
 
+    private static bool CallsForQuiet => Hub.Settings.Island is { Enabled: true, QuietInCalls: true } && Hub.Privacy.Microphone.Count > 0;
+    private void FollowCall() => Rest.Call(CallsForQuiet);
+
     /// <summary>One timer for the moment a rest ends; an hour at most, so that a changed clock is noticed.</summary>
     private void WaitForRest()
     {
@@ -203,6 +207,11 @@ public sealed class IslandController
             menu.Items.Add(Item("For an hour", () => Launcher.RestCommand.Start(hide, DateTime.Now.AddHours(1))));
             menu.Items.Add(Item("For three hours", () => Launcher.RestCommand.Start(hide, DateTime.Now.AddHours(3))));
             menu.Items.Add(Item(Lang.F($"Until {IslandRest.Said(IslandRest.Morning(now), now, h24)}"), () => Launcher.RestCommand.Start(hide, IslandRest.Morning(DateTime.Now))));
+            if (hide) return menu;
+            var calls = Item("Quiet during calls", () => { Hub.Settings.Island.QuietInCalls ^= true; Hub.Store.Save(); FollowCall(); });
+            calls.IsChecked = Hub.Settings.Island.QuietInCalls;
+            menu.Items.Add(new Separator());
+            menu.Items.Add(calls);
             return menu;
         }
         yield return Rest.QuietUntil is { } quiet ? Item(Lang.F($"End quiet (until {IslandRest.Said(quiet, now, h24)})"), Rest.EndQuiet) : Lengths(Lang.T("Keep quiet"), false);
@@ -229,6 +238,7 @@ public sealed class IslandController
         if (!s.CodingAgents || !s.Enabled) Agents.Clear();   // turning it off forgets every session at once
         if (!s.AppActivities || !s.Enabled) { if (Activities.Items.Any(a => a.Sender != PreviewSender)) Activities.Clear(); }
         Hub.Devices?.Apply();
+        FollowCall();
         var targets = !s.Enabled ? new List<string>()
             : s.Monitor == "all" ? Monitors.All().Select(m => m.Device).ToList()
             : new List<string> { s.Monitor == "primary" ? Monitors.Primary.Device : Monitors.Find(s.Monitor).Device };

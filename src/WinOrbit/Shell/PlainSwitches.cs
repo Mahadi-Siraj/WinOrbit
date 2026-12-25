@@ -47,6 +47,7 @@ internal static class PlainSwitches
         new("island", "USB devices", s => s.Island.UsbAlerts),
         new("island", "Display and system modes", s => s.Island.SystemAlerts),
         new("island", "Event reminders", s => s.Island.EventReminders),
+        new("island", "Quiet during calls", s => s.Island.QuietInCalls),
         new("island", "One Lap", s => s.Island.OneLap),
         new("island", "Announce track changes", s => s.Island.PeekOnMediaChange),
         new("island", "Album colours", s => s.Island.AlbumTint),

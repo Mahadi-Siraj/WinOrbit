@@ -157,6 +157,8 @@ public sealed class IslandSettings
     public bool PrivacyDot { get; set; } = true;
     /// <summary>While an app uses the microphone, the capsule shows it with your voice level and a mute button.</summary>
     public bool CallPill { get; set; } = true;
+    /// <summary>While an app uses the microphone the island keeps quiet, and says afterwards what there was.</summary>
+    public bool QuietInCalls { get; set; }
     /// <summary>Swipe sideways on the island (two fingers on a touchpad, or tilt the mouse wheel) to skip tracks.</summary>
     public bool SwipeToSkip { get; set; } = true;
     /// <summary>While the capsule shows music, a call or a timer, short alerts split off into a bubble beside it.</summary>

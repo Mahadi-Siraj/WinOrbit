@@ -720,6 +720,7 @@ public sealed class IslandPage : PageBase
         Children.Add(Kit.Fold(Glyph.Shield, "Calls and privacy", "Which app is using your microphone, camera or location.", null, Kit.FoldState.Count,
             Kit.ToggleRow("Privacy dots", "Orange while any app uses your microphone, green for the camera, blue for your location — hover to see which app. Read locally from Windows' own privacy records.", S.PrivacyDot, v => { S.PrivacyDot = v; Save(); }, true, Glyph.Shield),
             Kit.Adv(Kit.ToggleRow("Microphone pill", "During a call (or whenever an app uses your microphone) the capsule shows the app, bars that follow your voice and a mute button. Mute is Windows' own microphone mute, so it works in every app. The level is read from Windows' meter; WinOrbit never records or opens the microphone itself.", S.CallPill, v => { S.CallPill = v; Save(); }, true, GlyphMicRow)),
+            Kit.Adv(Kit.ToggleRow("Quiet during calls", "While an app uses your microphone, notifications, downloads and other cards wait. One line afterwards says what there was. Also under Keep quiet in the island's right-click menu.", S.QuietInCalls, v => { S.QuietInCalls = v; Save(); }, true, Glyph.Moon)),
             Try((Lang.T("Microphone pill"), "call"))));
         var hiddenPlayers = new StackPanel();
         void ShowHiddenPlayers()

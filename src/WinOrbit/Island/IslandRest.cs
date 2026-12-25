@@ -7,33 +7,47 @@ namespace WinOrbit.Island;
 /// The island kept quiet, or out of sight, for a while. Quiet: cards that come by themselves (notifications,
 /// downloads, a new song, connections, rain, water) stay away, and one line at the end says what there was. Timers,
 /// reminders, calls, a low battery and answers to what you do yourself still show. Kept in memory: a restart ends it.
+/// A call can keep it quiet too (opt-in), for as long as the microphone is in use.
 /// </summary>
 internal sealed class IslandRest(Func<DateTime>? clock = null)
 {
     internal static readonly TimeSpan Longest = TimeSpan.FromHours(24);
+    /// <summary>A call is over once the microphone has been free this long: push-to-talk lets go of it between sentences.</summary>
+    internal static readonly TimeSpan CallTail = TimeSpan.FromSeconds(5);
     private readonly Func<DateTime> _now = clock ?? (() => DateTime.UtcNow);
     private readonly List<(string What, int Count)> _missed = [];
-    private DateTime? _quiet, _away;   // UTC, so that a change of clock or time zone doesn't stretch them
+    private DateTime? _quiet, _away, _callOver;   // UTC, so that a change of clock or time zone doesn't stretch them
+    private bool _call;
 
-    internal bool Quiet => _quiet > _now();
+    internal bool Quiet => _quiet > _now() || InCall;
+    private bool InCall => _call || _callOver > _now();
     internal bool Away => _away > _now();
     /// <summary>When it ends, in local time.</summary>
-    internal DateTime? QuietUntil => Quiet ? _quiet?.ToLocalTime() : null;
+    internal DateTime? QuietUntil => _quiet > _now() ? _quiet?.ToLocalTime() : null;
     internal DateTime? AwayUntil => Away ? _away?.ToLocalTime() : null;
     /// <summary>How long until the next one ends.</summary>
-    internal TimeSpan? Next => new[] { _quiet, _away }.Min() is { } end ? end > _now() ? end - _now() : TimeSpan.Zero : null;
+    internal TimeSpan? Next => new[] { _quiet, _away, _callOver }.Min() is { } end ? end > _now() ? end - _now() : TimeSpan.Zero : null;
 
     internal event Action? Changed;
-    /// <summary>One of them is over: what there was meanwhile ("" when nothing).</summary>
+    /// <summary>One of them is over: what there was meanwhile ("" when nothing). A call with nothing to tell ends in silence.</summary>
     internal event Action<string>? Over;
 
     internal void KeepQuiet(DateTime until) { _quiet = End(until); Changed?.Invoke(); }
     internal void StepAway(DateTime until) { _away = End(until); Changed?.Invoke(); }
-    internal void EndQuiet() { if (_quiet is not null) Finish(quiet: true, away: false); }
-    internal void ComeBack() { if (_away is not null) Finish(quiet: false, away: true); }
+    /// <summary>The microphone is in use, or free again.</summary>
+    internal void Call(bool on)
+    {
+        if (on == _call) return;
+        _callOver = on ? null : _now() + CallTail;
+        _call = on;
+        Changed?.Invoke();
+    }
+
+    internal void EndQuiet() { if (_quiet is not null) Finish(quiet: true, away: false, call: false); }
+    internal void ComeBack() { if (_away is not null) Finish(quiet: false, away: true, call: false); }
 
     /// <summary>Called when <see cref="Next"/> has passed.</summary>
-    internal void Check() => Finish(_quiet is not null && !Quiet, _away is not null && !Away);
+    internal void Check() => Finish(_quiet <= _now(), _away <= _now(), _callOver <= _now());
 
     /// <summary>Whether this card stays away. It is then counted; <paramref name="count"/> is false on a second screen's island.</summary>
     internal bool Holds(string what, bool count = true)
@@ -52,15 +66,16 @@ internal sealed class IslandRest(Func<DateTime>? clock = null)
         if (at < 0) _missed.Add((what, 1)); else _missed[at] = (what, _missed[at].Count + 1);
     }
 
-    private void Finish(bool quiet, bool away)
+    private void Finish(bool quiet, bool away, bool call)
     {
-        if (!quiet && !away) return;
+        if (!quiet && !away && !call) return;
         if (quiet) _quiet = null;
         if (away) _away = null;
+        if (call) _callOver = null;
         var line = "";
-        if (_quiet is null && _away is null) { line = Summary(_missed); _missed.Clear(); }   // both: tell it when the last one ends
+        if (_quiet is null && _away is null && !InCall) { line = Summary(_missed); _missed.Clear(); }   // several: tell it when the last one ends
         Changed?.Invoke();
-        Over?.Invoke(line);
+        if (quiet || away || line.Length > 0) Over?.Invoke(line);
     }
 
     private DateTime End(DateTime until)
