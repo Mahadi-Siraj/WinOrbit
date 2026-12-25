@@ -602,7 +602,7 @@ public sealed class AboutPage : PageBase
         var on = new (string Name, bool On)[]
         {
             ("volume", i.VolumeHud), ("battery", i.BatteryAlerts), ("lock keys", i.LockKeyAlerts), ("keyboard language", i.LanguageAlerts),
-            ("network", i.NetworkAlerts), ("bluetooth", i.BluetoothAlerts), ("usb", i.UsbAlerts), ("modes", i.SystemAlerts),
+            ("network", i.NetworkAlerts), ("upkeep", i.UpkeepAlerts), ("bluetooth", i.BluetoothAlerts), ("usb", i.UsbAlerts), ("modes", i.SystemAlerts),
             ("screenshots", i.ScreenshotCards), ("downloads", i.WatchDownloads), ("rain", i.RainAlerts), ("reminders", i.EventReminders),
             ("album colours", i.AlbumTint), ("reactive bars", i.AudioReactive), ("privacy dots", i.PrivacyDot), ("clipboard", i.ClipboardHistory),
         }.Where(x => x.On).Select(x => x.Name);

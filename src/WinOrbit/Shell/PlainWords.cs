@@ -92,6 +92,7 @@ internal static class PlainWords
         ["island/Bluetooth devices"] = "alert",
         ["island/USB devices"] = "alert",
         ["island/Wi-Fi and Ethernet"] = "alert wifi internet",
+        ["island/Full drive or restart due"] = "alert disk space storage low windows update reboot",
         ["island/Caps Lock, Num Lock and Scroll Lock"] = "alert keys",
         ["appearance/Reduce motion"] = "animation motion",
         ["appearance/Surface"] = "black solid island widgets transparent",

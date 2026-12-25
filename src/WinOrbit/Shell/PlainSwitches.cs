@@ -42,6 +42,7 @@ internal static class PlainSwitches
         new("island", "Caps Lock, Num Lock and Scroll Lock", s => s.Island.LockKeyAlerts),
         new("island", "Keyboard language", s => s.Island.LanguageAlerts),
         new("island", "Wi-Fi and Ethernet", s => s.Island.NetworkAlerts),
+        new("island", "Full drive or restart due", s => s.Island.UpkeepAlerts),
         new("island", "Bluetooth devices", s => s.Island.BluetoothAlerts),
         new("island", "USB devices", s => s.Island.UsbAlerts),
         new("island", "Display and system modes", s => s.Island.SystemAlerts),

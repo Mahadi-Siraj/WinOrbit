@@ -25,6 +25,7 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 - 🎛️ **Your own Control Centre**: choose its eight switches, with new ones for Timer, Screenshot, Lock, Screen off, Music Mode and Skylight
 - 📊 **Your focus week**: the Focus tab shows the last seven days of finished blocks as small bars
 - 📡 **No internet, and back online**: the island says when the Wi-Fi is still connected but the internet behind it is gone, and when it returns
+- 💾 **Full drive, restart due**: the island says once when a drive is almost full, or when Windows is waiting for a restart. Click the card to go straight to the right page
 - 🩺 **Tell the launcher what's wrong**: type `no sound`, `wifi not working`, `pc slow` or `disk full` and it looks at your PC and says what it finds ("The sound is muted", "Memory is 91% full"), with the fix on Enter
 - 🔎 **The launcher finds your files**: type part of a name. It uses the index Windows already keeps, so nothing leaves your PC. `file budget` looks among files only
 - 🪄 **Words of your own**: `study` opens your folder, starts your music app and a 50-minute timer; `yt lofi` searches YouTube. Make them in Settings, and see how each line was understood before you save

@@ -112,6 +112,8 @@ public sealed class IslandSettings
     public bool LockKeyAlerts { get; set; } = true;
     /// <summary>Wi-Fi or Ethernet connecting and dropping.</summary>
     public bool NetworkAlerts { get; set; } = true;
+    /// <summary>A card, once, when a drive is almost full or Windows waits for a restart.</summary>
+    public bool UpkeepAlerts { get; set; } = true;
     /// <summary>Paired Bluetooth devices connecting and disconnecting.</summary>
     public bool BluetoothAlerts { get; set; } = true;
     /// <summary>USB devices plugged in and removed.</summary>
@@ -850,6 +852,8 @@ public sealed class UserData
     public List<string> ClipPins { get; set; } = new();
     /// <summary>How often each launcher result was opened, to rank favourites first. Stays on this PC.</summary>
     public Dictionary<string, int> LaunchCounts { get; set; } = new();
+    /// <summary>Drives (and the restart) the island has already spoken about, see <c>Services.Upkeep</c>.</summary>
+    public List<string> UpkeepTold { get; set; } = new();
     /// <summary>When each launcher result was last opened (UTC), so old favourites fade behind what you use now. Stays on this PC.</summary>
     public Dictionary<string, DateTime> LaunchedAt { get; set; } = new();
     /// <summary>How often each of them was opened in each three hours of the day, so the launcher can offer it at its time. Stays on this PC.</summary>

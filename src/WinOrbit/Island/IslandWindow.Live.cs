@@ -72,6 +72,7 @@ public partial class IslandWindow
         InitActivities();
         InitSplit();
         Hub.Island.Rain.RainSoon += OnRainSoon;
+        Hub.Island.Upkeep.Due += OnUpkeep;
         Hub.Island.Rain.Checked += UpdateSky;
         Hub.Privacy.CallEnded += OnCallEnded;
         Hub.Weather.Invalidated += RefreshWeather;
@@ -125,6 +126,7 @@ public partial class IslandWindow
         Hub.Devices.ModeChanged -= OnMode;
         CleanupFiles();
         Hub.Island.Rain.RainSoon -= OnRainSoon;
+        Hub.Island.Upkeep.Due -= OnUpkeep;
         Hub.Island.Rain.Checked -= UpdateSky;
         Hub.Privacy.CallEnded -= OnCallEnded;
         Hub.Weather.Invalidated -= RefreshWeather;
@@ -190,6 +192,14 @@ public partial class IslandWindow
         if (reach == NetReach.Online) ShowCard(glyph, Lang.T("Back online"), on, Connected, 3);
         else if (reach == NetReach.SignIn) ShowCard(glyph, Lang.T("Sign in to go online"), Lang.F($"{on} wants that first"), Dropped, 5);
         else ShowCard(glyph, Lang.T("No internet"), Lang.F($"{on} is still connected"), Dropped, 5);
+    }
+
+    /// <summary>A drive that is almost full, or (null) a restart Windows waits for.</summary>
+    private void OnUpkeep(Launcher.WhatsWrong.Drive? drive)
+    {
+        if (!S.UpkeepAlerts || Held("upkeep")) return;
+        if (drive is { } d) ShowCard(Glyph.Diagnostic, Lang.F($"{d.Name} is almost full"), Lang.F($"{Fmt.Size(d.Free)} left · click to see what takes the space"), Amber, 7, onClick: () => OpenUri("ms-settings:storagesense"));
+        else ShowCard(Glyph.Refresh, Lang.T("Windows is waiting for a restart"), Lang.T("To finish an update, whenever it suits you"), Amber, 7, onClick: () => OpenUri("ms-settings:windowsupdate"));
     }
 
     private void OnRadio(Windows.Devices.Radios.RadioKind kind, bool on)
@@ -332,6 +342,8 @@ public partial class IslandWindow
             case "night": ShowCard(Glyph.Moon, Lang.T("Night light"), Lang.T("On · warmer colours"), Amber, 2.6, toggle: true); break;
             case "airplane": ShowCard(GlyphAirplane, Lang.T("Airplane mode"), Lang.T("On · radios off"), Flight, 2.6, toggle: true); break;
             case "caps": ShowCard("", Lang.T("Caps Lock"), Lang.T("On"), KeyLit, 2.4, toggle: true, cap: "A", switchColor: Connected); break;
+            case "drive-full": OnUpkeep(new("C:", 4L << 30, 500L << 30)); break;
+            case "restart-due": OnUpkeep(null); break;
             case "no-internet": OnReach(DeviceEvents.NetKind.WiFi, Lang.T("Home Wi-Fi"), NetReach.Local); break;
             case "back-online": OnReach(DeviceEvents.NetKind.WiFi, Lang.T("Home Wi-Fi"), NetReach.Online); break;
             case "wifi": ShowCard(GlyphWifi, Lang.T("Home Wi-Fi"), Lang.T("Wi-Fi connected"), Connected, 3); break;

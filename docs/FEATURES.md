@@ -248,9 +248,9 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Keyboard language as a two-letter code, full name on hover
 - [ ] Per-activity duration (Short / Normal / Long)
 - [x] "No internet" and "Back online" cards while the network stays connected *(2.1)*
-- [ ] Mic mute activity; VPN connected card; low disk space card
+- [ ] Mic mute activity; VPN connected card
 - [ ] Xbox controller battery; Bluetooth LE battery for mice, keyboards, headphones
-- [ ] "Restart needed" card for Windows Update (research)
+- [x] A card, once, when a drive is almost full or Windows waits for a restart *(2.1)*
 - [ ] Steam download progress from local files (research)
 - [ ] Ready-made pipe snippets for Claude Code hooks, Codex, Aider, opencode, `dotnet test`, npm
 - [ ] Activity queue: one primary, two side bubbles, "+N" for the rest; scroll to cycle

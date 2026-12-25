@@ -663,6 +663,7 @@ public sealed class IslandPage : PageBase
             Try(("Volume", "volume"), ("Microphone", "mic"), (Lang.T("Caps Lock"), "caps"), (Lang.T("Keyboard language"), "language"))));
         Children.Add(Kit.Fold(Glyph.Bluetooth, "Devices and connections", "Wi-Fi, headphones, drives and Windows switching modes.", null, Kit.FoldState.Count,
             Kit.ToggleRow("Wi-Fi and Ethernet", "Connected (with the network's name), disconnected, and when the internet behind it is gone or back. Read locally from Windows; nothing is sent anywhere.", S.NetworkAlerts, v => { S.NetworkAlerts = v; Save(); }, true, Glyph.Wifi),
+            Kit.ToggleRow("Full drive or restart due", "Says once when a drive is almost full, or when Windows is waiting for a restart to finish an update.", S.UpkeepAlerts, v => { S.UpkeepAlerts = v; Save(); }, true, Glyph.Diagnostic),
             Kit.ToggleRow("Bluetooth devices", "Your paired headphones, keyboards, mice and phones connecting and disconnecting.", S.BluetoothAlerts, v => { S.BluetoothAlerts = v; Save(); }, true, Glyph.Bluetooth),
             Kit.Adv(Kit.ToggleRow("USB devices", "Drives, mice, controllers and other USB devices plugged in or removed, by name.", S.UsbAlerts, v => { S.UsbAlerts = v; Save(); }, true, Glyph.Usb)),
             Kit.Adv(Kit.ToggleRow("Display and system modes", "Dark or light mode, night light and airplane mode switching on or off. Windows signals each change; nothing is checked on a timer.", S.SystemAlerts, v => { S.SystemAlerts = v; Save(); }, true, Glyph.Moon)),

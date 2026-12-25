@@ -24,7 +24,10 @@ internal static partial class WhatsWrong
     internal sealed record Find(bool Bad, string Title, string Under, string Glyph, Action Run);
     internal sealed record Drive(string Name, long Free, long Total)
     {
-        internal bool Low => Free < Total * 0.05 || Free < Math.Min(Total * 0.15, 10L << 30);
+        internal bool Low => Below(1);
+        /// <summary>Twice the room at which it counts as low.</summary>
+        internal bool Roomy => !Below(2);
+        private bool Below(int times) => Free < Total * 0.05 * times || Free < Math.Min(Total * 0.15, 10L << 30) * times;
     }
 
     private const string Subject = "sound|audio|speakers?|headphones?|mic|microphone|internet|wi-?fi|network|connection|pc|computer|laptop|memory|ram|disk|disk space|drive|storage|space";
@@ -172,7 +175,7 @@ internal static partial class WhatsWrong
         [.. drives.OrderByDescending(d => d.Low).ThenBy(d => d.Free).Select(d => new Find(d.Low, d.Low ? Lang.F($"{d.Name} is almost full: {Fmt.Size(d.Free)} left") : Lang.F($"{d.Name} has {Fmt.Size(d.Free)} free"),
             Lang.F($"Of {Fmt.Size(d.Total)}. Enter shows what takes the space"), Glyph.Diagnostic, Settings("storagesense")))];
 
-    private static List<Drive> Drives()
+    internal static List<Drive> Drives()
     {
         var list = new List<Drive>();
         foreach (var d in DriveInfo.GetDrives())
@@ -195,7 +198,7 @@ internal static partial class WhatsWrong
         running.Where(p => p.Name is not ("Memory Compression" or "System" or "Registry" or "svchost" or "Idle")).GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
             .Select(g => (Name: char.ToUpperInvariant(g.Key[0]) + g.Key[1..], Bytes: g.Sum(p => p.Bytes))).OrderByDescending(p => p.Bytes).Select(p => ((string, long)?)p).FirstOrDefault();
 
-    private static bool RestartDue()
+    internal static bool RestartDue()
     {
         try { using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired"); return key is not null; }
         catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return false; }

@@ -118,6 +118,7 @@ public sealed class IslandController
     public DownloadWatcher Downloads { get; }
     public ScreenshotWatcher Screenshots { get; }
     public RainAlerts Rain { get; }
+    internal Upkeep Upkeep { get; }
     public KeyboardLanguage Language { get; }
     /// <summary>Cards from your scripts and apps (opt-in local pipe).</summary>
     public IslandPipe Pipe { get; }
@@ -152,6 +153,7 @@ public sealed class IslandController
         Downloads = new DownloadWatcher(ui);
         Screenshots = new ScreenshotWatcher(ui);
         Rain = new RainAlerts(ui);
+        Upkeep = new Upkeep(ui);
         Language = new KeyboardLanguage(ui);
         Pipe = new IslandPipe(ui);
         Notes = new WinNotifications(ui);
@@ -216,6 +218,7 @@ public sealed class IslandController
         var s = Hub.Settings.Island;
         Downloads.SetEnabled(s.Enabled && s.WatchDownloads);
         Screenshots.SetEnabled(s.Enabled && s.ScreenshotCards);
+        Upkeep.SetEnabled(s.Enabled && s.UpkeepAlerts);
         Rain.SetEnabled(s.Enabled && (s.RainAlerts || s.WeatherInGlass == "Weather"));
         Language.SetEnabled(s.Enabled && s.LanguageAlerts);
         Notes.SetEnabled(s.Enabled && s.Notifications);
