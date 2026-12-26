@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Media;
 using WinOrbit.Core;
 using WinOrbit.Wallpaper;
+using WinOrbit.Design;
 
 namespace WinOrbit.Island;
 
@@ -161,14 +162,14 @@ internal sealed class GrooveStage : SceneStage
                         g.LineTo(On(to, outer), false, false);
                         g.LineTo(On(to, inner), false, false);
                     }
-                    dc.DrawGeometry(Paint(ColorMath.Lerp(tint, Colors.White, 0.4), 0.1 * k * k), null, Frozen(fan));
+                    dc.DrawGeometry(Paint(ColorMath.Lerp(tint, Colors.White, 0.4), 0.1 * k * k), null, fan.Frozen());
                 }
-            var fine = Frozen(new Pen(Paint(Colors.White, 0.05), 1));
-            var rim = Frozen(new Pen(Paint(Colors.White, 0.16), 1));
+            var fine = new Pen(Paint(Colors.White, 0.05), 1).Frozen();
+            var rim = new Pen(Paint(Colors.White, 0.16), 1).Frozen();
             for (var r = inner; r < outer - 2; r += _radius * 0.021) dc.DrawEllipse(null, fine, _middle, r, r);
             dc.DrawEllipse(null, rim, _middle, outer, outer);
         }
-        var kept = new ContainerVisual { CacheMode = Frozen(new BitmapCache(Math.Max(1, Dpi))), Clip = Frozen(new RectangleGeometry(new Rect(0, 0, ActualWidth, ActualHeight))) };
+        var kept = new ContainerVisual { CacheMode = new BitmapCache(Math.Max(1, Dpi)).Frozen(), Clip = new RectangleGeometry(new Rect(0, 0, ActualWidth, ActualHeight)).Frozen() };
         kept.Children.Add(disc);
         return kept;
     }
@@ -187,11 +188,11 @@ internal sealed class GrooveStage : SceneStage
         if (Art is not null)
         {
             var side = Math.Min(Art.Width, Art.Height);
-            var picture = Frozen(new ImageBrush(Art) { Stretch = Stretch.UniformToFill });
+            var picture = new ImageBrush(Art) { Stretch = Stretch.UniformToFill }.Frozen();
             if (side > 0) dc.DrawEllipse(picture, null, _middle, r, r);
         }
-        dc.DrawEllipse(null, Frozen(new Pen(Paint(Colors.Black, 0.55), Math.Max(1, r * 0.03))), _middle, r, r);
-        dc.DrawEllipse(Paint(Color.FromRgb(6, 6, 9)), Frozen(new Pen(Paint(Colors.White, 0.4), 1)), _middle, r * 0.05, r * 0.05);
+        dc.DrawEllipse(null, new Pen(Paint(Colors.Black, 0.55), Math.Max(1, r * 0.03)).Frozen(), _middle, r, r);
+        dc.DrawEllipse(Paint(Color.FromRgb(6, 6, 9)), new Pen(Paint(Colors.White, 0.4), 1).Frozen(), _middle, r * 0.05, r * 0.05);
         return label;
     }
 
@@ -205,7 +206,7 @@ internal sealed class GrooveStage : SceneStage
         if (!Lite)
         {
             var glow = new RadialGradientBrush { GradientStops = { new GradientStop(Color.FromArgb(0x5C, ink.R, ink.G, ink.B), 0), new GradientStop(Color.FromArgb(0x1C, ink.R, ink.G, ink.B), 0.5), new GradientStop(Color.FromArgb(0, ink.R, ink.G, ink.B), 1) } };
-            dc.DrawEllipse(Frozen(glow), null, new Point(_middle.X, top), u * 2.6, u * 1.5);
+            dc.DrawEllipse(glow.Frozen(), null, new Point(_middle.X, top), u * 2.6, u * 1.5);
         }
         var tip = new StreamGeometry();
         using (var g = tip.Open())
@@ -214,7 +215,7 @@ internal sealed class GrooveStage : SceneStage
             g.LineTo(new Point(_middle.X - u * 0.13, top - u * 0.98), false, false);
             g.LineTo(new Point(_middle.X + u * 0.13, top - u * 0.98), false, false);
         }
-        dc.DrawGeometry(White, null, Frozen(tip));
+        dc.DrawGeometry(White, null, tip.Frozen());
         return needle;
     }
 
@@ -270,9 +271,9 @@ internal sealed class GrooveStage : SceneStage
             {
                 // Lit is what has passed the needle: the half of the record beyond it.
                 var far = stage._radius * 4;
-                _lit.Clip = _passed = Frozen(new RectangleGeometry(new Rect(stage._rtl ? 0 : -far, -far, far, far * 2)));
+                _lit.Clip = _passed = new RectangleGeometry(new Rect(stage._rtl ? 0 : -far, -far, far, far * 2)).Frozen();
             }
-            Root.Transform = new TransformGroup { Children = { _size, Frozen(new TranslateTransform(stage._middle.X, stage._middle.Y)) } };
+            Root.Transform = new TransformGroup { Children = { _size, new TranslateTransform(stage._middle.X, stage._middle.Y).Frozen() } };
         }
 
         /// <summary>A word along the groove, letter by letter where its script allows that.</summary>
@@ -281,8 +282,8 @@ internal sealed class GrooveStage : SceneStage
             var r = _stage._radius;
             void Put(StageWord what, double angle)
             {
-                dc.PushTransform(Frozen(new RotateTransform(angle * 180 / Math.PI)));
-                dc.PushTransform(Frozen(new TranslateTransform(0, -r)));
+                dc.PushTransform(new RotateTransform(angle * 180 / Math.PI).Frozen());
+                dc.PushTransform(new TranslateTransform(0, -r).Frozen());
                 what.Draw(dc, ink);
                 dc.Pop();
                 dc.Pop();
@@ -304,8 +305,8 @@ internal sealed class GrooveStage : SceneStage
 
         internal override void Set(double at)
         {
-            double seen = _stage.Phase(at, _seen, 0.5), comes = Smooth(_stage.Phase(at, _comes, Slide)),
-                goes = Smooth(_stage.Phase(at, _goes, Slide)), leaves = Smooth(_stage.Phase(at, _leaves, Slide));
+            double seen = _stage.Phase(at, _seen, 0.5), comes = Physics.Smooth(_stage.Phase(at, _comes, Slide)),
+                goes = Physics.Smooth(_stage.Phase(at, _goes, Slide)), leaves = Physics.Smooth(_stage.Phase(at, _leaves, Slide));
             // One groove out while it waits, then in with every line.
             _size.ScaleX = _size.ScaleY = Math.Pow(In, comes + goes + leaves - 1);
             Root.Opacity = seen * Mix(0.45, 1, comes) * Mix(1, 0.42, goes) * (1 - leaves);
@@ -324,8 +325,6 @@ internal sealed class GrooveStage : SceneStage
                 _hot[i].Opacity = _passed is null ? clear * _stage.Phase(at, _words[i].At, 0.12) : clear;
             }
         }
-
-        private static double Smooth(double k) => k * k * (3 - 2 * k);
     }
 
     /// <summary>

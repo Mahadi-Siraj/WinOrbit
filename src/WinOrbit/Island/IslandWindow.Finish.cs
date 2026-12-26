@@ -51,8 +51,7 @@ public partial class IslandWindow
             Motion.To(CardCheck, System.Windows.Shapes.Shape.StrokeDashOffsetProperty, 0, 260);
             if (Pill.IsLiquid && !still) Pill.Sweep();   // the light goes on round the island's own rim
             if (Feel.IsCalm || still) return;
-            Springs.Kick(CardTileScale, ScaleTransform.ScaleXProperty, 2.2, 1);
-            Springs.Kick(CardTileScale, ScaleTransform.ScaleYProperty, 2.2, 1);
+            Springs.KickScale(CardTileScale, 2.2, 1);
         }
     }
 

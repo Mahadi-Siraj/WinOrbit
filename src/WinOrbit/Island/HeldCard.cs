@@ -102,8 +102,7 @@ internal sealed class HeldCard : Window
         return card;
     }
 
-    private static readonly DropShadowEffect Shadow = Frozen(new DropShadowEffect { BlurRadius = 22, ShadowDepth = 7, Direction = 270, Opacity = 0.38 });
-    private static DropShadowEffect Frozen(DropShadowEffect e) { e.Freeze(); return e; }
+    private static readonly DropShadowEffect Shadow = new DropShadowEffect { BlurRadius = 22, ShadowDepth = 7, Direction = 270, Opacity = 0.38 }.Frozen();
 
     private static Border Badge(int count, FrameworkElement look)
     {
@@ -121,8 +120,7 @@ internal sealed class HeldCard : Window
 
     private void Grow(double to, double response, double damping)
     {
-        Springs.To(_size, ScaleTransform.ScaleXProperty, to, response, damping);
-        Springs.To(_size, ScaleTransform.ScaleYProperty, to, response, damping);
+        Springs.Scale(_size, to, response, damping);
     }
 
     /// <summary>The button came up: it stays where it is until Windows says whether it was taken.</summary>

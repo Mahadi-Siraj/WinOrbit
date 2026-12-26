@@ -1,6 +1,7 @@
 using System.Windows;
 using WinOrbit.Core;
 using WinOrbit.Interop;
+using WinOrbit.Design;
 
 namespace WinOrbit.Island;
 
@@ -129,8 +130,8 @@ internal readonly record struct LapGlide(double Off, double Seconds, Func<double
 {
     /// <summary>From some speed to a stop, and backwards in time from a stop to that speed: pausing and going on.</summary>
     internal static double Slow(double t) => 1 - (1 - t) * (1 - t);
-    internal static double Out(double t) => 1 - Math.Pow(1 - t, 3);
-    internal static double InOut(double t) => t * t * (3 - 2 * t);
+    internal static double Out(double t) => Physics.EaseOut(t);
+    internal static double InOut(double t) => Physics.Smooth(t);
 
     internal double Left(double seconds) => Over(seconds) ? 0 : Off * (1 - Ease(Math.Max(0, seconds) / Seconds));
     internal bool Over(double seconds) => Seconds <= 0 || seconds >= Seconds;

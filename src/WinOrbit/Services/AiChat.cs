@@ -316,7 +316,7 @@ public sealed class AiChat
         }
     }
 
-    private static string Str(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+    private static string Str(JsonElement e, string name) => e.Text(name) ?? "";
 
     private static string ErrorText(JsonElement err) => err.ValueKind == JsonValueKind.String ? err.GetString() ?? Lang.T("The service reported an error.")
         : Str(err, "message") is { Length: > 0 } m ? m : Lang.T("The service reported an error.");

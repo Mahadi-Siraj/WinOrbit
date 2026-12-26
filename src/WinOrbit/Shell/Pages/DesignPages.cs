@@ -74,7 +74,7 @@ public sealed class PreviewStage : Grid
 // =================================================================================================
 public sealed class HomePage : PageBase
 {
-    public override string Title => Greeting();
+    public override string Title => Widgets.ClockWidget.Greeting(DateTime.Now);
     public override string Subtitle => Fmt.On(DateTime.Now, "dddd, d MMMM");
     private readonly Dictionary<string, TextBlock> _stats = new();
     private Sparkline? _cpuSpark;
@@ -101,8 +101,6 @@ public sealed class HomePage : PageBase
 
     private TextBlock? _mediaTitle, _mediaArtist;
     private Action? _refreshFocus;
-
-    private static string Greeting() => DateTime.Now.Hour switch { < 5 => Lang.T("Good night"), < 12 => Lang.T("Good morning"), < 18 => Lang.T("Good afternoon"), _ => Lang.T("Good evening") };
 
     /// <summary>True while the first-start flow fills the page instead of the dashboard.</summary>
     private bool _welcome;
@@ -506,11 +504,11 @@ public sealed class AppearancePage : PageBase
     }
 
     /// <summary>The Live glass switch, here and on the first start.</summary>
-    internal static FrameworkElement LiveGlassRow(bool divider = true) =>
+    internal static FrameworkElement LiveGlassRow() =>
         Kit.ToggleRow("Live glass", LiveGlass.Supported
                 ? Lang.F($"Glass shows the windows behind it, not just your wallpaper. Uses Windows' screen capture only while glass is showing and something changes; the small blurred picture stays in memory, never saved or sent. The Screen glow's ripple uses it too, with one sharp picture each time. Screenshots include WinOrbit: the glass holds still for a moment while you take one. Screen recordings and screen sharing leave WinOrbit out, or the glass would capture itself. Glass surface only. Off by default.{(Hub.LiveGlass?.Problem is { } problem ? Lang.F($" Currently off: {problem}") : "")}")
                 : "Needs Windows 11: earlier versions mark a captured screen with a yellow frame.",
-            Hub.Settings.General.LiveGlass, v => { Hub.Settings.General.LiveGlass = v; Hub.Store.Save(); Hub.LiveGlass?.Apply(); }, divider, Glyph.View)
+            Hub.Settings.General.LiveGlass, v => { Hub.Settings.General.LiveGlass = v; Hub.Store.Save(); Hub.LiveGlass?.Apply(); }, true, Glyph.View)
             .With(r => r.IsEnabled = LiveGlass.Supported);
 
     private static TextBox TimeBox(string value, Action<string> changed)

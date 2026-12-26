@@ -54,9 +54,5 @@ internal readonly record struct GlowWave(double Front, double Depth, double Opac
         return new(front, Math.Clamp(depth, 0.05, 1), opacity, 1 - Smooth(impact / 0.52));
     }
 
-    internal static double Smooth(double x)
-    {
-        x = Math.Clamp(x, 0, 1);
-        return x * x * (3 - 2 * x);
-    }
+    internal static double Smooth(double x) => Physics.Smooth(Math.Clamp(x, 0, 1));
 }

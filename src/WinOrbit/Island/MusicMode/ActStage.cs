@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using WinOrbit.Design;
 
 namespace WinOrbit.Island;
 
@@ -55,7 +56,7 @@ internal sealed class ActStage : WordStage
             _cursor = Drawn(dc => dc.DrawRectangle(White, null, new Rect(-2 * stage.Unit, -size * 0.68, 4 * stage.Unit, size * 1.36)));
             _cursor.Transform = _at;
             Root.Children.Add(_cursor);
-            Root.Transform = new TransformGroup { Children = { _cut, Frozen(new TranslateTransform(stage.Middle.X, stage.Middle.Y)) } };
+            Root.Transform = new TransformGroup { Children = { _cut, new TranslateTransform(stage.Middle.X, stage.Middle.Y).Frozen() } };
         }
 
         internal override void Set(double at)
@@ -98,7 +99,7 @@ internal sealed class ActStage : WordStage
             var size = _words[0].Set.Size;
             _pitch = size * 1.5;
             var glass = Paint(Colors.White, 0.1);
-            var rim = Frozen(new Pen(Paint(Colors.White, 0.22), 1.4 * stage.Unit));
+            var rim = new Pen(Paint(Colors.White, 0.22), 1.4 * stage.Unit).Frozen();
             for (var i = 0; i < _words.Length; i++)
             {
                 var w = _words[i];
@@ -112,10 +113,10 @@ internal sealed class ActStage : WordStage
                     var fit = Math.Min(1, w.Set.Width / other.Width);
                     var face = Drawn(dc => other.Draw(dc, k == 0 ? White : ink));
                     if (k > 0) face.Opacity = 0.55;
-                    face.Transform = Frozen(new MatrixTransform(fit, 0, 0, fit, 0, -k * _pitch));
+                    face.Transform = new MatrixTransform(fit, 0, 0, fit, 0, -k * _pitch).Frozen();
                     strip.Children.Add(face);
                 }
-                var hole = new ContainerVisual { Clip = Frozen(new RectangleGeometry(window, size * 0.2, size * 0.2)) };
+                var hole = new ContainerVisual { Clip = new RectangleGeometry(window, size * 0.2, size * 0.2).Frozen() };
                 hole.Children.Add(strip);
                 w.Root.Children.Add(hole);
                 Root.Children.Add(w.Root);
@@ -153,12 +154,12 @@ internal sealed class ActStage : WordStage
             (_comes, _turn) = (stage.Comes(index), stage.Turn(index));
             _words = stage.Lay(stage.Maps[index].Words, 116 * stage.Unit, FontWeights.SemiBold, 1, stage.ActualWidth * 0.76);
             _size = _words[0].Set.Size;
-            var rim = Frozen(new Pen(Paint(Ink(stage.Accent), 0.7), 2.4 * stage.Unit));
+            var rim = new Pen(Paint(Ink(stage.Accent), 0.7), 2.4 * stage.Unit).Frozen();
             _body.Children.Add(Drawn(dc => dc.DrawGeometry(Brushes.Black, rim, _shape)));
             var held = new ContainerVisual { Clip = _inside };
             foreach (var w in _words) held.Children.Add(w.Paint(White).Root);
             _body.Children.Add(held);
-            _body.Transform = Frozen(new TranslateTransform(stage.Middle.X, stage.Middle.Y));
+            _body.Transform = new TranslateTransform(stage.Middle.X, stage.Middle.Y).Frozen();
             Root.Children.Add(_body);
         }
 

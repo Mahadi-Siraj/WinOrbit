@@ -32,6 +32,47 @@ internal static class FrozenScreens
         }
         return all;
     }
+
+    /// <summary>Only one of these tools is up at a time: close the lens and whichever other one is open.</summary>
+    internal static void CloseOthers()
+    {
+        ReadingLens.CloseNow();
+        if (TextGrab.Active) TextGrab.CloseAll();
+        if (ColourPick.Active) ColourPick.CloseAll();
+        if (ScreenCapture.Active) ScreenCapture.CloseAll();
+    }
+
+    private static int _turn;
+
+    /// <summary>
+    /// One overlay for each screen, the keyboard on the one under the pointer, once live glass is in the picture.
+    /// False when nothing was opened because one of these tools was started during that wait, or <paramref name="stop"/> says not to.
+    /// </summary>
+    internal static async Task<bool> OpenAll<T>(List<T> open, Func<MonitorInfo, BitmapSource, T> make, Action<T> focused, Func<bool>? stop = null) where T : Window
+    {
+        var turn = ++_turn;
+        if (Hub.LiveGlass is { } glass) await glass.ReadyForShot();
+        if (turn != _turn || open.Count > 0 || stop?.Invoke() == true) return false;   // the shortcut twice in a row, or another tool's
+        T? focus = null;
+        foreach (var (mon, shot, pointer) in Take())
+        {
+            var overlay = make(mon, shot);
+            open.Add(overlay);
+            overlay.Show();
+            if (pointer) focus = overlay;
+        }
+        focus ??= open.FirstOrDefault();
+        if (focus is not null) focused(focus);
+        return true;
+    }
+
+    internal static void CloseAll<T>(List<T> open, Func<bool> busy) where T : Window
+    {
+        foreach (var o in open.ToList()) o.Close();
+        open.Clear();
+        // The frozen screens are large pictures: give their memory back once they're gone.
+        App.TrimMemorySoon(busy);
+    }
 }
 
 /// <summary>One screen's frozen picture over the screen itself, with a hint in a corner the island leaves free.</summary>
@@ -82,7 +123,7 @@ internal abstract class FrozenWindow : Window
         var badge = new Border
         {
             Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Margin = new Thickness(0, 0, 12, 0),
-            Background = new SolidColorBrush(ScreenText.Vivid((TryFindResource("T.Accent") as SolidColorBrush)?.Color ?? Colors.SteelBlue)),
+            Background = new SolidColorBrush(ScreenText.Vivid(Ui.Accent)),
             Child = glyph,
         };
         _hint = new Border

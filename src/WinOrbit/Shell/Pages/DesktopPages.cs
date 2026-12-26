@@ -540,20 +540,6 @@ public sealed class IslandPage : PageBase
     }
     private const string GlyphAgentsRow = "";
 
-    /// <summary>A button that copies some text and says so for a moment.</summary>
-    private static Button CopyButton(string label, Func<string> text)
-    {
-        Button? b = null;
-        b = Kit.Btn(label, () =>
-        {
-            try { Clipboard.SetText(text()); } catch { return; }
-            b!.Content = Lang.T("Copied");
-            var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-            t.Tick += (_, _) => { t.Stop(); b.Content = label; };
-            t.Start();
-        }, Glyph.Copy);
-        return b;
-    }
     private const string GlyphChatRow = "\uE99A", GlyphBellRow = "\uEA8F";
     private const string GlyphMicRow = "";
 
@@ -764,11 +750,11 @@ public sealed class IslandPage : PageBase
             Kit.ToggleRow("Coding agents", @"Adds the Agents tab and listens for the tools' updates on the local pipe \\.\pipe\WinOrbit.Island (programs running as you only; never reachable from the network). Each session shows a short title (its first request), its folder's name and a few words like ""Editing app.cs"". Nothing is saved: the list is in memory, sessions drop off after three hours of silence or when their window is closed, and turning this off clears it.",
                 S.CodingAgents, v => { S.CodingAgents = v; Save(); }, false, GlyphAgentsRow),
             Kit.Row("Claude Code", Lang.T(@"Copy, then paste into %USERPROFILE%\.claude\settings.json (merge it with any hooks you already have) — or paste it into Claude Code and ask it to add these hooks. Claude never waits for WinOrbit: every hook runs in the background."),
-                CopyButton(Lang.T("Copy setup"), () => AgentSetup.ClaudeCode(exe))),
+                Kit.CopyButton(Lang.T("Copy setup"), () => AgentSetup.ClaudeCode(exe))),
             Kit.Row("Codex", @"Add this line to %USERPROFILE%\.codex\config.toml (near the top, before any [section]). Codex reports when it finishes a turn.",
-                CopyButton(Lang.T("Copy line"), () => AgentSetup.Codex(exe))),
+                Kit.CopyButton(Lang.T("Copy line"), () => AgentSetup.Codex(exe))),
             Kit.Row("Your own tool", @"Send one line of JSON — session, state (working, needs-you, done or ended), title, text, folder — to ""WinOrbit.exe --agent <name>"". The button copies a PowerShell example.",
-                CopyButton(Lang.T("Copy example"), () => AgentSetup.Own(exe))),
+                Kit.CopyButton(Lang.T("Copy example"), () => AgentSetup.Own(exe))),
             Kit.Row("Preview", "The card a session shows when it needs you.", Kit.Btn("Needs you", () => Hub.Island.Demo("agent"))))));
 
         Children.Add(Kit.Fold("\uEC4A", "AI usage", "How much Claude Code has used, and when it resets.", "How much Claude Code has used: the current 5-hour window and when it resets, the last seven days, and today by model and project. Read from the files Claude Code already keeps on this PC, so nothing goes online and no account is needed. Off by default.", Kit.FoldState.First,

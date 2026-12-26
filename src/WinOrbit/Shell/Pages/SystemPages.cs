@@ -46,8 +46,8 @@ public sealed class RainmeterPage : PageBase
         info.Children.Add(Ui.Text(R.SkinsPath, "Text.Caption", 12).With(t => { t.Margin = new Thickness(0, 3, 0, 0); t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; }));
         status.Children.Add(info.At(0, 1));
         var actions = Kit.Buttons(
-            running ? Kit.Btn("Refresh all", () => { R.RefreshAll(); Later(Rebuild); }, Glyph.Refresh, tooltip: "!RefreshApp — reloads every skin and Rainmeter.ini without restarting WinOrbit")
-                    : Kit.Btn("Start Rainmeter", () => { R.Start(); Later(Rebuild, 2500); }, Glyph.Play, true),
+            running ? Kit.Btn("Refresh all", () => { R.RefreshAll(); Ui.After(900, Rebuild); }, Glyph.Refresh, tooltip: "!RefreshApp — reloads every skin and Rainmeter.ini without restarting WinOrbit")
+                    : Kit.Btn("Start Rainmeter", () => { R.Start(); Ui.After(2500, Rebuild); }, Glyph.Play, true),
             Kit.Btn("Import .rmskin", ImportPackage, Glyph.Import),
             Kit.Btn("Skins folder", R.OpenSkinsFolder, Glyph.Folder),
             Kit.Btn("Manage", () => R.Manage(null), Glyph.Settings, tooltip: "Open Rainmeter's own Manage window"));
@@ -80,13 +80,6 @@ public sealed class RainmeterPage : PageBase
             Kit.Row("Commands", "Activate, deactivate, refresh, move, layering and transparency use Rainmeter's documented bangs (!ActivateConfig, !Move, !ZPos …).", Kit.Chip("Documented", "T.Good")),
             Kit.Row("Your files", "Rainmeter.ini and skin files are only read. Packages are installed by Rainmeter's own Skin Installer, which backs up any skin it replaces.", Kit.Chip("Read-only", "T.Good")),
             Kit.Row("Resources", "Rainmeter runs as its own process; its CPU and memory are shown separately under About & Diagnostics.", Kit.Btn("View", () => Owner?.Navigate("about")))));
-    }
-
-    private void Later(Action a, int ms = 900)
-    {
-        var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
-        t.Tick += (_, _) => { t.Stop(); a(); };
-        t.Start();
     }
 
     private void BuildNotInstalled()
@@ -243,7 +236,7 @@ public sealed class RainmeterPage : PageBase
                 foreach (var v in s.Variants)
                 {
                     var mi = new MenuItem { Header = v, IsChecked = s.Active && v == s.ActiveVariant };
-                    mi.Click += (_, _) => { Remember(s); R.Activate(s, v); Later(() => { R.Scan(); RenderLibrary(); }); };
+                    mi.Click += (_, _) => { Remember(s); R.Activate(s, v); Ui.After(900, () => { R.Scan(); RenderLibrary(); }); };
                     menu.Items.Add(mi);
                 }
                 menu.PlacementTarget = variants; menu.IsOpen = true;
@@ -273,18 +266,18 @@ public sealed class RainmeterPage : PageBase
             var launches = (s.Launches.Count > 3 ? Lang.F($"can launch {string.Join(", ", s.Launches.Take(3))} and more") : Lang.F($"can launch {string.Join(", ", s.Launches.Take(3))}"));
             var what = s.UsesPlugins && s.RunsCommands ? Lang.F($"{plugins} and {launches}") : s.UsesPlugins ? plugins : launches;
             if (!Dialogs.Confirm("Activate this skin?", Lang.F($"“{s.DisplayName}” {what}. That is common for advanced skins, but only activate skins from sources you trust."), "Activate"))
-            { Later(RenderLibrary, 10); return; }
+            { Ui.After(10, RenderLibrary); return; }
         }
         if (!RainmeterService.IsRunning) R.Start();
         if (on) { Remember(s); R.Activate(s); } else R.Deactivate(s);
-        Later(() =>
+        Ui.After(on && !RainmeterService.IsRunning ? 3000 : 1200, () =>
         {
             R.Scan();
             var now = R.Skins.FirstOrDefault(x => x.Config == s.Config);
             if (on && now is { Active: false } && RainmeterService.IsRunning)
                 Dialogs.Message("The skin did not load", Lang.F($"Rainmeter did not activate “{s.DisplayName}”. The skin may have an error or need a plugin that isn't installed. Open it in Rainmeter's Manage window or check Rainmeter's log (Manage › About › Log) for details."));
             RenderLibrary();
-        }, on && !RainmeterService.IsRunning ? 3000 : 1200);
+        });
     }
 
     private void PositionDialog(RmSkin s)
@@ -302,7 +295,7 @@ public sealed class RainmeterPage : PageBase
         if (layer >= 0) R.ZPos(s, layer - 2);
         var alpha = Dialogs.Choose("Transparency", "Skin opacity. Rainmeter applies this until the skin is refreshed or Rainmeter restarts; to keep it permanently, set Transparency in Rainmeter's Manage window.",new[] { "100%", "85%", "70%", "55%", "40%" }, (int)Math.Round((255 - s.Alpha) / 255.0 / 0.15));
         if (alpha >= 0) R.SetAlpha(s, (int)Math.Round(255 * (1 - alpha * 0.15)));
-        Later(() => { R.Scan(); RenderLibrary(); });
+        Ui.After(900, () => { R.Scan(); RenderLibrary(); });
     }
 
     private void ImportPackage()
@@ -317,7 +310,7 @@ public sealed class RainmeterPage : PageBase
             : Lang.T("Rainmeter's own Skin Installer will open next. It shows the same details and backs up any skin it replaces.");
         if (!Dialogs.Confirm("Install this package?", warning, pkg.Plugins.Count > 0 ? "I trust it — continue" : "Continue", "Cancel", detail)) return;
         if (!R.Install(pkg.Path)) Dialogs.Message("Skin Installer not found", "SkinInstaller.exe was not found beside Rainmeter.exe. Double-click the .rmskin file in Explorer instead.");
-        else Later(() => { R.Scan(); RenderLibrary(); }, 6000);
+        else Ui.After(6000, () => { R.Scan(); RenderLibrary(); });
     }
 
     protected override void OnEnter()

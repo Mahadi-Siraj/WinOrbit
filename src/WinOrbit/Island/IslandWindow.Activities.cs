@@ -36,7 +36,7 @@ public partial class IslandWindow
     private Brush ActivityInk(AppActivity a)
     {
         // The bright system colours read on dark glass; on light glass they are deepened (same hue) so "42%" stays legible.
-        Brush Ink(Color c) => Frozen(Hub.Theme.IsDark ? c : ReadableOnLight(c));
+        Brush Ink(Color c) => (Hub.Theme.IsDark ? c : ReadableOnLight(c)).Solid();
         if (a.State == ActivityState.Attention) return Ink(ActivityWaiting);
         return a.Tint switch
         {
@@ -52,12 +52,10 @@ public partial class IslandWindow
         };
     }
 
-    private static SolidColorBrush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
-
     private static SolidColorBrush Soft(Brush ink, byte alpha)
     {
         var c = ink is SolidColorBrush s ? s.Color : Color.FromRgb(0x0A, 0x84, 0xFF);
-        return Frozen(Color.FromArgb(alpha, c.R, c.G, c.B));
+        return Color.FromArgb(alpha, c.R, c.G, c.B).Solid();
     }
 
     private void InitActivities() =>

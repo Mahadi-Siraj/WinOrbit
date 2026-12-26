@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Media;
 using WinOrbit.Core;
 using WinOrbit.Wallpaper;
+using WinOrbit.Design;
 
 namespace WinOrbit.Island;
 
@@ -97,7 +98,7 @@ internal sealed class TerminalStage : SceneStage
     /// <summary>Draws a text from its left edge.</summary>
     private static void Text(DrawingContext dc, StageWord word, double x, double y, Brush ink)
     {
-        dc.PushTransform(Frozen(new TranslateTransform(x + word.Width / 2, y)));
+        dc.PushTransform(new TranslateTransform(x + word.Width / 2, y).Frozen());
         word.Draw(dc, ink);
         dc.Pop();
     }
@@ -140,7 +141,7 @@ internal sealed class TerminalStage : SceneStage
             var ink = Ink(stage.Accent);
             var time = new DrawingVisual();
             using (var dc = time.RenderOpen()) Text(dc, Set(Stamp(_line.At), stage.Type), stage.Edge, 0, Paint(Colors.White, 0.6));
-            var typed = new ContainerVisual { Clip = _typed, Transform = Frozen(new TranslateTransform(_start + _width / 2, 0)) };
+            var typed = new ContainerVisual { Clip = _typed, Transform = new TranslateTransform(_start + _width / 2, 0).Frozen() };
             if (!stage.Lite) typed.Children.Add(_glow = Halo(whole, ink, size * 0.5, 0.6, dpi));
             var letters = new DrawingVisual();
             using (var dc = letters.RenderOpen()) whole.Draw(dc, Paint(ColorMath.Lerp(ink, Colors.White, 0.25)));

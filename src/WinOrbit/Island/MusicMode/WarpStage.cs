@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 using WinOrbit.Wallpaper;
+using WinOrbit.Design;
 
 namespace WinOrbit.Island;
 
@@ -42,7 +43,7 @@ internal sealed class WarpStage : WordStage
             var stretch = new ScaleTransform();
             var to = new TranslateTransform();
             var dot = Drawn(dc => dc.DrawRoundedRectangle(ink, null, new Rect(-r * 2, -r, r * 4, r * 2), r, r));
-            dot.Transform = new TransformGroup { Children = { stretch, Frozen(new RotateTransform(way * 180 / Math.PI)), to } };
+            dot.Transform = new TransformGroup { Children = { stretch, new RotateTransform(way * 180 / Math.PI).Frozen(), to } };
             _stars.Add((dot, stretch, to, way, luck));
             Visuals.Insert(0, dot);
         }
@@ -72,9 +73,9 @@ internal sealed class WarpStage : WordStage
                 {
                     last = words[i].At;
                     var size = new ScaleTransform();
-                    var pen = Frozen(new Pen(ink, 0.012));
+                    var pen = new Pen(ink, 0.012).Frozen();
                     var ring = Drawn(dc => dc.DrawEllipse(null, pen, default, 1, 1));
-                    ring.Transform = new TransformGroup { Children = { size, Frozen(new TranslateTransform(stage.Middle.X, stage.Middle.Y)) } };
+                    ring.Transform = new TransformGroup { Children = { size, new TranslateTransform(stage.Middle.X, stage.Middle.Y).Frozen() } };
                     _rings.Add((ring, size, last));
                     Root.Children.Add(ring);
                 }

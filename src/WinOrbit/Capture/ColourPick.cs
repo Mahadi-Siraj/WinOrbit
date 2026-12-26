@@ -30,25 +30,11 @@ public static class ColourPick
     public static async void Start()
     {
         if (Active) { CloseAll(); return; }
-        ReadingLens.CloseNow();
-        if (TextGrab.Active) TextGrab.CloseAll();
-        if (ScreenCapture.Active) ScreenCapture.CloseAll();
+        FrozenScreens.CloseOthers();
         try
         {
-            if (Hub.LiveGlass is { } glass) await glass.ReadyForShot();
-            if (Active) return;   // the shortcut twice in a row
             Kept.Clear();
-            ColourOverlay? focus = null;
-            foreach (var (mon, shot, pointer) in FrozenScreens.Take())
-            {
-                var overlay = new ColourOverlay(mon, shot);
-                Open.Add(overlay);
-                overlay.Show();
-                if (pointer) focus = overlay;
-            }
-            focus ??= Open.FirstOrDefault();
-            focus?.TakeFocus();
-            focus?.Begin();
+            await FrozenScreens.OpenAll(Open, (mon, shot) => new ColourOverlay(mon, shot), o => { o.TakeFocus(); o.Begin(); });
         }
         catch (Exception ex)
         {
@@ -60,20 +46,10 @@ public static class ColourPick
     /// <summary>Start after <paramref name="ms"/>, so a menu or the launcher that asked for it has gone from the screen first.</summary>
     public static void StartSoon(int ms = 220)
     {
-        var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
-        t.Tick += (_, _) => { t.Stop(); Start(); };
-        t.Start();
+        Ui.After(ms, Start);
     }
 
-    internal static void CloseAll()
-    {
-        foreach (var o in Open.ToList()) o.Close();
-        Open.Clear();
-        // The frozen screens are large pictures: give their memory back once they're gone.
-        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
-        t.Tick += (_, _) => { t.Stop(); if (!Active) App.TrimMemory(); };
-        t.Start();
-    }
+    internal static void CloseAll() => FrozenScreens.CloseAll(Open, () => Active);
 
     internal static void Forget(ColourOverlay overlay) => Open.Remove(overlay);
 

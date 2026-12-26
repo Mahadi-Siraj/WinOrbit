@@ -71,13 +71,7 @@ internal sealed class CentreSeat : Window
         _leaving = false;
         _scale.ScaleX = _scale.ScaleY = islandScale;
         var side = edge is "Left" or "Right";
-        var (h, v) = edge switch
-        {
-            "Bottom" => (HorizontalAlignment.Center, VerticalAlignment.Bottom),
-            "Left" => (HorizontalAlignment.Left, VerticalAlignment.Center),
-            "Right" => (HorizontalAlignment.Right, VerticalAlignment.Center),
-            _ => (HorizontalAlignment.Center, VerticalAlignment.Top),
-        };
+        var (h, v) = IslandWindow.Seat(edge);
         foreach (var part in new[] { _shade, _outline, _ring, _mark }) { part.HorizontalAlignment = h; part.VerticalAlignment = v; }
         (_mark.Width, _mark.Height) = side ? (10, 3) : (3, 10);
         // Room for a capsule that grows on the way (a song starts), or for the open panel.
@@ -126,7 +120,7 @@ internal sealed class CentreSeat : Window
     internal static double Closeness(double along)
     {
         var t = 1 - Math.Clamp(Math.Abs(along) / Near, 0, 1);
-        return t * t * (3 - 2 * t);
+        return Physics.Smooth(t);
     }
 
     private Thickness At(double fromEdge) => _edge switch

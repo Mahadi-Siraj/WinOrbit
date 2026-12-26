@@ -106,6 +106,20 @@ public static class Springs
         Hook();
     }
 
+    /// <summary><see cref="To"/> for both axes of a size; <paramref name="done"/> is called once.</summary>
+    public static void Scale(ScaleTransform s, double to, double response = 0.42, double damping = Snappy, Action? done = null)
+    {
+        To(s, ScaleTransform.ScaleXProperty, to, response, damping, done);
+        To(s, ScaleTransform.ScaleYProperty, to, response, damping);
+    }
+
+    /// <summary><see cref="Kick"/> for both axes of a size.</summary>
+    public static void KickScale(ScaleTransform s, double velocity, double rest, double response = 0.34, double damping = 0.5)
+    {
+        Kick(s, ScaleTransform.ScaleXProperty, velocity, rest, response, damping);
+        Kick(s, ScaleTransform.ScaleYProperty, velocity, rest, response, damping);
+    }
+
     /// <summary>The value a running spring is heading to, or null when the property is at rest.</summary>
     public static double? TargetOf(DependencyObject target, DependencyProperty property)
         => Active.TryGetValue(new RefKey(target, property), out var s) ? s.To : null;

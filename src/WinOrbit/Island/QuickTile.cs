@@ -201,11 +201,11 @@ public sealed class QuickTile : Grid, IQuickToggle
         _fill.Child = new Border
         {
             CornerRadius = Radius,
-            Background = Frozen(new LinearGradientBrush(new GradientStopCollection
+            Background = new LinearGradientBrush(new GradientStopCollection
             {
                 new(Color.FromArgb(0x34, 0xFF, 0xFF, 0xFF), 0), new(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0.45),
                 new(Color.FromArgb(0x00, 0, 0, 0), 0.6), new(Color.FromArgb(0x2A, 0, 0, 0), 1)
-            }, 90))
+            }, 90).Frozen()
         };
         Children.Add(_fill);
 
@@ -221,10 +221,10 @@ public sealed class QuickTile : Grid, IQuickToggle
         _sheen = new Border
         {
             CornerRadius = Radius, Opacity = 0.55, IsHitTestVisible = false,
-            Background = Frozen(new RadialGradientBrush(new GradientStopCollection
+            Background = new RadialGradientBrush(new GradientStopCollection
             {
                 new(Color.FromArgb(0x5C, 0xFF, 0xFF, 0xFF), 0), new(Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF), 0.55), new(Color.FromArgb(0, 0xFF, 0xFF, 0xFF), 1)
-            }) { Center = new Point(0.22, -0.15), GradientOrigin = new Point(0.22, -0.15), RadiusX = 0.95, RadiusY = 1.1 })
+            }) { Center = new Point(0.22, -0.15), GradientOrigin = new Point(0.22, -0.15), RadiusX = 0.95, RadiusY = 1.1 }.Frozen()
         };
         Children.Add(_sheen);
 
@@ -236,10 +236,10 @@ public sealed class QuickTile : Grid, IQuickToggle
         Children.Add(new Border
         {
             CornerRadius = Radius, BorderThickness = new Thickness(1), IsHitTestVisible = false,
-            BorderBrush = Frozen(new LinearGradientBrush(new GradientStopCollection
+            BorderBrush = new LinearGradientBrush(new GradientStopCollection
             {
                 new(Color.FromArgb(0x9A, 0xFF, 0xFF, 0xFF), 0), new(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF), 0.5), new(Color.FromArgb(0x44, 0xFF, 0xFF, 0xFF), 1)
-            }, 70))
+            }, 70).Frozen()
         });
 
         // Content, laid out like a phone's tile: the icon at the top left, then the name and its state stacked at the
@@ -372,8 +372,7 @@ public sealed class QuickTile : Grid, IQuickToggle
     private void Press()
     {
         var to = Physics.PressScale(Math.Max(ActualWidth, ActualHeight), 3.5);
-        Springs.To(_scale, ScaleTransform.ScaleXProperty, to, 0.16, 1);
-        Springs.To(_scale, ScaleTransform.ScaleYProperty, to, 0.16, 1);
+        Springs.Scale(_scale, to, 0.16, 1);
         Springs.To(_light, OpacityProperty, 1, 0.12, 1);
         _lightBrush.RadiusX = 0.55; _lightBrush.RadiusY = 0.8;
     }
@@ -382,8 +381,7 @@ public sealed class QuickTile : Grid, IQuickToggle
     private void Release()
     {
         var damping = IslandTuning.Feel(Hub.Settings.Island).TapDamping;
-        Springs.To(_scale, ScaleTransform.ScaleXProperty, 1, 0.36, damping);
-        Springs.To(_scale, ScaleTransform.ScaleYProperty, 1, 0.36, damping);
+        Springs.Scale(_scale, 1, 0.36, damping);
         _lightBrush.RadiusX = 0.75; _lightBrush.RadiusY = 1.1;
         if (!IsMouseOver) Motion.To(_light, OpacityProperty, 0, 260);
     }
@@ -396,9 +394,6 @@ public sealed class QuickTile : Grid, IQuickToggle
             _bead.RenderTransformOrigin = new Point(0.5, 0.5);
             _bead.RenderTransform = s = new ScaleTransform(1, 1);
         }
-        Springs.Kick(s, ScaleTransform.ScaleXProperty, on ? 1.6 : 0.9, 1, 0.32, 0.5);
-        Springs.Kick(s, ScaleTransform.ScaleYProperty, on ? 1.6 : 0.9, 1, 0.32, 0.5);
+        Springs.KickScale(s, on ? 1.6 : 0.9, 1, 0.32, 0.5);
     }
-
-    private static T Frozen<T>(T f) where T : Freezable { f.Freeze(); return f; }
 }

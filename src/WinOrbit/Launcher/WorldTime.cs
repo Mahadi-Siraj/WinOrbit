@@ -153,8 +153,7 @@ public static class WorldTime
     internal static string Relative(TimeSpan diff)
     {
         if (diff == TimeSpan.Zero) return Lang.T("same time as you");
-        var a = diff.Duration();
-        var text = a.Minutes == 0 ? $"{(int)a.TotalHours} h" : (int)a.TotalHours == 0 ? Lang.F($"{a.Minutes} min") : $"{(int)a.TotalHours} h {a.Minutes} min";
+        var text = Services.Fmt.Length((int)diff.Duration().TotalMinutes);
         return diff > TimeSpan.Zero ? Lang.F($"{text} ahead of you") : Lang.F($"{text} behind you");
     }
 

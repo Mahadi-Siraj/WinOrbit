@@ -163,7 +163,7 @@ public class LeaveByTests
         Assert.Equal([5, 10, 15, 20, 30, 45, 60, 90, 0], seen);
         Assert.Equal(30, LeaveBy.Step(25));                           // a typed length goes on to the next
         Assert.Equal(0, LeaveBy.Step(150));
-        Assert.Equal(["5 min", "1 h", "1 h 30 min"], new[] { 5, 60, 90 }.Select(LeaveBy.Length));
+        Assert.Equal(["5 min", "1 h", "1 h 30 min"], new[] { 5, 60, 90 }.Select(Fmt.Length));
     }
 
     [Fact]

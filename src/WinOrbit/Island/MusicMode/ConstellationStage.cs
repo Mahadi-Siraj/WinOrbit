@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using WinOrbit.Core;
+using WinOrbit.Design;
 
 namespace WinOrbit.Island;
 
@@ -118,7 +119,7 @@ internal sealed class ConstellationStage : LyricStage
             _star.Transform = At(_starScale, _at);
             using (var dc = _ring.RenderOpen())
             {
-                var pen = Frozen(new Pen(White, Math.Max(1, unit * 1.3)));
+                var pen = new Pen(White, Math.Max(1, unit * 1.3)).Frozen();
                 double r = ConstellationMap.Ring * unit, tick = r * 1.32;
                 dc.DrawEllipse(null, pen, new Point(), r, r);
                 foreach (var (x, y) in new[] { (0, -1), (1, 0), (0, 1), (-1, 0) }) dc.DrawLine(pen, new Point(x * r, y * r), new Point(x * tick, y * tick));
@@ -143,12 +144,12 @@ internal sealed class ConstellationStage : LyricStage
             if (!stage.Lite)
             {
                 // The glow is made once and kept with the letters as a picture, so popping and shrinking cost nothing.
-                var glow = new DrawingVisual { Effect = Frozen(new BlurEffect { Radius = 26 * unit, RenderingBias = RenderingBias.Performance }), Opacity = 0.55 };
-                using (var dc = glow.RenderOpen()) big.Draw(dc, Frozen(new SolidColorBrush(stage.Glow)));
+                var glow = new DrawingVisual { Effect = new BlurEffect { Radius = 26 * unit, RenderingBias = RenderingBias.Performance }.Frozen(), Opacity = 0.55 };
+                using (var dc = glow.RenderOpen()) big.Draw(dc, new SolidColorBrush(stage.Glow).Frozen());
                 _word.Children.Add(glow);
             }
             _word.Children.Add(ink);
-            _picture = Frozen(new BitmapCache(Math.Max(1, dpi)));
+            _picture = new BitmapCache(Math.Max(1, dpi)).Frozen();
             _word.Transform = new TransformGroup { Children = { _wordScale, _wordAt } };
             foreach (Visual v in new Visual[] { _star, _ring, _label, _word }) map.Root.Children.Add(v);
         }
@@ -201,11 +202,10 @@ internal sealed class ConstellationStage : LyricStage
         {
             var line = new LineGeometry(from, from);
             var link = new DrawingVisual();
-            using (var dc = link.RenderOpen()) dc.DrawGeometry(null, Frozen(new Pen(White, Math.Max(1, unit * 1.15)) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }), line);
+            using (var dc = link.RenderOpen()) dc.DrawGeometry(null, new Pen(White, Math.Max(1, unit * 1.15)) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }.Frozen(), line);
             return (link, line);
         }
 
         private static TransformGroup At(ScaleTransform scale, Point at) => new() { Children = { scale, new TranslateTransform(at.X, at.Y) } };
-        private static double Snap(double x, double dpi) => Math.Round(x * dpi) / dpi;
     }
 }

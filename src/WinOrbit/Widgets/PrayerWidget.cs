@@ -18,29 +18,20 @@ namespace WinOrbit.Widgets;
 internal sealed class PrayerWidget : WidgetView
 {
     internal const double Narrow = 230, Low = 230;
-    private readonly DispatcherTimer _minute = new(DispatcherPriority.Background);
+    private readonly MinuteTimer _minute;
     private readonly SunPath _path = new() { Margin = new Thickness(0, 2, 0, 8) };
     private readonly Grid _body = new();
 
     public PrayerWidget(WidgetInstance i) : base(i)
     {
         Children.Add(_body);
-        _minute.Tick += (_, _) => { Show(); Arm(); };
+        _minute = new(Show);
         SizeChanged += (_, _) => { if (Running) Show(); };
         Show();
     }
 
-    protected override void OnStart() { Show(); Arm(); }
+    protected override void OnStart() { Show(); _minute.Start(); }
     protected override void OnStop() => _minute.Stop();
-
-    private void Arm()
-    {
-        _minute.Interval = TimeSpan.FromMilliseconds(60_050 - DateTime.Now.TimeOfDay.TotalMilliseconds % 60_000);
-        _minute.Start();
-    }
-
-    private double Across => ActualWidth > 0 ? ActualWidth + 2 * Inset : Instance.Width;
-    private double Down => ActualHeight > 0 ? ActualHeight + 2 * Inset : Instance.Height;
 
     private void Show()
     {
@@ -51,8 +42,8 @@ internal sealed class PrayerWidget : WidgetView
         if (Here.Place is not { } place || Prayers.On(now) is not { } times || next is not { } coming)
         {
             var why = Here.Place is null ? Lang.T("Choose a place in Settings › Your place.") : Lang.T("The sun does not rise or set here today.");
-            Add(WidgetLook.Head("Prayer times"), GridLength.Auto);
-            Add(Ui.Text(why, "Text.Caption", 12.5).With(t => t.VerticalAlignment = VerticalAlignment.Center), new GridLength(1, GridUnitType.Star));
+            _body.AddRow(WidgetLook.Head("Prayer times"), GridLength.Auto);
+            _body.AddRow(Ui.Text(why, "Text.Caption", 12.5).With(t => t.VerticalAlignment = VerticalAlignment.Center), new GridLength(1, GridUnitType.Star));
             AutomationProperties.SetName(this, Lang.F($"Prayer times. {why}"));
             return;
         }
@@ -64,28 +55,21 @@ internal sealed class PrayerWidget : WidgetView
 
         if (Across < Narrow)
         {
-            Add(WidgetLook.Head(name), GridLength.Auto);
-            Add(WidgetLook.Big(Down < 150 ? 24 : 32).With(t => t.Text = Prayers.Time(coming.At)), GridLength.Auto);
-            Add(WidgetLook.Data(left), GridLength.Auto);
-            if (Down >= 130) Add(_path, new GridLength(1, GridUnitType.Star));
+            _body.AddRow(WidgetLook.Head(name), GridLength.Auto);
+            _body.AddRow(WidgetLook.Big(Down < 150 ? 24 : 32).With(t => t.Text = Prayers.Time(coming.At)), GridLength.Auto);
+            _body.AddRow(WidgetLook.Data(left), GridLength.Auto);
+            if (Down >= 130) _body.AddRow(_path, new GridLength(1, GridUnitType.Star));
             return;
         }
 
-        Add(WidgetLook.Head($"{name} {Prayers.Time(coming.At)}", WidgetLook.Data(left)), GridLength.Auto);
-        Add(_path, new GridLength(1, GridUnitType.Star));
-        if (Down < Low) { Add(Columns(times, coming.At), GridLength.Auto); return; }
-        foreach (var row in Rows(times, coming.At)) Add(row, GridLength.Auto);
+        _body.AddRow(WidgetLook.Head($"{name} {Prayers.Time(coming.At)}", WidgetLook.Data(left)), GridLength.Auto);
+        _body.AddRow(_path, new GridLength(1, GridUnitType.Star));
+        if (Down < Low) { _body.AddRow(Columns(times, coming.At), GridLength.Auto); return; }
+        foreach (var row in Rows(times, coming.At)) _body.AddRow(row, GridLength.Auto);
         var hijri = PrayerTimes.Hijri(now, Hub.Settings.Prayer.HijriShift)?.Text;
         var foot = WidgetLook.Data(hijri is null ? place.Name : $"{hijri} · {place.Name}", 11, "T.Text3");
         foot.Margin = new Thickness(0, 8, 0, 0);
-        Add(foot, GridLength.Auto);
-    }
-
-    private void Add(UIElement e, GridLength height)
-    {
-        _body.RowDefinitions.Add(new RowDefinition { Height = height });
-        Grid.SetRow(e, _body.RowDefinitions.Count - 1);
-        _body.Children.Add(e);
+        _body.AddRow(foot, GridLength.Auto);
     }
 
     /// <summary>The five prayers side by side, name over time.</summary>
@@ -118,9 +102,8 @@ internal sealed class PrayerWidget : WidgetView
         times.Select((at, i) => (Prayer: (Prayer)i, at)).Where(t => t.Prayer != Prayer.Sunrise)
             .Select(t => (PrayerTimes.Name(t.Prayer, t.at.DayOfWeek), t.at, t.at == next));
 
-    protected internal override void Click() { if (Here.Place is null) Open(); }
-    public override void BuildMenu(ItemCollection items) => items.Add(Item("Place, method and corrections…", Open));
-    private static void Open() => App.Current.ShowSetting("settings", "Your place");
+    protected internal override void Click() { if (Here.Place is null) WidgetLook.OpenPlace(); }
+    public override void BuildMenu(ItemCollection items) => items.Add(Item("Place, method and corrections…", WidgetLook.OpenPlace));
 }
 
 /// <summary>The sun's height through one day as a line, the prayers on it and the sun where it is now.</summary>

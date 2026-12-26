@@ -248,11 +248,9 @@ internal sealed class RecordWidget : WidgetView
         _disc.Angle += degrees;
         var length = _m.Duration.TotalSeconds;
         _held = Math.Clamp(_held + degrees / 360 * SecondsATurn(length), 0, Math.Max(0, length - 1));
-        if (_handTurn > 4) _under.Text = Lang.F($"{Clock(_held)} of {Clock(length)}");
+        if (_handTurn > 4) _under.Text = Lang.F($"{Fmt.Clock(TimeSpan.FromSeconds(_held))} of {Fmt.Clock(TimeSpan.FromSeconds(length))}");
         Needle();
     }
-
-    private static string Clock(double seconds) => TimeSpan.FromSeconds(seconds) is var t && t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
 
     private void LetGo(object sender, MouseButtonEventArgs e)
     {

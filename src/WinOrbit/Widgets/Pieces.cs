@@ -82,7 +82,7 @@ internal sealed class BatteryWidget : WidgetView
     }
 
     /// <summary>Time left on battery, short: "3 h 10 min", "45 min".</summary>
-    internal static string Left(TimeSpan t) => t.TotalHours >= 1 ? Lang.F($"{(int)t.TotalHours} h {t.Minutes} min") : Lang.F($"{Math.Max(1, t.Minutes)} min");
+    internal static string Left(TimeSpan t) => Fmt.Length((int)Math.Max(1, t.TotalMinutes));
 
     private void OnPower(bool _) => Refresh();
     private void OnPercent(int _) => Refresh();

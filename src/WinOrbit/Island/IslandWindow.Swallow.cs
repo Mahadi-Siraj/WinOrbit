@@ -25,8 +25,7 @@ public partial class IslandWindow
     /// <summary>How far the glass reaches (0–1) for something held <paramref name="inward"/> (0 at the screen's edge, 1 at the island's far side).</summary>
     internal static double Reach(double inward)
     {
-        var x = Math.Clamp((inward - 0.25) / 0.75, 0, 1);
-        return x * x * (3 - 2 * x);
+        return Physics.Smooth(Math.Clamp((inward - 0.25) / 0.75, 0, 1));
     }
 
     /// <summary>"Release to park · report.pdf", "Release to park 3 files", "Release to park the text".</summary>
@@ -119,8 +118,7 @@ public partial class IslandWindow
         };
         // It is drawn in along a curve: sideways first, then down its throat.
         Springs.To(_ghostAt, TranslateTransform.XProperty, end.X, 0.26, 0.95);
-        Springs.To(_ghostSize, ScaleTransform.ScaleXProperty, 0.72, 0.3, 1);
-        Springs.To(_ghostSize, ScaleTransform.ScaleYProperty, 0.72, 0.3, 1);
+        Springs.Scale(_ghostSize, 0.72, 0.3, 1);
         Springs.To(_ghostAt, TranslateTransform.YProperty, end.Y, 0.32, 0.95);
         var land = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(300) };
         var mine = _swallowed;
@@ -133,8 +131,7 @@ public partial class IslandWindow
             var grow = new ScaleTransform(0.72, 0.72);
             chips[0].RenderTransformOrigin = new Point(0.5, 0.5);
             chips[0].RenderTransform = grow;
-            Springs.To(grow, ScaleTransform.ScaleXProperty, 1, 0.34, 0.62);
-            Springs.To(grow, ScaleTransform.ScaleYProperty, 1, 0.34, 0.62);
+            Springs.Scale(grow, 1, 0.34, 0.62);
             for (var i = 1; i < chips.Count; i++) Pop(chips[i], 0.72, delayMs: i * 35);
             KickPill();
         };
@@ -204,8 +201,7 @@ public partial class IslandWindow
         _ghostAt.X = start.X - chip.Width / 2; _ghostAt.Y = start.Y - chip.Height / 2;
         Springs.To(_ghostAt, TranslateTransform.XProperty, end.X - chip.Width / 2, 0.26, 0.95);
         Springs.To(_ghostAt, TranslateTransform.YProperty, end.Y - chip.Height / 2, 0.32, 0.95);
-        Springs.To(_ghostSize, ScaleTransform.ScaleXProperty, 0.3, 0.34, 1);
-        Springs.To(_ghostSize, ScaleTransform.ScaleYProperty, 0.3, 0.34, 1);
+        Springs.Scale(_ghostSize, 0.3, 0.34, 1);
         _swallowed = () =>
         {
             ShelfGhost.Visibility = Visibility.Collapsed;
@@ -236,8 +232,7 @@ public partial class IslandWindow
         Pill.Flare();
     }
 
-    private static readonly Transform Away = Frozen(new TranslateTransform(-10000, 0));
-    private static Transform Frozen(Transform t) { t.Freeze(); return t; }
+    private static readonly Transform Away = new TranslateTransform(-10000, 0).Frozen();
 
     private void EndSwallow()
     {
@@ -259,7 +254,7 @@ public partial class IslandWindow
             var t = Math.Clamp((DateTime.UtcNow - start).TotalSeconds / 1.9, 0, 1);
             var dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
             var (x, y) = Edge switch { "Left" => (300.0, 60.0), "Right" => (-300.0, 60.0), "Bottom" => (0.0, -260.0), _ => (0.0, 260.0) };
-            var ease = t * t * (3 - 2 * t);
+            var ease = Physics.Smooth(t);
             return new() { X = (int)(from.X + dpi * (x * ease + 230 * Math.Sin(ease * Math.PI * 2))), Y = (int)(from.Y + dpi * y * ease) };
         }
         var timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(30) };

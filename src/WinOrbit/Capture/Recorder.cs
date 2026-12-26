@@ -407,24 +407,11 @@ internal sealed class Recorder
 
         public static Loopback Open(long start, Lane lane, Action<string> fail)
         {
-            var en = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
-            Marshal.ThrowExceptionForHR(en.GetDefaultAudioEndpoint(0 /* render */, 0 /* console */, out var device));
-            var iid = Native.IID_IAudioClient;
-            Marshal.ThrowExceptionForHR(device.Activate(ref iid, Native.CLSCTX_ALL, IntPtr.Zero, out var o));
-            var client = (IAudioClient)o;
-            Marshal.ThrowExceptionForHR(client.GetMixFormat(out var mix));
-            try
-            {
-                var size = 18 + Marshal.ReadInt16(mix, 16);
-                var raw = new byte[Math.Clamp(size, 18, 64)];
-                Marshal.Copy(mix, raw, 0, raw.Length);
-                var format = AudioMath.ParseFormat(raw) ?? throw new NotSupportedException("the speakers use a sound format WinOrbit can't read");
-                Marshal.ThrowExceptionForHR(client.Initialize(Native.AUDCLNT_SHAREMODE_SHARED, Native.AUDCLNT_STREAMFLAGS_LOOPBACK, 2_000_000, 0, mix, IntPtr.Zero));
-                var cid = Native.IID_IAudioCaptureClient;
-                Marshal.ThrowExceptionForHR(client.GetService(ref cid, out var c));
-                return new Loopback(client, (IAudioCaptureClient)c, format, start, lane, fail);
-            }
-            finally { Marshal.FreeCoTaskMem(mix); }
+            var client = Speakers.Open();
+            var format = Speakers.OpenLoopback(client, 2_000_000) ?? throw new NotSupportedException("the speakers use a sound format WinOrbit can't read");
+            var cid = Native.IID_IAudioCaptureClient;
+            Marshal.ThrowExceptionForHR(client.GetService(ref cid, out var c));
+            return new Loopback(client, (IAudioCaptureClient)c, format, start, lane, fail);
         }
 
         public void Start()

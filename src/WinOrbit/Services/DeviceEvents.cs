@@ -271,7 +271,6 @@ public sealed class DeviceEvents : IDisposable
     // Each is a registry value Windows writes when you flip it. RegNotifyChangeKeyValue lets Windows wake us on a
     // write to that one key — no polling. Values are compared, so unrelated writes to the same key stay silent.
     private const string PersonalizeKey = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
-    private const string NightKey = @"Software\Microsoft\Windows\CurrentVersion\CloudStore\Store\DefaultAccount\Current\default$windows.data.bluelightreduction.bluelightreductionstate\windows.data.bluelightreduction.bluelightreductionstate";
     private const string AirplaneKey = @"SYSTEM\CurrentControlSet\Control\RadioManagement\SystemRadioState";
     private readonly List<RegistryWatcher> _modeWatchers = new();
     private readonly Dictionary<string, bool?> _modes = new();
@@ -298,7 +297,7 @@ public sealed class DeviceEvents : IDisposable
         }
         if (_modeWatchers.Count > 0) return;
         Watch("dark", Microsoft.Win32.Registry.CurrentUser, PersonalizeKey, ReadDark);
-        Watch("night", Microsoft.Win32.Registry.CurrentUser, NightKey, () => QuickControls.NightLightOn);
+        Watch("night", Microsoft.Win32.Registry.CurrentUser, QuickControls.NightKey, () => QuickControls.NightLightOn);
         Watch("airplane", Microsoft.Win32.Registry.LocalMachine, AirplaneKey, ReadAirplane);
     }
 

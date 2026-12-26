@@ -152,6 +152,20 @@ public sealed partial class FileShelf
     /// <summary>The longest side of a "smaller copy": sharp on a phone, light enough for any chat app.</summary>
     internal const int SmallerMax = 1920;
 
+    /// <summary>A small thumbnail, decoded now so the file isn't held open.</summary>
+    internal static BitmapImage Thumb(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var img = new BitmapImage();
+        img.BeginInit();
+        img.CacheOption = BitmapCacheOption.OnLoad;
+        img.DecodePixelHeight = 96;   // 44 px tile at up to 2× scaling
+        img.StreamSource = stream;
+        img.EndInit();
+        img.Freeze();
+        return img;
+    }
+
     /// <summary>A picture turned upright, decoded at most <paramref name="maxSide"/> pixels on its longest side (0 = full size).</summary>
     internal static BitmapSource Load(string path, int maxSide)
     {

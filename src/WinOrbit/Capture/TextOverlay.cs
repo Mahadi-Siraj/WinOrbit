@@ -22,23 +22,14 @@ public static class TextGrab
     public static bool Active => Open.Count > 0;
 
     /// <summary>Freeze the screens and wait for a drag. Pressing the shortcut again while it is open cancels it.</summary>
-    public static void Start()
+    public static async void Start()
     {
         if (Active) { CloseAll(); return; }
-        ReadingLens.CloseNow();
-        if (ColourPick.Active) ColourPick.CloseAll();
+        FrozenScreens.CloseOthers();
         try
         {
-            TextOverlay? focus = null;
-            foreach (var (mon, shot, pointer) in FrozenScreens.Take())
-            {
-                var overlay = new TextOverlay(mon, shot);
-                Open.Add(overlay);
-                overlay.Show();
-                if (pointer) focus = overlay;
-            }
-            (focus ?? Open.FirstOrDefault())?.TakeFocus();
-            Log.Info($"Copy text from screen: opened on {Open.Count} screen(s)");
+            if (await FrozenScreens.OpenAll(Open, (mon, shot) => new TextOverlay(mon, shot), o => o.TakeFocus()))
+                Log.Info($"Copy text from screen: opened on {Open.Count} screen(s)");
         }
         catch (Exception ex)
         {
@@ -50,27 +41,17 @@ public static class TextGrab
     /// <summary>Start after <paramref name="ms"/>, so a menu or the launcher that asked for it has gone from the screen first.</summary>
     public static void StartSoon(int ms = 220)
     {
-        var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
-        t.Tick += (_, _) => { t.Stop(); Start(); };
-        t.Start();
+        Ui.After(ms, Start);
     }
 
-    internal static void CloseAll()
-    {
-        foreach (var o in Open.ToList()) o.Close();
-        Open.Clear();
-        // The frozen screens are large pictures: give their memory back once they're gone.
-        var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
-        t.Tick += (_, _) => { t.Stop(); if (!Active) App.TrimMemory(); };
-        t.Start();
-    }
+    internal static void CloseAll() => FrozenScreens.CloseAll(Open, () => Active);
 
     /// <summary>The text is on the clipboard: close every overlay and let the island say what was copied.</summary>
     internal static void Copied(string text)
     {
         CloseAll();
         var (title, preview) = ScreenText.Copied(text);
-        var accent = (Application.Current.TryFindResource("T.Accent") as SolidColorBrush)?.Color ?? Color.FromRgb(0x5B, 0x9B, 0xF8);
+        var accent = Ui.Accent;
         Hub.Island?.Card(Glyph.Copy, title, preview, accent, 3.2, () => { });
     }
 
@@ -340,7 +321,7 @@ internal sealed class TextOverlay : FrozenWindow
             var h = ActualHeight;
             if (w <= 0 || h <= 0) return;
             var now = _clock.Elapsed.TotalMilliseconds;
-            var accent = ScreenText.Vivid((TryFindResource("T.Accent") as SolidColorBrush)?.Color ?? Color.FromRgb(0x5B, 0x9B, 0xF8));
+            var accent = ScreenText.Vivid(Ui.Accent);
             var full = new Rect(0, 0, w, h);
 
             // Dim the frozen screen a little (more outside a drag), so the overlay reads as a mode, not a frozen PC.
@@ -348,9 +329,9 @@ internal sealed class TextOverlay : FrozenWindow
             if (Selection is { } sel && sel.Width > 0 && sel.Height > 0)
             {
                 var outside = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(full), new RectangleGeometry(sel, 6, 6));
-                dc.DrawGeometry(Fill(Colors.Black, 0.46), null, outside);
+                dc.DrawGeometry(Colors.Black.Solid(0.46), null, outside);
             }
-            else dc.DrawRectangle(Fill(Colors.Black, 0.22 * settle), null, full);
+            else dc.DrawRectangle(Colors.Black.Solid(0.22 * settle), null, full);
 
             // While the text is being found: a soft band of light sweeps down the screen.
             if (_shownAt < 0 && !Motion.Still)
@@ -370,27 +351,27 @@ internal sealed class TextOverlay : FrozenWindow
                 {
                     var t = !Motion.Still ? Math.Clamp((now - _shownAt - Math.Min(i, 40) * 9) / 220, 0, 1) : 1;
                     if (t <= 0) continue;
-                    var ease = 1 - Math.Pow(1 - t, 3);
+                    var ease = Physics.EaseOut(t);
                     var box = Grow(_lineBoxes[i], 3 + 3 * (1 - ease), 2);
-                    dc.DrawRoundedRectangle(Fill(Colors.White, 0.10 * ease), null, box, Radius(box), Radius(box));
+                    dc.DrawRoundedRectangle(Colors.White.Solid(0.10 * ease), null, box, Radius(box), Radius(box));
                 }
             }
 
             if (_hover is { } hv && Selection is null)
             {
                 var box = Grow(hv, 4, 3);
-                dc.DrawRoundedRectangle(Fill(Colors.White, 0.12), new Pen(Fill(Colors.White, 0.55), 1), box, Radius(box), Radius(box));
+                dc.DrawRoundedRectangle(Colors.White.Solid(0.12), new Pen(Colors.White.Solid(0.55), 1), box, Radius(box), Radius(box));
             }
 
             foreach (var word in _pickedBoxes)
             {
                 var box = Grow(word, 1.5, 1.5);
-                dc.DrawRoundedRectangle(Fill(accent, 0.34), new Pen(Fill(accent, 0.75), 1), box, 3, 3);
+                dc.DrawRoundedRectangle(accent.Solid(0.34), new Pen(accent.Solid(0.75), 1), box, 3, 3);
             }
 
             if (Selection is { } s && s.Width > 0 && s.Height > 0)
             {
-                dc.DrawRoundedRectangle(null, new Pen(Fill(accent, 0.95), 1.5), s, 6, 6);
+                dc.DrawRoundedRectangle(null, new Pen(accent.Solid(0.95), 1.5), s, 6, 6);
                 if (_pickedBoxes.Count > 0) DrawCount(dc, s, _pickedBoxes.Count, accent, w, h);
             }
 
@@ -401,7 +382,7 @@ internal sealed class TextOverlay : FrozenWindow
                 foreach (var word in _flash)
                 {
                     var box = Grow(word, 2 + 3 * glow, 2 + 2 * glow);
-                    dc.DrawRoundedRectangle(Fill(accent, 0.30 + 0.45 * glow), null, box, 4, 4);
+                    dc.DrawRoundedRectangle(accent.Solid(0.30 + 0.45 * glow), null, box, 4, 4);
                 }
             }
         }
@@ -414,7 +395,7 @@ internal sealed class TextOverlay : FrozenWindow
             var x = Math.Clamp(s.Right - pill.Width, 4, w - pill.Width - 4);
             var y = s.Bottom + 6 + pill.Height < h ? s.Bottom + 6 : s.Top - pill.Height - 6;
             pill.Offset(x, Math.Max(4, y));
-            dc.DrawRoundedRectangle(Fill(accent, 0.92), null, pill, pill.Height / 2, pill.Height / 2);
+            dc.DrawRoundedRectangle(accent.Solid(0.92), null, pill, pill.Height / 2, pill.Height / 2);
             dc.DrawText(label, new Point(pill.X + 8, pill.Y + 3));
         }
 
@@ -423,12 +404,5 @@ internal sealed class TextOverlay : FrozenWindow
         private static Rect Grow(Rect r, double x, double y) { r.Inflate(x, y); return r; }
 
         private static double Radius(Rect r) => Math.Min(7, r.Height * 0.3);
-
-        private static SolidColorBrush Fill(Color c, double opacity)
-        {
-            var b = new SolidColorBrush(Color.FromArgb((byte)Math.Clamp(opacity * 255, 0, 255), c.R, c.G, c.B));
-            b.Freeze();
-            return b;
-        }
     }
 }

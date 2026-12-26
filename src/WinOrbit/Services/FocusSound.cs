@@ -185,11 +185,7 @@ internal sealed class FocusSound : IDisposable
         /// <summary>True when there is nothing more to play, false when the output should be opened again.</summary>
         private bool Play(ref int tries)
         {
-            var en = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
-            Marshal.ThrowExceptionForHR(en.GetDefaultAudioEndpoint(0 /* render */, 0 /* console */, out var device));
-            var iid = Native.IID_IAudioClient;
-            Marshal.ThrowExceptionForHR(device.Activate(ref iid, Native.CLSCTX_ALL, IntPtr.Zero, out var o));
-            var client = (IAudioClient)o;
+            var client = Speakers.Open();
             object? service = null;
             var format = Marshal.AllocCoTaskMem(18);
             try
@@ -228,8 +224,6 @@ internal sealed class FocusSound : IDisposable
                 Marshal.FreeCoTaskMem(format);
                 if (service is not null) Marshal.ReleaseComObject(service);
                 Marshal.ReleaseComObject(client);
-                Marshal.ReleaseComObject(device);
-                Marshal.ReleaseComObject(en);
             }
         }
     }

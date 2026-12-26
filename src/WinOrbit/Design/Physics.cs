@@ -7,6 +7,15 @@ namespace WinOrbit.Design;
 /// </summary>
 internal static class Physics
 {
+    /// <summary>The soft S-curve from 0 to 1; <paramref name="t"/> is not clamped.</summary>
+    internal static double Smooth(double t) => t * t * (3 - 2 * t);
+
+    /// <summary>0 up to <paramref name="from"/>, 1 from <paramref name="to"/> on, the soft S-curve between.</summary>
+    internal static double Smooth(double from, double to, double v) => Smooth(Math.Clamp((v - from) / (to - from), 0, 1));
+
+    /// <summary>Quick away, gently into place (a cubic).</summary>
+    internal static double EaseOut(double t) => 1 - Math.Pow(1 - t, 3);
+
     /// <summary>
     /// Rubber-band resistance: how far something follows when pulled <paramref name="overshoot"/> past its end.
     /// It follows almost one-to-one at first, then harder and harder, and can never pass <paramref name="limit"/>

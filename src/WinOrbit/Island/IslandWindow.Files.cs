@@ -4,6 +4,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using WinOrbit.Core;
 using WinOrbit.Design;
+using WinOrbit.Services;
 
 namespace WinOrbit.Island;
 
@@ -55,14 +56,7 @@ public partial class IslandWindow
         if (_thumb is { } t && string.Equals(t.Path, path, StringComparison.OrdinalIgnoreCase)) return t.Image;
         try
         {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            var img = new BitmapImage();
-            img.BeginInit();
-            img.CacheOption = BitmapCacheOption.OnLoad;   // read now, so the file isn't held open
-            img.DecodePixelHeight = 96;                    // 44 px tile at up to 2× scaling
-            img.StreamSource = stream;
-            img.EndInit();
-            img.Freeze();
+            var img = FileShelf.Thumb(path);
             _thumb = (path, img);
             return img;
         }

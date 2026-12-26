@@ -22,7 +22,7 @@ namespace WinOrbit.Widgets;
 internal sealed class SunWidget : WidgetView
 {
     internal const double Narrow = 230, Low = 230;
-    private readonly DispatcherTimer _minute = new(DispatcherPriority.Background);
+    private readonly MinuteTimer _minute;
     private readonly YearOfLight _year = new();
     private readonly Grid _body = new();
     private TextBlock? _head, _big, _rise, _set, _length, _gold;
@@ -32,23 +32,14 @@ internal sealed class SunWidget : WidgetView
     public SunWidget(WidgetInstance i) : base(i)
     {
         Children.Add(_body);
-        _minute.Tick += (_, _) => { if (_head is null) Build(); else Fill(); Arm(); };   // a place may have been chosen
+        _minute = new(() => { if (_head is null) Build(); else Fill(); });   // a place may have been chosen
         _year.Looking += Look;
         SizeChanged += (_, _) => { if (Running) Build(); };
         Build();
     }
 
-    protected override void OnStart() { Build(); Arm(); }
+    protected override void OnStart() { Build(); _minute.Start(); }
     protected override void OnStop() => _minute.Stop();
-
-    private void Arm()
-    {
-        _minute.Interval = TimeSpan.FromMilliseconds(60_050 - DateTime.Now.TimeOfDay.TotalMilliseconds % 60_000);
-        _minute.Start();
-    }
-
-    private double Across => ActualWidth > 0 ? ActualWidth + 2 * Inset : Instance.Width;
-    private double Down => ActualHeight > 0 ? ActualHeight + 2 * Inset : Instance.Height;
 
     private void Build()
     {
@@ -73,26 +64,19 @@ internal sealed class SunWidget : WidgetView
             foreach (var t in new[] { _rise, _set }) { t.HorizontalAlignment = HorizontalAlignment.Right; times.Children.Add(t); }
             top.Children.Add(times);
         }
-        Add(top, GridLength.Auto);
+        _body.AddRow(top, GridLength.Auto);
         _year.Margin = new Thickness(0, tall ? 14 : 8, 0, 0);
         _year.Months = tall && !narrow;
-        Add(_year, new GridLength(1, GridUnitType.Star));
+        _body.AddRow(_year, new GridLength(1, GridUnitType.Star));
         if (tall && !narrow)
         {
             (_length, _gold) = (WidgetLook.Data("", 11), WidgetLook.Data("", 11));
             _length.Margin = new Thickness(0, 10, 0, 0);
             _gold.Margin = new Thickness(0, 3, 0, 0);
-            Add(_length, GridLength.Auto);
-            Add(_gold, GridLength.Auto);
+            _body.AddRow(_length, GridLength.Auto);
+            _body.AddRow(_gold, GridLength.Auto);
         }
         Fill();
-
-        void Add(UIElement e, GridLength height)
-        {
-            _body.RowDefinitions.Add(new RowDefinition { Height = height });
-            Grid.SetRow(e, _body.RowDefinitions.Count - 1);
-            _body.Children.Add(e);
-        }
     }
 
     /// <param name="day">The day of the year from 0, or -1 to let go.</param>
@@ -167,9 +151,8 @@ internal sealed class SunWidget : WidgetView
             t.Inlines.Add(char.IsDigit(part[0]) ? new Run((t.Inlines.Count > 0 ? " " : "") + part) : new Run(" " + part) { FontSize = Math.Round(size * 0.5) });
     }
 
-    protected internal override void Click() { if (Here.Place is null) Open(); }
-    public override void BuildMenu(ItemCollection items) => items.Add(Item("Place…", Open));
-    private static void Open() => App.Current.ShowSetting("settings", "Your place");
+    protected internal override void Click() { if (Here.Place is null) WidgetLook.OpenPlace(); }
+    public override void BuildMenu(ItemCollection items) => items.Add(Item("Place…", WidgetLook.OpenPlace));
 }
 
 /// <summary>The year's picture, today's line with the sun at this minute, and the day the pointer is on.</summary>
@@ -177,7 +160,7 @@ internal sealed class YearOfLight : FrameworkElement
 {
     internal const int Rows = 120;
     private const double Letters = 15;
-    private static readonly Brush Veil = Frozen(Color.FromArgb(0x80, 0x10, 0x14, 0x28)), Light = Brushes.White;
+    private static readonly Brush Veil = Color.FromArgb(0x80, 0x10, 0x14, 0x28).Solid(), Light = Brushes.White;
     private static (string Key, ImageBrush Picture)? _made;     // one place, whichever widgets show it
 
     private ImageBrush? _picture;
@@ -189,8 +172,6 @@ internal sealed class YearOfLight : FrameworkElement
     internal bool Months;
     /// <summary>The day of the year from 0, or -1 when the pointer has left.</summary>
     internal event Action<int>? Looking;
-
-    private static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
 
     internal void Show(double lat, double lon, DateTime now, SunDay day, int look)
     {

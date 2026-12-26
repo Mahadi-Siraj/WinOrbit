@@ -204,7 +204,7 @@ internal sealed class MessagesStage : WordStage
             if (!_yours && (index == 0 || stage._yours[index - 1] || stage._stamps[index] > 0))
             {
                 double r = 30 * _unit;
-                var face = stage.Art is null ? (Brush)Paint(tint) : Frozen(new ImageBrush(stage.Art) { Stretch = Stretch.UniformToFill });
+                var face = stage.Art is null ? (Brush)Paint(tint) : new ImageBrush(stage.Art) { Stretch = Stretch.UniformToFill }.Frozen();
                 var who = Drawn(dc => dc.DrawEllipse(face, null, new Point(-r - 26 * _unit, -r + 4 * _unit), r, r));
                 Root.Children.Add(who);
             }
@@ -212,7 +212,7 @@ internal sealed class MessagesStage : WordStage
             {
                 var when = new StageWord(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{(int)_first / 60}:{(int)_first % 60:00}"), stage.Family, FontWeights.SemiBold, 26 * _unit, stage.Dpi, 0.02);
                 _stamp = Drawn(dc => when.Draw(dc, Paint(Colors.White, 0.7)));
-                _stamp.Transform = Frozen(new TranslateTransform(stage.ActualWidth / 2 - _edge, -_tall - 34 * _unit));
+                _stamp.Transform = new TranslateTransform(stage.ActualWidth / 2 - _edge, -_tall - 34 * _unit).Frozen();
                 Root.Children.Add(_stamp);
             }
             Root.Transform = _at;

@@ -42,12 +42,12 @@ public static class Updates
     public static event Action? AvailableChanged;
 
     /// <summary>The latest published version, or null if the answer isn't a version number.</summary>
-    public static async Task<Version?> LatestAsync(NetworkGate net, string purpose = "Updates: check now") =>
-        FromStore ? await StoreLatestAsync(net, purpose) : Parse(await net.GetStringAsync(VersionUrl, purpose));
+    public static async Task<Version?> LatestAsync(string purpose = "Updates: check now") =>
+        FromStore ? await StoreLatestAsync(purpose) : Parse(await Hub.Net.GetStringAsync(VersionUrl, purpose));
 
     /// <summary>The newest version the Microsoft Store has for this package, or this version when it has nothing newer.</summary>
-    private static Task<Version?> StoreLatestAsync(NetworkGate net, string purpose) =>
-        net.ThroughWindowsAsync(StoreService, purpose, async () =>
+    private static Task<Version?> StoreLatestAsync(string purpose) =>
+        Hub.Net.ThroughWindowsAsync(StoreService, purpose, async () =>
         {
             var updates = await StoreContext.GetDefault().GetAppAndOptionalStorePackageUpdatesAsync();
             return (Version?)Newest(updates.Select(u => u.Package.Id.Version), Current);
@@ -177,7 +177,7 @@ public static class Updates
         Hub.Store.Save();
         try
         {
-            var latest = await LatestAsync(Hub.Net, FromStore ? "Updates: automatic check (5 minutes after start, then every 48 hours)" : "Updates: automatic check (every 48 hours)");
+            var latest = await LatestAsync(FromStore ? "Updates: automatic check (5 minutes after start, then every 48 hours)" : "Updates: automatic check (every 48 hours)");
             if (ShouldTell(latest, Current, P.UpdateSkipped)) Tell(latest!);
         }
         catch (Exception ex) { Log.Info("Update check failed: " + Describe(ex)); }

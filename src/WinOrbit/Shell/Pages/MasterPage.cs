@@ -45,8 +45,8 @@ public sealed class MasterPage : PageBase
         Children.Add(Kit.Heading("Controls"));
         Children.Add(Colours());
         Children.Add(Group("Shape", Glyph.Drop, "Height, corners, size and see-through.",
-            Direct("Size", "The whole island, larger or smaller.", 0.8, 1.4, 0.01, v => $"{v * 100:0}%", 1, () => S.Scale, v => S.Scale = v),
-            Direct("Opacity", "Lower lets more of the desktop through.", 0.3, 1, 0.01, v => $"{v * 100:0}%", 1, () => S.Opacity, v => S.Opacity = v)));
+            Direct("Size", "The whole island, larger or smaller.", 0.8, 1.4, v => $"{v * 100:0}%", 1, () => S.Scale, v => S.Scale = v),
+            Direct("Opacity", "Lower lets more of the desktop through.", 0.3, 1, v => $"{v * 100:0}%", 1, () => S.Opacity, v => S.Opacity = v)));
         Children.Add(Group("Motion", Glyph.Play, "Springs, blur and bounce.",
             Kit.WideRow("Preview", "Opening shows above. The others show on the real island.", Kit.WrapButtons(
                 Kit.Btn("Open and close", () => _stage?.Play(), Glyph.Play), Kit.Btn("Something arrives", () => Hub.Island.Demo("wifi"))))));
@@ -192,8 +192,8 @@ public sealed class MasterPage : PageBase
             _ => IslandStage.Pose.Closed
         });
 
-    private Grid Direct(string name, string about, double min, double max, double step, Func<double, string> say, double normal, Func<double> get, Action<double> set) =>
-        Dial(name, about, min, max, step, say, true, get, () => Math.Abs(get() - normal) > step / 2, v => LookDesk.Change("direct:" + name, () => set(Math.Round(v ?? normal, 2))), IslandStage.Pose.Closed);
+    private Grid Direct(string name, string about, double min, double max, Func<double, string> say, double normal, Func<double> get, Action<double> set) =>
+        Dial(name, about, min, max, 0.01, say, true, get, () => Math.Abs(get() - normal) > 0.005, v => LookDesk.Change("direct:" + name, () => set(Math.Round(v ?? normal, 2))), IslandStage.Pose.Closed);
 
     /// <param name="pose">What shows the change best; null plays opening and closing once the slider rests.</param>
     private Grid Dial(string name, string about, double min, double max, double step, Func<double, string> say, bool divider, Func<double> get, Func<bool> changed, Action<double?> set, IslandStage.Pose? pose)

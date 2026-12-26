@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 using WinOrbit.Design;
+using static WinOrbit.Design.Physics;
 
 namespace WinOrbit.Island;
 
@@ -88,7 +89,6 @@ internal sealed class MusicOpening : FrameworkElement
     }
 
     private static double Part(double t, double start, double end) => Math.Clamp((t - start) / (end - start), 0, 1);
-    private static double Smooth(double k) => k * k * (3 - 2 * k);
 
     private void Show(double t)
     {

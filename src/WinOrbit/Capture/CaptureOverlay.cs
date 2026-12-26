@@ -267,8 +267,8 @@ internal sealed class CaptureOverlay : Window
         var s = new ScaleTransform(1, 1);
         b.RenderTransformOrigin = new Point(0.5, 0.5);
         b.RenderTransform = s;
-        b.PreviewMouseLeftButtonDown += (_, _) => { Springs.To(s, ScaleTransform.ScaleXProperty, 0.94, 0.16, 1); Springs.To(s, ScaleTransform.ScaleYProperty, 0.94, 0.16, 1); };
-        void Up() { Springs.To(s, ScaleTransform.ScaleXProperty, 1, 0.34, 0.55); Springs.To(s, ScaleTransform.ScaleYProperty, 1, 0.34, 0.55); }
+        b.PreviewMouseLeftButtonDown += (_, _) => Springs.Scale(s, 0.94, 0.16, 1);
+        void Up() { Springs.Scale(s, 1, 0.34, 0.55); }
         b.PreviewMouseLeftButtonUp += (_, _) => Up();
         b.MouseLeave += (_, _) => Up();
     }
@@ -671,41 +671,41 @@ internal sealed class CaptureOverlay : Window
             if (w <= 0 || h <= 0) return;
             var now = _clock.Elapsed.TotalMilliseconds;
             var full = new Rect(0, 0, w, h);
-            var accent = ScreenText.Vivid((TryFindResource("T.Accent") as SolidColorBrush)?.Color ?? Color.FromRgb(0x5B, 0x9B, 0xF8));
+            var accent = ScreenText.Vivid(Ui.Accent);
             var settle = !Motion.Still ? Math.Clamp(now / 180, 0, 1) : 1;
 
             if (Selection is { } sel)
             {
                 var outside = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(full), new RectangleGeometry(sel));
-                dc.DrawGeometry(Fill(Colors.Black, 0.5), null, outside);
-                dc.DrawRectangle(null, new Pen(Fill(Colors.White, 0.95), 1.5), sel);
+                dc.DrawGeometry(Colors.Black.Solid(0.5), null, outside);
+                dc.DrawRectangle(null, new Pen(Colors.White.Solid(0.95), 1.5), sel);
                 if (!_live && ScreenCapture.VideoMode) Handles(dc, sel, accent);
                 Size(dc, sel, accent, w, h);
             }
             else if (HoverRect is { } target)
             {
                 // The light glides from the last window to this one.
-                var t = !Motion.Still && _hoverFrom is not null ? Ease(Math.Clamp((now - _hoverAt) / 160, 0, 1)) : 1;
+                var t = !Motion.Still && _hoverFrom is not null ? Physics.EaseOut(Math.Clamp((now - _hoverAt) / 160, 0, 1)) : 1;
                 var r = _hoverFrom is { } f ? Lerp(f, target, t) : target;
                 var radius = HoverWindow is { Maximized: false } && Environment.OSVersion.Version.Build >= 22000 ? 8 : 0;
                 var outside = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(full), new RectangleGeometry(r, radius, radius));
-                dc.DrawGeometry(Fill(Colors.Black, 0.34 * settle), null, outside);
-                dc.DrawRoundedRectangle(Fill(accent, 0.08), new Pen(Fill(accent, 0.95), 2), r, radius, radius);
+                dc.DrawGeometry(Colors.Black.Solid(0.34 * settle), null, outside);
+                dc.DrawRoundedRectangle(accent.Solid(0.08), new Pen(accent.Solid(0.95), 2), r, radius, radius);
                 if (t >= 1) Size(dc, target, accent, w, h);
             }
-            else dc.DrawRectangle(Fill(Colors.Black, 0.34 * settle), null, full);
+            else dc.DrawRectangle(Colors.Black.Solid(0.34 * settle), null, full);
 
             if (_flashAt >= 0)
             {
                 var t = Math.Clamp((now - _flashAt) / 240, 0, 1);
-                if (t < 1) dc.DrawRectangle(Fill(Colors.White, 0.55 * (1 - t) * (1 - t)), null, _flash);
+                if (t < 1) dc.DrawRectangle(Colors.White.Solid(0.55 * (1 - t) * (1 - t)), null, _flash);
             }
         }
 
         private void Handles(DrawingContext dc, Rect s, Color accent)
         {
-            var pen = new Pen(Fill(accent, 1), 1.5);
-            var fill = Fill(Colors.White, 1);
+            var pen = new Pen(accent.Solid(1), 1.5);
+            var fill = Colors.White.Solid(1);
             foreach (var p in new[] { s.TopLeft, s.TopRight, s.BottomLeft, s.BottomRight,
                 new Point(s.Left + s.Width / 2, s.Top), new Point(s.Left + s.Width / 2, s.Bottom), new Point(s.Left, s.Top + s.Height / 2), new Point(s.Right, s.Top + s.Height / 2) })
                 dc.DrawEllipse(fill, pen, p, 4.5, 4.5);
@@ -718,20 +718,11 @@ internal sealed class CaptureOverlay : Window
             var label = new FormattedText($"{(int)Math.Round(px.Width)} × {(int)Math.Round(px.Height)}", System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
                 new Typeface(_owner.FontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), 11.5, Brushes.White, VisualTreeHelper.GetDpi(this).PixelsPerDip);
             var pill = PillAt(s, new Size(label.Width + 16, label.Height + 6), new Size(w, h), _owner.BarRect);
-            dc.DrawRoundedRectangle(Fill(accent, 0.95), null, pill, pill.Height / 2, pill.Height / 2);
+            dc.DrawRoundedRectangle(accent.Solid(0.95), null, pill, pill.Height / 2, pill.Height / 2);
             dc.DrawText(label, new Point(pill.X + 8, pill.Y + 3));
         }
 
-        private static double Ease(double t) => 1 - Math.Pow(1 - t, 3);
-
         private static Rect Lerp(Rect a, Rect b, double t) =>
             new(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t, a.Width + (b.Width - a.Width) * t, a.Height + (b.Height - a.Height) * t);
-
-        private static SolidColorBrush Fill(Color c, double opacity)
-        {
-            var b = new SolidColorBrush(Color.FromArgb((byte)Math.Clamp(opacity * 255, 0, 255), c.R, c.G, c.B));
-            b.Freeze();
-            return b;
-        }
     }
 }

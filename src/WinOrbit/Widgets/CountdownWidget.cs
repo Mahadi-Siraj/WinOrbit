@@ -86,8 +86,8 @@ internal sealed class CountdownWidget : WidgetView
         {
             _under = null;
             var ask = Ui.Text(Lang.T("Click to choose what you are waiting for."), "Text.Caption", 12.5).With(t => t.VerticalAlignment = VerticalAlignment.Center);
-            Row(WidgetLook.Head("Countdown"), GridLength.Auto);
-            Row(ask, new GridLength(1, GridUnitType.Star));
+            _body.AddRow(WidgetLook.Head("Countdown"), GridLength.Auto);
+            _body.AddRow(ask, new GridLength(1, GridUnitType.Star));
             AutomationProperties.SetName(this, Lang.F($"Countdown. {ask.Text}"));
             return;
         }
@@ -120,28 +120,21 @@ internal sealed class CountdownWidget : WidgetView
         }
         else
         {
-            Row(name, GridLength.Auto);
+            _body.AddRow(name, GridLength.Auto);
             _field.Margin = new Thickness(0, 10, 0, tall ? 12 : 6);
-            Row(_field, new GridLength(1, GridUnitType.Star));
+            _body.AddRow(_field, new GridLength(1, GridUnitType.Star));
             if (tall)
             {
                 var foot = new Grid { Children = { count, _under } };
                 _under.HorizontalAlignment = HorizontalAlignment.Right;
                 _under.VerticalAlignment = VerticalAlignment.Bottom;
                 _under.Margin = new Thickness(0, 0, 0, 7);
-                Row(foot, GridLength.Auto);
+                _body.AddRow(foot, GridLength.Auto);
             }
-            else Row(count, GridLength.Auto);
+            else _body.AddRow(count, GridLength.Auto);
         }
         ToolTip = null;
         AutomationProperties.SetName(this, Lang.F($"Countdown. {(title.Length > 0 ? title + ", " : "")}{figure}{(word.Length > 0 ? " " + word : "")}, {_date}"));
-    }
-
-    private void Row(UIElement e, GridLength height)
-    {
-        _body.RowDefinitions.Add(new RowDefinition { Height = height });
-        Grid.SetRow(e, _body.RowDefinitions.Count - 1);
-        _body.Children.Add(e);
     }
 
     /// <summary>What a countdown keeps for a name and a day.</summary>

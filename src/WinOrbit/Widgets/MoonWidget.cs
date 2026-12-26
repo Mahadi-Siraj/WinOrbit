@@ -34,9 +34,6 @@ internal sealed class MoonWidget : WidgetView
     protected override void OnStart() { Build(); _timer.Start(); }
     protected override void OnStop() => _timer.Stop();
 
-    private double Across => ActualWidth > 0 ? ActualWidth + 2 * Inset : Instance.Width;
-    private double Down => ActualHeight > 0 ? ActualHeight + 2 * Inset : Instance.Height;
-
     private void Build()
     {
         _body.Children.Clear();

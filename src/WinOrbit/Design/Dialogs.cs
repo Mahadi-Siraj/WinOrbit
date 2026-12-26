@@ -68,15 +68,7 @@ public static class Dialogs
 
     public static bool Confirm(string title, string message, string ok = "Continue", string cancel = "Cancel", string? detail = null, bool defaultCancel = false)
     {
-        var d = new DialogWindow(title, 440);
-        d.Body.Children.Add(Ui.Text(Lang.T(message), "Text.Muted"));
-        if (!string.IsNullOrEmpty(detail))
-        {
-            var box = new Border { Margin = new Thickness(0, 14, 0, 0) };
-            box.SetResourceReference(FrameworkElement.StyleProperty, "Card.Inset");
-            box.Child = Ui.Text(Lang.T(detail), "Text.Caption");
-            d.Body.Children.Add(box);
-        }
+        var d = Start(title, message, string.IsNullOrEmpty(detail) ? null : Ui.Text(Lang.T(detail), "Text.Caption"));
         d.AddButton(cancel, false, isDefault: defaultCancel);
         d.AddButton(ok, true, "Button.Accent", !defaultCancel);
         return d.ShowDialog() == true;
@@ -84,19 +76,29 @@ public static class Dialogs
 
     public static void Message(string title, string message, string? detail = null)
     {
+        TextBox? tb = null;
+        if (!string.IsNullOrEmpty(detail))
+        {
+            tb = new TextBox { Text = Lang.T(detail), IsReadOnly = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 220, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontSize = 12 };
+            tb.SetResourceReference(FrameworkElement.StyleProperty, "TextBox.Bare");
+        }
+        var d = Start(title, message, tb);
+        d.AddButton(Lang.T("OK"), true, "Button.Accent", true);
+        d.ShowDialog();
+    }
+
+    private static DialogWindow Start(string title, string message, UIElement? detail)
+    {
         var d = new DialogWindow(title, 440);
         d.Body.Children.Add(Ui.Text(Lang.T(message), "Text.Muted"));
-        if (!string.IsNullOrEmpty(detail))
+        if (detail is not null)
         {
             var box = new Border { Margin = new Thickness(0, 14, 0, 0) };
             box.SetResourceReference(FrameworkElement.StyleProperty, "Card.Inset");
-            var tb = new TextBox { Text = Lang.T(detail), IsReadOnly = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 220, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontSize = 12 };
-            tb.SetResourceReference(FrameworkElement.StyleProperty, "TextBox.Bare");
-            box.Child = tb;
+            box.Child = detail;
             d.Body.Children.Add(box);
         }
-        d.AddButton(Lang.T("OK"), true, "Button.Accent", true);
-        d.ShowDialog();
+        return d;
     }
 
     /// <summary>Ask for one line of text. Returns null when cancelled.</summary>

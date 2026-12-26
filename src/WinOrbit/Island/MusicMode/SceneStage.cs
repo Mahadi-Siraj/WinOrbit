@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Media;
 using WinOrbit.Core;
 using WinOrbit.Wallpaper;
+using WinOrbit.Design;
 
 namespace WinOrbit.Island;
 
@@ -150,14 +151,14 @@ internal abstract class SceneStage : LyricStage
     /// <summary>The same for writing: white when the cover has no colour of its own.</summary>
     internal static Color Ink(Color accent) => ColorMath.IsColourless(accent) ? Colors.White : Readable(accent);
 
-    protected static SolidColorBrush Paint(Color c, double opacity = 1) => Frozen(new SolidColorBrush(c) { Opacity = opacity });
+    protected static SolidColorBrush Paint(Color c, double opacity = 1) => new SolidColorBrush(c) { Opacity = opacity }.Frozen();
 
     /// <summary>A soft light in the shape of a word, kept as a picture so that it costs nothing to move or uncover.</summary>
     protected static Visual Halo(StageWord word, Color colour, double radius, double opacity, double dpi)
     {
-        var glow = new DrawingVisual { Effect = Frozen(new System.Windows.Media.Effects.BlurEffect { Radius = Math.Min(50, radius), RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance }), Opacity = opacity };
+        var glow = new DrawingVisual { Effect = new System.Windows.Media.Effects.BlurEffect { Radius = Math.Min(50, radius), RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance }.Frozen(), Opacity = opacity };
         using (var dc = glow.RenderOpen()) word.Draw(dc, Paint(colour));
-        var kept = new ContainerVisual { CacheMode = Frozen(new BitmapCache(Math.Max(1, dpi))) };
+        var kept = new ContainerVisual { CacheMode = new BitmapCache(Math.Max(1, dpi)).Frozen() };
         kept.Children.Add(glow);
         return kept;
     }

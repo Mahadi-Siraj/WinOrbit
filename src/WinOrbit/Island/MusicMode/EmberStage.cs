@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Media;
 using WinOrbit.Core;
 using WinOrbit.Wallpaper;
+using WinOrbit.Design;
 
 namespace WinOrbit.Island;
 
@@ -49,7 +50,7 @@ internal sealed class EmberStage : SceneStage
 
             var ink = Readable(stage.Accent);
             var cold = Paint(ColorMath.Lerp(Colors.White, ink, 0.2), 0.5);
-            var warm = Frozen(new LinearGradientBrush(ColorMath.Lerp(ink, Colors.White, 0.45), ink, new Point(0, -size * 0.7), new Point(0, size * 0.36)) { MappingMode = BrushMappingMode.Absolute });
+            var warm = new LinearGradientBrush(ColorMath.Lerp(ink, Colors.White, 0.45), ink, new Point(0, -size * 0.7), new Point(0, size * 0.36)) { MappingMode = BrushMappingMode.Absolute }.Frozen();
             _words = new Word[set.Length];
             var x = 0.0;
             for (var i = 0; i < set.Length; i++)
@@ -57,7 +58,7 @@ internal sealed class EmberStage : SceneStage
                 if (i == 0 || rows[i] != rows[i - 1]) x = -wide[rows[i]] / 2;
                 var place = new Point((x + widths[i] / 2) * (_rtl ? -1 : 1), (rows[i] - (count - 1) / 2.0) * size * 1.16);
                 x += widths[i] + gap;
-                var word = new ContainerVisual { Transform = Frozen(new TranslateTransform(place.X, place.Y)) };
+                var word = new ContainerVisual { Transform = new TranslateTransform(place.X, place.Y).Frozen() };
                 var under = new DrawingVisual();
                 using (var dc = under.RenderOpen()) set[i].Draw(dc, cold);
                 var clip = new RectangleGeometry();

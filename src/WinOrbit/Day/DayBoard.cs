@@ -344,7 +344,7 @@ internal static class DayNow
         if (e.Start is not { } s) return e.Date.Date == now.Date ? Lang.T("today") : Fmt.On(e.Date, "ddd d MMM");
         var minutes = (int)Math.Ceiling((s - now).TotalMinutes);
         if (minutes <= 0 && minutes > -5) return Lang.T("now");
-        if (minutes is > 0 and < 180) return Lang.F($"in {LeaveBy.Length(minutes)}");
+        if (minutes is > 0 and < 180) return Lang.F($"in {Fmt.Length(minutes)}");
         var at = Fmt.Said(s, h24);
         return s.Date == now.Date ? at : s.Date == now.Date.AddDays(1) ? Lang.F($"tomorrow {at}") : Fmt.On(s, "ddd d MMM ") + at;
     }
@@ -368,7 +368,7 @@ internal static class DayNow
     {
         if (events.Where(e => e.Start is { } s && s > now && s.Date == now.Date).MinBy(e => e.Start) is not { } next) return Lang.T("Nothing more planned today");
         var minutes = (int)Math.Ceiling((next.Start!.Value - now).TotalMinutes);
-        return minutes < 10 ? Lang.F($"{next.Title} in {LeaveBy.Length(minutes)}") : Lang.F($"{LeaveBy.Length(minutes)} free, then {next.Title}");
+        return minutes < 10 ? Lang.F($"{next.Title} in {Fmt.Length(minutes)}") : Lang.F($"{Fmt.Length(minutes)} free, then {next.Title}");
     }
 
     internal static string Sum(TimeSpan time, int streak, bool brief)

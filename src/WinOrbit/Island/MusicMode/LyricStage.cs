@@ -4,6 +4,7 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Media;
 using WinOrbit.Core;
+using WinOrbit.Design;
 
 namespace WinOrbit.Island;
 
@@ -13,7 +14,7 @@ namespace WinOrbit.Island;
 /// </summary>
 internal abstract class LyricStage : FrameworkElement
 {
-    protected static readonly Brush White = Frozen(Brushes.White);
+    protected static readonly Brush White = Brushes.White.Frozen();
     private readonly VisualCollection _visuals;
     private double _wait;
 
@@ -135,7 +136,7 @@ internal abstract class LyricStage : FrameworkElement
             for (var i = 0; i < _dots.Length; i++)
             {
                 var dot = (DrawingVisual)_count.Children[i];
-                using (var dc = dot.RenderOpen()) dc.DrawEllipse(Frozen(new SolidColorBrush(CountInk)), null, default, r, r);
+                using (var dc = dot.RenderOpen()) dc.DrawEllipse(new SolidColorBrush(CountInk).Frozen(), null, default, r, r);
                 dot.Transform = new TransformGroup { Children = { _dots[i], new TranslateTransform(ActualWidth / 2 + (i - 1) * gap, y) } };
             }
         }
@@ -160,12 +161,12 @@ internal abstract class LyricStage : FrameworkElement
     /// <summary>The rings of a word that is sung again. None with Reduced Motion, and none in Lite.</summary>
     protected void Echo(EchoRings rings, double at, double start) => rings.Set(start, (from, seconds) => Phase(at, from, seconds));
 
-    protected static double Out(double x) => 1 - Math.Pow(1 - x, 3);
+    protected static double Out(double x) => Physics.EaseOut(x);
+    /// <summary>On a whole device pixel.</summary>
+    protected static double Snap(double x, double dpi) => Math.Round(x * dpi) / dpi;
     protected static double Mix(double a, double b, double k) => a + (b - a) * k;
     /// <summary>Arrives a little past the end and settles.</summary>
     protected static double Back(double x) { const double c = 1.4; x -= 1; return 1 + (c + 1) * x * x * x + c * x * x; }
-
-    protected static T Frozen<T>(T f) where T : Freezable { if (!f.IsFrozen) f.Freeze(); return f; }
 
     /// <summary>The same number for the same words every time, so a chorus looks the same each time it comes.</summary>
     internal static uint Hash(string text)
@@ -186,7 +187,7 @@ internal abstract class LyricStage : FrameworkElement
                 var p = new Point(Math.Sin(a) * q, -Math.Cos(a) * q);
                 if (i == 0) c.BeginFigure(p, true, true); else c.LineTo(p, true, false);
             }
-        return Frozen(g);
+        return g.Frozen();
     }
 
     /// <summary>Arabic, Hebrew and their relatives read from right to left.</summary>

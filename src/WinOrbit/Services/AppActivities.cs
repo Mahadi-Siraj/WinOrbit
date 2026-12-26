@@ -1,4 +1,5 @@
 using System.Text.Json;
+using WinOrbit.Core;
 
 namespace WinOrbit.Services;
 
@@ -42,15 +43,13 @@ public sealed record ActivityUpdate(string Id, ActivityState State, string? Titl
     {
         isActivity = false;
         error = "";
-        JsonDocument doc;
-        try { doc = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 4 }); }
-        catch (JsonException) { error = "not valid JSON"; return null; }
+        if (IslandPipe.Read(json, out error) is not { } doc) return null;
         using (doc)
         {
             var r = doc.RootElement;
             if (r.ValueKind != JsonValueKind.Object || !r.TryGetProperty("activity", out _)) return null;
             isActivity = true;
-            string? Str(string name) => r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : null;
+            string? Str(string name) => r.Text(name);
             double? Num(string name) => r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) && double.IsFinite(d) ? d : null;
 
             var id = IslandPipe.Clean(Str("activity"), MaxId);
@@ -125,11 +124,7 @@ public sealed class AppActivity
     };
 
     /// <summary>A countdown as a clock: 9:05, 1:02:00; never below 0:00.</summary>
-    internal static string Left(TimeSpan t)
-    {
-        var s = (long)Math.Ceiling(Math.Max(0, t.TotalSeconds));
-        return s >= 3600 ? $"{s / 3600}:{s / 60 % 60:00}:{s % 60:00}" : $"{s / 60}:{s % 60:00}";
-    }
+    internal static string Left(TimeSpan t) => Fmt.Clock(TimeSpan.FromSeconds(Math.Ceiling(t.TotalSeconds)));
 
     /// <summary>How full the ring is: the progress, or for a countdown how much of its time is left.</summary>
     public double Ring(DateTime nowUtc) => Look switch

@@ -153,7 +153,7 @@ public partial class IslandWindow
 
     private static readonly Color Neutral = Color.FromRgb(0xA1, 0xA1, 0xAA), KeyLit = Color.FromRgb(0xF4, 0xF4, 0xF5);
 
-    internal Color AccentColor() => (TryFindResource("T.Accent") as SolidColorBrush)?.Color ?? BtBlue;
+    internal Color AccentColor() => Ui.Accent;
 
     private void OnLockKey(DeviceEvents.LockKey key, bool on)
     {
@@ -579,12 +579,12 @@ public partial class IslandWindow
     private bool _cardStays;   // "Time to leave" comes only once: a song or a finished timer waits for it
 
     /// <summary>A new song: the island grows into a card with the artwork as its tile, the title and the artist.</summary>
-    private void ShowMediaCard(double seconds = 3.4)
+    private void ShowMediaCard()
     {
         var m = Hub.Media;
         TintFromArt();
         var color = _artPalette is { } p ? ColorMath.ForMode(p.Accent, Hub.Theme.IsDark) : AccentColor();
-        ShowCard(Glyph.Music, m.Title, string.IsNullOrWhiteSpace(m.Artist) ? (m.Album ?? "") : m.Artist, color, seconds, art: m.Art);
+        ShowCard(Glyph.Music, m.Title, string.IsNullOrWhiteSpace(m.Artist) ? (m.Album ?? "") : m.Artist, color, 3.4, art: m.Art);
         _cardIsMedia = true;
         UpdateArtWash();
     }

@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 using WinOrbit.Core;
+using WinOrbit.Design;
 
 namespace WinOrbit.Island;
 
@@ -125,7 +126,7 @@ internal abstract class WordStage : SceneStage
             c.BezierTo(new Point(-r * 1.9, -r * 0.2), new Point(-r * 0.9, -r * 1.5), new Point(0, -r * 0.45), true, true);
             c.BezierTo(new Point(r * 0.9, -r * 1.5), new Point(r * 1.9, -r * 0.2), new Point(0, r), true, true);
         }
-        return Frozen(g);
+        return g.Frozen();
     }
 
     protected static DrawingVisual Drawn(Action<DrawingContext> draw)

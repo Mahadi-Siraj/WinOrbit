@@ -61,22 +61,8 @@ internal sealed class SongEar : IDisposable
         IAudioCaptureClient? capture = null;
         try
         {
-            var devices = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
-            Marshal.ThrowExceptionForHR(devices.GetDefaultAudioEndpoint(0 /* render */, 0 /* console */, out var device));
-            var iid = Native.IID_IAudioClient;
-            Marshal.ThrowExceptionForHR(device.Activate(ref iid, Native.CLSCTX_ALL, IntPtr.Zero, out var o));
-            client = (IAudioClient)o;
-            Marshal.ThrowExceptionForHR(client.GetMixFormat(out var mix));
-            AudioMath.Format format;
-            try
-            {
-                var raw = new byte[Math.Clamp(18 + Marshal.ReadInt16(mix, 16), 18, 64)];
-                Marshal.Copy(mix, raw, 0, raw.Length);
-                if (AudioMath.ParseFormat(raw) is not { } known) return;
-                format = known;
-                Marshal.ThrowExceptionForHR(client.Initialize(Native.AUDCLNT_SHAREMODE_SHARED, Native.AUDCLNT_STREAMFLAGS_LOOPBACK, 5_000_000, 0, mix, IntPtr.Zero));
-            }
-            finally { Marshal.FreeCoTaskMem(mix); }
+            client = Speakers.Open();
+            if (Speakers.OpenLoopback(client, 5_000_000) is not { } format) return;
             var cid = Native.IID_IAudioCaptureClient;
             Marshal.ThrowExceptionForHR(client.GetService(ref cid, out var c));
             capture = (IAudioCaptureClient)c;

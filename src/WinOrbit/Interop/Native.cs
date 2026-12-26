@@ -320,7 +320,6 @@ public static partial class Native
     [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool GetWindowRect(IntPtr hWnd, out RECT rect);
     [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool IsWindowVisible(IntPtr hWnd);
     [LibraryImport(User32)] public static partial uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
-    [LibraryImport(User32)] public static partial IntPtr GetShellWindow();
     [LibraryImport(User32)] public static partial IntPtr GetWindow(IntPtr hWnd, uint cmd);
     [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool IsIconic(IntPtr hWnd);
     [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool IsWindow(IntPtr hWnd);
@@ -639,10 +638,7 @@ public static partial class Native
         finally { Marshal.Release(p); }
         try
         {
-            var key = new PropertyKey { fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), pid = 5 };     // PKEY_AppUserModel_ID
-            if (store.GetValue(ref key, out var v) != 0) return null;
-            try { return v.Type == 31 /* VT_LPWSTR */ ? Marshal.PtrToStringUni(v.Pointer) : null; }
-            finally { PropVariantNative.PropVariantClear(ref v); }
+            return store.Text(new PropertyKey { fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), pid = 5 });     // PKEY_AppUserModel_ID
         }
         finally { Marshal.ReleaseComObject(store); }
     }
@@ -1112,6 +1108,14 @@ internal struct PropVariant
 
 internal static class PropVariantNative
 {
+    /// <summary>One text from a property store, or null when it has none.</summary>
+    internal static string? Text(this IPropertyStore store, PropertyKey key)
+    {
+        if (store.GetValue(ref key, out var v) != 0) return null;
+        try { return v.Type == 31 /* VT_LPWSTR */ ? Marshal.PtrToStringUni(v.Pointer) : null; }
+        finally { PropVariantClear(ref v); }
+    }
+
     public static int PropVariantClear(ref PropVariant pv) => Native.PropVariantClear(ref pv);
 }
 

@@ -829,6 +829,10 @@ public static class Fmt
         return t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes}:{t.Seconds:00}";
     }
 
+    /// <summary>"20 min", "1 h", "1 h 30 min".</summary>
+    public static string Length(int minutes) =>
+        minutes < 60 ? Lang.F($"{minutes} min") : minutes % 60 == 0 ? $"{minutes / 60} h" : Lang.F($"{minutes / 60} h {minutes % 60} min");
+
     public static string Uptime(TimeSpan t) => t.TotalDays >= 1 ? $"{(int)t.TotalDays}d {t.Hours}h" : $"{t.Hours}h {t.Minutes}m";
 
     public static string Time(DateTime t, bool h24) => t.ToString(h24 ? "HH:mm" : "h:mm");

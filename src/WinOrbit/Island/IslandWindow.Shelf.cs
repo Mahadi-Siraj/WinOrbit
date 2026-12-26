@@ -289,21 +289,10 @@ public partial class IslandWindow
             : img;
     }
 
-    /// <summary>A small thumbnail, decoded once and without keeping the file open.</summary>
+    /// <summary>A small thumbnail, or none when the file cannot be read.</summary>
     private static ImageSource? ShelfThumb(string path)
     {
-        try
-        {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            var img = new BitmapImage();
-            img.BeginInit();
-            img.CacheOption = BitmapCacheOption.OnLoad;
-            img.DecodePixelHeight = 96;
-            img.StreamSource = stream;
-            img.EndInit();
-            img.Freeze();
-            return img;
-        }
+        try { return FileShelf.Thumb(path); }
         catch { return null; }
     }
 
@@ -368,12 +357,7 @@ public partial class IslandWindow
     {
         try
         {
-            var img = new BitmapImage();
-            img.BeginInit();
-            img.CacheOption = BitmapCacheOption.OnLoad;
-            img.UriSource = new Uri(path);
-            img.EndInit();
-            img.Freeze();
+            var img = FileShelf.Load(path, 0);
             var data = new DataObject();
             data.SetImage(img);
             data.SetFileDropList(new System.Collections.Specialized.StringCollection { path });

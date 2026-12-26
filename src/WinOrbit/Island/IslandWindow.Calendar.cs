@@ -109,7 +109,7 @@ public partial class IslandWindow
         row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        var bar = new Border { Width = 3, CornerRadius = new CornerRadius(1.5), Margin = new Thickness(0, 2, 7, 2), Background = Frozen(new SolidColorBrush(EventRed)) };
+        var bar = new Border { Width = 3, CornerRadius = new CornerRadius(1.5), Margin = new Thickness(0, 2, 7, 2), Background = new SolidColorBrush(EventRed).Frozen() };
         var when = Ui.Text(ev.Start is { } s ? Fmt.Said(s, Hub.Settings.General.Use24Hour) : Lang.T("All day"), "Text.Caption", 11.5, FontWeights.SemiBold, "T.Text2");
         when.Margin = new Thickness(0, 0, 7, 0); when.VerticalAlignment = VerticalAlignment.Center; when.MinWidth = 34;
         var title = Ui.Text(ev.Title, "Text.Body", 12.5);
@@ -153,7 +153,7 @@ public partial class IslandWindow
         {
             var at = LeaveBy.At(ev, TimeZoneInfo.Local);
             leave.Visibility = at is null ? Visibility.Collapsed : Visibility.Visible;
-            if (at is { } utc) leave.Text = Lang.F($"Leave {Fmt.Said(utc.ToLocalTime(), Hub.Settings.General.Use24Hour)} · {LeaveBy.Length(ev.TravelMinutes)} away");
+            if (at is { } utc) leave.Text = Lang.F($"Leave {Fmt.Said(utc.ToLocalTime(), Hub.Settings.General.Use24Hour)} · {Fmt.Length(ev.TravelMinutes)} away");
             button.ToolTip = at is null ? Lang.T("Click to add travel time") : Lang.F($"{leave.Text}. Click for longer");
             System.Windows.Automation.AutomationProperties.SetName(button, $"{when.Text}, {ev.Title}. {(at is null ? Lang.T("No travel time") : leave.Text)}");
         }

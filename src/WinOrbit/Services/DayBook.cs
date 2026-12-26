@@ -110,7 +110,7 @@ internal static class DayMath
     internal static bool OnTime(DateTime due, DateTime now) => now - due < TimeSpan.FromMinutes(2) && due - now < TimeSpan.FromMinutes(2) && now.Hour is >= 7 and < 22;
 
     /// <summary>"0 min", "42 min", "1 h 5 min", "12 h".</summary>
-    internal static string Long(TimeSpan t) => Island.LeaveBy.Length((int)Math.Max(0, t.TotalMinutes));
+    internal static string Long(TimeSpan t) => Fmt.Length((int)Math.Max(0, t.TotalMinutes));
 
     /// <summary>For a big number: "42m", "1h 05".</summary>
     internal static string Short(TimeSpan t)

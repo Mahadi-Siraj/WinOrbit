@@ -171,13 +171,12 @@ public static class Touch
             box.RenderTransform = s;
             void To(double v, double response, double damping)
             {
-                Springs.To(s, ScaleTransform.ScaleXProperty, v, response, damping);
-                Springs.To(s, ScaleTransform.ScaleYProperty, v, response, damping);
+                Springs.Scale(s, v, response, damping);
             }
             b.PreviewMouseLeftButtonDown += (_, _) => To(0.86, 0.14, 1);
             b.LostMouseCapture += (_, _) => To(1, 0.34, 0.5);
-            b.Checked += (_, _) => { Springs.Kick(s, ScaleTransform.ScaleXProperty, 2.2, 1, 0.3, 0.45); Springs.Kick(s, ScaleTransform.ScaleYProperty, 2.2, 1, 0.3, 0.45); };
-            b.Unchecked += (_, _) => { Springs.Kick(s, ScaleTransform.ScaleXProperty, 1, 1, 0.3, 0.55); Springs.Kick(s, ScaleTransform.ScaleYProperty, 1, 1, 0.3, 0.55); };
+            b.Checked += (_, _) => Springs.KickScale(s, 2.2, 1, 0.3, 0.45);
+            b.Unchecked += (_, _) => Springs.KickScale(s, 1, 1, 0.3, 0.55);
         }
     }
 

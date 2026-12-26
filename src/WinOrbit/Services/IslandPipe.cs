@@ -183,20 +183,25 @@ public sealed class IslandPipe : IDisposable
         catch { return null; }
     }
 
+    /// <summary>One line from the pipe as JSON; null, and why, when it isn't.</summary>
+    internal static JsonDocument? Read(string json, out string error)
+    {
+        error = "";
+        try { return JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 4 }); }
+        catch (JsonException) { error = "not valid JSON"; return null; }
+    }
+
     /// <summary>
     /// Turns one JSON line into a card, or explains why not. Title is required; text, icon (info, done, warning, error,
     /// bell) and seconds (2–10) are optional; anything else is ignored. Text is cleaned to plain single-line text.
     /// </summary>
     internal static PipeCard? Parse(string json, string sender, out string error)
     {
-        error = "";
-        JsonDocument doc;
-        try { doc = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 4 }); }
-        catch (JsonException) { error = "not valid JSON"; return null; }
+        if (Read(json, out error) is not { } doc) return null;
         using (doc)
         {
             if (doc.RootElement.ValueKind != JsonValueKind.Object) { error = "expected a JSON object"; return null; }
-            string Str(string name) => doc.RootElement.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+            string Str(string name) => doc.RootElement.Text(name) ?? "";
             var title = Clean(Str("title"), MaxTitle);
             if (title.Length == 0) { error = "\"title\" is required"; return null; }
             var text = Clean(Str("text"), MaxText);

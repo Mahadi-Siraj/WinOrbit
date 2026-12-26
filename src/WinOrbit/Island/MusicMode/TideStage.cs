@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using WinOrbit.Design;
 
 namespace WinOrbit.Island;
 
@@ -30,11 +31,11 @@ internal sealed class TideStage : WordStage
 
             var line = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
             foreach (var (at, a) in new (double, byte)[] { (0, 0), (0.25, 150), (0.75, 150), (1, 0) }) line.GradientStops.Add(new GradientStop(Color.FromArgb(a, ink.R, ink.G, ink.B), at));
-            _shore = Drawn(dc => dc.DrawRectangle(Frozen(line), null, new Rect(0, _level, wide, 1.4 * stage.Unit)));
+            _shore = Drawn(dc => dc.DrawRectangle(line.Frozen(), null, new Rect(0, _level, wide, 1.4 * stage.Unit)));
 
-            var air = new ContainerVisual { Clip = Frozen(new RectangleGeometry(new Rect(0, 0, wide, _level))) };
+            var air = new ContainerVisual { Clip = new RectangleGeometry(new Rect(0, 0, wide, _level)).Frozen() };
             var fade = new LinearGradientBrush(Color.FromArgb(110, 0, 0, 0), Color.FromArgb(0, 0, 0, 0), new Point(0, _level), new Point(0, _level + _tall * 1.1)) { MappingMode = BrushMappingMode.Absolute };
-            var sea = new ContainerVisual { Clip = Frozen(new RectangleGeometry(new Rect(0, _level, wide, Math.Max(1, high - _level)))), OpacityMask = Frozen(fade) };
+            var sea = new ContainerVisual { Clip = new RectangleGeometry(new Rect(0, _level, wide, Math.Max(1, high - _level))).Frozen(), OpacityMask = fade.Frozen() };
             foreach (var w in _below) sea.Children.Add(w.Root);
             foreach (var w in _above) air.Children.Add(w.Root);
             Root.Children.Add(sea);
@@ -48,9 +49,9 @@ internal sealed class TideStage : WordStage
         private (DrawingVisual, ScaleTransform, double) Ring(Word w, double late, Color ink)
         {
             var size = new ScaleTransform();
-            var pen = Frozen(new Pen(Paint(ink), 0.014));
+            var pen = new Pen(Paint(ink), 0.014).Frozen();
             var ring = Drawn(dc => dc.DrawEllipse(null, pen, default, 1, 1));
-            ring.Transform = new TransformGroup { Children = { size, Frozen(new TranslateTransform(_stage.Middle.X + w.Home.X, _level + 2 * _stage.Unit)) } };
+            ring.Transform = new TransformGroup { Children = { size, new TranslateTransform(_stage.Middle.X + w.Home.X, _level + 2 * _stage.Unit).Frozen() } };
             return (ring, size, w.Sung.At + late);
         }
 

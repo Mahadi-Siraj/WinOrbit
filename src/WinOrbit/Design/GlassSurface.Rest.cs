@@ -32,8 +32,7 @@ public partial class GlassSurface
     private const int LandFrames = 2, LeaveFrames = 3, JumpFrames = 2;
 
     // Clicks fall through a pixel that is fully clear, so the window keeps this much of a backdrop.
-    private static readonly SolidColorBrush Held = Frozen(Color.FromArgb(1, 0, 0, 0));
-    private static SolidColorBrush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+    private static readonly SolidColorBrush Held = Color.FromArgb(1, 0, 0, 0).Solid();
 
     private Drawn _drawn;
     private Seat? _seat;

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 using WinOrbit.Core;
+using WinOrbit.Design;
 
 namespace WinOrbit.Island;
 
@@ -117,16 +118,16 @@ internal sealed class DeparturesStage : LyricStage
         (_wide, _tall) = (pitch - _gap, pitch * 1.42);
         _left = (ActualWidth - pitch * DepartureBoard.Columns + _gap) / 2;
         _top = ActualHeight * 0.52 - (_rows * (_tall + _gap) - _gap) / 2;
-        _lit = Frozen(new SolidColorBrush(SceneStage.Ink(Accent)));
-        _rest = Frozen(new SolidColorBrush(Color.FromRgb(0xCF, 0xCF, 0xD6)));
-        _upper = Frozen(new SolidColorBrush(Color.FromRgb(0x26, 0x26, 0x2B)));
-        _lower = Frozen(new SolidColorBrush(Color.FromRgb(0x1D, 0x1D, 0x21)));
-        _seam = Frozen(new SolidColorBrush(Color.FromRgb(0x0A, 0x0A, 0x0C)));
+        _lit = new SolidColorBrush(SceneStage.Ink(Accent)).Frozen();
+        _rest = new SolidColorBrush(Color.FromRgb(0xCF, 0xCF, 0xD6)).Frozen();
+        _upper = new SolidColorBrush(Color.FromRgb(0x26, 0x26, 0x2B)).Frozen();
+        _lower = new SolidColorBrush(Color.FromRgb(0x1D, 0x1D, 0x21)).Frozen();
+        _seam = new SolidColorBrush(Color.FromRgb(0x0A, 0x0A, 0x0C)).Frozen();
         using (var dc = _back.RenderOpen())
         {
             var frame = new Rect(_left, _top, pitch * DepartureBoard.Columns - _gap, _rows * (_tall + _gap) - _gap);
             frame.Inflate(pitch * 0.42, pitch * 0.42);
-            dc.DrawRoundedRectangle(Frozen(new SolidColorBrush(Color.FromArgb(0xD8, 0x0C, 0x0C, 0x0E))), Frozen(new Pen(Frozen(new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255))), 1)), frame, pitch * 0.45, pitch * 0.45);
+            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(0xD8, 0x0C, 0x0C, 0x0E)).Frozen(), new Pen(new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)).Frozen(), 1).Frozen(), frame, pitch * 0.45, pitch * 0.45);
             for (var r = 0; r < _rows; r++)
                 for (var c = 0; c < DepartureBoard.Columns; c++) { Half(dc, "", 1, true, false, Place(r, c, 1)); Half(dc, "", 1, false, false, Place(r, c, 1)); }
         }
@@ -140,7 +141,7 @@ internal sealed class DeparturesStage : LyricStage
     private void Half(DrawingContext dc, string text, int span, bool upper, bool lit, Rect box)
     {
         var half = new Rect(box.X, upper ? box.Y : box.Y + box.Height / 2, box.Width, box.Height / 2);
-        dc.PushClip(Frozen(new RectangleGeometry(half)));
+        dc.PushClip(new RectangleGeometry(half).Frozen());
         dc.DrawRoundedRectangle(upper ? _upper : _lower, null, box, _wide * 0.12, _wide * 0.12);
         if (text.Length > 0)
         {
@@ -152,7 +153,7 @@ internal sealed class DeparturesStage : LyricStage
                 if (word.Width > room) word = new StageWord(text, Face, FontWeights.SemiBold, BigWordStage.Fit(word.Width, size, room), Dpi, 0);
                 _letters[(text, span)] = word;
             }
-            dc.PushTransform(Frozen(new TranslateTransform(box.X + box.Width / 2, box.Y + box.Height / 2)));
+            dc.PushTransform(new TranslateTransform(box.X + box.Width / 2, box.Y + box.Height / 2).Frozen());
             word.Draw(dc, lit ? _lit : _rest);
             dc.Pop();
         }

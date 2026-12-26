@@ -347,7 +347,7 @@ internal sealed class OneLap
 internal sealed class LapDot(double scale) : FrameworkElement
 {
     private const int Parts = 16;
-    private static readonly Pen Rim = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0x73, 0, 0, 0)), 1));
+    private static readonly Pen Rim = new Pen(new SolidColorBrush(Color.FromArgb(0x73, 0, 0, 0)), 1).Frozen();
     private readonly Point[] _parts = new Point[Parts];
     private readonly Brush[] _fade = new Brush[Parts];
     private Brush _heart = Brushes.White;
@@ -362,9 +362,9 @@ internal sealed class LapDot(double scale) : FrameworkElement
     {
         set
         {
-            _heart = Frozen(new SolidColorBrush(ColorMath.Lerp(value, Colors.White, 0.7)));
+            _heart = new SolidColorBrush(ColorMath.Lerp(value, Colors.White, 0.7)).Frozen();
             for (var i = 0; i < Parts; i++)
-                _fade[i] = Frozen(new SolidColorBrush(Color.FromArgb((byte)(72 * Math.Pow(1 - (double)i / Parts, 1.5)), value.R, value.G, value.B)));
+                _fade[i] = new SolidColorBrush(Color.FromArgb((byte)(72 * Math.Pow(1 - (double)i / Parts, 1.5)), value.R, value.G, value.B)).Frozen();
             InvalidateVisual();
         }
     }
@@ -401,6 +401,4 @@ internal sealed class LapDot(double scale) : FrameworkElement
         dc.DrawEllipse(_heart, Rim, _parts[0], dot, dot);
         dc.Pop();
     }
-
-    private static T Frozen<T>(T part) where T : Freezable { part.Freeze(); return part; }
 }

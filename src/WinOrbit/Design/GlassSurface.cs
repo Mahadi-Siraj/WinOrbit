@@ -524,9 +524,9 @@ public static class WindowFx
     }
 
     /// <summary>Tool-window, never-activating overlay behaviour for widgets and the island.</summary>
-    public static void MakeOverlay(Window window, bool noActivate)
+    public static void MakeOverlay(Window window)
     {
         var hwnd = new System.Windows.Interop.WindowInteropHelper(window).Handle;
-        Native.AddExStyle(hwnd, Native.WS_EX_TOOLWINDOW | (noActivate ? Native.WS_EX_NOACTIVATE : 0));
+        Native.AddExStyle(hwnd, Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE);
     }
 }

@@ -476,6 +476,20 @@ public static class Kit
         return sp;
     }
 
+    /// <summary>A button that copies some text and says so for a moment.</summary>
+    public static Button CopyButton(string label, Func<string> text, string? said = null)
+    {
+        var b = Btn(label, () => { }, Glyph.Copy);
+        var before = b.Content;   // read once: a second click must not take the message for the label
+        b.Click += (_, _) =>
+        {
+            try { Clipboard.SetText(text()); } catch { return; }
+            b.Content = said ?? Lang.T("Copied");
+            Ui.After(2500, () => b.Content = before);
+        };
+        return b;
+    }
+
     public static Button Btn(string text, Action click, string? glyph = null, bool accent = false, string? tooltip = null)
     {
         text = Lang.T(text);

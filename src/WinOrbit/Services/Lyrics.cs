@@ -599,7 +599,7 @@ public sealed class LyricsService
     }
 
     private static double LengthOf(JsonElement r) => r.TryGetProperty("duration", out var d) && d.ValueKind == JsonValueKind.Number ? d.GetDouble() : 0;
-    private static string NameOf(JsonElement r) => r.TryGetProperty("trackName", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() ?? "" : "";
+    private static string NameOf(JsonElement r) => r.Text("trackName") ?? "";
 
     private static List<LyricLine>? FromRecord(JsonElement r)
         => r.TryGetProperty("syncedLyrics", out var s) && s.ValueKind == JsonValueKind.String ? Parse(s.GetString() ?? "") : null;

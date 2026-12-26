@@ -79,16 +79,18 @@ public partial class IslandWindow : Window
     /// <summary>Where growth starts from: the middle of the side that touches the screen edge.</summary>
     private static Point EdgeOrigin => Edge switch { "Bottom" => new Point(0.5, 1), "Left" => new Point(0, 0.5), "Right" => new Point(1, 0.5), _ => new Point(0.5, 0) };
 
+    internal static (HorizontalAlignment, VerticalAlignment) Seat(string edge) => edge switch
+    {
+        "Bottom" => (HorizontalAlignment.Center, VerticalAlignment.Bottom),
+        "Left" => (HorizontalAlignment.Left, VerticalAlignment.Center),
+        "Right" => (HorizontalAlignment.Right, VerticalAlignment.Center),
+        _ => (HorizontalAlignment.Center, VerticalAlignment.Top),
+    };
+
     /// <summary>Anchor the glass (and its glow) to the chosen edge, so it grows away from that edge.</summary>
     private void ApplyEdge()
     {
-        var (h, v) = Edge switch
-        {
-            "Bottom" => (HorizontalAlignment.Center, VerticalAlignment.Bottom),
-            "Left" => (HorizontalAlignment.Left, VerticalAlignment.Center),
-            "Right" => (HorizontalAlignment.Right, VerticalAlignment.Center),
-            _ => (HorizontalAlignment.Center, VerticalAlignment.Top),
-        };
+        var (h, v) = Seat(Edge);
         foreach (var el in new FrameworkElement[] { Pill, PillGlow }) { el.HorizontalAlignment = h; el.VerticalAlignment = v; el.RenderTransformOrigin = EdgeOrigin; }
         // The panel and cards stay put against the edge while the glass grows out from it, rather than sliding.
         Expanded.VerticalAlignment = v == VerticalAlignment.Center ? VerticalAlignment.Center : v;
@@ -97,7 +99,7 @@ public partial class IslandWindow : Window
     }
 
     /// <summary>Move the glass off the screen edge by <paramref name="distance"/> (0 = home) on a spring or a timed ease.</summary>
-    private void ShiftOut(double distance, bool spring, double response = 0.46, double damping = 0.62, int ms = 300)
+    private void ShiftOut(double distance, bool spring, double response = 0.46, double damping = 0.62)
     {
         var (ux, uy) = Outward;
         if (spring)
@@ -107,8 +109,8 @@ public partial class IslandWindow : Window
         }
         else
         {
-            Motion.To(PillShift, TranslateTransform.XProperty, ux * distance, ms, Motion.EaseInOut);
-            Motion.To(PillShift, TranslateTransform.YProperty, uy * distance, ms, Motion.EaseInOut);
+            Motion.To(PillShift, TranslateTransform.XProperty, ux * distance, 300, Motion.EaseInOut);
+            Motion.To(PillShift, TranslateTransform.YProperty, uy * distance, 300, Motion.EaseInOut);
         }
     }
 
@@ -258,7 +260,7 @@ public partial class IslandWindow : Window
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
         _hwnd = new WindowInteropHelper(this).Handle;
-        WindowFx.MakeOverlay(this, true);
+        WindowFx.MakeOverlay(this);
         HwndSource.FromHwnd(_hwnd)?.AddHook(WndProc);
     }
 
@@ -490,7 +492,7 @@ public partial class IslandWindow : Window
             colors = new[] { WinOrbit.Wallpaper.ColorMath.ForMode(art.Accent, true), WinOrbit.Wallpaper.ColorMath.ForMode(art.Secondary, true), art.Dominant };
         else if (rim.Id is "Accent" or "Album" or "Day")
         {
-            var accent = (TryFindResource("T.Accent") as SolidColorBrush)?.Color ?? Color.FromRgb(0x7C, 0x5C, 0xFF);
+            var accent = AccentColor();
             colors = new[] { WinOrbit.Wallpaper.ColorMath.Lerp(accent, Colors.White, 0.35), accent, WinOrbit.Wallpaper.ColorMath.Lerp(accent, Colors.Black, 0.25) };
         }
         else colors = rim.Colors.Select(c => (Color)ColorConverter.ConvertFromString(c)).ToArray();

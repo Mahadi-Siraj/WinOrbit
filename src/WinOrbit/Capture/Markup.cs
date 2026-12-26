@@ -57,9 +57,9 @@ internal static class Markup
 
     private static void DrawMark(DrawingContext dc, Mark m, double thick, int number)
     {
-        var fill = Frozen(m.Colour);
+        var fill = m.Colour.Solid();
         // A thin edge in the opposite tone keeps every mark readable on a picture of its own colour.
-        var edge = new Pen(Frozen(EdgeOf(m.Colour)), Math.Max(1.5, thick * 0.4)) { LineJoin = PenLineJoin.Round };
+        var edge = new Pen(EdgeOf(m.Colour).Solid(), Math.Max(1.5, thick * 0.4)) { LineJoin = PenLineJoin.Round };
         edge.Freeze();
         switch (m.Kind)
         {
@@ -105,11 +105,10 @@ internal static class Markup
     internal static double TextSize(double thick) => thick * 5.2;
 
     private static FormattedText Words(string text, double size, Color colour) =>
-        new(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface(new FontFamily("Segoe UI Variable Display, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), size, Frozen(colour), 1);
+        new(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface(new FontFamily("Segoe UI Variable Display, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), size, colour.Solid(), 1);
 
     private static Color OnColour(Color c) => SurfaceTokens.OnAccent(c);
     private static Color EdgeOf(Color c) => Wallpaper.ColorMath.Contrast(c, Colors.White) < 1.6 ? Color.FromArgb(0x90, 0, 0, 0) : Color.FromArgb(0xD8, 255, 255, 255);
-    private static SolidColorBrush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
     private static Pen Round(Brush brush, double width) => new(brush, width) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
 
     /// <summary>An arrow like one drawn by hand: it starts thin, swells towards the head, and bends a little.</summary>
@@ -194,12 +193,12 @@ internal static class Markup
         {
             double fy = Math.Clamp((y + 0.5) * rows / h - 0.5, 0, rows - 1);
             int y0 = (int)fy, y1 = Math.Min(rows - 1, y0 + 1);
-            fy = Soft(fy - y0);
+            fy = Physics.Smooth(fy - y0);
             for (var x = 0; x < w; x++)
             {
                 double fx = Math.Clamp((x + 0.5) * cols / w - 0.5, 0, cols - 1);
                 int x0 = (int)fx, x1 = Math.Min(cols - 1, x0 + 1);
-                fx = Soft(fx - x0);
+                fx = Physics.Smooth(fx - x0);
                 var cloud = (clouds[y0 * cols + x0] * (1 - fx) + clouds[y0 * cols + x1] * fx) * (1 - fy) + (clouds[y1 * cols + x0] * (1 - fx) + clouds[y1 * cols + x1] * fx) * fy;
                 var p = (y * w + x) * 4;
                 for (var k = 0; k < 3; k++) px[p + k] = (byte)Math.Clamp(paper[k] + cloud, 0, 255);
@@ -209,7 +208,5 @@ internal static class Markup
         var frost = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr32, null, px, w * 4);
         frost.Freeze();
         return frost;
-
-        static double Soft(double t) => t * t * (3 - 2 * t);
     }
 }

@@ -10,6 +10,10 @@ internal sealed class StorageException(string message, Exception? inner = null) 
 
 public static class Json
 {
+    /// <summary>A text field of an object; null when there is none, it isn't text, or this isn't an object.</summary>
+    internal static string? Text(this JsonElement e, string name) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : null;
+
     public static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,

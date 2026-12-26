@@ -95,8 +95,10 @@ public static class Log
         catch { /* logging must never crash the app */ }
     }
 
-    public static string Tail(int lines = 60)
+    /// <summary>The last lines of the log, for the diagnostics page.</summary>
+    public static string Tail()
     {
+        const int lines = 40;
         try { return File.Exists(File_) ? string.Join(Environment.NewLine, File.ReadLines(File_).TakeLast(lines)) : Lang.T("(log is empty)"); }
         catch { return Lang.T("(log unavailable)"); }
     }

@@ -56,9 +56,7 @@ public static class ReadingLens
     /// <summary>Open after <paramref name="ms"/>, so a menu or the launcher that asked for it has gone from the screen first.</summary>
     public static void ToggleSoon(int ms = 220)
     {
-        var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
-        t.Tick += (_, _) => { t.Stop(); Toggle(); };
-        t.Start();
+        Ui.After(ms, Toggle);
     }
 
     /// <summary>Gone at once: another screen tool is opening, or WinOrbit is closing.</summary>
@@ -68,9 +66,7 @@ public static class ReadingLens
     {
         if (_open != lens) return;
         _open = null;
-        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
-        t.Tick += (_, _) => { t.Stop(); if (!Active) App.TrimMemory(); };
-        t.Start();
+        App.TrimMemorySoon(() => Active);
     }
 }
 
@@ -104,7 +100,7 @@ internal static class LensMath
     internal static double Flight(double share, bool home)
     {
         share = Math.Clamp(share, 0, 1);
-        if (home) return share * share * (3 - 2 * share);
+        if (home) return Physics.Smooth(share);
         var back = share - 1;
         return 1 + 1.9 * back * back * back + 0.9 * back * back;
     }

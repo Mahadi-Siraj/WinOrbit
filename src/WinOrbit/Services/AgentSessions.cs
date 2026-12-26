@@ -2,6 +2,7 @@ using System.IO;
 using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
+using WinOrbit.Core;
 
 namespace WinOrbit.Services;
 
@@ -39,15 +40,13 @@ public sealed record AgentEvent(string Agent, string Session, AgentState State, 
     {
         isAgent = false;
         error = "";
-        JsonDocument doc;
-        try { doc = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 4 }); }
-        catch (JsonException) { error = "not valid JSON"; return null; }
+        if (IslandPipe.Read(json, out error) is not { } doc) return null;
         using (doc)
         {
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("agent", out _)) return null;
             isAgent = true;
-            string Str(string name) => root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+            string Str(string name) => root.Text(name) ?? "";
             var agent = IslandPipe.Clean(Str("agent"), MaxAgent);
             var session = IslandPipe.Clean(Str("session"), MaxSession);
             if (agent.Length == 0) { error = "\"agent\" is required"; return null; }
@@ -83,7 +82,7 @@ internal static partial class AgentHook
         {
             var r = doc.RootElement;
             if (r.ValueKind != JsonValueKind.Object) return null;
-            string Str(string name) => r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+            string Str(string name) => r.Text(name) ?? "";
 
             var session = First(Str("session_id"), Str("conversation_id"), Str("thread-id"), Str("session"));
             var cwd = First(Str("cwd"), Str("folder"));

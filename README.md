@@ -236,7 +236,7 @@ All changeable in Settings.
 | Night light uses an undocumented Windows setting (format-checked, falls back to Settings) | ⚠️ |
 | Switching the output device uses an undocumented Windows interface (`IPolicyConfig`, the one Sound settings uses; falls back to Settings) | ⚠️ |
 | Do not disturb, airplane mode and Energy Saver can't be switched by apps (Windows offers no API) — their tiles open the right panel | ⚠️ |
-| New in 2.1 (not released yet): copy text, screenshots and recording, Music Mode, live activities from scripts, AI chat, AI usage, notifications, palettes, game bar — checked on screen on the test PC, with a stress test on every screen edge ([test report](docs/TEST-REPORT.md)); the full release check is still to run | 🧪 |
+| New in 3.0 (not released yet): copy text, screenshots and recording, Music Mode, live activities from scripts, AI chat, AI usage, notifications, palettes, game bar — checked on screen on the test PC, with a stress test on every screen edge ([test report](docs/TEST-REPORT.md)); the full release check is still to run | 🧪 |
 | Notifications outside the Microsoft Store version are checked every 2 seconds (10 during Do not disturb or a game), because Windows only sends change events to packaged apps | ⚠️ |
 | No FPS in the game bar: that needs code inside the game or admin rights, which WinOrbit refuses | ➖ |
 | See-through taskbar: impossible on Windows 11 without injecting into Explorer, which WinOrbit refuses to do | ➖ |

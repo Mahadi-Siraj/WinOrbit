@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using WinOrbit.Core;
+using WinOrbit.Design;
 
 namespace WinOrbit.Island;
 
@@ -168,14 +169,14 @@ internal sealed class BigWordStage : LyricStage
             if (!stage.Lite)
             {
                 // The glow is made once and kept with the letters as a picture, so moving and shrinking cost nothing.
-                var glow = new DrawingVisual { Effect = Frozen(new BlurEffect { Radius = Math.Min(60, full * 0.16), RenderingBias = RenderingBias.Performance }), Opacity = 0.5 };
-                using (var dc = glow.RenderOpen()) big.Draw(dc, Frozen(new SolidColorBrush(stage.Glow)));
+                var glow = new DrawingVisual { Effect = new BlurEffect { Radius = Math.Min(60, full * 0.16), RenderingBias = RenderingBias.Performance }.Frozen(), Opacity = 0.5 };
+                using (var dc = glow.RenderOpen()) big.Draw(dc, new SolidColorBrush(stage.Glow).Frozen());
                 _big.Children.Add(glow);
             }
             var ink = new DrawingVisual();
             using (var dc = ink.RenderOpen()) big.Draw(dc);
             _big.Children.Add(ink);
-            _picture = Frozen(new BitmapCache(Math.Max(1, dpi)));
+            _picture = new BitmapCache(Math.Max(1, dpi)).Frozen();
 
             _nextAt.X = _bigAt.X = _beforeAt.X = centre.X;
             _next.Transform = _nextAt;
@@ -184,8 +185,8 @@ internal sealed class BigWordStage : LyricStage
             foreach (var v in new Visual[] { _next, _before, _big }) Root.Children.Add(v);
             Loose = [(_big, big.Width, Tall(big)), (_before, before.Width, Tall(before)), (_next, next.Width, Tall(next))];
             if (again == 0) return;
-            Rings = new EchoRings(big.Shape(), big.Width, big.Size, again, Frozen(new SolidColorBrush(stage.Glow)));
-            Rings.Root.Transform = Frozen(new TranslateTransform(centre.X, _middle));
+            Rings = new EchoRings(big.Shape(), big.Width, big.Size, again, new SolidColorBrush(stage.Glow).Frozen());
+            Rings.Root.Transform = new TranslateTransform(centre.X, _middle).Frozen();
             Root.Children.Insert(0, Rings.Root);
             Loose = [.. Loose, (Rings.Root, big.Width, Tall(big))];
         }
@@ -221,7 +222,5 @@ internal sealed class BigWordStage : LyricStage
             _beforeScale.ScaleX = _beforeScale.ScaleY = _bigScale.ScaleX / _small;
             _beforeAt.Y = _bigAt.Y - (rise >= 1 ? _step * gone : 0);
         }
-
-        private static double Snap(double x, double dpi) => Math.Round(x * dpi) / dpi;
     }
 }

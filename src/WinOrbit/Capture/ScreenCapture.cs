@@ -53,24 +53,12 @@ public static class ScreenCapture
         if (mode == "text") { TextGrab.Start(); return; }
         if (mode == "colour") { ColourPick.Start(); return; }
         if (mode is "photo" or "video") Options.Mode = mode;
-        ReadingLens.CloseNow();
-        if (TextGrab.Active) TextGrab.CloseAll();
-        if (ColourPick.Active) ColourPick.CloseAll();
+        FrozenScreens.CloseOthers();
         try
         {
             var windows = ListWindows();
-            if (Hub.LiveGlass is { } glass) await glass.ReadyForShot();
-            if (Active || Jobs.Closing) return;   // the shortcut twice in a row
-            CaptureOverlay? focus = null;
-            foreach (var (mon, shot, pointer) in FrozenScreens.Take())
-            {
-                var overlay = new CaptureOverlay(mon, shot, windows.Where(win => Overlaps(win.Bounds, mon.Bounds)).ToList());
-                Open.Add(overlay);
-                overlay.Show();
-                if (pointer) focus = overlay;
-            }
-            (focus ?? Open.FirstOrDefault())?.TakeFocus();
-            Log.Info($"Screen capture: opened on {Open.Count} screen(s), {Options.Mode}");
+            if (await FrozenScreens.OpenAll(Open, (mon, shot) => new CaptureOverlay(mon, shot, windows.Where(win => Overlaps(win.Bounds, mon.Bounds)).ToList()), o => o.TakeFocus(), stop: () => Jobs.Closing))
+                Log.Info($"Screen capture: opened on {Open.Count} screen(s), {Options.Mode}");
         }
         catch (Exception ex)
         {
@@ -82,19 +70,10 @@ public static class ScreenCapture
     /// <summary>Start after <paramref name="ms"/>, so a menu or the launcher that asked for it has gone from the screen first.</summary>
     public static void StartSoon(string? mode = null, int ms = 220)
     {
-        var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
-        t.Tick += (_, _) => { t.Stop(); Start(mode); };
-        t.Start();
+        Ui.After(ms, () => Start(mode));
     }
 
-    internal static void CloseAll()
-    {
-        foreach (var o in Open.ToList()) o.Close();
-        Open.Clear();
-        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
-        t.Tick += (_, _) => { t.Stop(); if (!Active && !Recording) App.TrimMemory(); };
-        t.Start();
-    }
+    internal static void CloseAll() => FrozenScreens.CloseAll(Open, () => Active || Recording);
 
     internal static void Forget(CaptureOverlay overlay) => Open.Remove(overlay);
 

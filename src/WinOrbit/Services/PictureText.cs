@@ -59,10 +59,7 @@ public static class PictureText
                 big.Freeze();
                 img = big;
             }
-            var bgra = new FormatConvertedBitmap(img, PixelFormats.Bgra32, null, 0);
-            int w = bgra.PixelWidth, h = bgra.PixelHeight;
-            var px = new byte[w * h * 4];
-            bgra.CopyPixels(px, w * 4, 0);
+            var (px, w, h) = Bgra(img);
             using var bitmap = SoftwareBitmap.CreateCopyFromBuffer(px.AsBuffer(), BitmapPixelFormat.Bgra8, w, h, BitmapAlphaMode.Ignore);
             var result = await engine.RecognizeAsync(bitmap);
             var lines = result.Lines
@@ -88,12 +85,18 @@ public static class PictureText
             img = new TransformedBitmap(img, new ScaleTransform(scale, scale));
             img.Freeze();
         }
+        var (px, w, h) = Bgra(img);
+        FileShelf.OnWhite(px);   // text on a see-through background reads as black on black otherwise
+        return SoftwareBitmap.CreateCopyFromBuffer(px.AsBuffer(), BitmapPixelFormat.Bgra8, w, h, BitmapAlphaMode.Ignore);
+    }
+
+    private static (byte[] Px, int W, int H) Bgra(BitmapSource img)
+    {
         var bgra = new FormatConvertedBitmap(img, PixelFormats.Bgra32, null, 0);
         int w = bgra.PixelWidth, h = bgra.PixelHeight;
         var px = new byte[w * h * 4];
         bgra.CopyPixels(px, w * 4, 0);
-        FileShelf.OnWhite(px);   // text on a see-through background reads as black on black otherwise
-        return SoftwareBitmap.CreateCopyFromBuffer(px.AsBuffer(), BitmapPixelFormat.Bgra8, w, h, BitmapAlphaMode.Ignore);
+        return (px, w, h);
     }
 
     /// <summary>

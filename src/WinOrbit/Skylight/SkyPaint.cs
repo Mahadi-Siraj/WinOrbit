@@ -1,5 +1,6 @@
 using System.Windows.Media;
 using WinOrbit.Design;
+using static WinOrbit.Design.Physics;
 
 namespace WinOrbit.Skylight;
 
@@ -35,7 +36,6 @@ internal static class SkyPaint
     }
 
     private static double Between(double a, double b, double t) => a + (b - a) * t;
-    private static double Smooth(double a, double b, double v) => SkyView.Smooth(a, b, v);
 
     /// <summary>The low sun's own colour: white by day, gold in the evening, red at the end.</summary>
     internal static (double R, double G, double B) SunLight(double height)

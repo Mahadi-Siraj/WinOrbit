@@ -173,7 +173,7 @@ public sealed class ThemeEngine
 
     private static void SetAccent(ResourceDictionary r, Color accent, bool dark)
     {
-        void B(string key, Color c) { var b = new SolidColorBrush(c); b.Freeze(); r[key] = b; }
+        void B(string key, Color c) => r[key] = c.Solid();
         var on = SurfaceTokens.OnAccent(accent);
         B("T.Accent", accent);
         B("T.AccentSoft", accent.Alpha(dark ? 0.20 : 0.16));
@@ -270,7 +270,7 @@ public sealed class ThemeEngine
         var liquid = EffectiveLiquid(g.Liquid, _store.Settings.General.LiquidGlass);
         var tintOpacity = ReadableTintOpacity(_wallpaper.Palette.AverageLuminance, ColorMath.Luminance(tint), g.TintOpacity, dark, liquid);
 
-        void B(string key, Color c) { var b = new SolidColorBrush(c); b.Freeze(); r[key] = b; }
+        void B(string key, Color c) => r[key] = c.Solid();
 
         B("T.Text", text);
         var (secondaryAlpha, faintAlpha) = TextAlphas(text, tint, dark);
@@ -620,12 +620,10 @@ public static class Motion
     internal static double TimeScaleFor(double intensity) =>
         intensity <= 0.01 ? 1 : Math.Clamp(1 / Math.Sqrt(intensity), 0.75, 1.35);
 
-    public static readonly IEasingFunction EaseOut = Freeze(new CubicEase { EasingMode = EasingMode.EaseOut });
-    public static readonly IEasingFunction EaseInOut = Freeze(new CubicEase { EasingMode = EasingMode.EaseInOut });
-    public static readonly IEasingFunction Spring = Freeze(new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.32 });
-    public static readonly IEasingFunction Settle = Freeze(new QuinticEase { EasingMode = EasingMode.EaseOut });
-
-    private static T Freeze<T>(T e) where T : Freezable { e.Freeze(); return e; }
+    public static readonly IEasingFunction EaseOut = new CubicEase { EasingMode = EasingMode.EaseOut }.Frozen();
+    public static readonly IEasingFunction EaseInOut = new CubicEase { EasingMode = EasingMode.EaseInOut }.Frozen();
+    public static readonly IEasingFunction Spring = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.32 }.Frozen();
+    public static readonly IEasingFunction Settle = new QuinticEase { EasingMode = EasingMode.EaseOut }.Frozen();
 
     public static void To(IAnimatable target, DependencyProperty property, double to, int ms, IEasingFunction? ease = null, Action? done = null)
     {

@@ -266,7 +266,7 @@ public sealed class Skylight : ScreenWindow
     internal static string Ago(TimeSpan t)
     {
         var m = (int)Math.Round(Math.Abs(t.TotalMinutes));
-        var length = m < 60 ? Lang.F($"{m} min") : m < 1440 ? m % 60 == 0 ? $"{m / 60} h" : Lang.F($"{m / 60} h {m % 60} min") : $"{m / 1440} {(m / 1440 == 1 ? Lang.T("day") : Lang.T("days"))}" + (m % 1440 / 60 is > 0 and var h ? $" {h} h" : "");
+        var length = m < 1440 ? Fmt.Length(m) : $"{m / 1440} {(m / 1440 == 1 ? Lang.T("day") : Lang.T("days"))}" + (m % 1440 / 60 is > 0 and var h ? $" {h} h" : "");
         return t > TimeSpan.Zero ? Lang.F($"in {length}") : Lang.F($"{length} ago");
     }
 

@@ -166,7 +166,6 @@ internal sealed class WeatherThread : FrameworkElement
 
     private Color Tone(double t) => ColorMath.ForMode(Heat(_fahrenheit ? (t - 32) / 1.8 : t), Hub.Theme.IsDark);
     private static Color Faint(Color c, byte a) => Color.FromArgb(a, c.R, c.G, c.B);
-    private static T Frozen<T>(T f) where T : Freezable { f.Freeze(); return f; }
 
     private FormattedText Text(string text, double size, Brush ink) =>
         new(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Face, size, ink, VisualTreeHelper.GetDpi(this).PixelsPerDip);
@@ -214,11 +213,11 @@ internal sealed class WeatherThread : FrameworkElement
             var p = _line[_at];
             var tone = Tone(_hours[_at].Temperature);
             dc.PushOpacity(0.4);
-            dc.DrawLine(Frozen(new Pen(ink, 1)), new Point(Math.Round(p.X) + 0.5, p.Y), new Point(Math.Round(p.X) + 0.5, Base));
+            dc.DrawLine(new Pen(ink, 1).Frozen(), new Point(Math.Round(p.X) + 0.5, p.Y), new Point(Math.Round(p.X) + 0.5, Base));
             dc.Pop();
-            dc.DrawEllipse(Frozen(new RadialGradientBrush(Faint(tone, 0x90), Faint(tone, 0))), null, p, 14, 14);
+            dc.DrawEllipse(new RadialGradientBrush(Faint(tone, 0x90), Faint(tone, 0)).Frozen(), null, p, 14, 14);
             dc.DrawEllipse(ink, null, p, 5, 5);
-            dc.DrawEllipse(Frozen(new SolidColorBrush(tone)), null, p, 3, 3);
+            dc.DrawEllipse(new SolidColorBrush(tone).Frozen(), null, p, 3, 3);
         }
     }
 
@@ -250,7 +249,7 @@ internal sealed class WeatherThread : FrameworkElement
 
         // Rain, as high as it is likely.
         var blue = ColorMath.ForMode(Rain, Hub.Theme.IsDark);
-        var wet = Frozen(new LinearGradientBrush(Faint(blue, 0x78), Faint(blue, 0x24), 90));
+        var wet = new LinearGradientBrush(Faint(blue, 0x78), Faint(blue, 0x24), 90).Frozen();
         var bar = Math.Max(3, step * 0.46);
         for (var i = 0; i < n; i++)
             if (_hours[i].RainChance >= 10)
@@ -262,8 +261,8 @@ internal sealed class WeatherThread : FrameworkElement
         // The line, coloured by its own temperature.
         var stops = new GradientStopCollection();
         for (var i = 0; i < n; i++) if (!double.IsNaN(_hours[i].Temperature)) stops.Add(new GradientStop(Tone(_hours[i].Temperature), (double)i / (n - 1)));
-        var pen = Frozen(new Pen(new LinearGradientBrush(stops, new Point(X(0), 0), new Point(X(n - 1), 0)) { MappingMode = BrushMappingMode.Absolute }, 2.6)
-            { LineJoin = PenLineJoin.Round, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
+        var pen = new Pen(new LinearGradientBrush(stops, new Point(X(0), 0), new Point(X(n - 1), 0)) { MappingMode = BrushMappingMode.Absolute }, 2.6)
+            { LineJoin = PenLineJoin.Round, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }.Frozen();
         var geometry = new StreamGeometry();
         using (var c = geometry.Open())
         {
@@ -279,7 +278,7 @@ internal sealed class WeatherThread : FrameworkElement
                     c.BezierTo(new Point(X(from + k - 1) + step / 3, y[k - 1] + m[k - 1] / 3), new Point(X(from + k) - step / 3, y[k] - m[k] / 3), _line[from + k], true, true);
             }
         }
-        shape.DrawGeometry(null, pen, Frozen(geometry));
+        shape.DrawGeometry(null, pen, geometry.Frozen());
         if (!double.IsNaN(_line[0].Y)) shape.DrawEllipse(ink, null, _line[0], 3.4, 3.4);   // now
 
         // The highest and the lowest, and the clock along the foot.
@@ -289,7 +288,7 @@ internal sealed class WeatherThread : FrameworkElement
         if (Math.Abs(hi - lo) * step > 26) { var t = Text($"{low:0}°", 11, soft); Put(words, t, X(lo), _line[lo].Y - t.Height - 3); }
         var wettest = _hours.Select((h, i) => (h.RainChance, i)).Max();
         if (wettest.RainChance >= 30 && Math.Abs(wettest.i - hi) * step > 34 && Math.Abs(wettest.i - lo) * step > 34 && Base - _line[wettest.i].Y > 24)
-            Put(words, Text($"{wettest.RainChance}%", 10, Frozen(new SolidColorBrush(blue))), X(wettest.i), Base - 14);
+            Put(words, Text($"{wettest.RainChance}%", 10, new SolidColorBrush(blue).Frozen()), X(wettest.i), Base - 14);
         var every = step * 3 >= 48 ? 3 : step * 4 >= 44 ? 4 : 6;
         for (var i = 0; i < n; i++)
             if (_hours[i].Time.Hour % every == 0)
@@ -307,13 +306,13 @@ internal sealed class WeatherThread : FrameworkElement
         double high = _days.Max(d => d.Max), low = _days.Min(d => d.Min), span = Math.Max(high - low, 1);
         double column = ActualWidth / _days.Count, top = Head, bottom = Base - 15, wide = Math.Min(9, column * 0.2);
         double Y(double t) => bottom - (t - low) / span * (bottom - top);
-        var blue = Frozen(new SolidColorBrush(ColorMath.ForMode(Rain, Hub.Theme.IsDark)));
+        var blue = new SolidColorBrush(ColorMath.ForMode(Rain, Hub.Theme.IsDark)).Frozen();
         for (var i = 0; i < _days.Count; i++)
         {
             var d = _days[i];
             var x = column * (i + 0.5);
             double a = Y(d.Max), b = Math.Max(Y(d.Min), Y(d.Max) + wide);
-            var fill = Frozen(new LinearGradientBrush(Tone(d.Max), Tone(d.Min), 90));
+            var fill = new LinearGradientBrush(Tone(d.Max), Tone(d.Min), 90).Frozen();
             shape.DrawRoundedRectangle(fill, null, new Rect(x - wide / 2, a, wide, b - a), wide / 2, wide / 2);
             Put(words, Text($"{d.Max:0}°", 11, ink), x, a - 15);
             Put(words, Text($"{d.Min:0}°", 11, soft), x, b + 1);

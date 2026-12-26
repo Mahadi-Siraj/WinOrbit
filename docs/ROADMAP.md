@@ -9,7 +9,7 @@ Updated 26 December 2026. This is the owner's call: change it here when it chang
 ### Where things stand
 
 * **2.0.0 is released** (25 Nov 2026). It's the public version.
-* **2.1 is built but not released.** It lives on the `liquid-glass` branch, in pull request #6. Everything new in it is in [`.github/release-notes.md`](../.github/release-notes.md), "New in 2.1".
+* **3.0 is built but not released.** It lives on the `liquid-glass` branch, in pull request #6. Everything new in it is in [`.github/release-notes.md`](../.github/release-notes.md), "New in 3.0".
 * **No new features since 25 Dec 2026.** The work now is making what is there solid: bugs, motion, speed, plain code and correct documents.
 * **Health:** 0 build warnings, 3,514 tests, all passing. Stress and frame-rate results are in the [test report](TEST-REPORT.md#3b-21-checks-december-2026).
 * **Research:** [research/](research/README.md) answers the master question list (01–08) and the feature, UI and design inventory (09–14).
@@ -20,9 +20,9 @@ After the owner's weekly allowance starts again on 29 December 2026:
 
 1. **Finish the refining.** The small clean-ups that are left: one shared start and close for the frozen-screen tools, one way to write a length of time, one-shot timers through `Ui.After`, and the profile menu built in one place.
 2. **Check by hand what no test can do** (with the owner, about half an hour): drag the island, files and tickets; Win+Shift+S with Live glass on; sleep and unlock; a real call; headphones; a video in the browser with lyrics.
-3. **Get 2.1 ready.** `/code-review` in a fresh session, `/winorbit-verify`, `/winorbit-release-check`, new pictures for the README, Dependabot #5 merged or closed.
+3. **Get 3.0 ready.** `/code-review` in a fresh session, `/winorbit-verify`, `/winorbit-release-check`, new pictures for the README, Dependabot #5 merged or closed.
 4. **The short launch video**, calm product-launch style, about a minute. It comes before the release, so the release can link to it.
-5. **Release 2.1**, once the owner says so: `VERSION`, the release notes, merge into `main`. GitHub Actions builds and publishes it.
+5. **Release 3.0**, once the owner says so: `VERSION`, the release notes, merge into `main`. GitHub Actions builds and publishes it.
 6. **Trust.** Microsoft Store listing, the SignPath application, the winget package, releases only from a tag with an approval click.
 7. **Reach.** A laptop, several monitors with mixed scaling, a weak PC and Windows 10. Beta testers.
 8. **Only then new things**, one at a time, each through the [admission test](PLAYBOOK.md#feature-admission-test) and the [scoring card](research/14-feature-decisions-and-inventory.md#74-feature-comparison-framework). First in line: an activity queue (one main, two side, "+N"), a device hub with honest battery data, the island following the pointer between monitors, an ARM64 build.
@@ -31,7 +31,7 @@ Done from the earlier plan: Music Mode and its looks, safe mode, logging instead
 
 ### Waiting on the owner
 
-* The release of 2.1 and the launch video.
+* The release of 3.0 and the launch video.
 * Replace Windows' volume and brightness pop-up or not (recommendation: no).
 * Open a Microsoft Partner Center account for the Store.
 * The SignPath certificate application.
@@ -166,8 +166,8 @@ Wave 2 — **done** (17 Nov 2026):
 Wave 3 (reach and trust):
 7. **ARM64 build** (requested in threads). Cross-compiling is easy; it can't be tested without ARM hardware.
 8. **Code signing.** Unsigned self-contained .NET installers get flagged by Windows Defender (a top complaint in the NabyScape thread). This needs a certificate (cost) or the Microsoft Store.
-9. ✅ **Languages** — Spanish and others were asked for; built in 2.1.
-10. ✅ **Notifications in the island** — built in 2.1. Windows asks the user once; the Store package gets change events, and the GitHub builds ask Windows for the list every 2 seconds (10 during Do not disturb or a game), because unpackaged apps get no events. Clock-app alarms and timers show up the same way, as notifications.
+9. ✅ **Languages** — Spanish and others were asked for; built in 3.0.
+10. ✅ **Notifications in the island** — built in 3.0. Windows asks the user once; the Store package gets change events, and the GitHub builds ask Windows for the list every 2 seconds (10 during Do not disturb or a game), because unpackaged apps get no events. Clock-app alarms and timers show up the same way, as notifications.
 11. **Do not disturb on/off from the island** — Windows 11 keeps DND state in an undocumented kernel store with no public API; revisit if Microsoft documents one.
 
 Wave 4 — **done in 1.2** (18 Nov 2026): liquid spring motion, every screen edge, shapes, album colours, calendar events with reminders, weather tab, connection and radio cards.
@@ -199,22 +199,22 @@ Wave 6 — **proposed** (19 Nov 2026), from a sweep of what Notchify 5.9, NotchP
 
 Fits the rules, in suggested order:
 1. ✅ **Coding-agent tab** (NotchPixel, Halo, BuildNotch, V-Notch) — built 19 Nov 2026, off by default. One row per session of Claude Code, Codex or any tool with hooks: *needs you* / *working* / *done*, folder and the current step; a card when one needs you. The tools' hooks run `WinOrbit.exe --agent`, which writes one line to the existing local pipe, so nothing goes online. WinOrbit shows the setup to copy and never edits `~/.claude` itself. (🧪 with live Claude Code sessions in the Claude desktop app: working → done with a green rim on finishing, and a real approval prompt gave "needs you" with an orange rim for the whole wait; also checked from the installed build. In Bypass permissions mode Claude never asks, so it never shows orange. Codex not tried yet.)
-2. ✅ (2.1) **Media extras** (Notchify, Dynamic Edge, Halo). 2.1 built shuffle, repeat, the player switcher and the full lyrics view where a click on a line seeks; later also playback speed, "hide media from these apps" and a line that shows how loud the song was:
+2. ✅ (3.0) **Media extras** (Notchify, Dynamic Edge, Halo). 3.0 built shuffle, repeat, the player switcher and the full lyrics view where a click on a line seeks; later also playback speed, "hide media from these apps" and a line that shows how loud the song was:
    * shuffle, repeat and playback speed (Windows' media session already offers all three);
    * a switcher when several players are open;
    * "hide media from these apps";
    * a full lyrics view where a click on a line seeks there;
    * an optional wavy progress bar.
-3. ✅ (2.1) **Copy text from the screen** (Notchify 5.9, Nusa Smart OCR). Freeze the screen, drag a box, and copy the text in it. The same "copy text" works on images in clipboard history. Uses Windows' built-in offline OCR (`Windows.Media.Ocr`). QR codes would need a decoder written from scratch, since no NuGet packages are allowed, so they come later.
-4. ✅ (2.1) **Choose and reorder island tabs** (Notchify 5.9, Nusa). A tab that's off isn't built.
-5. ✅ (2.1) **Microphone mute shortcut** (NotchPixel Ctrl+Alt+M). A global hotkey for the existing Windows-level mute, with the call pill showing how long the call has run.
-6. ✅ (2.1) **Screen recording** (Notchify, BuildNotch). Windows screen capture plus Windows' own H.264 encoder, with system sound and the microphone. The island is already kept out of captures. Large: needs its own design and privacy section.
+3. ✅ (3.0) **Copy text from the screen** (Notchify 5.9, Nusa Smart OCR). Freeze the screen, drag a box, and copy the text in it. The same "copy text" works on images in clipboard history. Uses Windows' built-in offline OCR (`Windows.Media.Ocr`). QR codes would need a decoder written from scratch, since no NuGet packages are allowed, so they come later.
+4. ✅ (3.0) **Choose and reorder island tabs** (Notchify 5.9, Nusa). A tab that's off isn't built.
+5. ✅ (3.0) **Microphone mute shortcut** (NotchPixel Ctrl+Alt+M). A global hotkey for the existing Windows-level mute, with the call pill showing how long the call has run.
+6. ✅ (3.0) **Screen recording** (Notchify, BuildNotch). Windows screen capture plus Windows' own H.264 encoder, with system sound and the microphone. The island is already kept out of captures. Large: needs its own design and privacy section.
 7. **Stay behind windows** (V-Notch). An option to keep the island on the desktop layer under maximised apps.
 
 Possible, but each needs the owner's decision first:
 * ❌ **Phone as remote / files to phone** (NotchPixel PC Deck, Notchify, Smart Notch). Rejected by the owner on 3 Dec 2026 ([DECISIONS.md](DECISIONS.md)). Needs a listener on the local network: off by default, a one-time code in a QR, same Wi-Fi only, and a Windows Firewall prompt. It's the first thing in WinOrbit that other devices could reach, so it needs a security review before any code.
 * **Translate** (V-Notch, Halo, Nusa). Needs an online service and goes through the network gate.
-* ✅ (2.1) **Game bar** (NotchPixel's game strip). CPU, GPU, RAM and GPU temperature, Ctrl+Alt+P. Shipped without FPS: that needs ETW present events (admin or the Performance Log Users group) or code inside the game.
+* ✅ (3.0) **Game bar** (NotchPixel's game strip). CPU, GPU, RAM and GPU temperature, Ctrl+Alt+P. Shipped without FPS: that needs ETW present events (admin or the Performance Log Users group) or code inside the game.
 * **OBS recording pill** (NotchPixel). Uses OBS's own WebSocket on localhost, opt-in.
 
 Not planned:
@@ -222,7 +222,7 @@ Not planned:
 * **Discord call controls.** Discord's RPC needs an approved client.
 * **Web drawer.** Needs WebView2, a NuGet package.
 * **Taskbar replacement.** Planned from 11 to 24 Dec 2026 as Taskbar-free mode with a dock, then dropped: Windows' taskbar can be hidden but not removed ([DECISIONS.md](DECISIONS.md)). Other apps' tray icons still can't be shown: that needs undocumented Explorer internals.
-* **Verification-code buttons.** Notifications arrive since 2.1, but a button that copies a code out of one is not planned yet: it would mean reading message text for numbers, which needs its own privacy review.
+* **Verification-code buttons.** Notifications arrive since 3.0, but a button that copies a code out of one is not planned yet: it would mean reading message text for numbers, which needs its own privacy review.
 
 Still open:
 1. **Island follows the cursor between monitors** — each display already gets its own island; a "follow the pointer" mode needs a multi-monitor PC to test.
@@ -251,7 +251,7 @@ Still open:
 * 🧪 Trial note: a second copy of WinOrbit started beside the running one has its main window fall back to software rendering on the test PC (the same with the last commit), so the first-start liquid sample was checked there only in software mode, where it says it can't show the lens.
 * ✅ **Fixed**: on a PC where Windows lists the graphics card as attached to the desktop but no monitor under it, `RenderGuard` thought the screen was off and never ran, so a blank settings window was not rescued, and Live glass used the same check. The screen now counts as showing when the display configuration has an active path to an available monitor (`Native.ShownDisplayTargets`). Not tested: a DisplayPort monitor switched off.
 
-2.1 — **built** (3–7 Dec 2026), committed 11 Dec 2026 on the `liquid-glass` branch, not released yet. Full list in the draft release notes ([.github/release-notes.md](../.github/release-notes.md)):
+3.0 — **built** (3–7 Dec 2026), committed 11 Dec 2026 on the `liquid-glass` branch, not released yet. Full list in the draft release notes ([.github/release-notes.md](../.github/release-notes.md)):
 * ✅ Copy text from screen (Ctrl+Alt+T), screenshots and screen recording (Ctrl+Alt+S), the game bar (Ctrl+Alt+P).
 * ✅ Full music view; live activities from scripts and apps ([PIPE-PROTOCOL.md](PIPE-PROTOCOL.md)); AI chat (local model or your own key); AI usage for Claude Code; Windows notifications on the island.
 * ✅ Colour palettes (Catppuccin, Nord, Dracula, Tokyo Night, Gruvbox, Rosé Pine, Solarized); the phone-style Control Centre; choose and reorder tabs; open size; two live activities at once; touch physics on switches and sliders; Calm motion.

@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 using WinOrbit.Wallpaper;
+using WinOrbit.Design;
 
 namespace WinOrbit.Island;
 
@@ -53,7 +54,7 @@ internal sealed class RoomStage : WordStage
             Color colour = Shade(stage.Accent, line.Text), edge = Edge(colour);
             var wash = new RadialGradientBrush { RadiusX = 0.78, RadiusY = 0.82 };
             foreach (var (at, k) in new[] { (0.0, 0.93), (0.45, 0.86), (0.8, 0.3), (1.0, 0.0) }) wash.GradientStops.Add(new GradientStop(ColorMath.Lerp(edge, Colors.Black, k), at));
-            _light = Drawn(dc => dc.DrawRectangle(Frozen(wash), null, new Rect(0, 0, wide, high)));
+            _light = Drawn(dc => dc.DrawRectangle(wash.Frozen(), null, new Rect(0, 0, wide, high)));
             Root.Children.Add(_light);
 
             var key = SceneTiming.Held(line.Words, SceneTiming.Large(line.Words), true);
@@ -69,7 +70,7 @@ internal sealed class RoomStage : WordStage
             for (var half = 0; half < 2; half++)
             {
                 var area = half == 0 ? new Rect(-wide, -size, wide * 2, size) : new Rect(-wide, 0, wide * 2, size);
-                var part = new ContainerVisual { Clip = Frozen(new RectangleGeometry(area)), Transform = half == 0 ? _top : _bottom };
+                var part = new ContainerVisual { Clip = new RectangleGeometry(area).Frozen(), Transform = half == 0 ? _top : _bottom };
                 var dim = Drawn(dc => big.Draw(dc, White));
                 dim.Opacity = 0.34;
                 part.Children.Add(dim);
@@ -78,7 +79,7 @@ internal sealed class RoomStage : WordStage
                 _words.Children.Add(part);
             }
             foreach (var w in _small) _words.Children.Add(w.Paint(White).Root);
-            _words.Transform = new TransformGroup { Children = { _grow, Frozen(new TranslateTransform(stage.Middle.X, stage.Middle.Y)) } };
+            _words.Transform = new TransformGroup { Children = { _grow, new TranslateTransform(stage.Middle.X, stage.Middle.Y).Frozen() } };
             Root.Children.Add(_words);
         }
 

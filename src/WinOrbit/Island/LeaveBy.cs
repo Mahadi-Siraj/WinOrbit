@@ -91,8 +91,4 @@ internal static class LeaveBy
 
     /// <summary>One step longer; after the longest, none again.</summary>
     internal static int Step(int minutes) => Steps.FirstOrDefault(s => s > minutes);
-
-    /// <summary>"20 min", "1 h", "1 h 30 min".</summary>
-    internal static string Length(int minutes) =>
-        minutes < 60 ? Lang.F($"{minutes} min") : $"{minutes / 60} h{(minutes % 60 > 0 ? Lang.F($" {minutes % 60} min") : "")}";
 }

@@ -75,11 +75,11 @@ internal sealed class DayLine : FrameworkElement
 {
     private static readonly DependencyProperty InkProperty = DependencyProperty.Register("Ink", typeof(Brush), typeof(DayLine),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));   // a new theme draws the line anew
-    private static readonly DependencyProperty DrawnProperty = Anim("Drawn", 1);
-    private static readonly DependencyProperty LiftProperty = Anim("Lift", 1);
+    private static readonly DependencyProperty DrawnProperty = Anim("Drawn");
+    private static readonly DependencyProperty LiftProperty = Anim("Lift");
 
-    private static DependencyProperty Anim(string name, double start) => DependencyProperty.Register(name, typeof(double), typeof(DayLine),
-        new FrameworkPropertyMetadata(start, FrameworkPropertyMetadataOptions.AffectsRender));
+    private static DependencyProperty Anim(string name) => DependencyProperty.Register(name, typeof(double), typeof(DayLine),
+        new FrameworkPropertyMetadata(1.0, FrameworkPropertyMetadataOptions.AffectsRender));
 
     private double Drawn => (double)GetValue(DrawnProperty);
     private double Lift => (double)GetValue(LiftProperty);
@@ -262,7 +262,7 @@ internal sealed class DayLine : FrameworkElement
 
     private void DrawPast(DrawingContext dc, double now, double y0, Color ground)
     {
-        var free = new SolidColorBrush(ground); free.Freeze();
+        var free = ground.Solid();
         var x = 0.0;
         for (var i = 0; i < _stretches.Count; i++)
         {
@@ -315,15 +315,13 @@ internal sealed class DayLine : FrameworkElement
             if (y0 - top > 1)
             {
                 dc.DrawGeometry(Fade(colour, chosen || _over && s.Piece == _hover ? 0.42 : 0.22, 0.02, top, y0), null, area);
-                dc.DrawGeometry(null, Pen(joins ? Solid(colour) : Rise(colour, ground, top, y0), chosen ? 4 : 3), line);
+                dc.DrawGeometry(null, Pen(joins ? colour.Solid() : Rise(colour, ground, top, y0), chosen ? 4 : 3), line);
             }
-            else dc.DrawGeometry(null, Pen(Solid(colour), 3), line);
+            else dc.DrawGeometry(null, Pen(colour.Solid(), 3), line);
             x = live || joined ? s.To : s.To + fall;
         }
         if (_live is null && now > x) dc.DrawLine(Pen(free, 2), new Point(x, y0), new Point(now, y0));
     }
-
-    private static Brush Solid(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
 
     private static Pen Pen(Brush b, double width)
     {

@@ -216,7 +216,7 @@ public sealed class WeatherService
         return list;
     }
 
-    private static string Str(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+    private static string Str(JsonElement e, string name) => e.Text(name) ?? "";
 
     /// <summary>Current conditions; cached for 30 minutes so a visible widget makes at most two requests an hour.</summary>
     public Task<WeatherReport?> GetAsync(bool force = false)

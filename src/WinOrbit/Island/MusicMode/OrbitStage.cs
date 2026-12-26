@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using WinOrbit.Design;
 
 namespace WinOrbit.Island;
 
@@ -33,20 +34,20 @@ internal sealed class OrbitStage : WordStage
     {
         double r = Planet * Unit, rx = ActualWidth * 0.36, ry = ActualHeight * 0.17;
         var ink = Ink(Accent);
-        var ring = Frozen(new Pen(Paint(ink, 0.3), 1.6 * Unit));
+        var ring = new Pen(Paint(ink, 0.3), 1.6 * Unit).Frozen();
         var planet = Drawn(dc =>
         {
-            dc.PushTransform(Frozen(new RotateTransform(Tilt)));
+            dc.PushTransform(new RotateTransform(Tilt).Frozen());
             dc.DrawEllipse(null, ring, default, rx, ry);
             dc.Pop();
-            var fill = Art is null ? (Brush)Paint(ink) : Frozen(new ImageBrush(Art) { Stretch = Stretch.UniformToFill });
+            var fill = Art is null ? (Brush)Paint(ink) : new ImageBrush(Art) { Stretch = Stretch.UniformToFill }.Frozen();
             dc.DrawEllipse(fill, null, default, r, r);
             // Lit from the top left, dark on the far side.
             var shade = new RadialGradientBrush { GradientOrigin = new Point(0.3, 0.25), Center = new Point(0.38, 0.34), RadiusX = 0.75, RadiusY = 0.75 };
             shade.GradientStops.Add(new GradientStop(Color.FromArgb(70, 255, 255, 255), 0));
             shade.GradientStops.Add(new GradientStop(Color.FromArgb(0, 0, 0, 0), 0.4));
             shade.GradientStops.Add(new GradientStop(Color.FromArgb(210, 0, 0, 0), 1));
-            dc.DrawEllipse(Frozen(shade), null, default, r, r);
+            dc.DrawEllipse(shade.Frozen(), null, default, r, r);
         });
         planet.Transform = new TransformGroup { Children = { _pulse, new TranslateTransform(ActualWidth / 2, ActualHeight * 0.43) } };
         return planet;

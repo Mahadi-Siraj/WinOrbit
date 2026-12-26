@@ -26,7 +26,7 @@ public static class AppIcons
     public static Task<ImageSource?> ThumbnailAsync(string path, int size = 256) => LoadAsync(path, size, 0x8 | 0x1);
 
     /// <summary>What Explorer shows for a file: the picture itself, or the icon of its kind. UI thread, without holding it up.</summary>
-    public static Task<ImageSource?> PictureAsync(string path, int size = 64) => LoadAsync(path, size, 0x1);        // SIIGBF_BIGGERSIZEOK
+    public static Task<ImageSource?> PictureAsync(string path) => LoadAsync(path, 64, 0x1);        // SIIGBF_BIGGERSIZEOK
 
     private static async Task<ImageSource?> LoadAsync(string path, int size, int flags)
     {

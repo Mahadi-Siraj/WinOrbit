@@ -1,3 +1,5 @@
+using static WinOrbit.Design.Physics;
+
 namespace WinOrbit.Skylight;
 
 /// <summary>
@@ -63,6 +65,4 @@ internal sealed class SkyView
 
     /// <summary>How many pixels a degree takes in the middle.</summary>
     internal double Degree => _focus * Aim.Rad;
-
-    internal static double Smooth(double from, double to, double v) { v = Math.Clamp((v - from) / (to - from), 0, 1); return v * v * (3 - 2 * v); }
 }

@@ -370,8 +370,7 @@ internal sealed class PhotoPrint : FrameworkElement
         Opacity = 0;
         Motion.To(this, OpacityProperty, 1, 260);
         _grow.ScaleX = _grow.ScaleY = 0.92;
-        Springs.To(_grow, ScaleTransform.ScaleXProperty, 1, 0.4, 0.8);
-        Springs.To(_grow, ScaleTransform.ScaleYProperty, 1, 0.4, 0.8);
+        Springs.Scale(_grow, 1, 0.4, 0.8);
     }
 
     /// <summary>Flicked off the top, to the side it leans to.</summary>

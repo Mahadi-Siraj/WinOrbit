@@ -1,4 +1,4 @@
-# Test & performance report — WinOrbit 1.0 → 2.1 (in progress)
+# Test & performance report — WinOrbit 1.0 → 3.0 (in progress)
 
 **Test machine:** Windows 11 Home build 26300 · Intel Core i5-12400F (6C/12T) · NVIDIA GeForce GTX 1660 SUPER (driver 32.0.16.1047) · 16 GB RAM · NVMe SSD · one 1920×1080 display at 100 % scaling, 60 Hz · Wallpaper Engine running a black-and-white live wallpaper · Rainmeter tested with a throw-away **portable** Rainmeter 4.5.28 (official signed release) in a temporary folder, removed afterwards.
 
@@ -69,9 +69,9 @@ Re-check after adding live activities (volume meter, privacy dot, reactive bars,
 
 ## 2. Automated tests — 3,514 passing (26 Dec 2026; 3,320 on 25 Dec, 1,377 on 23 Dec, 833 on 11 Dec, 322 on 20 Nov, 85 at 1.0)
 
-**23 December 2026:** all 1,377 tests passed on the 2.1 branch, with Music Mode and the higher frame rates in. One timing test (`Short_waits_end_on_time`) had failed once while the PC was busy; it now allows for a busy PC.
+**23 December 2026:** all 1,377 tests passed on the 3.0 branch, with Music Mode and the higher frame rates in. One timing test (`Short_waits_end_on_time`) had failed once while the PC was busy; it now allows for a busy PC.
 
-**11 December 2026:** `dotnet build WinOrbit.sln` gave 0 warnings and 0 errors, and `dotnet test tests\WinOrbit.Tests` passed 833 of 833, on the 2.1 branch with SDK 10.0.404 (pinned in `global.json`). The 2.1 features have their own test classes: `ScreenTextTests`, `CaptureTests`, `MusicViewTests`, `AppActivityTests`, `AiChatTests`, `AiUsageTests`, `WinNotificationsTests`, `PaletteThemeTests`, `GameBarTests`, `PhysicsTests`. The table below is the 1.3 breakdown and is not kept up to date per test.
+**11 December 2026:** `dotnet build WinOrbit.sln` gave 0 warnings and 0 errors, and `dotnet test tests\WinOrbit.Tests` passed 833 of 833, on the 3.0 branch with SDK 10.0.404 (pinned in `global.json`). The 3.0 features have their own test classes: `ScreenTextTests`, `CaptureTests`, `MusicViewTests`, `AppActivityTests`, `AiChatTests`, `AiUsageTests`, `WinNotificationsTests`, `PaletteThemeTests`, `GameBarTests`, `PhysicsTests`. The table below is the 1.3 breakdown and is not kept up to date per test.
 
 `dotnet test tests/WinOrbit.Tests` (also run by `tools/build-release.ps1`, in Release):
 
@@ -154,9 +154,9 @@ Re-check after adding live activities (volume meter, privacy dot, reactive bars,
 | Media details race (20 Nov) | a demo player started after WinOrbit, then a second player swapped in while the first was still loading; 16 runs of a stress script that starts players at random moments | **Found and fixed:** a progress or play/pause update arriving while the title and cover were still loading cancelled that load, so the island kept the previous app's title or showed no cover. Only refreshes that write the title and cover now replace one in flight (two new unit tests). After the fix the right title and cover appeared in 16 of 16 runs |
 | Live glass cost (25 Nov) | release trial copies of the code before and after, island + clock, calendar, system and media glass widgets, Live glass on, 20 s per run, before and after taking turns; a test picture moving everywhere, one moving only at the right edge, and the Wallpaper Engine wallpaper; a trial-only check that compared every glass's part of its window's picture with the newest picture after every update, under motion and eight island previews; "Screenshot with WinOrbit" over a still test picture | ✅ Liquid Clear, moving everywhere: 25.1 → 18.9 % of one core (4 runs each); moving at the edge: Pure Liquid Glass 10.7 → 5.2 %, Liquid Clear 24.3 → 7.6 %; Pure moving everywhere unchanged (10.8 → 10.7 %, every glass's part changes each time); off: 3.8 %. The Wallpaper Engine scene was nearly still that day, so before, after and off were all 3–5 %. Check: about 13,000 comparisons, none stale. Screenshots: the glass is pixel-identical; the only differences are the clock's minute, the CPU ring's figure and at most 2/255 where the moving wallpaper shows behind the island. Memory: Pure ~25 MB less private memory (no more large buffer each picture), Liquid Clear ~15 MB more (each glass window keeps its own copy) |
 
-## 3b. 2.1 checks (December 2026)
+## 3b. 3.0 checks (December 2026)
 
-The 2.1 features were tried on screen on the test machine while they were built (3–7 December 2026), but those checks were not written up row by row here. Before 2.1 is released, `/winorbit-verify` and `/winorbit-release-check` must be run and their results added to this section. Recorded so far:
+The 3.0 features were tried on screen on the test machine while they were built (3–7 December 2026), but those checks were not written up row by row here. Before 3.0 is released, `/winorbit-verify` and `/winorbit-release-check` must be run and their results added to this section. Recorded so far:
 
 | What | How | Result |
 |---|---|---|
@@ -197,8 +197,8 @@ Still untidy, none of it a known fault: the frozen-screen tools each start and c
 | Windows 10 | Not available. The app targets 10 2004+; Mica/Acrylic fall back to WinOrbit's own glass there. |
 | Microphone pill in a real call; swipe-to-skip with music playing | Only the previews and the wheel path were checked (sideways scroll reaches the skip code; nothing was playing). |
 | Pipe cards from another computer | Only one PC. The pipe admits only the current user and WinOrbit hangs up on remote clients, but that branch was not exercised. |
-| By hand (2.1) | Dragging the island, files and tickets with a real mouse, Win+Shift+S with Live glass on, sleep and unlock, a real call, headphones, a video in the browser with lyrics: not done since the last changes. |
+| By hand (3.0) | Dragging the island, files and tickets with a real mouse, Win+Shift+S with Live glass on, sleep and unlock, a real call, headphones, a video in the browser with lyrics: not done since the last changes. |
 | Live glass: turning it off without restarting, fullscreen pause, several monitors, Windows 10 | The off switch removes the capture marks and stops capture (code path; checked only by restarting). Fullscreen and screen-off pauses are unit-tested decisions, not watched live. One monitor only. Windows 10 isn't available; the setting is disabled there. |
 | Curved glass under software rendering | The shader is switched off whenever a window renders in software (checked in code, and by the `Switched` event); not forced on this PC. |
-| 2.1 on Windows 10, laptops, several monitors | Same limits as the rest of this report: one desktop PC, one 1080p screen. A Windows 10 virtual machine (VirtualBox is installed) is planned. |
+| 3.0 on Windows 10, laptops, several monitors | Same limits as the rest of this report: one desktop PC, one 1080p screen. A Windows 10 virtual machine (VirtualBox is installed) is planned. |
 | Long-running stability | 5-minute benchmarks plus ~45 minutes of continuous development sessions without crash or handle growth; no multi-day soak test. |

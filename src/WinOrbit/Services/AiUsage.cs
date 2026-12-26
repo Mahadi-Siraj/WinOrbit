@@ -188,7 +188,7 @@ public sealed class AiUsage : IDisposable
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("type", out var type) || type.GetString() != "assistant") return null;
             if (!root.TryGetProperty("message", out var msg) || msg.ValueKind != JsonValueKind.Object) return null;
             if (!msg.TryGetProperty("usage", out var usage) || usage.ValueKind != JsonValueKind.Object) return null;
-            var model = msg.TryGetProperty("model", out var m) && m.ValueKind == JsonValueKind.String ? m.GetString() ?? "" : "";
+            var model = msg.Text("model") ?? "";
             if (model.Length == 0 || model.StartsWith('<')) return null;
             if (!root.TryGetProperty("timestamp", out var ts) || ts.ValueKind != JsonValueKind.String || !DateTime.TryParse(ts.GetString(), null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var at)) return null;
             static long N(JsonElement u, string name) => u.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var x) ? Math.Max(0, x) : 0;
@@ -301,10 +301,7 @@ public sealed class AiUsage : IDisposable
     internal static string Left(TimeSpan t)
     {
         if (t <= TimeSpan.FromMinutes(1)) return Lang.T("under a minute");
-        var h = (int)t.TotalHours;
-        var min = t.Minutes + (t.Seconds > 0 ? 1 : 0);
-        if (min == 60) { h++; min = 0; }
-        return h > 0 ? (min > 0 ? Lang.F($"{h} h {min} min") : $"{h} h") : Lang.F($"{min} min");
+        return Fmt.Length((int)Math.Ceiling(t.TotalMinutes));
     }
 
     /// <summary>Follow new writes while someone is looking (the Usage tab is open); stop when they aren't.</summary>

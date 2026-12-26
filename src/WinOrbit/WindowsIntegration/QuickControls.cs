@@ -74,7 +74,7 @@ public static class QuickControls
     // Windows keeps night-light state in a small CloudStore blob. There is no public API; this flips the same
     // fields Windows' own toggle flips. The blob is validated first and the original is saved once, so a
     // format change in a future Windows makes the tile fall back to opening Settings instead of writing.
-    private const string NightKey = @"Software\Microsoft\Windows\CurrentVersion\CloudStore\Store\DefaultAccount\Current\default$windows.data.bluelightreduction.bluelightreductionstate\windows.data.bluelightreduction.bluelightreductionstate";
+    internal const string NightKey = @"Software\Microsoft\Windows\CurrentVersion\CloudStore\Store\DefaultAccount\Current\default$windows.data.bluelightreduction.bluelightreductionstate\windows.data.bluelightreduction.bluelightreductionstate";
 
     private static byte[]? NightBlob()
     {

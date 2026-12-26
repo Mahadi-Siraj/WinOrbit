@@ -22,8 +22,6 @@ public partial class IslandWindow
     private Brush? _skyWash;
     private string _skyKey = "";
 
-    private static T Frozen<T>(T f) where T : Freezable { f.Freeze(); return f; }
-
     private static readonly Color RainBlue = Color.FromRgb(0x5A, 0xA9, 0xFF);
 
     /// <summary>Rain (or snow) is likely soon while it's dry now: a card, once per spell.</summary>
@@ -209,7 +207,7 @@ public partial class IslandWindow
             >= 95 => Color.FromRgb(0xB7, 0x94, 0xF6),
             _ => Color.FromRgb(0xA9, 0xB8, 0xCC),
         };
-        return Frozen(new SolidColorBrush(ColorMath.ForMode(c, Hub.Theme.IsDark)));
+        return new SolidColorBrush(ColorMath.ForMode(c, Hub.Theme.IsDark)).Frozen();
     }
 
     /// <summary>The sky behind the glass for a condition: (top-left light, middle, far corner).</summary>

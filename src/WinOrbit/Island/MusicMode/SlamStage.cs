@@ -123,23 +123,23 @@ internal sealed class SlamStage : LyricStage
             var text = plan.Text.Trim(',', '.', ';', ':').ToUpperInvariant();
             var word = Set(text, full, dpi);
             if (word.Width > room) word = Set(text, BigWordStage.Fit(word.Width, full, room), dpi);
-            _word = new ContainerVisual { Opacity = 0, Transform = new TransformGroup { Children = { _slam, Frozen(new RotateTransform(Math.Abs(tilt) * (word.Width > _w * 0.6 ? 0.45 : 1) * _away)) } } };
+            _word = new ContainerVisual { Opacity = 0, Transform = new TransformGroup { Children = { _slam, new RotateTransform(Math.Abs(tilt) * (word.Width > _w * 0.6 ? 0.45 : 1) * _away).Frozen() } } };
             var body = new DrawingVisual();
             using (var dc = body.RenderOpen())
             {
                 // The sticker's thickness: the word again and again, one step further each time.
                 var deep = word.Size * 0.055;
                 var steps = (int)Math.Clamp(Math.Ceiling(deep * dpi / 1.5), 4, 14);
-                var edge = Frozen(new SolidColorBrush(side));
+                var edge = new SolidColorBrush(side).Frozen();
                 for (var k = steps; k > 0; k--)
                 {
-                    dc.PushTransform(Frozen(new TranslateTransform(deep * k / steps, deep * k / steps)));
+                    dc.PushTransform(new TranslateTransform(deep * k / steps, deep * k / steps).Frozen());
                     word.Draw(dc, edge);
                     dc.Pop();
                 }
-                word.Draw(dc, Frozen(new SolidColorBrush(face)));
+                word.Draw(dc, new SolidColorBrush(face).Frozen());
             }
-            body.CacheMode = Frozen(new BitmapCache(Math.Max(1, dpi)));
+            body.CacheMode = new BitmapCache(Math.Max(1, dpi)).Frozen();
             _word.Children.Add(body);
             Root.Children.Add(_word);
             Loose.Add((_word, word.Width, word.Size * 0.72));
@@ -158,14 +158,14 @@ internal sealed class SlamStage : LyricStage
                 var edge = Math.Max(0, _w / 2 - label.Width / 2 - 40 * unit);
                 var slap = new ScaleTransform();
                 double half = word.Width, tall = word.Size * 0.72, x = Math.Clamp(half * spots[i].X, -edge, edge);
-                var visual = new ContainerVisual { Opacity = 0, Transform = new TransformGroup { Children = { slap, Frozen(new RotateTransform(-_away * (3 + (seed >> (9 + i * 2)) % 5))), Frozen(new TranslateTransform(x, tall * spots[i].Y)) } } };
+                var visual = new ContainerVisual { Opacity = 0, Transform = new TransformGroup { Children = { slap, new RotateTransform(-_away * (3 + (seed >> (9 + i * 2)) % 5)).Frozen(), new TranslateTransform(x, tall * spots[i].Y).Frozen() } } };
                 var paper = new DrawingVisual();
                 using (var dc = paper.RenderOpen())
                 {
                     var box = new Rect(-label.Width / 2 - 20 * unit, -34 * unit, label.Width + 40 * unit, 68 * unit);
-                    dc.DrawRoundedRectangle(Frozen(new SolidColorBrush(Color.FromArgb(120, 0, 0, 0))), null, Rect.Offset(box, 5 * unit, 6 * unit), 9 * unit, 9 * unit);
-                    dc.DrawRoundedRectangle(Frozen(new SolidColorBrush(tag)), null, box, 9 * unit, 9 * unit);
-                    label.Draw(dc, Frozen(new SolidColorBrush(SurfaceTokens.OnAccent(tag))));
+                    dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(120, 0, 0, 0)).Frozen(), null, Rect.Offset(box, 5 * unit, 6 * unit), 9 * unit, 9 * unit);
+                    dc.DrawRoundedRectangle(new SolidColorBrush(tag).Frozen(), null, box, 9 * unit, 9 * unit);
+                    label.Draw(dc, new SolidColorBrush(SurfaceTokens.OnAccent(tag)).Frozen());
                 }
                 visual.Children.Add(paper);
                 Root.Children.Add(visual);

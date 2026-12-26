@@ -96,12 +96,12 @@ public sealed class RoundToggle : StackPanel, IQuickToggle
         var sheen = new Ellipse
         {
             IsHitTestVisible = false,
-            Fill = Frozen(new LinearGradientBrush(new GradientStopCollection
+            Fill = new LinearGradientBrush(new GradientStopCollection
             {
                 new(Color.FromArgb(0x3A, 0xFF, 0xFF, 0xFF), 0), new(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0.5), new(Color.FromArgb(0x1E, 0, 0, 0), 1),
-            }, 90)),
+            }, 90).Frozen(),
         };
-        var rim = new Ellipse { StrokeThickness = 1, IsHitTestVisible = false, Stroke = Frozen(new LinearGradientBrush(Color.FromArgb(0x70, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x10, 0xFF, 0xFF, 0xFF), 90)) };
+        var rim = new Ellipse { StrokeThickness = 1, IsHitTestVisible = false, Stroke = new LinearGradientBrush(Color.FromArgb(0x70, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x10, 0xFF, 0xFF, 0xFF), 90).Frozen() };
         _icon.Content = Icon(glyph, size * 0.4);
         _disc.Children.Add(_glass);
         _disc.Children.Add(_fill);
@@ -153,13 +153,12 @@ public sealed class RoundToggle : StackPanel, IQuickToggle
                 Springs.Stop(_fillScale, ScaleTransform.ScaleXProperty);
                 Springs.Stop(_fillScale, ScaleTransform.ScaleYProperty);
                 _fillScale.ScaleX = _fillScale.ScaleY = 0.3;
-                Springs.To(_fillScale, ScaleTransform.ScaleXProperty, 1, 0.38, 0.72);
-                Springs.To(_fillScale, ScaleTransform.ScaleYProperty, 1, 0.38, 0.72);
+                Springs.Scale(_fillScale, 1, 0.38, 0.72);
                 Motion.To(_fill, OpacityProperty, 1, 140);
             }
             else Motion.To(_fill, OpacityProperty, value ? 1 : 0, 260, Motion.Settle);
             if (_icon.Content is not FrameworkElement icon) return;
-            if (value && _tint is { } tint) Paint(icon, Frozen(new SolidColorBrush(ControlTint.GlyphOn(tint))));
+            if (value && _tint is { } tint) Paint(icon, new SolidColorBrush(ControlTint.GlyphOn(tint)).Frozen());
             else Recolour(icon, value ? "T.OnAccent" : "T.Text");
         }
     }
@@ -171,7 +170,7 @@ public sealed class RoundToggle : StackPanel, IQuickToggle
         set
         {
             _tint = value;
-            if (value is { } c) _fill.Fill = Frozen(new SolidColorBrush(c));
+            if (value is { } c) _fill.Fill = new SolidColorBrush(c).Frozen();
             else _fill.SetResourceReference(Shape.FillProperty, "T.Accent");
             IsOn = _on;
         }
@@ -206,23 +205,20 @@ public sealed class RoundToggle : StackPanel, IQuickToggle
         Toggled?.Invoke();
         if (_on != was && !Motion.Still)
         {
-            Springs.Kick(_scale, ScaleTransform.ScaleXProperty, _on ? 1.1 : 0.94, 1, 0.34, 0.5);
-            Springs.Kick(_scale, ScaleTransform.ScaleYProperty, _on ? 1.1 : 0.94, 1, 0.34, 0.5);
+            Springs.KickScale(_scale, _on ? 1.1 : 0.94, 1, 0.34, 0.5);
         }
     }
 
     private void Press()
     {
         var to = Physics.PressScale(_disc.Width, 3.5);
-        Springs.To(_scale, ScaleTransform.ScaleXProperty, to, 0.16, 1);
-        Springs.To(_scale, ScaleTransform.ScaleYProperty, to, 0.16, 1);
+        Springs.Scale(_scale, to, 0.16, 1);
     }
 
     private void Release()
     {
         var damping = IslandTuning.Feel(Hub.Settings.Island).TapDamping;
-        Springs.To(_scale, ScaleTransform.ScaleXProperty, 1, 0.36, damping);
-        Springs.To(_scale, ScaleTransform.ScaleYProperty, 1, 0.36, damping);
+        Springs.Scale(_scale, 1, 0.36, damping);
     }
 
     /// <summary>A Segoe Fluent glyph, or a 24×24 line icon (path data starting with "M").</summary>
@@ -251,8 +247,6 @@ public sealed class RoundToggle : StackPanel, IQuickToggle
         if (icon is TextBlock t) t.SetResourceReference(TextBlock.ForegroundProperty, brush);
         else if (icon is Viewbox { Child: Canvas { Children: [Path p] } }) p.SetResourceReference(Shape.StrokeProperty, brush);
     }
-
-    private static T Frozen<T>(T f) where T : Freezable { f.Freeze(); return f; }
 }
 
 /// <summary>
@@ -312,20 +306,20 @@ public sealed class PillSlider : Grid
         _fill.SetResourceReference(Border.BackgroundProperty, "T.Accent");
         _fill.Child = new Border
         {
-            Background = Frozen(new LinearGradientBrush(new GradientStopCollection
+            Background = new LinearGradientBrush(new GradientStopCollection
             {
                 new(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF), 0), new(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0.35), new(Color.FromArgb(0x22, 0, 0, 0), 1),
-            }, 90)),
+            }, 90).Frozen(),
         };
         _clip = new Border { ClipToBounds = true, Child = new Grid { Children = { _track, _fill } } };
         Children.Add(_clip);
         Children.Add(new Border
         {
             IsHitTestVisible = false, BorderThickness = new Thickness(1),
-            BorderBrush = Frozen(new LinearGradientBrush(new GradientStopCollection
+            BorderBrush = new LinearGradientBrush(new GradientStopCollection
             {
                 new(Color.FromArgb(0x70, 0xFF, 0xFF, 0xFF), 0), new(Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF), 0.5), new(Color.FromArgb(0x2C, 0xFF, 0xFF, 0xFF), 1),
-            }, 90)),
+            }, 90).Frozen(),
         }.With(b => SizeChanged += (_, e) => b.CornerRadius = new CornerRadius(Radius(e.NewSize.Width))));
         _icon = RoundToggle.Icon(glyph, 20);
         _icon.VerticalAlignment = VerticalAlignment.Bottom;
@@ -374,8 +368,7 @@ public sealed class PillSlider : Grid
         {
             _dragging = false;
             var damping = IslandTuning.Feel(Hub.Settings.Island).TapDamping;
-            Springs.To(_scale, ScaleTransform.ScaleXProperty, 1, 0.34, damping);
-            Springs.To(_scale, ScaleTransform.ScaleYProperty, 1, 0.34, damping);
+            Springs.Scale(_scale, 1, 0.34, damping);
         };
         MouseWheel += (_, e) => { if (IsEnabled) { Set(_level + Math.Sign(e.Delta) * 4, true); e.Handled = true; } };
         KeyDown += (_, e) =>
@@ -444,11 +437,9 @@ public sealed class PillSlider : Grid
         var covered = _fill.Height > 14 + 20 * 0.7;
         if (covered == _covered && _paintedTint == CoveredTint) { ToolTip = $"{_name} {_level:0}%"; return; }
         _covered = covered; _paintedTint = CoveredTint;
-        if (covered && CoveredTint is { } tint) RoundToggle.Paint(_icon, Frozen(new SolidColorBrush(tint)));
-        else if (covered && _fillKey != "T.Accent" && TryFindResource(_fillKey) is SolidColorBrush fill) RoundToggle.Paint(_icon, Frozen(new SolidColorBrush(ControlTint.GlyphOn(fill.Color))));
+        if (covered && CoveredTint is { } tint) RoundToggle.Paint(_icon, new SolidColorBrush(tint).Frozen());
+        else if (covered && _fillKey != "T.Accent" && TryFindResource(_fillKey) is SolidColorBrush fill) RoundToggle.Paint(_icon, new SolidColorBrush(ControlTint.GlyphOn(fill.Color)).Frozen());
         else RoundToggle.Recolour(_icon, covered ? "T.OnAccent" : "T.Text");
         ToolTip = $"{_name} {_level:0}%";
     }
-
-    private static T Frozen<T>(T f) where T : Freezable { f.Freeze(); return f; }
 }

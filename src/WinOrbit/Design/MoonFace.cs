@@ -1,3 +1,5 @@
+using static WinOrbit.Design.Physics;
+
 namespace WinOrbit.Design;
 
 /// <summary>
@@ -68,8 +70,6 @@ internal static class MoonFace
 
     private static int Pack(double a, double r, double g, double b) =>
         (int)(a * 255 + 0.5) << 24 | (int)(Math.Min(1, r) * a * 255 + 0.5) << 16 | (int)(Math.Min(1, g) * a * 255 + 0.5) << 8 | (int)(Math.Min(1, b) * a * 255 + 0.5);
-
-    private static double Smooth(double from, double to, double v) { v = Math.Clamp((v - from) / (to - from), 0, 1); return v * v * (3 - 2 * v); }
 
     private static (double X, double Y, double Z) Spot(double lat, double lon)
     {

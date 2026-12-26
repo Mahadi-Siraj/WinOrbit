@@ -5,6 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
+using WinOrbit.Wallpaper;
 
 namespace WinOrbit.Design;
 
@@ -23,6 +24,22 @@ public static class Glyph
         Shield = "", Warning = "", Error = "", Link = "", Music = "", List = "", Launch = "",
         Chip = "", Diagnostic = "", Monitor = "", Cloud = "", Page = "",
         Share = "", Photo = "", Ethernet = "", Battery = "", Sound = "", Keyboard = "";
+}
+
+public static class Freezing
+{
+    /// <summary>Freeze and return, so it costs nothing to share and draw.</summary>
+    public static T Frozen<T>(this T f) where T : Freezable
+    {
+        if (!f.IsFrozen) f.Freeze();
+        return f;
+    }
+
+    /// <summary>A frozen brush of this colour.</summary>
+    public static SolidColorBrush Solid(this Color c) => new SolidColorBrush(c).Frozen();
+
+    /// <summary>A frozen brush of this colour at <paramref name="opacity"/> (0–1).</summary>
+    public static SolidColorBrush Solid(this Color c, double opacity) => c.Alpha(opacity).Solid();
 }
 
 /// <summary>A tiny filled line chart. Redraws only when <see cref="Update"/> is called.</summary>
@@ -334,6 +351,9 @@ public sealed class MonthView : Grid
 /// <summary>Small UI construction helpers for code-built views.</summary>
 public static class Ui
 {
+    /// <summary>The theme's accent colour as the app's own resources have it.</summary>
+    internal static Color Accent => (Application.Current?.TryFindResource("T.Accent") as SolidColorBrush)?.Color ?? Color.FromRgb(0x5B, 0x9B, 0xF8);
+
     /// <summary>Do <paramref name="act"/> once, that much later, on the UI thread.</summary>
     public static void After(int ms, Action act)
     {
@@ -434,6 +454,14 @@ public static class Ui
     {
         configure(element);
         return element;
+    }
+
+    /// <summary>Put <paramref name="e"/> in a new row under the ones there are.</summary>
+    public static void AddRow(this Grid g, UIElement e, GridLength height)
+    {
+        g.RowDefinitions.Add(new RowDefinition { Height = height });
+        System.Windows.Controls.Grid.SetRow(e, g.RowDefinitions.Count - 1);
+        g.Children.Add(e);
     }
 
     public static T At<T>(this T element, int row, int column, int rowSpan = 1, int columnSpan = 1) where T : UIElement

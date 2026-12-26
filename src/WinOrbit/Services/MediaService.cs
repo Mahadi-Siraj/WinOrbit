@@ -55,13 +55,6 @@ public sealed class MediaService : IPlayer
     // that keep coming while the cover is still loading.
     private int _detailsVersion;
 
-    /// <summary>
-    /// The details version a refresh starts with. Only a refresh that writes details (a details fetch, a
-    /// window-title player, or "nothing playing") supersedes a fetch still in flight; a timeline or play/pause
-    /// refresh must not, or the island keeps the previous app's title or loses the new cover.
-    /// </summary>
-    internal static int NextDetailsVersion(int current, bool writesDetails) => writesDetails ? current + 1 : current;
-
     public MediaService(Dispatcher ui) => _ui = ui;
 
     /// <summary>How fast the song moves: 0 while a browser waits for more of it, although it says it is playing.</summary>
@@ -310,7 +303,7 @@ public sealed class MediaService : IPlayer
         {
             if (UseWindowPlayer(session, out var wp))
             {
-                _detailsVersion = NextDetailsVersion(_detailsVersion, true);
+                ++_detailsVersion;
                 var wasWindow = _usingWindow;
                 _usingWindow = true;
                 _players!.Shown = true;
@@ -337,7 +330,7 @@ public sealed class MediaService : IPlayer
 
             if (session is null)
             {
-                _detailsVersion = NextDetailsVersion(_detailsVersion, true);
+                ++_detailsVersion;
                 _head = _head with { Playing = false }; _report = null;
                 HasSession = false; IsPlaying = false; Title = Artist = Album = Source = ""; SetArt(null); _trackKey = "";
                 Shuffle = null; Repeat = null; CanShuffle = CanRepeat = false;
@@ -365,7 +358,7 @@ public sealed class MediaService : IPlayer
 
             if (properties)
             {
-                var version = _detailsVersion = NextDetailsVersion(_detailsVersion, true);
+                var version = ++_detailsVersion;
                 var props = await session.TryGetMediaPropertiesAsync();
                 if (version != _detailsVersion) return;
                 Title = props?.Title ?? "";

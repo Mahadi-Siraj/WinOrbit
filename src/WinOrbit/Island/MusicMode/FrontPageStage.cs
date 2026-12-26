@@ -111,7 +111,7 @@ internal sealed class FrontPageStage : SceneStage
                 Loose.Add((visual, widths[i], i == held ? mark.Height : Tall(set[i])));
                 _words[i] = new Word(line.Words[i].At, line.Words[i].End, visual, scale, move, y, marker, mark, i == held);
             }
-            Root.Transform = new TransformGroup { Children = { _scale, Frozen(new TranslateTransform(stage.ActualWidth / 2, stage.ActualHeight * 0.52)) } };
+            Root.Transform = new TransformGroup { Children = { _scale, new TranslateTransform(stage.ActualWidth / 2, stage.ActualHeight * 0.52).Frozen() } };
         }
 
         internal override void Set(double at)

@@ -15,6 +15,9 @@ namespace WinOrbit.Widgets;
 /// </summary>
 internal static class WidgetLook
 {
+    /// <summary>Settings at the place the sky and prayer widgets are worked out for.</summary>
+    public static void OpenPlace() => App.Current.ShowSetting("settings", "Your place");
+
     public static readonly FontFamily Mono = new("Cascadia Mono, Consolas, Courier New");
 
     /// <summary>
@@ -99,12 +102,12 @@ internal static class WidgetLook
     }
 
     /// <summary>A big, light numeral with a line box no taller than its digits.</summary>
-    public static TextBlock Big(double size, string brush = "T.Text")
+    public static TextBlock Big(double size)
     {
         var t = new TextBlock { FontSize = size, FontWeight = Current.FigureWeight, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, LineHeight = size * 1.02 };
         if (Current.Figures is { } family) t.FontFamily = family;
         System.Windows.Documents.Typography.SetNumeralAlignment(t, FontNumeralAlignment.Tabular);
-        t.SetResourceReference(TextBlock.ForegroundProperty, brush);
+        t.SetResourceReference(TextBlock.ForegroundProperty, "T.Text");
         return t;
     }
 

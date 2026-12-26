@@ -57,5 +57,5 @@ internal static class SleepCommand
     internal static string Words(SleepTimer sleep) =>
         !sleep.Active ? "" : sleep.AfterSong ? Lang.T("The music stops after this song") : Lang.F($"The music stops at {DateTime.Now + (sleep.Left ?? TimeSpan.Zero):t}");
 
-    internal static string Long(TimeSpan t) => t < TimeSpan.FromMinutes(1) ? $"{(int)t.TotalSeconds} s" : Island.LeaveBy.Length((int)Math.Round(t.TotalMinutes));
+    internal static string Long(TimeSpan t) => t < TimeSpan.FromMinutes(1) ? $"{(int)t.TotalSeconds} s" : Fmt.Length((int)Math.Round(t.TotalMinutes));
 }

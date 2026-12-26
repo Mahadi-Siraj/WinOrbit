@@ -1,5 +1,6 @@
 using System.Windows.Media;
 using WinOrbit.Wallpaper;
+using static WinOrbit.Design.Physics;
 
 namespace WinOrbit.Skylight;
 
@@ -56,7 +57,7 @@ internal static class SkyGround
     internal static Color Soil(double sun)
     {
         Color night = Color.FromRgb(0x05, 0x07, 0x10), dusk = Color.FromRgb(0x1C, 0x1A, 0x2E), day = Color.FromRgb(0x1E, 0x40, 0x42);
-        return sun < -3 ? ColorMath.Lerp(night, dusk, SkyView.Smooth(-15, -3, sun)) : ColorMath.Lerp(dusk, day, SkyView.Smooth(-3, 12, sun));
+        return sun < -3 ? ColorMath.Lerp(night, dusk, Smooth(-15, -3, sun)) : ColorMath.Lerp(dusk, day, Smooth(-3, 12, sun));
     }
 
     /// <summary>The first row the hills can reach, for a picture this high.</summary>

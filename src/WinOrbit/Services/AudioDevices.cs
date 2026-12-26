@@ -95,13 +95,43 @@ public static class AudioDevices
     private static string? NameOf(IMMDevice d)
     {
         if (d.OpenPropertyStore(0 /* STGM_READ */, out var store) != 0 || store is null) return null;
+        try { return store.Text(FriendlyName); }
+        finally { Marshal.ReleaseComObject(store); }
+    }
+}
+
+/// <summary>The default speakers, opened for playing to them or for listening to what they play.</summary>
+internal static class Speakers
+{
+    public static IAudioClient Open()
+    {
+        var en = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
+        Marshal.ThrowExceptionForHR(en.GetDefaultAudioEndpoint(0 /* render */, 0 /* console */, out var device));
+        var iid = Native.IID_IAudioClient;
         try
         {
-            var key = FriendlyName;
-            if (store.GetValue(ref key, out var v) != 0) return null;
-            try { return v.Type == 31 /* VT_LPWSTR */ ? Marshal.PtrToStringUni(v.Pointer) : null; }
-            finally { PropVariantNative.PropVariantClear(ref v); }
+            Marshal.ThrowExceptionForHR(device.Activate(ref iid, Native.CLSCTX_ALL, IntPtr.Zero, out var o));
+            return (IAudioClient)o;
         }
-        finally { Marshal.ReleaseComObject(store); }
+        finally   // the client holds on to what it needs
+        {
+            Marshal.ReleaseComObject(device);
+            Marshal.ReleaseComObject(en);
+        }
+    }
+
+    /// <summary>Set <paramref name="client"/> up to record what is playing; null, and nothing set up, for a sound format WinOrbit can't read.</summary>
+    public static Capture.AudioMath.Format? OpenLoopback(IAudioClient client, long buffer)
+    {
+        Marshal.ThrowExceptionForHR(client.GetMixFormat(out var mix));
+        try
+        {
+            var raw = new byte[Math.Clamp(18 + Marshal.ReadInt16(mix, 16), 18, 64)];
+            Marshal.Copy(mix, raw, 0, raw.Length);
+            if (Capture.AudioMath.ParseFormat(raw) is not { } format) return null;
+            Marshal.ThrowExceptionForHR(client.Initialize(Native.AUDCLNT_SHAREMODE_SHARED, Native.AUDCLNT_STREAMFLAGS_LOOPBACK, buffer, 0, mix, IntPtr.Zero));
+            return format;
+        }
+        finally { Marshal.FreeCoTaskMem(mix); }
     }
 }

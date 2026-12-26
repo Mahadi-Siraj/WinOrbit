@@ -338,6 +338,9 @@ public partial class App : Application
         try { Interop.Native.SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, -1, -1); } catch { }   // trimming memory is optional
     }
 
+    /// <summary>Give the frozen screens' memory back a moment after they're gone, unless <paramref name="busy"/> says one is open again.</summary>
+    internal static void TrimMemorySoon(Func<bool>? busy = null) => Design.Ui.After(1500, () => { if (busy?.Invoke() != true) TrimMemory(); });
+
     /// <summary>
     /// A new install's island: five tabs that fit without squeezing, and no cards for things most people plug in all day.
     /// The rest is one switch away. Only for new installs; nobody's own choices change.
@@ -426,9 +429,7 @@ public partial class App : Application
     private void TakeSnapshot() => TakeSnapshot(null);
     private void TakeSnapshot(string? folder)
     {
-        var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
-        t.Tick += (_, _) => { t.Stop(); _ = Snapshot.Take(string.IsNullOrWhiteSpace(folder) ? null : folder); };
-        t.Start();
+        Design.Ui.After(450, () => _ = Snapshot.Take(string.IsNullOrWhiteSpace(folder) ? null : folder));
     }
 
     /// <summary>Open the launcher, or close it if it's already open.</summary>

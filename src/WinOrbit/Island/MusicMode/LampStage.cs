@@ -3,6 +3,7 @@ using System.Windows.Media;
 using System.Windows.Media.Effects;
 using WinOrbit.Core;
 using WinOrbit.Wallpaper;
+using WinOrbit.Design;
 
 namespace WinOrbit.Island;
 
@@ -116,7 +117,7 @@ internal sealed class LampStage : WordStage
 
         var wash = new RadialGradientBrush();
         foreach (var (at, a) in new[] { (0.0, 0.46), (0.25, 0.36), (0.55, 0.15), (0.8, 0.04), (1.0, 0.0) }) wash.GradientStops.Add(new GradientStop(Glowing(a), at));
-        var pool = Drawn(dc => dc.DrawEllipse(Frozen(wash), null, default, Reach, high * 0.46));
+        var pool = Drawn(dc => dc.DrawEllipse(wash.Frozen(), null, default, Reach, high * 0.46));
         // A new one each time: a transform that lives on would keep every light it ever moved.
         _light = new ContainerVisual { Transform = _pool = new() };
         _light.Children.Add(pool);
@@ -134,22 +135,22 @@ internal sealed class LampStage : WordStage
                 g.BeginFigure(new Point(-mouth * 0.8, cord - 14 * u), true, true);
                 g.PolyLineTo([new Point(mouth * 0.8, cord - 14 * u), new Point(Reach * 0.5, end), new Point(-Reach * 0.5, end)], true, false);
             }
-            dc.DrawGeometry(Frozen(beam), null, Frozen(shape));
+            dc.DrawGeometry(beam.Frozen(), null, shape.Frozen());
         });
         var cone = _beam = new ContainerVisual();
         cone.Children.Add(rays);
         if (!Lite)
         {
             // The soft edge is made once and kept as a picture, so swinging it costs nothing.
-            rays.Effect = Frozen(new BlurEffect { Radius = Math.Min(50, 44 * u), RenderingBias = RenderingBias.Performance });
-            cone.CacheMode = Frozen(new BitmapCache(0.5));
+            rays.Effect = new BlurEffect { Radius = Math.Min(50, 44 * u), RenderingBias = RenderingBias.Performance }.Frozen();
+            cone.CacheMode = new BitmapCache(0.5).Frozen();
         }
 
         var shade = Drawn(dc =>
         {
-            dc.DrawLine(Frozen(new Pen(Paint(ColorMath.Lerp(warm, Colors.Black, 0.6)), 2.4 * u)), new Point(0, -high), new Point(0, cord - 66 * u));
+            dc.DrawLine(new Pen(Paint(ColorMath.Lerp(warm, Colors.Black, 0.6)), 2.4 * u).Frozen(), new Point(0, -high), new Point(0, cord - 66 * u));
             var metal = new LinearGradientBrush(ColorMath.Lerp(warm, Colors.Black, 0.55), ColorMath.Lerp(warm, Colors.Black, 0.86), new Point(0.2, 0), new Point(1, 0.4));
-            dc.DrawRoundedRectangle(Frozen(metal), null, new Rect(-11 * u, cord - 72 * u, 22 * u, 22 * u), 5 * u, 5 * u);
+            dc.DrawRoundedRectangle(metal.Frozen(), null, new Rect(-11 * u, cord - 72 * u, 22 * u, 22 * u), 5 * u, 5 * u);
             var bell = new StreamGeometry();
             using (var g = bell.Open())
             {
@@ -157,7 +158,7 @@ internal sealed class LampStage : WordStage
                 g.BezierTo(new Point(-mouth * 0.92, cord - 40 * u), new Point(-mouth * 0.42, cord - 54 * u), new Point(0, cord - 54 * u), true, true);
                 g.BezierTo(new Point(mouth * 0.42, cord - 54 * u), new Point(mouth * 0.92, cord - 40 * u), new Point(mouth, cord), true, true);
             }
-            dc.DrawGeometry(Frozen(metal), null, Frozen(bell));
+            dc.DrawGeometry(metal.Frozen(), null, bell.Frozen());
         });
         var glass = Drawn(dc =>
         {

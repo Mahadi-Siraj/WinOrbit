@@ -120,7 +120,7 @@ internal sealed class DrumStage : LyricStage
         (_left, _right) = (new(), new());   // transforms that live on would keep every pointer they ever moved
         double u = Unit, side = ActualWidth * 0.36, r = Radius;
         var ink = SceneStage.Ink(Accent);
-        Brush solid = Frozen(new SolidColorBrush(ink));
+        Brush solid = new SolidColorBrush(ink).Frozen();
 
         // The wheel's face, lighter where it turns towards us.
         var face = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
@@ -129,12 +129,12 @@ internal sealed class DrumStage : LyricStage
         using (var dc = body.RenderOpen())
         {
             // Two colours only, whatever is behind: black, and the cover's.
-            dc.DrawRectangle(Frozen(new SolidColorBrush(Color.FromArgb(214, 0, 0, 0))), null, new Rect(0, 0, ActualWidth, ActualHeight));
-            dc.DrawRectangle(Frozen(face), null, new Rect(Middle.X - side, Middle.Y - r, side * 2, r * 2));
+            dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(214, 0, 0, 0)).Frozen(), null, new Rect(0, 0, ActualWidth, ActualHeight));
+            dc.DrawRectangle(face.Frozen(), null, new Rect(Middle.X - side, Middle.Y - r, side * 2, r * 2));
         }
         _wheel.Children.Add(body);
 
-        var pen = Frozen(new Pen(solid, 2.6 * u) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
+        var pen = new Pen(solid, 2.6 * u) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }.Frozen();
         for (var k = 0; k < Marks; k++)
         {
             var length = (k % 4 == 0 ? 30 : 14) * u;
@@ -159,7 +159,7 @@ internal sealed class DrumStage : LyricStage
                 g.BeginFigure(new Point(Middle.X + way * (side + 12 * u), Middle.Y), true, true);
                 g.PolyLineTo([new Point(Middle.X + way * (side + 40 * u), Middle.Y - 17 * u), new Point(Middle.X + way * (side + 40 * u), Middle.Y + 17 * u)], true, true);
             }
-            using (var dc = pointer.RenderOpen()) dc.DrawGeometry(solid, null, Frozen(tip));
+            using (var dc = pointer.RenderOpen()) dc.DrawGeometry(solid, null, tip.Frozen());
             pointer.Transform = way < 0 ? _left : _right;
             _wheel.Children.Add(pointer);
         }
@@ -210,10 +210,10 @@ internal sealed class DrumStage : LyricStage
             var size = word.Size;
             (Width, Tall) = (word.Width + beside * size, Tall(word));
 
-            Brush ink = Frozen(new SolidColorBrush(SceneStage.Ink(stage.Accent)));
+            Brush ink = new SolidColorBrush(SceneStage.Ink(stage.Accent)).Frozen();
             _room = (RightToLeft(text) ? 1 : -1) * beside * size / 2;
             var shape = word.Shape();
-            using (var dc = _hollow.RenderOpen()) dc.DrawGeometry(null, Frozen(new Pen(ink, Math.Max(1.2, size * 0.02)) { LineJoin = PenLineJoin.Round }), shape);
+            using (var dc = _hollow.RenderOpen()) dc.DrawGeometry(null, new Pen(ink, Math.Max(1.2, size * 0.02)) { LineJoin = PenLineJoin.Round }.Frozen(), shape);
             using (var dc = _filled.RenderOpen()) word.Draw(dc, ink);
             _hollow.Transform = _filled.Transform = _aside;
             Root.Children.Add(_hollow);
@@ -225,12 +225,12 @@ internal sealed class DrumStage : LyricStage
                 var scale = size * 0.68 / 24;
                 using (var dc = _picture.RenderOpen())
                 {
-                    dc.PushTransform(Frozen(new MatrixTransform(scale, 0, 0, scale, -12 * scale, -12 * scale)));
-                    dc.DrawGeometry(null, Frozen(new Pen(ink, 2.1) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round }), icon);
+                    dc.PushTransform(new MatrixTransform(scale, 0, 0, scale, -12 * scale, -12 * scale).Frozen());
+                    dc.DrawGeometry(null, new Pen(ink, 2.1) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round }.Frozen(), icon);
                     dc.Pop();
                 }
                 var side = RightToLeft(text) ? -1 : 1;
-                _picture.Transform = new TransformGroup { Children = { _pop, Frozen(new TranslateTransform(side * (Width / 2 - size * 0.34), 0)) } };
+                _picture.Transform = new TransformGroup { Children = { _pop, new TranslateTransform(side * (Width / 2 - size * 0.34), 0).Frozen() } };
                 Root.Children.Add(_picture);
             }
 

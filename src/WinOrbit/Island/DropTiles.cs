@@ -147,8 +147,7 @@ internal sealed class DropTiles : Canvas
     {
         if (_aimed is not { } tile) return;
         Tilt(tile, default);
-        Springs.Kick(tile.Size, ScaleTransform.ScaleXProperty, 1.6 * strength, 1);
-        Springs.Kick(tile.Size, ScaleTransform.ScaleYProperty, 1.6 * strength, 1);
+        Springs.KickScale(tile.Size, 1.6 * strength, 1);
     }
 
     internal void Clear()

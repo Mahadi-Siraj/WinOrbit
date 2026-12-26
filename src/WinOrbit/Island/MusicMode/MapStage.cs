@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Media;
 using WinOrbit.Core;
 using WinOrbit.Wallpaper;
+using WinOrbit.Design;
 
 namespace WinOrbit.Island;
 
@@ -130,7 +131,7 @@ internal sealed class MapStage : WordStage
         _world.Children.Add(Drawn(dc => { foreach (var pen in Pens(ink)) dc.DrawGeometry(null, pen, _now); }));
         if (!Lite && !Still)
         {
-            _ripple = Drawn(dc => dc.DrawEllipse(null, Frozen(new Pen(Paint(ink), 0.05)), default, 1, 0.58));
+            _ripple = Drawn(dc => dc.DrawEllipse(null, new Pen(Paint(ink), 0.05).Frozen(), default, 1, 0.58));
             _ripple.Transform = new TransformGroup { Children = { _ring, _car } };
             _world.Children.Add(_ripple);
         }
@@ -147,8 +148,8 @@ internal sealed class MapStage : WordStage
 
     private Pen[] Pens(Color ink) =>
     [
-        Frozen(new Pen(Paint(ink, 0.28), 20 * Unit) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round }),
-        Frozen(new Pen(Paint(ink), 6 * Unit) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round }),
+        new Pen(Paint(ink, 0.28), 20 * Unit) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round }.Frozen(),
+        new Pen(Paint(ink), 6 * Unit) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round }.Frozen(),
     ];
 
     protected override void Draw(double at)
@@ -201,7 +202,7 @@ internal sealed class MapStage : WordStage
         _drawn = last;
         var ink = Ink(Accent);
         Path(_road, Math.Max(0, last - 14), last, Pens(ink));
-        Path(_ahead, last, Math.Min(_corners.Length - 1, last + 14), [Frozen(new Pen(Paint(ink, 0.28), 5 * Unit) { DashStyle = Frozen(new DashStyle([0.2, 2.2], 0)), DashCap = PenLineCap.Round, LineJoin = PenLineJoin.Round })]);
+        Path(_ahead, last, Math.Min(_corners.Length - 1, last + 14), [new Pen(Paint(ink, 0.28), 5 * Unit) { DashStyle = new DashStyle([0.2, 2.2], 0).Frozen(), DashCap = PenLineCap.Round, LineJoin = PenLineJoin.Round }.Frozen()]);
 
         void Path(DrawingVisual on, int from, int to, Pen[] pens)
         {
@@ -287,7 +288,7 @@ internal sealed class MapStage : WordStage
                     if ((luck >> k + 6) % 3 == 0 && h > 0.16) Face(dc, window, (x + w * (0.1 + k * 0.12), y + d, h * (0.3 + (luck >> k) % 2 * 0.35)), (w * 0.06, 0, 0), (0, 0, h * 0.2));
             }
         });
-        piece.CacheMode = Frozen(new BitmapCache(Math.Max(1, Dpi)));
+        piece.CacheMode = new BitmapCache(Math.Max(1, Dpi)).Frozen();
         return piece;
     }
 
@@ -303,7 +304,7 @@ internal sealed class MapStage : WordStage
             c.LineTo(P(at.X + a.X + b.X, at.Y + a.Y + b.Y, at.Z + a.Z + b.Z), true, false);
             c.LineTo(P(at.X + b.X, at.Y + b.Y, at.Z + b.Z), true, false);
         }
-        dc.DrawGeometry(ink, null, Frozen(g));
+        dc.DrawGeometry(ink, null, g.Frozen());
     }
 
     /// <summary>The words of a line, each a sign on its corner.</summary>
@@ -330,7 +331,7 @@ internal sealed class MapStage : WordStage
                 var post = new ScaleTransform();
                 var at = stage.Seen(stage._corners[stage._firsts[index] + i]);
                 var stick = Drawn(dc => dc.DrawRectangle(White, null, new Rect(-1.5 * stage.Unit, -Post * stage._span, 3 * stage.Unit, Post * stage._span)));
-                stick.Transform = new TransformGroup { Children = { post, Frozen(new TranslateTransform(at.X, at.Y)) } };
+                stick.Transform = new TransformGroup { Children = { post, new TranslateTransform(at.X, at.Y).Frozen() } };
                 _signs[i] = (word, lit, post, stick, at);
                 Root.Children.Add(stick);
                 Root.Children.Add(word.Root);

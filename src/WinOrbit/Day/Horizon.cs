@@ -526,7 +526,7 @@ internal sealed class Horizon : Canvas
             foreach (var (from, to) in _free)
             {
                 double a = _of.X(from), b = _of.X(to);
-                var words = Words(Lang.F($"{Island.LeaveBy.Length((int)(to - from).TotalMinutes)} free"), 12, second);
+                var words = Words(Lang.F($"{Fmt.Length((int)(to - from).TotalMinutes)} free"), 12, second);
                 if (words.Width + 26 < b - a) dc.DrawText(words, new Point((a + b - words.Width) / 2, ground - 28));
             }
 

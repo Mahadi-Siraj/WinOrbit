@@ -149,8 +149,8 @@ internal sealed class LinesStage : LyricStage
         // The letters' own height stays where the line has it; across, the word is centred in its place.
         double x = shape.Bounds.Left + shape.Bounds.Width / 2, y = set.Height / 2;
         shape.Transform = new TranslateTransform(-x, -y);
-        var rings = new EchoRings(Frozen(shape), box.Width, Letters, count, White, up: true);
-        rings.Root.Transform = Frozen(new TranslateTransform(box.Left + box.Width / 2, box.Top + box.Height / 2));
+        var rings = new EchoRings(shape.Frozen(), box.Width, Letters, count, White, up: true);
+        rings.Root.Transform = new TranslateTransform(box.Left + box.Width / 2, box.Top + box.Height / 2).Frozen();
         root.Children.Add(rings.Root);
         r.Echoes.Add((word.At, rings));
     }

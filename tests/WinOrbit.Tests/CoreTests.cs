@@ -651,10 +651,13 @@ public class LiveActivityTests
         Assert.Equal("", tray.szInfo);
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetShellWindow();
+
     [Fact]
     public void Native_reads_real_window_and_process_text()
     {
-        var shell = WinOrbit.Interop.Native.GetShellWindow();
+        var shell = GetShellWindow();
         if (shell == IntPtr.Zero) return;   // no desktop (a service session)
         Assert.Equal("Progman", WinOrbit.Interop.Native.ClassNameOf(shell));
         Assert.NotNull(WinOrbit.Interop.Native.WindowText(shell));

@@ -131,16 +131,16 @@ internal sealed class RecordFrame : Window
             {
                 // Dim round the area, so it's clear what will be recorded.
                 var outside = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(full), new RectangleGeometry(a, 8, 8));
-                dc.DrawGeometry(Brush(Colors.Black, 0.42), null, outside);
-                dc.DrawRoundedRectangle(null, new Pen(Brush(Colors.White, 0.8), 1.5), a, 8, 8);
+                dc.DrawGeometry(Colors.Black.Solid(0.42), null, outside);
+                dc.DrawRoundedRectangle(null, new Pen(Colors.White.Solid(0.8), 1.5), a, 8, 8);
 
                 // A frosted disc with the number; it pops in, and a ring drains as the second passes.
                 var c = new Point(a.X + a.Width / 2, a.Y + a.Height / 2);
                 var pop = !Motion.Still ? Physics(Math.Clamp(t / 0.35, 0, 1)) : 1;
                 var r = 62 * (0.82 + 0.18 * pop);
-                dc.DrawEllipse(Brush(Color.FromRgb(0x14, 0x14, 0x18), 0.72), new Pen(Brush(Colors.White, 0.22), 1), c, r, r);
+                dc.DrawEllipse(Color.FromRgb(0x14, 0x14, 0x18).Solid(0.72), new Pen(Colors.White.Solid(0.22), 1), c, r, r);
                 var sweep = 1 - t;
-                if (sweep > 0.001) dc.DrawGeometry(null, new Pen(Brush(red, 0.95), 3.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, Arc(c, r - 7, sweep));
+                if (sweep > 0.001) dc.DrawGeometry(null, new Pen(red.Solid(0.95), 3.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, Arc(c, r - 7, sweep));
                 var text = new FormattedText(_count.ToString(), System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
                     new Typeface(_owner.FontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), 52 * (0.9 + 0.1 * pop), Brushes.White, VisualTreeHelper.GetDpi(this).PixelsPerDip);
                 dc.PushOpacity(Math.Clamp(t / 0.15, 0, 1) * 0.6 + 0.4);
@@ -154,7 +154,7 @@ internal sealed class RecordFrame : Window
             // Viewfinder corners just outside the area.
             var len = Math.Min(22, Math.Min(a.Width, a.Height) / 4);
             var grow = !Motion.Still ? Physics(Math.Clamp(t / 0.4, 0, 1)) : 1;
-            var pen = new Pen(Brush(red, 0.95), 3) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
+            var pen = new Pen(red.Solid(0.95), 3) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
             var o = 3.0;   // outside the edge, so they're never in the picture even without capture exclusion
             var l = len * grow;
             Corner(dc, pen, new Point(a.Left - o, a.Top - o), l, 1, 1);
@@ -193,13 +193,6 @@ internal sealed class RecordFrame : Window
 
         /// <summary>An ease-out with a slight overshoot, the shape of a lively spring.</summary>
         private static double Physics(double t) => 1 + 2.2 * Math.Pow(t - 1, 3) + 1.2 * Math.Pow(t - 1, 2);
-
-        private static SolidColorBrush Brush(Color c, double opacity)
-        {
-            var b = new SolidColorBrush(Color.FromArgb((byte)Math.Clamp(opacity * 255, 0, 255), c.R, c.G, c.B));
-            b.Freeze();
-            return b;
-        }
     }
 
     /// <summary>A small red glass button with the time, for stopping a recording when no island is on screen.</summary>

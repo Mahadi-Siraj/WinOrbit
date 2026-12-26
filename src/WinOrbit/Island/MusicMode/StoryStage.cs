@@ -2,6 +2,8 @@ using System.Windows;
 using System.Windows.Media;
 using WinOrbit.Core;
 using WinOrbit.Wallpaper;
+using WinOrbit.Design;
+using static WinOrbit.Design.Physics;
 
 namespace WinOrbit.Island;
 
@@ -114,8 +116,8 @@ internal sealed class StoryStage : WordStage
                 double w = 13 * u;
                 var nib = new StreamGeometry();
                 using (var c = nib.Open()) { c.BeginFigure(default, true, true); c.PolyLineTo([new Point(w * 0.62, -w * 2.6), new Point(-w * 0.62, -w * 2.6)], true, false); }
-                dc.DrawGeometry(Paint(Color.FromRgb(0xD9, 0xB8, 0x6A)), Frozen(new Pen(Paint(_ink, 0.6), u)), Frozen(nib));
-                dc.DrawLine(Frozen(new Pen(Paint(_ink), u)), default, new Point(0, -w * 1.6));
+                dc.DrawGeometry(Paint(Color.FromRgb(0xD9, 0xB8, 0x6A)), new Pen(Paint(_ink, 0.6), u).Frozen(), nib.Frozen());
+                dc.DrawLine(new Pen(Paint(_ink), u).Frozen(), default, new Point(0, -w * 1.6));
                 dc.DrawRoundedRectangle(Paint(_ink), null, new Rect(-w * 0.72, -w * 5, w * 1.44, w * 2.5), w * 0.3, w * 0.3);
                 dc.DrawRoundedRectangle(body, null, new Rect(-w, -w * 19, w * 2, w * 14.4), w, w);
                 dc.DrawRectangle(Paint(Color.FromRgb(0xD9, 0xB8, 0x6A)), null, new Rect(-w, -w * 6.2, w * 2, w * 0.6));
@@ -124,7 +126,7 @@ internal sealed class StoryStage : WordStage
             _quill.Transform = new TransformGroup { Children = { _pen, _penAt } };
             _book.Children.Add(_quill);
         }
-        _book.Transform = new TransformGroup { Children = { _rise, Frozen(new TranslateTransform(ActualWidth / 2, ActualHeight * 0.45)) } };
+        _book.Transform = new TransformGroup { Children = { _rise, new TranslateTransform(ActualWidth / 2, ActualHeight * 0.45).Frozen() } };
         Visuals.Add(_book);
     }
 
@@ -191,7 +193,7 @@ internal sealed class StoryStage : WordStage
             for (var i = 0; i < laid.Length; i++)
             {
                 var w = laid[i];
-                var place = Frozen(new TranslateTransform(_middle.X + w.Home.X, _middle.Y + w.Home.Y));
+                var place = new TranslateTransform(_middle.X + w.Home.X, _middle.Y + w.Home.Y).Frozen();
                 // Pencil first, ink over it.
                 var pencil = Drawn(dc => w.Set.Draw(dc, Paint(stage._ink, 0.2)));
                 pencil.Transform = place;
@@ -207,11 +209,11 @@ internal sealed class StoryStage : WordStage
             {
                 Number(dc, 2 * index + 3, page.Width / 2);
                 // A small flourish at the top of the page.
-                var pen = Frozen(new Pen(Paint(strong, 0.7), 1.6 * u));
+                var pen = new Pen(Paint(strong, 0.7), 1.6 * u).Frozen();
                 double y = page.Y + page.Height * 0.09, x = page.Width / 2;
                 dc.DrawLine(pen, new Point(x - 60 * u, y), new Point(x - 14 * u, y));
                 dc.DrawLine(pen, new Point(x + 14 * u, y), new Point(x + 60 * u, y));
-                dc.PushTransform(Frozen(new TranslateTransform(x, y)));
+                dc.PushTransform(new TranslateTransform(x, y).Frozen());
                 dc.DrawGeometry(Paint(strong), null, Star(9 * u));
                 dc.Pop();
             }));
@@ -219,7 +221,7 @@ internal sealed class StoryStage : WordStage
             void Number(DrawingContext dc, int number, double x)
             {
                 var set = new StageWord(number.ToString(System.Globalization.CultureInfo.InvariantCulture), Type, FontWeights.Normal, 24 * u, stage.Dpi, 0);
-                dc.PushTransform(Frozen(new TranslateTransform(x, page.Bottom - page.Height * 0.055)));
+                dc.PushTransform(new TranslateTransform(x, page.Bottom - page.Height * 0.055).Frozen());
                 set.Draw(dc, Paint(stage._ink, 0.55));
                 dc.Pop();
             }
@@ -250,14 +252,12 @@ internal sealed class StoryStage : WordStage
 
         internal override void Set(double at)
         {
-            double comes = _first ? 1 : Ease(_stage.Phase(at, _comes, Turning)), goes = Ease(_stage.Phase(at, _flips, Turning));
+            double comes = _first ? 1 : Smooth(_stage.Phase(at, _comes, Turning)), goes = Smooth(_stage.Phase(at, _flips, Turning));
             _left.Turn(comes);
             _right.Turn(1 - goes);
             _picture.Set(_stage, at, _comes + (_first ? 0.35 : Turning * 0.62), _words[^1].Word.Sung.End);
             foreach (var (word, seen, box, rtl) in _words) seen.Rect = Uncovered(box, Written(word, at), rtl);
         }
-
-        private static double Ease(double x) => x * x * (3 - 2 * x);
     }
 
     /// <summary>One side of a sheet, which turns about the spine.</summary>
@@ -276,7 +276,7 @@ internal sealed class StoryStage : WordStage
             // Paper bends down into the spine.
             var bend = new LinearGradientBrush { StartPoint = new Point(left ? 1 : 0, 0), EndPoint = new Point(left ? 0 : 1, 0) };
             foreach (var (at, k) in new[] { (0.0, 0.34), (0.05, 0.14), (0.16, 0.03), (0.5, 0.0), (1.0, 0.07) }) bend.GradientStops.Add(new GradientStop(ColorMath.Lerp(paper, Color.FromRgb(0x3A, 0x2A, 0x20), k), at));
-            root.Children.Add(Drawn(dc => dc.DrawRectangle(Frozen(bend), null, area)));
+            root.Children.Add(Drawn(dc => dc.DrawRectangle(bend.Frozen(), null, area)));
             root.Children.Add(_shade = Drawn(dc => dc.DrawRectangle(Paint(Color.FromRgb(0x20, 0x14, 0x10)), null, area)));
             root.Transform = new TransformGroup { Children = { _wide, _lift } };
         }
@@ -313,7 +313,7 @@ internal sealed class StoryStage : WordStage
             (_hue, _full) = (h, ColorMath.IsColourless(tint) ? 0.06 : Math.Clamp(s, 0.35, 0.8));
             var night = _hour == Tale.Hour.Night;
             double r = 10 * unit;
-            var clip = Frozen(new RectangleGeometry(frame, r, r));
+            var clip = new RectangleGeometry(frame, r, r).Frozen();
             var inside = new ContainerVisual { Clip = clip };
             var (top, low) = _hour switch
             {
@@ -321,7 +321,7 @@ internal sealed class StoryStage : WordStage
                 Tale.Hour.Sunset => (Tone(-28, 1, 0.42), Tone(22, 1.2, 0.76)),
                 _ => (Tone(0, 0.7, 0.72), Tone(14, 0.6, 0.92)),
             };
-            var sky = Frozen(new LinearGradientBrush(top, low, 90));
+            var sky = new LinearGradientBrush(top, low, 90).Frozen();
             inside.Children.Add(Drawn(dc =>
             {
                 dc.DrawRectangle(sky, null, frame);
@@ -331,8 +331,8 @@ internal sealed class StoryStage : WordStage
             Root.Children.Add(inside);
 
             // The sun or the moon climbs behind everything.
-            var disc = Frozen(new EllipseGeometry(At(0.68, _hour == Tale.Hour.Sunset ? 0.5 : 0.26), _w * 0.12, _w * 0.12));
-            Geometry moon = night ? Frozen(Geometry.Combine(disc, new EllipseGeometry(At(0.735, 0.23), _w * 0.105, _w * 0.105), GeometryCombineMode.Exclude, null)) : disc;
+            var disc = new EllipseGeometry(At(0.68, _hour == Tale.Hour.Sunset ? 0.5 : 0.26), _w * 0.12, _w * 0.12).Frozen();
+            Geometry moon = night ? Geometry.Combine(disc, new EllipseGeometry(At(0.735, 0.23), _w * 0.105, _w * 0.105), GeometryCombineMode.Exclude, null).Frozen() : disc;
             var glow = night ? Color.FromRgb(0xFB, 0xF2, 0xD2) : _hour == Tale.Hour.Sunset ? Color.FromRgb(0xFF, 0xE9, 0xB0) : Color.FromRgb(0xFF, 0xF7, 0xDC);
             if (_place != Tale.Place.Rain) Layer(inside, 0, dc =>
             {
@@ -341,7 +341,7 @@ internal sealed class StoryStage : WordStage
             }, true);
             Layer(inside, 0.05, dc => dc.DrawGeometry(Tint(0.35), null, Ridge(0.6, 0.12, 1.4)));
             Build(inside);
-            Root.Children.Add(Drawn(dc => dc.DrawRoundedRectangle(null, Frozen(new Pen(Paint(Color.FromRgb(0x2A, 0x20, 0x26), 0.75), 2.4 * unit)), frame, r, r)));
+            Root.Children.Add(Drawn(dc => dc.DrawRoundedRectangle(null, new Pen(Paint(Color.FromRgb(0x2A, 0x20, 0x26), 0.75), 2.4 * unit).Frozen(), frame, r, r)));
         }
 
         private double Luck() { _luck = _luck * 1664525u + 1013904223u; return (_luck >> 8) % 10000 / 10000.0; }
@@ -384,14 +384,14 @@ internal sealed class StoryStage : WordStage
                 for (var i = 0; i <= 24; i++) c.LineTo(At(i / 24.0, top + swell * Math.Sin(shift + i / 24.0 * waves * 2 * Math.PI) * 0.5), true, true);
                 c.LineTo(At(1, 1.02), true, true);
             }
-            return Frozen(g);
+            return g.Frozen();
         }
 
         private static Geometry Shape(params Point[] p)
         {
             var g = new StreamGeometry();
             using (var c = g.Open()) { c.BeginFigure(p[0], true, true); c.PolyLineTo(p[1..], true, true); }
-            return Frozen(g);
+            return g.Frozen();
         }
 
         private void Pine(DrawingContext dc, Brush ink, double x, double foot, double tall)
@@ -469,19 +469,19 @@ internal sealed class StoryStage : WordStage
                     Layer(on, 0.15, dc => dc.DrawGeometry(Tint(0.7), null, Ridge(0.82, 0.03, 1)));
                     Layer(on, 0.1, dc =>
                     {
-                        var drop = Frozen(new Pen(pale, 0.45 * u) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
+                        var drop = new Pen(pale, 0.45 * u) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }.Frozen();
                         for (var i = 0; i < 70; i++) { var p = At(Luck(), 0.24 + 0.62 * Luck()); dc.DrawLine(drop, p, new Point(p.X - 1.3 * u, p.Y + 4.5 * u)); }
                         foreach (var (x, y, size) in new[] { (0.24, 0.17, 11.0), (0.62, 0.13, 14.0), (0.9, 0.2, 10.0) })
                         {
                             var p = At(x, y);
-                            dc.PushTransform(Frozen(new TranslateTransform(p.X, p.Y)));
+                            dc.PushTransform(new TranslateTransform(p.X, p.Y).Frozen());
                             Cloud(dc, Tint(0.45), size * u);
                             dc.Pop();
                         }
                     }, true);
                     Mover(on, dc =>
                     {
-                        var stick = Frozen(new Pen(Tint(1), 1.1 * u));
+                        var stick = new Pen(Tint(1), 1.1 * u).Frozen();
                         dc.DrawLine(stick, new Point(0, -24 * u), new Point(0, -8 * u));
                         dc.DrawEllipse(Tint(1), null, new Point(-3 * u, -13.5 * u), 2.6 * u, 2.8 * u);
                         dc.DrawGeometry(Tint(1), null, Shape(new(-6 * u, 0), new(-4.4 * u, -10.6 * u), new(-1.4 * u, -10.6 * u), new(0.4 * u, 0)));
@@ -492,7 +492,7 @@ internal sealed class StoryStage : WordStage
                             c.ArcTo(new Point(15 * u, -20 * u), new Size(15 * u, 13 * u), 0, false, SweepDirection.Clockwise, true, true);
                             for (var i = 0; i < 4; i++) c.ArcTo(new Point((7.5 - i * 7.5) * u, -20 * u), new Size(4 * u, 2.4 * u), 0, false, SweepDirection.Counterclockwise, true, true);
                         }
-                        dc.DrawGeometry(Paint(_tint), null, Frozen(top));
+                        dc.DrawGeometry(Paint(_tint), null, top.Frozen());
                     });
                     break;
                 case Tale.Place.Home:
@@ -512,7 +512,7 @@ internal sealed class StoryStage : WordStage
                     Layer(on, 0.15, dc => dc.DrawGeometry(Tint(0.7), null, Ridge(0.82, 0.06, 1.5)));
                     Mover(on, dc =>
                     {
-                        var rope = Frozen(new Pen(Tint(1), 0.6 * u));
+                        var rope = new Pen(Tint(1), 0.6 * u).Frozen();
                         dc.DrawLine(rope, new Point(-9 * u, 5 * u), new Point(-3.5 * u, 22 * u));
                         dc.DrawLine(rope, new Point(9 * u, 5 * u), new Point(3.5 * u, 22 * u));
                         dc.DrawGeometry(Paint(Color.FromRgb(0xFF, 0x4D, 0x6D)), null, Heart(16 * u));
@@ -532,7 +532,7 @@ internal sealed class StoryStage : WordStage
                         });
                     Mover(on, dc =>
                     {
-                        var wing = Frozen(new Pen(Tint(1), 1 * u) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round });
+                        var wing = new Pen(Tint(1), 1 * u) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round }.Frozen();
                         foreach (var (x, y, s) in new[] { (0.0, 0.0, 1.0), (-10.0, 5.0, 0.8), (-9.0, -6.0, 0.7), (-20.0, 9.0, 0.6) })
                         {
                             var g = new StreamGeometry();
@@ -542,7 +542,7 @@ internal sealed class StoryStage : WordStage
                                 c.QuadraticBezierTo(new Point((x - 1.6 * s) * u, (y - 2.8 * s) * u), new Point(x * u, y * u), true, true);
                                 c.QuadraticBezierTo(new Point((x + 1.6 * s) * u, (y - 2.8 * s) * u), new Point((x + 4.5 * s) * u, (y - 1.8 * s) * u), true, true);
                             }
-                            dc.DrawGeometry(null, wing, Frozen(g));
+                            dc.DrawGeometry(null, wing, g.Frozen());
                         }
                     });
                     break;

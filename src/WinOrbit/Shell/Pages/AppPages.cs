@@ -370,7 +370,7 @@ public sealed partial class SettingsPage : PageBase
             return;
         }
         Version? latest;
-        try { latest = await Updates.LatestAsync(Hub.Net); }
+        try { latest = await Updates.LatestAsync(); }
         catch (Exception ex) { Dialogs.Message("Check for updates", Updates.FromStore ? "Couldn't reach the Microsoft Store." : "Couldn't reach GitHub.", Updates.Describe(ex)); return; }
         var message = Updates.Message(latest, Updates.Current);
         if (latest is not null && Updates.IsNewer(latest, Updates.Current))
@@ -569,11 +569,11 @@ public sealed class AboutPage : PageBase
             Kit.Btn("Open-Meteo.com", () => Island.IslandWindow.OpenUri("https://open-meteo.com/"), Glyph.Globe)));
         Children.Add(Kit.Fold(Glyph.Globe, "Network ledger", "Every time it went online, and why.", "There is no telemetry, analytics or crash reporting in WinOrbit. Opening a link sends you to your own browser.", Kit.FoldState.None, net));
 
-        var log = new TextBox { Text = Log.Tail(40), IsReadOnly = true, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 11.5, Height = 220, TextWrapping = TextWrapping.NoWrap, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalContentAlignment = VerticalAlignment.Top };
+        var log = new TextBox { Text = Log.Tail(), IsReadOnly = true, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 11.5, Height = 220, TextWrapping = TextWrapping.NoWrap, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalContentAlignment = VerticalAlignment.Top };
         System.Windows.Automation.AutomationProperties.SetName(log, Lang.T("Diagnostics log"));
         Children.Add(Kit.Fold(Glyph.Diagnostic, "Diagnostics log", "For a bug report.", null, Kit.FoldState.None, log,
-            Kit.Buttons(Kit.Btn("Refresh", () => log.Text = Log.Tail(40), Glyph.Refresh), Kit.Btn("Open log folder", () => Process.Start("explorer.exe", $"\"{Paths.Logs}\""), Glyph.Folder),
-                CopyButton()).With(b => b.Margin = new Thickness(0, 12, 0, 8))));
+            Kit.Buttons(Kit.Btn("Refresh", () => log.Text = Log.Tail(), Glyph.Refresh), Kit.Btn("Open log folder", () => Process.Start("explorer.exe", $"\"{Paths.Logs}\""), Glyph.Folder),
+                Kit.CopyButton(Lang.T("Copy for a bug report"), Summary, Lang.T("Copied — paste it into your bug report"))).With(b => b.Margin = new Thickness(0, 12, 0, 8))));
         Children.Add(Ui.Text(Lang.T("“Copy for a bug report” copies versions, displays and how the island is set up — no names of networks, devices, files or places, and no log lines. Read it before you post it anywhere."), "Text.Caption", 12, brush: "T.Text3").With(x => { x.TextWrapping = TextWrapping.Wrap; x.Margin = new Thickness(4, -4, 4, 12); }));
     }
 
@@ -593,25 +593,6 @@ public sealed class AboutPage : PageBase
                     : Lang.F($"Windows has no email app for this. Write to {AppInfo.Email} from Gmail, Outlook or any email in your browser."),
                 "“Copy for a bug report” on this page copies your setup summary to paste in too.");
         }
-    }
-
-    private static Button CopyButton()
-    {
-        Button? b = null;
-        b = Kit.Btn("Copy for a bug report", () => CopySummary(b!), Glyph.Copy);
-        return b;
-    }
-
-    private static void CopySummary(Button button)
-    {
-        try { Clipboard.SetText(Summary()); }
-        catch { return; }
-        // Say it worked, then go back to the normal label.
-        var label = button.Content;
-        button.Content = Lang.T("Copied — paste it into your bug report");
-        var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
-        t.Tick += (_, _) => { t.Stop(); button.Content = label; };
-        t.Start();
     }
 
     /// <summary>

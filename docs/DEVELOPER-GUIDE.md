@@ -2,7 +2,7 @@
 
 How WinOrbit is built, how the pieces fit, and how to change it safely. Read [ARCHITECTURE.md](ARCHITECTURE.md) for *why* it is built this way (technology choice, how the glass works); this guide is the *how*.
 
-Last updated 24 December 2026: version 2.0.0 released, 2.1 built on the `liquid-glass` branch, on .NET 10 (see [ROADMAP.md](ROADMAP.md) and [TEST-REPORT.md](TEST-REPORT.md)). Related: [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) (sizes, colours, motion), [PIPE-PROTOCOL.md](PIPE-PROTOCOL.md) (the pipe format), [DECISIONS.md](DECISIONS.md) (decisions already made) and [PLAYBOOK.md](PLAYBOOK.md) (how work is done and checked).
+Last updated 24 December 2026: version 2.0.0 released, 3.0 built on the `liquid-glass` branch, on .NET 10 (see [ROADMAP.md](ROADMAP.md) and [TEST-REPORT.md](TEST-REPORT.md)). Related: [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) (sizes, colours, motion), [PIPE-PROTOCOL.md](PIPE-PROTOCOL.md) (the pipe format), [DECISIONS.md](DECISIONS.md) (decisions already made) and [PLAYBOOK.md](PLAYBOOK.md) (how work is done and checked).
 
 ## 1. Get it running
 

@@ -71,9 +71,9 @@ internal sealed partial class ClockWidget
     private static string TimeWithMarker(DateTime now) => H24 ? Fmt.Time(now, true) : Fmt.Time(now, false) + " " + now.ToString("tt", Ci).ToUpper(Ci);
 
     /// <summary>A hairline that fades out towards its far end.</summary>
-    private static Shapes.Rectangle Hairline(double length, bool fadeDown)
+    private static Shapes.Rectangle Hairline(bool fadeDown)
     {
-        var r = new Shapes.Rectangle { Width = 1.4, Height = length, HorizontalAlignment = HorizontalAlignment.Center, SnapsToDevicePixels = true };
+        var r = new Shapes.Rectangle { Width = 1.4, Height = 46, HorizontalAlignment = HorizontalAlignment.Center, SnapsToDevicePixels = true };
         r.SetResourceReference(Shapes.Shape.FillProperty, "T.Text");
         var mask = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
         mask.GradientStops.Add(new GradientStop(Color.FromArgb(fadeDown ? (byte)255 : (byte)0, 0, 0, 0), 0));
@@ -95,9 +95,9 @@ internal sealed partial class ClockWidget
         date.Margin = new Thickness(0, 14, 0, 0);
         var time = Centred(T(12, FontWeights.SemiBold, "T.Text2"));
         time.Margin = new Thickness(0, 7, 0, 16);
-        sp.Children.Add(Hairline(46, false));
+        sp.Children.Add(Hairline(false));
         sp.Children.Add(hello); sp.Children.Add(day); sp.Children.Add(date); sp.Children.Add(time);
-        sp.Children.Add(Hairline(46, true));
+        sp.Children.Add(Hairline(true));
         _update = now =>
         {
             hello.Text = string.Join("\n", Greeting(now).ToUpper(Ci).Split(' ').Select(w => Track(w, Thin)));

@@ -219,8 +219,7 @@ internal sealed class TabChip : ToggleButton
     /// <summary>A small spring when switched, the same feel as the Control Centre's tiles.</summary>
     internal void Pop()
     {
-        Springs.Kick(_scale, ScaleTransform.ScaleXProperty, IsChecked == true ? 1.1 : -0.7, 1, 0.3, 0.55);
-        Springs.Kick(_scale, ScaleTransform.ScaleYProperty, IsChecked == true ? 1.1 : -0.7, 1, 0.3, 0.55);
+        Springs.KickScale(_scale, IsChecked == true ? 1.1 : -0.7, 1, 0.3, 0.55);
     }
 
     /// <summary>Lifted while dragged: follows the pointer, a little larger and in front.</summary>
@@ -236,8 +235,7 @@ internal sealed class TabChip : ToggleButton
     {
         Springs.To(_shift, TranslateTransform.XProperty, 0, 0.32, Springs.Snappy);
         Springs.To(_shift, TranslateTransform.YProperty, 0, 0.32, Springs.Snappy);
-        Springs.To(_scale, ScaleTransform.ScaleXProperty, 1, 0.3, Springs.Snappy);
-        Springs.To(_scale, ScaleTransform.ScaleYProperty, 1, 0.3, Springs.Snappy);
+        Springs.Scale(_scale, 1, 0.3, Springs.Snappy);
         Panel.SetZIndex(this, 0);
         Opacity = 1;
     }

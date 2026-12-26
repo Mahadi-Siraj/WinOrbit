@@ -120,8 +120,7 @@ public partial class IslandWindow
         else
         {
             Motion.To(Card, OpacityProperty, 1, 0);
-            Springs.To(CardTileScale, ScaleTransform.ScaleXProperty, 1, 0);
-            Springs.To(CardTileScale, ScaleTransform.ScaleYProperty, 1, 0);
+            Springs.Scale(CardTileScale, 1, 0);
             Springs.To(CardTitleShift, TranslateTransform.XProperty, 0, 0);
             Springs.To(CardSubShift, TranslateTransform.XProperty, 0, 0);
         }

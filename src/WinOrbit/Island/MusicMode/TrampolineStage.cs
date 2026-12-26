@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using WinOrbit.Design;
 
 namespace WinOrbit.Island;
 
@@ -36,7 +37,7 @@ internal sealed class TrampolineStage : WordStage
             _bends = [.. _words.Select(_ => new QuadraticBezierSegment()), new QuadraticBezierSegment()];
             var figure = new PathFigure { StartPoint = new Point(_left, _y) };
             foreach (var b in _bends) figure.Segments.Add(b);
-            var pen = Frozen(new Pen(Paint(ink), 3.2 * _unit) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
+            var pen = new Pen(Paint(ink), 3.2 * _unit) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }.Frozen();
             _rope = Drawn(dc =>
             {
                 dc.DrawGeometry(null, pen, new PathGeometry { Figures = { figure } });

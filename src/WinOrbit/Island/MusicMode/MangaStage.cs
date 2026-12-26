@@ -3,6 +3,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using WinOrbit.Core;
 using WinOrbit.Wallpaper;
+using WinOrbit.Design;
 
 namespace WinOrbit.Island;
 
@@ -168,19 +169,19 @@ internal sealed class MangaStage(bool colour) : WordStage
             var outline = new StreamGeometry();
             using (var c = outline.Open()) { c.BeginFigure(shape[0], true, true); c.PolyLineTo(shape[1..], true, true); }
             outline.Freeze();
-            Waiting = Drawn(dc => dc.DrawGeometry(null, Frozen(new Pen(Paint(Colors.White, 0.16), 1.5 * unit)), outline));
+            Waiting = Drawn(dc => dc.DrawGeometry(null, new Pen(Paint(Colors.White, 0.16), 1.5 * unit).Frozen(), outline));
 
             var accent = Readable(stage.Accent);
             var bounds = outline.Bounds;
             var inside = new ContainerVisual { Clip = outline };
             var picture = Drawn(dc => Picture(dc, bounds, accent, seed));
-            picture.CacheMode = Frozen(new BitmapCache(Math.Max(1, stage.Dpi)));
+            picture.CacheMode = new BitmapCache(Math.Max(1, stage.Dpi)).Frozen();
             _drift.CenterX = _middle.X;
             _drift.CenterY = _middle.Y;
             picture.Transform = _drift;
             inside.Children.Add(picture);
             Root.Children.Add(inside);
-            Root.Children.Add(Drawn(dc => dc.DrawGeometry(null, Frozen(new Pen(Paint(kind == Kind.Print ? Paper : Black), 5 * unit) { LineJoin = PenLineJoin.Miter }), outline)));
+            Root.Children.Add(Drawn(dc => dc.DrawGeometry(null, new Pen(Paint(kind == Kind.Print ? Paper : Black), 5 * unit) { LineJoin = PenLineJoin.Miter }.Frozen(), outline)));
 
             _lean = (seed % 2 == 0 ? -1 : 1) * (kind == Kind.Shout ? 5 : 3);
             switch (kind)
@@ -198,9 +199,9 @@ internal sealed class MangaStage(bool colour) : WordStage
                         c.QuadraticBezierTo(new Point(side * rx * 0.4, ry * 1.25), new Point(side * rx * 0.66, ry * 1.42), true, true);
                         c.QuadraticBezierTo(new Point(side * rx * 0.5, ry * 1.1), new Point(side * rx * 0.46, ry * 0.7), true, true);
                     }
-                    var balloon = Frozen(Geometry.Combine(new EllipseGeometry(default, rx, ry), tail, GeometryCombineMode.Union, null));
-                    var paper = Drawn(dc => dc.DrawGeometry(Brushes.White, Frozen(new Pen(Paint(Black), 4.5 * unit) { LineJoin = PenLineJoin.Round }), balloon));
-                    paper.Transform = new TransformGroup { Children = { _bubble, Frozen(new TranslateTransform(_middle.X, _middle.Y)) } };
+                    var balloon = Geometry.Combine(new EllipseGeometry(default, rx, ry), tail, GeometryCombineMode.Union, null).Frozen();
+                    var paper = Drawn(dc => dc.DrawGeometry(Brushes.White, new Pen(Paint(Black), 4.5 * unit) { LineJoin = PenLineJoin.Round }.Frozen(), balloon));
+                    paper.Transform = new TransformGroup { Children = { _bubble, new TranslateTransform(_middle.X, _middle.Y).Frozen() } };
                     Root.Children.Add(paper);
                     foreach (var w in _words) Root.Children.Add(w.Paint(Paint(Black)).Root);
                     break;
@@ -229,7 +230,7 @@ internal sealed class MangaStage(bool colour) : WordStage
             var shape = w.Set.Shape();
             w.Root.Children.Add(Drawn(dc =>
             {
-                foreach (var (ink, width) in borders) dc.DrawGeometry(null, Frozen(new Pen(ink, width * w.Set.Size) { LineJoin = PenLineJoin.Round }), shape);
+                foreach (var (ink, width) in borders) dc.DrawGeometry(null, new Pen(ink, width * w.Set.Size) { LineJoin = PenLineJoin.Round }.Frozen(), shape);
                 dc.DrawGeometry(fill, null, shape);
             }));
             Root.Children.Add(w.Root);
@@ -243,7 +244,7 @@ internal sealed class MangaStage(bool colour) : WordStage
             double Luck() { luck = luck * 1664525u + 1013904223u; return (luck >> 8) % 10000 / 10000.0; }
             var full = Rect.Inflate(area, 40 * unit, 40 * unit);
             // What is kept of the picture is as large as what is drawn, so nothing is drawn far outside the panel.
-            dc.PushClip(Frozen(new RectangleGeometry(full)));
+            dc.PushClip(new RectangleGeometry(full).Frozen());
             switch (_kind)
             {
                 case Kind.Shout:
@@ -273,7 +274,7 @@ internal sealed class MangaStage(bool colour) : WordStage
                 case Kind.Print when _stage.Art is not null:
                 {
                     var side = Math.Max(full.Width, full.Height);
-                    dc.DrawRectangle(Frozen(new ImageBrush(_stage._colour ? _stage.Art : Grey(_stage.Art)) { Stretch = Stretch.UniformToFill }), null, new Rect(_middle.X - side / 2, _middle.Y - side / 2, side, side));
+                    dc.DrawRectangle(new ImageBrush(_stage._colour ? _stage.Art : Grey(_stage.Art)) { Stretch = Stretch.UniformToFill }.Frozen(), null, new Rect(_middle.X - side / 2, _middle.Y - side / 2, side, side));
                     Dots(dc, full, Paint(Black, _stage._colour ? 0.5 : 0.85), 13 * unit, (x, y) => 0.1 + 0.6 * y);
                     break;
                 }
@@ -293,7 +294,7 @@ internal sealed class MangaStage(bool colour) : WordStage
         private static Color Print(Color accent, double turn, double light) =>
             ColorMath.FromHsl((ColorMath.IsColourless(accent) ? 350 : ColorMath.ToHsl(accent).H) + turn, 0.92, light);
 
-        private static ImageSource Grey(ImageSource art) => art is BitmapSource picture ? Frozen(new FormatConvertedBitmap(picture, PixelFormats.Gray8, null, 0)) : art;
+        private static ImageSource Grey(ImageSource art) => art is BitmapSource picture ? new FormatConvertedBitmap(picture, PixelFormats.Gray8, null, 0).Frozen() : art;
 
         private static StreamGeometry Lines(int count, Func<int, (Point, Point, Point)> make)
         {
@@ -306,7 +307,7 @@ internal sealed class MangaStage(bool colour) : WordStage
                     c.LineTo(b, false, false);
                     c.LineTo(d, false, false);
                 }
-            return Frozen(g);
+            return g.Frozen();
         }
 
         /// <summary>Printer's dots on a slanted grid, larger where the shade is darker.</summary>
@@ -325,7 +326,7 @@ internal sealed class MangaStage(bool colour) : WordStage
                         c.ArcTo(new Point(left.X + 2 * r, left.Y), new Size(r, r), 0, true, SweepDirection.Clockwise, false, false);
                         c.ArcTo(left, new Size(r, r), 0, true, SweepDirection.Clockwise, false, false);
                     }
-            dc.DrawGeometry(ink, null, Frozen(g));
+            dc.DrawGeometry(ink, null, g.Frozen());
         }
 
         internal void Set(double at)

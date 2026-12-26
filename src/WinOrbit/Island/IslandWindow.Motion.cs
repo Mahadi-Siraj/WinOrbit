@@ -17,8 +17,7 @@ public partial class IslandWindow
     private void SetPillScale(double scale, double response = 0.32, double damping = 0.75)
     {
         _restScale = scale;
-        Springs.To(PillScale, ScaleTransform.ScaleXProperty, scale, response, damping);
-        Springs.To(PillScale, ScaleTransform.ScaleYProperty, scale, response, damping);
+        Springs.Scale(PillScale, scale, response, damping);
     }
 
     /// <summary>
@@ -57,8 +56,7 @@ public partial class IslandWindow
         el.RenderTransformOrigin = new Point(originX, originY);
         el.RenderTransform = st;
         if (cache) el.CacheMode = new BitmapCache { RenderAtScale = VisualTreeHelper.GetDpi(el).DpiScaleX, SnapsToDevicePixels = true };
-        Springs.To(st, ScaleTransform.ScaleXProperty, 1, response, damping, () => { if (cache) el.CacheMode = null; });
-        Springs.To(st, ScaleTransform.ScaleYProperty, 1, response, damping);
+        Springs.Scale(st, 1, response, damping, () => { if (cache) el.CacheMode = null; });
         FadeIn(el, feel.ContentFadeMs, delayMs);
         if (blur) BlurPass(el, feel.FocusBlur, 0, feel.ContentFadeMs + 70, delayMs);
     }

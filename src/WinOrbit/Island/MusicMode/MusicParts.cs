@@ -49,7 +49,7 @@ internal static class MusicParts
         AutomationProperties.SetName(b, name);
         var press = new ScaleTransform(1, 1);
         b.RenderTransform = press;
-        void Press(double to) { Springs.To(press, ScaleTransform.ScaleXProperty, to, 0.24, 0.6); Springs.To(press, ScaleTransform.ScaleYProperty, to, 0.24, 0.6); }
+        void Press(double to) { Springs.Scale(press, to, 0.24, 0.6); }
         b.PreviewMouseLeftButtonDown += (_, _) => Press(0.92);
         b.PreviewMouseLeftButtonUp += (_, _) => Press(1);
         b.MouseLeave += (_, _) => Press(1);

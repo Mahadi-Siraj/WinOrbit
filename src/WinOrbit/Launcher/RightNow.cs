@@ -59,7 +59,7 @@ internal static class RightNow
     internal static string In(TimeSpan ahead) => ahead <= TimeSpan.FromMinutes(1) ? Lang.T("In a minute") : Lang.F($"In {Left(ahead)}");
 
     /// <summary>Rounded up: with 90 seconds to go there are two minutes on the clock.</summary>
-    internal static string Left(TimeSpan t) => t < TimeSpan.FromMinutes(1) ? Lang.T("under a minute") : LeaveBy.Length((int)Math.Ceiling(t.TotalMinutes));
+    internal static string Left(TimeSpan t) => t < TimeSpan.FromMinutes(1) ? Lang.T("under a minute") : Fmt.Length((int)Math.Ceiling(t.TotalMinutes));
 
     /// <summary>Where a link goes, by name only: what comes after it can be private and long.</summary>
     internal static string? Site(string link) =>

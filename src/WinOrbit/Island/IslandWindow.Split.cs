@@ -137,8 +137,7 @@ public partial class IslandWindow
         else
         {
             Pop(SatContent, 0.8);
-            Springs.Kick(SatScale, ScaleTransform.ScaleXProperty, 0.7, 1, 0.3, 0.6);
-            Springs.Kick(SatScale, ScaleTransform.ScaleYProperty, 0.7, 1, 0.3, 0.6);
+            Springs.KickScale(SatScale, 0.7, 1, 0.3, 0.6);
         }
         LayoutSplit();
         _satTimer!.Stop();

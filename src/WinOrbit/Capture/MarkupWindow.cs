@@ -158,9 +158,7 @@ internal sealed class MarkupWindow : Window
         Closed += (_, _) =>
         {
             // A frozen 4K screen is a large picture: give its memory back.
-            var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
-            t.Tick += (_, _) => { t.Stop(); App.TrimMemory(); };
-            t.Start();
+            App.TrimMemorySoon();
         };
 
         _sheet.MouseLeftButtonDown += Down;

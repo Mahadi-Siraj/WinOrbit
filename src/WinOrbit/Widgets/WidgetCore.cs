@@ -48,6 +48,10 @@ public abstract class WidgetView : Grid
     /// <summary>The user took hold of it or let go (<see cref="WidgetWindow.Held"/>).</summary>
     protected internal virtual void HeldChanged() { }
 
+    /// <summary>The widget's whole width and height, margin included, also before it is laid out.</summary>
+    protected double Across => ActualWidth > 0 ? ActualWidth + 2 * Inset : Instance.Width;
+    protected double Down => ActualHeight > 0 ? ActualHeight + 2 * Inset : Instance.Height;
+
     protected void Save() => Hub.Store.Save();
 
     protected static MenuItem Item(string header, Action click, bool isChecked = false)
@@ -164,8 +168,7 @@ public sealed class WidgetWindow : Window
 
     // Fully transparent pixels of a layered window let clicks fall through to the desktop. Alpha 1 is invisible but
     // keeps the whole Bare widget draggable, not just its letters.
-    private static readonly Brush HitBrush = Frozen(new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)));
-    private static T Frozen<T>(T f) where T : Freezable { f.Freeze(); return f; }
+    private static readonly Brush HitBrush = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)).Frozen();
     private bool _pressed, _dragging, _interactive, _closing, _clicking, _menuOpen;
 
     /// <summary>The pointer is on it, or its menu is open, while widgets can be moved.</summary>
@@ -213,7 +216,7 @@ public sealed class WidgetWindow : Window
         SourceInitialized += (_, _) =>
         {
             Handle = new WindowInteropHelper(this).Handle;
-            WindowFx.MakeOverlay(this, true);
+            WindowFx.MakeOverlay(this);
             HwndSource.FromHwnd(Handle)?.AddHook(WndProc);
         };
         Loaded += (_, _) =>
@@ -387,7 +390,7 @@ public sealed class WidgetWindow : Window
     internal static void PutInk(ResourceDictionary r, bool l)
     {
         var ink = l ? Color.FromRgb(0xF6, 0xF7, 0xFA) : Color.FromRgb(0x14, 0x17, 0x1E);
-        SolidColorBrush B(Color c, double a) => Frozen(new SolidColorBrush(Color.FromArgb((byte)(a * 255), c.R, c.G, c.B)));
+        SolidColorBrush B(Color c, double a) => c.Solid(a);
         r["T.Text"] = B(ink, 1);
         r["T.Text2"] = B(ink, 0.72);
         r["T.Text3"] = B(ink, 0.5);
@@ -947,4 +950,20 @@ public sealed class WidgetManager
             if (aside) w.Hide(); else { w.Show(); w.Place(); }
         }
     }
+}
+
+/// <summary>Ticks just after each full minute while it runs.</summary>
+internal sealed class MinuteTimer
+{
+    private readonly DispatcherTimer _timer = new(DispatcherPriority.Background);
+
+    public MinuteTimer(Action tick) => _timer.Tick += (_, _) => { tick(); Start(); };
+
+    public void Start()
+    {
+        _timer.Interval = TimeSpan.FromMilliseconds(60_050 - DateTime.Now.TimeOfDay.TotalMilliseconds % 60_000);
+        _timer.Start();
+    }
+
+    public void Stop() => _timer.Stop();
 }

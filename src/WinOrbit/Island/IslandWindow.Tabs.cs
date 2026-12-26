@@ -651,8 +651,8 @@ public partial class IslandWindow
     internal static string FocusWords(int blocks, int[] week)
     {
         var all = week.Sum();
-        var today = blocks == 0 ? Lang.T("No focus blocks completed today yet") : (blocks == 1 ? Lang.F($"{blocks} focus block · {LeaveBy.Length(week[^1])} today") : Lang.F($"{blocks} focus blocks · {LeaveBy.Length(week[^1])} today"));
-        return all == week[^1] ? today : Lang.F($"{today}\n{LeaveBy.Length(all)} in seven days");
+        var today = blocks == 0 ? Lang.T("No focus blocks completed today yet") : (blocks == 1 ? Lang.F($"{blocks} focus block · {Fmt.Length(week[^1])} today") : Lang.F($"{blocks} focus blocks · {Fmt.Length(week[^1])} today"));
+        return all == week[^1] ? today : Lang.F($"{today}\n{Fmt.Length(all)} in seven days");
     }
 
     private void OnLapSwitch(object s, RoutedEventArgs e)

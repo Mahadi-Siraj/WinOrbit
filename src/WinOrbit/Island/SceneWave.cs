@@ -17,7 +17,7 @@ internal readonly record struct ChargeScene(int Percent, ChargeStyle Style)
         (ChargeStyle.Eclipse, Lang.T("Eclipse"), Lang.T("A corona runs round a dark sun"))
     ];
 
-    /// <summary>A name from the settings file, whatever the language (2.1's first builds saved the translated one); one this version doesn't know is the liquid ball.</summary>
+    /// <summary>A name from the settings file, whatever the language (3.0's first builds saved the translated one); one this version doesn't know is the liquid ball.</summary>
     internal static ChargeStyle Named(string? name) => Enum.TryParse<ChargeStyle>(name, true, out var style) && Enum.IsDefined(style) ? style : Styles.FirstOrDefault(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Style;
 }
 

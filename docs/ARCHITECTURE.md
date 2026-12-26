@@ -51,7 +51,7 @@ src/WinOrbit
 └─ Shell/                 Main window and its settings pages
 ```
 
-### Features added in 2.1, and the shape each one takes
+### Features added in 3.0, and the shape each one takes
 
 | Feature | Where | How it stays light and safe |
 |---|---|---|

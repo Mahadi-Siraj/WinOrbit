@@ -39,7 +39,7 @@ public class MatchingPieceTests
     {
         Assert.Equal("45 min", BatteryWidget.Left(TimeSpan.FromMinutes(45)));
         Assert.Equal("1 min", BatteryWidget.Left(TimeSpan.FromSeconds(20)));
-        Assert.Equal("2 h 0 min", BatteryWidget.Left(TimeSpan.FromHours(2)));
+        Assert.Equal("2 h", BatteryWidget.Left(TimeSpan.FromHours(2)));
     }
 
     [Fact]

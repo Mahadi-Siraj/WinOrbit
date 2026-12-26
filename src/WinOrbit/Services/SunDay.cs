@@ -39,11 +39,7 @@ internal sealed record SunDay(DateTime Date, DateTime Noon, DateTime? Rise, Date
         return null;
     }
 
-    internal static string Length(TimeSpan light)
-    {
-        var minutes = (int)Math.Round(light.TotalMinutes);
-        return minutes % 60 == 0 && minutes > 0 ? $"{minutes / 60} h" : minutes < 60 ? Lang.F($"{minutes} min") : Lang.F($"{minutes / 60} h {minutes % 60} min");
-    }
+    internal static string Length(TimeSpan light) => Fmt.Length((int)Math.Round(light.TotalMinutes));
 
     /// <summary>"1 min 48 s longer than yesterday".</summary>
     internal static string Change(TimeSpan today, TimeSpan yesterday, bool ahead = false)
