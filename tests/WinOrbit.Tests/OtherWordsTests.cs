@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text.Json;
 using WinOrbit.Core;
+using WinOrbit.Island;
 using WinOrbit.Services;
 using Xunit;
 
@@ -297,4 +298,12 @@ public class OtherWordsTests
         _music.Refuse("quiet", false, []);
         Assert.False(_music.Hides("quiet"));
     }
+
+    [Theory]
+    [InlineData(0.5, 1)]
+    [InlineData(0.28, 1)]
+    [InlineData(0.24, 0.5)]
+    [InlineData(0.2, 0)]
+    [InlineData(-0.1, 0)]
+    public void A_message_is_gone_before_it_reaches_the_clock(double top, double seen) => Assert.Equal(seen, MessagesStage.Kept(top), 6);
 }

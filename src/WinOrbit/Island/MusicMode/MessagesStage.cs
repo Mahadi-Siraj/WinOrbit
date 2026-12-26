@@ -36,6 +36,9 @@ internal static class Texting
 /// </summary>
 internal sealed class MessagesStage : WordStage
 {
+    /// <summary>How visible a message is by where its top is, as a part of the screen's height. It is gone before it reaches the clock.</summary>
+    internal static double Kept(double top) => Math.Clamp((top - 0.2) / 0.08, 0, 1);
+
     private const double Size = 66, Between = 20, Lag = 0.035;
     private bool[] _yours = [];
     private double[] _bottoms = [];   // where each bubble ends, down the whole conversation
@@ -226,8 +229,7 @@ internal sealed class MessagesStage : WordStage
             var up = _stage._bottoms[_index] - _stage.Scrolled(_index, at);
             _at.Y = _stage.ActualHeight * 0.74 + up;
             var born = _stage.Phase(at, _comes, 0.5);
-            // Messages fade as they reach the top.
-            Root.Opacity = Math.Min(1, born * 5) * Math.Clamp((_at.Y - _tall * 0.5) / (_stage.ActualHeight * 0.2), 0, 1) * Mix(1, 0.72, _stage.Phase(at, _next, 0.5));
+            Root.Opacity = Math.Min(1, born * 5) * Kept((_at.Y - _tall) / _stage.ActualHeight) * Mix(1, 0.72, _stage.Phase(at, _next, 0.5));
             var pop = Swing.Settle(born, 1.1);
             _pop.ScaleX = _pop.ScaleY = Math.Max(0.001, pop);
             if (_stamp is not null) _stamp.Opacity = _stage.Phase(at, _comes + 0.35, 0.4);   // once the older ones have made room
