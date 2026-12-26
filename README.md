@@ -15,6 +15,10 @@
 </p>
 
 <p align="center">
+  ⭐ <b>Like WinOrbit?</b> Press <b>Star</b> at the top of this page. It is free and helps other people find the app.
+</p>
+
+<p align="center">
   <img alt="License GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-black">
   <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-black">
   <img alt=".NET 10 WPF" src="https://img.shields.io/badge/.NET%2010-WPF-black">
