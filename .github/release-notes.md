@@ -1,6 +1,6 @@
 ## WinOrbit — the Dynamic Island and desktop suite Windows deserves
 
-Free, open source (GPL-3.0), ~0.1 % CPU at idle, zero telemetry. Memory depends on what you turn on: about 61 MB private with the extras off, about 240 MB with live glass and seven widgets ([measurements](https://github.com/Mahadi-Siraj/WinOrbit/blob/main/docs/TEST-REPORT.md)).
+Free, open source (GPL-3.0), ~0.1 % CPU at idle, zero telemetry. Memory depends on what you turn on: about 105 MB private with the default settings, about 270 MB (and about 1.3 % CPU) with live glass over a moving wallpaper and a desktop full of widgets ([measurements](https://github.com/Mahadi-Siraj/WinOrbit/blob/main/docs/TEST-REPORT.md)).
 
 ### Download
 | File | For |
@@ -109,6 +109,9 @@ Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScree
 - 🧊 **Live glass without the lag**: at rest the graphics card draws it, so the island moves as smoothly as with it off, for less than half the processor time
 - 🛠️ **A round of refining**: about fifty bugs fixed, one feel for every animation, the calendar and the colour picker work by keyboard, and removing a widget you wrote in asks first
 - 🐛 The window's minimise, maximise and close buttons no longer show twice
+- 🖼️ **Small ones**: a turned phone photo copied from the shelf pastes the right way up, two capture tools can no longer open over each other, and copy text from screen waits for Live glass
+
+Tested on one PC: Windows 11, one 1920 × 1080 screen at 60 Hz, a GTX 1660 SUPER, with 3,500 automatic tests and a stress run on every screen edge. Not tested: a laptop, more than one screen, scaling above 100 %, Windows 10, weak graphics, headphones, a real call, waking from sleep, and lyrics for every video in a browser. Not code-signed.
 
 ### New in 2.0
 - 💧 **Liquid glass that moves.** Two new themes, **Liquid Clear** and **Liquid Frosted**, give the glass a thick, rounded rim that bends the wallpaper beyond its edge, with a hint of prism and a lit rim. The glass flexes when the island grows or shrinks and wobbles back, light sweeps round the rim when it opens or closes, and the panel comes into focus through it. Any theme can have it with the new **Liquid lens** slider in the Liquid Glass Editor. It runs on the graphics card (pixel shader 3.0); without one, or with Curved glass edges off, you get the classic curved edge. Reduce motion keeps the lens and drops the movement

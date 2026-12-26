@@ -20,15 +20,14 @@ Not by default. With default settings WinOrbit makes **no network connections at
 
 ## How much memory does it use? Task Manager shows a different number
 
-It depends on what you turn on. Measured on 3 December 2026:
+It depends on what you turn on. Measured with 3.0 on 26 December 2026:
 
 | Setup | Private memory |
 |---|---|
-| Extras off | about 61 MB |
-| Live glass on, nothing to capture | about 65 MB |
-| Full setup: live glass, nine island tabs, seven widgets | about 240 MB |
+| Default settings | about 105 MB |
+| Full setup: live glass over a moving wallpaper, all island tabs, a desktop full of widgets | about 270 MB; up to 420 MB in the first minutes |
 
-Idle CPU stays under about 0.1 %. Task Manager's default *Memory* column shows a smaller "active private working set", so it often reads lower than these figures. Opening the settings window raises memory for a while; closing it lets Windows take that back. **About & Diagnostics** shows WinOrbit's own numbers. Details: [test report](TEST-REPORT.md).
+Idle CPU stays under about 0.1 % with the default settings; live glass over a moving wallpaper takes about 1.3 %. Task Manager's default *Memory* column shows a smaller "active private working set", so it often reads lower than these figures. Opening the settings window raises memory for a while; closing it lets Windows take that back. **About & Diagnostics** shows WinOrbit's own numbers. Details: [test report](TEST-REPORT.md).
 
 ## Does it work on Windows 10?
 

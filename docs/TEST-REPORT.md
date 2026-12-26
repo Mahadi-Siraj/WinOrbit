@@ -67,7 +67,7 @@ WinOrbit was measured on the owner's setup with live glass off for the recording
 
 Re-check after adding live activities (volume meter, privacy dot, reactive bars, lyrics, clipboard/shelf), release build, 60 s sampled 20 s after start: **0.113 % CPU, 56 MB average working set (max 65 MB), 18 threads, 0 TCP / 0 UDP**. Short sample, so it includes the tail of start-up, and the reactive bars run while music plays; the 5-minute figure above remains the reference.
 
-## 2. Automated tests — 3,514 passing (26 Dec 2026; 3,320 on 25 Dec, 1,377 on 23 Dec, 833 on 11 Dec, 322 on 20 Nov, 85 at 1.0)
+## 2. Automated tests — 3,512 passing (26 Dec 2026; 3,320 on 25 Dec, 1,377 on 23 Dec, 833 on 11 Dec, 322 on 20 Nov, 85 at 1.0)
 
 **23 December 2026:** all 1,377 tests passed on the 3.0 branch, with Music Mode and the higher frame rates in. One timing test (`Short_waits_end_on_time`) had failed once while the PC was busy; it now allows for a busy PC.
 
@@ -174,6 +174,23 @@ The 3.0 features were tried on screen on the test machine while they were built 
 | Memory (3 Dec) | See §1, "Memory, 3 December 2026" | ✅ private bytes measured on the owner's setup and with the extras off |
 | Touch physics and Calm motion (3 Dec) | See §1 | ✅ |
 
+### Release check for 3.0 (26 December 2026)
+
+Run on the files `tools/build-release.ps1` made, on the test PC only.
+
+| Check | Result |
+|---|---|
+| Build and tests | ✅ 0 warnings, 3,512 of 3,512 passed here; build, tests and CodeQL passed on GitHub |
+| Installer and portable zip | ✅ 9.6 MB and 95.3 MB (installed: 40.3 MB) |
+| Smoke test: start, all 14 island tabs and quit on every screen edge, in dark and light; every settings page | ✅ every control has a name for screen readers |
+| Idle, default settings, 3 minutes after a 60 s settle | ✅ 0.035 % of the processor, 101–111 MB private, 40 MB working set, handles 902 → 870, 0 TCP and 0 UDP sockets |
+| Idle, full setup: live glass over a moving wallpaper, 3 minutes | ⚠️ 1.3 % of the processor (16 % of one core), 265–423 MB private (highest just after the start), handles 1,582 → 1,552, no sockets. Above the 150–200 MB budget, which is for the default settings |
+| Upgrade: 3.0 installed over 2.0 | ✅ none of the 12 settings and data files changed, start with Windows kept |
+| Uninstall, tried with a copy under another name | ✅ folder, shortcut, start-up entry and registry entry gone; settings kept |
+| Security read-through: shared files, commands of your own, the local pipe, network, starting programs | ✅ nothing to fix |
+
+Not tried: a clean PC or virtual machine, and everything in section 4. The builds are not code-signed.
+
 ## 3c. Code health (26 December 2026)
 
 | What | Value |
@@ -184,7 +201,7 @@ The 3.0 features were tried on screen on the test machine while they were built 
 | Windows calls | All in `Interop/Native.cs` as `[LibraryImport]` |
 | Largest files | `Native.cs` 1,183 lines, `MusicMode.cs` 1,165, `DesktopPages.cs` 1,160, `Controls.xaml` 1,055 |
 
-Still untidy, none of it a known fault: the frozen-screen tools each start and close on their own, the text for a length of time is written in six places, some one-shot timers don't use `Ui.After`, and the profile menu is built in three places. They are first in [the plan](ROADMAP.md#what-to-do-next-in-order).
+Still untidy, none of it a known fault: the profile menu is built in three places. The other repeated code found here was folded into shared helpers the same day.
 
 ## 4. Not verified here (and why)
 

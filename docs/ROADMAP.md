@@ -11,16 +11,16 @@ Updated 26 December 2026. This is the owner's call: change it here when it chang
 * **2.0.0 is released** (25 Nov 2026). It's the public version.
 * **3.0 is built but not released.** It lives on the `liquid-glass` branch, in pull request #6. Everything new in it is in [`.github/release-notes.md`](../.github/release-notes.md), "New in 3.0".
 * **No new features since 25 Dec 2026.** The work now is making what is there solid: bugs, motion, speed, plain code and correct documents.
-* **Health:** 0 build warnings, 3,514 tests, all passing. Stress and frame-rate results are in the [test report](TEST-REPORT.md#3b-21-checks-december-2026).
+* **Health:** 0 build warnings, 3,512 tests, all passing. Stress and frame-rate results are in the [test report](TEST-REPORT.md#3b-30-checks-december-2026).
 * **Research:** [research/](research/README.md) answers the master question list (01–08) and the feature, UI and design inventory (09–14).
 
 ### What to do next, in order
 
 After the owner's weekly allowance starts again on 29 December 2026:
 
-1. **Finish the refining.** The small clean-ups that are left: one shared start and close for the frozen-screen tools, one way to write a length of time, one-shot timers through `Ui.After`, and the profile menu built in one place.
+1. ✅ **Finish the refining** (26 Dec). Left over: the profile menu built in one place.
 2. **Check by hand what no test can do** (with the owner, about half an hour): drag the island, files and tickets; Win+Shift+S with Live glass on; sleep and unlock; a real call; headphones; a video in the browser with lyrics.
-3. **Get 3.0 ready.** `/code-review` in a fresh session, `/winorbit-verify`, `/winorbit-release-check`, new pictures for the README, Dependabot #5 merged or closed.
+3. **Get 3.0 ready.** ✅ Release check (26 Dec). Still useful: new pictures for the README, Dependabot #5 merged or closed.
 4. **The short launch video**, calm product-launch style, about a minute. It comes before the release, so the release can link to it.
 5. **Release 3.0**, once the owner says so: `VERSION`, the release notes, merge into `main`. GitHub Actions builds and publishes it.
 6. **Trust.** Microsoft Store listing, the SignPath application, the winget package, releases only from a tag with an approval click.
