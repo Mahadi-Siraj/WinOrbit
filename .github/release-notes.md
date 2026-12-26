@@ -11,7 +11,7 @@ Free, open source (GPL-3.0), ~0.1 % CPU at idle, zero telemetry. Memory depends 
 
 Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScreen warns, choose *More info → Run anyway*. [Code signing policy](https://github.com/Mahadi-Siraj/WinOrbit/blob/main/CODE_SIGNING_POLICY.md)
 
-▶ **[Watch the demo on YouTube](https://youtube.com/shorts/RynvXQpv5sQ)**: no download needed.
+▶ **[Watch the demo on YouTube](https://youtube.com/shorts/y_mH75sHQvM)**: no download needed.
 
 ### New in 3.0
 - 🌍 **In your language**: Spanish, French, German and Brazilian Portuguese, next to English. WinOrbit follows the language of Windows, and you can choose another in Settings. What you type in the launcher stays in English for now

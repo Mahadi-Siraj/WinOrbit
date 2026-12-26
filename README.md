@@ -26,8 +26,8 @@
 </p>
 
 <p align="center">
-  <a href="https://youtube.com/shorts/RynvXQpv5sQ"><img src="docs/assets/demo-3.jpg" alt="Watch the 3.0 video on YouTube: $78.98 crossed out, FREE in liquid metal, and a Windows desktop with a glass island, widgets and dock" width="420"></a>
-  <br><sub>▶ <a href="https://youtube.com/shorts/RynvXQpv5sQ">Watch WinOrbit 3.0 on YouTube</a> (58 seconds, with music; plays right in your browser)</sub>
+  <a href="https://youtube.com/shorts/y_mH75sHQvM"><img src="docs/assets/demo-3.jpg" alt="Watch the 3.0 video on YouTube: $78.98 crossed out, FREE in liquid metal, and a Windows desktop with a glass island, widgets and dock" width="420"></a>
+  <br><sub>▶ <a href="https://youtube.com/shorts/y_mH75sHQvM">Watch WinOrbit 3.0 on YouTube</a> (58 seconds, with music; plays right in your browser)</sub>
 </p>
 
 ## New in 3.0
