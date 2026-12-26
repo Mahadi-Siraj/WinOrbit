@@ -26,11 +26,38 @@
 </p>
 
 <p align="center">
-  <a href="https://youtube.com/shorts/vw55eK8Is8I"><img src="docs/assets/demo-poster.png" alt="Watch the 2.0 demo on YouTube: Meet WinOrbit, real liquid glass bending an anime wallpaper, a desktop set over liquid metal, and the Stacked clock skin" width="760"></a>
-  <br><sub>▶ <a href="https://youtube.com/shorts/vw55eK8Is8I">Watch the 2.0 demo on YouTube</a> (a one-minute Short, with music; plays right in your browser)</sub>
+  <a href="https://youtube.com/shorts/RynvXQpv5sQ"><img src="docs/assets/demo-3.jpg" alt="Watch the 3.0 video on YouTube: $78.98 crossed out, FREE in liquid metal, and a Windows desktop with a glass island, widgets and dock" width="420"></a>
+  <br><sub>▶ <a href="https://youtube.com/shorts/RynvXQpv5sQ">Watch WinOrbit 3.0 on YouTube</a> (58 seconds, with music; plays right in your browser)</sub>
 </p>
 
-## Screenshots
+## New in 3.0
+
+<table>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/assets/music-mode.gif" alt="Recorded live: a song plays in the island, Music Mode opens over the whole screen with the words as a constellation under a moon, then the panel with all 22 looks" width="100%"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><sub><b>Music Mode</b>: 22 ways to see a song, full screen, straight from the island (sample song and words)</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/assets/desktop-3.jpg" alt="A desktop made only with WinOrbit over liquid metal: calendar, day planner, agenda, quote, weather, work and water trackers, live lyrics, CPU, RAM and GPU rings, a glass dock and the island showing Caps Lock on"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><sub><b>One app, the whole desktop</b>: 26 widgets, the dock and the island, in live glass that shows the moving wallpaper</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/assets/dashboard.jpg" alt="The Dashboard: the day as a line of hills with the sun above it, calendar events hanging as tickets, countdowns along the top, trackers, goals and the last seven days"></td>
+    <td width="50%"><img src="docs/assets/charging.gif" alt="Recorded live: plugging in sends a ring over the screen, then an eclipse counts up to 64 percent"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Dashboard</b>: your whole day on one screen</sub></td>
+    <td align="center"><sub><b>Charging</b>: one of five animations (Eclipse)</sub></td>
+  </tr>
+</table>
+
+Everything new, one line each, is in the [release notes](https://github.com/Mahadi-Siraj/WinOrbit/releases/latest).
+
+## More screenshots
 
 <table>
   <tr>
@@ -236,7 +263,7 @@ All changeable in Settings.
 | Night light uses an undocumented Windows setting (format-checked, falls back to Settings) | ⚠️ |
 | Switching the output device uses an undocumented Windows interface (`IPolicyConfig`, the one Sound settings uses; falls back to Settings) | ⚠️ |
 | Do not disturb, airplane mode and Energy Saver can't be switched by apps (Windows offers no API) — their tiles open the right panel | ⚠️ |
-| New in 3.0 (not released yet): copy text, screenshots and recording, Music Mode, live activities from scripts, AI chat, AI usage, notifications, palettes, game bar — checked on screen on the test PC, with a stress test on every screen edge ([test report](docs/TEST-REPORT.md)); the full release check is still to run | 🧪 |
+| New in 3.0: copy text, screenshots and recording, Music Mode, live activities from scripts, AI chat, AI usage, notifications, palettes, game bar — checked on screen on the test PC, with a stress test on every screen edge ([test report](docs/TEST-REPORT.md)). Not tried yet: a real call, headphones, sleep, a laptop, a second screen | 🧪 |
 | Notifications outside the Microsoft Store version are checked every 2 seconds (10 during Do not disturb or a game), because Windows only sends change events to packaged apps | ⚠️ |
 | No FPS in the game bar: that needs code inside the game or admin rights, which WinOrbit refuses | ➖ |
 | See-through taskbar: impossible on Windows 11 without injecting into Explorer, which WinOrbit refuses to do | ➖ |

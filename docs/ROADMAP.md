@@ -8,8 +8,7 @@ Updated 26 December 2026. This is the owner's call: change it here when it chang
 
 ### Where things stand
 
-* **2.0.0 is released** (25 Nov 2026). It's the public version.
-* **3.0 is built but not released.** It lives on the `liquid-glass` branch, in pull request #6. Everything new in it is in [`.github/release-notes.md`](../.github/release-notes.md), "New in 3.0".
+* **3.0.0 is released** (26 Dec 2026). It's the public version. Everything new in it is in [`.github/release-notes.md`](../.github/release-notes.md), "New in 3.0".
 * **No new features since 25 Dec 2026.** The work now is making what is there solid: bugs, motion, speed, plain code and correct documents.
 * **Health:** 0 build warnings, 3,512 tests, all passing. Stress and frame-rate results are in the [test report](TEST-REPORT.md#3b-30-checks-december-2026).
 * **Research:** [research/](research/README.md) answers the master question list (01–08) and the feature, UI and design inventory (09–14).
@@ -22,7 +21,7 @@ After the owner's weekly allowance starts again on 29 December 2026:
 2. **Check by hand what no test can do** (with the owner, about half an hour): drag the island, files and tickets; Win+Shift+S with Live glass on; sleep and unlock; a real call; headphones; a video in the browser with lyrics.
 3. **Get 3.0 ready.** ✅ Release check (26 Dec). Still useful: new pictures for the README, Dependabot #5 merged or closed.
 4. **The short launch video**, calm product-launch style, about a minute. It comes before the release, so the release can link to it.
-5. **Release 3.0**, once the owner says so: `VERSION`, the release notes, merge into `main`. GitHub Actions builds and publishes it.
+5. ✅ **Release 3.0** (26 Dec 2026).
 6. **Trust.** Microsoft Store listing, the SignPath application, the winget package, releases only from a tag with an approval click.
 7. **Reach.** A laptop, several monitors with mixed scaling, a weak PC and Windows 10. Beta testers.
 8. **Only then new things**, one at a time, each through the [admission test](PLAYBOOK.md#feature-admission-test) and the [scoring card](research/14-feature-decisions-and-inventory.md#74-feature-comparison-framework). First in line: an activity queue (one main, two side, "+N"), a device hub with honest battery data, the island following the pointer between monitors, an ARM64 build.
@@ -31,7 +30,6 @@ Done from the earlier plan: Music Mode and its looks, safe mode, logging instead
 
 ### Waiting on the owner
 
-* The release of 3.0 and the launch video.
 * Replace Windows' volume and brightness pop-up or not (recommendation: no).
 * Open a Microsoft Partner Center account for the Store.
 * The SignPath certificate application.
@@ -251,7 +249,7 @@ Still open:
 * 🧪 Trial note: a second copy of WinOrbit started beside the running one has its main window fall back to software rendering on the test PC (the same with the last commit), so the first-start liquid sample was checked there only in software mode, where it says it can't show the lens.
 * ✅ **Fixed**: on a PC where Windows lists the graphics card as attached to the desktop but no monitor under it, `RenderGuard` thought the screen was off and never ran, so a blank settings window was not rescued, and Live glass used the same check. The screen now counts as showing when the display configuration has an active path to an available monitor (`Native.ShownDisplayTargets`). Not tested: a DisplayPort monitor switched off.
 
-3.0 — **built** (3–7 Dec 2026), committed 11 Dec 2026 on the `liquid-glass` branch, not released yet. Full list in the draft release notes ([.github/release-notes.md](../.github/release-notes.md)):
+3.0 — **built** (3–7 Dec 2026), released 26 Dec 2026. Full list in the release notes ([.github/release-notes.md](../.github/release-notes.md)):
 * ✅ Copy text from screen (Ctrl+Alt+T), screenshots and screen recording (Ctrl+Alt+S), the game bar (Ctrl+Alt+P).
 * ✅ Full music view; live activities from scripts and apps ([PIPE-PROTOCOL.md](PIPE-PROTOCOL.md)); AI chat (local model or your own key); AI usage for Claude Code; Windows notifications on the island.
 * ✅ Colour palettes (Catppuccin, Nord, Dracula, Tokyo Night, Gruvbox, Rosé Pine, Solarized); the phone-style Control Centre; choose and reorder tabs; open size; two live activities at once; touch physics on switches and sliders; Calm motion.

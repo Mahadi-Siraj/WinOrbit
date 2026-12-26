@@ -1,10 +1,19 @@
-# Test & performance report — WinOrbit 1.0 → 3.0 (in progress)
+# Test & performance report — WinOrbit 1.0 → 3.0
 
 **Test machine:** Windows 11 Home build 26300 · Intel Core i5-12400F (6C/12T) · NVIDIA GeForce GTX 1660 SUPER (driver 32.0.16.1047) · 16 GB RAM · NVMe SSD · one 1920×1080 display at 100 % scaling, 60 Hz · Wallpaper Engine running a black-and-white live wallpaper · Rainmeter tested with a throw-away **portable** Rainmeter 4.5.28 (official signed release) in a temporary folder, removed afterwards.
 
 Dates: 17 November 2026 (1.0), 18 November (1.2 and the idle re-measure), 18–19 November overnight (the 1.3 work, rows marked "19 Nov" or "18 Nov" in §3). Since the night of 18 November the monitor was switched off for part of the testing; window captures used `PrintWindow`, which draws a window's content even then.
 
 ## 1. Performance (measured)
+
+**Weakest-PC test, 26 Dec 2026 (3.0, lightest settings).** Simulated on the test PC, not run on a real old PC: WinOrbit held to 2 of 12 threads.
+
+| | Idle CPU (whole PC) | Private memory |
+|---|---|---|
+| With the graphics card | 0.03 % | 95–98 MB |
+| Without it (drawn by the processor) | 0.24 % | 77–87 MB |
+
+Without the graphics card, island animations showed a new picture every 17 ms at the median (about 60 a second), 37 a second on average, with 25 pauses over 50 ms in the run. Normal settings with the graphics card: 42 a second on average, 12 pauses. The installer is a 10 MB download and takes 43 MB installed.
 
 | Metric | Target | Result | How |
 |---|---|---|---|
