@@ -157,6 +157,7 @@ public sealed partial class SettingsPage : PageBase
     public override string Title => "Settings";
     public override string Subtitle => Lang.T("Start-up, shortcuts, privacy and your data.");
     private static GeneralSettings G => Hub.Settings.General;
+    private static readonly string[] WeekStarts = ["auto", "sunday", "monday", "saturday"];
 
     /// <summary>How much WinOrbit may ask of the PC, with what it found and what that means. Used by the first start too.</summary>
     internal static FrameworkElement EffortRow()
@@ -220,6 +221,10 @@ public sealed partial class SettingsPage : PageBase
                 Startup.Enabled, SetStartup, false),
             Kit.ToggleRow("Keep running when the window is closed", "The island and widgets stay on your desktop; reopen from the tray icon.", G.CloseToTray, v => { G.CloseToTray = v; Hub.Store.Save(); }),
             Kit.ToggleRow("24-hour clock", null, G.Use24Hour, v => { G.Use24Hour = v; Hub.Store.Save(); Hub.Island.Apply(); Hub.Widgets.Apply(); foreach (var w in Hub.Widgets.Windows) w.Rebuild(); }),
+            Kit.Row("Week starts on", "For the calendar, your day, weekly goals and the Week clock.", Kit.Combo(new[] { "Same as Windows", "Sunday", "Monday", "Saturday" }, Math.Max(0, Array.IndexOf(WeekStarts, G.WeekStart)), i =>
+            {
+                G.WeekStart = WeekStarts[i]; Hub.Store.Save(); Hub.Island.Apply(); Hub.Widgets.Apply(); foreach (var w in Hub.Widgets.Windows) w.Rebuild();
+            }, 170)),
             Kit.Adv(Kit.ToggleRow("Pause during fullscreen apps", "Stops widget updates and system sampling while a game or fullscreen video is in front.", G.PauseInFullscreen, v => { G.PauseInFullscreen = v; Hub.Store.Save(); })),
             Kit.Row("Show me around", "A one-minute tour of the island, the launcher, widgets and search.", Kit.Btn("Start", () => Owner?.ShowAround(), Glyph.Play)),
             EffortRow(),

@@ -16,6 +16,26 @@ public class TrackerTests
     private static DayKind Kind(string measure, double goal = 0, bool weekly = false, string unit = "", double least = 0) => new() { Id = "x", Name = "X", Measure = measure, Goal = goal, GoalMinutes = (int)goal, Weekly = weekly, Unit = unit, Least = least };
     private static TrackerState State(DayKind kind, params DayMark[] marks) => Trackers.Marked(kind, "X", marks, Day, _ => false);
 
+    [Theory]
+    [InlineData("auto", DayOfWeek.Monday, DayOfWeek.Monday)]
+    [InlineData(null, DayOfWeek.Saturday, DayOfWeek.Saturday)]
+    [InlineData("nonsense", DayOfWeek.Sunday, DayOfWeek.Sunday)]
+    [InlineData("sunday", DayOfWeek.Monday, DayOfWeek.Sunday)]
+    [InlineData("monday", DayOfWeek.Sunday, DayOfWeek.Monday)]
+    [InlineData("saturday", DayOfWeek.Sunday, DayOfWeek.Saturday)]
+    public void The_week_starts_where_you_say_or_where_windows_does(string? chosen, DayOfWeek region, DayOfWeek first) => Assert.Equal(first, Fmt.FirstDayOf(chosen, region));
+
+    [Theory]
+    [InlineData(DayOfWeek.Sunday, 20)]
+    [InlineData(DayOfWeek.Monday, 21)]
+    [InlineData(DayOfWeek.Saturday, 19)]
+    public void The_week_row_is_the_whole_week_today_is_in(DayOfWeek first, int from)
+    {
+        var days = WeekBars.Days(Day.AddHours(15), first).ToList();
+        Assert.Equal(Enumerable.Range(from, 7).Select(d => new DateTime(2026, 12, d)), days);
+        Assert.Contains(Day, days);
+    }
+
     /// <summary>English, so that numbers read the same on every PC.</summary>
     private static void English(Action act)
     {

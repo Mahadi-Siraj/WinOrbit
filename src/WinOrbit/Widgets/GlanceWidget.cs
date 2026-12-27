@@ -22,7 +22,7 @@ internal sealed class GlanceWidget : WidgetView
         ("now", Lang.T("Now"), Lang.T("What is running and for how long, or what is next."), "s", false),
         ("water", Lang.T("Water"), Lang.T("A glass that fills up as you drink. Press it for each one."), "s", false),
         ("goals", Lang.T("Goals"), Lang.T("Your first three trackers as pictures that grow to their goals."), "m", false),
-        ("week", Lang.T("Week"), Lang.T("The last seven days side by side."), "s", false),
+        ("week", Lang.T("Week"), Lang.T("This week, day by day."), "s", false),
         ("line", Lang.T("Day line"), Lang.T("Only the line of your day, straight on the wallpaper."), "w", true),
     ];
 
@@ -185,13 +185,13 @@ internal sealed class GlanceWidget : WidgetView
     {
         var bars = new WeekBars { Margin = new Thickness(0, 8, 0, 0) };
         var sum = WidgetLook.Big(24);
-        var name = WidgetLook.Caps("7 days", 10.5);
+        var name = WidgetLook.Caps("This week", 10.5);
         sum.Margin = new Thickness(0, 6, 0, 0);
         Rows((name, false), (sum, false), (bars, true));
         return now =>
         {
             bars.Show(now.Date, Hub.Day.Pieces);
-            sum.Text = DayMath.Short(Enumerable.Range(0, 7).Aggregate(TimeSpan.Zero, (t, d) => t + DayMath.Time(Hub.Day.Pieces(now.Date.AddDays(-d)))));
+            sum.Text = DayMath.Short(bars.Total);
         };
     }
 

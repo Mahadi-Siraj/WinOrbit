@@ -178,8 +178,8 @@ internal sealed partial class ClockWidget
             time.Data = Numerals(Fmt.Time(now, H24).PadLeft(H24 ? 5 : 4, '0'), CondensedFont, FontWeights.SemiBold, 84);
             marker.Data = H24 ? Geometry.Empty : Numerals(now.ToString("tt", Ci).ToUpper(Ci), CondensedFont, FontWeights.SemiBold, 40);
             marker.Visibility = H24 ? Visibility.Collapsed : Visibility.Visible;
-            var letters = WeekLetters(Ci);
-            var today = WeekIndex(now, Ci.DateTimeFormat.FirstDayOfWeek);
+            var letters = WeekLetters(Ci, Fmt.FirstDay);
+            var today = WeekIndex(now, Fmt.FirstDay);
             for (var k = 0; k < 7; k++)
             {
                 cells[k].Letter.Text = letters[k];
@@ -192,10 +192,10 @@ internal sealed partial class ClockWidget
         return sp;
     }
 
-    /// <summary>One letter per day of the week, starting on the culture's first day ("S M T W T F S").</summary>
-    internal static string[] WeekLetters(CultureInfo culture)
+    /// <summary>One letter per day of the week, starting on <paramref name="firstDay"/> ("S M T W T F S").</summary>
+    internal static string[] WeekLetters(CultureInfo culture, DayOfWeek firstDay)
     {
-        var first = (int)culture.DateTimeFormat.FirstDayOfWeek;
+        var first = (int)firstDay;
         var names = culture.DateTimeFormat.AbbreviatedDayNames;
         return Enumerable.Range(0, 7).Select(k => StringInfo.GetNextTextElement(names[(first + k) % 7]).ToUpper(culture)).ToArray();
     }

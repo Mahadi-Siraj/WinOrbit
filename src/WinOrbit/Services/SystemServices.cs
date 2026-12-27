@@ -850,6 +850,17 @@ public static class Fmt
     /// <summary>A time that isn't now, where half a day matters: "15:30", "3:30 PM" or, on the hour, "6 PM".</summary>
     public static string Said(DateTime t, bool h24) => t.ToString(h24 ? "HH:mm" : t.Minute == 0 ? "h tt" : "h:mm tt", System.Globalization.CultureInfo.CurrentCulture);
 
+    /// <summary>The first day of the week everywhere in WinOrbit: your own choice, else the region's.</summary>
+    internal static DayOfWeek FirstDay => FirstDayOf(Hub.Store?.Settings.General.WeekStart, System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek);
+
+    internal static DayOfWeek FirstDayOf(string? chosen, DayOfWeek region) => chosen switch
+    {
+        "sunday" => DayOfWeek.Sunday,
+        "monday" => DayOfWeek.Monday,
+        "saturday" => DayOfWeek.Saturday,
+        _ => region
+    };
+
     /// <summary>
     /// The culture WinOrbit runs in: English everywhere (day and month names, AM/PM, numbers), whatever language
     /// Windows uses, so a clock never mixes "quarta-feira" with "It's 2:31 at night". Only the first day of the week,

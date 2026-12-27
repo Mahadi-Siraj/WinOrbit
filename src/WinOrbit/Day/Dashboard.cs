@@ -499,7 +499,7 @@ public sealed class Dashboard : ScreenWindow
         WidgetLook.SetCaps(_left, open == 0 ? "To do" : Lang.F($"To do · {open} left"));
         _week.Show(now.Date, Hub.Day.Pieces);
         _week.Chosen = _day;
-        WidgetLook.SetCaps(_weekName, _week.Total < TimeSpan.FromMinutes(1) ? "Last seven days" : Lang.F($"Last seven days · {DayMath.Long(_week.Total)}"));
+        WidgetLook.SetCaps(_weekName, _week.Total < TimeSpan.FromMinutes(1) ? "This week" : Lang.F($"This week · {DayMath.Long(_week.Total)}"));
         ShowWeather();
     }
 

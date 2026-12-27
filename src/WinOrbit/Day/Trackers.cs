@@ -154,7 +154,7 @@ internal static class Trackers
     // ----- sums -----
 
     internal static DateTime WeekOf(DateTime day, DayOfWeek first) => day.Date.AddDays(-(((int)day.DayOfWeek - (int)first + 7) % 7));
-    private static DayOfWeek First => CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek;
+    private static DayOfWeek First => Fmt.FirstDay;
 
     /// <summary>
     /// Days done, back from today. Today only adds to it: until it is over it cannot break it. One missed day does not break it

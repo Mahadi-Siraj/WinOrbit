@@ -456,6 +456,8 @@ public sealed class GeneralSettings
     public bool ReducedMotion { get; set; }
     public bool PauseInFullscreen { get; set; } = true;
     public bool Use24Hour { get; set; } = true;
+    /// <summary>The first day of the week: "sunday", "monday", "saturday", or "auto" for the one Windows' region has.</summary>
+    public string WeekStart { get; set; } = "auto";
     /// <summary>Minutes without a touch after which the Skylight opens by itself (Music Mode has its own when music plays). 0: never.</summary>
     public int SkylightAway { get; set => field = Math.Clamp(value, 0, 60); }
     public string HotkeyIsland { get; set; } = "Ctrl+Alt+Space";

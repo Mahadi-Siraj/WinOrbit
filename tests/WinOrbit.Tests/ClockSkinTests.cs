@@ -69,8 +69,8 @@ public class ClockSkinTests
     [Fact]
     public void Week_row_starts_on_the_cultures_first_day()
     {
-        Assert.Equal(new[] { "S", "M", "T", "W", "T", "F", "S" }, ClockWidget.WeekLetters(CultureInfo.GetCultureInfo("en-US")));
-        Assert.Equal(new[] { "M", "T", "W", "T", "F", "S", "S" }, ClockWidget.WeekLetters(CultureInfo.GetCultureInfo("en-GB")));
+        Assert.Equal(new[] { "S", "M", "T", "W", "T", "F", "S" }, ClockWidget.WeekLetters(CultureInfo.GetCultureInfo("en-US"), DayOfWeek.Sunday));
+        Assert.Equal(new[] { "M", "T", "W", "T", "F", "S", "S" }, ClockWidget.WeekLetters(CultureInfo.GetCultureInfo("en-GB"), DayOfWeek.Monday));
         var wednesday = new DateTime(2026, 11, 25);
         Assert.Equal(3, ClockWidget.WeekIndex(wednesday, DayOfWeek.Sunday));
         Assert.Equal(2, ClockWidget.WeekIndex(wednesday, DayOfWeek.Monday));

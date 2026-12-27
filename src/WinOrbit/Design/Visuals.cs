@@ -293,7 +293,7 @@ public sealed class MonthView : Grid
     public void Build()
     {
         var culture = CultureInfo.CurrentCulture;
-        var first = culture.DateTimeFormat.FirstDayOfWeek;
+        var first = Services.Fmt.FirstDay;
         _title.Text = _month.ToString("MMMM yyyy", culture);
 
         _header.Children.Clear();

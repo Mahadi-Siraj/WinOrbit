@@ -115,6 +115,7 @@ internal static class PlainWords
         ["settings/Language"] = "translation english spanish idioma español langue sprache lingua taal dil bahasa język språk",
         ["settings/Start with Windows"] = "startup login boot launch automatic",
         ["settings/Keep running when the window is closed"] = "quit exit close tray background",
+        ["settings/Week starts on"] = "first day sunday monday saturday calendar",
         ["settings/24-hour clock"] = "12 am pm hour time",
         ["settings/Fit to this PC"] = "faster slow performance cpu lighter",
         ["settings/Show the pointer in recordings"] = "mouse cursor record recording",

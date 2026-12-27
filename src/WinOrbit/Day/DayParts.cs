@@ -196,11 +196,12 @@ internal sealed class KindButton : Button
     }
 }
 
-/// <summary>The last seven days as slim stacks, one colour per kind, today at the end.</summary>
+/// <summary>This week as slim stacks, one colour per kind, today's letter in a pill and nothing yet over the days to come.</summary>
 internal sealed class WeekBars : FrameworkElement
 {
     private static readonly DependencyProperty InkProperty = DependencyProperty.Register("Ink", typeof(Brush), typeof(WeekBars), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
     private List<(DateTime Day, List<(string Kind, TimeSpan Time)> Times)> _days = [];
+    private DateTime _today;
 
     internal WeekBars() => SetResourceReference(InkProperty, "T.Text");
 
@@ -228,12 +229,17 @@ internal sealed class WeekBars : FrameworkElement
         return pieces.Select(p => p.Kind).Distinct().OrderBy(Place).ThenBy(k => k, StringComparer.Ordinal).Select(k => (k, DayMath.Time(pieces, k))).Where(t => t.Item2 > TimeSpan.Zero).ToList();
     }
 
+    /// <summary>The seven days of the week <paramref name="today"/> is in.</summary>
+    internal static IEnumerable<DateTime> Days(DateTime today, DayOfWeek first) => Enumerable.Range(0, 7).Select(i => Trackers.WeekOf(today, first).AddDays(i));
+
     internal void Show(DateTime today, Func<DateTime, IReadOnlyCollection<DayPiece>> pieces)
     {
         var order = Hub.Day.KindIds;
-        _days = Enumerable.Range(0, 7).Select(i => today.AddDays(i - 6)).Select(d => (d, Stack(pieces(d), order))).ToList();
-        AutomationProperties.SetName(this, Lang.F($"Last seven days: {string.Join(", ", _days.Select(d => $"{d.Day:dddd} {DayMath.Long(Sum(d.Times))}"))}"));
-        ToolTip = string.Join("\n", _days.Select(d => $"{d.Day:ddd}  {DayMath.Long(Sum(d.Times))}"));
+        _today = today.Date;
+        _days = Days(today, Fmt.FirstDay).Select(d => (d, d > _today ? [] : Stack(pieces(d), order))).ToList();
+        var gone = _days.Where(d => d.Day <= _today).ToList();
+        AutomationProperties.SetName(this, Lang.F($"This week: {string.Join(", ", gone.Select(d => $"{d.Day:dddd} {DayMath.Long(Sum(d.Times))}"))}"));
+        ToolTip = string.Join("\n", gone.Select(d => $"{d.Day:ddd}  {DayMath.Long(Sum(d.Times))}"));
         InvalidateVisual();
     }
 
@@ -248,13 +254,13 @@ internal sealed class WeekBars : FrameworkElement
         double cell = w / 7, bar = Math.Min(10, cell * 0.5);
         var face = new Typeface(WidgetLook.Current.Data, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
         var pixels = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-        var lit = _days.Any(d => d.Day == Chosen) ? Chosen : Picked is null ? _days[^1].Day : DateTime.MinValue;
+        var lit = _days.Any(d => d.Day == Chosen) ? Chosen : Picked is null ? _today : DateTime.MinValue;
         for (var i = 0; i < _days.Count; i++)
         {
             var (day, times) = _days[i];
             double x = cell * i + (cell - bar) / 2, y = h;
             if (day == lit && Picked is not null) dc.DrawRoundedRectangle(Find("T.Track"), null, new Rect(cell * i + 3, 0, cell - 6, ActualHeight), 6, 6);
-            if (times.Count == 0) dc.DrawRoundedRectangle(Find("T.Track"), null, new Rect(x, h - 2.5, bar, 2.5), 1.2, 1.2);
+            if (times.Count == 0 && day <= _today) dc.DrawRoundedRectangle(Find("T.Track"), null, new Rect(x, h - 2.5, bar, 2.5), 1.2, 1.2);
             foreach (var (kind, time) in times)
             {
                 var tall = Math.Max(2.5, time.TotalHours / most * (h - 2));
@@ -263,8 +269,19 @@ internal sealed class WeekBars : FrameworkElement
             }
             var name = new FormattedText(day.ToString("ddd", CultureInfo.CurrentCulture)[..1].ToUpper(CultureInfo.CurrentCulture), CultureInfo.CurrentCulture,
                 FlowDirection.LeftToRight, face, 9.5, Find(day == lit ? "T.Text" : "T.Text2"), pixels);
-            dc.DrawText(name, new Point(x + (bar - name.Width) / 2, h + 3));
+            var at = new Point(x + (bar - name.Width) / 2, h + 2);
+            if (day == _today) DrawToday(dc, name, at);
+            else dc.DrawText(name, at);
         }
+    }
+
+    /// <summary>Today's letter, cut out of a solid pill. A bar only says that a day has time on it, so without this the one busy day looks like today.</summary>
+    private void DrawToday(DrawingContext dc, FormattedText name, Point at)
+    {
+        name.SetFontWeight(FontWeights.Bold);
+        var middle = new Point(at.X + name.Width / 2, at.Y + name.Baseline - 3.4);
+        var pill = new RectangleGeometry(new Rect(middle.X - 8, middle.Y - 6.5, 16, 13), 4.5, 4.5);
+        dc.DrawGeometry(Find("T.Text"), null, Geometry.Combine(pill, name.BuildGeometry(at), GeometryCombineMode.Exclude, null));
     }
 
     private Brush Find(string key) => TryFindResource(key) as Brush ?? Brushes.Gray;
