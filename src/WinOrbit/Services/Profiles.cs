@@ -129,6 +129,16 @@ public sealed class ProfileService
     }
 
     /// <summary>The desktop as it is now, edits included, and the profile it started from.</summary>
+    /// <summary>
+    /// The desktop still is as a set put it, and the one from before the set is kept: trying the next set must not
+    /// replace your own desktop with something one click brings back anyway.
+    /// </summary>
+    public static bool OwnIsKept => Hub.Settings is { Previous: not null, BeforeRule: null, SetAsPlaced.Length: > 0 } s && s.SetAsPlaced == Print();
+
+    /// <summary>The desktop as it stands, as one short text to compare.</summary>
+    internal static string Print() => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(
+        new { Desktop = Snapshot(), Hub.Settings.General.LiquidGlass }, Json.Options)));
+
     private static Profile Snapshot()
     {
         var now = Capture("Previous desktop");

@@ -226,8 +226,20 @@ public partial class IslandWindow
         if (hidden) Tuck(Pill.ActualWidth);
         else ShiftOut(0, true);   // drops back in with a little bounce
         Pill.IsHitTestVisible = !hidden;
-        UpdateSkyLife();
+        UpdateGlanceLife();   // with the sky
         UpdateEqualizerDrive();
         UpdateCallDrive();
+        UpdateLyric();
+        UpdateMonitorSubscription();
+        UpdateClocks();
+    }
+
+    /// <summary>The capsule's running times rest while nobody can see them, and are right again the moment somebody can.</summary>
+    private void UpdateClocks()
+    {
+        UpdateRecDrive();
+        UpdateAppClock(ShownActivity());
+        if (_recTimer?.IsEnabled == true) TickRec();
+        if (_appClock?.IsEnabled == true) TickAppClock();
     }
 }

@@ -197,7 +197,7 @@ public sealed class QuickTile : Grid, IQuickToggle
         Cursor = Cursors.Hand;
         RenderTransformOrigin = new Point(0.5, 0.5);
         RenderTransform = _scale;
-        FocusVisualStyle = null;
+        FocusVisualStyle = Ui.FocusRing(23);
 
         Background = Brushes.Transparent;   // clickable before its glass is there
         Children.Add(Glass);

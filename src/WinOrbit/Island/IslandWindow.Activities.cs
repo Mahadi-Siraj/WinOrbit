@@ -116,7 +116,7 @@ public partial class IslandWindow
     private void UpdateAppClock(AppActivity? shown)
     {
         var countdown = shown?.Look == ActivityLook.Countdown || (_second is "app" or "app2" && Hub.Island.Activities.Items.Any(x => x.Look == ActivityLook.Countdown && ActivityAllowed(x)));
-        var run = countdown && IsVisible && !_expanded && !_card;
+        var run = countdown && IsVisible && !_expanded && !_card && !_autoHidden && Hub.Power.IsScreenShowing;
         if (run)
         {
             _appClock ??= new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Normal, (_, _) => TickAppClock(), Dispatcher);

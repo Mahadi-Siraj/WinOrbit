@@ -356,6 +356,9 @@ public sealed partial class FileShelf
         return t.Length > MaxText ? t[..MaxText] : t;
     }
 
+    /// <summary>Whether <see cref="CleanText"/> leaves off the end.</summary>
+    internal static bool IsCut(string text) => text.Trim().Length > MaxText;
+
     /// <summary>A file counts as gone only if its drive is still there; a USB stick that's unplugged keeps its items.</summary>
     internal static bool Gone(ShelfItem item, Func<string, bool> fileExists, Func<string, bool> dirExists)
     {

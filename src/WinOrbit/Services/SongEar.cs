@@ -26,6 +26,7 @@ internal sealed class SongEar : IDisposable
     private readonly SongSound _sound = new();
     private volatile SongMoment? _now;
     private volatile bool _stop, _reopen;
+    private readonly AutoResetEvent _wake = new(false);   // something above changed
     private Action? _closed;
     private readonly Action _gaveUp;
 
@@ -48,13 +49,18 @@ internal sealed class SongEar : IDisposable
         Hub.Audio.OutputsChanged += Reopen;
         Tell();
         return ear;
-        void Reopen() => ear._reopen = true;
-        void Tell() => ear._now = new(media.Position.TotalSeconds, DateTimeOffset.UtcNow, media.IsPlaying ? media.Rate : 0, media.Duration.TotalSeconds);
+        void Reopen() { ear._reopen = true; ear._wake.Set(); }
+        void Tell()
+        {
+            ear._now = new(media.Position.TotalSeconds, DateTimeOffset.UtcNow, media.IsPlaying ? media.Rate : 0, media.Duration.TotalSeconds);
+            ear._wake.Set();
+        }
     }
 
     public void Dispose()
     {
         _stop = true;
+        _wake.Set();
         _closed?.Invoke();
         _closed = null;
     }
@@ -79,6 +85,9 @@ internal sealed class SongEar : IDisposable
         if (!_stop && !_done) _gaveUp();
     }
 
+    /// <summary>How long to wait before the next look: a tenth of a second while the song plays, and until something changes once it is paused.</summary>
+    internal static int Pause(bool running, SongMoment? now) => running || now is { Rate: > 0 } ? 100 : Timeout.Infinite;
+
     private bool _done;
 
     /// <summary>Listens to the output that is the default now. True when that is over, false when another one should be opened.</summary>
@@ -98,7 +107,8 @@ internal sealed class SongEar : IDisposable
             var bands = new VoiceBands(format.Rate, Heard);
             while (!_stop && !_reopen && _sound.Count < Enough * SongSound.Rate)
             {
-                Thread.Sleep(100);
+                _wake.WaitOne(Pause(running, _now));
+                if (_stop || _reopen) break;
                 // An open recording keeps the PC awake, so there is none while the song is paused.
                 var playing = _now is { Rate: > 0 };
                 if (playing != running) Marshal.ThrowExceptionForHR(playing ? client.Start() : client.Stop());

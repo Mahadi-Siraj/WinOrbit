@@ -106,23 +106,25 @@ public partial class IslandWindow
         }
         CloseMouth();
         SetPinned(_expanded && _dragVisit.Take() is { Pinned: true });   // the shelf stays in view; the pin is the user's
-        var (added, dropped) = (0, 0);
+        var (added, dropped, words) = (0, 0, "");
         if (e.Data.GetData(DataFormats.FileDrop) is string[] files)
         {
             added = Hub.Shelf.AddPaths(files);
             dropped = Hub.Shelf.Items.TakeWhile(i => files.Contains(i.Path, StringComparer.OrdinalIgnoreCase)).Count();   // also what was there already: it moved to the front
         }
-        else if (e.Data.GetData(DataFormats.UnicodeText) is string text && Hub.Shelf.AddText(text)) added = dropped = 1;
+        else if (e.Data.GetData(DataFormats.UnicodeText) is string text && Hub.Shelf.AddText(text)) (added, dropped, words) = (1, 1, text);
         if (_expanded && _tab == "shelf") RenderShelf();
         Swallow(dropped, e.GetPosition(Pill));
-        AnnounceShelf(added);
+        AnnounceShelf(added, words);
         ArmCollapse();
     }
 
     /// <summary>A short note on the capsule so a drop that lands while the island closes is still confirmed.</summary>
-    private void AnnounceShelf(int added)
+    /// <param name="words">The text that went on, to say so when only its beginning fitted.</param>
+    private void AnnounceShelf(int added, string words = "")
     {
         if (added <= 0) return;
+        if (Services.FileShelf.IsCut(words)) { Peek(GlyphShelf, Lang.F($"Only the first {Services.FileShelf.MaxText.ToString("N0")} characters are on the shelf"), 3); return; }
         var n = Hub.Shelf.Count;
         Peek(GlyphShelf, added == n ? (n == 1 ? Lang.T("On the shelf") : Lang.F($"{n} on the shelf")) : Lang.F($"{added} added · {n} on the shelf"), 2);
     }
@@ -144,15 +146,16 @@ public partial class IslandWindow
     private void PasteToShelf()
     {
         var added = 0;
+        var words = "";
         try
         {
             if (Clipboard.ContainsFileDropList()) added = Hub.Shelf.AddPaths(Clipboard.GetFileDropList().Cast<string>());
             else if (Clipboard.ContainsImage() && Clipboard.GetImage() is { } img) added = Hub.Shelf.AddImage(img) ? 1 : 0;
-            else if (Clipboard.ContainsText()) added = Hub.Shelf.AddText(Clipboard.GetText()) ? 1 : 0;
+            else if (Clipboard.ContainsText()) added = Hub.Shelf.AddText(words = Clipboard.GetText()) ? 1 : 0;
         }
         catch (Exception ex) { Log.Warn("Shelf paste: " + Log.Kind(ex)); }
         if (added == 0) Say(Glyph.Info, Lang.T("Nothing on the clipboard to shelve"), 1.8);
-        else AnnounceShelf(added);
+        else AnnounceShelf(added, words);
     }
 
     // ------------------------------------------------------------------ the tab

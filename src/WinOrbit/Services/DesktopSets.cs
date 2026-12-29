@@ -161,7 +161,8 @@ public static class DesktopSets
     public static void Apply(DesktopSet set)
     {
         var s = Hub.Settings;
-        Hub.Profiles.RememberCurrent(glass: set.LiquidGlass is not null);
+        if (!ProfileService.OwnIsKept) Hub.Profiles.RememberCurrent(glass: set.LiquidGlass is not null);
+        else if (set.LiquidGlass is not null) s.Previous!.LiquidGlass ??= s.General.LiquidGlass;
         var mon = Monitors.Primary;
         var work = WorkArea(mon);
         var battery = HasBattery();
@@ -187,6 +188,8 @@ public static class DesktopSets
         s.ActiveSetId = set.Id;
         Hub.Store.Save();
         Hub.ApplyAll();
+        s.SetAsPlaced = ProfileService.Print();
+        Hub.Store.Save();
         Log.Info($"Desktop set applied: {set.Name}");
         Hub.Profiles.NotifyChanged();
         Changed?.Invoke();

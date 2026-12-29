@@ -193,7 +193,7 @@ public partial class IslandWindow
     /// <summary>The system sampler runs only while something on the island actually displays it.</summary>
     private void UpdateMonitorSubscription()
     {
-        var need = (_expanded && _tab == "system") || (CSys.Visibility == Visibility.Visible && !_expanded && IsVisible);
+        var need = (_expanded && _tab == "system") || (CSys.Visibility == Visibility.Visible && !_expanded && !_autoHidden && IsVisible);
         if (need && _monitorSub is null) _monitorSub = Hub.Monitor.Subscribe(OnSample);
         else if (!need && _monitorSub is not null) { _monitorSub.Dispose(); _monitorSub = null; }
         UpdateUsageLife();

@@ -197,7 +197,7 @@ public partial class IslandWindow : Window
         _mediaTick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _mediaTick.Tick += (_, _) => UpdateMediaProgress();
         _hoverPoll = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(220) };
-        _hoverPoll.Tick += (_, _) => PollAutoHide();
+        _hoverPoll.Tick += (_, _) => { PollAutoHide(); Pace.Keep(_hoverPoll, 220); };
         _peekTimer = new DispatcherTimer();
         _peekTimer.Tick += (_, _) => { _peekTimer.Stop(); CPeek.Visibility = Visibility.Collapsed; CNormal.Visibility = Visibility.Visible; Pop(CNormal, 0.9); RefreshCompact(); PayOwedSoon(); };
         _hoverIntent = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(260) };

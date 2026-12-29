@@ -158,6 +158,7 @@ public static class Updates
     public static void Apply()
     {
         _timer?.Stop();
+        if (Allowed) Remember();
         if (!Allowed || _looking) return;   // when it has its answer, it comes back here
         _timer ??= new DispatcherTimer(DispatcherPriority.Background);
         _timer.Tick -= OnTick;
@@ -165,6 +166,14 @@ public static class Updates
         // A DispatcherTimer can't wait longer than about 24 days; 48 hours is well inside.
         _timer.Interval = Wait(P.UpdateLastCheck, DateTime.Now, FromStore, _lookedThisRun);
         _timer.Start();
+    }
+
+    /// <summary>A version an earlier start found is still on Home, without another card, until it is installed or skipped.</summary>
+    private static void Remember()
+    {
+        if (Available is not null || P.UpdateFound.Length == 0) return;
+        if (Parse(P.UpdateFound) is { } found && ShouldTell(found, Current, P.UpdateSkipped)) { Available = Norm(found); AvailableChanged?.Invoke(); }
+        else { P.UpdateFound = ""; Hub.Store.Save(); }
     }
 
     private static async void OnTick(object? sender, EventArgs e)
@@ -179,8 +188,10 @@ public static class Updates
             var latest = await LatestAsync(FromStore ? "Updates: automatic check (5 minutes after start, then every 48 hours)" : "Updates: automatic check (every 48 hours)");
             P.UpdateLastCheck = DateTime.Now;
             _lookedThisRun = true;
+            var tell = ShouldTell(latest, Current, P.UpdateSkipped);
+            P.UpdateFound = tell ? Norm(latest!).ToString(3) : "";
             Hub.Store.Save();
-            if (ShouldTell(latest, Current, P.UpdateSkipped)) Tell(latest!);
+            if (tell) Tell(latest!);
         }
         catch (Exception ex)
         {
@@ -219,6 +230,7 @@ public static class Updates
     {
         if (Available is null) return;
         P.UpdateSkipped = Available.ToString(3);
+        P.UpdateFound = "";
         Hub.Store.Save();
         Available = null;
         AvailableChanged?.Invoke();

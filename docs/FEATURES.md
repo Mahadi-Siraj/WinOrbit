@@ -74,7 +74,7 @@ Last updated 26 December 2026. 3.0 is released; everything marked *(3.0)* is new
 - [x] Live activities from your scripts and apps: progress, countdown, value *(3.0)* — [format](PIPE-PROTOCOL.md)
 
 ### Control Centre
-- [x] Twelve tiles that switch the real setting (or open the right panel where Windows allows no switch)
+- [x] Five fixed buttons and eight tiles chosen from sixteen that switch the real setting (or open the right panel where Windows allows no switch)
 - [x] Volume and brightness sliders
 - [x] Volume by app and an output device switch
 - [x] Phone-style layout *(3.0)*

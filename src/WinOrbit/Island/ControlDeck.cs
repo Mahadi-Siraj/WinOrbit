@@ -95,7 +95,7 @@ public sealed class RoundToggle : Grid, IQuickToggle
         _wide = wide;
         var across = wide ? size - 2 * Inset : size;
         Focusable = true;
-        FocusVisualStyle = null;
+        FocusVisualStyle = Ui.FocusRing(60, wide ? double.NaN : size);   // round its disc, not its name
         Cursor = Cursors.Hand;
         HorizontalAlignment = wide ? HorizontalAlignment.Stretch : HorizontalAlignment.Center;
         VerticalAlignment = VerticalAlignment.Center;
@@ -335,7 +335,7 @@ public sealed class PillSlider : Grid
     {
         _name = name;
         Focusable = true;
-        FocusVisualStyle = null;
+        FocusVisualStyle = Ui.FocusRing(60);
         Cursor = Cursors.Hand;
         RenderTransformOrigin = new Point(0.5, 0.5);
         RenderTransform = _scale;

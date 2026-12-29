@@ -58,7 +58,7 @@ public partial class IslandWindow
     private void UpdateRecDrive()
     {
         if (_recTimer is null) return;
-        var run = _recShown && IsVisible && !_expanded && !_card;
+        var run = _recShown && IsVisible && !_expanded && !_card && !_autoHidden && Hub.Power.IsScreenShowing;
         if (run && !_recTimer.IsEnabled) _recTimer.Start();
         else if (!run) { _recTimer.Stop(); CRecDot.Opacity = 1; }
     }

@@ -331,7 +331,7 @@ public partial class IslandWindow
     {
         var onScreen = IsVisible && !_expanded && CNormal.Visibility == Visibility.Visible && CGlance.Visibility == Visibility.Visible && Hub.Power.IsScreenShowing;
         SetStatusLive(onScreen && _status?.Visibility == Visibility.Visible);
-        SetEyesLive(onScreen && _eyes?.Visibility == Visibility.Visible);
+        SetEyesLive(onScreen && !_autoHidden && _eyes?.Visibility == Visibility.Visible);
         UpdateSkyLife();
     }
 }

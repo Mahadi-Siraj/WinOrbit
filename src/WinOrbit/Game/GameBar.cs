@@ -34,6 +34,7 @@ public sealed class GameBar
     {
         Hub.Foreground.FullscreenChanged += Evaluate;
         Hub.Foreground.ForegroundChanged += Evaluate;
+        Hub.Power.ScreenChanged += OnScreen;
     }
 
     /// <summary>The shortcut: show it if it isn't showing, hide it if it is.</summary>
@@ -54,9 +55,12 @@ public sealed class GameBar
     {
         Hub.Foreground.FullscreenChanged -= Evaluate;
         Hub.Foreground.ForegroundChanged -= Evaluate;
+        Hub.Power.ScreenChanged -= OnScreen;
         _window?.Close();
         _window = null;
     }
+
+    private void OnScreen() => Application.Current?.Dispatcher.BeginInvoke(() => _window?.OnScreen());
 
     private void Evaluate()
     {
@@ -251,7 +255,7 @@ internal sealed class GameBarWindow : Window
         _closing = false;
         _mon = mon;
         ApplyCaptureRule();
-        _feed ??= Hub.Monitor.Subscribe(Update, evenWhenPaused: true);
+        Feed(true);
         if (!IsVisible)
         {
             Opacity = 0;
@@ -265,12 +269,20 @@ internal sealed class GameBarWindow : Window
         else Reposition();
     }
 
+    /// <summary>It samples over a game, where everything else rests, but not for a dark screen.</summary>
+    private void Feed(bool on)
+    {
+        if (on && Hub.Power.IsScreenShowing) _feed ??= Hub.Monitor.Subscribe(Update, evenWhenPaused: true);
+        else { _feed?.Dispose(); _feed = null; }
+    }
+
+    internal void OnScreen() => Feed(IsVisible && !_closing);
+
     public void FadeOut()
     {
         if (!IsVisible || _closing) return;
         _closing = true;
-        _feed?.Dispose();
-        _feed = null;
+        Feed(false);
         Motion.To(this, OpacityProperty, 0, 150, done: () => { if (_closing) Hide(); });
     }
 

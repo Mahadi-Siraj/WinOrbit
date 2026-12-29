@@ -124,7 +124,7 @@ internal static class LevelCommand
 
         if (Audio.GetVolume() is not { } volume) return null;   // nothing to hear it on
         var percent = (int)Math.Round(volume * 100);
-        var now = Audio.GetMute() ? Lang.F($"Muted now, at {percent}%") : $"{percent}% now";
+        var now = Audio.GetMute() ? Lang.F($"Muted now, at {percent}%") : Lang.F($"{percent}% now");
         if (c.What == What.Mute) return Row(Lang.T("Mute"), now, Glyph.Mute, () => Audio.SetMute(true));
         if (c.What == What.Unmute) return Row(Lang.T("Unmute"), now, Glyph.Volume, () => Audio.SetMute(false));
         var target = Target(c, percent);

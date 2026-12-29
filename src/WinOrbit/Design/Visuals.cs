@@ -346,6 +346,37 @@ public static class Ui
         _ => LineIcons.Clock,
     };
 
+    /// <summary>The ring that shows where the keyboard is, for a shape that isn't a plain button's. A radius over half the shorter side makes a capsule or a circle.</summary>
+    /// <param name="across">Only round the top of it, this wide and high (a round button with its name below).</param>
+    internal static Style FocusRing(double radius, double across = double.NaN)
+    {
+        var ring = new FrameworkElementFactory(typeof(Ring));
+        ring.SetValue(FrameworkElement.MarginProperty, double.IsNaN(across) ? new Thickness(-3) : new Thickness(-3, -3, -3, 0));
+        ring.SetValue(FrameworkElement.TagProperty, radius);
+        ring.SetValue(Border.BorderThicknessProperty, new Thickness(2));
+        ring.SetResourceReference(Border.BorderBrushProperty, "T.Accent");
+        if (!double.IsNaN(across))
+        {
+            ring.SetValue(FrameworkElement.WidthProperty, across + 6);
+            ring.SetValue(FrameworkElement.HeightProperty, across + 6);
+            ring.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            ring.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Top);
+        }
+        var style = new Style { Setters = { new Setter(Control.TemplateProperty, new ControlTemplate { VisualTree = ring }) } };
+        style.Seal();
+        return style;
+    }
+
+    /// <summary>A border whose corners never grow past a half circle: WPF would stretch them into an egg.</summary>
+    private sealed class Ring : Border
+    {
+        protected override Size ArrangeOverride(Size size)
+        {
+            CornerRadius = new CornerRadius(Math.Min((double)Tag, Math.Min(size.Width, size.Height) / 2));
+            return base.ArrangeOverride(size);
+        }
+    }
+
     public static Button IconButton(string glyph, string tooltip, Action click, double size = 34, string style = "Button.Icon")
     {
         tooltip = Lang.T(tooltip);

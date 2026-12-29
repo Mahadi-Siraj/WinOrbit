@@ -54,7 +54,7 @@ internal sealed class StepAway
         Hub.Sleep.WakeIfUsed(Idle());
         // The Skylight opened by hand stays; Music Mode in a pause is about to close by itself.
         if (!Island.MusicMode.IsOpen && !(Skylight.Skylight.IsOpen && !(music && Skylight.Skylight.IsAway))
-            && MayOpen(Hub.Foreground.IsFullscreen, SomethingToWatch(), Hub.Sleep.Down > 0))
+            && MayOpen(Hub.Foreground.IsFullscreen, SomethingToWatch() || Hub.Privacy.Microphone.Count > 0, Hub.Sleep.Down > 0))
         {
             if (music) Island.MusicMode.OpenAway(); else Skylight.Skylight.OpenAway();
         }
@@ -74,7 +74,7 @@ internal sealed class StepAway
     internal static bool IsBack(int dx, int dy, bool input) =>
         Math.Abs(dx) > 12 || Math.Abs(dy) > 12 || input && dx == 0 && dy == 0;
 
-    /// <summary>An app asks Windows to keep the screen on, as videos, calls and presentations do. WinOrbit's own Keep awake doesn't count.</summary>
+    /// <summary>An app asks Windows to keep the screen on, as videos, calls and presentations do. While WinOrbit's own Keep awake is on, Windows can't tell the two apart, so it says nothing.</summary>
     private static bool SomethingToWatch() => !QuickControls.KeepAwake
         && Native.CallNtPowerInformation(Native.SystemExecutionState, IntPtr.Zero, 0, out var flags, sizeof(uint)) == 0 && (flags & Native.ES_DISPLAY_REQUIRED) != 0;
 

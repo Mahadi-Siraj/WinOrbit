@@ -111,4 +111,66 @@ public class ReviewFixTests
         Assert.Contains(Texts(first), t => t.Contains("STEP 2 OF", StringComparison.Ordinal));
         Assert.Contains(Texts(new WelcomeFlow(() => null, () => { })), t => t.Contains("STEP 2 OF", StringComparison.Ordinal));
     });
+
+    [Fact]
+    public void Trying_sets_in_a_row_keeps_your_own_desktop() => SettingsDesk.Run(() =>
+    {
+        var s = Hub.Settings;
+        var profiles = new ProfileService();
+        s.Widgets = [new() { Id = "mine", Kind = "clock" }];
+        profiles.RememberCurrent(glass: true);
+        s.Widgets = [new() { Id = "a", Kind = "clock", X = 5 }];   // a set
+        s.SetAsPlaced = ProfileService.Print();
+        Assert.True(ProfileService.OwnIsKept);                     // the next set leaves "mine" where it is
+        s.Widgets[0].X = 80;                                       // moved by hand: now it is yours
+        Assert.False(ProfileService.OwnIsKept);
+        s.Widgets[0].X = 5;
+        s.General.LiquidGlass = !s.General.LiquidGlass;
+        Assert.False(ProfileService.OwnIsKept);
+        s.General.LiquidGlass = !s.General.LiquidGlass;
+        Assert.True(ProfileService.OwnIsKept);
+        s.Previous = null;
+        Assert.False(ProfileService.OwnIsKept);
+    });
+
+    [Fact]
+    public void The_ear_sleeps_while_the_song_is_paused()
+    {
+        static SongMoment At(double rate) => new(10, DateTimeOffset.UnixEpoch, rate, 200);
+        Assert.Equal(100, SongEar.Pause(false, At(1)));
+        Assert.Equal(100, SongEar.Pause(true, At(0)));                    // once more, to stop the recording
+        Assert.Equal(Timeout.Infinite, SongEar.Pause(false, At(0)));
+        Assert.Equal(Timeout.Infinite, SongEar.Pause(false, null));
+    }
+
+    [Fact]
+    public void A_text_too_long_for_the_shelf_is_said_to_be()
+    {
+        Assert.False(FileShelf.IsCut(new string('x', FileShelf.MaxText) + "  "));
+        Assert.True(FileShelf.IsCut(new string('x', FileShelf.MaxText + 1)));
+    }
+
+    [Fact]
+    public void The_capsule_buttons_show_where_the_keyboard_is() => WpfTest.Run(() =>
+    {
+        Assert.NotNull(new WinOrbit.Island.QuickTile().FocusVisualStyle);
+        var ring = Ui.FocusRing(60, 52);
+        Assert.True(ring.IsSealed);
+        Assert.Contains(ring.Setters.OfType<Setter>(), x => x.Property == Control.TemplateProperty);
+    });
+
+    [Theory]
+    [InlineData("photo", "Text|Photo|Video|Whole screen|Colour|Mark up|Cancel")]
+    [InlineData("video", "Text|Photo|Video|Whole screen|Sound|Pointer|Cancel")]
+    public void Every_button_on_the_capture_bar_has_a_name_and_takes_the_keyboard(string mode, string names) => SettingsDesk.Run(() =>
+    {
+        WinOrbit.Capture.ScreenCapture.Options.Mode = mode;
+        var shot = System.Windows.Media.Imaging.BitmapSource.Create(1, 1, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null, new byte[4], 4);
+        Native.RECT all = new() { Right = 1920, Bottom = 1080 };
+        var bar = new WinOrbit.Capture.CaptureOverlay(new MonitorInfo(0, "x", all, all, true, 1), shot, []);
+        var buttons = WinOrbit.Shell.SettingsSearch.Walk((DependencyObject)bar.Content).OfType<Press>().ToList();
+        Assert.Equal(names, string.Join('|', buttons.Select(AutomationProperties.GetName)));
+        Assert.All(buttons, b => Assert.True(b.Focusable && b.FocusVisualStyle is not null));
+        Assert.Equal("Selected", AutomationProperties.GetItemStatus(buttons[mode == "photo" ? 1 : 2]));
+    });
 }

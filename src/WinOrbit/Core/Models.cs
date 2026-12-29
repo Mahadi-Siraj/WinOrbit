@@ -588,6 +588,8 @@ public sealed class PrivacySettings
     public DateTime? UpdateLastCheck { get; set; }
     /// <summary>A version the user chose to skip: no card for it, only for a newer one.</summary>
     public string UpdateSkipped { get; set; } = "";
+    /// <summary>The newer version the last automatic check found, so Home still shows it after a restart.</summary>
+    public string UpdateFound { get; set; } = "";
 }
 
 /// <summary>
@@ -726,6 +728,8 @@ public sealed class AppSettings
     public string ActiveProfileId { get; set; } = "";
     /// <summary>The desktop set applied last (empty once the desktop is changed some other way).</summary>
     public string ActiveSetId { get; set; } = "";
+    /// <summary>What the desktop looked like right after that set was put on it (a fingerprint), to tell whether you changed it since.</summary>
+    public string SetAsPlaced { get; set; } = "";
     /// <summary>The screen brightness before a profile (Night) changed it, put back by the next profile that doesn't set one.</summary>
     public int? BrightnessBeforeProfile { get; set; }
     public bool WallpaperAutoExtract { get; set; } = true;

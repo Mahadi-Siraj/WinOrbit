@@ -87,7 +87,7 @@ public partial class IslandWindow
     private void OnTimeChanged() { UpdateClock(); AlignClock(); }
 
     /// <summary>With the screen off or the PC locked nobody sees the bars, so they rest.</summary>
-    private void OnScreenForLive() => Dispatcher.BeginInvoke(() => { UpdateEqualizerDrive(); UpdateCallDrive(); UpdateGlanceLife(); UpdateLyric(); ArmAutoHide(); CheckReminders(DateTime.Now); TellDayEnded(); });
+    private void OnScreenForLive() => Dispatcher.BeginInvoke(() => { UpdateEqualizerDrive(); UpdateCallDrive(); UpdateGlanceLife(); UpdateLyric(); UpdateClocks(); ArmAutoHide(); CheckReminders(DateTime.Now); TellDayEnded(); });
 
     private void CleanupLive()
     {
@@ -693,7 +693,7 @@ public partial class IslandWindow
                 _lyricIndex = i;
                 if (line is not null) { CTitle.Opacity = 0.25; Motion.To(CTitle, OpacityProperty, 1, 220); }
             }
-            if (m.IsPlaying && m.Rate > 0 && i + 1 < lines.Count && IsVisible && Hub.Power.IsScreenShowing)
+            if (m.IsPlaying && m.Rate > 0 && i + 1 < lines.Count && IsVisible && !_autoHidden && Hub.Power.IsScreenShowing)
             {
                 var wait = (lines[i + 1].At - pos) / m.Rate;
                 _lyricTimer!.Interval = wait < TimeSpan.FromMilliseconds(40) ? TimeSpan.FromMilliseconds(40) : wait;

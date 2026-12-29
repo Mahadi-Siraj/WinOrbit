@@ -870,7 +870,7 @@ public sealed class WidgetsPage : PageBase
                 Kit.Btn("Save my desktop as a set…", () =>
                 {
                     if (!Hub.Settings.Widgets.Any(w => w.Visible)) { Dialogs.Message("Nothing to save", "Put a few widgets on your desktop first; a set is made from the ones that are showing."); return; }
-                    if (Dialogs.Prompt("Save as a set", "Name", "My desktop") is { Length: > 0 } name) DesktopSets.SaveCurrentAs(name.Trim());
+                    if (Dialogs.Prompt("Save as a set", "A set keeps the look. Pinned apps, photos, your own quotes, notes and tasks stay out of it; a profile keeps those too. What should it be called?", "My desktop") is { Length: > 0 } name) DesktopSets.SaveCurrentAs(name.Trim());
                 }, Glyph.Save),
                 Kit.Btn("Import a set…", ImportSet, Glyph.Import)))));
 
@@ -1058,7 +1058,7 @@ public sealed class WidgetsPage : PageBase
     internal static bool ConfirmAndApply(DesktopSet set)
     {
         if (Hub.Settings.Widgets.Count > 0 && !Dialogs.Confirm(Lang.F($"Use the {set.Name} set?"), "Your widgets are replaced by the set's, and the theme, the island's glance and liquid glass change with it.", "Use it", "Cancel",
-                "Profiles › Restore previous desktop brings back what you have now.")) return false;
+                ProfileService.OwnIsKept ? "Profiles › Restore previous desktop still brings back your own from before the sets." : "Profiles › Restore previous desktop brings back what you have now.")) return false;
         DesktopSets.Apply(set);
         return true;
     }

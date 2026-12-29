@@ -551,7 +551,7 @@ public partial class App : Application
             m.Items.Add(Item(Lang.T("Live glass"), () => { Hub.Settings.General.LiveGlass = !live; Hub.Store.Save(); Hub.LiveGlass?.Apply(); }, live));
         }
         var sets = new MenuItem { Header = Lang.T("Desktop set") };
-        foreach (var d in DesktopSets.All) sets.Items.Add(Item(d.Name, () => DesktopSets.Apply(d), d.Id == Hub.Settings.ActiveSetId));
+        foreach (var d in DesktopSets.All) sets.Items.Add(Item(d.Name, () => Shell.Pages.WidgetsPage.ConfirmAndApply(d), d.Id == Hub.Settings.ActiveSetId));
         m.Items.Add(sets);
         var profiles = new MenuItem { Header = Lang.T("Profile") };
         foreach (var p in Hub.Profiles.All) profiles.Items.Add(Item(p.Name, () => Hub.Profiles.Apply(p), p.Id == Hub.Settings.ActiveProfileId));

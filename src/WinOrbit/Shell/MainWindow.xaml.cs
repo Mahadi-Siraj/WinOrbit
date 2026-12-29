@@ -71,6 +71,8 @@ public partial class MainWindow : Window
             // A maximised chrome-less window overhangs the screen by the resize border; pad it back in.
             Frame.Margin = WindowState == WindowState.Maximized && !_layered ? new Thickness(7) : new Thickness(0);
             RoundCorners();
+            // On the taskbar nobody sees the page either.
+            if (WindowState == WindowState.Minimized) _current?.Leave(); else if (IsVisible) _current?.Enter();
         };
         SizeChanged += (_, e) => SideColumn.Width = new GridLength(SideWidth(e.NewSize.Width));
         IsVisibleChanged += (_, _) =>

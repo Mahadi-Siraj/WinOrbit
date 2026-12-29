@@ -76,6 +76,7 @@ public sealed class WindowPlayers : IDisposable
         _hookName = Native.SetWinEventHook(0x800C, 0x800C, IntPtr.Zero, _proc, 0, 0, OutOfContext);    // EVENT_OBJECT_NAMECHANGE
         _hookDestroy = Native.SetWinEventHook(0x8001, 0x8001, IntPtr.Zero, _proc, 0, 0, OutOfContext); // EVENT_OBJECT_DESTROY
         _hookShow = Native.SetWinEventHook(0x8002, 0x8002, IntPtr.Zero, _proc, 0, 0, OutOfContext);    // EVENT_OBJECT_SHOW (classic Media Player opening)
+        if (Hub.Power is { } power) power.ScreenChanged += OnScreen;
         ScanAll();
     }
 
@@ -199,7 +200,12 @@ public sealed class WindowPlayers : IDisposable
     private bool _shown = true;
 
     /// <summary>Whether WinOrbit shows this player now, rather than an app with a media session.</summary>
-    internal bool Shown { set { _shown = value; if (_vlc is not null) _vlc.Shown = value; } }
+    internal bool Shown { set { _shown = value; TellVlc(); } }
+
+    /// <summary>With the screen off or the PC locked nobody follows the playhead, so VLC's window is read as seldom as for an app that isn't shown.</summary>
+    private void TellVlc() { if (_vlc is not null) _vlc.Shown = _shown && IsScreenShowing; }
+    private static bool IsScreenShowing => Hub.Power is not { IsScreenShowing: false };
+    private void OnScreen() => _ui.BeginInvoke(TellVlc);
 
     /// <summary>Read VLC's window while it has a song open, and only then.</summary>
     private void WatchVlc()
@@ -215,7 +221,7 @@ public sealed class WindowPlayers : IDisposable
             _vlcHwnd = now.Hwnd;
             _vlcSong = "";
             VlcWindow? mine = null;
-            _vlc = mine = new VlcWindow(now.Hwnd, (line, seekable) => _ui.BeginInvoke(() => { if (mine is not null && ReferenceEquals(mine, _vlc)) VlcHeard(line, seekable); })) { Shown = _shown };
+            _vlc = mine = new VlcWindow(now.Hwnd, (line, seekable) => _ui.BeginInvoke(() => { if (mine is not null && ReferenceEquals(mine, _vlc)) VlcHeard(line, seekable); })) { Shown = _shown && IsScreenShowing };
         }
         var song = now.Title + "|" + now.Artist;
         if (song == _vlcSong) return;
@@ -430,6 +436,7 @@ public sealed class WindowPlayers : IDisposable
 
     public void Dispose()
     {
+        if (Hub.Power is { } power) power.ScreenChanged -= OnScreen;
         if (_hookName != IntPtr.Zero) Native.UnhookWinEvent(_hookName);
         if (_hookDestroy != IntPtr.Zero) Native.UnhookWinEvent(_hookDestroy);
         if (_hookShow != IntPtr.Zero) Native.UnhookWinEvent(_hookShow);
