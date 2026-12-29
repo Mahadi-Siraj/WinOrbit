@@ -555,6 +555,8 @@ You don't need a GitHub account. **About & Diagnostics › Report a bug or share
 * **Instagram**: opens a direct message to @mssatalite (in the Instagram app or your browser).
 * **GitHub**: opens the bug report and idea forms, if you have an account.
 
+**Star on GitHub**, next to the search box in Settings, opens WinOrbit's GitHub page in your browser. After four days Home also shows one small card about it. It appears once: when you have seen it, pressed either button or already used **Star on GitHub**, it doesn't come back, not even after a reset or a restored backup.
+
 ## Updating
 
 The Microsoft Store version is updated by the Store; this section is about the GitHub versions.

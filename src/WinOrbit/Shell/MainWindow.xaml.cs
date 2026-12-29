@@ -228,6 +228,7 @@ public partial class MainWindow : Window
 
     public void UpdateOptionalPages()
     {
+        StarButton.Visibility = Hub.Settings.General.WelcomeDone ? Visibility.Visible : Visibility.Collapsed;   // not while setting up
         var advanced = Hub.Settings.General.Advanced;
         var wanted = Hub.Rainmeter.PageWanted();
         for (var i = 0; i < _pages.Count && i < Nav.Items.Count; i++)
@@ -440,6 +441,14 @@ public partial class MainWindow : Window
         menu.PlacementTarget = (UIElement)sender;
         menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
         menu.IsOpen = true;
+    }
+
+    private void OnStar(object s, RoutedEventArgs e)
+    {
+        Island.IslandWindow.OpenUri(AppInfo.Repository);
+        if (Hub.Settings.General.StarAsked) return;
+        Hub.Settings.General.StarAsked = true;   // found it alone: no need to ask later
+        Hub.Store.Save();
     }
 
     private void OnMinimize(object s, RoutedEventArgs e) => WindowState = WindowState.Minimized;

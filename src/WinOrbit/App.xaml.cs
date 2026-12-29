@@ -218,6 +218,7 @@ public partial class App : Application
 
         // First launch: seed a tasteful starter layout so the product is visibly alive.
         if (store.IsFirstRun) SeedFirstRun();
+        if (StarAsk.Begin(store.Settings.General, DateTime.Now)) store.Save();
 
         _ = StartAsync(AppPackage.StartsQuietly(e.Args, AppPackage.StartedAtSignIn()), requestedPage);
     }

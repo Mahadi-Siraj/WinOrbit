@@ -165,6 +165,7 @@ internal static class DataBackup
         settings.Island.Looks = [.. looks.Take(Island.IslandLook.MostSaved).Select(l => l.Clean())];
         (settings.Island.NotificationMuted, settings.Island.HiddenPlayers) = (muted, hidden);
         settings.General.LiveGlass = current.General.LiveGlass;
+        StarAsk.Keep(current.General, settings.General);
         settings.LiveWallpaperCapture = current.LiveWallpaperCapture;
         settings.Rainmeter.CustomExePath = current.Rainmeter.CustomExePath;   // a program to start on this PC
         settings.Automation.Enabled = current.Automation.Enabled;             // the rules come back; running them is this PC's choice

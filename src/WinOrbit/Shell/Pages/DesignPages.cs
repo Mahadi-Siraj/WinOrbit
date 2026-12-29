@@ -118,6 +118,7 @@ public sealed class HomePage : PageBase
         // ---------- updates: a new version, or the one-time question ----------
         Children.Add(_updates);
         ShowUpdates();
+        ShowStar();
 
         // ---------- hero ----------
         var hero = Ui.Grid("2*,16,*", "auto");
@@ -309,6 +310,41 @@ public sealed class HomePage : PageBase
                     Kit.Btn("Yes, tell me", () => { Updates.SetAutomatic(true); ShowUpdates(); }, Glyph.Check, true))));
         }
         _updates.Margin = _updates.Children.Count > 0 ? new Thickness(0, 0, 0, 16) : new Thickness(0);
+    }
+
+    /// <summary>Asks for a star on GitHub, once ever. News about an update goes first; then this waits for another day.</summary>
+    private void ShowStar()
+    {
+        if (_updates.Children.Count > 0 || !StarAsk.Due(Hub.Settings.General, DateTime.Now)) return;
+        var g = Ui.Grid("auto,*,auto");
+        g.Children.Add(new StarMark { Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center });
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        words.Children.Add(Ui.Text(Lang.T("Enjoying WinOrbit?"), "Text.Body", 15, FontWeights.SemiBold));
+        words.Children.Add(Ui.Text(Lang.T("A star on GitHub helps others find it. Needs a free account. Asked only once."), "Text.Caption", 12.5)
+            .With(t => t.Margin = new Thickness(0, 3, 0, 0)));
+        g.Children.Add(words.At(0, 1));
+        var card = Kit.Card(g, new Thickness(18, 12, 18, 12)).With(c => c.Margin = new Thickness(0, 0, 0, 16));
+        static void Asked()
+        {
+            if (Hub.Settings.General.StarAsked) return;
+            Hub.Settings.General.StarAsked = true;
+            Hub.Store.Save();
+        }
+        void Close()
+        {
+            Asked();
+            Motion.To(card, OpacityProperty, 0, 160, null, () => Children.Remove(card));
+        }
+        g.Children.Add(Kit.Buttons(
+            Kit.Btn("No thanks", Close),
+            Kit.Btn("Star on GitHub", () => { Island.IslandWindow.OpenUri(AppInfo.Repository); Close(); }, Glyph.StarFill, true))
+            .With(b => { b.VerticalAlignment = VerticalAlignment.Center; b.Margin = new Thickness(18, 0, 0, 0); }).At(0, 2));
+        // Seen, not just made: the search builds pages out of sight, and a window the graphics card doesn't draw is replaced
+        // by another within a second.
+        var seen = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(StarAsk.SeenAfter) };
+        seen.Tick += (_, _) => { seen.Stop(); Asked(); };
+        card.IsVisibleChanged += (_, _) => { if (card.IsVisible) seen.Start(); else seen.Stop(); };
+        Children.Add(card);
     }
 
     private Grid Header(string glyph, string title, Action? more)

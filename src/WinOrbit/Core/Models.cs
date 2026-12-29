@@ -496,6 +496,9 @@ public sealed class GeneralSettings
     public List<SavedDesk> Desks { get; set; } = new();
     /// <summary>The welcome card (choose a starting style) was completed or dismissed.</summary>
     public bool WelcomeDone { get; set; }
+    /// <summary>The day WinOrbit was first here, and whether it has asked for a star yet (Core/StarAsk.cs).</summary>
+    public DateTime? StarSince { get; set; }
+    public bool StarAsked { get; set; }
     /// <summary>Main window material: "acrylic" (blurs what is behind), "mica" (wallpaper tint) or "glass" (WinOrbit's own).</summary>
     public string WindowMaterial { get; set; } = "acrylic";
     /// <summary>Render the settings window on the CPU. Only needed when a graphics driver misbehaves; WinOrbit also detects that itself.</summary>

@@ -105,6 +105,15 @@
                         </Popup>
                     </Grid>
 
+                    <Button x:Name="StarButton" Style="{StaticResource Button.Ghost}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="338,6,0,0" Padding="11,7"
+                            Click="OnStar" WindowChrome.IsHitTestVisibleInChrome="True"
+                            AutomationProperties.Name="{w:Text 'Star on GitHub'}" ToolTip="{w:Text 'Opens WinOrbit on GitHub in your browser'}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="StarGlyph" Style="{StaticResource Icon}" Text="&#xE734;" FontSize="13" Foreground="{DynamicResource T.Accent}" Margin="0,0,7,0"/>
+                            <TextBlock Text="{w:Text 'Star on GitHub'}" FontSize="12.5" Foreground="{DynamicResource T.Text2}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" WindowChrome.IsHitTestVisibleInChrome="True">
                         <Button Style="{StaticResource Button.Caption}" Content="&#xE921;" Click="OnMinimize" AutomationProperties.Name="{w:Text 'Minimise'}"/>
                         <Button x:Name="MaxButton" Style="{StaticResource Button.Caption}" Content="&#xE922;" Click="OnMaximize" AutomationProperties.Name="{w:Text 'Maximise'}"/>

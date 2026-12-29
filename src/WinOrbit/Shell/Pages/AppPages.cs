@@ -476,6 +476,7 @@ public sealed partial class SettingsPage : PageBase
         App.FreshSettings(fresh);
         fresh.Island.Looks = [.. Hub.Settings.Island.Looks];
         fresh.General.Desks = G.Desks;
+        StarAsk.Keep(G, fresh.General);
         fresh.General.LauncherWords = G.LauncherWords;
         // What was written in a widget is kept under its number.
         fresh.Widgets.AddRange(Hub.Settings.Widgets.Where(w => Hub.Store.Data.HasWords(w)));

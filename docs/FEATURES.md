@@ -115,6 +115,7 @@ Last updated 26 December 2026. 3.0 is released; everything marked *(3.0)* is new
 - [x] Rainmeter manager
 - [x] Opt-in update check
 - [x] Feedback without GitHub (email draft, Instagram, issue forms)
+- [x] A star button in Settings, and one card on Home after four days, shown once
 
 ### Trust and distribution
 - [x] Installer (per user, no admin) and portable zip, with SHA-256 checksums
