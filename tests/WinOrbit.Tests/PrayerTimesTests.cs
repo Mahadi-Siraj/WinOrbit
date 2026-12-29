@@ -177,6 +177,9 @@ public class PrayerTimesTests
         Assert.False(IslandWindow.PrayerDue(at, at.AddMinutes(1), at));
         Assert.False(IslandWindow.PrayerDue(at, at.AddMinutes(10), default));   // WinOrbit was started later, or the PC slept
         Assert.False(IslandWindow.PrayerDue(null, at, default));
+        // A reminder that stays also finds one that began while the PC slept, but none from before that.
+        Assert.True(Reminders.PrayerDue(at, at.AddMinutes(-10), at.AddMinutes(20)));
+        Assert.False(Reminders.PrayerDue(at, at.AddMinutes(1), at.AddMinutes(20)));
     }
 
     [Fact]

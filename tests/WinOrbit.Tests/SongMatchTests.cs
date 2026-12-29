@@ -93,6 +93,14 @@ public class SongMatchTests
     }
 
     [Fact]
+    public void Lines_that_all_move_before_the_start_are_not_each_others_translation()
+    {
+        var lines = LyricsService.Parse("[00:08.00] one\n[00:12.00] two\n[00:12.00] deux\n[00:20.00] three")!;
+        Assert.Equal(["two", "deux", "three"], SongMatch.Shifted(lines, -15).Select(l => l.Text));
+        Assert.Equal(["two", "deux", "three"], LyricsService.Parse("[offset:15000]\n[00:08.00] one\n[00:12.00] two\n[00:12.00] deux\n[00:20.00] three")!.Select(l => l.Text));
+    }
+
+    [Fact]
     public void Moving_the_words_moves_every_word_and_never_before_the_start()
     {
         var lines = LyricsService.Parse("[00:01.00] <00:01.00> one <00:02.00> two\n[00:09.00] three")!;
@@ -148,9 +156,10 @@ public class SongMatchTests
 
     // ------------------------------------------------------------------ the words around it
 
-    private sealed class Ear(Action<double> found) : IDisposable
+    private sealed class Ear(Action<double> found, Action gaveUp) : IDisposable
     {
         public Action<double> Found => found;
+        public Action GaveUp => gaveUp;
         public bool Closed;
         public void Dispose() => Closed = true;
     }
@@ -175,7 +184,7 @@ public class SongMatchTests
         return new LyricsService(new NetworkGate(() => privacy, new System.Net.Http.HttpClient(new Web(answer, search))), () => privacy)
         {
             Delay = (_, _) => Task.CompletedTask, Clock = () => TimeSpan.FromSeconds(Environment.TickCount64), Settings = () => _music,
-            Listen = (_, reach, _, _, found) => { _reach = reach; _ears.Add(new Ear(found)); return _ears[^1]; }
+            Listen = (_, reach, _, _, found, gaveUp) => { _reach = reach; _ears.Add(new Ear(found, gaveUp)); return _ears[^1]; }
         };
     }
 
@@ -215,6 +224,18 @@ public class SongMatchTests
         _ears[0].Found(18);
         Assert.False(service.Placing);
         Assert.Equal(28, (await service.Follow(Video))![0].At.TotalSeconds);
+    }
+
+    [Fact]
+    public async Task Listening_that_gives_up_is_no_longer_announced()
+    {
+        var service = Service("", $"[{{\"trackName\":\"Song\",\"artistName\":\"Artist\",\"duration\":180,\"syncedLyrics\":\"{Words}\"}}]");
+        await service.Follow(Video);
+        var renewed = 0;
+        service.WordsRenewed += () => renewed++;
+        _ears[0].GaveUp();
+        Assert.Equal((false, 1), (service.Placing, renewed));
+        Assert.Contains("one", service.Plain);
     }
 
     [Fact]

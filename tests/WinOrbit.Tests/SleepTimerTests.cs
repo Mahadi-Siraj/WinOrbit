@@ -135,6 +135,38 @@ public class SleepTimerTests
     });
 
     [Fact]
+    public void A_player_that_will_not_pause_is_silent_on_the_next_output_too() => In(r =>
+    {
+        r.Obeys = false;
+        r.Timer.Start(TimeSpan.FromMinutes(10));
+        r.After(9 * 60 + 59.9);
+        r.After(1);
+        r.Sound.Gone = true;               // the headphones switch themselves off
+        r.Default = r.Speakers;
+        r.Timer.OutputsChanged();
+        Assert.True(r.Speakers.Level < 0.01);
+        r.Timer.WakeIfUsed(TimeSpan.Zero);
+        Assert.True(r.Speakers.Level < 0.01);
+        r.Player.IsPlaying = false;
+        r.After(10);
+        Assert.Equal(0.5, r.Speakers.Level);
+    });
+
+    [Fact]
+    public void The_lights_stay_down_until_someone_uses_the_PC_again() => In(r =>
+    {
+        r.Timer.Start(TimeSpan.FromMinutes(10));
+        r.After(9 * 60 + 59.9);
+        r.After(1);
+        Assert.Equal((true, 1.0), (r.Slept!.Value, r.Timer.Down));
+        r.Now = r.Now.AddHours(8);
+        r.Timer.WakeIfUsed(TimeSpan.FromHours(9));      // nobody was there since
+        Assert.Equal(1, r.Timer.Down);
+        r.Timer.WakeIfUsed(TimeSpan.FromMinutes(5));
+        Assert.Equal(0, r.Timer.Down);
+    });
+
+    [Fact]
     public void After_a_long_sleep_of_the_PC_it_only_pauses() => In(r =>
     {
         r.Timer.Start(TimeSpan.FromMinutes(10));

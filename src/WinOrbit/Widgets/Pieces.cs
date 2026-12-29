@@ -242,7 +242,7 @@ internal sealed class QuoteWidget : WidgetView
 
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background);
     private readonly TextBlock _text = new() { FontSize = 15, TextWrapping = TextWrapping.Wrap, LineHeight = 21, LineStackingStrategy = LineStackingStrategy.BlockLineHeight };
-    private readonly TextBlock _author = WidgetLook.Caps("", 10.5, "T.Accent");
+    private readonly TextBlock _author = WidgetLook.Caps("", 10.5, "T.AccentText");
     private int _offset;
 
     public QuoteWidget(WidgetInstance i) : base(i)

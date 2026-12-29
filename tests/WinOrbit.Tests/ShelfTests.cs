@@ -48,8 +48,10 @@ public class ShelfTests
         var existing = Enumerable.Range(0, 5).Select(i => F($@"C:\{i}")).ToList();
         bool Precious(ShelfItem i) => i.Path is @"C:\3" or @"C:\4";
         Assert.Equal([@"C:\new", @"C:\0", @"C:\1", @"C:\3", @"C:\4"], FileShelf.Merge(existing, [F(@"C:\new")], 5, out _, Precious).Select(i => i.Path));
-        // Nothing else left to drop: the oldest goes after all, and never what is new.
-        Assert.Equal([@"C:\a", @"C:\b"], FileShelf.Merge([F(@"C:\3"), F(@"C:\4")], [F(@"C:\a"), F(@"C:\b")], 2, out _, Precious).Select(i => i.Path));
+        // Forty photos dropped at once don't push it off either, but the first new one always gets a place.
+        Assert.Equal([@"C:\new", @"C:\a", @"C:\3", @"C:\4"], FileShelf.Merge(existing, [F(@"C:\new"), F(@"C:\a"), F(@"C:\b"), F(@"C:\c")], 4, out var added, Precious).Select(i => i.Path));
+        Assert.Equal(2, added);
+        Assert.Equal([@"C:\a", @"C:\3"], FileShelf.Merge([F(@"C:\3"), F(@"C:\4")], [F(@"C:\a"), F(@"C:\b")], 2, out _, Precious).Select(i => i.Path));
     }
 
     [Theory]
@@ -154,7 +156,7 @@ public class ShelfTests
         {
             var data = new UserData();
             var saves = 0;
-            var shelf = new FileShelf(() => data, () => saves++, Path.Combine(root, "shelf"));
+            var shelf = new FileShelf(() => data, () => saves++, Path.Combine(root, "shelf"), File.Delete);
             var a = Path.Combine(root, "a.txt"); File.WriteAllText(a, "aaa");
             var dir = Path.Combine(root, "pics"); Directory.CreateDirectory(dir); File.WriteAllText(Path.Combine(dir, "b.txt"), "bbb");
             var changes = 0;
@@ -188,6 +190,48 @@ public class ShelfTests
             try { Directory.Delete(root, true); } catch { }
         }
     }
+
+    [Fact]
+    public void Use_once_keeps_the_shelfs_own_file_for_a_day_for_whoever_reads_it_late()
+    {
+        var root = Directory.CreateTempSubdirectory("wo-once-").FullName;
+        try
+        {
+            var data = new UserData();
+            var tidied = new List<string>();
+            FileShelf Start() => new(() => data, () => { }, root, tidied.Add);
+            var shelf = Start();
+            var zip = Path.Combine(root, FileShelf.ZipName(DateTime.Now));
+            var mine = Path.Combine(root, "mine.txt");
+            File.WriteAllText(zip, ""); File.WriteAllText(mine, "");
+            shelf.AddPaths([zip, mine]);
+
+            shelf.Used([.. shelf.Items]);
+            Assert.Empty(shelf.Items);
+            Start();
+            Assert.Empty(tidied);
+            Assert.Equal([zip], data.ShelfUsed.Keys);          // your own file is never written down, let alone tidied
+            shelf.TidyUsed(DateTime.UtcNow.AddHours(25));
+            Assert.Equal([zip], tidied);
+            Assert.Empty(data.ShelfUsed);
+
+            // Put back on the shelf in the meantime: it stays.
+            tidied.Clear();
+            shelf.AddPaths([zip]);
+            data.ShelfUsed[zip] = DateTime.UtcNow.AddDays(-2);
+            Start();
+            Assert.Empty(tidied);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Theory]
+    [InlineData(@"\\nas\photos\a.jpg", true)]
+    [InlineData(@"\\?\C:\long\a.jpg", false)]
+    [InlineData(@"C:\a.jpg", false)]
+    [InlineData("", false)]
+    [InlineData("?:x", false)]
+    public void Only_what_is_on_another_computer_may_keep_you_waiting(string path, bool far) => Assert.Equal(far, FileShelf.Far(path));
 
     // ------------------------------------------------------------------ converting pictures
 
@@ -249,7 +293,7 @@ public class ShelfTests
         try
         {
             var data = new UserData();
-            var shelf = new FileShelf(() => data, () => { }, Path.Combine(root, "shelf"));
+            var shelf = new FileShelf(() => data, () => { }, Path.Combine(root, "shelf"), File.Delete);
 
             // A logo with a see-through corner, as PNG: to JPG it gets a white corner and stays the same size.
             var logo = Path.Combine(root, "logo.png");

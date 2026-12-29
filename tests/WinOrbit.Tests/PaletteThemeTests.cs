@@ -99,6 +99,34 @@ public class TextContrastTests
         return data;
     }
 
+    [Fact]
+    public void Small_text_gets_stronger_on_clear_glass_over_the_opposite_wallpaper()
+    {
+        Color light = Color.FromRgb(0x10, 0x16, 0x22), tint = Color.FromRgb(0xF6, 0xF8, 0xFC), grey = Color.FromRgb(0xB0, 0xB0, 0xB2);
+        var plain = ThemeEngine.TextAlphas(light, tint, false);
+        var clear = ThemeEngine.TextAlphas(light, tint, false, grey);
+        Assert.True(ColorMath.Contrast(Over(light, clear.Faint, grey), grey) >= 4.5 && clear.Faint > plain.Faint);
+        Assert.Equal(plain, ThemeEngine.TextAlphas(light, tint, false, tint));   // thick glass keeps its levels
+        var hopeless = ThemeEngine.TextAlphas(light, tint, false, Color.FromRgb(0x50, 0x50, 0x50));
+        Assert.True(hopeless.Faint < hopeless.Secondary && hopeless.Secondary < 1);   // still a smaller voice than the title
+    }
+
+    [Theory]
+    [MemberData(nameof(Looks))]
+    public void The_faintest_text_reads_on_a_gradient_of_any_colour(string id, bool dark)
+    {
+        var look = Presets.All.First(t => t.Id == id);
+        var tint = ColorMath.Parse(dark ? look.Dark.Tint : look.Light.Tint, dark ? Color.FromRgb(0x12, 0x15, 0x1C) : Color.FromRgb(0xF6, 0xF8, 0xFC));
+        var text = ThemeEngine.TextColour(dark ? look.TextDark : look.TextLight, dark, tint, out _);
+        var faint = ThemeEngine.TextAlphas(text, tint, dark).Faint;
+        for (var hue = 0; hue < 360; hue += 15)
+            foreach (var saturation in new[] { 0, 0.4, 1.0 })
+            {
+                var stop = ThemeEngine.GradientShade(tint, ColorMath.FromHsl(hue, saturation, 0.6), dark, text.Alpha(faint));
+                Assert.True(ColorMath.Contrast(Over(text, faint, stop), stop) >= 4.45, $"{id}, {(dark ? "dark" : "light")}, {hue}°, {saturation}: {ColorMath.Contrast(Over(text, faint, stop), stop):0.00}");
+            }
+    }
+
     [Theory]
     [MemberData(nameof(Looks))]
     public void Every_text_colour_keeps_4_5_to_1_contrast(string id, bool dark)

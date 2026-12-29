@@ -37,10 +37,11 @@ public sealed class PrivacyIndicator : IDisposable
 
     /// <summary>How long the microphone has been in use, which is how long a call lasts.</summary>
     internal CallClock Call { get; } = new();
-    /// <summary>The microphone is free again: the app that had it, and for how long. On the UI thread.</summary>
+    /// <summary>The microphone is free again, and stayed so for a few seconds: the app that had it, and for how long. On the UI thread.</summary>
     internal event Action<string, TimeSpan>? CallEnded;
 
     private readonly Dispatcher _ui;
+    private DispatcherTimer? _over;
     private Thread? _thread;
     private volatile bool _stop;
     private readonly AutoResetEvent _wake = new(false);
@@ -77,17 +78,21 @@ public sealed class PrivacyIndicator : IDisposable
             using var locEvt = new AutoResetEvent(false);
             const uint filter = 0x1 | 0x4;   // REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET
             _events = new SessionEvents(_audio);
-            Evaluate();
+            RegistryKey?[] keys = [mic, cam, loc];
+            AutoResetEvent[] events = [micEvt, camEvt, locEvt, _audio, _wake];
+            var watched = new bool[keys.Length];
             while (!_stop)
             {
-                if (mic is not null) Native.RegNotifyChangeKeyValue(mic.Handle, true, filter, micEvt.SafeWaitHandle, true);
-                if (cam is not null) Native.RegNotifyChangeKeyValue(cam.Handle, true, filter, camEvt.SafeWaitHandle, true);
-                if (loc is not null) Native.RegNotifyChangeKeyValue(loc.Handle, true, filter, locEvt.SafeWaitHandle, true);
+                // Watched before it is read, so that nothing falls in between. Windows tells once, and only then may it be asked again.
+                for (var i = 0; i < keys.Length; i++)
+                    if (!watched[i] && keys[i] is { } key) watched[i] = Native.RegNotifyChangeKeyValue(key.Handle, true, filter, events[i].SafeWaitHandle, true) == 0;
+                Evaluate();
                 // An app that is closed by force never writes that it stopped, so while a record says "in use" it is checked again now and then.
-                WaitHandle.WaitAny(new WaitHandle[] { micEvt, camEvt, locEvt, _audio, _wake }, _recorded ? 5000 : Timeout.Infinite);
+                var told = WaitHandle.WaitAny(events, _recorded ? 5000 : Timeout.Infinite);
                 if (_stop) break;
                 Thread.Sleep(150);   // a start/stop raises several events; read once they settle
-                Evaluate();
+                for (var i = 0; i < keys.Length; i++)
+                    if (told == i || events[i].WaitOne(0)) watched[i] = false;
             }
         }
         catch (Exception ex) { Log.Warn("Privacy indicator stopped: " + ex.Message); }
@@ -96,7 +101,8 @@ public sealed class PrivacyIndicator : IDisposable
 
     private void Evaluate()
     {
-        List<string> micRecord = InUse("microphone"), cam = InUse("webcam"), loc = InUse("location");
+        var running = new Lazy<List<Running>>(RunningNow);   // one look at the running programs for all three
+        List<string> micRecord = InUse("microphone", running), cam = InUse("webcam", running), loc = InUse("location", running);
         _recorded = micRecord.Count + cam.Count + loc.Count > 0;
         var mic = Merge(micRecord, RecordingApps());
         // Compared with what was read last, not with what the UI thread has got round to showing.
@@ -107,7 +113,10 @@ public sealed class PrivacyIndicator : IDisposable
             Microphone = mic; Camera = cam; Location = loc;
             var ended = Call.Use(mic.FirstOrDefault(), DateTime.UtcNow);
             Changed?.Invoke();
-            if (ended is { } call) CallEnded?.Invoke(call.Who, call.Length);
+            if (mic.Count > 0) _over?.Stop();   // it was only a change of headset
+            if (ended is not { } call) return;
+            _over?.Stop();
+            _over = new DispatcherTimer(TimeSpan.FromSeconds(6), DispatcherPriority.Background, (s, _) => { ((DispatcherTimer)s!).Stop(); CallEnded?.Invoke(call.Who, call.Length); }, _ui);
         });
     }
 
@@ -250,10 +259,10 @@ public sealed class PrivacyIndicator : IDisposable
 
     // ------------------------------------------------------------------ the registry consent store
 
-    internal static List<string> InUse(string capability)
+    internal static List<string> InUse(string capability) => InUse(capability, new(RunningNow));
+    private static List<string> InUse(string capability, Lazy<List<Running>> running)
     {
         var apps = new List<string>();
-        List<Running>? running = null;
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey(Root + "\\" + capability);
@@ -265,7 +274,7 @@ public sealed class PrivacyIndicator : IDisposable
                     if (name == "NonPackaged") continue;
                     using var app = parent.OpenSubKey(name);
                     if (app?.GetValue("LastUsedTimeStart") is long start && start != 0 && app.GetValue("LastUsedTimeStop") is long stop && stop == 0
-                        && StillOn(name, packaged, DateTime.FromFileTimeUtc(start), running ??= RunningNow()))
+                        && StillOn(name, packaged, DateTime.FromFileTimeUtc(start), running.Value))
                         apps.Add(Friendly(name, packaged));
                 }
             }

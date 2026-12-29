@@ -239,7 +239,7 @@ public sealed class AiChat
         using var req = new HttpRequestMessage(HttpMethod.Get, BaseUrl + "/models");
         AddKey(req, p);
         using var resp = await Hub.Net.SendAiAsync(req, "AI chat: list models", ct);
-        var body = await ReadSome(resp, ct, 512 * 1024);
+        var body = await ReadSome(resp, ct, 4 * 1024 * 1024);
         if (!resp.IsSuccessStatusCode) throw new AiException(Friendly((int)resp.StatusCode, body, p.Name));
         return ParseModels(body);
     }
@@ -329,20 +329,28 @@ public sealed class AiChat
         _ => "",
     };
 
+    /// <summary>The names in a service's list of models: an object with the list in it, or (some services) the bare list. Throws when it is neither.</summary>
     internal static List<string> ParseModels(string json)
     {
         var list = new List<string>();
+        void Take(JsonElement from, string name)
+        {
+            foreach (var m in from.EnumerateArray())
+                if (m.ValueKind == JsonValueKind.Object && Str(m, name) is { Length: > 0 } id) list.Add(id);
+        }
         try
         {
             using var doc = JsonDocument.Parse(json);
-            if (doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array)
-                foreach (var m in data.EnumerateArray())
-                    if (Str(m, "id") is { Length: > 0 } id) list.Add(id);
-            if (doc.RootElement.TryGetProperty("models", out var models) && models.ValueKind == JsonValueKind.Array)   // Ollama's own /api/tags shape
-                foreach (var m in models.EnumerateArray())
-                    if (Str(m, "name") is { Length: > 0 } name) list.Add(name);
+            var root = doc.RootElement;
+            if (root.ValueKind == JsonValueKind.Array) { Take(root, "id"); if (list.Count == 0) Take(root, "name"); }
+            else if (root.ValueKind != JsonValueKind.Object) throw new JsonException();
+            else
+            {
+                if (root.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array) Take(data, "id");
+                if (root.TryGetProperty("models", out var models) && models.ValueKind == JsonValueKind.Array) Take(models, "name");   // Ollama's own /api/tags shape
+            }
         }
-        catch (JsonException) { }
+        catch (JsonException) { throw new AiException(Lang.T("WinOrbit can't read the list this service sent. Check the address, or type the model's name.")); }
         return list.Distinct().Take(200).ToList();
     }
 
@@ -350,7 +358,14 @@ public sealed class AiChat
     internal static string Friendly(int status, string body, string service)
     {
         var said = "";
-        try { using var doc = JsonDocument.Parse(body); if (doc.RootElement.TryGetProperty("error", out var e)) said = ErrorText(e); } catch (JsonException) { }
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            var root = doc.RootElement;
+            if (root.ValueKind == JsonValueKind.Array && root.GetArrayLength() > 0) root = root[0];   // some services put the error in a list
+            if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("error", out var e)) said = ErrorText(e);
+        }
+        catch (JsonException) { }   // a web page instead: the number says enough
         said = IslandPipe.Clean(said, 200);
         var plain = status switch
         {
@@ -365,6 +380,8 @@ public sealed class AiChat
         };
         return said.Length > 0 && status is not (401 or 403) ? Lang.F($"{plain} It said: {said}") : plain;
     }
+
+    internal static bool IsLocal => Uri.TryCreate(BaseUrl, UriKind.Absolute, out var u) && NetworkGate.IsLoopback(u);
 
     private static string Explain(Exception ex)
     {

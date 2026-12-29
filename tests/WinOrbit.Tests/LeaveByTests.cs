@@ -52,6 +52,40 @@ public class LeaveByTests
         return cards;
     }
 
+    /// <summary>The same day through the reminders that stay, minute by minute, asleep between two of them if asked.</summary>
+    private static List<string> KeptOn(CalendarEvent e, Dictionary<string, DateTime> said, string from, string until, string? sleeps = null, string? wakes = null)
+    {
+        var left = new Dictionary<(string, string), (DateTime, DateTime)>();
+        var cards = new List<string>();
+        var looked = DateTime.Parse(from);
+        for (var t = looked; t <= DateTime.Parse(until); t = t.AddMinutes(1))
+        {
+            if (sleeps is not null && t >= DateTime.Parse(sleeps) && t < DateTime.Parse(wakes!)) continue;
+            var due = IslandWindow.ReminderDue(e, DateTime.SpecifyKind(t, DateTimeKind.Local));
+            if ((due is not null || WaitingList.Missed(e, looked, t)) && Reminders.New(said, left, e, due ?? "now", DateTime.SpecifyKind(t, DateTimeKind.Local).ToUniversalTime(), TimeZoneInfo.Local)) cards.Add($"{due ?? "missed"} {t:HH:mm}");
+            looked = t;
+        }
+        return cards;
+    }
+
+    [Fact]
+    public void After_time_to_leave_the_start_says_nothing_and_a_restart_repeats_nothing()
+    {
+        const string From = "2026-12-29 14:00", Until = "2026-12-29 17:30";
+        var trip = Ev("2026-12-29 16:00", 20);
+        var said = new Dictionary<string, DateTime>();
+        Assert.Equal(["leave 15:40"], KeptOn(trip, said, From, Until));
+        Assert.Empty(KeptOn(trip, said, "2026-12-29 15:50", Until));                                 // WinOrbit restarted on the way
+        Assert.Equal(["missed 16:20"], KeptOn(trip, [], From, Until, "2026-12-29 15:30", "2026-12-29 16:20"));   // slept through both
+
+        var talk = Ev("2026-12-29 16:00");
+        said = [];
+        Assert.Equal(["soon 15:50", "now 15:59"], KeptOn(talk, said, From, Until));
+        Assert.Empty(KeptOn(talk, said, "2026-12-29 15:55", Until));
+        talk.Time = new TimeSpan(17, 0, 0);                                                          // moved: said again
+        Assert.Equal(["soon 16:50", "now 16:59"], KeptOn(talk, said, "2026-12-29 16:05", Until));
+    }
+
     [Fact]
     public void With_travel_there_is_one_card_and_it_is_the_leaving_one()
     {

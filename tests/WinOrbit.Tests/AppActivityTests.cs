@@ -176,6 +176,21 @@ public class ActivityBoardTests
     }
 
     [Fact]
+    public void A_countdown_stays_until_it_has_run_out_and_a_second_one_starts_with_a_full_ring()
+    {
+        var b = new ActivityBoard();
+        ActivityUpdate Count(int minutes, DateTime at) => Run("tea") with { Look = ActivityLook.Countdown, Until = at.AddMinutes(minutes) };
+        b.Apply("a", Count(60, Now), Now);
+        Assert.False(b.Prune(Now.AddMinutes(59)));
+        b.Apply("a", Count(30, Now.AddMinutes(30)), Now.AddMinutes(30));                      // the same end, sent again
+        Assert.Equal(0.5, b.Current!.Ring(Now.AddMinutes(30)), 3);
+        b.Apply("a", Count(5, Now.AddMinutes(59)), Now.AddMinutes(59));                       // the break after the work
+        Assert.Equal(1, b.Current!.Ring(Now.AddMinutes(59)), 3);
+        Assert.False(b.Prune(Now.AddMinutes(64)));
+        Assert.True(b.Prune(Now.AddMinutes(65)));
+    }
+
+    [Fact]
     public void A_countdown_reads_as_a_clock_and_its_ring_empties()
     {
         var a = new AppActivity { Sender = "a", Id = "tea", Started = Now, Look = ActivityLook.Countdown, Until = Now.AddMinutes(4) };

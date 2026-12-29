@@ -31,6 +31,7 @@ public partial class IslandWindow
     private IReadOnlyList<string> _wpImages = Array.Empty<string>();
     private readonly Dictionary<string, Border> _wpTiles = new(StringComparer.OrdinalIgnoreCase);
     private readonly WallpaperPicker.UndoMemory _wpUndo = new();
+    private IReadOnlyList<(string Screen, string Path)> _wpEach = [];   // the same when the screens showed different pictures
     private readonly Random _wpRandom = new();
     private string? _wpCurrent, _wpWanted, _wpTarget, _wpScreenId, _wpHeroPath;
     private bool _wpSlideshow, _wpDemo, _wpBusy, _wpChanged, _wpFollowing;
@@ -339,6 +340,7 @@ public partial class IslandWindow
             while (_wpTarget is { } path)
             {
                 _wpTarget = null;
+                if (!_wpChanged) _wpEach = _wpCurrent is null && _wpScreenId is null ? await WallpaperControl.EachAsync() : [];
                 _wpUndo.Changing(_wpCurrent);
                 if (await WallpaperControl.SetAsync(path, _wpScreenId)) { _wpCurrent = path; _wpChanged = true; problem = null; }
                 else { problem = Lang.T("Couldn't use that picture"); _wpWanted = _wpCurrent; }
@@ -350,7 +352,7 @@ public partial class IslandWindow
         MarkWallpaperTile();
         UpdateWallpaperHero();
         UpdateWallpaperNote(problem);
-        if (_wpChanged && _wpUndoButton is not null)
+        if (_wpChanged && _wpUndoButton is not null && (_wpUndo.Any || _wpEach.Count > 0))
         {
             _wpUndoButton.Visibility = Visibility.Visible;
             _wpUndoTimer ??= new DispatcherTimer(DispatcherPriority.Background, Dispatcher) { Interval = TimeSpan.FromSeconds(10) };
@@ -365,6 +367,7 @@ public partial class IslandWindow
     {
         _wpUndoTimer?.Stop();
         _wpUndo.Clear();
+        _wpEach = [];
         _wpChanged = false;
         if (_wpUndoButton is not null) _wpUndoButton.Visibility = Visibility.Collapsed;
     }
@@ -372,12 +375,12 @@ public partial class IslandWindow
     private void UndoWallpaper()
     {
         if (_wpDemo || _wpBusy) return;
-        var back = _wpUndo.Take();
+        var (back, each) = (_wpUndo.Take(), _wpEach);
         EndWallpaperUndo(null, EventArgs.Empty);
-        if (back is null) return;
+        if (back is null && each.Count == 0) return;
         _wpWanted = back;
         MarkWallpaperTile();
-        _ = RestoreWallpaperAsync(back);
+        _ = back is null ? RestoreWallpapersAsync(each) : RestoreWallpaperAsync(back);
     }
 
     private async Task RestoreWallpaperAsync(string path)
@@ -387,6 +390,17 @@ public partial class IslandWindow
         finally { _wpBusy = false; }
         MarkWallpaperTile();
         UpdateWallpaperHero();
+    }
+
+    /// <summary>Every screen gets its own picture back.</summary>
+    private async Task RestoreWallpapersAsync(IReadOnlyList<(string Screen, string Path)> each)
+    {
+        _wpBusy = true;
+        var all = true;
+        try { foreach (var (screen, path) in each) all &= await WallpaperControl.SetAsync(path, screen); }
+        finally { _wpBusy = false; }
+        await RefreshWallpaperCurrentAsync();
+        if (!all) UpdateWallpaperNote(Lang.T("Couldn't go back to that picture"));
     }
 
     private async Task AdvanceWallpaperSlideshowAsync(bool forward)

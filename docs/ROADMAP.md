@@ -166,7 +166,7 @@ Wave 3 (reach and trust):
 8. **Code signing.** Unsigned self-contained .NET installers get flagged by Windows Defender (a top complaint in the NabyScape thread). This needs a certificate (cost) or the Microsoft Store.
 9. ✅ **Languages** — Spanish and others were asked for; built in 3.0.
 10. ✅ **Notifications in the island** — built in 3.0. Windows asks the user once; the Store package gets change events, and the GitHub builds ask Windows for the list every 2 seconds (10 during Do not disturb or a game), because unpackaged apps get no events. Clock-app alarms and timers show up the same way, as notifications.
-11. **Do not disturb on/off from the island** — Windows 11 keeps DND state in an undocumented kernel store with no public API; revisit if Microsoft documents one.
+11. **Do not disturb on/off from the island** — Windows 11 has no public API to switch it; revisit if Microsoft documents one. Reading whether it is on does work on recent versions, so WinOrbit's pop-ups wait for it.
 
 Wave 4 — **done in 1.2** (18 Nov 2026): liquid spring motion, every screen edge, shapes, album colours, calendar events with reminders, weather tab, connection and radio cards.
 

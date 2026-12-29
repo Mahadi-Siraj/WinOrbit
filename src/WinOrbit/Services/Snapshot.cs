@@ -28,7 +28,7 @@ public static class Snapshot
             if (Hub.LiveGlass is { } glass) await glass.ReadyForShot();
             var all = CaptureScreens(x, y, w, h);
 
-            var dir = folder ?? ScreenshotWatcher.Folder() ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Screenshots");
+            var dir = folder ?? ScreenshotWatcher.Folder();
             Directory.CreateDirectory(dir);
             var file = Path.Combine(dir, FileName(DateTime.Now));
             var png = new PngBitmapEncoder();

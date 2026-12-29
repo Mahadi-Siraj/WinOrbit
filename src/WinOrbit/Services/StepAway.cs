@@ -51,6 +51,7 @@ internal sealed class StepAway
         if (minutes == 0 || !Hub.Power.IsScreenShowing) return;
         var left = Left(_waiting = minutes, Idle());
         if (left > TimeSpan.Zero) { Wait(left); return; }
+        Hub.Sleep.WakeIfUsed(Idle());
         // The Skylight opened by hand stays; Music Mode in a pause is about to close by itself.
         if (!Island.MusicMode.IsOpen && !(Skylight.Skylight.IsOpen && !(music && Skylight.Skylight.IsAway))
             && MayOpen(Hub.Foreground.IsFullscreen, SomethingToWatch(), Hub.Sleep.Down > 0))

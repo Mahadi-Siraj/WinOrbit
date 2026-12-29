@@ -336,6 +336,7 @@ public sealed class MusicMode : Window
         if (_m is not SamplePlayer) { Hub.Lyrics.AccessChanged += ReloadLyrics; Hub.Lyrics.WordsRenewed += OnWordsRenewed; }
         Hub.Theme.Applied += Refresh;
         Hub.Power.PowerSourceChanged += OnPower;
+        Hub.Power.EnergySaverChanged += OnSaver;
         Hub.Power.ScreenChanged += OnScreen;
         Hub.Foreground.FullscreenChanged += OnFullscreen;
         Hub.Foreground.ForegroundChanged += Look;
@@ -382,6 +383,7 @@ public sealed class MusicMode : Window
         if (_m is not SamplePlayer) { Hub.Lyrics.AccessChanged -= ReloadLyrics; Hub.Lyrics.WordsRenewed -= OnWordsRenewed; }
         Hub.Theme.Applied -= Refresh;
         Hub.Power.PowerSourceChanged -= OnPower;
+        Hub.Power.EnergySaverChanged -= OnSaver;
         Hub.Power.ScreenChanged -= OnScreen;
         Hub.Foreground.FullscreenChanged -= OnFullscreen;
         Hub.Foreground.ForegroundChanged -= Look;
@@ -468,6 +470,7 @@ public sealed class MusicMode : Window
         Place();
     });
     private void OnPower(bool _) => Dispatcher.BeginInvoke(Refresh);
+    private void OnSaver(int _) => Dispatcher.BeginInvoke(Refresh);
     /// <summary>A game or film on another screen gets the graphics card to itself.</summary>
     private void OnFullscreen() { Look(); Refresh(); }
     private void OnScreen() => Dispatcher.BeginInvoke(Look);
@@ -961,6 +964,7 @@ public sealed class MusicMode : Window
         _controls.IsHitTestVisible = _seek.IsHitTestVisible = on;
         _sound.Tuck(on);
         Cursor = on ? null : Cursors.None;
+        ForceCursor = !on;   // also over a line that shows a hand
         Motion.To(_controls, OpacityProperty, on ? 1 : 0, on ? 160 : 420);
         if (Hub.Sleep.Down > 0) Lights();
         Motion.To(_times, OpacityProperty, on ? 0.8 : 0, on ? 160 : 420);

@@ -38,7 +38,12 @@ internal sealed class Recorder
     private readonly Lane _video = new(), _audio = new();
     private readonly Stopwatch _clock = new();
     private readonly long _start;          // performance counter, 100 ns units
-    private readonly long _minGap;         // 100 ns between frames at the chosen rate
+    private readonly long _gap;            // 100 ns between frames at the chosen rate
+    private readonly object _turn = new();
+    private readonly System.Threading.Timer _later;
+    private Direct3D11CaptureFrame? _late; // the newest picture, until the rate and the encoder let it through
+    private bool _lateForRoom;
+    private long _due;
     private readonly int _itemW, _itemH;
     private Native.D3D11_BOX _box;
     private MediaStreamSource? _mss;
@@ -55,6 +60,8 @@ internal sealed class Recorder
     public int Width { get; }
     public int Height { get; }
     public TimeSpan Elapsed => _clock.Elapsed;
+    /// <summary>Windows was still writing the file when nobody could wait any longer: it may yet become a good one.</summary>
+    public bool Unfinished { get; private set; }
 
     /// <summary>Something went wrong mid-recording (raised once, on a worker thread); the caller should stop.</summary>
     public event Action<string>? Failed;
@@ -72,7 +79,8 @@ internal sealed class Recorder
         Path = path;
         Width = area.Width;
         Height = area.Height;
-        _minGap = 10_000_000L / Math.Clamp(o.Fps, 10, 120) - 5_000;   // a little slack, so 60 Hz screens keep every frame
+        _gap = 10_000_000L / Math.Clamp(o.Fps, 10, 120);
+        _later = new System.Threading.Timer(_ => Later());
         _gpu = Gpu.Create();
         try
         {
@@ -93,7 +101,7 @@ internal sealed class Recorder
                 _slots[i] = new Slot { Texture = tex };
                 _slots[i].Surface = GpuCapture.SurfaceOf(tex);
             }
-            _pool = Direct3D11CaptureFramePool.CreateFreeThreaded(_gpu.WinRt, DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, _item.Size);
+            _pool = Direct3D11CaptureFramePool.CreateFreeThreaded(_gpu.WinRt, DirectXPixelFormat.B8G8R8A8UIntNormalized, 3, _item.Size);   // one can be held in _late
             _session = _pool.CreateCaptureSession(_item);
             _session.IsCursorCaptureEnabled = o.Pointer;
             GpuCapture.TryNoBorder(_session);   // Windows 10 shows its yellow frame; that's fine for a recording
@@ -172,6 +180,7 @@ internal sealed class Recorder
                 : Lang.F($"Windows couldn't set up the video encoder ({prepared.FailureReason})."));
 
         _pool.FrameArrived += OnFrame;
+        _item.Closed += OnClosed;
         _session.StartCapture();
         _loopback?.Start();
         _clock.Start();
@@ -184,29 +193,84 @@ internal sealed class Recorder
     {
         try
         {
-            using var frame = pool.TryGetNextFrame();
-            if (frame is null || _stopping) return;
-            var t = frame.SystemRelativeTime.Ticks - _start;
-            // Windows takes about half a second to send the first picture: it shows from the very start, so the video
-            // doesn't open on black (the sound keeps its own true times, so they stay in step).
-            if (_lastVideo == long.MinValue) t = 0;
-            else if (t - _lastVideo < _minGap) return;
-            if (frame.ContentSize.Width != _itemW || frame.ContentSize.Height != _itemH)
+            lock (_turn)
             {
-                Fail(Lang.T("The screen's resolution changed, so the recording stopped there."));
-                return;
+                if (_stopping || pool.TryGetNextFrame() is not { } frame) return;
+                if (_lateForRoom) _dropped++;
+                _lateForRoom = false;
+                _late?.Dispose();
+                _late = null;
+                if (frame.ContentSize.Width != _itemW || frame.ContentSize.Height != _itemH)
+                {
+                    frame.Dispose();
+                    Fail(Lang.T("The screen's resolution changed, so the recording stopped there."));
+                    return;
+                }
+                _late = frame;
+                // Windows takes about half a second to send the first picture: it shows from the very start, so the video
+                // doesn't open on black (the sound keeps its own true times, so they stay in step).
+                LetThrough(_lastVideo == long.MinValue ? 0 : frame.SystemRelativeTime.Ticks - _start);
             }
-            var slot = TakeSlot();
-            if (slot is null) { Interlocked.Increment(ref _dropped); return; }
-            var tex = GpuCapture.TextureOf(frame.Surface);
-            try { lock (_gpu.Gate) _gpu.Copy(_gpu.Context, slot.Texture, 0, 0, 0, 0, tex, 0, ref _box); }
-            finally { Marshal.Release(tex); }
-            _lastVideo = t;
-            _lastSlot = slot;
-            Push(slot, t);
         }
         catch (Exception ex) { Fail(Lang.F($"Recording failed: {ex.Message}")); }
     }
+
+    /// <summary>
+    /// Windows sends a picture only when something changes. If the last one before the screen stands still came too early,
+    /// no other follows it, so it is taken a moment later; in anything that moves, the next one has replaced it by then.
+    /// </summary>
+    private void Later()
+    {
+        try
+        {
+            lock (_turn)
+                if (!_stopping && _late is { } frame) LetThrough(Math.Max(_due, frame.SystemRelativeTime.Ticks - _start));
+        }
+        catch (Exception ex) { Fail(Lang.F($"Recording failed: {ex.Message}")); }
+    }
+
+    private void LetThrough(long t)
+    {
+        var due = _due;
+        var slot = Keep(t, _gap, ref due) ? TakeSlot() : null;
+        if (slot is null)
+        {
+            _lateForRoom = due != _due;
+            _later.Change(Math.Max(0, (_due - t) / 10_000) + 20, Timeout.Infinite);
+            return;
+        }
+        CopyLate(slot);
+        _lateForRoom = false;
+        _due = due;
+        _lastVideo = t;
+        _lastSlot = slot;
+        Push(slot, t);
+    }
+
+    private void CopyLate(Slot slot)
+    {
+        var tex = GpuCapture.TextureOf(_late!.Surface);
+        try { lock (_gpu.Gate) _gpu.Copy(_gpu.Context, slot.Texture, 0, 0, 0, 0, tex, 0, ref _box); }
+        finally { Marshal.Release(tex); }
+        _late.Dispose();
+        _late = null;
+    }
+
+    /// <summary>
+    /// Whether the picture at <paramref name="t"/> is kept, and when the next one is due. Counted from when it was due and
+    /// not from when it came, so a 75 or 144 Hz screen gives 60 pictures a second too, with half a millisecond of slack.
+    /// </summary>
+    internal static bool Keep(long t, long gap, ref long due)
+    {
+        if (t < due - 5_000) return false;
+        due = t - due > gap ? t + gap : due + gap;
+        return true;
+    }
+
+    private void OnClosed(GraphicsCaptureItem item, object _) => Fail(Lang.T("The screen was disconnected, so the recording stopped there."));
+
+    /// <summary>Ends the recording as a good video that says why it stopped.</summary>
+    internal void EndEarly(string why) => Fail(why);
 
     private void Push(Slot slot, long t)
     {
@@ -249,23 +313,30 @@ internal sealed class Recorder
     public async Task<(bool Saved, string? Problem)> StopAsync()
     {
         if (_stopping) return (false, _error);
-        _stopping = true;
+        lock (_turn) _stopping = true;
         _clock.Stop();
+        _later.Dispose();
         var end = Now() - _start;
         Cleanup("capture events", () => _pool.FrameArrived -= OnFrame);
+        Cleanup("capture events", () => _item.Closed -= OnClosed);
         Cleanup("capture session", _session.Dispose);
-        if (_loopback is not null) await _loopback.StopAsync();
+        if (_loopback is not null)
+        {
+            await _loopback.StopAsync();
+            if (_loopback.LostAt is { } lost) _error ??= Lang.F($"The sound stopped at {Fmt.Clock(lost)}.");
+        }
 
         // A screen that didn't change at the end still lasts until Stop: repeat the last picture there.
-        if (_lastSlot is { } last && _frames > 0 && end - _lastVideo > 1_000_000 && TakeSlot() is { } copy)
+        if (_lastSlot is { } last && _frames > 0 && (_late is not null || end - _lastVideo > 1_000_000) && TakeSlot() is { } copy)
         {
             try
             {
                 var all = new Native.D3D11_BOX { Right = (uint)Width, Bottom = (uint)Height, Back = 1 };
-                lock (_gpu.Gate) _gpu.Copy(_gpu.Context, copy.Texture, 0, 0, 0, 0, last.Texture, 0, ref all);
-                Push(copy, end);
+                if (_late is not null) CopyLate(copy);
+                else lock (_gpu.Gate) _gpu.Copy(_gpu.Context, copy.Texture, 0, 0, 0, 0, last.Texture, 0, ref all);
+                Push(copy, Math.Max(end, _lastVideo + 1));
             }
-            catch { lock (_slots) copy.Busy = false; }
+            catch (Exception ex) { lock (_slots) copy.Busy = false; Log.Warn("Screen recording: its still ending could not be added: " + ex.Message); }
         }
         Cleanup("recording video stream", _video.End);
         Cleanup("recording audio stream", _audio.End);
@@ -273,8 +344,9 @@ internal sealed class Recorder
         var finished = false;
         if (_transcode is { } t)
         {
-            var done = await Task.WhenAny(t, Task.Delay(TimeSpan.FromSeconds(20)));
-            if (done != t) _error ??= Lang.T("Windows took too long to finish the video.");
+            // Long enough for a slow or busy drive; quitting has a shorter limit of its own.
+            var done = await Task.WhenAny(t, Task.Delay(TimeSpan.FromMinutes(3)));
+            if (done != t) (Unfinished, _error) = (true, Lang.F($"Windows took too long to finish the video. What it wrote is in {Path}"));
             else if (t.IsCanceled) _error ??= Lang.T("The encoder cancelled the recording.");
             else if (t.IsFaulted) _error ??= Lang.F($"The encoder failed: {t.Exception?.InnerException?.Message}");
             else finished = true;
@@ -289,6 +361,8 @@ internal sealed class Recorder
 
     private void Release()
     {
+        Cleanup("capture timer", () => _later?.Dispose());
+        Cleanup("capture frame", () => _late?.Dispose());
         Cleanup("capture frame pool", () => _pool?.Dispose());
         foreach (var s in _slots)
         {
@@ -379,16 +453,16 @@ internal sealed class Recorder
     private sealed class Loopback
     {
         private const int ChunkMs = 20;
-        private readonly IAudioClient _client;
-        private readonly IAudioCaptureClient _capture;
-        private readonly AudioMath.Format _format;
-        private readonly AudioMath.Resampler? _resampler;
+        private IAudioClient? _client;
+        private IAudioCaptureClient? _capture;
+        private AudioMath.Format _format;
+        private AudioMath.Resampler? _resampler;
         private readonly Lane _lane;
         private readonly Action<string> _fail;
         private readonly long _start;
         private readonly Thread _thread;
         private readonly TaskCompletionSource _finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private volatile bool _stop;
+        private volatile bool _stop, _changed;
         private bool _started;
         private short[] _pending = new short[48_000];
         private int _pendingFrames;
@@ -396,6 +470,9 @@ internal sealed class Recorder
         private long _lastPacket;
 
         public int Rate { get; }
+
+        /// <summary>When the sound went away for good, because no output could be listened to any more.</summary>
+        public TimeSpan? LostAt { get; private set; }
 
         private Loopback(IAudioClient client, IAudioCaptureClient capture, AudioMath.Format format, long start, Lane lane, Action<string> fail)
         {
@@ -407,16 +484,49 @@ internal sealed class Recorder
 
         public static Loopback Open(long start, Lane lane, Action<string> fail)
         {
+            var (client, capture, format) = OpenOutput();
+            return new Loopback(client, capture, format, start, lane, fail);
+        }
+
+        private static (IAudioClient, IAudioCaptureClient, AudioMath.Format) OpenOutput()
+        {
             var client = Speakers.Open();
-            var format = Speakers.OpenLoopback(client, 2_000_000) ?? throw new NotSupportedException("the speakers use a sound format WinOrbit can't read");
-            var cid = Native.IID_IAudioCaptureClient;
-            Marshal.ThrowExceptionForHR(client.GetService(ref cid, out var c));
-            return new Loopback(client, (IAudioCaptureClient)c, format, start, lane, fail);
+            try
+            {
+                var format = Speakers.OpenLoopback(client, 2_000_000) ?? throw new NotSupportedException("the speakers use a sound format WinOrbit can't read");
+                var cid = Native.IID_IAudioCaptureClient;
+                Marshal.ThrowExceptionForHR(client.GetService(ref cid, out var c));
+                return (client, (IAudioCaptureClient)c, format);
+            }
+            catch { Marshal.ReleaseComObject(client); throw; }
+        }
+
+        private void OnOutputs() => _changed = true;
+
+        /// <summary>Goes on with the output that is the default now. Until there is one, the video gets silence.</summary>
+        private void Reopen()
+        {
+            _changed = false;
+            ReleaseOutput();
+            try
+            {
+                (_client, _capture, _format) = OpenOutput();
+                _resampler = _format.Rate == Rate ? null : new AudioMath.Resampler(_format.Rate, Rate);
+                Marshal.ThrowExceptionForHR(_client.Start());
+                LostAt = null;
+            }
+            catch (Exception ex)
+            {
+                Log.WarnOnce("Recording sound: no output to go on with", ex);
+                ReleaseOutput();
+                LostAt ??= TimeSpan.FromTicks(Recorder.Now() - _start);
+            }
         }
 
         public void Start()
         {
-            Marshal.ThrowExceptionForHR(_client.Start());
+            Marshal.ThrowExceptionForHR(_client!.Start());
+            Hub.Audio.OutputsChanged += OnOutputs;
             _lastPacket = Recorder.Now();
             _thread.Start();
             _started = true;
@@ -433,23 +543,40 @@ internal sealed class Recorder
 
         private void ReleaseAudio()
         {
-            Cleanup("audio capture", () => Marshal.ReleaseComObject(_capture));
-            Cleanup("audio client", () => Marshal.ReleaseComObject(_client));
+            Hub.Audio.OutputsChanged -= OnOutputs;
+            ReleaseOutput();
             Cleanup("recording sound stream", _lane.End);
+        }
+
+        private void ReleaseOutput()
+        {
+            Cleanup("loopback stream", () => _client?.Stop());
+            Cleanup("audio capture", () => { if (_capture is not null) Marshal.ReleaseComObject(_capture); });
+            Cleanup("audio client", () => { if (_client is not null) Marshal.ReleaseComObject(_client); });
+            (_capture, _client) = (null, null);
         }
 
         private void Run()
         {
             var tolerance = Rate * 20L / 1000;   // 20 ms either way is still "on time"
             var convert = Array.Empty<short>();
+            var tried = 0L;
             try
             {
                 while (!_stop)
                 {
                     Thread.Sleep(10);
-                    var got = false;
-                    while (_capture.GetNextPacketSize(out var next) == 0 && next > 0)
+                    if (_changed || (_capture is null && Environment.TickCount64 - tried > 1000))
                     {
+                        tried = Environment.TickCount64;
+                        Reopen();
+                    }
+                    var got = false;
+                    while (_capture is not null)
+                    {
+                        // An output that was unplugged answers with an error from then on, and throws nothing.
+                        if (_capture.GetNextPacketSize(out var next) < 0) { _changed = true; break; }
+                        if (next == 0) break;
                         if (_capture.GetBuffer(out var data, out var frames, out var flags, out _, out var qpc) != 0) break;
                         try
                         {
@@ -486,7 +613,6 @@ internal sealed class Recorder
             catch (Exception ex) { _fail(Lang.F($"the sound stopped: {ex.Message}")); }
             finally
             {
-                Cleanup("loopback stream", () => _client.Stop());
                 ReleaseAudio();
                 _finished.TrySetResult();
             }

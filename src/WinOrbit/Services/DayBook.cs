@@ -382,7 +382,7 @@ internal sealed class DayBook
         if (Run is not { } run) return;
         _tick.Stop();
         run.Seen = DateTime.UtcNow - _seen > DayMath.Gap ? _seen : DateTime.UtcNow;
-        _store.SaveData();
+        if (!_store.DataUnread) _store.SaveData();
     }
 
     private void Raise()

@@ -42,16 +42,20 @@ public static class ReadingLens
             var screen = Monitors.FromPoint((int)pointer.X, (int)pointer.Y);
             var home = Hub.Island?.Windows.FirstOrDefault(w => w.Device == screen.Device)?.CapsuleCentre();
             var lens = new LensWindow(screen, home);
+            _beginning = lens;
             await lens.Begin();
             _open = lens;
         }
+        catch (Exception) when (_beginning is null && !App.Exiting) { }   // CloseNow: another screen tool took its place
         catch (Exception ex)
         {
             Log.Error("Magnifying lens", ex);
             Hub.Island?.Peek(Glyph.Warning, Lang.T("The lens couldn't open"));
         }
-        finally { _starting = false; }
+        finally { (_starting, _beginning) = (false, null); }
     }
+
+    private static LensWindow? _beginning;
 
     /// <summary>Open after <paramref name="ms"/>, so a menu or the launcher that asked for it has gone from the screen first.</summary>
     public static void ToggleSoon(int ms = 220)
@@ -60,7 +64,13 @@ public static class ReadingLens
     }
 
     /// <summary>Gone at once: another screen tool is opening, or WinOrbit is closing.</summary>
-    internal static void CloseNow() => _open?.Close();
+    internal static void CloseNow()
+    {
+        _open?.Close();
+        if (_beginning is not { } lens) return;
+        _beginning = null;
+        lens.Close();
+    }
 
     internal static void Forget(LensWindow lens)
     {

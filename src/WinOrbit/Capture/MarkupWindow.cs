@@ -81,7 +81,7 @@ internal sealed class MarkupWindow : Window
 
     internal MarkupWindow(BitmapSource picture, bool fromFile)
     {
-        _picture = picture;
+        (_picture, _fromFile) = (picture, fromFile);
         int w = picture.PixelWidth, h = picture.PixelHeight;
         _thick = Markup.Thick(w, h);
         Title = Lang.T("Mark up the screenshot");
@@ -135,7 +135,7 @@ internal sealed class MarkupWindow : Window
         _undoButton = Plain(Lang.T("Undo"), Lang.T("Takes the last mark back (Ctrl+Z)"));
         _undoButton.IsEnabled = false;
         _undoButton.Click += (_, _) => Undo();
-        var cancel = Plain(Lang.T("Cancel"), Lang.T("Closes without keeping the marks (Esc)"));
+        var cancel = Plain(Lang.T("Cancel"), Lang.T(fromFile ? "Closes without keeping the marks (Esc)" : "Keeps the plain screenshot, without the marks (Esc)"));
         cancel.Click += (_, _) => Leave();
         var done = _done = Plain(Lang.T("Done"), Lang.T("Copies the finished picture (Enter)"));
         done.SetResourceReference(StyleProperty, "Button.Accent");
@@ -394,6 +394,14 @@ internal sealed class MarkupWindow : Window
     }
 
     private void Leave() => Close();
+    private readonly bool _fromFile;
+
+    /// <summary>Without marks it is still a screenshot, and what it shows may be gone from the screen.</summary>
+    protected override void OnClosed(EventArgs e)
+    {
+        base.OnClosed(e);
+        if (!_finished && !_fromFile && !App.Exiting) ScreenCapture.FinishPhoto(_picture);
+    }
 
     /// <summary>However it is closed, marks aren't thrown away without a question.</summary>
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)

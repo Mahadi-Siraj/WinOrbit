@@ -164,6 +164,7 @@ public sealed class ClipboardHistory
                 if (Clipboard.GetData("CanIncludeInClipboardHistory") is not MemoryStream ms || ms.Length < 4) return true;
                 return BitConverter.ToInt32(ms.ToArray(), 0) == 0;
             }
+            catch (COMException) { throw; }   // busy: looked at again in a moment
             catch { return true; }   // can't tell → treat as private
         }
         return false;
@@ -198,7 +199,7 @@ public sealed class ClipboardHistory
                 if (item is not null && CanRead(_settings().ClipboardHistory, Listening, revision, _revision)) Add(item);
                 return;
             }
-            catch (COMException) { if (attempt < 2) await Task.Delay(60); }   // clipboard busy
+            catch (COMException ex) { if (attempt < 2) await Task.Delay(60); else Log.WarnOnce("Clipboard busy", ex); }   // clipboard busy
             catch (Exception ex) { Log.Warn("Clipboard read: " + ex.Message); return; }
         }
     }

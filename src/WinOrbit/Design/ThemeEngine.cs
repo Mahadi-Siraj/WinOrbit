@@ -141,11 +141,16 @@ public sealed class ThemeEngine
     /// designed level and is raised only as far as 4.5:1 needs, so colour-scheme looks with softer text stay readable.
     /// The faint level was a fixed 0.46/0.48, which read at about 4.3:1 (dark) and 3.2:1 (light).
     /// </summary>
-    internal static (double Secondary, double Faint) TextAlphas(Color text, Color tint, bool dark)
+    /// <param name="through">The glass as it looks with the wallpaper behind it. Clear glass over a wallpaper of the opposite
+    /// brightness can leave too little for any text; there the smaller text stops just short of the main one.</param>
+    internal static (double Secondary, double Faint) TextAlphas(Color text, Color tint, bool dark, Color? through = null)
     {
         var backgrounds = TextBackgrounds(tint, dark);
         var secondary = ReadableAlpha(text, dark ? 0.70 : 0.68, backgrounds);
         var faint = Math.Min(ReadableAlpha(text, dark ? 0.50 : 0.60, backgrounds), secondary);
+        if (through is not { } glass) return (secondary, faint);
+        secondary = Math.Max(secondary, Math.Min(ReadableAlpha(text, secondary, [glass]), 0.94));
+        faint = Math.Max(faint, Math.Min(ReadableAlpha(text, faint, [glass]), 0.86));
         return (secondary, faint);
     }
 
@@ -171,11 +176,12 @@ public sealed class ThemeEngine
         return ink;
     }
 
-    private static void SetAccent(ResourceDictionary r, Color accent, bool dark)
+    private static void SetAccent(ResourceDictionary r, Color accent, bool dark, Color tint)
     {
         void B(string key, Color c) => r[key] = c.Solid();
         var on = SurfaceTokens.OnAccent(accent);
         B("T.Accent", accent);
+        B("T.AccentText", Readable(accent, dark, tint));   // small words: on light looks the accent itself only has 3:1
         B("T.AccentSoft", accent.Alpha(dark ? 0.20 : 0.16));
         B("T.AccentHover", ColorMath.Lerp(accent, on == Colors.White ? Colors.Black : Colors.White, 0.09));
         B("T.OnAccent", on);
@@ -259,6 +265,8 @@ public sealed class ThemeEngine
         finally { set.EndInit(); }
     }
 
+    private static Color Grey(double level) { var v = (byte)Math.Round(Math.Clamp(level, 0, 1) * 255); return Color.FromRgb(v, v, v); }
+
     private void Fill(ResourceDictionary r, Theme t, GlassParams g, Palette palette, bool dark)
     {
         var ink = dark ? Colors.White : Colors.Black;
@@ -273,13 +281,13 @@ public sealed class ThemeEngine
         void B(string key, Color c) => r[key] = c.Solid();
 
         B("T.Text", text);
-        var (secondaryAlpha, faintAlpha) = TextAlphas(text, tint, dark);
+        var (secondaryAlpha, faintAlpha) = TextAlphas(text, tint, dark, ColorMath.Lerp(Grey(_wallpaper.Palette.AverageLuminance), tint, tintOpacity));
         B("T.Text2", text.Alpha(secondaryAlpha));
         B("T.Text3", text.Alpha(faintAlpha));
-        SetAccent(r, Accent, dark);
+        SetAccent(r, Accent, dark, tint);
         var own = SettingsColours.Accent(Accent, dark, tint);
         foreach (var (set, colour) in new[] { (SettingsAccent, own), (ChosenAccent, own is null ? null : Accent) })
-            Swap(set, colour is { } c ? d => { SetAccent(d, c, dark); SurfaceTokens.ApplySelection(d, dark, c); } : null);
+            Swap(set, colour is { } c ? d => { SetAccent(d, c, dark, tint); SurfaceTokens.ApplySelection(d, dark, c); } : null);
         foreach (var (key, colour) in SettingsColours.Icons) B(key, Readable(colour, dark, tint));
         var chosen = _store.Settings.General.SubjectColours;
         foreach (var s in SubjectColours.All)
@@ -357,7 +365,7 @@ public sealed class ThemeEngine
         var stops = t.Gradient.FromWallpaper || t.Gradient.Stops.Count < 2 ? palette.ToGradientStops() : t.Gradient.Stops;
         r["T.Wash"] = BuildGradient(t.Gradient, stops, t.Gradient.Opacity * (dark ? 0.55 : 0.42));
         r["T.WashStrong"] = BuildGradient(t.Gradient, stops, 1);
-        r["G.TintGradient"] = GradientTint(t.Gradient, stops, tint, Accent, dark);
+        r["G.TintGradient"] = GradientTint(t.Gradient, stops, tint, Accent, dark, text.Alpha(faintAlpha));
 
         var radius = Math.Clamp(t.CornerRadius, 0, 40);
         r["R.Card"] = new CornerRadius(radius);
@@ -422,10 +430,10 @@ public sealed class ThemeEngine
     /// tint so it stays opaque and text on it stays readable: about a third of the colour on dark looks, a quarter on
     /// light ones. Starting from the accent keeps it a visible gradient on a grey or black wallpaper too.
     /// </summary>
-    internal static Brush GradientTint(GradientDef def, IList<GradientStopDef> stops, Color tint, Color accent, bool dark)
+    internal static Brush GradientTint(GradientDef def, IList<GradientStopDef> stops, Color tint, Color accent, bool dark, Color? faintest = null)
     {
         var baseColor = Color.FromRgb(tint.R, tint.G, tint.B);
-        string Mixed(Color c) => ColorMath.Hex(GradientShade(baseColor, c, dark));
+        string Mixed(Color c) => ColorMath.Hex(GradientShade(baseColor, c, dark, faintest));
         var blended = new List<GradientStopDef> { new(Mixed(accent), 0) };
         var ordered = stops.OrderBy(s => s.Offset).ToList();
         // The wallpaper's colours fill the far half; with none, the gradient fades from the accent into the plain tint.
@@ -446,13 +454,20 @@ public sealed class ThemeEngine
     /// (dark looks) or pale (light looks) lightness, so a sunset wallpaper gives deep purple and magenta, not the brown
     /// that mixing bright colours into a dark tint gives. Greys (and near-greys) are mixed into the tint instead.
     /// </summary>
-    internal static Color GradientShade(Color tint, Color c, bool dark)
+    /// <param name="faintest">The faintest text that lies on it: the colour goes deeper (or paler) until that text reads.</param>
+    internal static Color GradientShade(Color tint, Color c, bool dark, Color? faintest = null)
     {
         c = Color.FromRgb(c.R, c.G, c.B);
         var (h, s, _) = ColorMath.ToHsl(c);
-        if (s < 0.12) return ColorMath.Lerp(Color.FromRgb(tint.R, tint.G, tint.B), c, GradientMix(dark));
-        return dark ? ColorMath.FromHsl(h, Math.Clamp(s * 0.8, 0.35, 0.68), 0.2)
-                    : ColorMath.FromHsl(h, Math.Clamp(s * 0.7, 0.3, 0.6), 0.87);
+        var shade = s < 0.12 ? ColorMath.Lerp(Color.FromRgb(tint.R, tint.G, tint.B), c, GradientMix(dark))
+            : dark ? ColorMath.FromHsl(h, Math.Clamp(s * 0.8, 0.35, 0.68), 0.2)
+            : ColorMath.FromHsl(h, Math.Clamp(s * 0.7, 0.3, 0.6), 0.87);
+        if (faintest is not { } text) return shade;
+        var (hue, sat, light) = ColorMath.ToHsl(shade);
+        var ink = Color.FromRgb(text.R, text.G, text.B);
+        while (light is > 0.02 and < 0.98 && ColorMath.Contrast(ColorMath.Lerp(shade, ink, text.A / 255.0), shade) < TextContrastTarget)
+            shade = ColorMath.FromHsl(hue, sat, light += dark ? -0.01 : 0.01);
+        return shade;
     }
 
     /// <summary>A frozen top-to-bottom gradient.</summary>

@@ -140,7 +140,9 @@ public sealed class RainmeterService
     {
         var list = new List<RmSkin>();
         if (!Directory.Exists(SkinsPath)) { Skins = list; return; }
-        var ini = Ini.Load(SettingsPath);
+        Ini ini;
+        try { ini = File.Exists(SettingsPath) ? Ini.Read(SettingsPath) : new Ini(); }
+        catch (Exception ex) { Log.WarnOnce("Rainmeter.ini", ex); return; }   // what was known stays: without it every skin would look switched off
         foreach (var dir in SafeDirs(SkinsPath, 0))
         {
             var rel = Path.GetRelativePath(SkinsPath, dir);
@@ -185,7 +187,7 @@ public sealed class RainmeterService
     {
         try
         {
-            var ini = Ini.Load(iniPath);
+            var ini = Ini.Read(iniPath);
             skin.Name = ini.Get("Metadata", "Name");
             skin.Author = ini.Get("Metadata", "Author");
             skin.Information = ini.Get("Metadata", "Information").Replace("|", "\n");
@@ -384,8 +386,15 @@ public sealed class Ini
 
     public static Ini Load(string path)
     {
-        try { return File.Exists(path) ? Parse(File.ReadAllText(path)) : new Ini(); }
-        catch { return new Ini(); }
+        try { return File.Exists(path) ? Read(path) : new Ini(); }
+        catch (Exception ex) { Log.WarnOnce("Reading " + Path.GetFileName(path), ex); return new Ini(); }
+    }
+
+    /// <summary>Also while an editor or Rainmeter has it open. Throws when it can't be read.</summary>
+    internal static Ini Read(string path)
+    {
+        using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete), detectEncodingFromByteOrderMarks: true);
+        return Parse(reader.ReadToEnd());
     }
 
     public static Ini Parse(string text)

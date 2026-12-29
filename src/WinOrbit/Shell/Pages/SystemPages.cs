@@ -370,12 +370,13 @@ public sealed class TweaksPage : PageBase
             var rows = new List<UIElement>();
             foreach (var t in Tweaks.All.Where(t => t.Tier == tier))
             {
-                int current;
-                try { current = t.Read(); } catch { current = 0; }
+                int current = 0;
+                var known = true;
+                try { current = t.Read(); } catch (Exception ex) { known = false; Log.WarnOnce("Reading " + t.Name, ex); }
                 UIElement control = t.Options.Length == 2 && t.Options[0] == "Off"
                     ? Kit.Switch(current == 1, v => Change(t, v ? 1 : 0), t.Name)
                     : Kit.Segmented(t.Options, Math.Clamp(current, 0, t.Options.Length - 1), i => Change(t, i), t.Name);
-                if (!writable && Tweaks.WritesRegistry(t)) control.IsEnabled = false;
+                if (!known || !writable && Tweaks.WritesRegistry(t)) control.IsEnabled = false;   // what can't be read must not look like "off"
                 rows.Add(Kit.Row(t.Name, Lang.T(t.Description) + (t.SideEffects.Length > 0 ? Lang.F($"  Effect: {Lang.T(t.SideEffects)}") : ""), control, rows.Count > 0));
             }
             Children.Add(Kit.Fold(tier == TweakTier.Supported ? Glyph.Settings : Glyph.List, tier == TweakTier.Supported ? "Supported settings" : "Taskbar tweaks",

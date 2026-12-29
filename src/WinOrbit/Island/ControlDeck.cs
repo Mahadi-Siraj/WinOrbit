@@ -162,7 +162,7 @@ public sealed class RoundToggle : Grid, IQuickToggle
         MouseRightButtonUp += (_, e) => { e.Handled = true; Secondary?.Invoke(); };
         KeyDown += (_, e) =>
         {
-            if (e.Key is Key.Space or Key.Enter) { e.Handled = true; Activate(); }
+            if (e.Key is Key.Space or Key.Enter) { e.Handled = true; if (!e.IsRepeat) Activate(); }
             else if (e.Key == Key.Apps) { e.Handled = true; Secondary?.Invoke(); }
         };
     }
@@ -296,20 +296,21 @@ public sealed class PillSlider : Grid
 {
     private readonly Border _fill, _clip;
     private readonly TextBlock _value;
-    private readonly FrameworkElement _icon;
-    private bool? _covered;
-    private Color? _paintedTint, _coveredTint;
+    private readonly FrameworkElement _icon, _lit;   // _lit: the icon again, in the colour that reads on the fill, seen only where the fill is
+    private readonly RectangleGeometry _filled = new();
+    private bool _painted;
+    private Color? _coveredTint;
 
     public GlassSurface Glass { get; } = new() { Presence = 0, CastShadow = false };
 
-    /// <summary>The fill: white, the accent, or a colour chosen for this subject in Master mode, and the icon's colour once the fill covers it (null reads on the fill).</summary>
+    /// <summary>The fill: white, the accent, or a colour chosen for this subject in Master mode, and the icon's colour where the fill covers it (null reads on the fill).</summary>
     internal void Dress(string key, Color? fill, Color? covered)
     {
         _fillKey = key;
         _coveredTint = covered ?? (fill is { } on ? ControlTint.GlyphOn(on) : null);
         if (fill is { } c) _fill.Background = new SolidColorBrush(c).Frozen();
         else _fill.SetResourceReference(Border.BackgroundProperty, key);
-        _covered = null;
+        _painted = false;
         Layout();
     }
     private string _fillKey = "T.Accent";
@@ -352,13 +353,11 @@ public sealed class PillSlider : Grid
             }, 90).Frozen(),
         };
         _clip = new Border { ClipToBounds = true, IsHitTestVisible = false, Child = _fill };
+        _icon = Mark(glyph);
+        Children.Add(_icon);   // under the fill
         Children.Add(_clip);
-        _icon = RoundToggle.Icon(glyph, 20);
-        _icon.VerticalAlignment = VerticalAlignment.Bottom;
-        _icon.HorizontalAlignment = HorizontalAlignment.Center;
-        _icon.Margin = new Thickness(0, 0, 0, 14);
-        _icon.IsHitTestVisible = false;
-        Children.Add(_icon);
+        _lit = Mark(glyph);
+        Children.Add(new Grid { IsHitTestVisible = false, Clip = _filled, Children = { _lit } });
         _value = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 10, 0, 0), IsHitTestVisible = false, Opacity = 0.85 };
         _value.SetResourceReference(TextBlock.ForegroundProperty, "T.Text");
         Children.Add(_value);
@@ -413,6 +412,16 @@ public sealed class PillSlider : Grid
         IsEnabledChanged += (_, _) => Opacity = IsEnabled ? 1 : 0.45;
     }
 
+    private static FrameworkElement Mark(string glyph)
+    {
+        var icon = RoundToggle.Icon(glyph, 20);
+        icon.VerticalAlignment = VerticalAlignment.Bottom;
+        icon.HorizontalAlignment = HorizontalAlignment.Center;
+        icon.Margin = new Thickness(0, 0, 0, 14);
+        icon.IsHitTestVisible = false;
+        return icon;
+    }
+
     /// <summary>Phone-like corners: generous, but the pill stays a rounded rectangle, not a capsule.</summary>
     internal static double Radius(double width) => Math.Min(22, width * 0.4);
 
@@ -447,7 +456,7 @@ public sealed class PillSlider : Grid
 
     public void SetGlyph(string glyph)
     {
-        if (_icon is TextBlock t) t.Text = glyph;
+        foreach (var icon in new[] { _icon, _lit }) if (icon is TextBlock t) t.Text = glyph;
     }
 
     private void Set(double level, bool byUser, bool instant = false)
@@ -465,13 +474,12 @@ public sealed class PillSlider : Grid
     {
         if (ActualHeight < 1) return;
         _fill.Height = ActualHeight * Math.Clamp(Shown, 0, 100) / 100;
-        // The icon sits in the fill once the level covers it: switch it to the colour that reads on the accent.
-        var covered = _fill.Height > 14 + 20 * 0.7;
-        if (covered == _covered && _paintedTint == _coveredTint) { ToolTip = $"{_name} {_level:0}%"; return; }
-        _covered = covered; _paintedTint = _coveredTint;
-        if (covered && _coveredTint is { } tint) RoundToggle.Paint(_icon, new SolidColorBrush(tint).Frozen());
-        else if (covered && _fillKey != "T.Accent" && TryFindResource(_fillKey) is SolidColorBrush fill) RoundToggle.Paint(_icon, new SolidColorBrush(ControlTint.GlyphOn(fill.Color)).Frozen());
-        else RoundToggle.Recolour(_icon, covered ? "T.OnAccent" : "T.Text");
+        _filled.Rect = new Rect(0, ActualHeight - _fill.Height, ActualWidth, _fill.Height);
         ToolTip = $"{_name} {_level:0}%";
+        if (_painted) return;
+        _painted = true;
+        if (_coveredTint is { } tint) RoundToggle.Paint(_lit, new SolidColorBrush(tint).Frozen());
+        else if (_fillKey != "T.Accent" && TryFindResource(_fillKey) is SolidColorBrush fill) RoundToggle.Paint(_lit, new SolidColorBrush(ControlTint.GlyphOn(fill.Color)).Frozen());
+        else RoundToggle.Recolour(_lit, "T.OnAccent");
     }
 }

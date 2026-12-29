@@ -20,7 +20,7 @@ internal sealed class SamplePlayer : IPlayer, IDisposable
     {
         Art = SampleArt();
         _clock.Start();
-        _loop.Tick += (_, _) => { if (Position >= Duration) { _from = TimeSpan.Zero; _clock.Restart(); Changed?.Invoke(); } };
+        _loop.Tick += (_, _) => { if (_clock.IsRunning && Position >= Duration) { _from = TimeSpan.Zero; _clock.Restart(); Changed?.Invoke(); } };
         _loop.Start();
     }
 

@@ -338,6 +338,7 @@ internal sealed class TabPicker : UniformGrid
         _moved = false;
         chip.SuppressClick = true;   // a drag is not a click
         if (chip.IsMouseCaptured) chip.ReleaseMouseCapture();
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () => chip.SuppressClick = false);   // only this release: Space comes later
         var target = _over;
         _over?.Target(false);
         _over = null;

@@ -86,7 +86,7 @@ Fields you leave out keep what's already showing.
 
 - Each program can run **2** activities at once, and the island shows **4** in all. Over that you get `busy: …`.
 - A program can only change its own activities, even if another program uses the same name.
-- An activity that isn't updated for **10 minutes** ends by itself.
+- An activity that isn't updated for **10 minutes** ends by itself. A countdown stays until half a minute or so after it has run out, updated or not.
 - About **4 updates a second** per activity (8 at once); the gate is per activity.
 - One that needs you (`attention`) goes first. A second activity waits in the side bubble while **Two live activities** is on (it is by default).
 - Nothing is written to disk. When WinOrbit closes, the activities are gone.

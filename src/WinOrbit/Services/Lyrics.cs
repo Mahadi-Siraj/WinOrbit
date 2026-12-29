@@ -58,7 +58,7 @@ public sealed class LyricsService
 
     /// <summary>Hears how far the words are off (<see cref="SongEar"/>): the words, the largest shift, the score it needs, the
     /// song's length and who to tell, on this dispatcher. Null where nothing can listen.</summary>
-    internal Func<IReadOnlyList<LyricLine>, double, double, double, Action<double>, IDisposable?>? Listen { get; init; }
+    internal Func<IReadOnlyList<LyricLine>, double, double, double, Action<double>, Action, IDisposable?>? Listen { get; init; }
     internal Func<MusicModeSettings> Settings { get; init; } = static () => NoSettings;
     private static readonly MusicModeSettings NoSettings = new();
     internal Action TimingChanged { get; init; } = () => { };
@@ -80,9 +80,8 @@ public sealed class LyricsService
         var print = SongMatch.Print(words);
         if (timing.TimingFor(song, print) is { } known) return known == 0 ? words : SongMatch.Shifted(words, known);
         if (timing.NudgeFor(byHand) != 0) return loose ? null : words;
-        Placing = loose;
         IDisposable? ear = null;
-        ear = _ear = Listen(words, loose ? MusicModeSettings.MostTiming - 5 : 8, loose ? SongMatch.Certain : SongMatch.Likely, key.Seconds, shift =>
+        ear = Listen(words, loose ? MusicModeSettings.MostTiming - 5 : 8, loose ? SongMatch.Certain : SongMatch.Likely, key.Seconds, shift =>
         {
             if (ear is null || !ReferenceEquals(_ear, ear)) return;   // another song is on
             StopListening();
@@ -92,7 +91,15 @@ public sealed class LyricsService
             if (shift == 0 && !loose) return;   // they were right
             _words = Task.FromResult<List<LyricLine>?>(shift == 0 ? words : SongMatch.Shifted(words, shift));
             WordsRenewed?.Invoke();
+        }, () =>
+        {
+            if (ear is null || !ReferenceEquals(_ear, ear)) return;
+            var placing = Placing;
+            StopListening();
+            if (placing) WordsRenewed?.Invoke();   // nobody should go on reading that it is being worked on
         });
+        _ear = ear;
+        Placing = loose && ear is not null;
         return loose ? null : words;
     }
 
@@ -122,6 +129,13 @@ public sealed class LyricsService
         {
             _following = new CancellationTokenSource();
             _words = FirstLookAsync(_following.Token);
+        }
+        else if (_song.Other is not null && _song.Heard != _looked && _cache.TryGetValue(_song.Heard, out var kept))
+        {
+            // Back from an advert in the middle: its words are still here, and it costs no lookup.
+            _looked = _song.Heard;
+            _song = _song with { Length = _looked.Seconds, Other = null };
+            _words = Task.FromResult(InTime(_looked, kept));
         }
         else if (!_waiting && _song.Due is not null) _ = LookAgainAsync(_following!.Token);
         return _words!;
@@ -349,7 +363,7 @@ public sealed class LyricsService
         var plainFound = new List<(double Duration, string Text)>();
         // Every version found: people time these files by hand, and some are a second out or belong to a video.
         var found = new List<(double Duration, List<LyricLine> Lines)>();
-        var exact = false;
+        bool exact = false, unsure = false;
         try
         {
             var (t0, a0) = queries[0];
@@ -365,7 +379,8 @@ public sealed class LyricsService
                 else if (synced is { } lines) { found.Add((LengthOf(doc.RootElement) is > 0 and var d ? d : seconds, lines)); exact = true; }
                 if (synced is null || exact) plain = Kept(PlainOf(doc.RootElement));
             }
-            catch (HttpRequestException) { }      // 404: no exact match — the search below may have it
+            catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound) { }   // no exact match: the search below may have it
+            catch (HttpRequestException ex) { unsure = true; Log.Warn("Lyrics: the exact lookup failed: " + (ex.StatusCode?.ToString() ?? "no connection")); }
             foreach (var (t, a) in queries.Take(exact ? 1 : 2))
             {
                 if (!Enabled || token.IsCancellationRequested) return null;
@@ -398,7 +413,7 @@ public sealed class LyricsService
         if (result is null && plain is null && Pick(plainFound.Select(f => f.Duration).ToList(), seconds) is >= 0 and var pi) plain = plainFound[pi].Text;
         var loose = result is null && Loose(found, seconds) is >= 0 and var near ? found[near].Lines : null;
         if (loose is not null) plain ??= string.Join('\n', loose.Select(l => l.Text));
-        return new(result, loose, result is null ? plain : null);
+        return new(result, loose, result is null ? plain : null, Whole: !unsure || result is not null || loose is not null || plain is not null);   // "none" only counts from a site that answered
     }
 
     /// <summary>
@@ -656,6 +671,7 @@ public sealed class LyricsService
                 lines.Add(new LyricLine(t, text, t == stamps[0] ? words : words?.Select(w => w with { At = w.At + (t - stamps[0]) }).ToList()));
         }
         if (lines.Count == 0) return null;
+        if (offset > TimeSpan.Zero) lines = SongMatch.NotBefore(lines, offset);
         if (offset != TimeSpan.Zero)
             for (var i = 0; i < lines.Count; i++)
                 lines[i] = new LyricLine(Sooner(lines[i].At), lines[i].Text, lines[i].Words?.Select(w => w with { At = Sooner(w.At) }).ToList());

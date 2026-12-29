@@ -15,7 +15,7 @@ internal sealed class TextWidget : WidgetView
     public TextWidget(WidgetInstance i) : base(i)
     {
         var text = Instance.Opt("text", Lang.T("Make it simple, but significant."));
-        var size = double.TryParse(Instance.Opt("size", "20"), NumberStyles.Float, CultureInfo.InvariantCulture, out var s) ? s : 20;
+        var size = SizeOf(Instance.Opt("size", "20"));
         var t = new TextBlock
         {
             Text = text, FontSize = size, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
@@ -23,11 +23,14 @@ internal sealed class TextWidget : WidgetView
             TextAlignment = Instance.Opt("align") switch { "center" => TextAlignment.Center, "right" => TextAlignment.Right, _ => TextAlignment.Left },
             LineHeight = size * 1.3
         };
-        t.SetResourceReference(TextBlock.ForegroundProperty, Instance.Opt("accent") == "1" ? "T.Accent" : "T.Text");
+        t.SetResourceReference(TextBlock.ForegroundProperty, Instance.Opt("accent") == "1" ? "T.AccentText" : "T.Text");
         Children.Add(t);
         Background = Brushes.Transparent;
         MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2) { Edit(); e.Handled = true; } };
     }
+
+    /// <summary>The text's size; a shared desktop may hold anything, and WPF refuses 0 or less.</summary>
+    internal static double SizeOf(string option) => double.TryParse(option, NumberStyles.Float, CultureInfo.InvariantCulture, out var s) && double.IsFinite(s) ? Math.Clamp(s, 8, 200) : 20;
 
     private void Edit()
     {
@@ -95,7 +98,7 @@ internal sealed class AmbientWidget : WidgetView
 // =====================================================================================
 internal sealed class WeatherWidget : WidgetView
 {
-    private readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(31) };
+    private readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = Every };
     private readonly StackPanel _body = new() { VerticalAlignment = VerticalAlignment.Center };
     private const double ForecastHeight = 200, LineHeight = 300;
     private int Room => Instance.Height < ForecastHeight ? 0 : Instance.Height < LineHeight ? 1 : 2;
@@ -115,11 +118,12 @@ internal sealed class WeatherWidget : WidgetView
 
     private async Task Refresh(bool force)
     {
-        _body.Children.Clear();
-        _room = Room;
-        var p = Hub.Settings.Privacy;
+        _timer.Interval = Every;
+        Waiting(false);
         if (!Hub.Weather.Enabled)
         {
+            _body.Children.Clear();
+            _room = Room;
             if (Line)
             {
                 // Still one quiet line on the wallpaper while weather is off, not a paragraph; a double-click leads to the switch.
@@ -134,8 +138,46 @@ internal sealed class WeatherWidget : WidgetView
         try
         {
             var r = await Hub.Weather.GetAsync(force);
-            if (r is null || !Running) return;
+            if (r is not null && Running) Draw(r);
+        }
+        catch (Exception ex)
+        {
+            if (!Running) return;
+            Waiting(true);
+            if (Hub.Weather.Last is { } last) { Draw(last); return; }   // half an hour old beats an error
             _body.Children.Clear();
+            if (Line) { _body.Children.Add(LineRow(LineIcons.Cloud, Lang.T("Weather"), Lang.T("Unavailable right now"), "T.Text3").With(r => r.ToolTip = ex.Message)); return; }
+            _body.Children.Add(Ui.Text(Lang.T("Weather unavailable"), "Text.Sub", 15));
+            _body.Children.Add(Ui.Text(ex.Message, "Text.Caption", 12));
+        }
+    }
+
+    private static readonly TimeSpan Every = TimeSpan.FromMinutes(31);
+    private bool _waiting;
+
+    /// <summary>After a request that failed, Windows' word that the network changed is what starts the next one, not a clock.</summary>
+    private void Waiting(bool on)
+    {
+        if (_waiting == on) return;
+        _waiting = on;
+        if (on) System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += OnNetwork;
+        else System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged -= OnNetwork;
+    }
+
+    private void OnNetwork(object? sender, EventArgs e) => Dispatcher.BeginInvoke(() =>
+    {
+        if (!_waiting || !Running) return;
+        _timer.Stop();
+        _timer.Interval = TimeSpan.FromSeconds(5);   // an address comes before the internet does, and seldom alone
+        _timer.Start();
+    });
+
+    private void Draw(WeatherReport r)
+    {
+        {
+            var p = Hub.Settings.Privacy;
+            _body.Children.Clear();
+            _room = Room;
             var unit = p.WeatherFahrenheit ? "°F" : "°C";
             var (text, icon) = WeatherService.Describe(r.Code);
             var place = string.IsNullOrWhiteSpace(p.WeatherPlace) ? Lang.T("Weather") : p.WeatherPlace;
@@ -185,13 +227,6 @@ internal sealed class WeatherWidget : WidgetView
             }
             _body.Children.Add(days);
         }
-        catch (Exception ex)
-        {
-            _body.Children.Clear();
-            if (Line) { _body.Children.Add(LineRow(LineIcons.Cloud, Lang.T("Weather"), Lang.T("Unavailable right now"), "T.Text3").With(r => r.ToolTip = ex.Message)); return; }
-            _body.Children.Add(Ui.Text(Lang.T("Weather unavailable"), "Text.Sub", 15));
-            _body.Children.Add(Ui.Text(ex.Message, "Text.Caption", 12));
-        }
     }
 
     private bool Line => Instance.Variant == "line";
@@ -218,6 +253,7 @@ internal sealed class WeatherWidget : WidgetView
     protected override void OnStop()
     {
         Hub.Weather.Invalidated -= OnWeatherChanged;
+        Waiting(false);
         _timer.Stop();
     }
     public override void BuildMenu(ItemCollection items)

@@ -10,9 +10,7 @@ namespace WinOrbit.Island;
 /// </summary>
 internal sealed class Reminders
 {
-    private readonly HashSet<string> _said = [];
     private readonly Dictionary<(string, string), (DateTime, DateTime)> _left = [];
-    private DateTime _prayer;
 
     /// <summary>"Keep reminders until I answer". Off: cards come and go as they always did.</summary>
     internal static bool Keep => Hub.Settings.Island is { Enabled: true, KeepReminders: true };
@@ -33,8 +31,10 @@ internal sealed class Reminders
         {
             if (!Keep || Hub.Island.Windows.Any(w => w.ShowingTimer)) return;   // you are looking at it
             var (title, detail) = IslandWindow.TimerDoneText(mode, Hub.Timers.Total, Hub.Timers.BreakMinutes, Hub.Timers.MinutesToday, Hub.Timers.Label);
-            Put(new() { Kind = WaitKind.Timer, About = TimerId(mode, Hub.Timers.Label), Title = title, Detail = detail, At = DateTime.Now });
+            Put(new() { Kind = WaitKind.Timer, About = TimerId(mode, Hub.Timers.Label), Title = title, Detail = detail, At = Hub.Timers.Ended });
         };
+        // The next one runs: what the last one's end asked is answered.
+        Hub.Timers.Changed += () => { if (Hub.Timers.Running && List.Items.Any(i => i.Kind == WaitKind.Timer)) Tidy(); };
         // A glass, a deleted event, a kind that goes on, another goal: seen at once, not on the next minute.
         Hub.Day.Changed += Tidy;
         Hub.Store.DataChanged += () => { if (ui.CheckAccess()) Tidy(); else ui.BeginInvoke(Tidy); };
@@ -59,6 +59,7 @@ internal sealed class Reminders
     internal void Apply()
     {
         if (Keep) { Tidy(); return; }
+        if (Hub.Settings.Island.KeepReminders) return;   // only the island is off, by hand or by a profile: what waits stays
         List.Clear();
         Data.RemindersLooked = null;
     }
@@ -69,35 +70,46 @@ internal sealed class Reminders
         if (!Keep) return;
         var looked = Data.RemindersLooked is { } l && l < now ? l : now;
         Data.RemindersLooked = now;   // written with the next thing that is saved
+        foreach (var old in Data.RemindersSaid.Where(s => s.Value < now.AddDays(-1)).Select(s => s.Key).ToList()) Data.RemindersSaid.Remove(old);
         if (Hub.Settings.Island.EventReminders)
             foreach (var e in Data.Events.ToList())
             {
                 var due = IslandWindow.ReminderDue(e, now);
                 var missed = due is null && WaitingList.Missed(e, looked, now);
-                if (due is null && !missed || !New(e, due ?? "now")) continue;
+                if (due is null && !missed || !New(Data.RemindersSaid, _left, e, due ?? "now", DateTime.UtcNow, TimeZoneInfo.Local)) continue;
                 Put(new() { Kind = due == "leave" ? WaitKind.Leave : e.AtTimeOnly ? WaitKind.Reminder : WaitKind.Event, About = e.Id, Title = e.Title, At = e.Start!.Value });
             }
-        if (Hub.Settings.Prayer.Remind && AddOns.IsOn(AddOns.Prayer) && Prayers.Around(now) is var (last, next) && IslandWindow.PrayerDue(last?.At, now, _prayer))
-        {
-            _prayer = last!.Value.At;
-            Put(new() { Kind = WaitKind.Prayer, Title = PrayerTimes.Name(last.Value.Prayer, _prayer.DayOfWeek), At = _prayer, Until = next?.At });
-        }
+        if (Hub.Settings.Prayer.Remind && AddOns.IsOn(AddOns.Prayer) && Prayers.Around(now) is ({ } last, var next) && PrayerDue(last.At, looked, now)
+            && Data.RemindersSaid.TryAdd($"prayer {last.At:s}", last.At))
+            Put(new() { Kind = WaitKind.Prayer, Title = PrayerTimes.Name(last.Prayer, last.At.DayOfWeek), At = last.At, Until = next?.At });
         Tidy();
     }
 
-    /// <summary>Whether this wasn't said yet. An event moved to another time is said again.</summary>
-    private bool New(CalendarEvent e, string due)
+    /// <summary>The prayer whose time it is: it began in the last minutes, or while nobody ran the clock. The next one has not begun.</summary>
+    internal static bool PrayerDue(DateTime began, DateTime looked, DateTime now) => IslandWindow.PrayerDue(began, now, default) || began > looked && began <= now;
+
+    /// <summary>
+    /// Whether this wasn't said yet, a restart in between included. An event moved to another time is said again. After
+    /// "Time to leave" the start says nothing more: by then you are on your way.
+    /// </summary>
+    internal static bool New(Dictionary<string, DateTime> said, Dictionary<(string, string), (DateTime, DateTime)> left, CalendarEvent e, string due, DateTime utcNow, TimeZoneInfo zone)
     {
-        if (due == "leave") return LeaveBy.Fresh(_left, e, "", DateTime.UtcNow, TimeZoneInfo.Local);
-        var id = $"{e.Id} {e.Start:s} ";
-        if (due == "now") _said.Add(id + "soon");
-        return _said.Add(id + due);
+        var (id, start) = ($"{e.Id} {e.Start:s} ", e.Start!.Value);
+        if (due == "leave")
+        {
+            var before = left.Keys.Any(k => k.Item1 == e.Id);   // told in this run: it speaks again when the leaving time moves later
+            if (!LeaveBy.Fresh(left, e, "", utcNow, zone) || !said.TryAdd(id + "leave", start) && !before) return false;
+            said[id + "now"] = start;
+            return true;
+        }
+        if (due == "now") said[id + "soon"] = start;
+        return said.TryAdd(id + due, start);
     }
 
     /// <summary>WinOrbit closes: what comes from now on is found at the next start.</summary>
     internal void Close()
     {
-        if (!Keep) return;
+        if (!Keep || Hub.Store.DataUnread) return;
         Data.RemindersLooked = DateTime.Now;
         Hub.Store.SaveData();
     }

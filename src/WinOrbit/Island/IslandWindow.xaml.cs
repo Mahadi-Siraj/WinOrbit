@@ -359,7 +359,7 @@ public partial class IslandWindow : Window
         CleanupLive();
     }
 
-    private void OnThemeApplied() { ApplyMaterial(); UpdateSky(); RetintQuick(); UpdateEqualizerDrive(); }
+    private void OnThemeApplied() { ApplyMaterial(); UpdateSky(); RetintQuick(); TintFromArt(); UpdateArtWash(); UpdateEqualizerDrive(); }
 
     /// <summary>Re-read settings: scale, material, position, visible items, tabs.</summary>
     public void ApplySettings()
@@ -376,8 +376,11 @@ public partial class IslandWindow : Window
             BuildShortcuts();
             if (_expanded && _tab == "controls") { LoadVolume(); LoadBrightness(); RefreshQuick(); UpdateNowPlaying(); }
         }
+        var was = _tab;
+        BuildTabs();
         if (_expanded)
         {
+            if (_tab != was && !_editingTabs) ShowTab(_tab);   // the open one was switched off
             // Resizing from Settings while the island is open: it grows or shrinks to the new size in place.
             Expanded.Height = HeightFor(_tab) - 24;
             Springs.To(Pill, WidthProperty, ExpandedWidth, Feel.FitResponse, Feel.FitDamping);
@@ -385,7 +388,6 @@ public partial class IslandWindow : Window
         }
         ApplyShape();
         ApplyMaterial();
-        BuildTabs();
         RefreshCompact();
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, Place);
         LookForWindows();
@@ -595,8 +597,9 @@ public partial class IslandWindow : Window
     }
 
     /// <summary>A card that came by itself stays away while the island rests; each is counted once, by the first screen's island.</summary>
-    private bool Held(string what, bool count = true) => Hub.Island.Rest.Holds(what, count && Counts);
-    private bool Counts => !_expanded && Hub.Island.Windows is [var first, ..] && first == this;
+    private bool Held(string what, bool count = true) => Hub.Island.Rest.Holds(what, count && IsFirst && !(what == "notification" && _expanded && _tab == "notifications"));
+    private bool Counts => !_expanded && IsFirst;
+    private bool IsFirst => Hub.Island.Windows is [var first, ..] && first == this;
 
     internal void ApplyVisibility()
     {
@@ -610,7 +613,7 @@ public partial class IslandWindow : Window
         {
             Show();
             Place();
-            UpdateEqualizerDrive();
+            UpdatePrivacyDot();   // and with it everything else in the capsule: the side bubble went when it hid
             if (!Motion.Still && !_autoHidden)   // an auto-hidden island stays tucked away until the pointer calls it
             {
                 // Comes back the way it first arrived: dropping in from its edge with a little bounce.
@@ -738,7 +741,9 @@ public partial class IslandWindow : Window
         var target = EvenWidth(Compact.DesiredSize.Width + 4, IslandTuning.Get(S, "width"), 500);
         // Morph the width on a lively spring; retargeting mid-flight keeps the motion continuous.
         var heading = Springs.TargetOf(Pill, WidthProperty) ?? Pill.Width;
-        if (Math.Abs(target - heading) > 1.5) Springs.To(Pill, WidthProperty, target, Feel.FitResponse, Feel.FitDamping);
+        if (Math.Abs(target - heading) <= 1.5) return;
+        Springs.To(Pill, WidthProperty, target, Feel.FitResponse, Feel.FitDamping);
+        if (_autoHidden && SideEdge) Tuck(Math.Max(target, Pill.ActualWidth));   // what grew must not stick out
     }
 
     /// <summary>Briefly show a message in the collapsed pill (track change, timer finished, download done).</summary>

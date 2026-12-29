@@ -54,13 +54,13 @@ public sealed class WinNotifications : IDisposable
     public WinNotifications(Dispatcher ui) => _ui = ui;
 
     /// <summary>Whether Windows lets WinOrbit read notifications (Settings › Privacy &amp; security › Notifications).</summary>
-    public static UserNotificationListenerAccessStatus Access
+    public static UserNotificationListenerAccessStatus Access => AskAccess() ?? UserNotificationListenerAccessStatus.Denied;
+
+    /// <summary>Null when Windows gives no answer.</summary>
+    private static UserNotificationListenerAccessStatus? AskAccess()
     {
-        get
-        {
-            try { return UserNotificationListener.Current.GetAccessStatus(); }
-            catch { return UserNotificationListenerAccessStatus.Denied; }
-        }
+        try { return UserNotificationListener.Current.GetAccessStatus(); }
+        catch (Exception ex) { Log.WarnOnce("Notification access", ex); return null; }
     }
 
     /// <summary>Asks Windows for access when it hasn't been decided yet (must run on the UI thread).</summary>
@@ -131,7 +131,8 @@ public sealed class WinNotifications : IDisposable
     private bool CanRead(int session)
     {
         if (!_on || Session != session) return false;
-        if (Access == UserNotificationListenerAccessStatus.Allowed) { _denied = false; return true; }
+        if (AskAccess() is not { } access) return false;   // no answer is not a no: look again next time
+        if (access == UserNotificationListenerAccessStatus.Allowed) { _denied = false; return true; }
         if (!_denied)
         {
             _denied = true;
@@ -243,7 +244,7 @@ public sealed class WinNotifications : IDisposable
             if (title.Length == 0 && body.Length == 0) return null;
             return new WinNote(n.Id, id, app.Length > 0 ? app : Lang.T("An app"), title, body, n.CreationTime);
         }
-        catch { return null; }
+        catch (Exception ex) { Log.WarnOnce("Reading a notification", ex); return null; }
     }
 
     private async Task<ImageSource?> LogoAsync(WinNote n, int session)
@@ -310,8 +311,6 @@ public sealed class WinNotifications : IDisposable
     internal static bool SameNotification(WinNote a, WinNote b) =>
         a.Id == b.Id && a.At == b.At && a.AppId == b.AppId && a.App == b.App && a.Title == b.Title && a.Body == b.Body;
 
-    internal void Dismiss(IReadOnlyList<WinNote> pile) => _ = DismissAllAsync(pile, Session);
-
     /// <summary>
     /// Dismisses the notifications the user confirmed, off the UI thread because there can be hundreds. Stops if
     /// notifications are switched off meanwhile. Returns how many Windows would not dismiss.
@@ -342,7 +341,7 @@ public sealed class WinNotifications : IDisposable
                 if (lookup(original.Id) is { } current && SameNotification(original, current))
                     dismiss(original.Id);
             }
-            catch (Exception) { ++failed; }
+            catch (Exception ex) { ++failed; Log.WarnOnce("Dismissing a notification", ex); }
         }
         return failed;
     }
@@ -358,15 +357,15 @@ public sealed class WinNotifications : IDisposable
     /// <summary>Windows' own "don't disturb" states: Do not disturb, a fullscreen game, a presentation, busy.</summary>
     internal static bool Quiet()
     {
-        try { return Native.SHQueryUserNotificationState(out var state) == 0 && IsQuiet(state); }
-        catch { return false; }
+        try { return Native.SHQueryUserNotificationState(out var state) == 0 && IsQuiet(state) || Toasts.Mode() > 0; }
+        catch (Exception ex) { Log.WarnOnce("Reading Do not disturb", ex); return false; }
     }
 
     // ----- decisions (tested) -----
 
     /// <summary>
     /// QUERY_USER_NOTIFICATION_STATE values that mean "not now": 1 not present (locked, screen saver), 2 busy
-    /// (fullscreen app), 3 a fullscreen Direct3D game, 4 presentation mode, 6 quiet time / Do not disturb.
+    /// (fullscreen app), 3 a fullscreen Direct3D game, 4 presentation mode, 6 the quiet hour after a new Windows. Do not disturb isn't among them; Toasts.Mode knows it.
     /// 5 accepts notifications and 7 is a Windows Store app running fullscreen-ish but still accepting them.
     /// </summary>
     internal static bool IsQuiet(int state) => state is 1 or 2 or 3 or 4 or 6;

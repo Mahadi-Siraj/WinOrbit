@@ -507,7 +507,7 @@ public sealed class IslandPage : PageBase
                     }
                     catch (Exception) when (token.IsCancellationRequested || pick?.IsLoaded != true) { return; }
                     catch (Exception ex) { status.Text = ex is InvalidOperationException or AiException ? ex.Message : Lang.F($"Couldn't get the list: {ex.Message}"); return; }
-                    if (names.Count == 0) { status.Text = Lang.T("The service lists no models. For Ollama, download one first (ollama pull llama3.2)."); return; }
+                    if (names.Count == 0) { status.Text = AiChat.IsLocal ? Lang.T("The service lists no models. For Ollama, download one first (ollama pull llama3.2).") : Lang.T("The service lists no models. Type the model's name instead."); return; }
                 }
                 var menu = new ContextMenu { PlacementTarget = pick, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
                 foreach (var n in names) menu.Items.Add(new MenuItem { Header = n, IsChecked = n == AiChat.Model }.With(m => m.Click += (_, _) => SetModel(n)));
@@ -1062,7 +1062,7 @@ public sealed class WidgetsPage : PageBase
         var head = Ui.Grid("*,auto");
         head.Margin = new Thickness(2, 11, 0, 2);
         head.Children.Add(Ui.Text(set.Name, "Text.Body", 14, FontWeights.SemiBold));
-        if (active) head.Children.Add(Ui.Text(Lang.T("IN USE"), "Text.Label", 9.5).With(t => { t.SetResourceReference(TextBlock.ForegroundProperty, "T.Accent"); t.VerticalAlignment = VerticalAlignment.Center; }).At(0, 1));
+        if (active) head.Children.Add(Ui.Text(Lang.T("IN USE"), "Text.Label", 9.5).With(t => { t.SetResourceReference(TextBlock.ForegroundProperty, "T.AccentText"); t.VerticalAlignment = VerticalAlignment.Center; }).At(0, 1));
         sp.Children.Add(head);
         sp.Children.Add(Ui.Text(set.Description, "Text.Caption", 11.5).With(t => { t.Margin = new Thickness(2, 0, 0, 0); t.Height = 48; t.TextTrimming = TextTrimming.CharacterEllipsis; }));
         var theme = set.ThemeId.Length > 0 ? Hub.Theme.Find(set.ThemeId)?.Name : null;

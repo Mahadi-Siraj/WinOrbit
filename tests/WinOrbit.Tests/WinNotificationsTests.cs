@@ -74,6 +74,14 @@ public class WinNotificationsTests
     public void Windows_quiet_states_hold_pop_ups(int state, bool quiet) => Assert.Equal(quiet, WinNotifications.IsQuiet(state));
 
     [Fact]
+    public void Do_not_disturb_is_read_from_a_Windows_that_tells()
+    {
+        var mode = WinOrbit.Interop.Toasts.Mode();
+        if (mode is not null) Assert.InRange(mode.Value, 0, 2);
+        else Assert.False(OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100));
+    }
+
+    [Fact]
     public void Muted_apps_quiet_time_and_WinOrbit_itself_do_not_pop_up()
     {
         var muted = new[] { "Teams", "Microsoft.Outlook_8wekyb3d8bbwe!App" };

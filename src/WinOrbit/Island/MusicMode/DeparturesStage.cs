@@ -183,6 +183,8 @@ internal sealed class DeparturesStage : LyricStage
         {
             var was = t.Was?.Text ?? "";
             var cleared = Phase(at, from + t.Column * 0.008 + t.Row * 0.02, Clear);
+            // Empty now: the board behind it shows. In joined scripts it may lie over a wider tile that has a word again.
+            t.Root.Opacity = t.Next is null && cleared >= 1 ? 0 : 1;
             if (t.Next is { } next && Phase(at, next.At, 0) >= 1)
             {
                 var rattles = next.Span == 1 && next.Text.Length == 1 && char.IsAsciiLetterOrDigit(next.Text[0]) ? Rattles : 0;

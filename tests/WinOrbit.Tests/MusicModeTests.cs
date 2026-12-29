@@ -19,6 +19,7 @@ public class MusicPlayerChoiceTests
     public void An_app_you_pick_stays_chosen_while_it_is_open_even_paused()
     {
         Assert.Equal(2, MediaService.PickSession(Apps, "Spotify", "Spotify", pinnedId: "MediaPlayer"));
+        Assert.Equal(1, MediaService.PickSession([("App", false), ("App", true)], "App", "App", pinnedId: "App"));   // two windows of it
         Assert.Equal(1, MediaService.PickSession(Apps, "Spotify", "Spotify", pinnedId: "Closed app"));   // gone: back to following
     }
 

@@ -187,7 +187,7 @@ public static class ScreenCapture
 
     /// <summary>Pictures › Screenshots (or wherever Windows has it), made if it doesn't exist yet.</summary>
     private static string PhotosFolder() =>
-        ScreenshotWatcher.Folder() ?? Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Screenshots")).FullName;
+        Directory.CreateDirectory(ScreenshotWatcher.Folder()).FullName;
 
     /// <summary>Videos › Screen Recordings, where the Snipping Tool keeps its recordings too.</summary>
     internal static string VideosFolder()
@@ -227,6 +227,13 @@ public static class ScreenCapture
             }
             var o = new RecordOptions(Options.Fps == 30 ? 30 : 60, Options.ShowPointer, Options.SystemSound);
             var rec = await Recorder.StartAsync(mon.Handle, even, o, path);
+            if (_cancelCountdown && !Jobs.Closing)   // pressed while the encoder was being set up
+            {
+                await rec.StopAsync();
+                Recorder.RemovePartial(path);
+                return;
+            }
+            WatchDrive(rec, dir);
             rec.Failed += msg => Application.Current?.Dispatcher.BeginInvoke(() => { if (_rec == rec) StopRecording(); });
             _rec = rec;
             _still = still;
@@ -236,13 +243,38 @@ public static class ScreenCapture
         catch (Exception ex)
         {
             Log.Error("Screen recording", ex);
-            Hub.Island?.Card(Glyph.Warning, Lang.T("Couldn't start recording"), ex.Message, Red, 6, () => { });
+            if (!Jobs.Closing) Tell(Lang.T("Couldn't start recording"), ex.Message);
         }
         finally
         {
             _busy = false;
             if (_rec is null) { _frame?.Close(); _frame = null; }
         }
+    }
+
+    /// <summary>A card on the island, or a window when there is no island to put it on.</summary>
+    private static void Tell(string title, string why)
+    {
+        if (Hub.Island?.Showing ?? false) Hub.Island.Card(Glyph.Warning, title, why, Red, 6, () => { });
+        else Dialogs.Message(title, why);
+    }
+
+    private const long Enough = 300L << 20;
+
+    /// <summary>A video needs room for its ending, or none of it can be played: it stops while there still is some.</summary>
+    private static void WatchDrive(Recorder rec, string dir)
+    {
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+        timer.Tick += (_, _) =>
+        {
+            if (_rec != rec) timer.Stop();
+            else if (FreeBytes(dir) is < Enough)
+            {
+                timer.Stop();
+                rec.EndEarly(Lang.T("The drive was nearly full, so the recording stopped there."));
+            }
+        };
+        timer.Start();
     }
 
     /// <summary>Stop the recording and finish the file; the island shows it when it's ready.</summary>
@@ -263,7 +295,7 @@ public static class ScreenCapture
         var (path, saved, problem, length) = done;
         if (!saved)
         {
-            Hub.Island?.Card(Glyph.Warning, Lang.T("The recording couldn't be saved"), problem ?? Lang.T("Something went wrong."), Red, 6, () => { });
+            Tell(Lang.T("The recording couldn't be saved"), problem ?? Lang.T("Something went wrong."));
             return;
         }
         var size = File.Exists(path) ? Fmt.Size(new FileInfo(path).Length) : "";
@@ -291,7 +323,7 @@ public static class ScreenCapture
             _frame = null;
             try { RecordingChanged?.Invoke(); } catch (Exception ex) { Log.WarnOnce("Recording status", ex); }
             var (saved, problem) = await rec.StopAsync();
-            if (!saved) Recorder.RemovePartial(rec.Path);
+            if (!saved && !rec.Unfinished) Recorder.RemovePartial(rec.Path);
             return (rec.Path, saved, problem, rec.Elapsed);
         }
         finally { _busy = false; }

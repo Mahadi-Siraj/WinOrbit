@@ -152,12 +152,13 @@ internal sealed class LauncherWidget : WidgetView
         }
     }
 
-    internal static ImageSource? ShellIcon(string path)
+    /// <param name="folder">Set for something that shouldn't be touched (a network drive): its icon comes from its name and from whether it is a folder.</param>
+    internal static ImageSource? ShellIcon(string path, bool? folder = null)
     {
         try
         {
             var info = new Native.SHFILEINFO();
-            var res = Native.SHGetFileInfo(path, 0, ref info, (uint)Marshal.SizeOf<Native.SHFILEINFO>(), Native.SHGFI_ICON | Native.SHGFI_LARGEICON);
+            var res = Native.SHGetFileInfo(path, folder is true ? 0x10u : folder is false ? 0x80u : 0, ref info, (uint)Marshal.SizeOf<Native.SHFILEINFO>(), Native.SHGFI_ICON | Native.SHGFI_LARGEICON | (folder is null ? 0 : Native.SHGFI_USEFILEATTRIBUTES));
             if (res == IntPtr.Zero || info.hIcon == IntPtr.Zero) return null;
             try
             {

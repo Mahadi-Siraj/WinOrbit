@@ -166,9 +166,19 @@ internal sealed class SongMatch
         return ((best - steps) * step, scores[best], double.IsNegativeInfinity(next) ? 0 : scores[best] - next);
     }
 
+    /// <summary>
+    /// The lines from a moment on, with the last one (and its translation) from before it: several that all start at 0 would
+    /// be taken for translations of each other.
+    /// </summary>
+    internal static List<LyricLine> NotBefore(IReadOnlyList<LyricLine> lines, TimeSpan start)
+    {
+        var from = lines.Where(l => l.At <= start).Select(l => l.At).DefaultIfEmpty(start).Max();
+        return [.. lines.Where(l => l.At >= from)];
+    }
+
     internal static List<LyricLine> Shifted(IReadOnlyList<LyricLine> lines, double seconds)
     {
-        return lines.Select(l => new LyricLine(Moved(l.At), l.Text, l.Words?.Select(w => w with { At = Moved(w.At) }).ToList())).ToList();
+        return NotBefore(lines, TimeSpan.FromSeconds(-seconds)).Select(l => new LyricLine(Moved(l.At), l.Text, l.Words?.Select(w => w with { At = Moved(w.At) }).ToList())).ToList();
         TimeSpan Moved(TimeSpan at) => at.TotalSeconds + seconds <= 0 ? TimeSpan.Zero : at + TimeSpan.FromSeconds(seconds);
     }
 

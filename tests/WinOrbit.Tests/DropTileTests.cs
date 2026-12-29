@@ -271,7 +271,7 @@ public class DropTileTests
         try
         {
             var data = new UserData();
-            await check(root, new FileShelf(() => data, () => { }, Path.Combine(root, "shelf")));
+            await check(root, new FileShelf(() => data, () => { }, Path.Combine(root, "shelf"), File.Delete));
         }
         finally { try { Directory.Delete(root, true); } catch { } }
     }

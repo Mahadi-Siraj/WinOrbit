@@ -434,14 +434,17 @@ public sealed class WidgetWindow : Window
         if (Handle == IntPtr.Zero) return;
         var mon = Monitors.Find(Instance.Monitor);
         var pad = (int)Math.Round(Pad * mon.Scale);
-        var maxX = Math.Max(0, mon.Bounds.Width - 60 * mon.Scale);
-        var maxY = Math.Max(0, mon.Bounds.Height - 40 * mon.Scale);
-        var x = mon.Bounds.Left + (int)Math.Clamp(Instance.X, -Instance.Width * mon.Scale + 60, maxX) - pad;
-        var y = mon.Bounds.Top + (int)Math.Clamp(Instance.Y, 0, maxY) - pad;
+        var (shownX, shownY) = Within(Instance.X, Instance.Y, Instance.Width, mon);
+        int x = mon.Bounds.Left + (int)shownX - pad, y = mon.Bounds.Top + (int)shownY - pad;
         Native.SetWindowPos(Handle, IntPtr.Zero, x, y, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
         _glass?.UpdateBackdrop();
         UpdateBareInk();
     }
+
+    /// <summary>Where a widget stands on a screen: its place may be from a larger one that is unplugged now.</summary>
+    internal static (double X, double Y) Within(double x, double y, double width, MonitorInfo mon) =>
+        (Math.Clamp(x, -width * mon.Scale + 60, Math.Max(0, mon.Bounds.Width - 60 * mon.Scale)),
+         Math.Clamp(y, 0, Math.Max(0, mon.Bounds.Height - 40 * mon.Scale)));
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
@@ -476,7 +479,7 @@ public sealed class WidgetWindow : Window
         _clicking = Native.GetCursorPos(out _pressCursor);
         if (L.Locked) return;
         _pressed = true; _dragging = false;
-        _pressX = Instance.X; _pressY = Instance.Y;
+        (_pressX, _pressY) = Within(Instance.X, Instance.Y, Instance.Width, Monitors.Find(Instance.Monitor));
         _pressed = _frame.CaptureMouse();
         if (_pressed) _glass?.Press(true);
     }
@@ -527,10 +530,10 @@ public sealed class WidgetWindow : Window
         double absX = current.Bounds.Left + _pressX + dx, absY = current.Bounds.Top + _pressY + dy;
         if (target.Device != current.Device)
         {
-            Instance.Monitor = target.Device;
             _pressX = absX - target.Bounds.Left - dx; _pressY = absY - target.Bounds.Top - dy;
             current = target;
         }
+        Instance.Monitor = current.Device;   // also when its own screen is away: it belongs here from now on
         double x = absX - current.Bounds.Left, y = absY - current.Bounds.Top;
         (Instance.X, Instance.Y) = WidgetManager.Snap(x, y, Instance, current, Keyboard.Modifiers.HasFlag(ModifierKeys.Alt));
         Place();
@@ -700,12 +703,13 @@ public sealed class WidgetManager
     }
 
     /// <summary>Widgets that show the time or the date, redrawn at once when Windows' clock or time zone changes.</summary>
-    internal static bool ShowsTime(string kind) => kind is "clock" or "worldclock" or "calendar" or "prayer" or "moon" or "sun" or "countdown" or "agenda";
+    internal static bool ShowsTime(string kind) => kind is "clock" or "worldclock" or "calendar" or "prayer" or "moon" or "sun" or "countdown" or "agenda" or "ambient" or "quote";
 
     /// <summary>Windows' clock or time zone changed: redraw the clocks and calendars now instead of at their next tick.</summary>
     public void RefreshTime()
     {
         foreach (var w in _windows.Values.Where(w => ShowsTime(w.Kind.Id))) w.Rebuild();
+        StepAside();   // a remade widget runs, also behind a full-screen app or on a locked PC
     }
 
     /// <summary>Make the open windows match settings.</summary>
@@ -726,10 +730,18 @@ public sealed class WidgetManager
                 if (!ReferenceEquals(existing.Instance, inst)) { existing.Close(); _windows.Remove(inst.Id); }
                 else { existing.ApplySize(); existing.Place(); existing.ApplyAppearance(); continue; }
             }
-            var win = new WidgetWindow(inst, WidgetCatalog.Find(inst.Kind)!);
-            _windows[inst.Id] = win;
-            win.Show();
-            if (Rests) win.SetRunning(false);
+            try
+            {
+                var win = new WidgetWindow(inst, WidgetCatalog.Find(inst.Kind)!);
+                _windows[inst.Id] = win;
+                win.Show();
+                if (Rests) win.SetRunning(false);
+            }
+            catch (Exception ex)   // one that can't be made must not take the others, or the rest of the start, with it
+            {
+                Log.Error($"Widget '{inst.Kind}'", ex);
+                if (_windows.Remove(inst.Id, out var broken)) broken.Close();
+            }
         }
         StepAside();
         Changed?.Invoke();
@@ -776,15 +788,23 @@ public sealed class WidgetManager
     /// <summary>What somebody wrote in it goes with it, so that asks first.</summary>
     public void AskRemove(WidgetInstance inst) => Application.Current.Dispatcher.BeginInvoke(() =>
     {
-        if (Hub.Store.Data.HasWords(inst) && !Dialogs.Confirm("Remove this widget?", "What is written in it is deleted too. Hide the widget instead to keep it.", "Remove", defaultCancel: true)) return;
+        if (Hub.Store.Data.HasWords(inst) && !KeptElsewhere(inst.Id) && !Dialogs.Confirm("Remove this widget?", "What you put in it goes too; your files stay where they are. Hide the widget instead to keep it.", "Remove", defaultCancel: true)) return;
         Remove(inst);
     });
+
+    private static bool KeptElsewhere(string id) => KeptIn(id, [.. Hub.Profiles.UserProfiles, Hub.Settings.Previous, Hub.Settings.BeforeRule]);
+
+    /// <summary>Whether a saved desktop has this widget too: its words are kept once, under its number, for all of them.</summary>
+    internal static bool KeptIn(string id, IEnumerable<Profile?> desktops) => desktops.Any(p => p?.Widgets.Any(w => w.Id == id) ?? false);
 
     public void Remove(WidgetInstance inst)
     {
         Hub.Settings.Widgets.RemoveAll(w => w.Id == inst.Id);
-        Hub.Store.Data.Notes.Remove(inst.Id);
-        Hub.Store.Data.Tasks.Remove(inst.Id);
+        if (!KeptElsewhere(inst.Id))
+        {
+            Hub.Store.Data.Notes.Remove(inst.Id);
+            Hub.Store.Data.Tasks.Remove(inst.Id);
+        }
         Hub.Store.Save();
         Hub.Store.SaveData();
         Apply();
@@ -837,7 +857,7 @@ public sealed class WidgetManager
         double w = inst.Width * scale, h = inst.Height * scale;
         double left = mon.Work.Left - mon.Bounds.Left + margin, top = mon.Work.Top - mon.Bounds.Top + margin + 46 * scale;   // keep clear of the island
         double right = mon.Work.Right - mon.Bounds.Left - margin - w, bottom = mon.Work.Bottom - mon.Bounds.Top - margin - h;
-        var others = Hub.Settings.Widgets.Where(o => o.Visible && Monitors.Find(o.Monitor).Device == mon.Device)
+        var others = Hub.Settings.Widgets.Where(o => o.Visible && AddOns.ShowsWidget(o.Kind) && Monitors.Find(o.Monitor).Device == mon.Device)
             .Select(o => new Rect(o.X - gap, o.Y - gap, o.Width * scale + gap * 2, o.Height * scale + gap * 2)).ToList();
         var step = Math.Max(8, l.GridSize) * scale;
         // Fill columns from the right-hand side, the conventional home of desktop widgets.
@@ -854,7 +874,7 @@ public sealed class WidgetManager
     public void Arrange(bool alignRight)
     {
         var l = Hub.Settings.Layout;
-        foreach (var group in Hub.Settings.Widgets.Where(w => w.Visible).GroupBy(w => Monitors.Find(w.Monitor).Device))
+        foreach (var group in Hub.Settings.Widgets.Where(w => w.Visible && AddOns.ShowsWidget(w.Kind)).GroupBy(w => Monitors.Find(w.Monitor).Device))
         {
             var mon = Monitors.Find(group.Key);
             double scale = mon.Scale, margin = l.Margin * scale, gap = l.Spacing * scale;
@@ -869,6 +889,7 @@ public sealed class WidgetManager
                     edge += alignRight ? -(columnWidth + gap) : columnWidth + gap;
                     y = top; columnWidth = 0;
                 }
+                w.Monitor = mon.Device;
                 w.X = Math.Round(alignRight ? edge - ww : edge);
                 w.Y = Math.Round(y);
                 y += hh + gap;

@@ -149,14 +149,14 @@ public sealed class WallpaperEngine
 
     public async Task RefreshAsync(bool force)
     {
-        var mine = ++_refresh;   // a later refresh that finishes first is the one that counts
         try
         {
             Detect();
             LiveApp = LiveWallpaper.DetectApp();
             var live = LiveApp is not null && LiveCaptureAllowed();
             var signature = BuildSignature() + (live ? "|live" : "");
-            if (!force && !live && signature == _signature) return;
+            if (!force && !live && signature == _signature) return;   // also when that one is still being read: it goes on
+            var mine = ++_refresh;   // a later refresh that finishes first is the one that counts
             _signature = signature;
 
             Dictionary<string, WallpaperFrame> frames;

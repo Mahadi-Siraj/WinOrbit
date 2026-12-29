@@ -224,6 +224,8 @@ public sealed class ProfileService
         next.ClipboardForgetOnLock = current.ClipboardForgetOnLock;
         next.UsbAlerts = current.UsbAlerts;
         next.LanguageAlerts = current.LanguageAlerts;
+        next.EventReminders = current.EventReminders;
+        next.KeepReminders = current.KeepReminders;   // a rule must not throw away what waits for an answer
         next.Looks = [.. current.Looks];   // looks belong to the person, not to one desktop
         next.NotificationMuted = [.. current.NotificationMuted];   // so do the apps they silenced or hid
         next.HiddenPlayers = [.. current.HiddenPlayers];

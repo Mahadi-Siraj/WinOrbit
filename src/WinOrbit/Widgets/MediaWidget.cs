@@ -99,7 +99,7 @@ internal sealed class MediaWidget : WidgetView
         var line = new TextBlock { FontSize = 12.5, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap, FontWeight = WidgetLook.Current.CapsWeight };
         if (WidgetLook.Current.Text is { } family) line.FontFamily = family;
         _first.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "T.Text");
-        _second.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "T.Accent");
+        _second.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "T.AccentText");
         line.Inlines.Add(_first); line.Inlines.Add(_second);
         sp.Children.Add(head); sp.Children.Add(rule); sp.Children.Add(line);
         Children.Add(sp);
@@ -125,7 +125,7 @@ internal sealed class MediaWidget : WidgetView
         WidgetLook.SetCaps(_source, head);
         _first.Text = ClockWidget.Track(first.ToUpper(CultureInfo.CurrentCulture), WidgetLook.Current.CapsGap);
         _second.Text = ClockWidget.Track(second.ToUpper(CultureInfo.CurrentCulture), WidgetLook.Current.CapsGap);
-        _second.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, m.HasTrack ? "T.Accent" : "T.Text2");
+        _second.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, m.HasTrack ? "T.AccentText" : "T.Text2");
     }
 
     private double ControlsOpacity(bool hover) => Caption && !hover ? 0 : Hub.Media.HasTrack ? 1 : 0.45;

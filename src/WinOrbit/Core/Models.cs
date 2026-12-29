@@ -265,6 +265,12 @@ public sealed class IslandSettings
         var c = (IslandSettings)MemberwiseClone();
         c.Modules = new List<string>(Modules);
         c.Tune = new(Tune);
+        c.TabOrder = [.. TabOrder];
+        c.ControlTiles = [.. ControlTiles];
+        c.HideForApps = [.. HideForApps];
+        c.ShowOverFullscreenApps = [.. ShowOverFullscreenApps];
+        c.NotificationMuted = [.. NotificationMuted];
+        c.HiddenPlayers = [.. HiddenPlayers];
         c.Looks = [.. Looks];   // a saved look is never changed, only added or deleted
         c.PerMonitorOffset = PerMonitorOffset.ToDictionary(k => k.Key, v => (double[])v.Value.Clone());
         return c;
@@ -893,8 +899,10 @@ public sealed class UserData
 {
     public Dictionary<string, string> Notes { get; set; } = new();
     public Dictionary<string, List<TaskItem>> Tasks { get; set; } = new();
-    /// <summary>Somebody wrote in the widget with this number: a note or tasks.</summary>
-    internal bool HasWords(WidgetInstance widget) => widget.Opt("mine").Length > 0 || Notes.TryGetValue(widget.Id, out var note) && !string.IsNullOrWhiteSpace(note) || Tasks.TryGetValue(widget.Id, out var tasks) && tasks is { Count: > 0 };
+    private static readonly string[] Filled = ["mine", "text", "date", "items", "folder"];
+
+    /// <summary>Somebody put something in this widget: a note, tasks, a text, a day, or a list of pictures or apps.</summary>
+    internal bool HasWords(WidgetInstance widget) => Filled.Any(o => widget.Opt(o).Length > 0) || Notes.TryGetValue(widget.Id, out var note) && !string.IsNullOrWhiteSpace(note) || Tasks.TryGetValue(widget.Id, out var tasks) && tasks is { Count: > 0 };
     public List<FocusSession> Sessions { get; set; } = new();
     /// <summary>Clipboard items the user pinned (text only). Unpinned history lives in memory and is never written to disk.</summary>
     public List<string> ClipPins { get; set; } = new();
@@ -912,6 +920,10 @@ public sealed class UserData
     public List<Services.WaitingItem> Waiting { get; set; } = new();
     /// <summary>Up to when the calendar was looked through for reminders, so that one whose moment passed while the PC was asleep or off is found.</summary>
     public DateTime? RemindersLooked { get; set; }
+    /// <summary>What was already said today, with the moment it was about, so that a restart doesn't say it again. Stays on this PC.</summary>
+    public Dictionary<string, DateTime> RemindersSaid { get; set; } = new();
+    /// <summary>The shelf's own files that were dragged out with "Use once", and when: they are tidied away a day later.</summary>
+    public Dictionary<string, DateTime> ShelfUsed { get; set; } = new();
     /// <summary>What's parked on the island's file shelf: paths to your files (never copies) and dropped text. Stays on this PC.</summary>
     public List<Services.ShelfItem> Shelf { get; set; } = new();
     /// <summary>The day the daily checklist last ran, so a restart doesn't repeat it. Stays on this PC.</summary>

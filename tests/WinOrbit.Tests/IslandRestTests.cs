@@ -14,7 +14,7 @@ public class IslandRestTests
         var now = Start;
         var rest = new IslandRest(() => now);
         var told = new List<string>();
-        rest.Over += told.Add;
+        rest.Over += (line, _) => told.Add(line);
         Assert.False(rest.Holds("notification"));
         rest.KeepQuiet(now.AddHours(1));
         Assert.Equal(TimeSpan.FromHours(1), rest.Next);
@@ -40,12 +40,26 @@ public class IslandRestTests
     }
 
     [Fact]
+    public void Only_the_end_of_quiet_says_that_quiet_is_over()
+    {
+        var now = Start;
+        var rest = new IslandRest(() => now);
+        var told = new List<bool>();
+        rest.Over += (_, quiet) => told.Add(quiet);
+        rest.StepAway(now.AddHours(1));
+        rest.ComeBack();
+        rest.KeepQuiet(now.AddHours(1));
+        rest.EndQuiet();
+        Assert.Equal([false, true], told);
+    }
+
+    [Fact]
     public void Hidden_counts_reminders_too_and_the_last_to_end_tells()
     {
         var now = Start;
         var rest = new IslandRest(() => now);
         var told = new List<string>();
-        rest.Over += told.Add;
+        rest.Over += (line, _) => told.Add(line);
         rest.StepAway(now.AddHours(1));
         rest.KeepQuiet(now.AddHours(2));
         Assert.True(rest.Away && rest.Quiet);
@@ -65,7 +79,7 @@ public class IslandRestTests
         var now = Start;
         var rest = new IslandRest(() => now);
         var told = new List<string>();
-        rest.Over += told.Add;
+        rest.Over += (line, _) => told.Add(line);
         rest.Call(false);
         Assert.False(rest.Quiet);
         rest.Call(true);
@@ -98,7 +112,7 @@ public class IslandRestTests
         var now = Start;
         var rest = new IslandRest(() => now);
         var told = new List<string>();
-        rest.Over += told.Add;
+        rest.Over += (line, _) => told.Add(line);
         rest.Call(true);
         rest.Call(false);
         now += IslandRest.CallTail;

@@ -28,8 +28,8 @@ internal sealed class IslandRest(Func<DateTime>? clock = null)
     internal TimeSpan? Next => new[] { _quiet, _away, _callOver }.Min() is { } end ? end > _now() ? end - _now() : TimeSpan.Zero : null;
 
     internal event Action? Changed;
-    /// <summary>One of them is over: what there was meanwhile ("" when nothing). A call with nothing to tell ends in silence.</summary>
-    internal event Action<string>? Over;
+    /// <summary>One of them is over: what there was meanwhile ("" when nothing), and whether it was "Keep quiet" that ended. A call with nothing to tell ends in silence.</summary>
+    internal event Action<string, bool>? Over;
 
     internal void KeepQuiet(DateTime until) { _quiet = End(until); Changed?.Invoke(); }
     internal void StepAway(DateTime until) { _away = End(until); Changed?.Invoke(); }
@@ -74,7 +74,7 @@ internal sealed class IslandRest(Func<DateTime>? clock = null)
         var line = "";
         if (_quiet is null && _away is null && !InCall) { line = Summary(_missed); _missed.Clear(); }   // several: tell it when the last one ends
         Changed?.Invoke();
-        if (quiet || away || line.Length > 0) Over?.Invoke(line);
+        if (quiet || away || line.Length > 0) Over?.Invoke(line, quiet);
     }
 
     private DateTime End(DateTime until)

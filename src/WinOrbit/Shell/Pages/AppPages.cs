@@ -452,6 +452,7 @@ public sealed partial class SettingsPage : PageBase
             var result = DataBackup.Restore(Paths.Root, dlg.FileName, Hub.Settings);
             Hub.AiChat.Clear();
             Hub.Store.Load();
+            Hub.Day.Load();   // a tracker that ran when the backup was made ended then
             Hub.Net.Revoke();
             Hub.Lyrics.Own?.Forget();
             Hub.Lyrics.RefreshAccess(reset: true);
@@ -462,17 +463,30 @@ public sealed partial class SettingsPage : PageBase
             Hub.Profiles.Load();
             DesktopSets.Load();
             Hub.ApplyAll();
+            Hub.Day.TellEnded();
             Owner?.Reload();
             Dialogs.Message("Backup restored", result.Message);
+            OfferLanguage();
         }
         catch (Exception ex) { Dialogs.Message("Restore failed", ex.Message); }
     }
 
+    /// <summary>Words are read once, at the start: another language needs a restart.</summary>
+    private static void OfferLanguage()
+    {
+        if (Lang.Pick(G.Language, Lang.Windows, Lang.OwnCodes()) == Lang.Code) return;
+        if (Dialogs.Confirm("Restart WinOrbit?", "The language is different now. WinOrbit shows it after a restart.", "Restart now", "Later")) App.Current.Restart("settings");
+    }
+
     private void Reset()
     {
-        if (!Dialogs.Confirm("Reset WinOrbit?", "Settings, widgets and the island go back to how a new install starts. Your themes, profiles, saved looks, desks, launcher words, notes and tasks are kept. Windows settings are not touched.", "Reset")) return;
-        var keepRain = Hub.Settings.Rainmeter;
-        var fresh = new AppSettings { Rainmeter = keepRain };
+        if (!Dialogs.Confirm("Reset WinOrbit?", "Settings, widgets and the island go back to how a new install starts. Your themes, profiles, saved looks, desks, trackers, launcher words, notes and tasks are kept. Windows settings are not touched.", "Reset")) return;
+        var fresh = new AppSettings
+        {
+            Rainmeter = Hub.Settings.Rainmeter,
+            Day = Hub.Settings.Day,   // what was logged belongs to these trackers
+            BrightnessBeforeProfile = Hub.Settings.BrightnessBeforeProfile
+        };
         App.FreshSettings(fresh);
         fresh.Island.Looks = [.. Hub.Settings.Island.Looks];
         fresh.General.Desks = G.Desks;
@@ -493,7 +507,10 @@ public sealed partial class SettingsPage : PageBase
         Updates.Apply();
         Hub.Clipboard.Reload();
         Hub.ApplyAll();
+        Hub.LiveGlass?.Apply();
+        ShelfSendTo.Apply(Hub.Settings.Island.ShelfSendTo);
         Owner?.Reload();
+        OfferLanguage();
     }
 }
 

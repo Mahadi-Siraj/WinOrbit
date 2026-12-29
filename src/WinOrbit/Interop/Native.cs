@@ -235,7 +235,7 @@ public static partial class Native
     public const uint ABM_GETSTATE = 4, ABM_SETSTATE = 10;
     public const int ABS_AUTOHIDE = 1, ABS_ALWAYSONTOP = 2;
 
-    public const uint SHGFI_ICON = 0x100, SHGFI_LARGEICON = 0x0;
+    public const uint SHGFI_ICON = 0x100, SHGFI_LARGEICON = 0x0, SHGFI_USEFILEATTRIBUTES = 0x10;
     public const uint SHERB_NOCONFIRMATION = 1;
 
     public const uint PDH_FMT_DOUBLE = 0x200, PDH_MORE_DATA = 0x800007D2;
@@ -612,6 +612,32 @@ public static partial class Native
     public static partial int SHQueryRecycleBin(string? root, ref SHQUERYRBINFO info);
     [LibraryImport(Shell32, EntryPoint = "SHEmptyRecycleBinW", StringMarshalling = StringMarshalling.Utf16)]
     public static partial int SHEmptyRecycleBin(IntPtr hwnd, string? root, uint flags);
+    [LibraryImport(Shell32, EntryPoint = "SHFileOperationW")] private static partial int SHFileOperation(ref SHFILEOPSTRUCT operation);
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SHFILEOPSTRUCT
+    {
+        public IntPtr Hwnd;
+        public uint Func;
+        public IntPtr From, To;
+        public ushort Flags;
+        public int Aborted;
+        public IntPtr NameMappings, ProgressTitle;
+    }
+
+    /// <summary>Puts one file in the Recycle Bin, without a window or a question. False when Windows didn't.</summary>
+    public static bool Recycle(string path)
+    {
+        const uint delete = 3;
+        const ushort silent = 0x4, noConfirmation = 0x10, allowUndo = 0x40, noErrorWindow = 0x400;
+        var from = Marshal.StringToHGlobalUni(path + '\0');   // a list of one: it ends with two zeros
+        try
+        {
+            var it = new SHFILEOPSTRUCT { Func = delete, From = from, Flags = silent | noConfirmation | allowUndo | noErrorWindow };
+            return SHFileOperation(ref it) == 0 && it.Aborted == 0;
+        }
+        finally { Marshal.FreeHGlobal(from); }
+    }
+
     [LibraryImport(Shell32)] public static partial UIntPtr SHAppBarMessage(uint msg, ref APPBARDATA data);
     [LibraryImport(Shell32)] public static partial int SHGetKnownFolderPath(in Guid id, uint flags, IntPtr token, out IntPtr path);
     [LibraryImport(Shell32, EntryPoint = "SHGetFileInfoW", StringMarshalling = StringMarshalling.Utf16)]

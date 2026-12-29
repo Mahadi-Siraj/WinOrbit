@@ -17,7 +17,7 @@ public sealed class ScreenshotWatcher : IDisposable
     private static readonly string[] Images = { ".png", ".jpg", ".jpeg" };
 
     private readonly Dispatcher _ui;
-    private FileSystemWatcher? _watcher;
+    private FolderWatch? _watch;
     private string _last = "";
     private DateTime _lastAt;
 
@@ -26,42 +26,22 @@ public sealed class ScreenshotWatcher : IDisposable
 
     public ScreenshotWatcher(Dispatcher ui) => _ui = ui;
 
-    public static string? Folder()
+    /// <summary>Where Windows saves them. It makes the folder with the first picture, so it need not be there yet.</summary>
+    public static string Folder()
     {
         var known = Native.KnownFolder(ScreenshotsFolder);
-        if (!string.IsNullOrEmpty(known) && Directory.Exists(known)) return known;
-        var fallback = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Screenshots");
-        return Directory.Exists(fallback) ? fallback : null;
-    }
-
-    /// <summary>Windows makes the Screenshots folder with the first picture: until then the one it goes in is watched.</summary>
-    private void WaitForFolder()
-    {
-        var pictures = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
-        if (!Directory.Exists(pictures)) return;
-        _watcher = new FileSystemWatcher(pictures) { NotifyFilter = NotifyFilters.DirectoryName, EnableRaisingEvents = true };
-        _watcher.Created += (sender, _) => _ui.BeginInvoke(() =>
-        {
-            if (_watcher != sender || Folder() is not { } dir) return;
-            SetEnabled(false);
-            SetEnabled(true);
-            // The picture that made the folder may be in it already.
-            foreach (var first in Directory.EnumerateFiles(dir).Take(1)) Arrived(first);
-        });
+        return !string.IsNullOrEmpty(known) && Directory.Exists(known) ? known : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Screenshots");
     }
 
     public void SetEnabled(bool on)
     {
-        if (on == (_watcher is not null)) return;
-        if (!on) { _watcher?.Dispose(); _watcher = null; return; }
-        try
+        if (!on) { _watch?.Dispose(); return; }
+        _watch ??= new FolderWatch("Screenshot watcher", Folder, NotifyFilters.FileName, w =>
         {
-            if (Folder() is not { } dir) { WaitForFolder(); return; }
-            _watcher = new FileSystemWatcher(dir) { NotifyFilter = NotifyFilters.FileName, IncludeSubdirectories = false, EnableRaisingEvents = true };
-            _watcher.Created += (_, e) => Arrived(e.FullPath);
-            _watcher.Renamed += (_, e) => Arrived(e.FullPath);   // some tools write a temp name, then rename
-        }
-        catch (Exception ex) { Log.Warn("Screenshot watcher: " + ex.Message); }
+            w.Created += (_, e) => Arrived(e.FullPath);
+            w.Renamed += (_, e) => Arrived(e.FullPath);   // some tools write a temp name, then rename
+        }, _ui, made: dir => { foreach (var first in Directory.EnumerateFiles(dir).Take(1)) Arrived(first); });   // the picture that made the folder may be in it already
+        _watch.Start();
     }
 
     /// <summary>WinOrbit is about to save this screenshot itself and shows its own card: don't announce it twice.</summary>
@@ -103,5 +83,5 @@ public sealed class ScreenshotWatcher : IDisposable
         });
     }
 
-    public void Dispose() { _watcher?.Dispose(); _watcher = null; }
+    public void Dispose() => _watch?.Dispose();
 }

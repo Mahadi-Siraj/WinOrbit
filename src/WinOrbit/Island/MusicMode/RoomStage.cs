@@ -63,7 +63,7 @@ internal sealed class RoomStage : WordStage
             var size = Math.Min(Size * stage.Unit, wide * 0.8 / Math.Max(1, probe.Width) * 100);
             var big = new StageWord(_key.Text, stage.Family, FontWeights.Black, size, stage.Dpi, -0.045);
             var rest = line.Words.Where((_, i) => i != key).ToArray();
-            _small = rest.Length == 0 ? [] : stage.Lay(rest, 58 * stage.Unit, FontWeights.Normal, 1, wide * 0.8, FontStyles.Italic, new FontFamily("Georgia"));
+            _small = rest.Length == 0 ? [] : stage.Lay(rest, 58 * stage.Unit, FontWeights.Normal, 1, wide * 0.8, FontStyles.Italic, new FontFamily("Georgia"), RightToLeft(line.Text));
             _gap = _small.Length == 0 ? 0 : _small[0].Set.Size * 0.95;
 
             var bright = Paint(ColorMath.Lerp(Readable(colour), Colors.White, 0.35));

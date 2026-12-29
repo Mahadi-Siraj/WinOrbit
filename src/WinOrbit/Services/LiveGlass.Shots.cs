@@ -108,6 +108,7 @@ public sealed partial class LiveGlass
 
     private void KeepOut(IEnumerable<IntPtr> windows)
     {
+        var refused = _refused.Count;
         foreach (var hwnd in windows.Where(_kept.ContainsKey).ToList())
             if (!InCaptures(hwnd, false))
             {
@@ -115,6 +116,7 @@ public sealed partial class LiveGlass
                 Forget(hwnd);
                 _refused.Add(hwnd);
             }
+        if (_refused.Count > refused) Hub.Wallpaper.NotifyBackdrops();   // its glass still counts on the sheet that is gone
     }
 
     // While nothing is copied (a fullscreen app covers the screen) the glass can't see itself: its windows are in

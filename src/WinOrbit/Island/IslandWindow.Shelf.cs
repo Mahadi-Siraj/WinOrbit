@@ -20,7 +20,7 @@ namespace WinOrbit.Island;
 public partial class IslandWindow
 {
     private const string GlyphPaste = "", GlyphZip = "", GlyphDragAll = "", GlyphConvert = "";
-    private static readonly Dictionary<string, ImageSource?> ShelfIcons = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, (ImageSource? Look, DateTime Changed)> ShelfIcons = new(StringComparer.OrdinalIgnoreCase);
 
     // ------------------------------------------------------------------ dropping in
 
@@ -177,12 +177,16 @@ public partial class IslandWindow
         ShelfTools.Children.Add(ShelfTool(GlyphPaste, Lang.T("Paste from the clipboard"), PasteToShelf));
         if (files > 1) ShelfTools.Children.Add(DragAllHandle(files));
         if (files > 0 && Hub.Shelf.Job is null) ShelfTools.Children.Add(ShelfTool(GlyphZip, Lang.T("Zip all files into one archive (added to the shelf)"), ZipShelf));
-        if (items.Count > 0) ShelfTools.Children.Add(ShelfTool(Glyph.Delete, Lang.T("Clear the shelf (your files stay where they are)"), Hub.Shelf.Clear));
+        if (items.Count > 0) ShelfTools.Children.Add(ShelfTool(Glyph.Delete, ClearTip(Hub.Shelf.FilePaths.Any(Hub.Shelf.Made)), Hub.Shelf.Clear));
 
         foreach (var item in items.ToList()) ShelfList.Children.Add(ShelfChip(item));
         // Forget icons of things no longer on the shelf (a converted copy made again under the same name must not show the old one).
         foreach (var gone in ShelfIcons.Keys.Where(k => !items.Any(i => string.Equals(i.Path, k, StringComparison.OrdinalIgnoreCase))).ToList()) ShelfIcons.Remove(gone);
     }
+
+    private static string ClearTip(bool made) => made
+        ? Lang.T("Clear the shelf (your files stay where they are; pasted pictures, zips and converted copies go to the Recycle Bin)")
+        : Lang.T("Clear the shelf (your files stay where they are)");
 
     private static Button ShelfTool(string glyph, string tip, Action click) =>
         Ui.IconButton(glyph, tip, click, 28).With(b => { b.FontSize = 13; b.Margin = new Thickness(2, 0, 0, 0); });
@@ -197,8 +201,9 @@ public partial class IslandWindow
         System.Windows.Automation.AutomationProperties.SetName(handle, Lang.T("Drag all files"));
         handle.MouseEnter += (_, _) => handle.SetResourceReference(Border.BackgroundProperty, "T.Card");
         handle.MouseLeave += (_, _) => handle.Background = Brushes.Transparent;
-        DragSource(handle, () => new DataObject(DataFormats.FileDrop, Hub.Shelf.FilePaths.Where(p => File.Exists(p) || Directory.Exists(p)).ToArray()),
-            () => { if (S.ShelfUseOnce) foreach (var i in Hub.Shelf.Items.Where(i => i.Kind != ShelfKind.Text).ToList()) Hub.Shelf.Remove(i); },
+        string[] taken = [];   // what is on a stick that isn't plugged in can't go along, and stays on the shelf
+        DragSource(handle, () => new DataObject(DataFormats.FileDrop, taken = [.. Hub.Shelf.FilePaths.Where(p => File.Exists(p) || Directory.Exists(p))]),
+            () => { if (S.ShelfUseOnce) Hub.Shelf.Used(Hub.Shelf.Items.Where(i => i.Kind != ShelfKind.Text && taken.Contains(i.Path)).ToList()); },
             () => Hub.Shelf.Items.Where(i => i.Kind != ShelfKind.Text).ToList());
         return handle;
     }
@@ -235,7 +240,7 @@ public partial class IslandWindow
             corner.Children.Add(convert);
         }
         if (!text) corner.Children.Add(Ui.IconButton(Glyph.Folder, "Show in folder", () => ShowInFolder(item.Path), 20).With(b => b.FontSize = 9));
-        corner.Children.Add(Ui.IconButton(Glyph.Cancel, text ? "Remove from shelf" : "Remove from shelf (the file stays)", () => Hub.Shelf.Remove(item), 20).With(b => b.FontSize = 8));
+        corner.Children.Add(Ui.IconButton(Glyph.Cancel, text ? "Remove from shelf" : Hub.Shelf.Made(item.Path) ? "Remove from shelf (its file goes to the Recycle Bin)" : "Remove from shelf (the file stays)", () => Hub.Shelf.Remove(item), 20).With(b => b.FontSize = 8));
         g.Children.Add(corner);
         chip.MouseEnter += (_, _) => corner.Visibility = Visibility.Visible;
         chip.MouseLeave += (_, _) => { if (!chip.IsKeyboardFocusWithin) corner.Visibility = Visibility.Hidden; };
@@ -267,26 +272,37 @@ public partial class IslandWindow
         DragSource(chip, () => text
             ? new DataObject(DataFormats.UnicodeText, item.Text)
             : new DataObject(DataFormats.FileDrop, new[] { item.Path }),
-            () => { if (S.ShelfUseOnce) Hub.Shelf.Remove(item); }, () => [item]);
+            () => { if (S.ShelfUseOnce) Hub.Shelf.Used([item]); }, () => [item]);
         return chip;
     }
 
     private FrameworkElement ChipImage(ShelfItem item)
     {
-        if (!ShelfIcons.TryGetValue(item.Path, out var src))
+        var photo = FileShelf.IsImage(item.Path);
+        var far = FileShelf.Far(item.Path);
+        var changed = photo && !far ? File.GetLastWriteTimeUtc(item.Path) : default;   // a picture edited since is drawn again
+        if (!ShelfIcons.TryGetValue(item.Path, out var known) || known.Changed != changed)
         {
-            src = FileShelf.IsImage(item.Path) ? ShelfThumb(item.Path) : null;
-            src ??= LauncherWidget.ShellIcon(item.Path);
-            ShelfIcons[item.Path] = src;
+            var look = photo && !far ? ShelfThumb(item.Path) : null;
+            known = ShelfIcons[item.Path] = (look ?? LauncherWidget.ShellIcon(item.Path, far ? item.Kind == ShelfKind.Folder : null), changed);
+            if (photo && far) _ = FarThumb(item.Path);
         }
+        var src = known.Look;
         if (src is null)
             return Ui.Icon(item.Kind == ShelfKind.Folder ? Glyph.Folder : Glyph.Page, 22, "T.Own.files").With(t => t.HorizontalAlignment = HorizontalAlignment.Center);
-        var photo = FileShelf.IsImage(item.Path);
         var img = new Image { Source = src, Height = photo ? 40 : 32, MaxWidth = 80, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center };
         RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
         return photo
             ? new Border { CornerRadius = new CornerRadius(6), ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Center, Child = img }
             : img;
+    }
+
+    /// <summary>A picture on a network drive: its kind's icon until the drive has answered.</summary>
+    private async Task FarThumb(string path)
+    {
+        if (await Task.Run(() => ShelfThumb(path)) is not { } look || !ShelfIcons.ContainsKey(path)) return;
+        ShelfIcons[path] = (look, default);
+        OnShelfChanged();
     }
 
     /// <summary>A small thumbnail, or none when the file cannot be read.</summary>

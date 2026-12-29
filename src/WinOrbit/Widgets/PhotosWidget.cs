@@ -26,7 +26,7 @@ internal sealed class PhotosWidget : WidgetView
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background);
     private readonly DispatcherTimer _resized = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly List<PhotoPrint> _prints = [];      // the top one first
-    private readonly HashSet<string> _bad = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _bad = new(StringComparer.OrdinalIgnoreCase), _away = new(StringComparer.OrdinalIgnoreCase);   // broken; out of reach just now
     private readonly HashSet<string> _loading = new(StringComparer.OrdinalIgnoreCase);
     private List<string> _pictures = [];
     private string? _fresh;       // just added: it goes on top and develops
@@ -55,6 +55,7 @@ internal sealed class PhotosWidget : WidgetView
     private List<string> Items => [.. Instance.Opt("items").Split('|', StringSplitOptions.RemoveEmptyEntries)];
     private string Folder => Instance.Opt("folder");
     private bool Empty => _pictures.Count == 0;
+    private static readonly TimeSpan Soon = TimeSpan.FromMinutes(2);
     private string? Top => Empty ? null : _pictures[_at % _pictures.Count];
 
     protected override void OnStart() => Gather();
@@ -82,7 +83,16 @@ internal sealed class PhotosWidget : WidgetView
         var (list, missing) = await Task.Run(() => Look(items, folder, now, every));
         if (round != _round || !Running) return;
         (_pictures, _missing) = (list, missing);
+        _bad.ExceptWith(_away);
+        _away.Clear();
         _pictures.RemoveAll(_bad.Contains);
+        if (Empty && missing)
+        {
+            // A drive that isn't there yet: look again soon, and keep the pile's place for when it is.
+            _timer.Interval = Soon;
+            Deal();
+            return;
+        }
         var stretch = PhotoPile.Stretch(now, every);
         _ = int.TryParse(Instance.Opt("at"), NumberStyles.None, CultureInfo.InvariantCulture, out var at);
         Turn(PhotoPile.Turn(seen, at, stretch, folder.Length > 0), stretch);
@@ -141,7 +151,7 @@ internal sealed class PhotosWidget : WidgetView
         if (Empty)
         {
             Clear();
-            var blank = new PhotoPrint("", null, _missing ? Lang.T("Pictures not found") : Lang.T("Drop pictures here"), 0);
+            var blank = new PhotoPrint("", null, _missing || _away.Count > 0 ? Lang.T("Pictures not found") : Lang.T("Drop pictures here"), 0);
             _prints.Add(blank);
             _pile.Children.Add(blank);
             Lay(false);
@@ -166,17 +176,18 @@ internal sealed class PhotosWidget : WidgetView
     {
         if (!_loading.Add(path)) return;
         var dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
-        var side = (int)Math.Ceiling(Math.Max(120, Math.Max(ActualWidth, ActualHeight)) * dpi);
-        var (picture, taken) = await Task.Run(() =>
+        var side = (int)Math.Ceiling(Math.Max(120, Math.Max(Across, Down)) * dpi);
+        var (picture, taken, away) = await Task.Run(() =>
         {
-            try { return (FileShelf.Load(path, side), PhotoPile.Taken(path)); }
-            catch { return ((BitmapSource?)null, (DateTime?)null); }   // broken, gone or a kind Windows can't read: the pile goes on without it
+            try { return (FileShelf.Load(path, side), PhotoPile.Taken(path), false); }
+            catch (Exception ex) { return ((BitmapSource?)null, (DateTime?)null, ex is IOException or UnauthorizedAccessException); }   // broken, gone or a kind Windows can't read: the pile goes on without it
         });
         _loading.Remove(path);
         if (!Running) return;
         if (picture is null)
         {
             _bad.Add(path);
+            if (away) { _away.Add(path); _timer.Interval = Soon; }   // the next look tries it again
             _pictures.RemoveAll(p => p == path);
             if (!Empty) _at %= _pictures.Count;
             Deal();

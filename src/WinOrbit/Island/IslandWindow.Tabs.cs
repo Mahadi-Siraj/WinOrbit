@@ -353,7 +353,7 @@ public partial class IslandWindow
             // Balanced → Performance → Efficiency → Balanced
             var i = QuickControls.PowerModeIndex() ?? 1;
             var next = i == 1 ? 2 : i == 2 ? 0 : 1;
-            if (QuickControls.SetPowerMode(next)) RefreshQuick();
+            if (QuickControls.SetPowerMode(next)) RefreshQuick(); else OpenUri("ms-settings:powersleep");
         }, () => OpenUri("ms-settings:powersleep"));
         Add("mic", LineIcons.Mic, Lang.T("Microphone"), () =>
         {
@@ -578,7 +578,7 @@ public partial class IslandWindow
             menu.Items.Add(new Separator());
             Item(Lang.T("Restore previous desktop"), Hub.Profiles.RestorePrevious);
         }
-        menu.IsOpen = true;
+        OpenHeld(menu);
     }
 
     public static void OpenUri(string uri)

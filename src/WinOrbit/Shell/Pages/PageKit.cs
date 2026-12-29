@@ -500,8 +500,9 @@ public static class Kit
         var before = b.Content;   // read once: a second click must not take the message for the label
         b.Click += (_, _) =>
         {
-            try { Clipboard.SetText(text()); } catch { return; }
-            b.Content = said ?? Lang.T("Copied");
+            var copied = true;
+            try { Clipboard.SetText(text()); } catch (Exception ex) { copied = false; Core.Log.WarnOnce("Copying from Settings", ex); }
+            b.Content = copied ? said ?? Lang.T("Copied") : Lang.T("Couldn't reach the clipboard");
             Ui.After(2500, () => b.Content = before);
         };
         return b;

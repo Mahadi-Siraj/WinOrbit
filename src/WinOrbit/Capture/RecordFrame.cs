@@ -48,9 +48,19 @@ internal sealed class RecordFrame : Window
             var hwnd = new WindowInteropHelper(this).Handle;
             Native.AddExStyle(hwnd, Native.WS_EX_TRANSPARENT | Native.WS_EX_LAYERED | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE);
             if (!Visible) Native.SetWindowDisplayAffinity(hwnd, Native.WDA_EXCLUDEFROMCAPTURE);
-            Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, _mon.Bounds.Left, _mon.Bounds.Top, _mon.Bounds.Width, _mon.Bounds.Height, Native.SWP_NOACTIVATE);
+            Place();
         };
+        // Windows resizes a window that lands on a screen with another scale.
+        Loaded += (_, _) => Place();
+        DpiChanged += (_, _) => Dispatcher.BeginInvoke(Place);
+        SizeChanged += (_, _) => _layer.InvalidateVisual();
         Closed += (_, _) => { _layer.Stop(); _stop?.Close(); };
+    }
+
+    private void Place()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd != IntPtr.Zero) Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, _mon.Bounds.Left, _mon.Bounds.Top, _mon.Bounds.Width, _mon.Bounds.Height, Native.SWP_NOACTIVATE);
     }
 
     /// <summary>

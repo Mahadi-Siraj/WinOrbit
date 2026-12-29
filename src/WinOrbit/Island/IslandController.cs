@@ -17,7 +17,7 @@ namespace WinOrbit.Island;
 public sealed class DownloadWatcher : IDisposable
 {
     private static readonly string[] TempExtensions = { ".crdownload", ".part", ".download", ".opdownload", ".partial" };
-    private FileSystemWatcher? _watcher;
+    private FolderWatch? _watch;
     private readonly Dispatcher _ui;
     private readonly Dictionary<string, DateTime> _active = new(StringComparer.OrdinalIgnoreCase);
     private readonly DispatcherTimer _stale;
@@ -38,22 +38,21 @@ public sealed class DownloadWatcher : IDisposable
 
     public void SetEnabled(bool on)
     {
-        if (on == (_watcher is not null)) return;
-        if (!on) { _watcher?.Dispose(); _watcher = null; _active.Clear(); _stale.Stop(); Active = null; Last = null; return; }
-        try
+        if (on == (_watch?.On == true)) return;
+        if (!on) { _watch?.Dispose(); _active.Clear(); _stale.Stop(); Active = null; Last = null; return; }
+        _watch ??= new FolderWatch("Download watcher", Folder, NotifyFilters.FileName | NotifyFilters.Size | NotifyFilters.LastWrite, w =>
         {
-            // Where Windows says it is: many keep it on another drive.
-            var dir = Native.KnownFolder(new Guid("374DE290-123F-4565-9164-39C4925E467B"));
-            if (!Directory.Exists(dir)) dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-            if (!Directory.Exists(dir)) return;
-            _watcher = new FileSystemWatcher(dir) { NotifyFilter = NotifyFilters.FileName | NotifyFilters.Size | NotifyFilters.LastWrite, EnableRaisingEvents = true };
-            _watcher.Created += (_, e) => _ui.BeginInvoke(() => Touch(e.FullPath));
-            _watcher.Changed += (_, e) => _ui.BeginInvoke(() => Touch(e.FullPath));
-            _watcher.Deleted += (_, e) => _ui.BeginInvoke(() => Finish(e.FullPath, null));
-            _watcher.Renamed += (_, e) => _ui.BeginInvoke(() => Finish(e.OldFullPath, e.FullPath));
-        }
-        catch (Exception ex) { Log.Warn("Download watcher: " + ex.Message); }
+            w.Created += (_, e) => _ui.BeginInvoke(() => Touch(e.FullPath));
+            w.Changed += (_, e) => _ui.BeginInvoke(() => Touch(e.FullPath));
+            w.Deleted += (_, e) => _ui.BeginInvoke(() => Finish(e.FullPath, null));
+            w.Renamed += (_, e) => _ui.BeginInvoke(() => Finish(e.OldFullPath, e.FullPath));
+        }, _ui);
+        _watch.Start();
     }
+
+    /// <summary>Where Windows says it is: many keep it on another drive.</summary>
+    private static string Folder() => Native.KnownFolder(new Guid("374DE290-123F-4565-9164-39C4925E467B")) is { Length: > 0 } dir ? dir
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
 
     private static bool IsTemp(string path) => TempExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
 
@@ -106,7 +105,7 @@ public sealed class DownloadWatcher : IDisposable
         else if (Name(_active.MaxBy(x => x.Value).Key)) Changed?.Invoke();
     }
 
-    public void Dispose() { _watcher?.Dispose(); _stale.Stop(); }
+    public void Dispose() { _watch?.Dispose(); _stale.Stop(); }
 }
 
 /// <summary>Creates one island per target display and keeps them in sync with settings.</summary>
@@ -147,10 +146,15 @@ public sealed class IslandController
         Rest.Changed += () => { WaitForRest(); foreach (var w in _windows) { w.ApplyVisibility(); w.WaitingChanged(); } };
         Reminders = new Reminders(ui);
         Reminders.List.Changed += () => { foreach (var w in _windows) w.WaitingChanged(); };
-        Rest.Over += missed =>
+        Rest.Over += (missed, quiet) =>
         {
-            if (missed.Length > 0) foreach (var w in _windows) w.Peek(Glyph.Info, Lang.F($"Meanwhile: {missed}"), 7);
-            else if (!Rest.Away && !Rest.Quiet) Peek(Glyph.Moon, Lang.T("No longer quiet"));
+            if (missed.Length > 0)
+            {
+                // Every island you can see says it. With none in sight, the first one says it once it is back.
+                var free = _windows.Where(w => w.CanSay).ToList();
+                foreach (var w in free.Count > 0 ? free : _windows.Take(1)) w.TellMissed(missed);
+            }
+            else if (quiet && !Rest.Away && !Rest.Quiet) Peek(Glyph.Moon, Lang.T("No longer quiet"));
         };
         Hub.Privacy.Changed += FollowCall;
         Downloads = new DownloadWatcher(ui);
@@ -184,6 +188,7 @@ public sealed class IslandController
         Activities.Finished += a => { foreach (var w in _windows) w.ActivityFinished(a); };
         Activities.NeedsYou += a => { foreach (var w in _windows) w.ActivityNeedsYou(a); };
         Hub.Shell.DisplayChanged += () => ui.BeginInvoke(DispatcherPriority.Background, Apply);
+        Hub.Shell.WorkAreaChanged += () => ui.BeginInvoke(DispatcherPriority.Background, () => { foreach (var w in _windows) w.Place(); });
     }
 
     private static bool CallsForQuiet => Hub.Settings.Island is { Enabled: true, QuietInCalls: true } && Hub.Privacy.Microphone.Count > 0;

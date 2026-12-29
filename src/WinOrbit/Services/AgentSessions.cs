@@ -436,9 +436,10 @@ public sealed class AgentBoard
         if (e.State == AgentState.Ended) { if (s is not null) list.Remove(s); return null; }
         if (s is null)
         {
-            s = new AgentSession { Agent = e.Agent, Session = e.Session, State = e.State, Since = now, Started = now };
+            s = new AgentSession { Agent = e.Agent, Session = e.Session, State = e.State, Since = now, Started = now, Seen = now };
             list.Add(s);
-            while (list.Count > MaxSessions) list.Remove(list.OrderBy(x => x.State == AgentState.NeedsYou).ThenBy(x => x.Seen).First());
+            // The oldest finished one makes room, then the oldest working one: never the one that has just started.
+            while (list.Count > MaxSessions) list.Remove(list.Where(x => x != s).OrderBy(x => x.State == AgentState.NeedsYou).ThenBy(x => x.State != AgentState.Done).ThenBy(x => x.Seen).First());
         }
         else if (s.State != e.State) s.Since = now;
         if (e.State == AgentState.Working && e.Text.Length == 0)

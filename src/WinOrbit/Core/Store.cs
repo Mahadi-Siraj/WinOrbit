@@ -113,6 +113,9 @@ public sealed class Store
     /// <summary>Another program held the settings or data file at start, so this run began from an older copy (or defaults).</summary>
     public bool OpenedOlderCopy { get; private set; }
 
+    /// <summary>The notes shown are an older copy, and saving would set the newer file aside. Not worth it for a time stamp.</summary>
+    internal bool DataUnread => _unreadData;
+
     private DispatcherTimer? _timer;
     private bool _dirtySettings, _dirtyData;
     private bool _recoveredSettings, _recoveredData;
@@ -145,12 +148,23 @@ public sealed class Store
         if (_timer is null)
         {
             if (Dispatcher.FromThread(Thread.CurrentThread) is null) { Flush(); return; }
-            _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
-            _timer.Tick += (_, _) => Flush();
+            _timer = new DispatcherTimer();
+            _timer.Tick += (_, _) =>
+            {
+                if (TryFlush()) return;
+                // Another program may hold the file, or the disk is full: try again by itself, ever less often.
+                _timer.Interval = Later(_timer.Interval);
+                _timer.Start();
+            };
         }
         _timer.Stop();
+        _timer.Interval = Soon;
         _timer.Start();
     }
+
+    private static readonly TimeSpan Soon = TimeSpan.FromMilliseconds(600);
+    /// <summary>How long to wait after a save that failed: 5 seconds, then twice as long each time, up to two minutes.</summary>
+    internal static TimeSpan Later(TimeSpan last) => TimeSpan.FromSeconds(Math.Clamp(last.TotalSeconds * 2, 5, 120));
 
     public void Flush() => TryFlush();
 

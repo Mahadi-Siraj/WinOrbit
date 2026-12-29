@@ -151,6 +151,36 @@ public sealed class SaveReliabilityTests : IDisposable
     }
 
     [Fact]
+    public void A_missing_file_is_read_from_its_previous_save_not_taken_for_a_new_install()
+    {
+        Assert.True(Json.Write(Paths.Settings + Json.BackupSuffix, new AppSettings { ActiveThemeId = "previous" }));
+        _store.Load();
+        Assert.Equal("previous", _store.Settings.ActiveThemeId);
+        Assert.False(_store.IsFirstRun);
+        Assert.True(_store.TryFlush());
+        Assert.True(File.Exists(Paths.Settings));
+    }
+
+    [Fact]
+    public void A_save_that_failed_is_tried_again_by_itself() => WpfTest.Run(() =>
+    {
+        _ = Dispatcher.CurrentDispatcher;
+        var blocked = Directory.CreateDirectory(Paths.Data);   // a folder in its place: every write fails
+        _store.Data.Notes["a"] = "keep me";
+        _store.SaveData();
+        Wait(1000);
+        Directory.Delete(blocked.FullName);
+        Wait(5600);
+        Assert.Equal("keep me", Json.Read<UserData>(Paths.Data)?.Notes["a"]);
+
+        var (wait, waits) = (TimeSpan.FromMilliseconds(600), new List<double>());
+        for (var i = 0; i < 7; i++) waits.Add((wait = Store.Later(wait)).TotalSeconds);
+        Assert.Equal([5, 10, 20, 40, 80, 120, 120], waits);
+
+        static void Wait(int ms) => App.WaitOnScreen(new TaskCompletionSource().Task, TimeSpan.FromMilliseconds(ms));
+    });
+
+    [Fact]
     public void A_file_held_for_a_moment_is_read_again_instead_of_replaced_by_its_older_copy()
     {
         Assert.True(Json.Write(Paths.Settings + Json.BackupSuffix, new AppSettings { ActiveThemeId = "older" }));

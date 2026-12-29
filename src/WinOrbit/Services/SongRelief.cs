@@ -61,6 +61,7 @@ internal sealed class SongReliefs
     {
         _look.Tick += (_, _) => { if (Current is { } shape) shape.Hear(Hub.Media.Position / Hub.Media.Duration, Hub.Audio.Peak()); };
         Hub.Media.Changed += Update;
+        Hub.Power.ScreenChanged += () => _look.Dispatcher.BeginInvoke(Update);
     }
 
     /// <summary>The shape of the song that plays, or null when there is none to draw.</summary>
@@ -70,7 +71,7 @@ internal sealed class SongReliefs
     {
         var m = Hub.Media;
         Current = Hub.Settings.Island.SongRelief && m.HasTrack && Key(m.Title, m.Artist, m.Duration) is { } key ? Of(key) : null;
-        _look.IsEnabled = Current is not null && m.IsPlaying;
+        _look.IsEnabled = Current is not null && m.IsPlaying && !Pace.Dark;   // nobody sees the line grow
     }
 
     /// <summary>A stream or a clip has no shape worth drawing.</summary>

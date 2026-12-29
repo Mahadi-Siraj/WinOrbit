@@ -25,6 +25,8 @@ public sealed class WaitingItem
 
     /// <summary>Another number for every time something comes, so that each island knows what it has shown.</summary>
     [JsonIgnore] internal int Stamp { get; set; }
+    /// <summary>It had its light and its sound, on whichever screen showed it first.</summary>
+    [JsonIgnore] internal bool Announced { get; set; }
 
     internal bool Same(WaitingItem other) => Kind.Thing() == other.Kind.Thing() && About == other.About;
 }

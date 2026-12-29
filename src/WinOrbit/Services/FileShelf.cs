@@ -22,7 +22,7 @@ public sealed class ShelfItem
 /// The island's file shelf. Drop files, folders, text or links on the island, then drag them out into any app later.
 /// Items are references: WinOrbit never copies or moves your files. The list is kept in data.json so it survives a
 /// restart. Pasted pictures, zips and converted copies (ShelfJob.cs) are the only files the shelf writes, and they go in
-/// WinOrbit's own "shelf" folder, which is tidied whenever they leave the shelf. Nothing here touches the network.
+/// WinOrbit's own "shelf" folder; one that leaves the shelf goes to the Recycle Bin. Nothing here touches the network.
 /// </summary>
 public sealed partial class FileShelf
 {
@@ -30,17 +30,22 @@ public sealed partial class FileShelf
 
     private readonly Func<UserData> _data;
     private readonly Action _save;
+    private readonly Action<string> _discard;
+    private bool _looking;
     public event Action? Changed;
 
     public FileShelf(Store store) : this(() => store.Data, store.SaveData, System.IO.Path.Combine(Paths.Root, "shelf")) { }
 
     /// <param name="folder">WinOrbit's own folder for pasted pictures and zips.</param>
-    internal FileShelf(Func<UserData> data, Action save, string folder)
+    /// <param name="discard">What happens to a file of WinOrbit's own that nobody needs any more; the Recycle Bin unless a test says otherwise.</param>
+    internal FileShelf(Func<UserData> data, Action save, string folder, Action<string>? discard = null)
     {
+        _discard = discard ?? (path => Task.Run(() => { if (!Interop.Native.Recycle(path)) Log.Warn("Shelf tidy: a file couldn't go to the Recycle Bin and stays in the shelf folder"); }));
         _data = data;
         _save = save;
         Folder = folder;
         ClearMaking();   // left by a crash or a sudden sign-out; it can be as large as what was being zipped
+        TidyUsed(DateTime.UtcNow);
     }
 
     /// <summary>WinOrbit's own folder for pasted pictures and zips.</summary>
@@ -95,11 +100,65 @@ public sealed partial class FileShelf
         Commit(before);
     }
 
-    /// <summary>Drops items whose file is gone (moved or deleted). A file on a drive that isn't plugged in stays.</summary>
+    /// <summary>
+    /// "Use once": these were dragged out. The program they went to may read a file only later (a web page, when its upload
+    /// starts), so WinOrbit's own files stay for a day and go to the Recycle Bin at a later start.
+    /// </summary>
+    internal void Used(IEnumerable<ShelfItem> items)
+    {
+        var gone = items.Where(List.Contains).ToList();
+        if (gone.Count == 0) return;
+        foreach (var i in gone)
+        {
+            List.Remove(i);
+            if (i.Kind != ShelfKind.Text && Made(i.Path)) _data().ShelfUsed[i.Path] = DateTime.UtcNow;
+        }
+        Commit([]);
+    }
+
+    internal void TidyUsed(DateTime utcNow)
+    {
+        foreach (var (path, at) in _data().ShelfUsed.ToList())
+        {
+            if (utcNow - at < TimeSpan.FromDays(1)) continue;
+            _data().ShelfUsed.Remove(path);
+            if (Made(path) && File.Exists(path) && !FilePaths.Contains(path, StringComparer.OrdinalIgnoreCase)) _discard(path);
+        }
+    }
+
+    /// <summary>
+    /// Drops items whose file is gone (moved or deleted). A file on a drive that isn't plugged in stays. A network drive that
+    /// doesn't answer can take many seconds to say so, so those are looked at in the background.
+    /// </summary>
     public void Prune()
     {
         var before = OwnPaths();
-        if (List.RemoveAll(i => Gone(i, File.Exists, Directory.Exists)) > 0) Commit(before);
+        if (List.RemoveAll(i => !Far(i.Path) && Gone(i, File.Exists, Directory.Exists)) > 0) Commit(before);
+        if (!_looking && List.Any(i => i.Kind != ShelfKind.Text && Far(i.Path))) _ = PruneFarAsync();
+    }
+
+    private async Task PruneFarAsync()
+    {
+        _looking = true;
+        try
+        {
+            var far = List.Where(i => i.Kind != ShelfKind.Text && Far(i.Path)).ToList();
+            var gone = await Task.Run(() => far.GroupBy(i => System.IO.Path.GetPathRoot(i.Path) ?? "", StringComparer.OrdinalIgnoreCase)
+                .Where(g => Directory.Exists(g.Key))   // each drive is asked once; one that is away keeps its items
+                .SelectMany(g => g.Where(i => Gone(i, File.Exists, Directory.Exists))).ToList());
+            var before = OwnPaths();
+            if (List.RemoveAll(gone.Contains) > 0) Commit(before);
+        }
+        catch (Exception ex) { Log.WarnOnce("Looking for the shelf's files on the network", ex); }
+        finally { _looking = false; }
+    }
+
+    /// <summary>On another computer: any look at it may wait for the network. Asks only what kind of drive the letter stands for.</summary>
+    internal static bool Far(string path)
+    {
+        if (path.StartsWith(@"\\", StringComparison.Ordinal)) return !path.StartsWith(@"\\?\", StringComparison.Ordinal);
+        try { return path.Length > 1 && path[1] == ':' && new DriveInfo(path[..1]).DriveType == DriveType.Network; }
+        catch (ArgumentException) { return false; }   // not a drive letter
     }
 
     // ------------------------------------------------------------------ pictures: convert and shrink
@@ -179,6 +238,7 @@ public sealed partial class FileShelf
         var img = new BitmapImage();
         img.BeginInit();
         img.CacheOption = BitmapCacheOption.OnLoad;
+        img.CreateOptions = BitmapCreateOptions.IgnoreImageCache;   // it may have been edited since it was last read
         img.UriSource = new Uri(path);
         var (w, h) = FitWithin(width, height, maxSide);
         if (w < width) { if (width >= height) img.DecodePixelWidth = w; else img.DecodePixelHeight = h; }
@@ -246,15 +306,14 @@ public sealed partial class FileShelf
         // Only what has just left the shelf. A file that merely isn't listed may be the only copy of a picture: after a
         // backup is restored the list is an older one, and the files are newer.
         foreach (var f in before.Where(f => !keep.Contains(f)))
-            try { File.Delete(f); }
-            catch (Exception ex) { Log.Warn("Shelf tidy: " + ex.Message); }
+            if (File.Exists(f)) _discard(f);
         Changed?.Invoke();
     }
 
     /// <summary>The files on the shelf that the shelf made itself: pasted pictures, zips and converted copies.</summary>
     private List<string> OwnPaths() => [.. FilePaths.Where(Made)];
 
-    private bool Made(string path) => System.IO.Path.GetDirectoryName(path) is { } dir
+    internal bool Made(string path) => System.IO.Path.GetDirectoryName(path) is { } dir
         && (dir.Equals(ConvertedFolder, StringComparison.OrdinalIgnoreCase) || (dir.Equals(Folder, StringComparison.OrdinalIgnoreCase) && OwnFile(path)));
 
     private void ClearMaking()
@@ -267,25 +326,19 @@ public sealed partial class FileShelf
 
     /// <summary>
     /// New items go first; an item already on the shelf moves to the front instead of appearing twice (same path, or
-    /// the same text). The oldest fall off past <paramref name="max"/>, but one that is <paramref name="precious"/> (its
-    /// file goes with it) only when nothing else is left to drop.
+    /// the same text). The oldest fall off past <paramref name="max"/>. One that is <paramref name="precious"/> (its file goes
+    /// with it) stays before anything that is only a path, new ones included; just the first new one always gets its place.
     /// </summary>
     internal static List<ShelfItem> Merge(IReadOnlyList<ShelfItem> existing, IEnumerable<ShelfItem> incoming, int max, out int added, Func<ShelfItem, bool>? precious = null)
     {
         var result = new List<ShelfItem>();
-        added = 0;
         foreach (var item in incoming)
-        {
-            if (result.Any(r => Same(r, item))) continue;
-            if (!existing.Any(e => Same(e, item))) added++;
-            result.Add(item);
-        }
-        var fresh = result.Count;
+            if (!result.Any(r => Same(r, item))) result.Add(item);
         result.AddRange(existing.Where(e => !result.Any(r => Same(r, e))));
-        for (var i = result.Count - 1; precious is not null && i >= fresh && result.Count > max; i--)
+        for (var i = result.Count - 1; precious is not null && i > 0 && result.Count > max; i--)
             if (!precious(result[i])) result.RemoveAt(i);
         if (result.Count > max) result.RemoveRange(max, result.Count - max);
-        added = Math.Min(added, result.Count);
+        added = result.Count(r => !existing.Any(e => Same(e, r)));
         return result;
     }
 

@@ -27,6 +27,7 @@ public sealed class ShellHost : IDisposable
     public IntPtr Handle => _source.Handle;
     public event Action<string>? SettingChanged;
     public event Action? DisplayChanged;
+    public event Action? WorkAreaChanged;
     public event Action? TrayLeftClick;
     public event Action? TrayRightClick;
 
@@ -50,6 +51,7 @@ public sealed class ShellHost : IDisposable
                 handled = true;
                 break;
             case Native.WM_SETTINGCHANGE:
+                if (wParam == 0x2F) { Monitors.Invalidate(); WorkAreaChanged?.Invoke(); }   // SPI_SETWORKAREA: the taskbar hides, comes back or moves
                 SettingChanged?.Invoke(lParam == IntPtr.Zero ? "" : Marshal.PtrToStringUni(lParam) ?? "");
                 break;
             case Native.WM_DISPLAYCHANGE:

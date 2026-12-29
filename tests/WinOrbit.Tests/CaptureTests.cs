@@ -235,4 +235,32 @@ public class RecordingSoundTests
         for (var block = 0; block < 100; block++) produced += up.Process(new short[441 * 2]).Length / 2;
         Assert.InRange(produced, 47_998, 48_000);   // one second
     }
+
+    [Theory]
+    [InlineData(60, 60, 60)]
+    [InlineData(59.94, 60, 59.94)]
+    [InlineData(60.05, 60, 60)]
+    [InlineData(75, 60, 60)]
+    [InlineData(100, 60, 60)]
+    [InlineData(120, 60, 60)]
+    [InlineData(144, 60, 60)]
+    [InlineData(60, 30, 30)]
+    [InlineData(144, 30, 30)]
+    public void A_recording_has_the_chosen_rate_on_every_screen(double screen, int fps, double expected)
+    {
+        long due = 0, gap = 10_000_000L / fps;
+        var kept = 0;
+        for (var i = 0; i < screen * 10; i++) if (Recorder.Keep((long)(i * 1e7 / screen), gap, ref due)) kept++;
+        Assert.InRange(kept / 10.0, expected * 0.98, expected * 1.02);
+    }
+
+    [Fact]
+    public void After_a_still_screen_a_recording_does_not_catch_up()
+    {
+        long due = 0;
+        Assert.True(Recorder.Keep(0, 166_666, ref due));
+        Assert.True(Recorder.Keep(50_000_000, 166_666, ref due));
+        Assert.False(Recorder.Keep(50_080_000, 166_666, ref due));
+        Assert.Equal(50_166_666, due);
+    }
 }

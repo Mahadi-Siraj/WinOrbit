@@ -47,7 +47,8 @@ internal sealed class FocusSound : IDisposable
 
         var s = Hub.Settings.Island;
         var kind = Wanted(s.FocusSound, _preview, focusing, _mics is not null && IsCall(_mics, now), _hushed);
-        if (kind is null && _speaker is { Failed: true }) Retry();
+        // An app that kept the output to itself lets go of it without a word, so a sound that is wanted is tried again now and then.
+        if (_speaker is { Failed: true } dead && (kind is null || Environment.TickCount64 - dead.FailedAt > 20_000)) Retry();
         if (_mixer.Want(kind, s.FocusSoundLevel)) _speaker = new Speaker(_mixer);
     }
 
@@ -149,6 +150,7 @@ internal sealed class FocusSound : IDisposable
         private volatile bool _stop, _reopen;
         /// <summary>It gave up: there is no output it could play on.</summary>
         internal volatile bool Failed;
+        internal long FailedAt { get; private set; }
 
         internal Speaker(Mixer mixer)
         {
@@ -174,13 +176,15 @@ internal sealed class FocusSound : IDisposable
                     catch (Exception ex) when (ex is COMException or InvalidCastException)
                     {
                         // No output, or it was unplugged. Another one usually takes over within a second.
-                        if (++tries > 5) { Failed = true; Log.Warn("Focus sound: " + ex.Message); return; }
+                        if (++tries > 5) { GiveUp(); Log.WarnOnce("Focus sound", ex); return; }
                     }
                     if (!_reopen) Thread.Sleep(700);
                 }
             }
-            catch (Exception ex) { Failed = true; Log.Error("Focus sound", ex); }
+            catch (Exception ex) { GiveUp(); Log.WarnOnce("Focus sound", ex); }
         }
+
+        private void GiveUp() { FailedAt = Environment.TickCount64; Failed = true; }
 
         /// <summary>True when there is nothing more to play, false when the output should be opened again.</summary>
         private bool Play(ref int tries)

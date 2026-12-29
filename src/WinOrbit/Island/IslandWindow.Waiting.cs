@@ -29,7 +29,8 @@ public partial class IslandWindow
     private List<WaitingItem> Waiting() =>
         _waitDemo is null && !Reminders.Keep ? [] : WaitingList.Ordered(Waits.Items.Where(i => i.Kind != WaitKind.Water || !Hub.Island.Rest.Quiet), DateTime.Now);
 
-    internal bool ShowingTimer => _expanded && _tab == "focus";
+    /// <summary>Somebody is looking at the timer itself.</summary>
+    internal bool ShowingTimer => _expanded && _tab == "focus" && IsVisible && !Unseen && StepAway.Idle() < Pace.Away;
 
     private void InitWaiting()
     {
@@ -61,6 +62,7 @@ public partial class IslandWindow
         var asleep = Unseen || !IsVisible;
         var idle = _waitDemo is null && StepAway.Idle() >= Pace.Away;
         if ((asleep || idle) && items.Any(i => !_waitTold.Contains(i.Stamp))) _wasAway = true;
+        if (_expanded && !asleep && !idle && _waitDemo is null) SayWaiting(items);
         var free = !asleep && !_expanded && !_card && !_flying && !_pressed && CPeek.Visibility != Visibility.Visible;
         HashSet<int> shown = idle ? [.. _waitTold, .. _waitBlind] : _waitTold;
         var (what, item) = WaitingList.Next(items, shown, DateTime.Now, free, _wasAway && !idle);
@@ -75,10 +77,21 @@ public partial class IslandWindow
         return true;
     }
 
-    /// <summary>The light round the screen and, for "remind me", the sound: once, from the first screen's island.</summary>
+    /// <summary>The island is open, so the card waits until it closes. What has to be done now is said in a line at once.</summary>
+    private void SayWaiting(List<WaitingItem> items)
+    {
+        if (items.Find(i => !i.Announced && !_waitTold.Contains(i.Stamp) && !_waitBlind.Contains(i.Stamp)) is not { } item || WaitingList.Rank(item, DateTime.Now) > 0) return;
+        var (title, detail) = WaitWords(item);
+        Say(WaitGlyph(item), $"{title} · {detail}", 8);
+        Announce(item);
+        item.Announced = true;
+    }
+
+    /// <summary>The light round the screen and, for "remind me", the sound: once, from the island that shows it first.</summary>
     private void Announce(WaitingItem item)
     {
-        if (!Counts || item.Kind is not (WaitKind.Leave or WaitKind.Event or WaitKind.Reminder) || WaitingList.Rank(item, DateTime.Now) > 0) return;
+        if (item.Announced || item.Kind is not (WaitKind.Leave or WaitKind.Event or WaitKind.Reminder) || WaitingList.Rank(item, DateTime.Now) > 0) return;
+        item.Announced = true;
         Hub.Island.Feedback.Reminder();
         if (item.Kind == WaitKind.Reminder) try { System.Media.SystemSounds.Asterisk.Play(); } catch (Exception ex) { Log.WarnOnce("Reminder sound", ex); }
     }

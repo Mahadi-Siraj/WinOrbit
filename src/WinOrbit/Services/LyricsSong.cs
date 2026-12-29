@@ -23,6 +23,8 @@ internal sealed record LyricsSong(Recording Heard, TimeSpan Began, TimeSpan Move
     internal static readonly TimeSpan Longest = TimeSpan.FromSeconds(3);
     /// <summary>How long a clearly different length must stay put before it counts as another recording.</summary>
     internal static readonly TimeSpan SettleOther = TimeSpan.FromSeconds(8);
+    /// <summary>A length that keeps growing is a live stream, or two adverts and then the song, which stands still in the end.</summary>
+    internal static readonly TimeSpan SettleGrown = TimeSpan.FromSeconds(20);
     /// <summary>Seconds. Lyrics are matched to a length within 4 s (<see cref="LyricsService.Best"/>), so less is no difference.</summary>
     internal const int Small = 4;
     internal const int MostLookups = 3;
@@ -52,8 +54,8 @@ internal sealed record LyricsSong(Recording Heard, TimeSpan Began, TimeSpan Move
     /// <summary>When the next lookup should be made, or null when there is nothing to look up.</summary>
     internal TimeSpan? Due =>
         Lookups == 0 ? (Moved + Settle < Began + Longest ? Moved + Settle : Began + Longest)
-        : Other is null || Rises >= 2 || Lookups >= MostLookups ? null
-        : Moved + (Length > 0 ? SettleOther : Settle);
+        : Other is null || Lookups >= MostLookups ? null
+        : Moved + (Length <= 0 ? Settle : Rises >= 2 ? SettleGrown : SettleOther);
 
     internal LyricsSong LookedUp() => this with { Lookups = Lookups + 1, Length = Heard.Seconds, Other = null };
 }

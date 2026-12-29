@@ -50,9 +50,11 @@ public class SmallFixTests
         data.Notes["b"] = "Milk";
         data.Tasks["c"] = [];
         data.Tasks["d"] = [new TaskItem { Text = "Call back" }];
-        var widgets = new[] { "a", "b", "c", "d", "e", "f" }.Select(id => new WidgetInstance { Id = id }).ToList();
+        var widgets = new[] { "a", "b", "c", "d", "e", "f", "g", "h" }.Select(id => new WidgetInstance { Id = id }).ToList();
         widgets[5].Options["mine"] = "A quote of my own\tMe";
-        Assert.Equal(["b", "d", "f"], widgets.Where(data.HasWords).Select(w => w.Id));
+        widgets[6].Options["items"] = @"C:\Pictures\a.jpg";
+        widgets[7].Options["style"] = "bare";
+        Assert.Equal(["b", "d", "f", "g"], widgets.Where(data.HasWords).Select(w => w.Id));
     }
 
     [Fact]

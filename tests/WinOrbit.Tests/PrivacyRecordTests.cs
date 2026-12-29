@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.Win32;
+using WinOrbit.Island;
 using WinOrbit.Services;
 using Xunit;
 
@@ -7,6 +8,19 @@ namespace WinOrbit.Tests;
 
 public class PrivacyRecordTests
 {
+    [Fact]
+    public void Every_new_use_of_the_camera_is_told_once_also_late()
+    {
+        var told = new HashSet<string>();
+        Assert.Equal(('l', "Maps"), IslandWindow.NewUse(told, [], [], ["Maps"], true));
+        Assert.Null(IslandWindow.NewUse(told, [], [], ["Maps"], true));
+        // A camera that starts while the location is in use, with the island open: said once it is closed.
+        Assert.Null(IslandWindow.NewUse(told, ["Zoom"], [], ["Maps"], false));
+        Assert.Equal(('c', "Zoom"), IslandWindow.NewUse(told, ["Zoom"], [], ["Maps"], true));
+        Assert.Null(IslandWindow.NewUse(told, [], [], [], true));
+        Assert.Equal(('c', "Zoom"), IslandWindow.NewUse(told, ["Zoom"], [], [], true));   // gone and back: told again
+    }
+
     private static readonly DateTime Since = new(2026, 12, 29, 10, 0, 0, DateTimeKind.Utc);
     private const string Brave = @"C:\Program Files\Brave\brave.exe", Key = "C:#Program Files#Brave#brave.exe";
     private const string Phone = @"C:\Program Files\WindowsApps\5319275A.WhatsAppDesktop_2.2.0.0_x64__cv1g1gvanyjgm\WhatsApp.exe";

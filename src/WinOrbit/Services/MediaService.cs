@@ -152,6 +152,7 @@ public sealed class MediaService : IPlayer
     internal static int PickSession(IReadOnlyList<(string Id, bool Playing)> sessions, string? currentId, string? shownId, string? pinnedId)
     {
         int Find(string? id) { if (id is null) return -1; for (var i = 0; i < sessions.Count; i++) if (sessions[i].Id == id) return i; return -1; }
+        if (pinnedId is not null) for (var i = 0; i < sessions.Count; i++) if (sessions[i].Id == pinnedId && sessions[i].Playing) return i;   // two windows of one app: the one that plays
         if (Find(pinnedId) is >= 0 and var pinned) return pinned;
         var cur = Find(currentId);
         if (cur >= 0 && sessions[cur].Playing) return cur;
@@ -417,6 +418,7 @@ public sealed class MediaService : IPlayer
         s = Path.GetFileNameWithoutExtension(s);
         if (s.Contains("Spotify", StringComparison.OrdinalIgnoreCase)) return "Spotify";
         if (s.Contains("ZuneMusic", StringComparison.OrdinalIgnoreCase) || s.Contains("ZuneVideo", StringComparison.OrdinalIgnoreCase)) return Lang.T("Media Player");
+        if (s.Contains("vlc", StringComparison.OrdinalIgnoreCase)) return "VLC";
         if (s.Contains("brave", StringComparison.OrdinalIgnoreCase)) return "Brave";
         if (s.Contains("chrome", StringComparison.OrdinalIgnoreCase)) return "Chrome";
         if (s.Contains("msedge", StringComparison.OrdinalIgnoreCase) || s.Contains("MicrosoftEdge", StringComparison.OrdinalIgnoreCase)) return "Edge";
@@ -499,11 +501,24 @@ public sealed class MediaService : IPlayer
         return true;
     }
 
+    /// <summary>Asks the player, or presses the keyboard's own key when there is none to ask. A player that says no and does nothing is told of.</summary>
+    private async Task Ask(Func<GlobalSystemMediaTransportControlsSession, Windows.Foundation.IAsyncOperation<bool>> what, byte key)
+    {
+        if (_session is not { } player) { Key(key); return; }
+        try
+        {
+            var before = (Title, Artist, IsPlaying);
+            if (await what(player)) return;
+            await Task.Delay(800);   // some say no and do it all the same
+            if (_session == player && before == (Title, Artist, IsPlaying)) Hint?.Invoke(Lang.T("This player doesn't allow that now"));
+        }
+        catch (Exception ex) { Log.WarnOnce("Asking the player", ex); Key(key); }
+    }
+
     public async void PlayPause()
     {
         if (WindowControl(Native.VK_MEDIA_PLAY_PAUSE)) return;
-        try { if (_session is not null) await _session.TryTogglePlayPauseAsync(); else Key(Native.VK_MEDIA_PLAY_PAUSE); }
-        catch { Key(Native.VK_MEDIA_PLAY_PAUSE); }
+        await Ask(s => s.TryTogglePlayPauseAsync(), Native.VK_MEDIA_PLAY_PAUSE);
     }
 
     /// <summary>Any app plays, shown or not.</summary>
@@ -512,7 +527,7 @@ public sealed class MediaService : IPlayer
     /// <summary>Pauses every app that plays, not only the one shown. False when something plays on.</summary>
     internal async Task<bool> PauseAllAsync()
     {
-        var paused = new HashSet<string>();
+        var paused = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         // Players answer first and fall silent later (one that is judged by its sound takes three seconds), and behind
         // the one that stops another may turn up. So: until it has been quiet for a second, at most six.
         for (int round = 0, quiet = 0; round < 15; round++)
@@ -535,15 +550,13 @@ public sealed class MediaService : IPlayer
     public async void Next()
     {
         if (WindowControl(Native.VK_MEDIA_NEXT_TRACK)) return;
-        try { if (_session is not null) await _session.TrySkipNextAsync(); else Key(Native.VK_MEDIA_NEXT_TRACK); }
-        catch { Key(Native.VK_MEDIA_NEXT_TRACK); }
+        await Ask(s => s.TrySkipNextAsync(), Native.VK_MEDIA_NEXT_TRACK);
     }
 
     public async void Previous()
     {
         if (WindowControl(Native.VK_MEDIA_PREV_TRACK)) return;
-        try { if (_session is not null) await _session.TrySkipPreviousAsync(); else Key(Native.VK_MEDIA_PREV_TRACK); }
-        catch { Key(Native.VK_MEDIA_PREV_TRACK); }
+        await Ask(s => s.TrySkipPreviousAsync(), Native.VK_MEDIA_PREV_TRACK);
     }
 
     /// <summary>Turn the player's shuffle on or off. False when the player refused or doesn't allow it.</summary>

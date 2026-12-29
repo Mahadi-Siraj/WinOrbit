@@ -118,7 +118,7 @@ internal sealed class MangaStage(bool colour) : WordStage
                 var shape = frames[k].Select(p => new Point(page.X + (rtl ? 1 - p.X : p.X) * page.Width, page.Y + p.Y * page.Height)).ToArray();
                 if (rtl) shape = [shape[1], shape[0], shape[3], shape[2]];
                 var kind = k == loud ? Kind.Shout : (Kind)(1 + quiet++ % 3);
-                _panels[k] = new Panel(stage, MangaPage.Inset(shape, 7 * stage.Unit), kind, words.Skip(cuts[k].From).Take(cuts[k].To - cuts[k].From).ToArray(), seed + (uint)k * 7919);
+                _panels[k] = new Panel(stage, MangaPage.Inset(shape, 7 * stage.Unit), kind, words.Skip(cuts[k].From).Take(cuts[k].To - cuts[k].From).ToArray(), seed + (uint)k * 7919, rtl);
                 Root.Children.Add(_panels[k].Waiting);
             }
             foreach (var p in _panels) Root.Children.Add(p.Root);
@@ -160,7 +160,7 @@ internal sealed class MangaStage(bool colour) : WordStage
         private readonly ScaleTransform _land = new(), _bubble = new(), _drift = new();
         private readonly TranslateTransform _move = new();
 
-        internal Panel(MangaStage stage, Point[] shape, Kind kind, SungWord[] words, uint seed)
+        internal Panel(MangaStage stage, Point[] shape, Kind kind, SungWord[] words, uint seed, bool rtl)
         {
             (_stage, _kind, At, _end) = (stage, kind, words[0].At, words[^1].End);
             var unit = stage.Unit;
@@ -189,7 +189,7 @@ internal sealed class MangaStage(bool colour) : WordStage
                 case Kind.Speech:
                 {
                     var space = new Size(room.Width * 0.66, room.Height * 0.52);
-                    _words = stage.Fill(words, space, 74 * unit, FontWeights.Bold, Hand);
+                    _words = stage.Fill(words, space, 74 * unit, FontWeights.Bold, Hand, rtl: rtl);
                     double half = _words.Max(w => Math.Abs(w.Home.X) + w.Set.Width / 2), tall = _words.Max(w => Math.Abs(w.Home.Y)) + _words[0].Set.Size * 0.55;
                     double rx = half * 1.22 + 26 * unit, ry = tall * 1.3 + 16 * unit, side = seed % 2 == 0 ? 1 : -1;
                     var tail = new StreamGeometry();
@@ -207,14 +207,14 @@ internal sealed class MangaStage(bool colour) : WordStage
                     break;
                 }
                 case Kind.Print:
-                    _words = stage.Fill(words, new Size(room.Width * 0.84, room.Height * 0.66), 120 * unit, FontWeights.Black, stage.Family);
+                    _words = stage.Fill(words, new Size(room.Width * 0.84, room.Height * 0.66), 120 * unit, FontWeights.Black, stage.Family, rtl: rtl);
                     foreach (var w in _words) Outlined(w, White, [(Paint(Black), 0.2)]);
                     break;
                 default:
                 {
                     var shout = kind == Kind.Shout;
                     var loud = words.Select(w => w with { Text = w.Text.Trim(',', '.', ';', ':').ToUpperInvariant() }).Select((w, i) => w.Text.Length == 0 ? words[i] : w).ToArray();
-                    _words = stage.Fill(loud, new Size(room.Width * (shout ? 0.86 : 0.8), room.Height * (shout ? 0.8 : 0.6)), (shout ? 260 : 150) * unit, FontWeights.Normal, Loud, 3, shout ? FontStyles.Normal : FontStyles.Italic);
+                    _words = stage.Fill(loud, new Size(room.Width * (shout ? 0.86 : 0.8), room.Height * (shout ? 0.8 : 0.6)), (shout ? 260 : 150) * unit, FontWeights.Normal, Loud, 3, shout ? FontStyles.Normal : FontStyles.Italic, rtl);
                     foreach (var w in _words) Outlined(w, shout ? White : Paint(Black), shout ? [(White, 0.26), (Paint(Black), 0.16)] : [(Paint(Paper), 0.14)]);
                     break;
                 }

@@ -33,6 +33,7 @@ public class DesktopConsentTests
     [Fact]
     public void A_profile_never_makes_copies_stay_longer()
     {
+        Assert.False(ProfileService.ForDesktop(new IslandSettings(), new IslandSettings { KeepReminders = false }).KeepReminders);   // a rule never clears or starts what waits
         var result = ProfileService.ForDesktop(new IslandSettings(), new IslandSettings { ClipboardHours = 1, ClipboardForgetOnLock = true });
         Assert.Equal((1, true), (result.ClipboardHours, result.ClipboardForgetOnLock));
     }

@@ -6,6 +6,13 @@ namespace WinOrbit.Tests;
 
 public class AiUsageTests
 {
+    [Theory]
+    [InlineData(0, 1200)]
+    [InlineData(3800, 1200)]
+    [InlineData(4500, 500)]
+    [InlineData(9000, 0)]
+    public void Busy_sessions_never_hold_the_numbers_back_for_more_than_five_seconds(long waited, long next) => Assert.Equal(next, AiUsage.WaitFor(waited));
+
     private static (string? Key, UsageEntry Entry)? Parse(string json) => AiUsage.ParseLine(Encoding.UTF8.GetBytes(json));
 
     private static UsageEntry At(string utc, long tokens, string model = "claude-opus-5-5", string project = "app") =>

@@ -80,10 +80,10 @@ public sealed class GameBar
 
     /// <summary>
     /// The shortcut's choice after the screen changes: hiding it in a game lasts until that game leaves full screen, so
-    /// the next game shows it again. Showing it by hand lasts until it's hidden by hand.
+    /// the next game shows it again, as after hiding it on the desktop. Showing it by hand lasts until it's hidden by hand.
     /// </summary>
     internal static bool? AfterFullscreenChange(bool? manual, bool wasFullscreen, bool fullscreen) =>
-        manual == false && wasFullscreen && !fullscreen ? null : manual;
+        manual == false && wasFullscreen != fullscreen ? null : manual;
 
     /// <summary>Full-screen apps that aren't games: browsers, video players and slide shows.</summary>
     internal static readonly HashSet<string> NotGames = new(StringComparer.OrdinalIgnoreCase)
@@ -174,10 +174,17 @@ internal sealed class GameBarWindow : Window
     /// <summary>Lay out the readings the settings ask for (the values fill in with the next sample).</summary>
     public void Rebuild()
     {
+        LayOut(Read(Hub.Monitor.Latest));
+        Update(Hub.Monitor.Latest);
+    }
+
+    private static List<GameStat> Read(SystemSample s) => GameBar.Stats(s, Hub.Settings.GameBar, DateTime.Now, Hub.Settings.General.Use24Hour);
+
+    private void LayOut(List<GameStat> stats)
+    {
         _row.Children.Clear();
         _cells.Clear();
-        var o = Hub.Settings.GameBar;
-        foreach (var stat in GameBar.Stats(Hub.Monitor.Latest, o, DateTime.Now, Hub.Settings.General.Use24Hour))
+        foreach (var stat in stats)
         {
             if (_row.Children.Count > 0)
             {
@@ -212,14 +219,16 @@ internal sealed class GameBarWindow : Window
             _row.Children.Add(box);
             _cells[stat.Key] = (value, extra, meter, box);
         }
-        Update(Hub.Monitor.Latest);
     }
 
     private void Update(SystemSample s)
     {
-        foreach (var stat in GameBar.Stats(s, Hub.Settings.GameBar, DateTime.Now, Hub.Settings.General.Use24Hour))
+        var stats = Read(s);
+        // The first reading may come after the bar was laid out: memory and graphics are only known from then on.
+        if (!_cells.Keys.ToHashSet().SetEquals(stats.Select(x => x.Key))) LayOut(stats);
+        foreach (var stat in stats)
         {
-            if (!_cells.TryGetValue(stat.Key, out var cell)) continue;
+            var cell = _cells[stat.Key];
             cell.Value.Text = stat.Value;
             var ink = stat.Level switch { 2 => "T.Danger", 1 => "T.Warn", _ => "T.Text" };
             cell.Value.SetResourceReference(TextBlock.ForegroundProperty, ink);

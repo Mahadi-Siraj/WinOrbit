@@ -60,7 +60,7 @@ internal sealed class MusicEdge : FrameworkElement
     /// <param name="seen">Out of sight it stops at once: nobody sees it roll out.</param>
     internal void Move(bool on, bool seen = true)
     {
-        if (!on && !seen) { _going = 0; _loop.Run(false); }
+        if (!on && !seen) { _going = 0; _loop.Run(false); Place(); }
         if (on == _moving) return;
         _moving = on;
         if (on || seen) _loop.Run(true);

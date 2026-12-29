@@ -23,7 +23,7 @@ public partial class IslandWindow
     public void NotificationArrived(WinNote n)
     {
         if (!S.Notifications || Held("notification")) return;
-        ShowNote(n, () => WinNotifications.Open(n), Hub.Island.Notes.Dismiss);
+        ShowNote(n, () => WinNotifications.Open(n), pile => _ = Dismiss(pile, Hub.Island.Notes.Session));
     }
 
     /// <summary>More from the same chat while its card is up: the card stays, counts and shows the newest.</summary>
@@ -103,7 +103,12 @@ public partial class IslandWindow
         if (all.Length == 0) return;
         var (title, message) = WinNotifications.ClearQuestion(all.Length);
         if (!Dialogs.Confirm(title, message, "Clear all")) return;
-        var failed = await notes.DismissAllAsync(all, session);
+        await Dismiss(all, session);
+    }
+
+    private static async Task Dismiss(IReadOnlyList<WinNote> notes, int session)
+    {
+        var failed = await Hub.Island.Notes.DismissAllAsync(notes, session);
         if (failed > 0) Dialogs.Message("Some notifications stayed", Lang.F($"Windows could not dismiss {failed}. Check notification access and try again."));
     }
 
@@ -127,7 +132,7 @@ public partial class IslandWindow
             text.Children.Add(Ui.Text(line, "Text.Sub", 12).With(t => { t.TextWrapping = lines.Length > 1 ? TextWrapping.NoWrap : TextWrapping.Wrap; t.TextTrimming = TextTrimming.CharacterEllipsis; t.MaxHeight = 34; t.Margin = new Thickness(0, 1, 0, 0); }));
         g.Children.Add(text.At(0, 1));
 
-        var close = Ui.IconButton(Glyph.Cancel, DismissName(pile.Count), () => Hub.Island.Notes.Dismiss(pile), 26);
+        var close = Ui.IconButton(Glyph.Cancel, DismissName(pile.Count), () => _ = Dismiss(pile, Hub.Island.Notes.Session), 26);
         close.VerticalAlignment = VerticalAlignment.Top;
         close.Opacity = 0;
         g.Children.Add(close.At(0, 2));
@@ -140,7 +145,7 @@ public partial class IslandWindow
         var menu = new ContextMenu();
         menu.Items.Add(new MenuItem { Header = Lang.F($"Open {n.App}") }.With(m => m.Click += (_, _) => { WinNotifications.Open(n); Collapse(); }));
         menu.Items.Add(new MenuItem { Header = muted ? Lang.F($"Pop up again for {n.App}") : Lang.F($"Don't pop up for {n.App}") }.With(m => m.Click += (_, _) => { MuteApp(n.App, !muted); }));
-        menu.Items.Add(new MenuItem { Header = DismissName(pile.Count) }.With(m => m.Click += (_, _) => Hub.Island.Notes.Dismiss(pile)));
+        menu.Items.Add(new MenuItem { Header = DismissName(pile.Count) }.With(m => m.Click += (_, _) => _ = Dismiss(pile, Hub.Island.Notes.Session)));
         row.ContextMenu = menu;
 
         System.Windows.Automation.AutomationProperties.SetName(row, Lang.F($"Open {n.App}"));

@@ -636,7 +636,12 @@ public sealed partial class LiveGlass
     private void LookForCovered()
     {
         var now = Environment.TickCount64;
-        if (now - _lookedForCovered < ElsewhereGapMs - 10) return;
+        if (_lookedForCovered + (long)ElsewhereGapMs - 10 - now is > 0 and var wait)
+        {
+            // This may have been the last picture for long, and the one on which a window went away.
+            if (_covered.Count > 0) LookAgain(wait);
+            return;
+        }
         _lookedForCovered = now;
         foreach (var hwnd in _kept.Keys)
         {
@@ -645,6 +650,20 @@ public sealed partial class LiveGlass
             _plates?.Cover(hwnd, covered);
             if (!covered) Uncover(hwnd);
         }
+    }
+
+    private DispatcherTimer? _again;
+
+    private void LookAgain(long ms)
+    {
+        if (_again is null)
+        {
+            _again = new DispatcherTimer(DispatcherPriority.Background, _ui);
+            _again.Tick += (_, _) => { _again.Stop(); LookForCovered(); };
+        }
+        if (_again.IsEnabled) return;
+        _again.Interval = TimeSpan.FromMilliseconds(ms);
+        _again.Start();
     }
 
     private void Uncover(IntPtr hwnd)
@@ -850,7 +869,7 @@ public sealed partial class LiveGlass
         private async Task Take()
         {
             var slot = -1;
-            var deciding = false;
+            bool deciding = false, mineToRead = false;
             try
             {
                 int w, h, level;
@@ -876,7 +895,7 @@ public sealed partial class LiveGlass
                     var want = LevelFor(Hub.Wallpaper.Blur);
                     if (want != _level) Allocate(_w, _h, want);
                     _busy[slot] = true;
-                    _reading = true;
+                    _reading = mineToRead = true;
                     var texture = GpuCapture.TextureOf(frame.Surface);
                     try
                     {
@@ -910,7 +929,7 @@ public sealed partial class LiveGlass
                                 for (var y = 0; y < h; y++)
                                     Marshal.Copy(mapped.pData + y * (int)mapped.RowPitch, px, y * w * 4, w * 4);
                             }
-                            finally { _gpu.Unmap(_gpu.Context, _staging, 0); _reading = false; }
+                            finally { _gpu.Unmap(_gpu.Context, _staging, 0); _reading = mineToRead = false; }
                             saturation = Hub.Wallpaper.Saturation;
                             radius = BlurRadius(Hub.Wallpaper.Blur, level);
                             if (Repeats(px, saturation, radius)) return;   // finally hands the buffer back
@@ -928,6 +947,7 @@ public sealed partial class LiveGlass
                 lock (_gpu.Gate)
                 {
                     _deciding--; deciding = false;
+                    if (w != _sw || h != _sh) return;   // the look changed meanwhile and the pictures are another size now
                     var enough = Gap == SmoothGapMs ? SmoothThreshold : ChangeThreshold;
                     var show = _first || Changed(px, _shown, w, h, enough);
                     var now = PreciseDelay.Now;
@@ -947,7 +967,7 @@ public sealed partial class LiveGlass
             {
                 if (slot >= 0 || deciding) lock (_gpu.Gate)
                 {
-                    if (slot >= 0) { _busy[slot] = false; _reading = false; }
+                    if (slot >= 0) { _busy[slot] = false; if (mineToRead) _reading = false; }
                     if (deciding) _deciding--;
                 }
             }

@@ -58,19 +58,30 @@ public static class AppPackage
         var n = 0;
         try
         {
-            foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
+            // The settings last: once they are here, nothing is imported again.
+            foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories).OrderBy(f => Path.GetRelativePath(from, f) == "settings.json"))
             {
                 var relative = Path.GetRelativePath(from, file);
                 if (!Imports(relative)) continue;
                 var to = Path.Combine(Paths.Root, relative);
                 if (File.Exists(to)) continue;
-                try { Directory.CreateDirectory(Path.GetDirectoryName(to)!); File.Copy(file, to); n++; }
+                try { Directory.CreateDirectory(Path.GetDirectoryName(to)!); CopyPatiently(file, to); n++; }
                 catch (Exception ex) { Log.Warn($"Import {relative}: {ex.Message}"); }
             }
             Log.Info($"Copied {n} file(s) from the installer version's folder");
         }
         catch (Exception ex) { Log.Warn("Import from the installer version failed: " + ex.Message); }
         return n;
+    }
+
+    /// <summary>The installer version may be saving, or a scanner looking: a file that is held gets most of a second.</summary>
+    private static void CopyPatiently(string from, string to)
+    {
+        for (var wait = 60; ; wait *= 2)
+        {
+            try { File.Copy(from, to, true); return; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && wait <= 480) { Thread.Sleep(wait); }
+        }
     }
 
     /// <summary>Only the Store build imports, only into an empty start (no settings of its own yet), and only when there is something to import.</summary>
@@ -102,7 +113,7 @@ public static class AppPackage
     public static bool CanChangeWindowsSettings => _canChange ??= !Packaged || RegistryWritesReachWindows(ReadManifest());
 
     /// <summary>What the switches say instead when <see cref="CanChangeWindowsSettings"/> is false.</summary>
-    public static readonly string WindowsSettingsNote =
+    public static string WindowsSettingsNote =>
         Lang.T("This copy of WinOrbit comes from a Microsoft Store package that Windows doesn't let change its own settings, so these open Windows Settings instead. The version from GitHub can change them for you.");
 
     private static string? ReadManifest()

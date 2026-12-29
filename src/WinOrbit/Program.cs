@@ -21,6 +21,8 @@ public static class Program
             return;
         }
         StartJitProfile(args);
+        // The Store build's first start keeps the installer version's setup, its language included.
+        if (Core.AppPackage.Packaged && RecordsJitProfile(args, otherCopyRunning: false)) { Core.Paths.Ensure(); Core.AppPackage.ImportInstallerData(); }
         Lang.Start();   // before the first style is read: those hold words too
         var app = new App();
         app.InitializeComponent();

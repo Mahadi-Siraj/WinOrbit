@@ -44,6 +44,10 @@ public class LyricsSongTests
     }
 
     [Fact]
+    public void Two_adverts_before_a_song_do_not_keep_its_words_away() =>
+        Assert.Equal(200, Play(120, (0, Song(15)), (15, Song(30)), (45, Song(200)))[^1].Heard.Seconds);
+
+    [Fact]
     public void A_late_album_and_a_length_that_wobbles_or_goes_missing_stay_one_lookup()
     {
         var looked = Play(120, (0, Song(180, "")), (2, Song(181, "Late album")), (5, Song(180, "Late album")), (8, Song(0, "")), (9, Song(182, "Other album")));

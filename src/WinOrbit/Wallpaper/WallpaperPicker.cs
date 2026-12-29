@@ -30,7 +30,7 @@ internal static class WallpaperPicker
             found.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(Path.GetFileName(a), Path.GetFileName(b)));
             return found.Count > max ? found.GetRange(0, max) : found;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return Array.Empty<string>(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { Core.Log.WarnOnce("Wallpaper folder", ex); return Array.Empty<string>(); }
     }
 
     /// <summary>The next (or previous) picture, wrapping around. From something not in the list: the first going forward, the last going back.</summary>
@@ -90,6 +90,8 @@ internal static class WallpaperPicker
             _before = before;
             _pending = true;
         }
+
+        public bool Any => _pending && _before is not null;
 
         /// <summary>The recorded wallpaper (null if none), and forget it.</summary>
         public string? Take()

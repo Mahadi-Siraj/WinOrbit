@@ -125,6 +125,12 @@ public sealed class SleepTimer
     /// <summary>Someone is here again after the music stopped: the lights come back.</summary>
     internal void Wake() { if (!Active && !_stopping && Down > 0) Cancel(); }
 
+    private DateTime _sleptAt;
+
+    /// <summary>Wakes when someone used the PC after the music stopped: the lights stay down for that night, not for the next day too.</summary>
+    /// <param name="idle">How long nobody has touched the PC.</param>
+    internal void WakeIfUsed(TimeSpan idle) { if (_sound is null && Down >= 1 && idle < _now() - _sleptAt) Wake(); }
+
     private void Clear()
     {
         Restore();
@@ -156,10 +162,11 @@ public sealed class SleepTimer
             _owed = null;
             _remember(_sound is null ? null : new(_sound.Id, _from));
         }
-        if (Active && _sound is not null && _output(null) is { } other && other.Id != _sound.Id)
+        if (_sound is not null && _output(null) is { } other && other.Id != _sound.Id)
         {
             Restore();
-            Look();   // goes on where it was, on the new one
+            if (Active) Look();   // goes on where it was, on the new one
+            else Quieter(1);      // a player that would not pause must not wake anyone there either
         }
     }
 
@@ -209,7 +216,7 @@ public sealed class SleepTimer
     private async Task SleepAsync()
     {
         End();
-        Down = 1;
+        (Down, _sleptAt) = (1, _now());
         _stopping = true;
         Changed?.Invoke();
         bool quiet;

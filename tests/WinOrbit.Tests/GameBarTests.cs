@@ -29,6 +29,8 @@ public class GameBarTests
         Assert.False(GameBar.AfterFullscreenChange(false, wasFullscreen: true, fullscreen: true));
         Assert.True(GameBar.AfterFullscreenChange(true, wasFullscreen: true, fullscreen: false));   // shown by hand stays
         Assert.Null(GameBar.AfterFullscreenChange(null, false, true));
+        Assert.Null(GameBar.AfterFullscreenChange(false, false, true));                             // hidden on the desktop: the next game shows it
+        Assert.False(GameBar.AfterFullscreenChange(false, false, false));
     }
 
     [Fact]

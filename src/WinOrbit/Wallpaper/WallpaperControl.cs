@@ -50,6 +50,23 @@ public static class WallpaperControl
         catch (Exception ex) { Log.WarnOnce("Reading the wallpaper", ex); return null; }
     }
 
+    /// <summary>What each screen shows, for putting it back when they differ.</summary>
+    public static async Task<IReadOnlyList<(string Screen, string Path)>> EachAsync()
+    {
+        try
+        {
+            return await OnSta<IReadOnlyList<(string, string)>>(dw =>
+            {
+                var list = new List<(string, string)>();
+                if (dw.GetMonitorDevicePathCount(out var n) != 0) return list;
+                for (uint i = 0; i < n; i++)
+                    if (dw.GetMonitorDevicePathAt(i, out var id) == 0 && !string.IsNullOrEmpty(id) && dw.GetWallpaper(id, out var p) == 0 && !string.IsNullOrEmpty(p)) list.Add((id, p));
+                return list;
+            });
+        }
+        catch (Exception ex) { Log.WarnOnce("Reading the wallpaper", ex); return []; }
+    }
+
     /// <summary>The screens that can show their own picture, in Windows' order.</summary>
     public static async Task<IReadOnlyList<WallpaperScreen>> ScreensAsync()
     {

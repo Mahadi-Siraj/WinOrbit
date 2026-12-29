@@ -188,10 +188,27 @@ public class WidgetLookTests
     [InlineData("clock", true)]
     [InlineData("worldclock", true)]
     [InlineData("calendar", true)]
+    [InlineData("ambient", true)]
+    [InlineData("quote", true)]
     [InlineData("system", false)]
     [InlineData("media", false)]
     public void A_time_zone_change_redraws_the_widgets_that_show_time(string kind, bool redraw) =>
         Assert.Equal(redraw, WidgetManager.ShowsTime(kind));
+
+    [Fact]
+    public void A_text_widget_from_a_damaged_set_still_has_a_size()
+    {
+        foreach (var bad in new[] { "", "NaN", "Infinity", "big" }) Assert.Equal(20, TextWidget.SizeOf(bad));
+        Assert.Equal((8.0, 8.0, 200.0, 32.5), (TextWidget.SizeOf("0"), TextWidget.SizeOf("-4"), TextWidget.SizeOf("1e9"), TextWidget.SizeOf("32.5")));
+    }
+
+    [Fact]
+    public void Words_stay_while_another_saved_desktop_has_the_widget()
+    {
+        var work = new Profile { Widgets = [new WidgetInstance { Id = "note" }] };
+        Assert.True(WidgetManager.KeptIn("note", [null, new Profile(), work]));
+        Assert.False(WidgetManager.KeptIn("note", [null, new Profile()]));
+    }
 
     [Fact]
     public void The_recycle_bin_says_all_clear_or_counts_items()

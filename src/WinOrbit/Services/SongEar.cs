@@ -25,26 +25,30 @@ internal sealed class SongEar : IDisposable
     private readonly double _length;
     private readonly SongSound _sound = new();
     private volatile SongMoment? _now;
-    private volatile bool _stop;
+    private volatile bool _stop, _reopen;
     private Action? _closed;
+    private readonly Action _gaveUp;
 
     /// <param name="length">The song's length: while the player reports another one (an advert), nothing counts. 0 = unknown.</param>
     /// <param name="found">Gets the seconds to show the words later, on the ear's own thread; never after it is disposed of.</param>
-    private SongEar(IReadOnlyList<LyricLine> lines, double reach, double least, double length, Action<double> found)
+    /// <param name="gaveUp">There is nothing to listen to, or the sound never fitted the words.</param>
+    private SongEar(IReadOnlyList<LyricLine> lines, double reach, double least, double length, Action<double> found, Action gaveUp)
     {
-        (_match, _length, _found) = (new SongMatch(lines, reach, least), length, found);
+        (_match, _length, _found, _gaveUp) = (new SongMatch(lines, reach, least), length, found, gaveUp);
         new Thread(Run) { IsBackground = true, Name = "WinOrbit song timing", Priority = ThreadPriority.BelowNormal }.Start();
     }
 
     /// <summary>An ear for what <paramref name="media"/> plays, which answers on the screen's thread.</summary>
-    internal static SongEar On(MediaService media, Dispatcher ui, IReadOnlyList<LyricLine> lines, double reach, double least, double length, Action<double> found)
+    internal static SongEar On(MediaService media, Dispatcher ui, IReadOnlyList<LyricLine> lines, double reach, double least, double length, Action<double> found, Action gaveUp)
     {
         SongEar? ear = null;
-        ear = new SongEar(lines, reach, least, length, shift => ui.BeginInvoke(() => { if (!ear!._stop) found(shift); }));
-        ear._closed = () => media.Changed -= Tell;
+        ear = new SongEar(lines, reach, least, length, shift => ui.BeginInvoke(() => { if (!ear!._stop) found(shift); }), () => ui.BeginInvoke(() => { if (!ear!._stop) gaveUp(); }));
+        ear._closed = () => { media.Changed -= Tell; Hub.Audio.OutputsChanged -= Reopen; };
         media.Changed += Tell;
+        Hub.Audio.OutputsChanged += Reopen;
         Tell();
         return ear;
+        void Reopen() => ear._reopen = true;
         void Tell() => ear._now = new(media.Position.TotalSeconds, DateTimeOffset.UtcNow, media.IsPlaying ? media.Rate : 0, media.Duration.TotalSeconds);
     }
 
@@ -57,20 +61,42 @@ internal sealed class SongEar : IDisposable
 
     private void Run()
     {
+        try
+        {
+            for (int tries = 0, next = First * SongSound.Rate; !_stop;)
+            {
+                _reopen = false;
+                try { if (Hear(ref next)) break; }
+                catch (Exception ex) when (ex is COMException or InvalidCastException)
+                {
+                    // No output, one that was unplugged, or one an app keeps to itself. Another usually takes over within a second.
+                    if (++tries > 3) { Log.WarnOnce("Listening for the words' timing", ex); break; }
+                }
+                Thread.Sleep(1000);
+            }
+        }
+        catch (Exception ex) { Log.WarnOnce("Listening for the words' timing", ex); }
+        if (!_stop && !_done) _gaveUp();
+    }
+
+    private bool _done;
+
+    /// <summary>Listens to the output that is the default now. True when that is over, false when another one should be opened.</summary>
+    private bool Hear(ref int next)
+    {
         IAudioClient? client = null;
         IAudioCaptureClient? capture = null;
         try
         {
             client = Speakers.Open();
-            if (Speakers.OpenLoopback(client, 5_000_000) is not { } format) return;
+            if (Speakers.OpenLoopback(client, 5_000_000) is not { } format) return true;
             var cid = Native.IID_IAudioCaptureClient;
             Marshal.ThrowExceptionForHR(client.GetService(ref cid, out var c));
             capture = (IAudioCaptureClient)c;
             var running = false;
 
             var bands = new VoiceBands(format.Rate, Heard);
-            var next = First * SongSound.Rate;
-            while (!_stop && _sound.Count < Enough * SongSound.Rate)
+            while (!_stop && !_reopen && _sound.Count < Enough * SongSound.Rate)
             {
                 Thread.Sleep(100);
                 // An open recording keeps the PC awake, so there is none while the song is paused.
@@ -94,15 +120,15 @@ internal sealed class SongEar : IDisposable
                 next = _sound.Count + Every * SongSound.Rate;
                 if (_match.Look(_sound) is not { } shift) continue;
                 Log.Info($"Words timed by ear after {_sound.Count / SongSound.Rate} s of song: {shift:+0.0;-0.0;0} s");
+                _done = true;
                 if (!_stop) _found(shift);
-                return;
+                return true;
             }
+            if (_sound.Count >= Enough * SongSound.Rate) Log.Info("Words not timed by ear: the sound never clearly fitted them");
+            return !_reopen || _sound.Count >= Enough * SongSound.Rate;
         }
-        // No sound device, one that was unplugged, or one an app keeps to itself: the words stay as they are.
-        catch (Exception ex) { Log.WarnOnce("Listening for the words' timing", ex); }
         finally
         {
-            if (_sound.Count >= Enough * SongSound.Rate) Log.Info("Words not timed by ear: the sound never clearly fitted them");
             try { client?.Stop(); } catch (COMException) { }
             if (capture is not null) Marshal.ReleaseComObject(capture);
             if (client is not null) Marshal.ReleaseComObject(client);

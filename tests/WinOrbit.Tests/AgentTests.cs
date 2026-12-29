@@ -154,6 +154,12 @@ public class AgentTests
         for (var i = 0; i < AgentBoard.MaxSessions + 3; i++) AgentBoard.Update(list, Ev("s" + i, AgentState.Done, 1), now.AddSeconds(i + 1));
         Assert.Equal(AgentBoard.MaxSessions, list.Count);
         Assert.Contains(list, s => s.Session == "ask");
+        Assert.Contains(list, s => s.Session == "s" + (AgentBoard.MaxSessions + 2));   // the newest is always there
+        // A finished one makes room before one that is still working.
+        AgentBoard.Update(list, Ev("busy", AgentState.Working, 1), now.AddMinutes(1));
+        for (var i = 0; i < 3; i++) AgentBoard.Update(list, Ev("late" + i, AgentState.Done, 1), now.AddMinutes(2 + i));
+        Assert.Contains(list, s => s.Session == "busy");
+        Assert.Contains(list, s => s.Session == "late2");
     }
 
     [Fact]

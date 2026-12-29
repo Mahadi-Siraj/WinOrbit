@@ -164,13 +164,17 @@ public partial class IslandWindow
             "Right" => System.Windows.Controls.Primitives.PlacementMode.Left,
             _ => System.Windows.Controls.Primitives.PlacementMode.Bottom,
         };
+        _menuOpen = true;
+        menu.Closed += (_, _) => { _menuOpen = false; _leftAt = DateTime.UtcNow; };
         menu.IsOpen = true;
     }
+
+    private bool _menuOpen;   // the island waits beside its own menu
 
     // ------------------------------------------------------------------ auto-hide
     private void PollAutoHide()
     {
-        if (!(S.AutoHide || _inTheWay) || _expanded || !IsVisible || CPeek.Visibility == Visibility.Visible || SatelliteShowing || _card || CHud.Visibility == Visibility.Visible) return;
+        if (!(S.AutoHide || _inTheWay) || _expanded || _menuOpen || !IsVisible || CPeek.Visibility == Visibility.Visible || SatelliteShowing || _card || CHud.Visibility == Visibility.Visible) return;
         if (!Native.GetCursorPos(out var p) || !Native.GetWindowRect(_hwnd, out var r)) return;
         var mon = Monitors.Find(Device);
         int cx = (r.Left + r.Right) / 2, cy = (r.Top + r.Bottom) / 2;
@@ -206,18 +210,20 @@ public partial class IslandWindow
 
     private void ArmAutoHide()
     {
-        if (S.AutoHide || _inTheWay) _hoverPoll.Start();
-        else { _hoverPoll.Stop(); SetAutoHidden(false); }
+        var on = S.AutoHide || _inTheWay;
+        if (on && IsVisible && Hub.Power.IsScreenShowing) _hoverPoll.Start(); else _hoverPoll.Stop();   // nobody can call it out of a dark screen
+        if (!on) SetAutoHidden(false);
     }
+
+    /// <summary>Past its edge by its whole depth, which on the left and right is the capsule's width.</summary>
+    private void Tuck(double width) => ShiftOut((SideEdge ? width : CollapsedHeight) + Offset().Y + 8, false);
 
     private void SetAutoHidden(bool hidden)
     {
         if (_autoHidden == hidden) return;
         _autoHidden = hidden;
         if (!hidden) _leftAt = DateTime.UtcNow;
-        var (_, oy) = Offset();
-        var depth = SideEdge ? Pill.ActualWidth : CollapsedHeight;
-        if (hidden) ShiftOut(depth + oy + 8, false);
+        if (hidden) Tuck(Pill.ActualWidth);
         else ShiftOut(0, true);   // drops back in with a little bounce
         Pill.IsHitTestVisible = !hidden;
         UpdateSkyLife();

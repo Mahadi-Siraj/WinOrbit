@@ -108,7 +108,8 @@ public partial class IslandWindow
     {
         try
         {
-            if (Services.ScreenshotWatcher.Folder() is not { } dir) return null;
+            var dir = Services.ScreenshotWatcher.Folder();
+            if (!Directory.Exists(dir)) return null;
             return new DirectoryInfo(dir).EnumerateFiles()
                 .Where(f => Services.ScreenshotWatcher.IsScreenshot(f.FullName))
                 .OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()?.FullName;

@@ -122,7 +122,10 @@ public class AiChatWireTests
     {
         Assert.Equal(new[] { "llama3.2", "qwen3" }, AiChat.ParseModels("""{"object":"list","data":[{"id":"llama3.2"},{"id":"qwen3"}]}"""));
         Assert.Equal(new[] { "mistral:latest" }, AiChat.ParseModels("""{"models":[{"name":"mistral:latest"}]}"""));
-        Assert.Empty(AiChat.ParseModels("<html>"));
+        Assert.Equal(["a/one", "b/two"], AiChat.ParseModels("""[{"id":"a/one"},{"id":"b/two"},3]"""));   // a bare list, as some services send
+        foreach (var other in new[] { "<html>", "5", """{"data":[{"id":"cut""" }) Assert.Throws<AiException>(() => AiChat.ParseModels(other));
+        Assert.Contains("no credit", AiChat.Friendly(400, """[{"error":{"message":"no credit"}}]""", "X"));
+        Assert.DoesNotContain("said", AiChat.Friendly(400, "[]", "X"));
     }
 
     [Theory]

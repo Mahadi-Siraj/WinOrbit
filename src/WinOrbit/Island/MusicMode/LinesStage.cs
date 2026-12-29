@@ -53,14 +53,19 @@ internal sealed class LinesStage : LyricStage
     protected override void Load()
     {
         _lines = Lines;
+        _plain = null;
         _timed = true;
         _rows = Lines.Select(l => new Row { Text = l.Text, Also = l.Also, Line = l }).ToList();
         Reset();
     }
 
+    private string? _plain;
+
     internal void ShowPlain(string text)
     {
+        if (text == _plain) { Relayout(); return; }   // another look or setting: the reader keeps their place
         Show([]);
+        _plain = text;
         _lines = [];
         _timed = false;
         _rows = text.Split('\n').Select(l => new Row { Text = l.Trim() }).ToList();
@@ -75,6 +80,7 @@ internal sealed class LinesStage : LyricStage
         foreach (var r in _rows) { r.Visual = null; r.Ink = null; r.Echoes.Clear(); }
         _laidOut = false;
         _hover = -1;
+        Cursor = null;
     }
 
     private double Letters => _timed ? Size * Unit : 30 * Unit;

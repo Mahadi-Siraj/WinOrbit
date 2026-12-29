@@ -229,6 +229,9 @@ public class FreshStartTests
         b.Looks.Clear();
         Assert.Single(a.Tune);
         Assert.Single(a.Looks);
+        // A copy shares no list with the original: a saved profile must not change with the desktop.
+        foreach (var p in typeof(IslandSettings).GetProperties().Where(p => p.CanWrite && p.PropertyType != typeof(string) && typeof(System.Collections.IEnumerable).IsAssignableFrom(p.PropertyType)))
+            Assert.NotSame(p.GetValue(a), p.GetValue(a.Clone()));
         Assert.Equal("Mine", Assert.Single(Services.ProfileService.ForDesktop(new IslandSettings(), a).Looks).Name);
     }
 

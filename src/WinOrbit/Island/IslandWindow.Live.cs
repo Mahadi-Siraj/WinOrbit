@@ -27,7 +27,7 @@ public partial class IslandWindow
     private int _lyricsVersion;
     private string _artKey = "";
     private int _lyricIndex = -1;
-    private bool _privShown;
+    private readonly HashSet<string> _privTold = [];
 
     private void InitLive()
     {
@@ -76,9 +76,10 @@ public partial class IslandWindow
         Pill.DragOver += OnDragOver;
         Pill.DragLeave += OnDragLeave;
         Pill.Drop += OnDrop;
+        if (S.PrivacyDot) NewUse(_privTold, Hub.Privacy.Camera, Hub.Privacy.Microphone, Hub.Privacy.Location, true);   // what was in use before WinOrbit started is no news
         UpdatePrivacyDot();
         OnMediaForLive();
-        IsVisibleChanged += (_, _) => UpdateGlanceLife();
+        IsVisibleChanged += (_, _) => { UpdateGlanceLife(); UpdateMonitorSubscription(); UpdateLyric(); ArmAutoHide(); };
         Hub.Power.ScreenChanged += OnScreenForLive;
     }
 
@@ -86,7 +87,7 @@ public partial class IslandWindow
     private void OnTimeChanged() { UpdateClock(); AlignClock(); }
 
     /// <summary>With the screen off or the PC locked nobody sees the bars, so they rest.</summary>
-    private void OnScreenForLive() => Dispatcher.BeginInvoke(() => { UpdateEqualizerDrive(); UpdateCallDrive(); UpdateGlanceLife(); CheckReminders(DateTime.Now); TellDayEnded(); });
+    private void OnScreenForLive() => Dispatcher.BeginInvoke(() => { UpdateEqualizerDrive(); UpdateCallDrive(); UpdateGlanceLife(); UpdateLyric(); ArmAutoHide(); CheckReminders(DateTime.Now); TellDayEnded(); });
 
     private void CleanupLive()
     {
@@ -291,19 +292,21 @@ public partial class IslandWindow
 
     public void OnBattery(int percent)
     {
-        var previous = _lastBattery ?? percent + 1;
+        var previous = _lastBattery ??= percent + 1;
+        var warns = S.BatteryAlerts && Hub.Power.OnAc != true;
+        if (warns && !CanSay) return;   // a level passed meanwhile is told at the next change
         _lastBattery = percent;
-        if (!S.BatteryAlerts || Hub.Power.OnAc == true || _expanded || !IsVisible) return;
+        if (!warns) return;
         if (PowerEvents.LowBatteryWarning(previous, percent) is { } level)
             ShowHud(Glyph.Warning, percent / 100.0, level <= 5 ? Lang.F($"Almost empty · {percent}%") : level <= 10 ? Lang.F($"Very low · {percent}%") : Lang.F($"Battery low · {percent}%"), Low, 6);
     }
 
     private void OnEnergySaver(int state)
     {
+        if (_expanded && _tab == "controls") RefreshQuick();
         if (!S.BatteryAlerts || _expanded || !IsVisible) return;
         var on = state > 0;
         ShowCard(GlyphLeaf, Lang.T("Energy saver"), on ? (state == 2 ? Lang.T("On · extra savings") : Lang.T("On")) : Lang.T("Off"), on ? Saver : Neutral, 2.4, toggle: on, switchColor: Saver);
-        if (_expanded && _tab == "controls") RefreshQuick();
     }
 
     /// <summary>Show a live activity on demand (Island settings › Preview), so you can see what each looks like.</summary>
@@ -456,6 +459,16 @@ public partial class IslandWindow
     }
 
     // ------------------------------------------------------------------ privacy dot
+    /// <summary>The use to announce, the camera before the rest, or null. What begins together is told in one note; what can't be said now is said later if it still goes on.</summary>
+    internal static (char Kind, string App)? NewUse(HashSet<string> told, IEnumerable<string> camera, IEnumerable<string> microphone, IEnumerable<string> location, bool canSay)
+    {
+        var now = camera.Select(a => 'c' + a).Concat(microphone.Select(a => 'm' + a)).Concat(location.Select(a => 'l' + a)).ToList();
+        told.IntersectWith(now);
+        if (!canSay || now.Find(k => !told.Contains(k)) is not { } first) return null;
+        told.UnionWith(now);
+        return (first[0], first[1..]);
+    }
+
     private void UpdatePrivacyDot()
     {
         var p = Hub.Privacy;
@@ -471,15 +484,14 @@ public partial class IslandWindow
         if (p.Camera.Count > 0) parts.Add(Lang.F($"Camera: {string.Join(", ", p.Camera)}"));
         if (p.Location.Count > 0) parts.Add(Lang.F($"Location: {string.Join(", ", p.Location)}"));
         CPriv.ToolTip = parts.Count > 0 ? string.Join("\n", parts) : null;
-        // Announce a new use once — except the microphone alone when the pill shows it anyway.
-        if (show && !_privShown && (p.Camera.Count > 0 || p.Location.Count > 0 || !S.CallPill))
+        // Announce each new use once, when the capsule can say it. Not the microphone when the pill shows it anyway.
+        if (NewUse(_privTold, S.PrivacyDot ? p.Camera : [], S.PrivacyDot && micDot ? p.Microphone : [], S.PrivacyDot ? p.Location : [], CanSay && !_card) is { } use)
         {
-            var (says, glyph) = p.Camera.Count > 0 ? (Lang.F($"{p.Camera[0]} is using your camera"), GlyphCam)
-                : p.Microphone.Count > 0 ? (Lang.F($"{p.Microphone[0]} is using your microphone"), GlyphMic)
-                : (Lang.F($"{p.Location[0]} is using your location"), "");
+            var (says, glyph) = use.Kind == 'c' ? (Lang.F($"{use.App} is using your camera"), GlyphCam)
+                : use.Kind == 'm' ? (Lang.F($"{use.App} is using your microphone"), GlyphMic)
+                : (Lang.F($"{use.App} is using your location"), "");
             Peek(glyph, says, 3);
         }
-        _privShown = show;
         RefreshCompact();
     }
 
@@ -495,7 +507,7 @@ public partial class IslandWindow
     private void TintFromArt()
     {
         var m = Hub.Media;
-        var key = m.Title + "|" + m.Artist + "|" + (m.Art?.GetHashCode() ?? 0);
+        var key = m.Title + "|" + m.Artist + "|" + (m.Art?.GetHashCode() ?? 0) + Hub.Theme.IsDark;
         if (key == _artKey) return;
         _artKey = key;
         Color? tint = null, second = null;
@@ -681,7 +693,7 @@ public partial class IslandWindow
                 _lyricIndex = i;
                 if (line is not null) { CTitle.Opacity = 0.25; Motion.To(CTitle, OpacityProperty, 1, 220); }
             }
-            if (m.IsPlaying && m.Rate > 0 && i + 1 < lines.Count)
+            if (m.IsPlaying && m.Rate > 0 && i + 1 < lines.Count && IsVisible && Hub.Power.IsScreenShowing)
             {
                 var wait = (lines[i + 1].At - pos) / m.Rate;
                 _lyricTimer!.Interval = wait < TimeSpan.FromMilliseconds(40) ? TimeSpan.FromMilliseconds(40) : wait;

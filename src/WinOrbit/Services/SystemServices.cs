@@ -336,7 +336,7 @@ public static class Audio
             var iid = typeof(IAudioEndpointVolume).GUID;
             return device.Activate(ref iid, 23, IntPtr.Zero, out var obj) == 0 ? (IAudioEndpointVolume)obj : null;
         }
-        catch { return null; }
+        catch (Exception ex) { Log.WarnOnce("Sound output", ex); return null; }
     }
 
     /// <summary>Master volume 0..1, or null when there is no output device.</summary>
@@ -357,7 +357,7 @@ public static class Audio
     public static void SetVolume(double value, bool quiet = false)
     {
         var ctx = quiet ? QuietContext : Guid.Empty;
-        Endpoint()?.SetMasterVolumeLevelScalar((float)Math.Clamp(value, 0, 1), ref ctx);
+        if (Endpoint()?.SetMasterVolumeLevelScalar((float)Math.Clamp(value, 0, 1), ref ctx) is { } failed and < 0) Log.WarnOnce("Setting the volume", Marshal.GetExceptionForHR(failed)!);
     }
 
     /// <summary>The output with this id, or the default one for null, to fade and give back; null when it isn't there.</summary>
@@ -370,7 +370,7 @@ public static class Audio
             if ((id is null ? enumerator.GetDefaultAudioEndpoint(0, 1, out device) : enumerator.GetDevice(id, out device)) != 0) return null;
             return Volume(device) is { } ep ? new EndpointLevel(ep, AudioDevices.IdOf(device)) : null;
         }
-        catch { return null; }
+        catch (Exception ex) { Log.WarnOnce("Sound output by its name", ex); return null; }
     }
 
     private static IAudioEndpointVolume? Volume(IMMDevice device)
@@ -759,12 +759,16 @@ public sealed class TimerService
         Changed?.Invoke();
     }
 
+    /// <summary>When the last one ran out, local time: earlier than its card when the PC slept.</summary>
+    internal DateTime Ended { get; private set; }
+
     internal void OnTick()
     {
         if (Mode != TimerMode.Stopwatch && Elapsed >= Total)
         {
             var finished = Mode;
             var late = Elapsed - Total;   // it ran out while the PC slept
+            Ended = DateTime.Now - late;
             Stop(false);
             _banked = TimeSpan.Zero;
             if (finished == TimerMode.Focus)

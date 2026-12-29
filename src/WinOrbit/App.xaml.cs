@@ -68,7 +68,7 @@ public partial class App : Application
         if (ArgAfter(e.Args, "--after") is { } before && int.TryParse(before, out var oldPid))
         {
             var waited = Stopwatch.StartNew();
-            try { using var old = Process.GetProcessById(oldPid); old.WaitForExit(10000); } catch { }   // the old copy may already have exited
+            try { using var old = Process.GetProcessById(oldPid); old.WaitForExit(40000); } catch { }   // the old copy may already have exited; one that finishes a recording needs up to 25 s
             _restartWait = waited.Elapsed;   // not part of start-up time
         }
         _mutex = new Mutex(true, MutexName, out var first);
@@ -128,14 +128,25 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += (_, ex) => Log.Error("Fatal exception", ex.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (_, ex) => { Log.Error("Background task", ex.Exception); ex.SetObserved(); };
 
-        // ---- services, in dependency order ----
-        if (AppPackage.Packaged) { Paths.Ensure(); AppPackage.ImportInstallerData(); }   // the Store build's first start keeps the installer version's setup
+        try { OpenServices(e.Args, requestedPage); }
+        catch (Exception ex)
+        {
+            // Without them nothing works and nothing shows. Closing keeps the count of failed starts, so safe mode comes.
+            Log.Error("Starting", ex);
+            MessageBox.Show(Lang.T("WinOrbit couldn’t start. Try again: after three failed starts it opens in safe mode, with the extras off."), "WinOrbit", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Shutdown(1);
+        }
+    }
+
+    /// <summary>The services, in dependency order.</summary>
+    private void OpenServices(string[] args, string? requestedPage)
+    {
         var store = new Store();
         store.Load();
         Hub.Store = store;
         if (store.IsFirstRun) store.Settings.General.LowMemoryMode = PcFit.ShortOfMemory(PcFit.MemoryGb());
         var failed = SafeStart.Begin();
-        _safe = failed >= SafeStart.Tries || e.Args.Contains("--safe", StringComparer.OrdinalIgnoreCase);
+        _safe = failed >= SafeStart.Tries || args.Contains("--safe", StringComparer.OrdinalIgnoreCase);
         if (_safe)
         {
             SafeStart.Enter(store.Settings);
@@ -170,7 +181,7 @@ public partial class App : Application
         Hub.Lyrics = new LyricsService(Hub.Net, () => Hub.Settings.Privacy)
         {
             Own = new OwnLyrics(Paths.Lyrics), Settings = () => Hub.Settings.MusicMode, TimingChanged = store.Save,
-            Listen = (words, reach, least, length, found) => PcFit.Saving ? null : SongEar.On(Hub.Media, Dispatcher, words, reach, least, length, found)
+            Listen = (words, reach, least, length, found, gaveUp) => PcFit.Saving ? null : SongEar.On(Hub.Media, Dispatcher, words, reach, least, length, found, gaveUp)
         };
         Hub.Privacy = new PrivacyIndicator(Dispatcher);
         Hub.Clipboard = new ClipboardHistory(store, () => Hub.Settings.Island);
@@ -220,7 +231,7 @@ public partial class App : Application
         if (store.IsFirstRun) SeedFirstRun();
         if (StarAsk.Begin(store.Settings.General, DateTime.Now)) store.Save();
 
-        _ = StartAsync(AppPackage.StartsQuietly(e.Args, AppPackage.StartedAtSignIn()), requestedPage);
+        _ = StartAsync(AppPackage.StartsQuietly(args, AppPackage.StartedAtSignIn()), requestedPage);
     }
 
     /// <summary>What a command line can ask for besides a page, the same for a running copy and one that starts for it.</summary>
@@ -242,7 +253,29 @@ public partial class App : Application
         return true;
     }
 
+    /// <summary>It got through its start. Until then, closing says nothing good about it and the count of failed starts stays.</summary>
+    private bool _started, _tray;
+
     private async Task StartAsync(bool fromStartup, string? page)
+    {
+        try { await OpenAsync(fromStartup, page); }
+        catch (Exception ex)
+        {
+            Log.Error("Starting", ex);
+            AddTray();   // a way in and out, whatever is missing
+        }
+    }
+
+    private void AddTray()
+    {
+        if (_tray) return;
+        _tray = true;
+        Hub.Shell.AddTray("WinOrbit");
+        Hub.Shell.TrayLeftClick += () => ShowMain(null);
+        Hub.Shell.TrayRightClick += ShowTrayMenu;
+    }
+
+    private async Task OpenAsync(bool fromStartup, string? page)
     {
         await Hub.Wallpaper.RefreshAsync(true);   // palette + backdrops before the glass appears
         Hub.Theme.Apply();
@@ -252,9 +285,7 @@ public partial class App : Application
         RegisterHotkeys();
         if (page is null) Hub.Island.Feedback.Startup();
         Hub.Day.TellEnded();
-        Hub.Shell.AddTray("WinOrbit");
-        Hub.Shell.TrayLeftClick += () => ShowMain(null);
-        Hub.Shell.TrayRightClick += ShowTrayMenu;
+        AddTray();
         Hub.Profiles.EvaluateEventRules();
         if (page == "pick-colour") Capture.ColourPick.StartSoon(600);
         else if (page == "copy-text") Capture.TextGrab.StartSoon(600);
@@ -271,6 +302,7 @@ public partial class App : Application
             _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => Dialogs.Message("WinOrbit opened an older save",
                 "Another program was using your settings or notes file, so your last changes may be missing for now. The newer file is safe: WinOrbit keeps a copy in its data folder before saving over it. If you haven't changed anything yet, restarting WinOrbit usually brings it back."));
         if (_safe) _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, TellSafe);
+        _started = true;
         _ = Task.Delay(SafeStart.Settles).ContinueWith(_ => SafeStart.Settled(), TaskScheduler.Default);
         Updates.Apply();   // the opt-in update check: nothing at all unless it's on (the Store build asks the Store)
         _ = WindowsIntegration.Startup.RefreshAsync();   // the Store build reads its startup task's state from Windows
@@ -431,7 +463,10 @@ public partial class App : Application
     private void TakeSnapshot() => TakeSnapshot(null);
     private void TakeSnapshot(string? folder)
     {
-        Design.Ui.After(450, () => _ = Snapshot.Take(string.IsNullOrWhiteSpace(folder) ? null : folder));
+        Design.Ui.After(450, async () =>
+        {
+            if (await Snapshot.Take(string.IsNullOrWhiteSpace(folder) ? null : folder) is null && string.IsNullOrWhiteSpace(folder)) Dialogs.Message("The screenshot couldn't be saved", "Check that the Screenshots folder can be reached and its drive has room.");
+        });
     }
 
     /// <summary>Open the launcher, or close it if it's already open.</summary>
@@ -540,9 +575,15 @@ public partial class App : Application
             var args = $"--after {Environment.ProcessId}" + (page is null ? " --startup" : $" --page {page}");
             Process.Start(new ProcessStartInfo(Environment.ProcessPath!, args) { UseShellExecute = false });
         }
-        catch (Exception ex) { Log.Error("Restart", ex); return; }
+        catch (Exception ex) { Log.Error("Restart", ex); Dialogs.Message("Couldn’t restart WinOrbit", "Quit it from its icon by the clock, then start it again."); return; }
         Log.Info("Restarting");
         Quit();
+    }
+
+    /// <summary>An unavailable device or a failed save must not skip the remaining shutdown steps.</summary>
+    private static void Stop(Action stop)
+    {
+        try { stop(); } catch (Exception ex) { Log.Error("Shutdown", ex); }
     }
 
     private bool _quitting;
@@ -563,13 +604,8 @@ public partial class App : Application
         // A recording is finished first, so quitting never leaves a broken video behind.
         try { await Capture.ScreenCapture.FinishAsync().WaitAsync(TimeSpan.FromSeconds(25)); }
         catch (Exception ex) { Log.WarnOnce("Finishing capture on exit", ex); }
-        // An unavailable device or a failed save must not skip the remaining shutdown steps.
-        static void Stop(Action stop)
-        {
-            try { stop(); } catch (Exception ex) { Log.Error("Shutdown", ex); }
-        }
         Exiting = true;
-        SafeStart.Settled();
+        if (_started) SafeStart.Settled();
         Stop(() => Hub.Day?.Close());
         Stop(() => Hub.Island?.Reminders.Close());
         Stop(() => Hub.Store.Flush());
@@ -610,8 +646,8 @@ public partial class App : Application
         base.OnSessionEnding(e);
         if (e.Cancel) return;
         Exiting = true;
-        SafeStart.Settled();
-        try { if (Capture.ScreenCapture.Recording) WaitOnScreen(Capture.ScreenCapture.FinishAsync(), TimeSpan.FromSeconds(4)); }
+        if (_started) SafeStart.Settled();
+        try { WaitOnScreen(Capture.ScreenCapture.FinishAsync(), TimeSpan.FromSeconds(4)); }
         catch (Exception ex) { Log.WarnOnce("Finishing capture at sign-out", ex); }
     }
 
@@ -627,7 +663,10 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         SystemParameters.StaticPropertyChanged -= OnSystemMotion;
-        try { Hub.Sleep?.Cancel(); Hub.Day?.Close(); Hub.Island?.Reminders.Close(); Hub.Store?.Flush(); } catch (Exception ex) { Log.Warn("Saving settings on exit: " + ex.Message); }
+        Stop(() => Hub.Sleep?.Cancel());
+        Stop(() => Hub.Day?.Close());
+        Stop(() => Hub.Island?.Reminders.Close());
+        Stop(() => Hub.Store?.Flush());
         try { Hub.Shell?.RemoveTray(); } catch (Exception ex) { Log.WarnOnce("Removing tray icon", ex); }
         _mutex?.Dispose();
         base.OnExit(e);

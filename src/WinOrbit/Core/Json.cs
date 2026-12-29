@@ -46,7 +46,13 @@ public static class Json
     internal static T? Read<T>(string path, out bool recovered, out bool unread, bool patient = false) where T : class
     {
         recovered = unread = false;
-        if (!File.Exists(path)) return null;
+        if (!File.Exists(path))
+        {
+            // Only settings and data have a previous save. Without the file itself it is the newest there is.
+            var kept = FromBackup<T>(path);
+            recovered = kept is not null;
+            return kept;
+        }
         try
         {
             return JsonSerializer.Deserialize<T>(ReadText(path, patient ? 480 : 120), ReadOptions)
@@ -71,7 +77,7 @@ public static class Json
     }
 
     /// <summary>Virus scanners, sync and backup tools can hold a file for a moment, so try again, waiting up to about twice <paramref name="longest"/> ms.</summary>
-    private static string ReadText(string path, int longest)
+    internal static string ReadText(string path, int longest)
     {
         for (var wait = 30; ; wait *= 2)
         {

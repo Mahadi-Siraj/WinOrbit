@@ -276,7 +276,7 @@ public sealed class QuickTile : Grid, IQuickToggle
         MouseRightButtonUp += (_, e) => { e.Handled = true; Secondary?.Invoke(); };
         KeyDown += (_, e) =>
         {
-            if (e.Key is Key.Space or Key.Enter) { e.Handled = true; Press(); Release(); Activate(new Point(ActualWidth / 2, ActualHeight / 2)); }
+            if (e.Key is Key.Space or Key.Enter) { e.Handled = true; if (e.IsRepeat) return; Press(); Release(); Activate(new Point(ActualWidth / 2, ActualHeight / 2)); }
             else if (e.Key == Key.Apps) { e.Handled = true; Secondary?.Invoke(); }
         };
     }

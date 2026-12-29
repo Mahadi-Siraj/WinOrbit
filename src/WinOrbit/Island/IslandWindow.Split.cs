@@ -466,6 +466,8 @@ public partial class IslandWindow
         {
             _twoDemo!.Stop();
             _twoDemo = null;
+            // A timer you began in these seconds is yours.
+            if (t is not { Mode: TimerMode.Countdown, Label: null } || t.Total != TimeSpan.FromMinutes(3) || t.Elapsed < TimeSpan.FromSeconds(7)) return;
             t.Stop(false);
             t.Reset();
             if (mode == TimerMode.Countdown) t.SetCountdown(total); else t.SetMode(mode);

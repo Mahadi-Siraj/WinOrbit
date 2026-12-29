@@ -118,7 +118,8 @@ internal sealed class EmberStage : SceneStage
             {
                 if (born < w.Sung.At || born >= w.Sung.End) continue;
                 var k = Math.Min(1, (born - w.Sung.At) / Math.Max(0.1, w.Sung.End - w.Sung.At));
-                var luck = Hash($"{(int)Math.Floor(turn)}{i}") % 1000 / 1000.0;
+                var mix = unchecked((uint)((int)Math.Floor(turn) * 73856093 ^ (i + 1) * 19349663) * 2654435761u);
+                var luck = (mix >> 8) % 1000 / 1000.0;
                 to.X = w.At.X + (_rtl ? w.Box.Right - w.Box.Width * k : w.Box.X + w.Box.Width * k) + _unit * (Math.Sin(age * 5 + i) * 10 + (luck - 0.5) * 46 * age);
                 to.Y = w.At.Y + _unit * (Size * (0.25 - luck * 0.7) - (40 + luck * 62) * Out(age));
                 dot.Opacity = Math.Min(1, age * 8) * (1 - age);

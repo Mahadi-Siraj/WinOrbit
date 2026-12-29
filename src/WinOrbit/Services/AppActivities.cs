@@ -126,11 +126,14 @@ public sealed class AppActivity
     /// <summary>A countdown as a clock: 9:05, 1:02:00; never below 0:00.</summary>
     internal static string Left(TimeSpan t) => Fmt.Clock(TimeSpan.FromSeconds(Math.Ceiling(t.TotalSeconds)));
 
+    /// <summary>When this countdown began: an activity can run one after the other.</summary>
+    internal DateTime? CountsFrom { get; set; }
+
     /// <summary>How full the ring is: the progress, or for a countdown how much of its time is left.</summary>
     public double Ring(DateTime nowUtc) => Look switch
     {
         ActivityLook.Progress => Progress,
-        ActivityLook.Countdown when Until > Started => Math.Clamp((Until - nowUtc).TotalSeconds / (Until - Started).TotalSeconds, 0, 1),
+        ActivityLook.Countdown when Until > (CountsFrom ?? Started) => Math.Clamp((Until - nowUtc).TotalSeconds / (Until - (CountsFrom ?? Started)).TotalSeconds, 0, 1),
         _ => 1,
     };
 }
@@ -138,12 +141,12 @@ public sealed class AppActivity
 /// <summary>
 /// The live activities apps run through the pipe: at most two per program and four in all, each owned by the program
 /// that started it (one program can't change another's, even with the same name). An activity nobody updates for ten
-/// minutes ends by itself. Nothing is written to disk.
+/// minutes ends by itself, and a countdown soon after it has run out. Nothing is written to disk.
 /// </summary>
 public sealed class ActivityBoard
 {
     internal const int PerSender = 2, Total = 4;
-    internal static readonly TimeSpan Idle = TimeSpan.FromMinutes(10);
+    internal static readonly TimeSpan Idle = TimeSpan.FromMinutes(10), RunOut = TimeSpan.FromSeconds(30);
 
     private readonly List<AppActivity> _items = new();
     public IReadOnlyList<AppActivity> Items => _items;
@@ -205,6 +208,8 @@ public sealed class ActivityBoard
         if (u.Tint is not null) a.Tint = u.Tint;
         if (u.Look is { } look)
         {
+            // "25 minutes left" sent again a minute later as "24" is the same countdown.
+            if (look == ActivityLook.Countdown && (a.Look != look || (a.Until - u.Until).Duration() > TimeSpan.FromSeconds(2))) a.CountsFrom = nowUtc;
             a.Look = look;
             a.Progress = u.Progress;
             a.Value = u.Value;
@@ -214,10 +219,10 @@ public sealed class ActivityBoard
         return a;
     }
 
-    /// <summary>Ends activities that haven't been updated for <see cref="Idle"/>. True when any left.</summary>
+    /// <summary>Ends activities that haven't been updated for <see cref="Idle"/>, and countdowns once they have run out. True when any left.</summary>
     public bool Prune(DateTime nowUtc, bool raise = true)
     {
-        var n = _items.RemoveAll(a => nowUtc - a.Updated > Idle);
+        var n = _items.RemoveAll(a => a.Look == ActivityLook.Countdown ? nowUtc - a.Until > RunOut : nowUtc - a.Updated > Idle);
         if (n > 0 && raise) Changed?.Invoke();
         return n > 0;
     }

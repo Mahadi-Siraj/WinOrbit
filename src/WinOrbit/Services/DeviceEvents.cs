@@ -118,7 +118,7 @@ public sealed class DeviceEvents : IDisposable
         _netOn = on;
         if (on)
         {
-            _net = ReadNetwork();
+            _net = ReadNetwork() ?? (NetKind.None, "");
             _netKnown = true;
             _netDebounce = new DispatcherTimer(DispatcherPriority.Normal, _ui) { Interval = TimeSpan.FromSeconds(0.5) };
             _netDebounce.Tick += (_, _) => { _netDebounce!.Stop(); CheckNetwork(); CheckReach(false); };
@@ -158,7 +158,7 @@ public sealed class DeviceEvents : IDisposable
 
     private void CheckNetwork()
     {
-        var now = ReadNetwork();
+        if (ReadNetwork() is not { } now) return;
         var before = _net;
         _net = now;
         if (!_netKnown || now == before) return;
@@ -355,10 +355,11 @@ public sealed class DeviceEvents : IDisposable
     private static bool StillUp(string name)
     {
         try { return NetworkInformation.GetConnectionProfiles().Any(p => p.ProfileName == name && p.GetNetworkConnectivityLevel() != NetworkConnectivityLevel.None); }
-        catch { return false; }
+        catch (Exception ex) { Log.WarnOnce("Network connections", ex); return true; }   // can't tell: no card about it
     }
 
-    private static (NetKind Kind, string Name) ReadNetwork()
+    /// <summary>Null when Windows gives no answer.</summary>
+    private static (NetKind Kind, string Name)? ReadNetwork()
     {
         try
         {
@@ -367,7 +368,7 @@ public sealed class DeviceEvents : IDisposable
             var kind = p.IsWlanConnectionProfile ? NetKind.WiFi : KindOf(p.NetworkAdapter?.IanaInterfaceType ?? 0);
             return (kind, p.ProfileName ?? "");
         }
-        catch { return (NetKind.None, ""); }
+        catch (Exception ex) { Log.WarnOnce("Network connection", ex); return null; }
     }
 
     // ------------------------------------------------------------------ Bluetooth

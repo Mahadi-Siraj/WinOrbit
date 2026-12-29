@@ -235,7 +235,7 @@ public partial class IslandWindow
     private void Poke() { if (_expanded) ArmCollapse(); }
 
     // A pointer resting on the open island (reading the weather, say) keeps it open; leaving starts the short count.
-    private bool BusyInside => _pinned || _dragging || _seekDragging || Pill.IsMouseOver || NotesBox.IsKeyboardFocusWithin || CalAdd.IsKeyboardFocusWithin || _day?.Box?.IsKeyboardFocusWithin == true || _dayMenu is not null
+    private bool BusyInside => _pinned || _menuOpen || _dragging || _seekDragging || Pill.IsMouseOver || NotesBox.IsKeyboardFocusWithin || CalAdd.IsKeyboardFocusWithin || _day?.Box?.IsKeyboardFocusWithin == true || _dayMenu is not null
         || (_tab == "ai" && (Hub.AiChat.Busy || TabAi.IsKeyboardFocusWithin));   // typing to the AI, or its answer is still coming
 
     /// <summary>Keyboard interaction is opt-in: only then does the island accept focus.</summary>
@@ -245,13 +245,23 @@ public partial class IslandWindow
         _interactive = on;
         if (on)
         {
+            var front = Native.GetForegroundWindow();
+            _typedIn = front == _hwnd ? IntPtr.Zero : front;
             Native.RemoveExStyle(_hwnd, Native.WS_EX_NOACTIVATE);
             Activate();
             Focus();
             Keyboard.Focus(this);
         }
-        else Native.AddExStyle(_hwnd, Native.WS_EX_NOACTIVATE);
+        else
+        {
+            // Give the keyboard back to where you were typing, unless you have clicked somewhere else since.
+            if (_typedIn != IntPtr.Zero && Native.GetForegroundWindow() == _hwnd && Native.IsWindow(_typedIn)) Native.SetForegroundWindow(_typedIn);
+            _typedIn = IntPtr.Zero;
+            Native.AddExStyle(_hwnd, Native.WS_EX_NOACTIVATE);
+        }
     }
+
+    private IntPtr _typedIn;
 
     private void OnKey(object sender, KeyEventArgs e)
     {

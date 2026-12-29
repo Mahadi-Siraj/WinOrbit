@@ -17,7 +17,7 @@ public partial class IslandWindow
     /// <summary>The check mark's length in strokes: one dash that slides in to draw it.</summary>
     private const double CheckLength = 8;
 
-    private readonly List<(Action Show, DateTime At)> _owed = [];
+    private readonly List<(Action Show, DateTime At, bool Keeps)> _owed = [];
 
     private void InitFinish() => IsVisibleChanged += (_, _) => { if (IsVisible) PayOwed(); else NextWaiting(); };   // hidden: only noted
 
@@ -63,23 +63,28 @@ public partial class IslandWindow
     }
 
     /// <summary>Shows an ending now, or once the island closes or comes back, so that one you could not see is not lost.</summary>
-    private void ShowOrOwe(Action show)
+    private void ShowOrOwe(Action show, bool keeps = false)
     {
-        if (_expanded || !IsVisible || _card && _cardStays) Owe(show);
+        if (!CanSay) Owe(show, keeps);
         else show();
     }
 
-    private void Owe(Action show)
+    internal bool CanSay => !_expanded && IsVisible && !(_card && _cardStays);
+
+    /// <summary>After quiet or hidden time: what there was meanwhile. It is told however late the island comes back.</summary>
+    internal void TellMissed(string missed) => ShowOrOwe(() => ShowCard(Glyph.Info, Lang.T("Meanwhile"), missed, AccentColor(), 7), keeps: true);
+
+    private void Owe(Action show, bool keeps = false)
     {
-        if (_owed.Count == 4) _owed.RemoveAt(0);
-        _owed.Add((show, DateTime.UtcNow));
+        if (_owed.Count == 4) _owed.RemoveAt(Math.Max(0, _owed.FindIndex(o => !o.Keeps)));
+        _owed.Add((show, DateTime.UtcNow, keeps));
     }
 
     /// <summary>One at a time, oldest first: the end of each card brings the next, and none covers a cover still on its way back.</summary>
     private void PayOwed()
     {
         if (NextWaiting()) return;   // what asks you something goes before news
-        _owed.RemoveAll(o => !StillNews(DateTime.UtcNow - o.At));
+        _owed.RemoveAll(o => !o.Keeps && !StillNews(DateTime.UtcNow - o.At));
         if (_expanded || !IsVisible || _card || _flying || _owed.Count == 0) return;
         var show = _owed[0].Show;
         _owed.RemoveAt(0);

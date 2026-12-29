@@ -106,7 +106,11 @@ internal static class DataBackup
             Commit(root, stage.FullName, staged);
             return new(skipped, aiPaused, leftOut);
         }
-        finally { stage.Delete(true); }
+        finally
+        {
+            // Everything is in place by now: a scanner that still reads a copy here must not turn that into "Restore failed".
+            try { stage.Delete(true); } catch (Exception ex) { Log.WarnOnce("Removing restore files", ex); }
+        }
     }
 
     private static void Commit(string root, string stage, IEnumerable<string> names)
@@ -160,13 +164,14 @@ internal static class DataBackup
     /// </summary>
     internal static bool KeepAccess(AppSettings settings, AppSettings current)
     {
-        var (looks, muted, hidden) = (settings.Island.Looks, settings.Island.NotificationMuted, settings.Island.HiddenPlayers);
+        var (looks, muted, hidden, events, keep) = (settings.Island.Looks, settings.Island.NotificationMuted, settings.Island.HiddenPlayers, settings.Island.EventReminders, settings.Island.KeepReminders);
         settings.Island = ProfileService.ForDesktop(settings.Island, current.Island);
         settings.Island.Looks = [.. looks.Take(Island.IslandLook.MostSaved).Select(l => l.Clean())];
-        (settings.Island.NotificationMuted, settings.Island.HiddenPlayers) = (muted, hidden);
+        (settings.Island.NotificationMuted, settings.Island.HiddenPlayers, settings.Island.EventReminders, settings.Island.KeepReminders) = (muted, hidden, events, keep);
         settings.General.LiveGlass = current.General.LiveGlass;
         StarAsk.Keep(current.General, settings.General);
         settings.LiveWallpaperCapture = current.LiveWallpaperCapture;
+        settings.BrightnessBeforeProfile = current.BrightnessBeforeProfile;   // this screen's
         settings.Rainmeter.CustomExePath = current.Rainmeter.CustomExePath;   // a program to start on this PC
         settings.Automation.Enabled = current.Automation.Enabled;             // the rules come back; running them is this PC's choice
         settings.Capture.SystemSound &= current.Capture.SystemSound;          // a backup may stop sound recording, never start it

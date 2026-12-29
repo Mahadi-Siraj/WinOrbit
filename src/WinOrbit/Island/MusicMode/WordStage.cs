@@ -81,7 +81,8 @@ internal abstract class WordStage : SceneStage
     protected Point Middle => new(ActualWidth / 2, ActualHeight / 2);
 
     /// <summary>The line set in at most <paramref name="rows"/> rows, small enough to fit <paramref name="room"/>.</summary>
-    protected Word[] Lay(IReadOnlyList<SungWord> words, double size, FontWeight weight, int rows, double room, FontStyle style = default, FontFamily? family = null)
+    /// <param name="rtl">Which way the whole line runs, when these are only some of its words.</param>
+    protected Word[] Lay(IReadOnlyList<SungWord> words, double size, FontWeight weight, int rows, double room, FontStyle style = default, FontFamily? family = null, bool? rtl = null)
     {
         for (var again = false; ; again = true)
         {
@@ -92,7 +93,7 @@ internal abstract class WordStage : SceneStage
             var wide = new double[row[^1] + 1];
             for (var i = 0; i < set.Length; i++) wide[row[i]] += widths[i] + (wide[row[i]] > 0 ? gap : 0);
             if (!again && wide.Max() > room) { size *= room / wide.Max(); continue; }
-            var mirror = RightToLeft(words[0].Text) ? -1 : 1;
+            var mirror = rtl ?? RightToLeft(LyricTiming.Join(words.Select(w => w.Text))) ? -1 : 1;
             var laid = new Word[set.Length];
             var x = 0.0;
             for (var i = 0; i < set.Length; i++)
@@ -106,12 +107,12 @@ internal abstract class WordStage : SceneStage
     }
 
     /// <summary>The words as large as they go in a box, in up to <paramref name="most"/> rows.</summary>
-    protected Word[] Fill(IReadOnlyList<SungWord> words, Size room, double size, FontWeight weight, FontFamily family, int most = 3, FontStyle style = default)
+    protected Word[] Fill(IReadOnlyList<SungWord> words, Size room, double size, FontWeight weight, FontFamily family, int most = 3, FontStyle style = default, bool? rtl = null)
     {
         Word[]? best = null;
         for (var rows = 1; rows <= Math.Min(most, words.Count); rows++)
         {
-            var laid = Lay(words, Math.Min(size, room.Height / (rows * 1.16)), weight, rows, room.Width, style, family);
+            var laid = Lay(words, Math.Min(size, room.Height / (rows * 1.16)), weight, rows, room.Width, style, family, rtl);
             if (best is null || laid[0].Set.Size > best[0].Set.Size * 1.02) best = laid;
         }
         return best!;

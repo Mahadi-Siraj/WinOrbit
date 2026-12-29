@@ -210,6 +210,22 @@ public class IcsImportTests
     }
 
     [Fact]
+    public void One_moved_date_on_its_own_leaves_the_rest_of_the_series()
+    {
+        var all = Import([], Ev("UID:s", "DTSTART:20261119T090000", "RRULE:FREQ=DAILY;COUNT=3"));
+        all[2].TravelMinutes = 20;
+        var moved = Ev("UID:s", "RECURRENCE-ID:20261120T080000Z", "DTSTART:20261125T150000", "SUMMARY:Moved");
+        Import(all, moved);
+        Assert.Equal([19, 21, 25], all.Select(e => e.Date.Day));
+        Assert.Equal(20, all.Single(e => e.Date.Day == 21).TravelMinutes);
+        Import(all, moved);   // the same mail opened twice
+        Assert.Equal([19, 21, 25], all.Select(e => e.Date.Day));
+        // The whole series again, with the change in it: everything is replaced, nothing doubled.
+        Import(all, Ev("UID:s", "DTSTART:20261119T090000", "RRULE:FREQ=DAILY;COUNT=3"), moved);
+        Assert.Equal([19, 21, 25], all.Select(e => e.Date.Day).Order());
+    }
+
+    [Fact]
     public void Old_copies_stay_when_the_file_says_nothing_new_about_them()
     {
         // Older than the window (history, not a change) and unreadable (we don't know).

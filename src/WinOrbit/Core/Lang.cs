@@ -96,7 +96,7 @@ internal static class Lang
     internal static IEnumerable<string> OwnCodes()
     {
         try { return Directory.Exists(Folder) ? [.. Directory.EnumerateFiles(Folder, "*.json").Select(f => Path.GetFileNameWithoutExtension(f)).Where(IsCode)] : []; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Core.Log.WarnOnce("Your own languages", ex); return []; }
     }
 
     /// <summary>What can be chosen: "auto" (the language of Windows) first, then every language there is a file for, by its own name.</summary>
@@ -129,14 +129,12 @@ internal static class Lang
         try
         {
             if (!File.Exists(settings)) return null;
-            using var doc = JsonDocument.Parse(File.ReadAllBytes(settings).AsMemory().TrimBom(), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            using var doc = JsonDocument.Parse(Core.Json.ReadText(settings, 480), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
             return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("General", out var g) && g.ValueKind == JsonValueKind.Object
                 && g.TryGetProperty("Language", out var l) && l.ValueKind == JsonValueKind.String ? l.GetString() : null;
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { return null; }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { Core.Log.WarnOnce("Reading the chosen language", ex); return null; }
     }
-
-    private static ReadOnlyMemory<byte> TrimBom(this Memory<byte> bytes) => bytes.Span.StartsWith("\uFEFF"u8) ? bytes[3..] : bytes;
 
     /// <summary>Loads a language. English needs no file.</summary>
     internal static void Use(string code)

@@ -156,7 +156,7 @@ internal sealed partial class ClockWidget : WidgetView
     private FrameworkElement BuildAmbientDate(Viewbox box)
     {
         var sp = new StackPanel();
-        var day = T(13, FontWeights.SemiBold, "T.Accent");
+        var day = T(13, FontWeights.SemiBold, "T.AccentText");
         var num = T(64, FontWeights.SemiBold);
         num.Margin = new Thickness(-3, -10, 0, -8);
         var rest = T(15, FontWeights.Normal, "T.Text2");
@@ -228,7 +228,7 @@ internal sealed partial class ClockWidget : WidgetView
         var side = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(18, 0, 0, 0) };
         var day = T(15, FontWeights.SemiBold);
         var date = T(13, FontWeights.Normal, "T.Text2");
-        var ampm = T(12, FontWeights.SemiBold, "T.Accent");
+        var ampm = T(12, FontWeights.SemiBold, "T.AccentText");
         ampm.Margin = new Thickness(0, 6, 0, 0);
         side.Children.Add(day); side.Children.Add(date); side.Children.Add(ampm);
         g.Children.Add(hh); g.Children.Add(mm.At(1, 0)); g.Children.Add(side.At(0, 1, 2));
@@ -350,7 +350,7 @@ internal sealed partial class ClockWidget : WidgetView
         panel.Children.Add(off); panel.Children.Add(on);
         var line = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 0) };
         var date = T(13, FontWeights.SemiBold, "T.Text2", MonoFont);
-        var ampm = T(13, FontWeights.SemiBold, "T.Accent", MonoFont);
+        var ampm = T(13, FontWeights.SemiBold, "T.AccentText", MonoFont);
         ampm.Margin = new Thickness(12, 0, 0, 0);
         line.Children.Add(date); line.Children.Add(ampm);
         sp.Children.Add(panel); sp.Children.Add(line);

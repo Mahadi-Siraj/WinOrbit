@@ -103,7 +103,7 @@ public sealed class IslandPipe : IDisposable
             if (FromAnotherComputer(pipe)) { Log.Warn("Island pipe: refused a connection from another computer"); return; }
             var line = await ReadLine(pipe, timeout.Token).ConfigureAwait(false);
             var sender = Sender(pipe);
-            if (sender is null) reply = "error: could not identify the sending program";
+            if (sender is null) { reply = "error: could not identify the sending program"; Log.Warn("Island pipe: a message was dropped because its program had gone (keep the pipe open until the answer)"); }
             else if (line is null) reply = $"error: send one line of JSON, at most {MaxBytes} bytes";
             else if (AgentEvent.Parse(line, out var isAgent, out var agentError) is { } ev)
             {

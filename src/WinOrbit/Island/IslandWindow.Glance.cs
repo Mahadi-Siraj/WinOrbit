@@ -137,8 +137,8 @@ public partial class IslandWindow
     private void OnStatusBattery(int _) => Dispatcher.BeginInvoke(UpdateStatus);
     private void OnStatusPower(bool _) => Dispatcher.BeginInvoke(UpdateStatus);
 
-    /// <summary>"wifi", "ethernet" or "none" for the connection Windows uses for the internet right now.</summary>
-    private static string ReadConnection()
+    /// <summary>"wifi", "ethernet" or "none" for the connection Windows uses for the internet right now; null when it gives no answer.</summary>
+    private static string? ReadConnection()
     {
         try
         {
@@ -146,7 +146,7 @@ public partial class IslandWindow
             if (p is null || p.GetNetworkConnectivityLevel() == NetworkConnectivityLevel.None) return "none";
             return p.IsWlanConnectionProfile ? "wifi" : "ethernet";
         }
-        catch { return "none"; }
+        catch (Exception ex) { Core.Log.WarnOnce("Network status", ex); return null; }
     }
 
     /// <summary>How full the little battery is drawn (0–1) and the colour key for its fill.</summary>
@@ -156,10 +156,13 @@ public partial class IslandWindow
         return (Math.Max(fill, 0.08), charging ? "T.Good" : percent <= 20 ? "T.Danger" : "T.Text");
     }
 
+    private string _statusConn = "none";
+
     private void UpdateStatus()
     {
         if (_status is null || !_statusLive) return;
-        var conn = ReadConnection();
+        var conn = ReadConnection() ?? _statusConn;
+        _statusConn = conn;
         _statusWifi!.Visibility = conn == "wifi" ? Visibility.Visible : Visibility.Collapsed;
         _statusNetGlyph!.Visibility = conn == "wifi" ? Visibility.Collapsed : Visibility.Visible;
         _statusNetGlyph.Text = conn == "ethernet" ? GlyphEthernet : GlyphWifiOff;

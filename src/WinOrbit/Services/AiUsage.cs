@@ -304,6 +304,8 @@ public sealed class AiUsage : IDisposable
         return Fmt.Length((int)Math.Ceiling(t.TotalMinutes));
     }
 
+    private long _waitsSince;
+
     /// <summary>Follow new writes while someone is looking (the Usage tab is open); stop when they aren't.</summary>
     public void Watch(bool on)
     {
@@ -324,12 +326,18 @@ public sealed class AiUsage : IDisposable
         }
     }
 
-    /// <summary>Claude Code writes several lines per reply: wait for a quiet second, then read once.</summary>
+    /// <summary>Claude Code writes several lines per reply: wait for a quiet second, then read once. Several busy sessions never leave one, so five seconds are the most it waits.</summary>
     private void Soon()
     {
-        _debounce ??= new System.Threading.Timer(_ => _ = RefreshAsync());
-        _debounce.Change(1200, Timeout.Infinite);
+        lock (_watchers)   // every folder's watcher calls from a thread of its own
+        {
+            if (_waitsSince == 0) _waitsSince = Environment.TickCount64;
+            _debounce ??= new System.Threading.Timer(_ => { lock (_watchers) _waitsSince = 0; _ = RefreshAsync(); });
+            _debounce.Change(WaitFor(Environment.TickCount64 - _waitsSince), Timeout.Infinite);
+        }
     }
+
+    internal static long WaitFor(long waited) => Math.Clamp(5000 - waited, 0, 1200);
 
     public void Dispose()
     {

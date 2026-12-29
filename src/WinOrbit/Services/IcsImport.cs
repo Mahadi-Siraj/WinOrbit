@@ -100,7 +100,7 @@ public static class IcsImport
         var changed = new HashSet<(string, DateTime)>();
         foreach (var c in changes)
             if (series.TryGetValue(c.Uid, out var start)) changed.Add((c.Uid, c.Original.Beside(start, local).Date));
-            else if (c.Cancelled) replaces.Add((c.Uid, c.Original.In(local).Date));   // the file has only this date of the series
+            else replaces.Add((c.Uid, c.Original.In(local).Date));   // the file has only this date of the series: the others stay
 
         // Days are worked out in the event's own zone and only then converted, so look a little past both ends.
         var (first, last) = (from.AddDays(-MaxDaysPerEvent - 2), until.AddDays(2));
@@ -362,7 +362,10 @@ public static class IcsImport
                 (e.TravelMinutes, e.Countdown) = (old.TravelMinutes, old.Countdown);
                 if (old.Start == e.Start && old.Date == e.Date) e.Id = old.Id;   // the same event: its card isn't shown a second time
             }
-        all.RemoveAll(e => e.Uid is not null && (uids.Contains(e.Uid) || replaces is not null && (replaces.Contains((e.Uid, null)) || replaces.Contains((e.Uid, e.Date)))));
+        // A file that holds only some dates of a series says nothing about the rest: they stay, apart from a copy of what comes in now.
+        var some = (replaces ?? new HashSet<(string Uid, DateTime? Day)>()).Where(r => r.Day is not null && !replaces!.Contains((r.Uid, null))).Select(r => r.Uid).ToHashSet(StringComparer.Ordinal);
+        all.RemoveAll(e => e.Uid is not null && (replaces?.Contains((e.Uid, null)) == true || replaces?.Contains((e.Uid, e.Date)) == true
+            || uids.Contains(e.Uid) && (!some.Contains(e.Uid) || imported.Any(n => n.Uid == e.Uid && n.Date == e.Date && n.Time == e.Time))));
         // Events without a UID: skip exact repeats of what is already there.
         var added = 0;
         foreach (var e in imported)
