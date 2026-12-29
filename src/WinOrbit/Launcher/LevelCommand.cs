@@ -132,9 +132,12 @@ internal static class LevelCommand
 
         LauncherItem Row(string title, string about, string glyph, Action run) => new()
         {
-            Kind = ItemKind.Action, Key = "act:level", Glyph = glyph, Score = c.Sure ? 10_000 : 640, Title = title, Subtitle = about, Run = run
+            Kind = ItemKind.Action, Key = "act:level", Glyph = glyph, Score = c.Sure ? 10_000 : WordScore, Title = title, Subtitle = about, Run = run
         };
     }
+
+    /// <summary>"Next" or "mute" alone may be the start of a file's name.</summary>
+    internal const double WordScore = 640;
 
     private static void Say(string glyph, string text) => Hub.Island.Peek(glyph, text);
 

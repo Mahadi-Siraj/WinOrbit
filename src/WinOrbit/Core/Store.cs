@@ -65,7 +65,25 @@ public static class Log
 
     public static void Info(string message) => Write("INFO", message);
     public static void Warn(string message) => Write("WARN", message);
-    public static void Error(string message, Exception? ex = null) => Write("ERROR", ex is null ? message : $"{message}: {ex.GetType().Name}: {ex.Message}");
+    /// <summary>What kind of error it was, for places where its own words can name somebody's file or address.</summary>
+    internal static string Kind(Exception ex) => ex.GetType().Name + (ex is System.ComponentModel.Win32Exception w ? $" {w.NativeErrorCode}" : ex is IOException ? $" 0x{ex.HResult:X8}" : "");
+
+    public static void Error(string message, Exception? ex = null) => Write("ERROR", ex is null ? message : $"{message}: {ex.GetType().Name}: {ex.Message}{Where(ex)}");
+
+    /// <summary>The methods of WinOrbit it came through, innermost first: names only, never a path or what they worked on.</summary>
+    internal static string Where(Exception ex)
+    {
+        try
+        {
+            var own = new System.Diagnostics.StackTrace(ex, false).GetFrames().Select(f => f.GetMethod())
+                .Where(m => m?.DeclaringType?.Assembly == typeof(Log).Assembly).Select(m => $"{m!.DeclaringType!.Name}.{m.Name}").Take(3).ToArray();
+            return own.Length == 0 ? "" : " (in " + string.Join(" < ", own) + ")";
+        }
+        catch { return ""; }
+    }
+
+    private static string? _last;
+    private static int _again;
 
     private static readonly HashSet<string> Reported = new();
 
@@ -86,10 +104,14 @@ public static class Log
         {
             lock (Gate)
             {
+                // Something that goes wrong on every frame would push everything else out of the log.
+                if (_last == level + message) { _again++; return; }
+                var again = _again > 0 ? $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} INFO The line above came {_again} more times{Environment.NewLine}" : "";
+                (_last, _again) = (level == "INFO" ? null : level + message, 0);
                 Directory.CreateDirectory(Paths.Logs);
                 var f = new FileInfo(File_);
                 if (f.Exists && f.Length > 512 * 1024) File.Move(File_, File_ + ".old", true);
-                File.AppendAllText(File_, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {level} {message}{Environment.NewLine}");
+                File.AppendAllText(File_, $"{again}{DateTime.Now:yyyy-MM-dd HH:mm:ss} {level} {message}{Environment.NewLine}");
             }
         }
         catch { /* logging must never crash the app */ }

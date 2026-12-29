@@ -53,7 +53,7 @@ internal static partial class PrayerCommand
         var all = string.Join(" · ", times.Select((t, i) => $"{PrayerTimes.Name((Prayer)i, t.DayOfWeek)} {Prayers.Time(t)}"));
         return new LauncherItem
         {
-            Kind = ItemKind.Calc, Key = "prayer", Title = $"{name} {Prayers.Time(next.At)}, {PrayerTimes.In(next.At - now)}", Subtitle = all, Glyph = Design.Glyph.Clock, Score = 10_000,
+            Kind = ItemKind.Calc, Key = "prayer", Title = $"{name} {Prayers.Time(next.At)}, {PrayerTimes.In(next.At - now)}", Subtitle = all, Glyph = Design.Glyph.Clock, Score = 10_000, Copies = true,
             Run = () => System.Windows.Clipboard.SetText(all)
         };
     }

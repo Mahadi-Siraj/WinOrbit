@@ -62,7 +62,8 @@ internal static partial class OwnWords
     /// <summary>What is wrong with a name, or null.</summary>
     internal static string? Wrong(string name, IEnumerable<LauncherWord> others) =>
         name.Length == 0 ? Lang.T("Give it a word to type.") : name.Length > LongestName ? Lang.F($"At most {LongestName} characters.")
-        : name[0] == '/' ? Lang.T("Words that start with / are the launcher's own.") : others.Any(w => w.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ? Lang.T("You already have that word.") : null;
+        : name[0] == '/' ? Lang.T("Words that start with / are the launcher's own.")
+        : ShelfSearch.Term(name) is not null || ClipSearch.Term(name) is not null || FileSearch.Term(name + " x") is not null ? Lang.T("The launcher uses that word itself.") : others.Any(w => w.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ? Lang.T("You already have that word.") : null;
 
     /// <summary>One line under the word: "Work folder · Spotify · timer 50 min".</summary>
     internal static string Says(LauncherWord word) => string.Join(" · ", word.Steps.Select(Short));
@@ -95,8 +96,11 @@ internal static partial class OwnWords
     private static readonly string[][] Pairs =
     [
         ["Switch to light mode", "Switch to dark mode"], ["Turn night light on", "Turn night light off"], ["Keep the PC awake", "Stop keeping the PC awake"],
-        ["Show widgets", "Hide widgets"], ["Mute microphone", "Unmute microphone"]
+        ["Show widgets", "Hide widgets"], ["Mute microphone", "Unmute microphone"], ["Magnifying lens", "Close the magnifying lens"],
+        ["Sleep timer: stop the music in 30 min", "Stop the sleep timer"], ["Record the screen"]
     ];
+    /// <summary>Away from the launcher's list while the screen is being recorded.</summary>
+    private const string Shot = "Take a screenshot";
 
     /// <summary>The phrases and actions a line can name. The words that open a dialog or need a pointer are left to the launcher.</summary>
     private static LauncherItem? Action(string step, IReadOnlyList<LauncherItem> snapshot) =>
@@ -106,7 +110,7 @@ internal static partial class OwnWords
     private static bool Settled(string step) => Pairs.Any(p => p.Contains(step, StringComparer.OrdinalIgnoreCase));
 
     internal static (StepKind Kind, string Value) Read(string? line, IReadOnlyList<LauncherItem> snapshot) =>
-        Read(line, name => LauncherIndex.AppNamed(name) is not null, step => Settled(step) || Action(step, snapshot) is { } a && !(a.Kind is ItemKind.Setting or ItemKind.WinOrbit && LauncherIndex.AppNamed(step) is not null));
+        Read(line, name => LauncherIndex.AppNamed(name) is not null, step => Settled(step) || step.Equals(Shot, StringComparison.OrdinalIgnoreCase) || Action(step, snapshot) is { } a && !(a.Kind is ItemKind.Setting or ItemKind.WinOrbit && LauncherIndex.AppNamed(step) is not null));
 
     /// <summary>What can be picked instead of typed: the actions there are now, and the other half of each pair.</summary>
     internal static IReadOnlyList<string> Offered() =>
@@ -152,7 +156,8 @@ internal static partial class OwnWords
                 LauncherIndex.AppNamed(value)!.Run();
                 return true;
             case StepKind.Action:
-                Action(value, snapshot)?.Run();       // none: the other half of a pair, so it is that way already
+                if (Action(value, snapshot) is not { } action) return Settled(value);       // the other half of a pair: it is that way already
+                action.Run();
                 return true;
             default: return false;
         }

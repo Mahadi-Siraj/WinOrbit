@@ -22,10 +22,10 @@ public static class TimerCommand
         if (q is "stopwatch" or "start stopwatch" or "start the stopwatch") return new(TimerMode.Stopwatch, TimeSpan.Zero);
         if (q is "pomodoro" or "focus" or "start focus") return null;   // the launcher's own "Start a 25-minute focus" covers these
 
-        var focus = Regex.Match(q, @"^(?:focus|pomodoro)(?: for)? ([0-9]{1,3})(?: ?(?:m|min|mins|minutes?))?$");
+        var focus = Regex.Match(q, @"^(?:(?:focus|pomodoro)(?: for)? ([0-9]{1,3})(?: ?(?:m|min|mins|minutes?))?|start an? ([0-9]{1,3})-minute focus)$");   // the second is the launcher's own row, kept in people's words
         if (focus.Success)
         {
-            var m = int.Parse(focus.Groups[1].Value, CultureInfo.InvariantCulture);
+            var m = int.Parse(focus.Groups[1].Value + focus.Groups[2].Value, CultureInfo.InvariantCulture);
             return m is >= 1 and <= 240 ? new(TimerMode.Focus, TimeSpan.FromMinutes(m)) : null;
         }
 

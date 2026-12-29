@@ -57,18 +57,22 @@ internal static class FileSearch
         string.Join(" AND ", words.Select(w => inside ? $"System.FileName LIKE '%{w}%'" : $"CONTAINS(System.FileName, '\"{w}*\"')")) +
         " ORDER BY System.DateModified DESC";
 
+    private static volatile string? _wanted;
+
     /// <summary>Asks Windows in the background. True when there is something new to show for this text.</summary>
     internal static async Task<bool> Look(string text, CancellationToken stop)
     {
         if (_last?.Asked == text) return false;
+        _wanted = text;
         await OneAtATime.WaitAsync(stop);
         try
         {
+            if (_wanted != text) return false;   // more was typed while an earlier question was still being answered
             var words = Words(text);
             var files = await Task.Run(() =>
             {
                 var found = Ask(Question(words, false));
-                return found.Count > 0 || stop.IsCancellationRequested ? found : Ask(Question(words, true));
+                return found.Count > 0 || stop.IsCancellationRequested || _wanted != text ? found : Ask(Question(words, true));
             }, stop);
             if (stop.IsCancellationRequested) return false;
             _last = new(text, files);

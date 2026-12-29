@@ -189,6 +189,22 @@ public sealed class DataBackupTests : IDisposable
         Assert.Equal("", Items(Json.Read<Profile>(Path.Combine(_root, "profiles", "Study.json"))!.Widgets));
     }
 
+    /// <summary>The Photos widget opens its folder by itself, and Windows would sign in to that computer to do so.</summary>
+    [Theory]
+    [InlineData(@"\evil\s", false)]
+    [InlineData(@"\nas\photos", true)]       // in use here already
+    [InlineData(@"C:\Pictures", true)]
+    public void A_backup_never_points_the_photos_at_another_computer(string folder, bool stays)
+    {
+        static WidgetInstance Photos(string at) => new() { Kind = "photo", Options = { ["folder"] = at } };
+        var local = new AppSettings { Widgets = { Photos(@"\nas\photos") } };
+        var result = DataBackup.Restore(_root, Zip(("settings.json", JsonSerializer.Serialize(new AppSettings { Widgets = { Photos(folder) } }, Json.Options)),
+            ("profiles/Study.json", JsonSerializer.Serialize(new Profile { Widgets = { Photos(folder) } }, Json.Options))), local);
+        Assert.Equal(stays ? 0 : 2, result.LeftOut);
+        Assert.Equal(stays, Json.Read<AppSettings>(Path.Combine(_root, "settings.json"))!.Widgets.Single().Options.ContainsKey("folder"));
+        Assert.Equal(stays, Json.Read<Profile>(Path.Combine(_root, "profiles", "Study.json"))!.Widgets.Single().Options.ContainsKey("folder"));
+    }
+
     [Theory]
     [InlineData(@"C:\a.txt", true)]
     [InlineData("d:/a", true)]

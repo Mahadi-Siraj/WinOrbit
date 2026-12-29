@@ -83,7 +83,8 @@ internal sealed class WindowPlaces
 
     /// <summary>What is wrong with a desk's name, or null.</summary>
     internal static string? Wrong(string name) =>
-        name.Length == 0 ? Lang.T("Give it a name.") : name.Length > LongestName ? Lang.F($"At most {LongestName} characters.") : name.Any(char.IsControl) ? Lang.T("Only letters, numbers and signs.") : null;
+        name.Length == 0 ? Lang.T("Give it a name.") : name.Length > LongestName ? Lang.F($"At most {LongestName} characters.") : name.Any(char.IsControl) ? Lang.T("Only letters, numbers and signs.")
+        : name.Trim().Equals("undo", StringComparison.OrdinalIgnoreCase) ? Lang.T("The launcher uses that word itself.") : null;
 
     /// <summary>Keeps it under its name, in the place of one with the same name. False when there is no room for another.</summary>
     internal static bool Keep(List<SavedDesk> desks, SavedDesk desk)

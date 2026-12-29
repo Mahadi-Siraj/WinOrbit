@@ -74,7 +74,7 @@ public sealed partial class FileShelf
             return made with { Files = files };
         }
         catch (OperationCanceledException) { return new(ShelfEnd.Cancelled, []); }
-        catch (Exception ex) { Log.Warn($"Shelf {what}: {ex.Message}"); return new(ShelfEnd.Failed, []); }
+        catch (Exception ex) { Log.Warn($"Shelf {what}: {Log.Kind(ex)}"); return new(ShelfEnd.Failed, []); }
         finally
         {
             Job = null;
@@ -161,7 +161,7 @@ public sealed partial class FileShelf
                 if (now >= was) { File.Delete(copy); already++; }
                 else { made.Add(copy); before += was; after += now; }
             }
-            catch (Exception ex) { Log.Warn("Shelf smaller copy: " + ex.Message); unread++; }
+            catch (Exception ex) { Log.Warn("Shelf smaller copy: " + Log.Kind(ex)); unread++; }
             progress?.Report((double)++seen / sources.Count);
         }
         return new(made.Count > 0 ? ShelfEnd.Done : already > 0 ? ShelfEnd.NotSmaller : ShelfEnd.Failed, made, before, after, already, unread);

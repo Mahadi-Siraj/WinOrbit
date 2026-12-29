@@ -66,7 +66,7 @@ public sealed record AgentEvent(string Agent, string Session, AgentState State, 
 /// hooks (JSON on standard input: <c>hook_event_name</c>, <c>session_id</c>, <c>cwd</c>…), Codex's <c>notify</c>
 /// payload (<c>type</c> = <c>agent-turn-complete</c>, <c>thread-id</c>), the similar hook names of Gemini CLI and Cursor,
 /// and a plain format for your own tools (<c>session</c>, <c>state</c>, <c>title</c>, <c>text</c>, <c>folder</c>).
-/// Only a short title (the session's first request), the project folder's name and a few words of status are kept;
+/// Only a short title (the start of a request; the app keeps the session's first), the project folder's name and a few words of status are kept;
 /// prompts, answers and file contents never leave the hook.
 /// </summary>
 internal static partial class AgentHook

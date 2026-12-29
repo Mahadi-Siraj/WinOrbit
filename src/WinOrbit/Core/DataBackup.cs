@@ -205,13 +205,15 @@ internal static class DataBackup
     internal static bool OnThisPc(string? path) => path is { Length: >= 3 } && char.IsAsciiLetter(path[0]) && path[1] == ':' && path[2] is '\\' or '/';
 
     /// <summary>
-    /// Takes the launcher widgets' shortcuts and the wallpaper folder out of a saved desktop when they aren't on this PC,
+    /// Takes the launcher widgets' shortcuts, the Photos widget's folder and the wallpaper folder out of a saved desktop when they aren't on this PC,
     /// except those that are in use here already. Returns how many.
     /// </summary>
     internal static int DropRemote(IslandSettings? island, IEnumerable<WidgetInstance>? widgets, AppSettings current)
     {
         static string[] Items(WidgetInstance w) => w?.Options?.GetValueOrDefault("items")?.Split('|', StringSplitOptions.RemoveEmptyEntries) ?? [];
-        var known = current.Widgets.Concat(current.Previous?.Widgets ?? []).Concat(current.BeforeRule?.Widgets ?? []).SelectMany(Items).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        static string Folder(WidgetInstance w) => w?.Options?.GetValueOrDefault("folder") ?? "";
+        var mine = current.Widgets.Concat(current.Previous?.Widgets ?? []).Concat(current.BeforeRule?.Widgets ?? []).ToList();
+        var known = mine.SelectMany(Items).Concat(mine.Select(Folder)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var dropped = 0;
         if (island?.WallpaperFolder is { Length: > 0 } folder && !OnThisPc(folder) && folder != current.Island.WallpaperFolder)
         {
@@ -220,6 +222,12 @@ internal static class DataBackup
         }
         foreach (var w in widgets ?? [])
         {
+            // The Photos widget opens its folder by itself, and Windows would sign in to that computer to do it.
+            if (Folder(w) is { Length: > 0 } pictures && !OnThisPc(pictures) && !known.Contains(pictures))
+            {
+                w.Options.Remove("folder");
+                dropped++;
+            }
             var items = Items(w);
             var kept = items.Where(p => OnThisPc(p) || known.Contains(p)).ToArray();
             if (kept.Length == items.Length) continue;

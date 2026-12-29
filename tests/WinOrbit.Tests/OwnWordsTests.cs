@@ -54,7 +54,9 @@ public class OwnWordsTests
     {
         LauncherWord[] others = [new() { Name = "Study" }];
         Assert.Null(OwnWords.Wrong("work", others));
-        foreach (var bad in new[] { "", "study", "/files", new string('a', 33) }) Assert.NotNull(OwnWords.Wrong(bad, others));
+        foreach (var bad in new[] { "", "study", "/files", new string('a', 33), "clip", "file", "Files", "file tax" }) Assert.NotNull(OwnWords.Wrong(bad, others));
+        Assert.NotNull(WinOrbit.Services.WindowPlaces.Wrong("Undo"));   // "desk undo" puts the windows back
+        Assert.Null(WinOrbit.Services.WindowPlaces.Wrong("Work"));
     }
 
     [Fact]

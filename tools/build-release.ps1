@@ -34,6 +34,7 @@ $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFile
 if ($iscc) {
   & $iscc /Q "/DAppVersion=$Version" "/DPublishDir=$root\artifacts\publish\fdd" installer\WinOrbit.iss
   if ($LASTEXITCODE -ne 0) { throw "Installer build failed" }
+} elseif ($env:GITHUB_ACTIONS) { throw "Inno Setup not found: a release without its installer must not go out"
 } else { Write-Warning "Inno Setup not found; skipped the installer. The portable zip was still built." }
 
 Get-ChildItem artifacts -File -Recurse | Where-Object { $_.Extension -in ".exe", ".zip" -and $_.DirectoryName -notmatch "publish" -and $_.Name -like "*-$Version*" } |

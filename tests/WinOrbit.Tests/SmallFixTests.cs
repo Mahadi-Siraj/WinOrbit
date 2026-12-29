@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -5,6 +6,7 @@ using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Island;
 using WinOrbit.Launcher;
+using WinOrbit.Rainmeter;
 using Xunit;
 
 namespace WinOrbit.Tests;
@@ -40,6 +42,19 @@ public class SmallFixTests
         Assert.Null(ReminderCommand.Resolve("12", "today", true, now));
         Assert.Equal(now.Date.AddHours(12), ReminderCommand.Resolve("12", "today", true, now.AddHours(-3)));
         Assert.Equal(now.Date.AddHours(20), ReminderCommand.Resolve("8", "today", true, now));
+    }
+
+    [Fact]
+    public void An_error_says_where_it_happened_and_the_same_one_again_is_counted()
+    {
+        Exception? thrown = null;
+        try { Ini.Read("?"); } catch (Exception ex) { thrown = ex; }
+        Assert.Equal(" (in Ini.Read)", Log.Where(thrown!));
+        Assert.Equal("", Log.Where(new IOException()));
+        var mark = "Counted " + Guid.NewGuid();
+        for (var i = 0; i < 50; i++) Log.Error(mark);
+        Log.Info("Then something else");
+        Assert.Single(File.ReadLines(Path.Combine(Paths.Logs, "winorbit.log")), l => l.Contains(mark));
     }
 
     [Fact]

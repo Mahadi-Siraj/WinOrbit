@@ -88,6 +88,7 @@ public class LauncherTimerTests
         Assert.Equal(TimerMode.Stopwatch, TimerCommand.Parse("stopwatch")!.Mode);
         Assert.Null(TimerCommand.Parse("focus"));        // the launcher's own "Start a 25-minute focus" covers it
         Assert.Null(TimerCommand.Parse("focus 500"));
+        Assert.Equal(new TimerCommand.Command(TimerMode.Focus, TimeSpan.FromMinutes(25)), TimerCommand.Parse("Start a 25-minute focus"));   // a word can hold the launcher's own row
     }
 
     [Theory]

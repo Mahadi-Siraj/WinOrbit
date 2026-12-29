@@ -150,7 +150,7 @@ public partial class IslandWindow
             else if (Clipboard.ContainsImage() && Clipboard.GetImage() is { } img) added = Hub.Shelf.AddImage(img) ? 1 : 0;
             else if (Clipboard.ContainsText()) added = Hub.Shelf.AddText(Clipboard.GetText()) ? 1 : 0;
         }
-        catch (Exception ex) { Log.Warn("Shelf paste: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("Shelf paste: " + Log.Kind(ex)); }
         if (added == 0) Say(Glyph.Info, Lang.T("Nothing on the clipboard to shelve"), 1.8);
         else AnnounceShelf(added);
     }
@@ -365,7 +365,7 @@ public partial class IslandWindow
     private void CopyShelfText(string text)
     {
         try { Clipboard.SetText(text); Say(Glyph.Copy, Lang.T("Copied — press Ctrl+V to paste"), 1.6); }
-        catch (Exception ex) { Log.Warn("Shelf copy: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("Shelf copy: " + Log.Kind(ex)); }
     }
 
     /// <summary>The picture itself and the file both go on the clipboard, so chat apps paste the image and folders the file.</summary>
@@ -380,7 +380,7 @@ public partial class IslandWindow
             Clipboard.SetDataObject(data, true);
             Say(Glyph.Copy, Lang.T("Picture copied — press Ctrl+V to paste"), 1.8);
         }
-        catch (Exception ex) { Log.Warn("Shelf copy picture: " + ex.Message); Say(Glyph.Warning, Lang.T("Couldn't copy that picture"), 1.8); }
+        catch (Exception ex) { Log.Warn("Shelf copy picture: " + Log.Kind(ex)); Say(Glyph.Warning, Lang.T("Couldn't copy that picture"), 1.8); }
     }
 
     /// <summary>Only web addresses (http/https) are ever opened, in the default browser, and only on a double-click.</summary>
@@ -388,7 +388,7 @@ public partial class IslandWindow
     {
         if (!ClipboardHistory.IsLink(url)) return;
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
-        catch (Exception ex) { Log.Warn("Shelf link: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("Shelf link: " + Log.Kind(ex)); }
     }
 
     /// <summary>Starts a drag out of the island once the pointer has moved a few pixels with the button down.</summary>
@@ -416,7 +416,7 @@ public partial class IslandWindow
                 taken = DragDrop.DoDragDrop(source, data(), DragDropEffects.Copy | DragDropEffects.Link) != DragDropEffects.None;
                 if (taken) used();
             }
-            catch (Exception ex) { Log.Warn("Shelf drag: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("Shelf drag: " + Log.Kind(ex)); }
             finally { PutBack(source, taken); _dragOut = false; _pinned = _expanded && wasPinned; ArmCollapse(); }
         };
         source.QueryContinueDrag += (_, e) => { if ((e.KeyStates & DragDropKeyStates.LeftMouseButton) == 0) _heldCard?.Hold(); };

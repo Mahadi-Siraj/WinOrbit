@@ -508,14 +508,7 @@ public sealed class MusicMode : Window
         if (_closing) return;
         var mine = new WindowInteropHelper(this).Handle;
         if (InWindow && mine != IntPtr.Zero) _screen = Monitors.FromWindow(mine);
-        var hidden = false;
-        if (!IsActive && Native.GetForegroundWindow() is var front && front != IntPtr.Zero && !Hub.Foreground.DesktopForeground)
-        {
-            Native.GetWindowThreadProcessId(front, out var pid);
-            hidden = pid != (uint)Environment.ProcessId && Native.GetWindowRect(front, out var f) && Native.GetWindowRect(mine, out var r)
-                && f.Left <= Math.Max(r.Left, _screen.Work.Left) && f.Top <= Math.Max(r.Top, _screen.Work.Top) && f.Right >= Math.Min(r.Right, _screen.Work.Right) && f.Bottom >= Math.Min(r.Bottom, _screen.Work.Bottom);
-        }
-        _seen = IsVisible && WindowState != WindowState.Minimized && !hidden && Hub.Power.IsScreenShowing;
+        _seen = IsVisible && WindowState != WindowState.Minimized && !ScreenWindow.Behind(this, _screen) && Hub.Power.IsScreenShowing;
         var full = IsVisible && WindowState != WindowState.Minimized && !InWindow;
         // The island comes back when another app is in front on this screen.
         Cover(full && !_rising && (IsActive || Hub.Foreground.ForegroundDevice != _screen.Device) ? _screen.Device : null);

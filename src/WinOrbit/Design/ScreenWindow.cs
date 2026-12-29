@@ -39,6 +39,7 @@ public abstract class ScreenWindow : Window
         Hub.Shell.DisplayChanged += OnDisplay;
         Hub.Foreground.ForegroundChanged += Look;
         Hub.Foreground.FullscreenChanged += Look;   // F11 changes no window
+        Hub.Foreground.Looked += OnLooked;
     }
 
     /// <summary>Works out whether anyone can see this, and starts or stops what it does.</summary>
@@ -47,8 +48,29 @@ public abstract class ScreenWindow : Window
     /// <summary>Nothing on this screen lies in front of it.</summary>
     private protected bool InFront => IsActive || Hub.Foreground.ForegroundDevice != _screen.Device;
 
-    /// <summary>Behind a full-screen app, minimised, or with the screen off, nobody sees it.</summary>
-    private protected bool InView => IsVisible && WindowState != WindowState.Minimized && Hub.Power.IsScreenShowing && (InFront || !Hub.Foreground.IsFullscreen);
+    /// <summary>Behind a full-screen or maximised app, minimised, or with the screen off, nobody sees it.</summary>
+    private protected bool InView => IsVisible && WindowState != WindowState.Minimized && Hub.Power.IsScreenShowing && (InFront || !Hub.Foreground.IsFullscreen && !Behind(this, _screen));
+
+    /// <summary>Whether another app's window, maximised for instance, covers all of <paramref name="window"/> but what lies under the taskbar.</summary>
+    internal static bool Behind(Window window, MonitorInfo screen)
+    {
+        if (window.IsActive || window.Topmost || Hub.Foreground.DesktopForeground || Native.GetForegroundWindow() is not (var front and not 0)) return false;
+        Native.GetWindowThreadProcessId(front, out var pid);
+        return pid != (uint)Environment.ProcessId && Native.GetWindowRect(front, out var f) && Native.GetWindowRect(new WindowInteropHelper(window).Handle, out var mine) && Covers(f, mine, screen.Work);
+    }
+
+    internal static bool Covers(Native.RECT front, Native.RECT mine, Native.RECT work) =>
+        front.Left <= Math.Max(mine.Left, work.Left) && front.Top <= Math.Max(mine.Top, work.Top) && front.Right >= Math.Min(mine.Right, work.Right) && front.Bottom >= Math.Min(mine.Bottom, work.Bottom);
+
+    private bool _inView;
+
+    /// <summary>The window in front can be maximised without another coming to the front.</summary>
+    private void OnLooked()
+    {
+        if (InView == _inView) return;
+        _inView = !_inView;
+        Look();
+    }
 
     private protected void Fill()
     {
@@ -78,5 +100,6 @@ public abstract class ScreenWindow : Window
         Hub.Shell.DisplayChanged -= OnDisplay;
         Hub.Foreground.ForegroundChanged -= Look;
         Hub.Foreground.FullscreenChanged -= Look;
+        Hub.Foreground.Looked -= OnLooked;
     }
 }

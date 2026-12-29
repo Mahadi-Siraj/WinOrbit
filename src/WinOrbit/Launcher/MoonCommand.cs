@@ -40,7 +40,7 @@ internal static partial class MoonCommand
         return new LauncherItem
         {
             Kind = ItemKind.Calc, Key = "moon", Title = title, Subtitle = under, Glyph = Design.Glyph.Moon,
-            Score = Score(query),
+            Score = Score(query), Copies = true,
             Run = () => System.Windows.Clipboard.SetText($"{title} · {under}")
         };
     }

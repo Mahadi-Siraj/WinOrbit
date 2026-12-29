@@ -56,12 +56,26 @@ internal static class OwnWordEditor
         IEnumerable<string> Lines() => steps.Text.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0);
 
         var snapshot = LauncherIndex.Snapshot();
+        // Asked in the background and once for each path: a share that is switched off can take many seconds to say so.
+        var there = new Dictionary<string, FileKind>(StringComparer.OrdinalIgnoreCase);
+        FileKind Kind(string path)
+        {
+            if (there.TryGetValue(path, out var known)) return known;
+            there[path] = FileKind.Asking;
+            _ = Ask();
+            return FileKind.Asking;
+            async Task Ask()
+            {
+                there[path] = await Task.Run(() => System.IO.Directory.Exists(path) ? FileKind.Folder : System.IO.File.Exists(path) ? FileKind.File : FileKind.Missing);
+                if (d.IsVisible) Check();
+            }
+        }
         void Check()
         {
             read.Children.Clear();
             var lines = Lines().ToList();
             var understood = lines.Select(l => OwnWords.Read(l, snapshot)).ToList();
-            foreach (var (kind, value) in understood.Take(OwnWords.MostSteps)) read.Children.Add(Line(kind, value));
+            foreach (var (kind, value) in understood.Take(OwnWords.MostSteps)) read.Children.Add(Line(kind, value, kind == StepKind.File ? Kind(value) : null));
             var wrong = OwnWords.Wrong(name.Text.Trim(), words.Where(w => w != word)) ?? (lines.Count > OwnWords.MostSteps ? Lang.F($"At most {OwnWords.MostSteps} things for one word.") : null);
             if (wrong is not null && name.Text.Length + lines.Count > 0) read.Children.Add(Ui.Text(wrong, "Text.Caption").With(t => t.Margin = new Thickness(0, 4, 0, 0)));
             save.IsEnabled = wrong is null && lines.Count > 0 && understood.All(u => u.Kind != StepKind.Unknown);
@@ -85,14 +99,16 @@ internal static class OwnWordEditor
         return true;
     }
 
+    private enum FileKind { Asking, File, Folder, Missing }
+
     /// <summary>How one line was understood: a mark, and words that say the same without it.</summary>
-    private static UIElement Line(StepKind kind, string value)
+    private static UIElement Line(StepKind kind, string value, FileKind? file)
     {
         var (glyph, says) = kind switch
         {
             StepKind.Link => (Glyph.Globe, value.Contains(OwnWords.Slot) ? Lang.T("Opens a site with what you type") : Lang.T("Opens a site")),
-            StepKind.File when System.IO.Directory.Exists(value) => (Glyph.Folder, Lang.T("Opens a folder")),
-            StepKind.File => (Glyph.Page, System.IO.File.Exists(value) ? Lang.T("Opens a file") : Lang.T("Not there right now")),
+            StepKind.File when file is FileKind.Folder => (Glyph.Folder, Lang.T("Opens a folder")),
+            StepKind.File => (Glyph.Page, file switch { FileKind.File => Lang.T("Opens a file"), FileKind.Missing => Lang.T("Not there right now"), _ => Lang.T("Looking…") }),
             StepKind.App => (Glyph.Tiles, Lang.T("Starts an app")),
             StepKind.Action => (Glyph.Settings, Lang.T("WinOrbit does it")),
             _ => (Glyph.Warning, Lang.T("Not understood"))

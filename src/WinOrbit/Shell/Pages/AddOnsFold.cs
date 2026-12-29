@@ -35,7 +35,7 @@ public sealed partial class SettingsPage
     /// <summary>Settings › Add-ons: extras that stay out of sight until somebody wants them. Each one's own settings follow once it is on.</summary>
     private IEnumerable<UIElement> AddOnFolds()
     {
-        var rows = AddOns.All.Select((a, i) => Kit.ToggleRow(a.Name, a.About, AddOns.IsOn(a.Id), v => { AddOns.Set(a.Id, v); Rebuild(); }, i > 0, a.Glyph)).ToArray();
+        var rows = AddOns.All.Select((a, i) => Kit.ToggleRow(a.Name, a.About, AddOns.IsOn(a.Id), v => { AddOns.Set(a.Id, v); SettingsSearch.Forget(); Rebuild(); }, i > 0, a.Glyph)).ToArray();
         yield return Kit.Fold(Glyph.Add, "Add-ons", "Extras that not everybody needs.", "While one is off you won't see it anywhere: not in the widgets, on the island or in the launcher.", Kit.FoldState.Count, rows);
         if (AddOns.IsOn(AddOns.Prayer)) yield return PrayerFold();
     }

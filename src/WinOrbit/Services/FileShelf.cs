@@ -83,7 +83,7 @@ public sealed partial class FileShelf
             }
             return AddPaths(new[] { path }) > 0;
         }
-        catch (Exception ex) { Log.Warn("Shelf picture: " + ex.Message); return false; }
+        catch (Exception ex) { Log.Warn("Shelf picture: " + Log.Kind(ex)); return false; }
     }
 
     public void Remove(ShelfItem item)
@@ -179,7 +179,7 @@ public sealed partial class FileShelf
             AddPaths(new[] { path });
             return path;
         }
-        catch (Exception ex) { Log.Warn($"Shelf convert ({to}): {ex.Message}"); return null; }
+        catch (Exception ex) { Log.Warn($"Shelf convert ({to}): {Log.Kind(ex)}"); return null; }
     }
 
     /// <summary>
@@ -319,7 +319,7 @@ public sealed partial class FileShelf
     private void ClearMaking()
     {
         try { if (Directory.Exists(MakingFolder)) Directory.Delete(MakingFolder, true); }
-        catch (Exception ex) { Log.Warn("Shelf tidy: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("Shelf tidy: " + Log.Kind(ex)); }
     }
 
     // ------------------------------------------------------------------ decisions (tested)

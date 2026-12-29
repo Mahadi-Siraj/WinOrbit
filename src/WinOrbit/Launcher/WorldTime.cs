@@ -169,7 +169,7 @@ public static class WorldTime
         var copy = $"{title} ({day})";
         return new LauncherItem
         {
-            Kind = ItemKind.Calc, Key = "time", Title = title, Subtitle = Lang.F($"{day} · {Relative(diff)} · Enter copies"), Glyph = Design.Glyph.Globe, Score = 10_000,
+            Kind = ItemKind.Calc, Key = "time", Title = title, Subtitle = Lang.F($"{day} · {Relative(diff)} · Enter copies"), Glyph = Design.Glyph.Globe, Score = 10_000, Copies = true,
             Run = () => System.Windows.Clipboard.SetText(copy)
         };
     }

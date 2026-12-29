@@ -74,7 +74,7 @@ public abstract class PageBase : StackPanel
     protected void Live(IDisposable d) => _unsubscribe.Add(d.Dispose);
     protected void Live(Action subscribe, Action unsubscribe) { subscribe(); _unsubscribe.Add(unsubscribe); }
 
-    protected void Rebuild() { Children.Clear(); BuildAll(); }
+    protected void Rebuild() => Kit.KeepFocus(this, () => { Children.Clear(); BuildAll(); });
 }
 
 /// <summary>Composable building blocks for settings pages.</summary>
@@ -82,6 +82,21 @@ public static class Kit
 {
     /// <summary>Marks a setting row or section so Settings search can find it and jump to it.</summary>
     public sealed record SearchTag(string Label, string Description);
+
+    /// <summary>
+    /// Draws something again and puts the keyboard back where it was: on the control with the same name, and the same place
+    /// among those that share it.
+    /// </summary>
+    internal static void KeepFocus(Panel panel, Action redraw)
+    {
+        static string Name(DependencyObject d) => System.Windows.Automation.AutomationProperties.GetName(d) is { Length: > 0 } n ? n : (d as ContentControl)?.Content as string ?? "";
+        var was = panel.IsKeyboardFocusWithin ? Keyboard.FocusedElement as Control : null;
+        var name = was is null ? "" : Name(was);
+        List<Control> Alike() => [.. SettingsSearch.Walk(panel).OfType<Control>().Where(c => c.Focusable && Name(c) == name)];
+        var at = name.Length > 0 ? Alike().IndexOf(was!) : -1;
+        redraw();
+        if (at >= 0 && Alike() is { Count: > 0 } now) now[Math.Min(at, now.Count - 1)].Focus();
+    }
 
     // ---- simple and advanced settings ----
     public static readonly DependencyProperty AdvancedProperty = DependencyProperty.RegisterAttached("Advanced", typeof(bool), typeof(Kit), new PropertyMetadata(false));

@@ -269,13 +269,20 @@ internal sealed class DayBoard : Grid
     }
 
     /// <summary>Takes an event out of the calendar; undo puts it back.</summary>
-    internal static void Remove(CalendarEvent ev)
+    internal static void Remove(CalendarEvent ev) => Remove([ev]);
+
+    internal static void Remove(IEnumerable<CalendarEvent> evs)
     {
-        ev = Now(ev);
-        var at = Hub.Store.Data.Events.IndexOf(ev);
-        if (at < 0) return;
-        Hub.Store.Data.Events.RemoveAt(at);
-        Changed(() => Hub.Store.Data.Events.Insert(Math.Min(at, Hub.Store.Data.Events.Count), ev));
+        if (Taken(Hub.Store.Data.Events, [.. evs.Select(Now)]) is { } back) Changed(back);
+    }
+
+    /// <summary>Takes them out of the list; what it returns puts each back where it was. Null when none was in it.</summary>
+    internal static Action? Taken(List<CalendarEvent> events, HashSet<CalendarEvent> gone)
+    {
+        var were = events.Index().Where(e => gone.Contains(e.Item)).ToList();
+        if (were.Count == 0) return null;
+        events.RemoveAll(gone.Contains);
+        return () => { foreach (var (at, e) in were) events.Insert(Math.Min(at, events.Count), e); };
     }
 
     /// <param name="back">How it was before; null: it was not there.</param>
@@ -384,6 +391,8 @@ internal static class DayNow
         DateTime? later = shown is { } d && d.Date > now.Date ? d.Date : null;
         if (Launcher.PlanCommand.Read(text, now, later) is { } plan) return plan.Event();
         var (ev, _) = IslandWindow.QuickAdd(text, later ?? now.Date, now);
-        return ev.Time is null ? null : ev;
+        if (ev.Time is null) return null;
+        if (later is null && ev.Start <= now) ev.Date = ev.Date.AddDays(1);   // as Read does: a time that has passed is tomorrow's
+        return ev;
     }
 }

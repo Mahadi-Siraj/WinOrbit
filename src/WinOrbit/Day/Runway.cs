@@ -186,7 +186,7 @@ internal sealed class Runway : Canvas
         };
         AutomationProperties.SetName(post, Lang.F($"{e.Title.Trim()}, {left.Figure} {left.Word} left, {date}"));
         post.Pressed += () => Travel(e.Date.Date);
-        post.ContextMenu = Horizon.Menu(e);
+        post.ContextMenu = Horizon.Menu(e, whole: true);
         return post;
     }
 

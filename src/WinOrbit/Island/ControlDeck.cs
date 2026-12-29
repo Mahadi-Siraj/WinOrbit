@@ -401,7 +401,7 @@ public sealed class PillSlider : Grid
             var damping = IslandTuning.Feel(Hub.Settings.Island).TapDamping;
             Springs.Scale(_scale, 1, 0.34, damping);
         };
-        MouseWheel += (_, e) => { if (IsEnabled) { Set(_level + Math.Sign(e.Delta) * 4, true); e.Handled = true; } };
+        MouseWheel += (_, e) => { if (IsEnabled) { Set(_level + e.Delta / 30.0, true); e.Handled = true; } };
         KeyDown += (_, e) =>
         {
             if (!IsEnabled) return;

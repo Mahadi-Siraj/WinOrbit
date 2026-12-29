@@ -23,6 +23,8 @@ public sealed class LauncherItem
     public Action Run { get; init; } = () => { };
     /// <summary>The file it stands for, when that is known without asking Windows.</summary>
     internal Func<ResultActions.Behind?>? File { get; init; }
+    /// <summary>Puts its answer on the clipboard, so the island says so.</summary>
+    internal bool Copies { get; init; }
     /// <summary>Asks for a second Enter before running (sleep, lock …).</summary>
     public bool Confirm { get; init; }
     /// <summary>A setting that can be flipped right in the list.</summary>
@@ -275,10 +277,10 @@ public static class LauncherIndex
         if (Calculator.TryEvaluate(q, out var value))
         {
             var text = Calculator.Format(value);
-            results.Add(new LauncherItem { Kind = ItemKind.Calc, Key = "calc", Title = "= " + text, Subtitle = Lang.T("Enter copies the result"), Glyph = "", Score = 10_000, Run = () => Clipboard.SetText(text) });
+            results.Add(new LauncherItem { Kind = ItemKind.Calc, Key = "calc", Title = "= " + text, Subtitle = Lang.T("Enter copies the result"), Glyph = "", Score = 10_000, Copies = true, Run = () => Clipboard.SetText(text) });
         }
         if (Units.TryConvert(q, out var converted))
-            results.Add(new LauncherItem { Kind = ItemKind.Calc, Key = "unit", Title = "= " + converted, Subtitle = Lang.T("Enter copies the result"), Glyph = "", Score = 10_000, Run = () => Clipboard.SetText(converted) });
+            results.Add(new LauncherItem { Kind = ItemKind.Calc, Key = "unit", Title = "= " + converted, Subtitle = Lang.T("Enter copies the result"), Glyph = "", Score = 10_000, Copies = true, Run = () => Clipboard.SetText(converted) });
         if (GlowCommand.Item(q) is { } glow) results.Add(glow);
         if (DayCommand.Item(q) is { } day) results.Add(day);
         if (SleepCommand.Item(q, Hub.Sleep, Hub.Media.IsPlaying) is { } sleep) results.Add(sleep);
@@ -296,7 +298,7 @@ public static class LauncherIndex
         if (WorldTime.Item(q) is { } worldTime) results.Add(worldTime);
         if (results.Count == 0 && PlanCommand.Item(q) is { } plan) results.Add(plan);   // only when nothing else read the line
 
-        var said = results.Exists(r => r.Score is not (DayCommand.WordScore or MoonCommand.WordScore));   // a sum, a timer, a reminder: not something a file is called; a single word may be
+        var said = results.Exists(r => r.Score is not (DayCommand.WordScore or MoonCommand.WordScore or LevelCommand.WordScore));   // a sum, a timer, a reminder: not something a file is called; a single word may be
         results.AddRange(Matches(q, candidates, Hub.Store.Data.LaunchCounts, Hub.Store.Data.LaunchedAt, DateTime.UtcNow));
         results = results.OrderByDescending(r => r.Score).ThenBy(r => r.Title.Length).Take(max).ToList();
         // Under everything else that was found, and never in the web search's place.

@@ -91,7 +91,7 @@ public partial class IslandWindow
             if (!File.Exists(path)) return;
             Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
         }
-        catch (Exception ex) { Log.Warn("Open file: " + ex.Message); }
+        catch (Exception ex) { Log.Warn("Open file: " + Log.Kind(ex)); }
     }
 
     private static void ShowInFolder(string path) => Launcher.ResultActions.ShowInFolder(path);

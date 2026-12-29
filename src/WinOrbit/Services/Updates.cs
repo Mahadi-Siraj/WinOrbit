@@ -149,7 +149,8 @@ public static class Updates
         : Lang.T("WinOrbit asks GitHub for the latest version number when it starts (if 48 hours have passed) and every 48 hours. When there's a new version, a card on the island and a note on Home link straight to the download. Nothing else is sent, and nothing is downloaded or installed by itself.");
 
     private static DispatcherTimer? _timer;
-    private static bool _lookedThisRun;
+    private static bool _lookedThisRun, _looking;
+    private static readonly TimeSpan AfterFailure = TimeSpan.FromHours(1);
     private static PrivacySettings P => Hub.Settings.Privacy;
     private static bool Allowed => CheckAllowed(P.UpdateCheck, P.NetworkAllowed);
 
@@ -157,7 +158,7 @@ public static class Updates
     public static void Apply()
     {
         _timer?.Stop();
-        if (!Allowed) return;
+        if (!Allowed || _looking) return;   // when it has its answer, it comes back here
         _timer ??= new DispatcherTimer(DispatcherPriority.Background);
         _timer.Tick -= OnTick;
         _timer.Tick += OnTick;
@@ -172,15 +173,26 @@ public static class Updates
         if (!Allowed) return;
         if (!DueNow(P.UpdateLastCheck, DateTime.Now, FromStore, _lookedThisRun)) { Apply(); return; }
         if (Hub.Foreground.IsFullscreen) { _timer!.Interval = TimeSpan.FromMinutes(10); _timer.Start(); return; }   // not during a game
-        P.UpdateLastCheck = DateTime.Now;
-        _lookedThisRun = true;
-        Hub.Store.Save();
+        _looking = true;
         try
         {
             var latest = await LatestAsync(FromStore ? "Updates: automatic check (5 minutes after start, then every 48 hours)" : "Updates: automatic check (every 48 hours)");
+            P.UpdateLastCheck = DateTime.Now;
+            _lookedThisRun = true;
+            Hub.Store.Save();
             if (ShouldTell(latest, Current, P.UpdateSkipped)) Tell(latest!);
         }
-        catch (Exception ex) { Log.Info("Update check failed: " + Describe(ex)); }
+        catch (Exception ex)
+        {
+            // No internet yet, most often: a laptop that has just woken up. That was no check, so it is tried again soon.
+            Log.Info("Update check failed: " + Describe(ex));
+            _looking = false;
+            if (!Allowed) return;
+            _timer!.Interval = AfterFailure;
+            _timer.Start();
+            return;
+        }
+        _looking = false;
         Apply();
     }
 

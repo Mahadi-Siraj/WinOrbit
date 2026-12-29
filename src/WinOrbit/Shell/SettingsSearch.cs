@@ -61,7 +61,7 @@ public static class SettingsSearch
         return false;
     }
 
-    /// <summary>For tests: every run has pages of its own.</summary>
+    /// <summary>What there is to find has changed: the pages are read again, one at a time, when somebody types.</summary>
     internal static void Forget()
     {
         _index.Clear();

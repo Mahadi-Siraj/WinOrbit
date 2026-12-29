@@ -242,6 +242,7 @@ public sealed partial class SettingsPage : PageBase
                 {
                     Hub.Settings.Rainmeter.PageVisibility = new[] { "auto", "always", "never" }[i];
                     Hub.Store.Save();
+                    SettingsSearch.Forget();
                     Owner?.UpdateOptionalPages();
                 }, 170))))));
 
@@ -398,9 +399,24 @@ public sealed partial class SettingsPage : PageBase
         if (gesture.Length > 0 && App.HotkeyFailures.Contains(gesture)) Dialogs.Message("Shortcut in use", Lang.F($"{gesture} is already used by another app or another WinOrbit shortcut. Try another combination."));
     }
 
+    internal const string HotkeyBox = "hotkey";
+
+    /// <summary>
+    /// Not a shortcut that every other program needs: a shortcut works everywhere, so Shift+A would end capital As, Ctrl+C
+    /// copying, and Alt+F4 closing windows.
+    /// </summary>
+    internal static bool Allowed(ModifierKeys mods, Key key) => mods switch
+    {
+        ModifierKeys.None => false,
+        ModifierKeys.Shift => key is >= Key.F1 and <= Key.F24,
+        ModifierKeys.Control => key is not (Key.A or Key.C or Key.V or Key.X or Key.Y or Key.Z or Key.S or Key.F or Key.P or Key.N or Key.O or Key.W or Key.T),
+        ModifierKeys.Alt => key is not Key.F4,
+        _ => true
+    };
+
     internal static Grid HotkeyRow(string label, string value, Action<string> set, bool divider = true, string? about = null)
     {
-        var box = new TextBox { Text = value, Width = 180, IsReadOnly = true, ToolTip = Lang.T("Click, then press the new combination. Backspace clears it."), Cursor = Cursors.Hand };
+        var box = new TextBox { Text = value, Width = 180, IsReadOnly = true, Tag = HotkeyBox, ToolTip = Lang.T("Click, then press the new combination. Backspace clears it."), Cursor = Cursors.Hand };
         box.PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Tab && (Keyboard.Modifiers & ~ModifierKeys.Shift) == 0) return;   // on to the next control
@@ -417,6 +433,11 @@ public sealed partial class SettingsPage : PageBase
             var name = key.ToString();
             if (name.Length == 2 && name[0] == 'D' && char.IsDigit(name[1])) name = name[1..];
             var gesture = string.Join("+", mods.Append(name));
+            if (!Allowed(Keyboard.Modifiers, key))
+            {
+                Dialogs.Message("Choose another shortcut", Lang.F($"Other programs need {gesture} themselves, and a WinOrbit shortcut works everywhere. Hold two of Ctrl, Alt, Shift and Win with your key."));
+                return;
+            }
             box.Text = gesture; set(gesture); Hub.Store.Save();
             App.Current.RegisterHotkeys();
             WarnIfTaken(gesture);
@@ -573,13 +594,15 @@ public sealed class AboutPage : PageBase
         var stores = new[]
         {
             ("settings.json", Lang.T("Theme choice, island, widget layout, preferences, automation rules.")),
-            ("data.json", Lang.T("Your notes, tasks and focus-session history.")),
+            ("data.json", Lang.T("Your notes, tasks, calendar and reminders, focus and tracked time, water and other trackers, pinned clipboard text, the shelf's list and what you open from the launcher.")),
             (Lang.T("themes\\, profiles\\, sets\\"), Lang.T("Themes, profiles and desktop sets you created or imported.")),
-            ("backups\\", Lang.T("Original Windows settings before WinOrbit changed them.")),
+            ("lyrics\\, shelf\\, wallpapers\\", Lang.T("Lyrics you added, pictures and copies kept on the shelf, wallpapers made from a theme.")),
+            ("*.bak", Lang.T("The save before the last one of settings.json and data.json, in case a save is ever damaged.")),
+            ("backups\\", Lang.T("Original Windows settings before WinOrbit changed them, and a copy of your data from before each restore.")),
             ("logs\\winorbit.log", Lang.T("Local diagnostic log (max ~1 MB). Never uploaded.")),
         };
         var storeRows = stores.Select((s, i) => (UIElement)Kit.Row(s.Item1, s.Item2, new Border(), i > 0)).ToArray();
-        Children.Add(Kit.Fold(Glyph.Folder, "What WinOrbit stores", "Every file it keeps, all on this PC.", Lang.F($"All in {Paths.Root}. Nothing is stored anywhere else, except the per-user Windows settings you explicitly change."), Kit.FoldState.None, storeRows));
+        Children.Add(Kit.Fold(Glyph.Folder, "What WinOrbit stores", "Every file it keeps, all on this PC.", Lang.F($"All in {Paths.Root}. Kept elsewhere: AI keys in Windows Credential Manager, the per-user Windows settings you change, and the Send to and Start with Windows entries if you turn them on."), Kit.FoldState.None, storeRows));
 
         var ledger = Hub.Net.Ledger;
         var net = new StackPanel();

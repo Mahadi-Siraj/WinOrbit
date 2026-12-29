@@ -90,10 +90,12 @@ public partial class App : Application
             try { File.WriteAllText(ActivationFile, requestedPage ?? ""); } catch (Exception ex) { Log.WarnOnce("Passing the page to the running copy", ex); }
             // This launch came from the user (Start menu, shortcut), so it may hand foreground rights to the running copy.
             Interop.Native.AllowSetForegroundWindow(-1);
-            try { using var show = EventWaitHandle.OpenExisting(ShowEventName); show.Set(); } catch { }   // the running copy may be closing; it shows itself on its next start
+            try { using var show = EventWaitHandle.OpenExisting(ShowEventName); show.Set(); }
+            catch { ForgetRequest(); }   // the running copy is closing
             Shutdown();
             return;
         }
+        ForgetRequest();   // left by a start that nobody answered: it can hold the names of files
         _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
         var listener = new Thread(() =>
         {
@@ -338,6 +340,11 @@ public partial class App : Application
         Hub.Island.Shelved(Hub.Shelf.AddPaths(paths));
     }
 
+    private static void ForgetRequest()
+    {
+        try { File.Delete(ActivationFile); } catch (Exception ex) { Log.WarnOnce("Clearing the page request", ex); }
+    }
+
     private static string ActivationFile => Path.Combine(Path.GetTempPath(), "WinOrbit.activate");
 
     private static string? PageArg(string[] args) => ArgAfter(args, "--page");
@@ -505,7 +512,13 @@ public partial class App : Application
     {
         var window = new MainWindow(layered);
         Design.FirstPicture.Await(window, shown);
-        window.Closed += (_, _) => { if (_main == window) _main = null; TrimMemorySoon(() => _main is not null, 10_000); };   // opened again at once, it needs the same memory
+        window.Closed += (_, _) =>
+        {
+            var last = _main == window;   // not one that another took over from
+            if (last) _main = null;
+            TrimMemorySoon(() => _main is not null, 10_000);   // opened again at once, it needs the same memory
+            if (last && !Exiting && !Hub.Settings.General.CloseToTray) Quit();
+        };
         window.NotShown += () =>
         {
             Hub.Settings.General.LayeredWindowOn = DrawnOn;

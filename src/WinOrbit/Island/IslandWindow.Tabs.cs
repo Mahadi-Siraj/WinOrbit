@@ -584,7 +584,7 @@ public partial class IslandWindow
     public static void OpenUri(string uri)
     {
         try { Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true }); }
-        catch (Exception ex) { Log.Warn($"Could not open {uri}: {ex.Message}"); }
+        catch (Exception ex) { Log.Warn("Could not open a link: " + Log.Kind(ex)); }
     }
 
     // ----- system -----

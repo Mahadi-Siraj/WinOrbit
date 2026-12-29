@@ -346,15 +346,16 @@ internal sealed class Horizon : Canvas
     }
 
     /// <summary>What can be done with an event. It is worked out anew each time it opens: a ticket may hang for hours.</summary>
-    internal static ContextMenu Menu(CalendarEvent e)
+    /// <param name="whole">It stands for all the days of a thing, not for the one.</param>
+    internal static ContextMenu Menu(CalendarEvent e, bool whole = false)
     {
         var menu = new ContextMenu();
-        Fill(menu, e, DateTime.Now);
-        menu.Opened += (_, _) => Fill(menu, e, DateTime.Now);
+        Fill(menu, e, DateTime.Now, whole);
+        menu.Opened += (_, _) => Fill(menu, e, DateTime.Now, whole);
         return menu;
     }
 
-    private static void Fill(ContextMenu menu, CalendarEvent e, DateTime now)
+    private static void Fill(ContextMenu menu, CalendarEvent e, DateTime now, bool all)
     {
         menu.Items.Clear();
         e = DayBoard.Now(e);
@@ -380,7 +381,8 @@ internal sealed class Horizon : Canvas
             Item(counted ? Lang.T("Don't count down to it") : Lang.T("Count down to it"), () => { RunwayMath.Count(Hub.Store.Data.Events, e, !counted, DateTime.Today); Hub.Store.SaveData(); });
         }
         if (menu.Items.Count > 0) menu.Items.Add(new Separator());
-        Item(Lang.T("Remove"), () => DayBoard.Remove(e));
+        var days = all ? RunwayMath.Whole(Hub.Store.Data.Events, e) : [e];
+        Item(days.Count > 1 ? Lang.F($"Remove all {days.Count} days") : Lang.T("Remove"), () => DayBoard.Remove(days));
     }
 
     /// <summary>What does not move: the ranges of the days before, the sun's way and the sun, and the threads.</summary>

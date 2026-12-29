@@ -369,7 +369,7 @@ internal sealed class TrackerTile : Button
         }
         // The minus is a button inside this one, and its click comes by here too.
         Click += (_, e) => { if (ReferenceEquals(e.OriginalSource, this) && !Hub.Day.Press(Kind, _day)) Ask?.Invoke(Kind); };
-        KeyDown += (_, e) => { if (Counts && e.Key is Key.Subtract or Key.OemMinus or Key.Back) { if (Counts) Hub.Day.Note(Kind, -1, _day); e.Handled = true; } };
+        KeyDown += (_, e) => { if (Counts && e.Key is Key.Subtract or Key.OemMinus or Key.Back) { if (Hub.Day.CanTake(Kind, _day)) Hub.Day.Note(Kind, -1, _day); e.Handled = true; } };
     }
 
     /// <summary>Too narrow for its name and its sign; the picture, the amount and the tooltip say it.</summary>

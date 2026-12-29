@@ -227,12 +227,12 @@ public sealed class IslandPage : PageBase
         // Tabs: one-click sets, a live preview of the tab bar, then every tab as a chip (click to show or hide, drag to move).
         var preview = new Island.TabBarPreview { Margin = new Thickness(0, 4, 0, 10) };
         var picker = new Island.TabPicker(false, TabBlurb);
-        picker.Changed += () => { Save(); preview.Refresh(); };
+        picker.Changed += () => { Save(); preview.Refresh(); FollowDayTab(); };
         picker.NeedsSetup += _ => Hub.Island.Peek(Glyph.Info, Lang.T("Turn on AI chat below: it has its own setup"));
         var sets = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
         foreach (var (pname, hint, ids) in Island.TabChoice.Presets)
         {
-            var b = Kit.Btn(pname, () => { Island.TabChoice.Apply(ids); Save(); picker.Build(); preview.Refresh(); }, tooltip: hint);
+            var b = Kit.Btn(pname, () => { Island.TabChoice.Apply(ids); Save(); picker.Build(); preview.Refresh(); FollowDayTab(); }, tooltip: hint);
             b.Margin = new Thickness(0, 0, 8, 6);
             sets.Children.Add(b);
         }
@@ -305,6 +305,11 @@ public sealed class IslandPage : PageBase
         return all;
     }
 
+    private static System.Windows.Controls.Primitives.ToggleButton? _dayTab;
+
+    /// <summary>The tabs above and the "Day tab" switch are the same choice.</summary>
+    private static void FollowDayTab() { if (_dayTab is { } t) t.IsChecked = S.Modules.Contains("day"); }
+
     /// <summary>Your day: the Day tab, the dashboard, and what you keep track of.</summary>
     private static UIElement DaySection()
     {
@@ -313,7 +318,8 @@ public sealed class IslandPage : PageBase
         var rows = new List<UIElement>
         {
             Kit.ToggleRow("Day tab", "Adds a Day tab to the island. Press play when you study or work and the line lifts; tick off the gym, press the glass when you drink. Focus blocks, your calendar and your tasks are on it too. There is a Day widget as well, and both show the same. All of it stays on this PC.",
-                S.Modules.Contains("day"), v => { Island.TabChoice.Set("day", v); Save(); }, false, Island.IslandWindow.GlyphDay)
+                S.Modules.Contains("day"), v => { if (v == S.Modules.Contains("day")) return; Island.TabChoice.Set("day", v); Save(); }, false, Island.IslandWindow.GlyphDay)
+                .With(r => _dayTab = Kit.SwitchOf(r))
         };
         rows.Add(Kit.Row("Dashboard", "The same day over the whole screen: all your trackers, the sun going over the hills of your day, your calendar hanging from the line, tasks, the week and your song.",
             Kit.Btn("Open", WinOrbit.Day.Dashboard.Open, tooltip: "Open the dashboard")));
@@ -609,14 +615,16 @@ public sealed class IslandPage : PageBase
     protected override void Build()
     {
         Pinned.Content = LookDesk.Stage(out var stage);
-        if (!S.Enabled)
-            Children.Add(Kit.Notice(Glyph.More, "The island is off", "Turn it on to get time, media, timers and quick controls at the edge of your screen.", "T.Warn",
-                Kit.Btn("Turn on", () => { S.Enabled = true; Save(); Rebuild(); }, null, true)));
+        var off = Kit.Notice(Glyph.More, "The island is off", "Turn it on to get time, media, timers and quick controls at the edge of your screen.", "T.Warn",
+            Kit.Btn("Turn on", () => { S.Enabled = true; Save(); Rebuild(); }, null, true));
+        off.Visibility = S.Enabled ? Visibility.Collapsed : Visibility.Visible;
+        Children.Add(off);
 
         var monitors = Monitors.All();
         var monitorOptions = new List<string> { Lang.T("Primary display"), Lang.T("Every display") };
         monitorOptions.AddRange(monitors.Select(m => m.Label));
-        var selected = S.Monitor == "primary" ? 0 : S.Monitor == "all" ? 1 : 2 + Math.Max(0, monitors.FindIndex(m => m.Device == S.Monitor));
+        var selected = S.Monitor == "primary" ? 0 : S.Monitor == "all" ? 1 : monitors.FindIndex(m => m.Device == S.Monitor) is var at and >= 0 ? 2 + at : monitorOptions.Count;
+        if (selected == monitorOptions.Count) monitorOptions.Add(Lang.T("A display that isn't connected"));   // its choice is kept for when it is back
         var size = Kit.Slider(0.8, 1.4, S.Scale, v => { if (Math.Abs(v - S.Scale) > 0.004) LookDesk.Change("direct:Size", () => S.Scale = Math.Round(v, 2)); }, v => $"{v * 100:0}%");
         _follow = () => { if (size.Tag is Slider { IsMouseCaptureWithin: false } s && Math.Abs(s.Value - S.Scale) > 0.004) s.Value = S.Scale; };
         Children.Add(Kit.Heading("Look and place"));
@@ -641,10 +649,10 @@ public sealed class IslandPage : PageBase
         }
         Place();
         Children.Add(Kit.Fold(Glyph.Monitor, "Placement", "On or off, which display and which edge.", null, Kit.FoldState.First,
-            Kit.ToggleRow("Show the Dynamic Island", null, S.Enabled, v => { S.Enabled = v; Save(); }, false),
+            Kit.ToggleRow("Show the Dynamic Island", null, S.Enabled, v => { S.Enabled = v; Save(); off.Visibility = v ? Visibility.Collapsed : Visibility.Visible; }, false),
             LookPictures.EdgeRow(Place),
             Kit.Row("Display", monitors.Count > 1 ? "With several displays each island can be dragged to its own position." : "Only one display is connected.",
-                Kit.Combo(monitorOptions, selected, i => { S.Monitor = i == 0 ? "primary" : i == 1 ? "all" : monitors[i - 2].Device; Save(); })),
+                Kit.Combo(monitorOptions, selected, i => { if (i - 2 < monitors.Count) { S.Monitor = i == 0 ? "primary" : i == 1 ? "all" : monitors[i - 2].Device; Save(); } })),
             place,
             Kit.Adv(Kit.ToggleRow("Snap to centre while dragging", "An outline marks the exact centre and draws the island in when you drag it close.", S.SnapToCentre, v => { S.SnapToCentre = v; Save(); })),
             Kit.Adv(Kit.ToggleRow("Keep centred", "Dragging only changes the distance from the edge.", S.KeepCentred, v => { S.KeepCentred = v; if (v) Hub.Island.Centre(); Save(); Place(); })),
@@ -993,6 +1001,11 @@ public sealed class WidgetsPage : PageBase
     }
 
     private void RenderPlaced()
+    {
+        if (_placed is not null) Kit.KeepFocus(_placed, FillPlaced);
+    }
+
+    private void FillPlaced()
     {
         if (_placed is null) return;
         _placed.Children.Clear();

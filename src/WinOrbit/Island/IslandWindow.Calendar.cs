@@ -219,14 +219,17 @@ public partial class IslandWindow
         foreach (var ev in Events.Where(e => LeaveBy.Travels(e) || e.Start is { } s && s > now.AddMinutes(-6) && s < now.AddMinutes(15)).OrderBy(e => e.Start))
         {
             var due = ReminderDue(ev, now);
-            if (due is null || !(due == "leave" ? LeaveBy.Fresh(LeftFor, ev, Device, DateTime.UtcNow, TimeZoneInfo.Local) : _reminded.Add(ev.Id + due))) continue;
-            if (due == "now") _reminded.Add(ev.Id + "soon");
+            if (due is null || !(due == "leave" ? LeaveBy.Fresh(LeftFor, ev, Device, DateTime.UtcNow, TimeZoneInfo.Local) : _reminded.Add(Said(ev, due)))) continue;
+            if (due == "now") _reminded.Add(Said(ev, "soon"));
             if (due is "now" or "leave") Hub.Island.Feedback.Reminder();
             ShowEventCard(ev, now);
             return;   // one at a time; the next waits for the next minute
         }
         CheckOverrun(true);
     }
+
+    /// <summary>What was said about an event, at the time it had then: moved, it is said again.</summary>
+    internal static string Said(CalendarEvent ev, string due) => $"{ev.Id} {ev.Start:s} {due}";
 
     /// <summary>
     /// A focus or timer that runs past the time to leave (or past the start, without travel) says so, once for each. Looked

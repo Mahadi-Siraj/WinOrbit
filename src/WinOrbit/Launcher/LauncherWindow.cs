@@ -80,6 +80,13 @@ public sealed class LauncherWindow : Window
             if (IsVisible && _box.Text.Length > 0) AnnounceSelection();
         };
         _box.PreviewKeyDown += OnKey;
+        // With Tab the keyboard can be on a suggestion instead: these keys still belong to the list.
+        PreviewKeyDown += (_, e) =>
+        {
+            if (_box.IsKeyboardFocusWithin || e.Key is not (Key.Escape or Key.Up or Key.Down)) return;
+            _box.Focus();
+            OnKey(_box, e);
+        };
         // The Menu key and Shift+F10 mean the chosen result; a right click in the box keeps the box's own menu.
         _box.PreviewKeyUp += (_, e) => { if (e.Key == Key.Apps) e.Handled = ShowMore(); };
         _hint.Text = Lang.T("Search apps, settings, files — or type a sum");
@@ -555,8 +562,8 @@ public sealed class LauncherWindow : Window
             case Key.Up:
                 MoveSelection(-1);
                 e.Handled = true; break;
-            case Key.Enter when e.IsRepeat && Keyboard.Modifiers == ModifierKeys.Control:
-                e.Handled = true; break;   // held down, it would flip back and forth
+            case Key.Enter when e.IsRepeat:
+                e.Handled = true; break;   // held down, it would answer "Press Enter again" by itself, or flip a switch back and forth
             case Key.System when e.SystemKey == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift:
                 e.Handled = ShowMore(); break;
             case Key.K when Keyboard.Modifiers == ModifierKeys.Control:
@@ -566,7 +573,7 @@ public sealed class LauncherWindow : Window
             case Key.C when Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift):
                 e.Handled = RunExtra("path"); break;
             case Key.Enter when Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift):
-                if (!e.IsRepeat) RunExtra("admin");
+                RunExtra("admin");
                 e.Handled = true; break;
             case Key.Enter:
                 if (Keyboard.Modifiers != ModifierKeys.Control || !FlipSelected()) Run();
@@ -598,7 +605,7 @@ public sealed class LauncherWindow : Window
         {
             LauncherIndex.Used(item);
             item.Run();
-            if (item.Kind == ItemKind.Calc) Hub.Island.Peek(Glyph.Copy, Lang.T("Result copied"));
+            if (item.Copies) Hub.Island.Peek(Glyph.Copy, Lang.T("Result copied"));
         }
         catch (Exception ex)
         {
@@ -608,7 +615,7 @@ public sealed class LauncherWindow : Window
                 Hub.Island.Peek(Glyph.Warning, Lang.T("Item unavailable"));
                 return;
             }
-            Log.Warn($"Launcher could not open {item.Title}: {ex.Message}");
+            Log.Warn($"Launcher could not open one ({item.Kind}): {Log.Kind(ex)}");   // never its name: it can be a private file
             Dialogs.Message("Couldn't open that", ex.Message);
         }
     }

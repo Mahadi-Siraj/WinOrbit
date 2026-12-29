@@ -55,7 +55,7 @@ internal static partial class SunCommand
         var (title, under) = Say(asked.Ask, asked.Tomorrow, DateTime.Now, d => SunDay.Of(d, place.Lat, place.Lon, TimeZoneInfo.Local), t => Fmt.Said(t, Hub.Settings.General.Use24Hour));
         return new LauncherItem
         {
-            Kind = ItemKind.Calc, Key = "sun", Title = title, Subtitle = under, Glyph = Design.Glyph.Brightness, Score = MoonCommand.Score(query),
+            Kind = ItemKind.Calc, Key = "sun", Title = title, Subtitle = under, Glyph = Design.Glyph.Brightness, Score = MoonCommand.Score(query), Copies = true,
             Run = () => System.Windows.Clipboard.SetText($"{title} · {under}")
         };
     }

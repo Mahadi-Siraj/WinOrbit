@@ -146,6 +146,28 @@ public class DayViewTests
         Assert.Equal("dentist", ev.Title, ignoreCase: true);
     }
 
+    [Theory]
+    [InlineData("dentist")]
+    [InlineData("zorb")]        // not a thing people plan, as far as the launcher knows
+    public void A_time_that_has_passed_is_tomorrows(string title)
+    {
+        var ev = DayNow.Event($"{title} {Now.AddHours(-1):HH:mm}", Now);
+        Assert.True(ev!.Start > Now, $"{ev.Start} is not after {Now}");
+    }
+
+    [Fact]
+    public void Undo_puts_each_event_back_in_its_place()
+    {
+        CalendarEvent a = new() { Title = "a" }, b = new() { Title = "b" }, c = new() { Title = "c" }, d = new() { Title = "d" };
+        List<CalendarEvent> all = [a, b, c, d];
+        var back = WinOrbit.Day.DayBoard.Taken(all, [b, d]);
+        Assert.Equal([a, c], all);
+        back!();
+        Assert.Equal([a, b, c, d], all);
+        Assert.Null(WinOrbit.Day.DayBoard.Taken(all, [new() { Title = "x" }]));
+        Assert.Equal(4, all.Count);
+    }
+
     [Fact]
     public void What_you_type_never_moves_something_else_of_that_name()
     {

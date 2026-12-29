@@ -21,10 +21,11 @@ namespace WinOrbit.Day;
 public sealed class Dashboard : ScreenWindow
 {
     private static Dashboard? _open;
+    private WheelSteps _wheel;
 
     public static void Open()
     {
-        if (_open is { } v) { v.Activate(); return; }
+        if (_open is { } v) { if (v.WindowState == WindowState.Minimized) v.WindowState = WindowState.Normal; v.Activate(); return; }
         MusicMode.Shut();
         Skylight.Skylight.Shut();
         _open = new Dashboard();
@@ -179,7 +180,7 @@ public sealed class Dashboard : ScreenWindow
         foreach (var part in new UIElement[] { _wall, _veil, _ground, _page }) _root.Children.Add(part);
         Content = _root;
 
-        _horizon.MouseWheel += (_, e) => { e.Handled = true; Go(_day.AddDays(e.Delta > 0 ? -1 : 1)); };
+        _horizon.MouseWheel += (_, e) => { e.Handled = true; if (_wheel.Take(e.Delta) is var steps and not 0) Go(_day.AddDays(-steps)); };
         MouseMove += (_, e) => Haul(e.GetPosition(_horizon));
         MouseLeftButtonUp += (_, _) => Put(true);
         LostMouseCapture += (_, _) => Put(false);

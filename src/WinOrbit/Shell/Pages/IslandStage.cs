@@ -355,6 +355,7 @@ internal static class LookDesk
     {
         History.Clear();
         _start = _left = null;
+        _comparing = false;
         Changed?.Invoke();
     }
 
@@ -416,11 +417,12 @@ internal static class LookDesk
     {
         var b = Kit.Btn("Hold to compare", () => { }, Glyph.View, tooltip: "Hold it down to see how the island looked before you started changing it");
         IslandLook? mine = null;
+        IslandSettings? of = null;
         void Pressed(object? sender, EventArgs e)
         {
             if (b.IsPressed && mine is null && _start is { } start)
             {
-                mine = Now; _comparing = true;
+                mine = Now; of = S; _comparing = true;
                 Apply(() => start.ApplyTo(S, G), keep: false);
             }
             else if (!b.IsPressed && mine is { } back)
@@ -432,7 +434,13 @@ internal static class LookDesk
         // The descriptor keeps whatever listens to it alive, so it only listens while the button is on screen.
         var press = System.ComponentModel.DependencyPropertyDescriptor.FromProperty(System.Windows.Controls.Primitives.ButtonBase.IsPressedProperty, typeof(Button));
         b.Loaded += (_, _) => { press.RemoveValueChanged(b, Pressed); press.AddValueChanged(b, Pressed); };
-        b.Unloaded += (_, _) => press.RemoveValueChanged(b, Pressed);
+        b.Unloaded += (_, _) =>
+        {
+            press.RemoveValueChanged(b, Pressed);
+            if (mine is not { } back) return;
+            mine = null; _comparing = false;   // the page went away under the finger
+            if (ReferenceEquals(of, S)) Apply(() => back.ApplyTo(S, G));   // else another profile is on, with a look of its own
+        };
         return b;
     }
 }

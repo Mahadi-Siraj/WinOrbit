@@ -22,6 +22,11 @@ public class LauncherReminderTests
     [InlineData("remind 7.45pm pizza", "2026-11-19 19:45", "Pizza")]
     [InlineData("remind me today at 9 film", "2026-11-19 21:00", "Film")]                   // 9:00 has passed → 21:00
     [InlineData("remind me to pay rent tomorrow at 10am", "2026-11-20 10:00", "Pay rent")]
+    [InlineData("remind me tomorrow to call the bank at 9", "2026-11-20 09:00", "Call the bank")]
+    [InlineData("remind me at 5 to pack for tomorrow", "2026-11-19 17:00", "Pack for tomorrow")]     // only what it is about
+    [InlineData("remind me to buy sun cream at 5", "2026-11-19 17:00", "Buy sun cream")]
+    [InlineData("remind me at 5 to sit in the sun", "2026-11-19 17:00", "Sit in the sun")]
+    [InlineData("remind me at 5 march with the band", "2026-11-19 17:00", "March with the band")]
     public void Reminder_phrases(string query, string when, string text)
     {
         var r = ReminderCommand.Parse(query, Now);
@@ -36,6 +41,12 @@ public class LauncherReminderTests
     [InlineData("remind me today at 9:00 standup")]  // already past today
     [InlineData("remind me at 25:00 x")]
     [InlineData("remind me in 9 days to x")]      // more than a week
+    [InlineData("remind me to pay rent on friday at 3pm")]       // a day it doesn't know: none is better than the wrong one
+    [InlineData("remind me at 3pm on friday to pay rent")]
+    [InlineData("remind me to take pills every day at 9")]
+    [InlineData("remind me friday to pay at 3pm")]
+    [InlineData("remind me at 9 to call mum next week")]
+    [InlineData("remind me to pay rent at 3pm on friday")]
     [InlineData("timer 5 min")]
     [InlineData("reminders")]
     public void Not_reminders(string query) => Assert.Null(ReminderCommand.Parse(query, Now));

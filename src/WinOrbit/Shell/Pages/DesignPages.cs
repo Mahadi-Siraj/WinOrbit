@@ -88,7 +88,7 @@ public sealed class HomePage : PageBase
         var now = DateTime.Now;
         if (_time is null || _day is null || _minute.Date == now.Date && _minute.Hour == now.Hour && _minute.Minute == now.Minute) return;
         _minute = now;
-        _time.Text = now.ToString("HH:mm");
+        _time.Text = Fmt.Clock(now);
         _day.Text = Fmt.On(now, "ddd, d MMM");
     }
 
@@ -556,7 +556,7 @@ public sealed class AppearancePage : PageBase
         var tb = new TextBox { Text = value, Width = 70, TextAlignment = TextAlignment.Center };
         tb.LostFocus += (_, _) =>
         {
-            if (TimeSpan.TryParse(tb.Text, CultureInfo.InvariantCulture, out var ts) && ts < TimeSpan.FromDays(1)) { tb.Text = $"{ts.Hours:00}:{ts.Minutes:00}"; changed(tb.Text); }
+            if (TimeSpan.TryParse(tb.Text, CultureInfo.InvariantCulture, out var ts) && ts < TimeSpan.FromDays(1)) { tb.Text = value = $"{ts.Hours:00}:{ts.Minutes:00}"; changed(value); }
             else tb.Text = value;
         };
         return tb;
@@ -690,7 +690,7 @@ public sealed class StudioPage : PageBase
         var pane = stage.AddGlass(0.055, 0.24, 0.5, 0.51, new Viewbox { Child = panel, StretchDirection = StretchDirection.DownOnly });
         var widget = new StackPanel { Margin = new Thickness(12), HorizontalAlignment = HorizontalAlignment.Center };
         var now = DateTime.Now;
-        widget.Children.Add(Ui.Text(now.ToString("HH:mm"), "Text.Display", 34).With(t => t.HorizontalAlignment = HorizontalAlignment.Center));
+        widget.Children.Add(Ui.Text(Fmt.Clock(now), "Text.Display", 34).With(t => t.HorizontalAlignment = HorizontalAlignment.Center));
         widget.Children.Add(Ui.Text(Fmt.On(now, "ddd, d MMM"), "Text.Caption", 12).With(t => t.HorizontalAlignment = HorizontalAlignment.Center));
         stage.AddGlass(0.6, 0.24, 0.34, 0.27, new Viewbox { Child = widget, StretchDirection = StretchDirection.DownOnly });
         var ring = new Grid { Margin = new Thickness(8) };

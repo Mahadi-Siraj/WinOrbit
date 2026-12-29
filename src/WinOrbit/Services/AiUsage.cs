@@ -50,7 +50,7 @@ public sealed class AiUsage : IDisposable
     private readonly object _gate = new();
     private readonly SemaphoreSlim _scan = new(1, 1);
     private readonly Dictionary<string, long> _offsets = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<string> _seen = new();
+    private readonly Dictionary<string, DateTime> _seen = new();
     private readonly List<UsageEntry> _entries = new();
     private readonly List<FileSystemWatcher> _watchers = new();
     private System.Threading.Timer? _debounce;
@@ -115,7 +115,11 @@ public sealed class AiUsage : IDisposable
                 catch (UnauthorizedAccessException) { }
             }
         }
-        lock (_gate) _entries.RemoveAll(e => e.At < since);
+        lock (_gate)
+        {
+            _entries.RemoveAll(e => e.At < since);
+            foreach (var old in _seen.Where(s => s.Value < since).Select(s => s.Key).ToList()) _seen.Remove(old);
+        }
         return added;
     }
 
@@ -165,10 +169,10 @@ public sealed class AiUsage : IDisposable
         // Almost every line is conversation, tool output or bookkeeping: skip those without parsing them.
         if (line.IndexOf(UsageMark) < 0 || line.IndexOf(AssistantMark) < 0) return false;
         var parsed = ParseLine(line);
-        if (parsed is not { } p) return false;
+        if (parsed is not { } p || p.Entry.At < DateTime.UtcNow - Keep) return false;
         lock (_gate)
         {
-            if (p.Key is not null && !_seen.Add(p.Key)) return false;
+            if (p.Key is not null && !_seen.TryAdd(p.Key, p.Entry.At)) return false;
             _entries.Add(p.Entry);
         }
         return true;

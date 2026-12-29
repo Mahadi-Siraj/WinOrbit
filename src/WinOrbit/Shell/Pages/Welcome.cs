@@ -22,22 +22,32 @@ public sealed class WelcomeFlow : Border
     private readonly StackPanel _body = new();
     private readonly List<WidgetView> _previews = new();
 
-    private readonly Original _original;
-    private readonly DesktopSet _starter;
+    /// <summary>
+    /// How far the setup is. Every visit to Home makes a new flow, and it goes on where the last one was: a new start would
+    /// take the look just applied for the one that was there before.
+    /// </summary>
+    private sealed class Progress
+    {
+        public required AppSettings For;
+        public required Original Original;
+        public required DesktopSet Starter;
+        public int Step;
+        public string Chosen = Keep, Applied = Keep;
+        public bool Startup = WindowsIntegration.Startup.Enabled;
+    }
 
-    private int _step;
-    private string _chosen = Keep, _applied = Keep;
-    private bool _startup;
+    private static Progress? _kept;
+    private readonly Progress _at;
 
     public WelcomeFlow(Func<MainWindow?> owner, Action done)
     {
         _owner = owner;
         _done = done;
         var s = Hub.Settings;
-        _original = new Original(s);
-        _starter = DesktopSets.Capture(Lang.T("Keep it simple"));
-        _starter.Id = Keep;
-        _startup = WindowsIntegration.Startup.Enabled;
+        if (_kept?.For != s) _kept = new() { For = s, Original = new Original(s), Starter = DesktopSets.Capture("") };
+        _at = _kept;
+        _at.Starter.Id = Keep;
+        _at.Starter.Name = Lang.T("Keep it simple");   // again each time: the language can have been changed
         SetResourceReference(StyleProperty, "Card");
         Padding = new Thickness(28, 22, 28, 18);
         Margin = new Thickness(0, 0, 0, 16);
@@ -54,18 +64,18 @@ public sealed class WelcomeFlow : Border
         _body.Children.Clear();
 
         var top = Ui.Grid("*,auto");
-        top.Children.Add(Ui.Text(Lang.F($"WELCOME TO WINORBIT  ·  STEP {_step + 1} OF {Steps}"), "Text.Label", 10));
+        top.Children.Add(Ui.Text(Lang.F($"WELCOME TO WINORBIT  ·  STEP {_at.Step + 1} OF {Steps}"), "Text.Label", 10));
         var dots = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         for (var i = 0; i < Steps; i++)
         {
-            var d = new Border { Width = i == _step ? 22 : 7, Height = 7, CornerRadius = new CornerRadius(3.5), Margin = new Thickness(5, 0, 0, 0) };
-            d.SetResourceReference(BackgroundProperty, i <= _step ? "T.Accent" : "T.Track");
+            var d = new Border { Width = i == _at.Step ? 22 : 7, Height = 7, CornerRadius = new CornerRadius(3.5), Margin = new Thickness(5, 0, 0, 0) };
+            d.SetResourceReference(BackgroundProperty, i <= _at.Step ? "T.Accent" : "T.Track");
             dots.Children.Add(d);
         }
         top.Children.Add(dots.At(0, 1));
         _body.Children.Add(top);
 
-        var (title, text) = _step switch
+        var (title, text) = _at.Step switch
         {
             0 => (Lang.T("Make this desktop yours"), Lang.T("Try a layout on your wallpaper. Your desktop stays as it is until you choose Apply and continue.")),
             1 => (Lang.T("Pick your colours"), Lang.T("Solid black is the lightest and suits any wallpaper. Glass shows the wallpaper through it. Changes appear on your desktop right away.")),
@@ -75,19 +85,19 @@ public sealed class WelcomeFlow : Border
         _body.Children.Add(Ui.Text(title, "Text.Title", 24).With(t => t.Margin = new Thickness(0, 10, 0, 4)));
         _body.Children.Add(Ui.Text(text, "Text.Muted").With(t => { t.TextWrapping = TextWrapping.Wrap; t.Margin = new Thickness(0, 0, 0, 16); t.MaxWidth = 760; t.HorizontalAlignment = HorizontalAlignment.Left; }));
 
-        _body.Children.Add(_step switch { 0 => LookStep(), 1 => GlassStep(), 2 => IslandStep(), _ => SettingsStep() });
+        _body.Children.Add(_at.Step switch { 0 => LookStep(), 1 => GlassStep(), 2 => IslandStep(), _ => SettingsStep() });
 
         var nav = Ui.Grid("auto,*,auto,auto");
         nav.Margin = new Thickness(0, 18, 0, 2);
         nav.Children.Add(Kit.Btn("Skip setup", Leave).With(b => b.ToolTip = Lang.T("Keep everything as it is now")));
-        if (_step > 0) nav.Children.Add(Kit.Btn("Back", () => { _step = Move(_step, false); Render(); _owner()?.ToTop(); }, Glyph.Left).At(0, 2).With(b => b.Margin = new Thickness(0, 0, 8, 0)));
+        if (_at.Step > 0) nav.Children.Add(Kit.Btn("Back", () => { _at.Step = Move(_at.Step, false); Render(); _owner()?.ToTop(); }, Glyph.Left).At(0, 2).With(b => b.Margin = new Thickness(0, 0, 8, 0)));
         else nav.Children.Add(SettingsPage.LanguageBox("home").At(0, 1).With(b => { b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(12, 0, 0, 0); }));
-        var last = _step == Steps - 1;
-        nav.Children.Add(Kit.Btn(last ? "Finish|be done" : _step == 0 ? "Apply and continue" : "Next", () =>
+        var last = _at.Step == Steps - 1;
+        nav.Children.Add(Kit.Btn(last ? "Finish|be done" : _at.Step == 0 ? "Apply and continue" : "Next", () =>
         {
             if (last) { Finish(); return; }
-            if (_step == 0) ApplyLook();
-            _step = Move(_step, true);
+            if (_at.Step == 0) ApplyLook();
+            _at.Step = Move(_at.Step, true);
             Render();
             _owner()?.ToTop();
         }, last ? Glyph.Check : Glyph.Right, true).At(0, 3));
@@ -100,11 +110,11 @@ public sealed class WelcomeFlow : Border
     private UIElement LookStep()
     {
         var root = new StackPanel();
-        var stage = CreateGallery(DesktopSets.Starters.Append(_starter).ToList(), _chosen, set =>
+        var stage = CreateGallery(DesktopSets.Starters.Append(_at.Starter).ToList(), _at.Chosen, set =>
         {
             foreach (var previous in _previews) previous.Stop();
             _previews.Clear();
-            _chosen = set.Id;
+            _at.Chosen = set.Id;
             var view = WidgetsPage.SetPreview(set, 760, _previews);
             if (IsLoaded) foreach (var widget in _previews) widget.Start();
             return view;
@@ -202,16 +212,16 @@ public sealed class WelcomeFlow : Border
 
     private void ApplyLook()
     {
-        if (_chosen == _applied) return;
-        if (_chosen != Keep && DesktopSets.Find(_chosen) is { } set) DesktopSets.Apply(set);
+        if (_at.Chosen == _at.Applied) return;
+        if (_at.Chosen != Keep && DesktopSets.Find(_at.Chosen) is { } set) DesktopSets.Apply(set);
         else
         {
-            _original.Restore(Hub.Settings);
+            _at.Original.Restore(Hub.Settings);
             Hub.Store.Save();
             Hub.ApplyAll();
             Hub.Profiles.NotifyChanged();
         }
-        _applied = _chosen;
+        _at.Applied = _at.Chosen;
     }
 
     // ----- step 2: glass and colour -----
@@ -222,10 +232,10 @@ public sealed class WelcomeFlow : Border
         var sample = new PreviewStage { Height = 230 };
         var pill = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         pill.Children.Add(Ui.Icon(Glyph.Music, 10, "T.Accent").With(t => t.Margin = new Thickness(0, 0, 6, 0)));
-        pill.Children.Add(Ui.Text(DateTime.Now.ToString("HH:mm"), "Text.Body", 10.5, FontWeights.SemiBold));
+        pill.Children.Add(Ui.Text(Fmt.Clock(DateTime.Now), "Text.Body", 10.5, FontWeights.SemiBold));
         var island = sample.AddGlass(0.38, 0.05, 0.24, 0.12, pill, 14);
         var clock = new StackPanel { Margin = new Thickness(16, 12, 16, 12) };
-        clock.Children.Add(Ui.Text(DateTime.Now.ToString("HH:mm"), "Text.Display", 34));
+        clock.Children.Add(Ui.Text(Fmt.Clock(DateTime.Now), "Text.Display", 34));
         clock.Children.Add(Ui.Text(Fmt.On(DateTime.Now, "dddd d MMMM"), "Text.Caption", 11));
         var clockCard = sample.AddGlass(0.06, 0.3, 0.34, 0.5, clock, 18);
         var music = new StackPanel { Margin = new Thickness(16, 12, 16, 12) };
@@ -309,7 +319,7 @@ public sealed class WelcomeFlow : Border
     {
         var root = new StackPanel();
         var s = Hub.Settings;
-        root.Children.Add(Kit.ToggleRow("Start with Windows", "WinOrbit is there when you sign in, quietly, without opening this window.", _startup, v => _startup = v, false, Glyph.Launch));
+        root.Children.Add(Kit.ToggleRow("Start with Windows", "WinOrbit is there when you sign in, quietly, without opening this window.", _at.Startup, v => _at.Startup = v, false, Glyph.Launch));
         root.Children.Add(FeedbackSection.Switch());
         root.Children.Add(Kit.ToggleRow("Clipboard history", "Recent copies in the island. Memory only; private copies are skipped.", s.Island.ClipboardHistory,
             v => { s.Island.ClipboardHistory = v; Hub.Store.Save(); Hub.Clipboard.Apply(); }, false, Glyph.Copy));
@@ -325,7 +335,7 @@ public sealed class WelcomeFlow : Border
 
     private void Finish()
     {
-        if (_startup != WindowsIntegration.Startup.Enabled) SetStartup(_startup);
+        if (_at.Startup != WindowsIntegration.Startup.Enabled) SetStartup(_at.Startup);
         var window = _owner();
         Leave();
         window?.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle, window.ShowAround);
@@ -344,6 +354,7 @@ public sealed class WelcomeFlow : Border
 
     private void Leave()
     {
+        _kept = null;
         Hub.Settings.General.WelcomeDone = true;
         Hub.Store.Save();
         if (_owner() is { } window) Kit.SetAdvanced(Hub.Settings.General.Advanced, window);   // relists the pages and redraws Home

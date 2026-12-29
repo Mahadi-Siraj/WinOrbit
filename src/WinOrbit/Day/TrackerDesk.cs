@@ -341,6 +341,7 @@ internal static class TrackerDesk
                         if (k.Measure == m) return;
                         (k.Measure, k.Goal, k.Least, k.Unit) = (m, m switch { Trackers.Count => 10, Trackers.Steps => 20, _ => 0 }, 0, "");
                         if (k.Measure is not (Trackers.Time or Trackers.Count or Trackers.Tick)) k.Weekly = false;
+                        if (m == Trackers.Tick && k.Weekly) k.Goal = 3;
                         Fill();
                         Back(types, Array.IndexOf(Trackers.Measures, m));
                     };

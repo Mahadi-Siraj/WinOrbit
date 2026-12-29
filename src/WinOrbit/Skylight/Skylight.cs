@@ -29,7 +29,7 @@ public sealed class Skylight : ScreenWindow
 
     public static void Open()
     {
-        if (_open is { } v) { v.Activate(); return; }
+        if (_open is { } v) { if (v.WindowState == WindowState.Minimized) v.WindowState = WindowState.Normal; v.Activate(); return; }
         Day.Dashboard.Shut();
         Show(new Skylight(false));
     }
@@ -76,6 +76,7 @@ public sealed class Skylight : ScreenWindow
     private DateTime _utc, _painted;
     private List<SkyThing> _things = [];
     private bool _seen, _dark = true, _running;
+    private WheelSteps _wheel;
 
     /// <summary>Pixels kept between paintings, at one size.</summary>
     private sealed class Picture(int w, int h)
@@ -127,7 +128,8 @@ public sealed class Skylight : ScreenWindow
         MouseLeftButtonDown += (_, e) => Grab(e.GetPosition(this).X);
         MouseLeftButtonUp += (_, _) => Let();
         LostMouseCapture += (_, _) => _drag = false;
-        MouseWheel += (_, e) => By(e.Delta > 0 ? 15 : -15);
+        MouseWheel += (_, e) => { if (_wheel.Take(e.Delta) is var steps and not 0) By(steps * 15); };
+        Hub.Power.PowerSourceChanged += OnPower;
         Loaded += (_, _) => Arrive();
     }
 
@@ -147,7 +149,7 @@ public sealed class Skylight : ScreenWindow
         Look();
         Motion.To(_root, OpacityProperty, 1, 700);
         if (_away) { Cursor = Cursors.None; _hint.Opacity = 0; _touch.Start(); }
-        else { Stir(); QuickControls.HoldAwake(Hub.Power.OnAc != false); }
+        else Stir();
     }
 
     private void Arrange()
@@ -179,12 +181,19 @@ public sealed class Skylight : ScreenWindow
         _seen = InView;
         MusicMode.Cover(InFront && WindowState != WindowState.Minimized ? _screen.Device : null);
         _tick.IsEnabled = _seen;
+        StayLit();
         if (_seen) Paint(quick: false); else Run(false);
     }
+
+    /// <summary>Opened to be looked at, it keeps the screen on, on mains power. Opened by itself, the screen goes off as Windows is set to.</summary>
+    private void StayLit() { if (!_away && !_closing) QuickControls.HoldAwake(_seen && Hub.Power.OnAc != false); }
+
+    private void OnPower(bool mains) => Dispatcher.BeginInvoke(StayLit);
 
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
+        Hub.Power.PowerSourceChanged -= OnPower;
         Run(false);
         foreach (var t in new[] { _tick, _idle, _touch }) t.Stop();
         if (!_away) QuickControls.HoldAwake(false);
@@ -278,6 +287,7 @@ public sealed class Skylight : ScreenWindow
 
     private void Grab(double x)
     {
+        _named = null;
         Run(false);
         Hold(Shift);
         (_drag, _grabbed, _from) = (true, x, Shift);
@@ -304,6 +314,7 @@ public sealed class Skylight : ScreenWindow
 
     private void By(double minutes)
     {
+        _named = null;
         Run(false);
         _goal = Within((_moved.ElapsedMilliseconds < 400 && HasAnimatedProperties ? _goal : Shift) + minutes);
         // A whole day is a jump: gliding there would race the sun across.
@@ -318,6 +329,7 @@ public sealed class Skylight : ScreenWindow
     /// <summary>Back to now: the short way, by a day at most.</summary>
     private void Home()
     {
+        _named = null;
         Run(false);
         if (Shift == 0) return;
         if (Math.Abs(Shift) > 1440) Hold(Shift % 1440);
@@ -328,6 +340,7 @@ public sealed class Skylight : ScreenWindow
     /// <summary>The whole day in under a minute, once round to where it began.</summary>
     private void Play()
     {
+        _named = null;
         if (_running) { Run(false); Hold(Shift); Paint(quick: false); return; }
         if (Motion.Still) { By(60); return; }
         Hold(Shift);
@@ -368,7 +381,7 @@ public sealed class Skylight : ScreenWindow
             case Key.Up or Key.PageUp: By(1440); break;
             case Key.Down or Key.PageDown: By(-1440); break;
             case Key.Home or Key.Back: Home(); break;
-            case Key.N when _things.Count > 0: Stir(); PointAt(_things[_at is null ? 0 : (_things.IndexOf(_at) + 1) % _things.Count]); return;
+            case Key.N when _things.Count > 0: Stir(); Next(); return;
             case Key.Space when !e.IsRepeat && !_close.IsKeyboardFocused: Play(); break;
             default: e.Handled = false; break;
         }
@@ -379,6 +392,15 @@ public sealed class Skylight : ScreenWindow
 
     private Point _pointer = new(double.NaN, double.NaN);
     private SkyThing? _at;
+    /// <summary>The last one N named: the label goes after a while, and every painting makes new things.</summary>
+    private string? _named;
+
+    private void Next()
+    {
+        var thing = _things[(_things.FindIndex(t => t.Name == _named) + 1) % _things.Count];
+        _named = thing.Name;
+        PointAt(thing);
+    }
 
     private void OnPoint(Point p)
     {

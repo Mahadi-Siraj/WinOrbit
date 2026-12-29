@@ -60,8 +60,17 @@ internal static partial class WhatsWrong
     {
         if (Read(query) is not { } with) yield break;
         var n = 0;
-        foreach (var f in Pick(Look(with)).Append(new(false, Lang.T("Windows' own troubleshooters"), Lang.T("They can also reset what is stuck"), Glyph.Settings, Settings("troubleshoot"))))
+        foreach (var f in Found(with).Append(new(false, Lang.T("Windows' own troubleshooters"), Lang.T("They can also reset what is stuck"), Glyph.Settings, Settings("troubleshoot"))))
             yield return new LauncherItem { Kind = ItemKind.Calc, Key = "wrong:" + n, Title = f.Title, Subtitle = f.Under, Glyph = f.Glyph, Score = 10_000 - n++, Run = f.Run };
+    }
+
+    private static (With With, long At, List<Find> Found)? _last;
+
+    /// <summary>The list is drawn several times for one question; the disks and programs are only looked at once in five seconds.</summary>
+    private static List<Find> Found(With with)
+    {
+        if (_last is not { } l || l.With != with || Environment.TickCount64 - l.At > 5000) _last = l = (with, Environment.TickCount64, Pick(Look(with)));
+        return l.Found;
     }
 
     /// <summary>What is wrong comes first; what is fine is only said when nothing is.</summary>

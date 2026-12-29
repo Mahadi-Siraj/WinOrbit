@@ -207,7 +207,6 @@ public partial class MainWindow : Window
         if (!here && !before.SequenceEqual(States()))
         {
             Reload();
-            if (!IsVisible) _current?.Leave();   // a hidden page does no work
         }
         return true;
     }
@@ -252,6 +251,7 @@ public partial class MainWindow : Window
     private void OnKeys(object sender, KeyEventArgs e)
     {
         if (TourHost.Visibility == Visibility.Visible) return;   // the tour has the keyboard
+        if (Keyboard.FocusedElement is TextBox { Tag: SettingsPage.HotkeyBox }) return;   // it is being given a shortcut, and that may be one of these
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key is >= Key.D1 and <= Key.D9)
         {
             // Ctrl+N picks the Nth page that is actually listed.
@@ -401,6 +401,7 @@ public partial class MainWindow : Window
     {
         var offset = Scroller.VerticalOffset;
         Show(true);
+        if (!IsVisible) _current?.Leave();   // a hidden page does no work
         Scroller.ScrollToVerticalOffset(offset);
     }
 
@@ -456,7 +457,6 @@ public partial class MainWindow : Window
 
     private void OnClose(object s, RoutedEventArgs e)
     {
-        if (Hub.Settings.General.CloseToTray) Close();      // the desktop experience keeps running from the tray
-        else App.Current.Quit();
+        Close();      // App sees to the rest, however the window was closed: it runs on from the tray, or quits
     }
 }

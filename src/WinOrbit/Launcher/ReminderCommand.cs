@@ -18,8 +18,20 @@ public static class ReminderCommand
     private static readonly Regex InFirst = new($@"^remind(?: me)? in (?<dur>{Dur})(?:to )?(?<text>.+)$", Opt);
     private static readonly Regex AtFirst = new($@"^remind(?: me)? (?:(?<day>today|tomorrow) )?(?:at )?(?<time>{Time})(?: (?<day2>today|tomorrow))? (?:to )?(?<text>.+)$", Opt);
     private static readonly Regex InLast = new($@"^remind(?: me)? (?:to )?(?<text>.+?) in (?<dur>{Dur})$", Opt);
-    private static readonly Regex AtLast = new($@"^remind(?: me)? (?:to )?(?<text>.+?) (?:(?<day>today|tomorrow) )?at (?<time>{Time})(?: (?<day2>today|tomorrow))?$", Opt);
+    private static readonly Regex AtLast = new($@"^remind(?: me)? (?:(?<day>today|tomorrow) )?(?:to )?(?<text>.+?) (?:(?<day>today|tomorrow) )?at (?<time>{Time})(?: (?<day2>today|tomorrow))?$", Opt);
     private static readonly Regex TimeParts = new(@"^([0-9]{1,2})(?:[:.]([0-9]{2}))?\s*(a\.?m\.?|p\.?m\.?)?$", Opt);
+
+    private const string Weekday = "mon(?:day)?|tue(?:s(?:day)?)?|wed(?:s|nesday)?|thu(?:rs?(?:day)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?";
+    private const string Month = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
+    private const string Nth = "[0-9]{1,2}(?:st|nd|rd|th)?";
+    private const string OtherDay = $@"(?:{Weekday}|today|tomorrow|tonight|weekend|(?:the )?{Nth}(?: of)? (?:{Month})|(?:{Month}) {Nth}|{Nth}[/.-][0-9]{{1,2}}(?:[/.-][0-9]{{2,4}})?|(?:the )?[0-9]{{1,2}}(?:st|nd|rd|th))";
+    /// <summary>
+    /// A day that wasn't understood, in what is left: "pay rent on friday", "friday to pay rent", "pills every day". No reminder
+    /// is better than one on the wrong day. "Pack for tomorrow" and "sit in the sun" are only what it is about.
+    /// </summary>
+    private static readonly Regex Elsewhen = new(
+        $@"\b(?:on|next|this|every|each) {OtherDay}\b|\b(?:every|each) (?:other |[0-9]+ |two |three )?(?:mins?|minutes?|hours?|days?|weeks?|months?|years?|weekdays?|morning|afternoon|evening|night)\b"
+        + $@"|^(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow|tonight|{OtherDay} to)\b|(?<!\b(?:for|about|before|the|until|till|my|of|from|since|last|a|per|with) )\b(?:{OtherDay}|next (?:week|month|year)|(?:mon|tues|wednes|thurs|fri|satur|sun|week)days|daily|weekly|monthly)$", Opt);
 
     public sealed record Reminder(DateTime When, string Text);
 
@@ -45,6 +57,7 @@ public static class ReminderCommand
             var explicitAt = re == AtLast || Regex.IsMatch(q, @"\bat " + Regex.Escape(timeText), Opt);
             var day = (m.Groups["day"].Success ? m.Groups["day"].Value : m.Groups["day2"].Value).ToLowerInvariant();
             if (Resolve(timeText, day, explicitAt, now) is not { } when) continue;
+            if (Elsewhen.IsMatch(m.Groups["text"].Value.Trim())) return null;
             return Make(when, m.Groups["text"].Value);
         }
         return null;

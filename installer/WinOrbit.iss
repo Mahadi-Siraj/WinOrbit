@@ -74,9 +74,6 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Launch WinOrbit"; Flags: nowait postinstall skipifsilent
 
-[UninstallRun]
-Filename: "{app}\{#AppExe}"; Parameters: "--quit"; Flags: runhidden waituntilterminated; RunOnceId: "QuitWinOrbit"
-
 [Code]
 const
   DotNetHelp = 'https://dotnet.microsoft.com/download/dotnet/10.0';
@@ -112,6 +109,22 @@ begin
   end;
 end;
 
+// Asks the running copy to close and waits until it has: --quit itself comes back at once, while the other copy may
+// still be finishing a recording or saving.
+procedure CloseRunningCopy();
+var
+  ResultCode, Waited: Integer;
+begin
+  if FileExists(ExpandConstant('{app}\WinOrbit.exe')) then
+    Exec(ExpandConstant('{app}\WinOrbit.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Waited := 0;
+  while CheckForMutexes('WinOrbit.SingleInstance.v1') and (Waited < 40000) do
+  begin
+    Sleep(250);
+    Waited := Waited + 250;
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   ResultCode: Integer;
@@ -119,8 +132,7 @@ begin
   // Close a running copy before files are replaced (upgrade in place keeps all settings).
   if CurStep = ssInstall then
   begin
-    if FileExists(ExpandConstant('{app}\WinOrbit.exe')) then
-      Exec(ExpandConstant('{app}\WinOrbit.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    CloseRunningCopy();
     // The same app under its previous name.
     if FileExists(ExpandConstant('{localappdata}\Programs\Glasswave\Glasswave.exe')) then
       Exec(ExpandConstant('{localappdata}\Programs\Glasswave\Glasswave.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
