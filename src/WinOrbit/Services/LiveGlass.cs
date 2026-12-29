@@ -23,7 +23,8 @@ namespace WinOrbit.Services;
 /// rest is then drawn by the graphics card in a sheet of its own under the window (<see cref="GlassPlates"/>), so WPF has
 /// nothing to redraw. Glass that moves inside its window, and all glass where that doesn't work, is drawn by WPF: each such
 /// window keeps its own copy of the picture, and a new one is written only into the part that window's glass reads, and
-/// only if that part changed, because every write makes WPF redraw the whole window. At most 20 updates a second (10 when saving power); nothing at all while the screen is still. Nearly clear
+/// only if that part changed, because every write makes WPF redraw the whole window. At most 20 updates a second (10 when saving power); nothing at all while the screen is still, and
+/// 10 a second while only something away from all glass moves, or behind glass that a window covers. Nearly clear
 /// looks (little blur, such as Liquid Clear) take a quarter-size picture instead (480 × 270) up to 30 times a second (20 when saving power),
 /// so what moves behind the glass stays sharp. A strong PC gets every picture its screen shows, up to 60 a second, with any look. Nothing is saved or sent anywhere.
 ///
@@ -236,6 +237,7 @@ public sealed partial class LiveGlass
             Native.SetWindowDisplayAffinity(hwnd, Native.WDA_NONE);
             w.IsVisibleChanged -= OnWindowChanged; w.LocationChanged -= OnWindowMoved;
         }
+        _covered.Clear(); _reads.Clear();
         _kept.Clear(); _open.Clear(); _refused.Clear(); _latest.Clear(); _pictures.Clear(); _samples.Clear();
         Log.Info(problem is null ? "Live glass off" : "Live glass stopped: " + problem);
         Hub.Wallpaper.NotifyBackdrops();
@@ -301,7 +303,9 @@ public sealed partial class LiveGlass
             var area = Area(view, pic.Width, pic.Height);
             var sample = _samples.Find(s => s.Visual.TryGetTarget(out var v) && ReferenceEquals(v, visual));
             if (sample is null) _samples.Add(sample = new Sample(new WeakReference<Visual>(visual)));
+            var moved = sample.Window != key.Window || sample.Device != key.Device || !sample.Area.Equals(area);
             sample.Window = key.Window; sample.Device = key.Device; sample.Area = area;
+            if (moved) Publish(key.Device);
             if (!Contains(pic.Current, area) && _latest.TryGetValue(key.Device, out var frame) && frame.Width == pic.Width && frame.Height == pic.Height)
             {
                 pic.Bitmap.WritePixels(pic.All, frame.Pixels, frame.Width * 4, 0);
@@ -378,6 +382,7 @@ public sealed partial class LiveGlass
     private void Forget(IntPtr hwnd)
     {
         _kept.Remove(hwnd);
+        _covered.Remove(hwnd);
         _open.Remove(hwnd);
         _plates?.Forget(hwnd);
         foreach (var key in _pictures.Keys.Where(k => k.Window == hwnd).ToList()) _pictures.Remove(key);
@@ -460,23 +465,37 @@ public sealed partial class LiveGlass
     /// </summary>
     internal static bool IsCalm(long lastShown, long now) => now - lastShown >= StillAfterMs;
 
-    /// <summary>How long until the next frame may be taken.</summary>
-    internal static long Due(long lastTaken, long now, bool calm, int gap = MinGapMs) => Math.Max(0, (calm ? CalmGapMs : gap) - (now - lastTaken));
+    /// <summary>
+    /// Shortest time between looks while the screen changes, but nowhere near glass that can be seen: a video in a window,
+    /// a blinking cursor. Short enough that a window dragged behind the glass is followed as soon as it gets there.
+    /// </summary>
+    internal const int ElsewhereGapMs = 100;
+
+    /// <summary>How long until the next frame may be taken. A calm screen has a longer wait of its own (0: not calm).</summary>
+    internal static long Due(long lastTaken, long now, int calm, int gap = MinGapMs) => Math.Max(0, Math.Max(calm, gap) - (now - lastTaken));
+
+    /// <summary>How long the looks rest: not at all while glass has something to show, or had a moment ago.</summary>
+    internal static int Rest(bool changed, long lastShown, long now) => !IsCalm(lastShown, now) ? 0 : changed ? ElsewhereGapMs : CalmGapMs;
 
     /// <summary>
     /// Whether some 8 × 8 patch changed by at least <paramref name="threshold"/> on average; it stops looking at the first such patch.
     /// A whole-picture average would hide a window moving behind a small island.
     /// </summary>
-    internal static bool Changed(byte[] a, byte[] b, int w, int h, double threshold, int block = 8)
+    internal static bool Changed(byte[] a, byte[] b, int w, int h, double threshold, int block = 8) => Changed(a, b, w, h, new Int32Rect(0, 0, w, h), threshold, block);
+
+    /// <summary>The same, looking only at the patches inside <paramref name="r"/>.</summary>
+    internal static bool Changed(byte[] a, byte[] b, int w, int h, Int32Rect r, double threshold, int block = 8)
     {
+        if (None(r)) return false;
         if (threshold <= 0) return true;
         if (a.Length != b.Length || a.Length < w * h * 4) return 255 >= threshold;
-        for (var by = 0; by < h; by += block)
-            for (var bx = 0; bx < w; bx += block)
+        int right = Math.Min(w, r.X + r.Width), bottom = Math.Min(h, r.Y + r.Height);
+        for (var by = r.Y; by < bottom; by += block)
+            for (var bx = r.X; bx < right; bx += block)
             {
                 long sum = 0; var n = 0;
-                for (var y = by; y < Math.Min(by + block, h); y++)
-                    for (int x = bx, i = (y * w + bx) * 4; x < Math.Min(bx + block, w); x++, i += 4)
+                for (var y = by; y < Math.Min(by + block, bottom); y++)
+                    for (int x = bx, i = (y * w + bx) * 4; x < Math.Min(bx + block, right); x++, i += 4)
                     {
                         sum += Math.Abs(a[i] - b[i]) + Math.Abs(a[i + 1] - b[i + 1]) + Math.Abs(a[i + 2] - b[i + 2]);
                         n += 3;
@@ -584,9 +603,11 @@ public sealed partial class LiveGlass
                 return;
             }
             _samples.RemoveAll(s => !s.Visual.TryGetTarget(out _));
+            LookForCovered();
             foreach (var (key, pic) in _pictures)
             {
                 if (!string.Equals(key.Device, device, StringComparison.OrdinalIgnoreCase)) continue;
+                if (_covered.Contains(key.Window)) { pic.Current = default; continue; }   // nobody sees it: Uncover brings it up to date
                 // Everything this window's glass reads. Sampled keeps it inside Current, where the copy matches the last
                 // picture, so comparing with the last picture there tells whether the window would draw anything new.
                 var read = default(Int32Rect);
@@ -597,8 +618,80 @@ public sealed partial class LiveGlass
                 pic.Current = read;
             }
             Buffer.BlockCopy(px, 0, frame.Pixels, 0, w * h * 4);
+            Publish(device);
         }
         finally { done(); }
+    }
+
+    // ----- glass that a window covers -----
+    private readonly HashSet<IntPtr> _covered = new();
+    private long _lookedForCovered;
+    // Per screen: the parts of the picture that glass drawn by WPF reads and somebody can see. Written by the UI thread as a whole.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Int32Rect[]> _reads = new(StringComparer.OrdinalIgnoreCase);
+
+    private void Publish(string device) =>
+        _reads[device] = [.. _samples.Where(s => string.Equals(s.Device, device, StringComparison.OrdinalIgnoreCase) && !_covered.Contains(s.Window)).Select(s => s.Area)];
+
+    /// <summary>Which glass windows lie entirely behind other apps' windows. Looked at with new pictures only: nothing gets covered without one.</summary>
+    private void LookForCovered()
+    {
+        var now = Environment.TickCount64;
+        if (now - _lookedForCovered < ElsewhereGapMs - 10) return;
+        _lookedForCovered = now;
+        foreach (var hwnd in _kept.Keys)
+        {
+            var covered = IsCovered(hwnd);
+            if (covered ? !_covered.Add(hwnd) : !_covered.Remove(hwnd)) continue;
+            _plates?.Cover(hwnd, covered);
+            if (!covered) Uncover(hwnd);
+        }
+    }
+
+    private void Uncover(IntPtr hwnd)
+    {
+        foreach (var (key, pic) in _pictures)
+            if (key.Window == hwnd && _latest.TryGetValue(key.Device, out var frame) && frame.Width == pic.Width && frame.Height == pic.Height)
+            {
+                pic.Bitmap.WritePixels(pic.All, frame.Pixels, frame.Width * 4, 0);
+                pic.Current = pic.All;
+            }
+    }
+
+    private static bool IsCovered(IntPtr hwnd)
+    {
+        if (!Native.IsWindowVisible(hwnd) || !Native.GetWindowRect(hwnd, out var r)) return false;
+        var screen = Monitors.FromWindow(hwnd).Bounds;   // a widget may hang over the edge, where no window can cover it
+        int left = Math.Max(r.Left, screen.Left), top0 = Math.Max(r.Top, screen.Top);
+        foreach (var (x, y) in Points(left, top0, Math.Min(r.Right, screen.Right) - left, Math.Min(r.Bottom, screen.Bottom) - top0))
+        {
+            var top = Native.GetAncestor(Native.WindowFromPoint(new Native.POINT { X = x, Y = y }), 2);   // GA_ROOT
+            if (top == IntPtr.Zero) return false;
+            Native.GetWindowThreadProcessId(top, out var pid);
+            if (!Hides(pid == (uint)Environment.ProcessId, Native.ClassNameOf(top), Native.GetWindowLongPtr(top, Native.GWL_EXSTYLE).ToInt64())) return false;
+        }
+        return true;
+    }
+
+    /// <summary>Nine places spread over a window, a little in from its edges.</summary>
+    internal static IEnumerable<(int X, int Y)> Points(int left, int top, int width, int height)
+    {
+        if (width < 1 || height < 1) yield break;
+        int dx = Math.Min(4, (width - 1) / 2), dy = Math.Min(4, (height - 1) / 2);
+        foreach (var y in new[] { top + dy, top + height / 2, top + height - 1 - dy })
+            foreach (var x in new[] { left + dx, left + width / 2, left + width - 1 - dx })
+                yield return (x, y);
+    }
+
+    /// <summary>Whether a window at that place hides what is under it for sure: another app's, not the desktop, and not one that may be see-through.</summary>
+    internal static bool Hides(bool own, string windowClass, long exStyle) =>
+        !own && windowClass is not ("Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd") && (exStyle & (Native.WS_EX_LAYERED | Native.WS_EX_TRANSPARENT)) == 0;
+
+    /// <summary>Whether two pictures of a screen differ where glass that can be seen reads them. Any thread, under the gate.</summary>
+    private bool ChangedBehindGlass(string device, byte[] a, byte[] b, int w, int h, double threshold)
+    {
+        if (!_reads.TryGetValue(device, out var reads)) return true;   // not known yet
+        foreach (var r in reads) if (Changed(a, b, w, h, r, threshold)) return true;
+        return _plates?.Reads(device, w, h, r => Changed(a, b, w, h, r, threshold)) ?? false;
     }
 
     private void Fail(Exception ex)
@@ -620,12 +713,13 @@ public sealed partial class LiveGlass
         private IntPtr _mips, _view, _staging;
         private int _w, _h, _sw, _sh, _level = Level;
         private const int Buffers = 1;   // one waiting frame at most: Windows holds the next until it is taken
-        private bool _scheduled, _reading, _closed, _calm, _paused, _first = true;
+        private bool _scheduled, _reading, _closed, _paused, _first = true;
+        private int _calm;   // the looks rest this long (see Rest)
         private long _frames;
         /// <summary>How many times Windows said that the screen changed.</summary>
         public long Frames => Interlocked.Read(ref _frames);
         private byte[] _shown = Array.Empty<byte>();
-        private long _lastTaken, _lastShown;
+        private long _lastTaken, _lastShown;   // shown: where glass reads it
         private readonly byte[][] _buffers = new byte[2][];
         private readonly byte[][] _scratch = new byte[2][];   // the blur's working space, one per buffer, kept between pictures
         private readonly bool[] _busy = new bool[2];
@@ -691,7 +785,7 @@ public sealed partial class LiveGlass
             if (px.Length != _raw.Length) { _rawValid = false; return false; }
             if (_rawValid && _deciding == 0 && saturation == _rawSaturation && radius == _rawRadius && px.AsSpan().SequenceEqual(_raw))
             {
-                _calm = IsCalm(_lastShown, PreciseDelay.Now);
+                _calm = Rest(false, _lastShown, PreciseDelay.Now);
                 return true;
             }
             Buffer.BlockCopy(px, 0, _raw, 0, px.Length);
@@ -834,11 +928,12 @@ public sealed partial class LiveGlass
                 lock (_gpu.Gate)
                 {
                     _deciding--; deciding = false;
-                    var show = _first || Changed(px, _shown, w, h, Gap == SmoothGapMs ? SmoothThreshold : ChangeThreshold);
+                    var enough = Gap == SmoothGapMs ? SmoothThreshold : ChangeThreshold;
+                    var show = _first || Changed(px, _shown, w, h, enough);
                     var now = PreciseDelay.Now;
-                    _calm = !show && IsCalm(_lastShown, now);
+                    if (show && (_first || _owner.ChangedBehindGlass(_device, px, _shown, w, h, enough))) _lastShown = now;
+                    _calm = Rest(show, _lastShown, now);
                     if (!show) return;   // finally hands the buffer back
-                    _lastShown = now;
                     Buffer.BlockCopy(px, 0, _shown, 0, px.Length);
                     _first = false;
                 }

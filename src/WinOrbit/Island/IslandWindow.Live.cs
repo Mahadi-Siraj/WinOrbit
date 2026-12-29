@@ -93,7 +93,7 @@ public partial class IslandWindow
         Hub.Power.ScreenChanged -= OnScreenForLive;
         WindowsIntegration.QuickControls.RadiosChanged -= OnRadios;
         Hub.Timers.Changed -= OnFocusTile;
-        foreach (var t in new[] { _hudTimer, _lyricTimer, _callTimer, _eyesTimer }) t?.Stop();
+        foreach (var t in new[] { _hudTimer, _lyricTimer, _callTimer, _callEar, _eyesTimer }) t?.Stop();
         CEq.Set(false);
         foreach (var l in new[] { _callLoop, _eyesLoop }) l?.Run(false);
         Hub.Audio.VolumeChanged -= OnVolumeEvent;

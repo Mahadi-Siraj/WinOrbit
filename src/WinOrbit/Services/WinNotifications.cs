@@ -24,7 +24,8 @@ public sealed record WinNote(uint Id, string AppId, string App, string Title, st
 /// from a package, such as the Store build) that event says when to look. Otherwise WinOrbit asks Windows for the list
 /// every 2 seconds, and reads only what it hasn't read yet (every 10 seconds during Do not disturb, games and presentations,
 /// when nothing pops up anyway). Windows' notification database gives no file change notices, so there is no cheaper
-/// signal. Each look compares ids.
+/// signal. Asking for the list is dear, so most looks only ask when Windows last wrote its notifications down; nothing is
+/// looked at while the screen is off or locked.
 /// </para>
 /// Nothing is written, logged or sent: notification text lives in memory while Windows still lists the notification.
 /// </summary>
@@ -39,6 +40,8 @@ public sealed class WinNotifications : IDisposable
     internal int Session { get; private set; }
     private bool _denied;
     private bool _on, _first = true, _busy, _again, _pushed;
+    private (DateTime, long)? _written;
+    private int _glances;
 
     /// <summary>A notification that just arrived and passes the filters (raised on the UI thread).</summary>
     public event Action<WinNote>? Arrived;
@@ -82,6 +85,7 @@ public sealed class WinNotifications : IDisposable
         {
             if (_pushed) { try { UserNotificationListener.Current.NotificationChanged -= OnPushed; } catch { /* access was taken back: nothing comes any more */ } _pushed = false; }
             _tick?.Stop();
+            if (Hub.Power is { } was) was.ScreenChanged -= OnScreen;
             _known.Clear(); _logos.Clear(); _read = new();
             _first = true;
             Current = Array.Empty<WinNote>();
@@ -95,8 +99,18 @@ public sealed class WinNotifications : IDisposable
         _tick.Tick += OnTick;
         _tick.Interval = PollEvery(_pushed, false);
         _tick.Start();
+        if (Hub.Power is { } power) { power.ScreenChanged -= OnScreen; power.ScreenChanged += OnScreen; }
         _ = SyncAsync();
     }
+
+    /// <summary>Nobody sees a card on a dark or locked screen. What came meanwhile is read when it is back.</summary>
+    private void OnScreen() => _ui.BeginInvoke(() =>
+    {
+        if (!_on || _tick is null || _tick.IsEnabled != Pace.Dark) return;
+        if (Pace.Dark) { _tick.Stop(); return; }
+        _tick.Start();
+        _ = SyncAsync();
+    });
 
     private void OnPushed(UserNotificationListener sender, UserNotificationChangedEventArgs e) => _ui.BeginInvoke(() => { if (_on) _ = SyncAsync(); });
 
@@ -105,7 +119,7 @@ public sealed class WinNotifications : IDisposable
         if (!_on || _tick is null) return;
         var quiet = Quiet();
         _tick.Interval = PollEvery(_pushed, quiet);
-        _ = SyncAsync();
+        _ = SyncAsync(glance: true);
     }
 
     /// <summary>How often to ask Windows: rarely when it pushes changes, every 2 s otherwise, every 10 s while quiet.</summary>
@@ -132,9 +146,29 @@ public sealed class WinNotifications : IDisposable
         return false;
     }
 
-    private async Task SyncAsync()
+    /// <summary>
+    /// Whether to ask Windows for the list, which takes it about 30 ms and hundreds of wake-ups: when its notifications were
+    /// written since, or that can't be seen, and otherwise every fifth look, to be sure.
+    /// </summary>
+    internal static bool LookCloser((DateTime, long)? before, (DateTime, long)? now, int glances) => now is null || before != now || glances >= Sure;
+    private const int Sure = 4;
+
+    /// <summary>When Windows last wrote to where it keeps notifications, and how long that file is. Nothing in it is read.</summary>
+    private static (DateTime, long)? Written()
     {
-        if (_busy) { _again = true; return; }
+        try
+        {
+            using var file = File.OpenHandle(Store, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            return (File.GetLastWriteTimeUtc(file), RandomAccess.GetLength(file));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }   // then the list itself is asked for, as before
+    }
+
+    private static readonly string Store = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\Windows\Notifications\wpndatabase.db-wal");
+
+    private async Task SyncAsync(bool glance = false)
+    {
+        if (_busy) { _again |= !glance; return; }
         _busy = true;
         try
         {
@@ -143,6 +177,11 @@ public sealed class WinNotifications : IDisposable
                 _again = false;
                 var session = Session;
                 if (!CanRead(session)) return;
+                var written = Written();
+                if (glance && !LookCloser(_written, written, _glances)) { _glances++; return; }
+                // Windows may write a moment before the new one is in the list, so the look after a change is a close one too.
+                (_glances, _written) = (written != _written ? Sure : 0, written);
+                glance = false;   // looking again means that something happened meanwhile
                 var had = _read;
                 var now = await Task.Run(async () =>
                 {

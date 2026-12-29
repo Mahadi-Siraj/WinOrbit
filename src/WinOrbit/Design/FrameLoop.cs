@@ -53,11 +53,20 @@ internal sealed class FrameLoop(Action<double> frame, bool full = false)
 internal sealed class LevelBars(double floor, double[] gain, double least, double chance, double rise, double fall)
 {
     internal const double Every = 0.05;
+    /// <summary>Less than this moves no bar that anyone could see move.</summary>
+    internal const double Heard = 0.02;
     private readonly double[] _target = [floor, floor, floor];
     private readonly Random _rng = new();
     private double _next;
 
     internal double[] Now { get; } = [0.3, 0.3, 0.3];
+    private double _quiet;
+
+    /// <summary>Nothing has been heard for half a second and the bars lie still: no need for a frame until something is.</summary>
+    internal bool Resting => _quiet >= 0.5 && Now.All(v => Math.Abs(v - floor) < 0.03);
+
+    /// <summary>Something was heard: read the loudness again with the next frame.</summary>
+    internal void Wake() => _quiet = _next = 0;
 
     /// <param name="loudness">Asked only when a new reading is due; 0 (silence) to about 1.</param>
     internal void Step(double dt, Func<double> loudness)
@@ -66,6 +75,7 @@ internal sealed class LevelBars(double floor, double[] gain, double least, doubl
         {
             _next = Math.Max(_next + Every, 0);
             var loud = loudness();
+            _quiet = loud > Heard ? 0 : _quiet + Every;
             for (var i = 0; i < 3; i++) _target[i] = floor + loud * gain[i] * (least + chance * _rng.NextDouble());
         }
         for (var i = 0; i < 3; i++)

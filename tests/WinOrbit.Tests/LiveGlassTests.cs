@@ -75,9 +75,52 @@ public class LiveGlassTests
         // A slowly drifting wallpaper gives many looks in a row that differ little: that alone must not slow the glass down.
         Assert.False(LiveGlass.IsCalm(lastShown: 1000, now: 1000 + LiveGlass.SmoothGapMs * 10));
         Assert.True(LiveGlass.IsCalm(lastShown: 1000, now: 1000 + LiveGlass.StillAfterMs));
-        Assert.Equal(LiveGlass.MinGapMs, LiveGlass.Due(1000, 1000, calm: false));
-        Assert.Equal(0, LiveGlass.Due(1000, 1000 + LiveGlass.MinGapMs + 5, calm: false));
-        Assert.Equal(LiveGlass.CalmGapMs - LiveGlass.MinGapMs, LiveGlass.Due(1000, 1000 + LiveGlass.MinGapMs, calm: true));
+        Assert.Equal(LiveGlass.MinGapMs, LiveGlass.Due(1000, 1000, calm: 0));
+        Assert.Equal(0, LiveGlass.Due(1000, 1000 + LiveGlass.MinGapMs + 5, calm: 0));
+        Assert.Equal(LiveGlass.CalmGapMs - LiveGlass.MinGapMs, LiveGlass.Due(1000, 1000 + LiveGlass.MinGapMs, calm: LiveGlass.CalmGapMs));
+    }
+
+    [Fact]
+    public void The_looks_rest_while_nothing_moves_behind_the_glass()
+    {
+        const long shown = 1000, soon = shown + 400, later = shown + LiveGlass.StillAfterMs;
+        Assert.Equal(0, LiveGlass.Rest(changed: true, shown, soon));
+        Assert.Equal(0, LiveGlass.Rest(changed: false, shown, soon));
+        Assert.Equal(LiveGlass.ElsewhereGapMs, LiveGlass.Rest(changed: true, shown, later));   // a video somewhere else
+        Assert.Equal(LiveGlass.CalmGapMs, LiveGlass.Rest(changed: false, shown, later));       // a still screen
+        Assert.Equal(LiveGlass.BatteryGapMs, LiveGlass.Due(1000, 1000, LiveGlass.ElsewhereGapMs, LiveGlass.BatteryGapMs));   // never faster than the pace itself
+    }
+
+    [Fact]
+    public void Only_what_changes_inside_the_glass_counts_as_behind_it()
+    {
+        const int w = 64, h = 32;
+        var a = new byte[w * h * 4];
+        var b = (byte[])a.Clone();
+        for (var y = 8; y < 16; y++) for (var x = 16; x < 24; x++) b[(y * w + x) * 4 + 2] = 200;
+        bool At(int x, int y, int wide, int tall) => LiveGlass.Changed(a, b, w, h, new System.Windows.Int32Rect(x, y, wide, tall), LiveGlass.ChangeThreshold);
+        Assert.True(At(10, 4, 20, 20));
+        Assert.True(At(20, 10, 60, 60));    // reaching past the edge of the picture
+        Assert.False(At(40, 0, 24, 32));
+        Assert.False(At(0, 0, 0, 0));
+    }
+
+    [Theory]
+    [InlineData(false, "Chrome_WidgetWin_1", 0L, true)]
+    [InlineData(true, "Chrome_WidgetWin_1", 0L, false)]              // WinOrbit's own
+    [InlineData(false, "WorkerW", 0L, false)]                         // the desktop is behind it
+    [InlineData(false, "Chrome_WidgetWin_1", 0x00080000L, false)]    // may be see-through
+    [InlineData(false, "Chrome_WidgetWin_1", 0x00000020L, false)]    // clicks go through it
+    public void Only_a_solid_window_of_another_app_hides_glass(bool own, string kind, long style, bool hides) => Assert.Equal(hides, LiveGlass.Hides(own, kind, style));
+
+    [Fact]
+    public void A_window_is_looked_at_all_over_and_never_outside_itself()
+    {
+        var points = LiveGlass.Points(100, 50, 300, 200).ToList();
+        Assert.Equal(9, points.Distinct().Count());
+        Assert.All(points, p => Assert.True(p.X is >= 100 and < 400 && p.Y is >= 50 and < 250));
+        Assert.All(LiveGlass.Points(5, 5, 1, 1), p => Assert.Equal((5, 5), p));
+        Assert.Empty(LiveGlass.Points(0, 0, 0, 10));
     }
 
     [Fact]

@@ -246,10 +246,10 @@ public partial class IslandWindow
         if (!on) { _eyesTimer?.Stop(); _eyesLoop?.Run(false); return; }
         if (_eyesTimer is null)
         {
-            // While they move, every frame; at rest, a look at where the pointer is ten times a second.
+            // While they move, every frame; at rest, a look at where the pointer is ten times a second, and twice while they sleep.
             _eyesLoop = new FrameLoop(TickEyes);
             _eyesTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(100) };
-            _eyesTimer.Tick += (_, _) => TickEyes(0.016);
+            _eyesTimer.Tick += (_, _) => { TickEyes(0.016); Pace.Keep(_eyesTimer!, 100); };
         }
         _cursorMovedAt = DateTime.UtcNow;
         if (!_eyesTimer.IsEnabled && !_eyesLoop!.Running) _eyesTimer.Start();

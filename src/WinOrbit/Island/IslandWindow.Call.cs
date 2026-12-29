@@ -26,6 +26,7 @@ public partial class IslandWindow
     private readonly LevelBars _callLevels = new(0.18, [0.85, 1.1, 0.75], 0.8, 0.3, 0.036, 0.22);
     private Func<double>? _callLoudness;
     private FrameLoop? _callLoop;
+    private DispatcherTimer? _callEar;   // listens for the next word while nobody speaks, so that a long call isn't drawn all the time
     private bool _callShown, _callMuted, _demoMuted;
     private DateTime _callDemoUntil = DateTime.MinValue;
 
@@ -38,6 +39,8 @@ public partial class IslandWindow
         _callTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(0.5) };
         _callTimer.Tick += (_, _) => CheckCallMute();
         _callLoop = new FrameLoop(TickCall);
+        _callEar = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromSeconds(2 * LevelBars.Every) };
+        _callEar.Tick += (_, _) => { if (_callLoudness!() > LevelBars.Heard) { _callEar.Stop(); _callLevels.Wake(); _callLoop.Run(true); } };
         _callLoudness = () => CallDemo ? Math.Pow(_rng.NextDouble(), 1.1) * 0.65 : Mic.Loudness(LevelBars.Every) * 0.82;
         // The button acts on the press and keeps it, so pressing it never drags or opens the island, and it
         // doesn't depend on the release reaching it (the glass squashes slightly under a press).
@@ -111,7 +114,9 @@ public partial class IslandWindow
         var run = _callShown && IsVisible && !_expanded && CNormal.Visibility == Visibility.Visible && !_card && !_autoHidden && Hub.Power.IsScreenShowing;
         // With Reduced Motion the bars rest still; the mute state is still kept current.
         var still = Motion.Still;
-        _callLoop!.Run(run && !_callMuted && !still);
+        var moves = run && !_callMuted && !still;
+        if (!moves) { _callEar!.Stop(); _callLoop!.Run(false); }
+        else if (!_callEar!.IsEnabled) _callLoop!.Run(true);
         if (still) CCallEq.Levels(0.5, 0.7, 0.5);
         if (!run) { _callTimer.Stop(); return; }
         if (!_callTimer.IsEnabled) _callTimer.Start();
@@ -132,6 +137,7 @@ public partial class IslandWindow
         if (!_callShown || !IsVisible || _expanded || _card) { UpdateCallDrive(); return; }
         _callLevels.Step(dt, _callLoudness!);
         CCallEq.Levels(_callLevels.Now[0], _callLevels.Now[1], _callLevels.Now[2]);
+        if (_callLevels.Resting) { _callLoop!.Run(false); _callEar!.Start(); }
     }
 
     private void ToggleCallMute()

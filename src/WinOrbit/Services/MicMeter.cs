@@ -96,12 +96,15 @@ public sealed class MicMeter
 /// </summary>
 internal sealed class MicEar
 {
-    private const double Hiss = 0.002, Quietest = 0.012, Fades = 8;
-    private double _loudest = Quietest;
+    /// <summary>A quiet room peaks at up to about 0.007 now and then: below this, and nothing louder for a second, nobody speaks.</summary>
+    internal const double Room = 0.0075;
+    private const double Hiss = 0.002, Quietest = 0.012, Fades = 8, Pause = 1;
+    private double _loudest = Quietest, _still = Pause;
 
     internal double Hear(double peak, double seconds)
     {
-        var heard = Math.Max(0, peak - Hiss);
+        _still = peak >= Room ? 0 : _still + seconds;
+        var heard = _still >= Pause ? 0 : Math.Max(0, peak - Hiss);
         _loudest = Math.Max(Math.Max(heard, Quietest), _loudest * Math.Exp(-seconds / Fades));
         return Math.Sqrt(Math.Min(1, heard / _loudest));
     }

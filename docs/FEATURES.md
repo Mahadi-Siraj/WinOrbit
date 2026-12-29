@@ -397,7 +397,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Measured cost shown next to expensive options
 - [ ] "What's using resources" panel
 - [ ] "Reduce effects" in the Control Centre and tray
-- [x] Live glass updates less when the background is still
+- [x] Live glass updates less when the background is still, when only something away from the glass moves, and not at all behind a window (29 Dec 2026)
 - [ ] Visualiser frame cap (30/60)
 
 ### Small utilities — [14 §71](research/14-feature-decisions-and-inventory.md#71-utility-candidates)

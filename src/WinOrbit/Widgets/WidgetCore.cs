@@ -675,6 +675,7 @@ public sealed class WidgetManager
         Hub.Foreground.FullscreenChanged += OnFullscreen;
         Island.MusicMode.CoveredChanged += OnFullscreen;
         Day.Dashboard.CoveredChanged += StepAside;
+        Hub.Power.ScreenChanged += () => ui.BeginInvoke(() => { if (_dark != Pace.Dark) OnFullscreen(); });
         Hub.Shell.DisplayChanged += () => ui.BeginInvoke(DispatcherPriority.Background, () =>
         {
             foreach (var w in _windows.Values) w.Place();
@@ -728,7 +729,7 @@ public sealed class WidgetManager
             var win = new WidgetWindow(inst, WidgetCatalog.Find(inst.Kind)!);
             _windows[inst.Id] = win;
             win.Show();
-            if (_paused) win.SetRunning(false);
+            if (Rests) win.SetRunning(false);
         }
         StepAside();
         Changed?.Invoke();
@@ -769,7 +770,7 @@ public sealed class WidgetManager
         _windows[id] = win;
         win.Show();
         win.Introduce();
-        if (_paused) win.SetRunning(false);
+        if (Rests) win.SetRunning(false);
     }
 
     /// <summary>What somebody wrote in it goes with it, so that asks first.</summary>
@@ -923,14 +924,18 @@ public sealed class WidgetManager
         // Music Mode over the only screen hides every widget; with a second screen they may still be in view.
         var covered = Island.MusicMode.CoveredDevice is not null && Monitors.All().Count == 1;
         var pause = (Hub.Foreground.IsFullscreen || covered) && Hub.Settings.General.PauseInFullscreen;
-        if (pause != _paused)
+        if (pause != _paused || _dark != Pace.Dark)
         {
-            _paused = pause;
-            Hub.Monitor.Paused = pause;
-            foreach (var w in _windows.Values) w.SetRunning(!pause);
+            (_paused, _dark) = (pause, Pace.Dark);
+            Hub.Monitor.Paused = Rests;
+            foreach (var w in _windows.Values) w.SetRunning(!Rests);
         }
         StepAside();
     }
+
+    /// <summary>The screen is off or locked, so no widget is seen, whatever is in front.</summary>
+    private bool _dark;
+    private bool Rests => _paused || _dark;
 
     /// <summary>Whether a widget has anything to do, and whether it must hide: hidden or covered it does nothing, and only one kept on top would lie over what covers it.</summary>
     internal static (bool Run, bool Aside) Covered(bool paused, bool pinned, bool under) => (!paused && !under, pinned && (paused || under));
@@ -944,7 +949,7 @@ public sealed class WidgetManager
         {
             var under = (music ?? day) is not null && Monitors.FromWindow(w.Handle).Device is var on && (on == music || on == day);
             var (run, aside) = Covered(_paused, w.Instance.Pinned, under);
-            w.SetRunning(run);
+            w.SetRunning(run && !_dark);
             if (aside == w.Aside) continue;
             w.Aside = aside;
             if (aside) w.Hide(); else { w.Show(); w.Place(); }

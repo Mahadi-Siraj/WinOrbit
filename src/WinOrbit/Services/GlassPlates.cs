@@ -151,6 +151,30 @@ internal sealed unsafe class GlassPlates : IDisposable
         sheet?.Dispose();
     }
 
+    /// <summary>A window covers this one entirely, or no longer does. Covered, nothing is drawn; after that it is, right away.</summary>
+    public void Cover(IntPtr host, bool covered)
+    {
+        lock (_gpu.Gate)
+        {
+            if (!_sheets.TryGetValue(host, out var sheet)) return;
+            sheet.Covered = covered;
+            if (covered) return;
+            sheet.Changed = true;
+        }
+        DrawSoon();
+    }
+
+    /// <summary>Whether <paramref name="any"/> holds for a part of a screen's picture that glass on a sheet shows. Under the gate.</summary>
+    public bool Reads(string device, int w, int h, Func<Int32Rect, bool> any)
+    {
+        lock (_gpu.Gate)
+            foreach (var sheet in _sheets.Values)
+                if (!sheet.Covered && string.Equals(sheet.Device, device, StringComparison.OrdinalIgnoreCase))
+                    foreach (var plate in sheet.Plates)
+                        if (any(LiveGlass.Area(plate.Look.Seen, w, h))) return true;
+        return false;
+    }
+
     /// <summary>In or out of captures, together with the window. False when Windows refuses.</summary>
     public bool InCaptures(IntPtr host, bool shown) => !_sheets.TryGetValue(host, out var sheet) || sheet.InCaptures(shown);
 
@@ -183,7 +207,7 @@ internal sealed unsafe class GlassPlates : IDisposable
                     }
                     fixed (byte* p = px) Direct3D.Update(_gpu.Context, pic.Texture, p, w * 4);
                     foreach (var sheet in _sheets.Values)
-                        if (sheet.Plates.Count > 0 && string.Equals(sheet.Device, device, StringComparison.OrdinalIgnoreCase)
+                        if (sheet.Plates.Count > 0 && !sheet.Covered && string.Equals(sheet.Device, device, StringComparison.OrdinalIgnoreCase)
                             && (whole || sheet.Changed || sheet.Plates.Exists(p => !LiveGlass.Same(px, pic.Pixels, w, LiveGlass.Area(p.Look.Seen, w, h)))))
                             redraw.Add(sheet);
                 }
@@ -287,7 +311,7 @@ internal sealed unsafe class GlassPlates : IDisposable
         // Under the gate:
         public readonly List<Plate> Plates = new();
         public string Device = "";
-        public bool Changed;
+        public bool Changed, Covered;
         public IntPtr Chain, Target;
         public int Width, Height;          // what the buffers have
         private int _wide, _tall;          // what the window has

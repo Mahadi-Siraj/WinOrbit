@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using WinOrbit.Core;
 using WinOrbit.Services;
@@ -23,6 +24,8 @@ public sealed class Equalizer : FrameworkElement
     private string _look = Looks[0];
     private Color? _first, _second;
     private Brush? _brush;
+    private ScrollViewer? _scroller;
+    private Window? _window;
 
     public Equalizer()
     {
@@ -33,12 +36,14 @@ public sealed class Equalizer : FrameworkElement
         SizeChanged += (_, _) => { _brush = null; Draw(); InvalidateVisual(); };
         Loaded += (_, _) =>
         {
-            if (Hub.Ready) { Hub.Theme.Applied -= Repaint; Hub.Theme.Applied += Repaint; }
+            if (Hub.Ready) { Hub.Theme.Applied -= Repaint; Hub.Theme.Applied += Repaint; Hub.Power.ScreenChanged -= OnScreen; Hub.Power.ScreenChanged += OnScreen; }
+            Place(true);
             Repaint();
         };
         Unloaded += (_, _) =>
         {
-            if (Hub.Ready) Hub.Theme.Applied -= Repaint;
+            if (Hub.Ready) { Hub.Theme.Applied -= Repaint; Hub.Power.ScreenChanged -= OnScreen; }
+            Place(false);
             Drive();
         };
     }
@@ -97,10 +102,31 @@ public sealed class Equalizer : FrameworkElement
         Drive();
     }
 
+    private void OnScreen() => Dispatcher.BeginInvoke(Drive);
+
+    /// <summary>On a page it must hear when it is scrolled away, and in any window when that is minimised: neither makes it invisible to WPF.</summary>
+    private void Place(bool here)
+    {
+        if (_scroller is not null) _scroller.ScrollChanged -= OnScrolled;
+        if (_window is not null) _window.StateChanged -= OnWindow;
+        (_scroller, _window) = (null, null);
+        if (!here) return;
+        for (DependencyObject? up = this; up is not null && _scroller is null; up = VisualTreeHelper.GetParent(up)) _scroller = up as ScrollViewer;
+        _window = Window.GetWindow(this);
+        if (_scroller is not null) _scroller.ScrollChanged += OnScrolled;
+        if (_window is not null) _window.StateChanged += OnWindow;
+    }
+
+    private void OnScrolled(object sender, ScrollChangedEventArgs e) => Drive();
+    private void OnWindow(object? sender, EventArgs e) => Drive();
+
+    private bool InView => _window?.WindowState != WindowState.Minimized && (_scroller is null || _scroller.IsAncestorOf(this)
+        && new Rect(_scroller.RenderSize).IntersectsWith(TransformToAncestor(_scroller).TransformBounds(new Rect(RenderSize))));
+
     private void Drive()
     {
         if (External) { Draw(); return; }
-        var moves = _running && IsVisible && IsLoaded && !Motion.Still;
+        var moves = _running && IsVisible && IsLoaded && !Motion.Still && !Pace.Dark && InView;
         var listen = moves && Live && Hub.Ready;
         if (listen != _listening) { _listening = listen; if (listen) MusicEar.Listen(); else MusicEar.Leave(); }
         _loop.Run(moves);

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using WinOrbit.Capture;
@@ -154,6 +155,32 @@ public class MusicShapeTests
             seen.Add(Convert.ToBase64String(px));
         }
         Assert.Equal(Equalizer.Looks.Length, seen.Count);
+    });
+
+    [Fact]
+    public void A_shape_scrolled_out_of_view_or_in_a_minimised_window_stands_still() => WpfTest.Run(() =>
+    {
+        var shape = new Equalizer();
+        var page = new StackPanel { Children = { shape, new Border { Height = 2000 } } };
+        var scroller = new ScrollViewer { Content = page };
+        var window = new Window { Width = 300, Height = 200, Left = -4000, Top = -4000, ShowInTaskbar = false, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual, Content = scroller };
+        try
+        {
+            window.Show();
+            shape.Set(true);
+            window.UpdateLayout();
+            if (Motion.Still) return;   // Windows' own animations are off on this PC: nothing ever moves
+            Assert.True(shape.Moves);
+            scroller.ScrollToVerticalOffset(900);
+            window.UpdateLayout();
+            Assert.False(shape.Moves);
+            scroller.ScrollToVerticalOffset(0);
+            window.UpdateLayout();
+            Assert.True(shape.Moves);
+            window.WindowState = WindowState.Minimized;
+            Assert.False(shape.Moves);
+        }
+        finally { window.Close(); }
     });
 
     [Fact]

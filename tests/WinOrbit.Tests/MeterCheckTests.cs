@@ -61,6 +61,17 @@ public class MeterCheckTests
     }
 
     [Fact]
+    public void A_room_where_nobody_speaks_leaves_the_bars_at_rest_and_the_first_word_moves_them()
+    {
+        var ear = new MicEar();
+        for (var i = 0; i < 100; i++) Assert.Equal(0, ear.Hear(i % 9 == 0 ? 0.0068 : 0.003, 0.05));   // measured in a quiet room
+        Assert.InRange(ear.Hear(0.012, 0.05), 0.6, 1);
+        Assert.True(ear.Hear(0.004, 0.05) > 0);          // the soft end of a word still counts
+        for (var i = 0; i < 25; i++) ear.Hear(0.004, 0.05);
+        Assert.Equal(0, ear.Hear(0.004, 0.05));
+    }
+
+    [Fact]
     public void The_hiss_of_a_quiet_room_leaves_the_bars_at_rest()
     {
         var ear = new MicEar();

@@ -35,6 +35,7 @@ public sealed class KeyboardLanguage : IDisposable
     {
         if (on == _on) return;
         _on = on;
+        if (Hub.Power is { } power) { power.ScreenChanged -= OnScreen; if (on) power.ScreenChanged += OnScreen; }
         if (!on) { _timer?.Stop(); _timer = null; _list?.Dispose(); _list = null; _seen.Clear(); return; }
         try
         {
@@ -45,17 +46,19 @@ public sealed class KeyboardLanguage : IDisposable
         Rearm();
     }
 
-    /// <summary>Run the check only while there is more than one keyboard to switch between.</summary>
+    private void OnScreen() => _ui.BeginInvoke(Rearm);
+
+    /// <summary>Run the check only while there is more than one keyboard to switch between, and somebody to tell.</summary>
     private void Rearm()
     {
         if (!_on) return;
-        var many = Native.GetKeyboardLayoutList(0, null) > 1;
+        var many = Native.GetKeyboardLayoutList(0, null) > 1 && !Pace.Dark;
         if (!many) { _timer?.Stop(); _timer = null; _seen.Clear(); return; }
         if (_timer is not null) return;
         _seen.Clear();
         Check(announce: false);
         _timer = new DispatcherTimer(DispatcherPriority.Background, _ui) { Interval = TimeSpan.FromMilliseconds(250) };
-        _timer.Tick += (_, _) => Check(announce: true);
+        _timer.Tick += (_, _) => { Check(announce: true); if (_timer is { } timer) Pace.Keep(timer, 250); };
         _timer.Start();
     }
 

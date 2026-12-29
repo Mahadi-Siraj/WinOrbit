@@ -79,6 +79,7 @@ The reasons behind these choices are logged in [DECISIONS.md](DECISIONS.md).
 * **Timers wake only on change.** Clocks schedule the next tick at the next minute boundary; the focus timer ticks only while running; the scheduled theme timer fires once at the next switch time.
 * **Fullscreen pause.** When a fullscreen app is in front: the island hides, widget content stops, sampling stops, live-wallpaper snapshots are skipped.
 * **Animations** are short `DoubleAnimation`s on transforms/opacity; the equaliser, call meter and music line follow the screen's own refresh (`Design/FrameLoop.cs`) while the level meter behind the call bars and the line is read 20 times a second, and only while there is sound and they are visible. The shape beside the song and Music Mode's visualizer share one listener on the speaker output (`Services/MusicEar.cs`), counted by who is looking: the last one to go closes it, because an open recording also keeps the PC awake.
+* **Nothing runs for nobody.** With the screen off or locked, widgets, shapes, meters, live glass and the regular looks at Windows stop (`Services/Pace.cs`, `Hub.Power.ScreenChanged`). A look that Windows offers no event for comes further apart once nobody has touched the PC for a minute. The call bars stop drawing in a quiet room. Live glass follows the screen at full speed only while something moves behind glass that can be seen; otherwise it looks 10 times a second, or about 3 on a still screen, and glass covered by another app's window isn't drawn.
 
 ## Safety boundaries
 

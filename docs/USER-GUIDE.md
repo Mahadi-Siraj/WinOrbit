@@ -113,7 +113,7 @@ A new install starts in solid black (**AMOLED Black**, or plain white in light m
 * **Balanced**, for most laptops: smooth when plugged in, and it saves the battery when not.
 * **Full**, for strong PCs: the smoothest, with **Live glass** following the screen at up to 60 pictures a second.
 
-On battery or with Energy saver on, every level saves power.
+On battery or with Energy saver on, every level saves power. On every level, WinOrbit rests while the screen is off or locked, and glass hidden behind a window isn't redrawn.
 
 After the setup, **Show me around** points at each part of WinOrbit in turn and lets you try it. Use Next, or the arrow keys; Esc leaves. Start it again from **Settings › General**.
 

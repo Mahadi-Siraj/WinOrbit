@@ -63,7 +63,13 @@ public sealed class DeviceEvents : IDisposable
 
     private const int VkCapital = 0x14, VkNumLock = 0x90, VkScroll = 0x91;
 
-    public DeviceEvents(Dispatcher ui, Func<IslandSettings> settings) { _ui = ui; _settings = settings; }
+    public DeviceEvents(Dispatcher ui, Func<IslandSettings> settings)
+    {
+        _ui = ui; _settings = settings;
+        if (Hub.Power is { } power) power.ScreenChanged += OnScreen;
+    }
+
+    private void OnScreen() => _ui.BeginInvoke(() => { if (!_disposed) SetKeys(_settings() is { Enabled: true, LockKeyAlerts: true }); });
 
     /// <summary>Start or stop each source to match the island settings (called on start-up and on every change).</summary>
     public void Apply()
@@ -85,12 +91,13 @@ public sealed class DeviceEvents : IDisposable
 
     private void SetKeys(bool on)
     {
-        if (!on) { _keys?.Stop(); _keys = null; return; }
+        if (!on || Pace.Dark) { _keys?.Stop(); _keys = null; return; }   // a lock key pressed on the lock screen isn't news afterwards
         if (_keys is not null) return;
         _caps = Toggled(VkCapital); _num = Toggled(VkNumLock); _scroll = Toggled(VkScroll);
         // 120 ms: below what a person perceives as a delay after pressing the key; three bit reads per tick.
-        _keys = new DispatcherTimer(DispatcherPriority.Normal, _ui) { Interval = TimeSpan.FromMilliseconds(120) };
-        _keys.Tick += (_, _) => CheckKeys();
+        const double every = 120;
+        _keys = new DispatcherTimer(DispatcherPriority.Normal, _ui) { Interval = TimeSpan.FromMilliseconds(every) };
+        _keys.Tick += (_, _) => { CheckKeys(); if (_keys is { } keys) Pace.Keep(keys, every); };
         _keys.Start();
     }
 
