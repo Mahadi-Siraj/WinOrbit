@@ -2,7 +2,7 @@
 
 The sizes, colours, type and motion WinOrbit's UI is built from, read from the code on 11 December 2026. Use these for anything new, so it looks like it belongs. The design bar is high on purpose: a widget or panel that looks generic gives people a reason to pick another app.
 
-Where the values live: `Design/ThemeEngine.cs` (colour resources), `Design/Controls.xaml` (control styles), `Widgets/WidgetLook.cs` and `Widgets/WidgetCore.cs` (the widget look and grid), `Island/IslandFeel.cs` and `Design/Springs.cs` (motion), `Design/Physics.cs` and `Design/Touch.cs` (touch).
+Where the values live: `Design/ThemeEngine.cs` (colour resources), `Design/Controls.xaml` (control styles), `Widgets/WidgetLook.cs` and `Widgets/WidgetView.cs` (the widget look and grid), `Island/IslandFeel.cs` and `Design/Springs.cs` (motion), `Design/Physics.cs` and `Design/Touch.cs` (touch).
 
 ## Rules first
 
