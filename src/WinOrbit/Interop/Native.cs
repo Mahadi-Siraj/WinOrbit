@@ -571,13 +571,20 @@ public static partial class Native
     [LibraryImport(Dwmapi)] public static partial int DwmGetWindowAttribute(IntPtr hwnd, int attr, out int value, int size);
     /// <summary>A window's rectangle as drawn (DWMWA_EXTENDED_FRAME_BOUNDS), without the invisible resize borders GetWindowRect counts.</summary>
     [LibraryImport(Dwmapi, EntryPoint = "DwmGetWindowAttribute")] public static partial int DwmGetWindowRect(IntPtr hwnd, int attr, out RECT value, int size);
-    public const int DWMWA_EXTENDED_FRAME_BOUNDS = 9, DWMWA_CLOAKED = 14;
+    public const int DWMWA_EXTENDED_FRAME_BOUNDS = 9, DWMWA_CLOAK = 13, DWMWA_CLOAKED = 14;
 
     /// <summary>The PC's memory now, or null when Windows won't say.</summary>
     public static MEMORYSTATUSEX? Memory()
     {
         var mem = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
         return GlobalMemoryStatusEx(ref mem) ? mem : null;
+    }
+
+    /// <summary>Keep one of our own windows off the screen while it works as usual: it draws, and can have the keyboard.</summary>
+    public static void Cloak(IntPtr hwnd, bool on)
+    {
+        var value = on ? 1 : 0;
+        DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, ref value, sizeof(int));
     }
 
     /// <summary>"Visible" to Windows but not drawn: on another desktop, or a sleeping Store app.</summary>

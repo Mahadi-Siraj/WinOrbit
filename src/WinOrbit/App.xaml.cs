@@ -465,17 +465,18 @@ public partial class App : Application
     /// <summary>What a driver that doesn't show a window drawn straight to the screen is remembered for.</summary>
     internal static string DrawnOn => $"{typeof(App).Assembly.GetName().Version} on {Environment.OSVersion.Version}";
 
-    private MainWindow NewMain(bool layered)
+    private MainWindow NewMain(bool layered, Action? shown = null)
     {
         var window = new MainWindow(layered);
+        Design.FirstPicture.Await(window, shown);
         window.Closed += (_, _) => { if (_main == window) _main = null; TrimMemorySoon(() => _main is not null, 10_000); };   // opened again at once, it needs the same memory
         window.NotShown += () =>
         {
             Hub.Settings.General.LayeredWindowOn = DrawnOn;
             Hub.Store.Save();
-            _main = NewMain(true);
+            _main = NewMain(true, window.Close);
+            _main.Closed += (_, _) => window.Close();   // closed before it was there
             _main.TakeOver(window);
-            window.Close();
         };
         return window;
     }
