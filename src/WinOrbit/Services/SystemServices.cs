@@ -837,6 +837,9 @@ public static class Fmt
 
     public static string Time(DateTime t, bool h24) => t.ToString(h24 ? "HH:mm" : "h:mm");
 
+    /// <summary>The time with its minutes, whatever they are: "15:00", "3:00 PM".</summary>
+    internal static string Exact(DateTime t, bool h24) => t.ToString(h24 ? "HH:mm" : "h:mm tt", System.Globalization.CultureInfo.CurrentCulture);
+
     /// <summary>A date in the culture's words, with what the language puts between them: "25 December", "25 de diciembre", "25. Dezember".</summary>
     public static string On(DateTime d, string pattern) => d.ToString(Joined(pattern, System.Globalization.CultureInfo.CurrentCulture.TwoLetterISOLanguageName), System.Globalization.CultureInfo.CurrentCulture);
 

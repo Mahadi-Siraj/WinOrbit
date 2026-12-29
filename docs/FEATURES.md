@@ -69,6 +69,7 @@ Last updated 26 December 2026. 3.0 is released; everything marked *(3.0)* is new
 - [x] Dark/light mode and night light changes
 - [x] Screenshot and download cards
 - [x] Timers and reminders from the launcher
+- [x] Reminders stay as a small sign until answered, several at once
 - [x] Cards from your scripts (opt-in pipe)
 - [x] Live activities from your scripts and apps: progress, countdown, value *(3.0)* — [format](PIPE-PROTOCOL.md)
 

@@ -134,6 +134,8 @@ public sealed class IslandController
     internal OneLap Lap { get; }
     /// <summary>Quiet, or out of sight, for a while.</summary>
     internal IslandRest Rest { get; } = new();
+    /// <summary>What waits for an answer, for every screen.</summary>
+    internal Reminders Reminders { get; }
     private readonly DispatcherTimer _restEnds;
 
     public IslandController(Dispatcher ui)
@@ -142,7 +144,9 @@ public sealed class IslandController
         Lap = new OneLap(ui, LapFrom);
         _restEnds = new DispatcherTimer(DispatcherPriority.Background, ui);
         _restEnds.Tick += (_, _) => { _restEnds.Stop(); Rest.Check(); WaitForRest(); };
-        Rest.Changed += () => { WaitForRest(); foreach (var w in _windows) w.ApplyVisibility(); };
+        Rest.Changed += () => { WaitForRest(); foreach (var w in _windows) { w.ApplyVisibility(); w.WaitingChanged(); } };
+        Reminders = new Reminders(ui);
+        Reminders.List.Changed += () => { foreach (var w in _windows) w.WaitingChanged(); };
         Rest.Over += missed =>
         {
             if (missed.Length > 0) foreach (var w in _windows) w.Peek(Glyph.Info, Lang.F($"Meanwhile: {missed}"), 7);
@@ -251,6 +255,7 @@ public sealed class IslandController
         foreach (var w in _windows) w.ApplySettings();
         Feedback.Apply();
         Lap.Apply();
+        Reminders.Apply();
     }
 
     /// <summary>One Lap keeps to one island: the one on this screen, else the open one, where Start was pressed, else the main screen's.</summary>

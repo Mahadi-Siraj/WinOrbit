@@ -567,6 +567,9 @@ internal sealed class DayBook
         PlanWater();
     }
 
+    /// <summary>No glass now: the wait for the next reminder begins anew.</summary>
+    internal void SkipWater() { _nudged = DateTime.Now; PlanWater(); }
+
     /// <summary>One timer until the next reminder, and none when reminders are off.</summary>
     internal void PlanWater()
     {

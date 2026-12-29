@@ -149,6 +149,8 @@ public sealed class IslandSettings
     public bool SystemAlerts { get; set; } = true;
     /// <summary>A card 10 minutes before, and when, each calendar event with a time starts.</summary>
     public bool EventReminders { get; set; } = true;
+    /// <summary>A reminder nobody answered stays as a small sign on the island until it is (<see cref="Services.WaitingList"/>).</summary>
+    public bool KeepReminders { get; set; } = true;
     /// <summary>The moving shape beside the song follows what is actually playing (Services/MusicEar) instead of a loop.</summary>
     public bool AudioReactive { get; set; } = true;
     /// <summary>That shape: one of Equalizer.Looks. Music Mode's edge uses it too.</summary>
@@ -906,6 +908,10 @@ public sealed class UserData
     public Dictionary<string, int[]> LaunchParts { get; set; } = new();
     /// <summary>Events added in the island's calendar.</summary>
     public List<CalendarEvent> Events { get; set; } = new();
+    /// <summary>Reminders not answered yet. Stays on this PC.</summary>
+    public List<Services.WaitingItem> Waiting { get; set; } = new();
+    /// <summary>Up to when the calendar was looked through for reminders, so that one whose moment passed while the PC was asleep or off is found.</summary>
+    public DateTime? RemindersLooked { get; set; }
     /// <summary>What's parked on the island's file shelf: paths to your files (never copies) and dropped text. Stays on this PC.</summary>
     public List<Services.ShelfItem> Shelf { get; set; } = new();
     /// <summary>The day the daily checklist last ran, so a restart doesn't repeat it. Stays on this PC.</summary>

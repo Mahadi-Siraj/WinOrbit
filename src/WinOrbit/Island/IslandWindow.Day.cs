@@ -100,7 +100,7 @@ public partial class IslandWindow
     private static bool Unseen => Hub.Power.Locked || Hub.Power.Display == 0;
 
     /// <summary>It waits for the PC to be unlocked with its screen on, however long that takes.</summary>
-    private void OnDayEnded(DaySpan span, bool longest) { _dayEnded = (span, longest); TellDayEnded(); }
+    private void OnDayEnded(DaySpan span, bool longest) { if (Reminders.Keep) return; _dayEnded = (span, longest); TellDayEnded(); }
 
     private void TellDayEnded()
     {
@@ -109,13 +109,21 @@ public partial class IslandWindow
         ShowOrOwe(() => ShowDayEnded(e.Span.Kind, e.Span.End.ToLocalTime(), e.Longest));
     }
 
-    private void ShowDayEnded(string kind, DateTime end, bool longest, bool real = true) =>
-        ShowCard(GlyphDay, Lang.F($"{Hub.Day.Name(kind)} ended {Fmt.Said(end, Hub.Settings.General.Use24Hour)}"), longest ? Lang.F($"Nobody stopped it for {DayMath.Longest.TotalHours:0} hours") : Lang.T("The PC was asleep or off after that"), OwnColour(DayLine.ColourKey(kind)["T.Own.".Length..]), 8,
+    internal static (string Title, string Detail) DayEndedText(string kind, DateTime end, bool longest) =>
+        (Lang.F($"{Hub.Day.Name(kind)} ended {Fmt.Said(end, Hub.Settings.General.Use24Hour)}"), longest ? Lang.F($"Nobody stopped it for {DayMath.Longest.TotalHours:0} hours") : Lang.T("The PC was asleep or off after that"));
+
+    private static string DayColour(string kind) => DayLine.ColourKey(kind)["T.Own.".Length..];
+
+    private void ShowDayEnded(string kind, DateTime end, bool longest, bool real = true)
+    {
+        var (title, detail) = DayEndedText(kind, end, longest);
+        ShowCard(GlyphDay, title, detail, OwnColour(DayColour(kind)), 8,
             actions: [(Glyph.Play, Lang.T("Go on"), () => { if (real && Hub.Day.Run is null) Hub.Day.Start(kind); })]);
+    }
 
     private void OnThirsty()
     {
-        if (Unseen || Held("glass of water", count: false)) return;   // coming back begins a new wait
+        if (Reminders.Keep || Unseen || Held("glass of water", count: false)) return;   // coming back begins a new wait
         var had = Hub.Day.Sips(DateTime.Now).Count;
         ShowOrOwe(() => { if (Hub.Day.Sips(DateTime.Now).Count == had) ShowThirsty(); else PayOwedSoon(); });   // drunk in the meantime
     }

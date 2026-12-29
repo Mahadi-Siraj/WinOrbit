@@ -205,6 +205,13 @@ public partial class IslandWindow
     /// <summary>Runs on the minute: shows a card for an event about to start (or just started), or one it is time to leave for.</summary>
     private void CheckReminders(DateTime now)
     {
+        if (Reminders.Keep)
+        {
+            Hub.Island.Reminders.Look(now);
+            PayOwed();   // somebody may be back at the PC
+            if (!Unseen) CheckOverrun(true);
+            return;
+        }
         // Shown later (up to 5 minutes, and time to leave until the start) if the island is busy or hidden, or nobody can see the screen.
         if (!S.EventReminders || _expanded || !IsVisible || Hub.Power.Locked || Hub.Power.Display == 0) return;
         if (_card && CardActions.Children.Count > 0) { Owe(() => CheckReminders(DateTime.Now)); return; }   // its buttons get their time first

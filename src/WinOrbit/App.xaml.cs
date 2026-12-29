@@ -571,6 +571,7 @@ public partial class App : Application
         Exiting = true;
         SafeStart.Settled();
         Stop(() => Hub.Day?.Close());
+        Stop(() => Hub.Island?.Reminders.Close());
         Stop(() => Hub.Store.Flush());
         Stop(() => Hub.Island?.CloseAll());
         Stop(() => Hub.Widgets?.CloseAll());
@@ -626,7 +627,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         SystemParameters.StaticPropertyChanged -= OnSystemMotion;
-        try { Hub.Sleep?.Cancel(); Hub.Day?.Close(); Hub.Store?.Flush(); } catch (Exception ex) { Log.Warn("Saving settings on exit: " + ex.Message); }
+        try { Hub.Sleep?.Cancel(); Hub.Day?.Close(); Hub.Island?.Reminders.Close(); Hub.Store?.Flush(); } catch (Exception ex) { Log.Warn("Saving settings on exit: " + ex.Message); }
         try { Hub.Shell?.RemoveTray(); } catch (Exception ex) { Log.WarnOnce("Removing tray icon", ex); }
         _mutex?.Dispose();
         base.OnExit(e);

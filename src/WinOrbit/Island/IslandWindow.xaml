@@ -186,6 +186,13 @@
                         <TextBlock x:Name="CDate" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource T.Text2}" Margin="8,0,0,0"/>
                         <!-- The other glances (IslandWindow.Glance.cs): the status row or the eyes, built on first use -->
                         <StackPanel x:Name="CGlance" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed"/>
+                        <!-- Reminders nobody answered yet (IslandWindow.Waiting.cs): the most urgent one's icon, and how many -->
+                        <d:Press x:Name="CWait" OnDown="True" MinWidth="24" Height="24" CornerRadius="12" Cursor="Hand" BorderThickness="1" BorderBrush="{DynamicResource T.SelectionRim}" Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <TextBlock x:Name="CWaitGlyph" Style="{StaticResource Icon}" FontSize="13" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="CWaitCount" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="5,0,0,0" Visibility="Collapsed"/>
+                            </StackPanel>
+                        </d:Press>
                     </StackPanel>
                 </StackPanel>
 
@@ -211,7 +218,7 @@
                         <d:Ring x:Name="CardRing" Thickness="3" Visibility="Collapsed"/>
                         <Path x:Name="CardCheck" Data="M14,22.8 L19.6,28.2 L30.2,16.6" Stroke="#30D158" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" StrokeDashArray="8 8" Visibility="Collapsed"/>
                     </Grid>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,14,0">
+                    <StackPanel x:Name="CardWords" Grid.Column="1" VerticalAlignment="Center" Margin="12,0,14,0">
                         <TextBlock x:Name="CardTitle" FontSize="14.5" FontWeight="SemiBold" MaxWidth="300" TextTrimming="CharacterEllipsis">
                             <TextBlock.RenderTransform><TranslateTransform x:Name="CardTitleShift"/></TextBlock.RenderTransform>
                         </TextBlock>

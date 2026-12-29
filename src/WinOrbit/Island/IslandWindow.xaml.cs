@@ -199,9 +199,9 @@ public partial class IslandWindow : Window
         _hoverPoll = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(220) };
         _hoverPoll.Tick += (_, _) => PollAutoHide();
         _peekTimer = new DispatcherTimer();
-        _peekTimer.Tick += (_, _) => { _peekTimer.Stop(); CPeek.Visibility = Visibility.Collapsed; CNormal.Visibility = Visibility.Visible; Pop(CNormal, 0.9); RefreshCompact(); };
+        _peekTimer.Tick += (_, _) => { _peekTimer.Stop(); CPeek.Visibility = Visibility.Collapsed; CNormal.Visibility = Visibility.Visible; Pop(CNormal, 0.9); RefreshCompact(); PayOwedSoon(); };
         _hoverIntent = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(260) };
-        _hoverIntent.Tick += (_, _) => { _hoverIntent.Stop(); if (Pill.IsMouseOver && !_expanded && S.ExpandOnHover) Expand(false); };
+        _hoverIntent.Tick += (_, _) => { _hoverIntent.Stop(); if (Pill.IsMouseOver && !CWait.IsMouseOver && !_expanded && S.ExpandOnHover) Expand(false); };
 
         SourceInitialized += OnSourceInitialized;
         Loaded += OnLoaded;
@@ -282,7 +282,7 @@ public partial class IslandWindow : Window
         Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, async () =>
         {
             await Task.Delay(3500);   // after the entrance animation, never during it
-            if (_expanded || _card || !IsLoaded) return;
+            if (_expanded || _card || !IsLoaded) { SettleWaiting(); return; }
             Expanded.IsHitTestVisible = false;
             Expanded.Opacity = 0; Card.Opacity = 0;
             Expanded.Visibility = Visibility.Visible; Card.Visibility = Visibility.Visible;
@@ -290,6 +290,7 @@ public partial class IslandWindow : Window
             if (!_expanded) Expanded.Visibility = Visibility.Hidden;
             if (!_card) Card.Visibility = Visibility.Collapsed;
             Expanded.IsHitTestVisible = true;
+            SettleWaiting();
         });
     }
 
@@ -304,6 +305,7 @@ public partial class IslandWindow : Window
         Hub.Timers.Changed += OnTimerChanged;
         Hub.Timers.Completed += OnTimerCompleted;
         InitDay();
+        InitWaiting();
         Hub.Foreground.FullscreenChanged += ApplyVisibility;
         MusicMode.CoveredChanged += ApplyVisibility;
         Hub.Foreground.ForegroundChanged += ApplyVisibility;
@@ -649,7 +651,7 @@ public partial class IslandWindow : Window
         PillWeather.Again(7);
         TellRing(now);
         if (_expanded && _tab == "calendar") UpdateCalendar();
-        if (!_expanded) { if (_leave is not null || LeaveNext() is not null) RefreshCompact(); else FitCompact(); }
+        if (!_expanded) { if (_leave is not null || LeaveNext() is not null || CWait.Visibility == Visibility.Visible) RefreshCompact(); else FitCompact(); }
         Hub.Island.Feedback.CheckTasks(now);
         CheckReminders(now);
         CheckPrayer(now);
@@ -705,6 +707,7 @@ public partial class IslandWindow : Window
         ApplyGlance(parts.Status, parts.Eyes);
         var trailing = parts.Time || parts.Date || parts.Cpu || parts.Status || parts.Eyes;
         CSep.Visibility = activity && trailing ? Visibility.Visible : Visibility.Collapsed;
+        UpdateWaiting(activity || trailing);
         UpdateMonitorSubscription();
         FitCompact();
         UpdateArtWash();
@@ -719,7 +722,7 @@ public partial class IslandWindow : Window
     {
         if (_expanded) return;
         // Children that just became visible may not have been measured yet; measure fresh, then re-check once layout settles.
-        foreach (var fe in new FrameworkElement[] { CTitle, CMedia, CCallText, CCall, CRec, CRecText, CLeave, CLeaveText, CTimer, CDay, CDownload, CApp, CAppTitle, CAppValue, CSys, CTime, CDate, CNormal, CPeek, Compact }) fe.InvalidateMeasure();
+        foreach (var fe in new FrameworkElement[] { CTitle, CMedia, CCallText, CCall, CRec, CRecText, CLeave, CLeaveText, CTimer, CWaitGlyph, CWaitCount, CWait, CDay, CDownload, CApp, CAppTitle, CAppValue, CSys, CTime, CDate, CNormal, CPeek, Compact }) fe.InvalidateMeasure();
         if (!_refitQueued)
         {
             _refitQueued = true;
@@ -790,7 +793,7 @@ public partial class IslandWindow : Window
     private void OnTimerCompleted(TimerMode mode)
     {
         var (title, sub) = TimerDoneText(mode, Hub.Timers.Total, Hub.Timers.BreakMinutes, Hub.Timers.MinutesToday, Hub.Timers.Label);
-        if (_expanded && _tab == "focus") return;   // you are looking at it: the timer itself shows that it ended
+        if (Reminders.Keep || _expanded && _tab == "focus") return;   // you are looking at it: the timer itself shows that it ended
         ShowOrOwe(() => ShowCard(Glyph.Stopwatch, title, sub, Done, 8, finishFrom: OwnColour("timer"), actions: mode == TimerMode.Focus && !Hub.Timers.IsActive ? AfterFocus(true) : null));
     }
 

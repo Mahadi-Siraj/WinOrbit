@@ -36,9 +36,11 @@ public partial class IslandWindow
     /// <param name="actions">Small icon buttons on the right of the card.</param>
     /// <param name="finishFrom">Something finished: its ring, in this colour, closes and becomes a green check mark.</param>
     /// <param name="picture">Something to look at in the place of the tile, wider than it.</param>
+    /// <param name="lines">A card of several lines, in the place of the tile and the words, with the <paramref name="height"/> they need.</param>
     /// <param name="logo">An app's logo, shown whole in the middle of a neutral glass tile (notifications).</param>
     public void ShowCard(string glyph, string title, string subtitle, Color color, double seconds = 3, bool? toggle = null, string? cap = null, Color? switchColor = null, ImageSource? art = null,
-        Action? onClick = null, IReadOnlyList<string>? files = null, IReadOnlyList<(string Glyph, string Name, Action Do)>? actions = null, ImageSource? logo = null, Color? finishFrom = null, FrameworkElement? picture = null)
+        Action? onClick = null, IReadOnlyList<string>? files = null, IReadOnlyList<(string Glyph, string Name, Action Do)>? actions = null, ImageSource? logo = null, Color? finishFrom = null, FrameworkElement? picture = null,
+        FrameworkElement? lines = null, double height = CardHeight)
     {
         if (_expanded || !IsVisible) return;
         EndSatellite(true);   // a card takes over the whole island
@@ -47,6 +49,7 @@ public partial class IslandWindow
         _cardId++;
         UpdateEqualizerDrive();
         _cardIsMedia = _cardStays = false;
+        _waitCard = 0;
         SetCardActions(onClick, files, actions);
         _hudTimer?.Stop(); _peekTimer.Stop();
         CHud.Visibility = Visibility.Collapsed; CPeek.Visibility = Visibility.Collapsed; CNormal.Visibility = Visibility.Visible;
@@ -64,8 +67,10 @@ public partial class IslandWindow
         var tile = new CornerRadius(Inset(outer.TopLeft), Inset(outer.TopRight), Inset(outer.BottomRight), Inset(outer.BottomLeft));
         CardTileFill.CornerRadius = tile; CardTileEdge.CornerRadius = tile;
         if (art is not null) SetCardArt(art);
-        CardPicture.Child = picture;
-        CardTile.Visibility = picture is null ? Visibility.Visible : Visibility.Collapsed;
+        CardPicture.Child = lines ?? picture;
+        CardTile.Visibility = CardPicture.Child is null ? Visibility.Visible : Visibility.Collapsed;
+        CardWords.Visibility = lines is null ? Visibility.Visible : Visibility.Collapsed;
+        if (lines is not null) Card.IsHitTestVisible = true;   // its lines have buttons
         CardLogo.Visibility = logo is null ? Visibility.Collapsed : Visibility.Visible;
         CardLogo.Source = logo;
         if (logo is not null)
@@ -97,7 +102,7 @@ public partial class IslandWindow
         // The capsule grows into the card as one body: width, height and corners on the same spring. Lively: just a
         // hint of overshoot (damping 0.8, ~1.5 %) and no slow creep back afterwards. Calm: no visible overshoot.
         Springs.To(Pill, WidthProperty, width, feel.OpenResponse, feel.OpenDamping);
-        Springs.To(Pill, HeightProperty, CardHeight, feel.OpenResponse, feel.OpenDamping);
+        Springs.To(Pill, HeightProperty, height, feel.OpenResponse, feel.OpenDamping);
         Springs.To(this, RadiusProperty, CardHeight / 2, feel.OpenResponse, feel.OpenDamping);
 
         if (!Motion.Still)
@@ -145,7 +150,7 @@ public partial class IslandWindow
     private Action? _cardClick;
     private IReadOnlyList<string>? _cardFiles;
     private bool _dragOut;
-    private bool CardInteractive => _card && (_cardClick is not null || _cardFiles is not null || CardActions.Children.Count > 0);
+    private bool CardInteractive => _card && (_cardClick is not null || _cardFiles is not null || CardActions.Children.Count > 0 || _waitCard != 0);
 
     private void SetCardActions(Action? onClick, IReadOnlyList<string>? files, IReadOnlyList<(string Glyph, string Name, Action Do)>? actions)
     {
@@ -245,6 +250,7 @@ public partial class IslandWindow
         if (!_card) return;
         _card = false;
         _cardIsMedia = _cardStays = false;
+        _waitCard = 0;
         SetCardActions(null, null, null);
         _cardTimer?.Stop();
         _switchDelay?.Stop();

@@ -19,7 +19,7 @@ public partial class IslandWindow
 
     private readonly List<(Action Show, DateTime At)> _owed = [];
 
-    private void InitFinish() => IsVisibleChanged += (_, _) => { if (IsVisible) PayOwed(); };
+    private void InitFinish() => IsVisibleChanged += (_, _) => { if (IsVisible) PayOwed(); else NextWaiting(); };   // hidden: only noted
 
     /// <summary>Plays the ending on the card that is on show. <paramref name="from"/> is the colour the thing had while it ran; null clears the last one.</summary>
     private void PlayFinish(Color? from)
@@ -78,6 +78,7 @@ public partial class IslandWindow
     /// <summary>One at a time, oldest first: the end of each card brings the next, and none covers a cover still on its way back.</summary>
     private void PayOwed()
     {
+        if (NextWaiting()) return;   // what asks you something goes before news
         _owed.RemoveAll(o => !StillNews(DateTime.UtcNow - o.At));
         if (_expanded || !IsVisible || _card || _flying || _owed.Count == 0) return;
         var show = _owed[0].Show;
@@ -87,7 +88,7 @@ public partial class IslandWindow
 
     private void PayOwedSoon()
     {
-        if (_owed.Count > 0) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, PayOwed);
+        if (_owed.Count > 0 || Waits.Items.Count > 0) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, PayOwed);
     }
 
     /// <summary>An ending is worth showing late for ten minutes; after that it is history.</summary>

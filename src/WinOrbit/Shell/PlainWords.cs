@@ -86,6 +86,7 @@ internal static class PlainWords
         ["island/Remind me to drink"] = "water reminder hydration",
         ["island/Announce track changes"] = "new song music message",
         ["island/Album colours"] = "art cover",
+        ["island/Keep reminders until I answer"] = "missed reminder stay sticky waiting unanswered water event timer",
         ["island/One Lap"] = "focus timer pomodoro progress around screen",
         ["island/Swipe to skip tracks"] = "swiping gesture next",
         ["island/Volume and brightness meter"] = "popup flyout hud",
