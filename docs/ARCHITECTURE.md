@@ -67,7 +67,7 @@ src/WinOrbit
 | AI chat | `Services/AiChat.cs`, `Island/IslandWindow.Chat.cs` | Off by default and costs nothing while off. Every request goes through `NetworkGate.SendAiAsync`; keys live in Windows Credential Manager. |
 | AI usage | `Services/AiUsage.cs` | Reads Claude Code's own session files incrementally; the file watcher runs only while the Usage tab is on screen. |
 | Notifications | `Services/WinNotifications.cs` | Windows' `UserNotificationListener`. Packaged builds get change events; unpackaged builds ask every 2 s (10 s while quiet), because Windows offers them nothing to watch. |
-| Colour palettes | `Design/ThemeEngine.cs` (`Presets.Palettes`) | Plain theme data: background, text and accent per palette, with light flavours. |
+| Colour palettes | `Design/Presets.cs` (`Presets.Palettes`) | Plain theme data: background, text and accent per palette, with light flavours. |
 | Game bar | `Game/GameBar.cs` | Samples the system monitor only while visible. No FPS, because that needs code inside the game. |
 
 The reasons behind these choices are logged in [DECISIONS.md](DECISIONS.md).
