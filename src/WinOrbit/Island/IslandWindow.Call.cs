@@ -38,7 +38,7 @@ public partial class IslandWindow
         _callTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(0.5) };
         _callTimer.Tick += (_, _) => CheckCallMute();
         _callLoop = new FrameLoop(TickCall);
-        _callLoudness = () => MicMeter.Level(CallDemo ? Math.Pow(_rng.NextDouble(), 2.2) * 0.35 : Mic.Peak()) - 0.18;
+        _callLoudness = () => CallDemo ? Math.Pow(_rng.NextDouble(), 1.1) * 0.65 : Mic.Loudness(LevelBars.Every) * 0.82;
         // The button acts on the press and keeps it, so pressing it never drags or opens the island, and it
         // doesn't depend on the release reaching it (the glass squashes slightly under a press).
         CCallMute.Pressed += ToggleCallMute;

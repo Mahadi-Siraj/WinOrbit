@@ -27,6 +27,7 @@ public sealed class AudioWatcher : IDisposable
     private IMMDeviceEnumerator? _enumerator;
     private IAudioEndpointVolume? _volume;
     private IAudioMeterInformation? _meter;
+    private readonly MeterCheck _check = new();
     private IntPtr _callbackPtr;
     private VolumeCallback? _callback;
     private DeviceClient? _client;
@@ -107,11 +108,28 @@ public sealed class AudioWatcher : IDisposable
         catch { return 0; }
     }
 
-    /// <summary>Current output peak 0..1 (what is audible right now), or 0 when unavailable.</summary>
+    /// <summary>Current output peak 0..1 (what is audible right now), or 0 when unavailable. Call on the UI thread.</summary>
     public double Peak()
     {
-        try { return _meter is not null && _meter.GetPeakValue(out var p) == 0 ? Math.Clamp(p, 0, 1) : 0; }
-        catch { return 0; }
+        var peak = Read(out var error);
+        if (_enumerator is null) return peak;
+        var trying = _check.Trying;
+        if (_check.Again(error != 0, peak, Environment.TickCount64))
+        {
+            if (error != 0 && !trying) Log.Warn($"The sound meter failed (0x{error:X8}): looked up again");
+            Attach();
+            return Read(out _);
+        }
+        if (trying && !_check.Trying) Log.Info("The sound meter is heard again");
+        return peak;
+    }
+
+    private double Read(out int error)
+    {
+        error = 0;
+        if (_meter is null) { error = -1; return 0; }
+        try { return (error = _meter.GetPeakValue(out var p)) == 0 ? Math.Clamp(p, 0, 1) : 0; }
+        catch (Exception ex) { error = ex.HResult; return 0; }
     }
 
     private void OnNotify(IntPtr data)

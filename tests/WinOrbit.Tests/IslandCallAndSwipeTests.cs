@@ -123,14 +123,4 @@ public class IslandCallAndSwipeTests
         Assert.Equal("Zoom", clock.Use(null, t.AddMinutes(32))!.Value.Who);
     }
 
-    [Fact]
-    public void Voice_level_rests_low_in_silence_and_never_overflows()
-    {
-        Assert.Equal(0.18, MicMeter.Level(0), 3);
-        Assert.Equal(1, MicMeter.Level(1), 3);
-        Assert.Equal(1, MicMeter.Level(5), 3);
-        Assert.Equal(0.18, MicMeter.Level(-1), 3);
-        // Normal speech (a peak around 0.05) is clearly visible, not a flicker.
-        Assert.InRange(MicMeter.Level(0.05), 0.35, 0.6);
-    }
 }
