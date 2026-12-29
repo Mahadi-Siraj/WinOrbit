@@ -108,7 +108,7 @@ public class LyricsSessionTests
     [Fact]
     public void Invalid_timestamps_do_not_discard_later_lines()
     {
-        var lines = LyricsService.Parse("[00:NaN]bad\n[00:1e300]bad\n[-1:22]bad\n[00:60]bad\n[01:04.5]valid");
+        var lines = LyricFile.Parse("[00:NaN]bad\n[00:1e300]bad\n[-1:22]bad\n[00:60]bad\n[01:04.5]valid");
         Assert.Equal(new LyricLine(TimeSpan.FromSeconds(64.5), "valid"), Assert.Single(lines!));
     }
 
@@ -246,8 +246,8 @@ public class LyricsSessionTests
     {
         static List<LyricLine> Lines(double at, bool worded) => "a b c d e f".Split(' ').Select((w, i) =>
             new LyricLine(TimeSpan.FromSeconds(at + i * 3), w) { Words = worded ? [new(TimeSpan.FromSeconds(at + i * 3), w)] : null }).ToList();
-        Assert.Equal(0, LyricsService.Best([(180, Lines(0, true)), (180, Lines(0.1, false)), (180, Lines(0.2, false))], 180, true));
-        Assert.Equal(1, LyricsService.Best([(180, Lines(0, true)), (180, Lines(0.8, false)), (180, Lines(0.9, false))], 180, true));   // too far off
+        Assert.Equal(0, LyricMatch.Best([(180, Lines(0, true)), (180, Lines(0.1, false)), (180, Lines(0.2, false))], 180, true));
+        Assert.Equal(1, LyricMatch.Best([(180, Lines(0, true)), (180, Lines(0.8, false)), (180, Lines(0.9, false))], 180, true));   // too far off
     }
 
     [Fact]
@@ -260,17 +260,17 @@ public class LyricsSessionTests
     [InlineData("Song", "Song (Album Version)", false)]
     [InlineData("Alive", "Alive", false)]
     [InlineData("Song", "", false)]
-    public void Live_and_remixed_versions_are_told_apart(string asked, string name, bool other) => Assert.Equal(other, LyricsService.OtherVersion(asked, name));
+    public void Live_and_remixed_versions_are_told_apart(string asked, string name, bool other) => Assert.Equal(other, LyricMatch.OtherVersion(asked, name));
 
     [Fact]
     public void Versions_without_enough_in_common_are_not_compared()
     {
         static List<LyricLine> Lines(string words, double at) => words.Split(' ').Select((w, i) => new LyricLine(TimeSpan.FromSeconds(at + i * 3), w)).ToList();
-        Assert.Equal(-1, LyricsService.Best([], 180));
-        Assert.Equal(-1, LyricsService.Best([(250, Lines("a b c d e f", 0))], 180));
-        Assert.Equal(1, LyricsService.Best([(183, Lines("a b c d e f", 0)), (180, Lines("u v w x y z", 0))], 180));   // the closer length
-        Assert.Equal(0, LyricsService.Best([(0, Lines("a b c d e f", 0)), (250, Lines("a b c d e f", 0))], 180));     // no length: a last resort
-        Assert.Equal(1, LyricsService.Best([(180, Lines("a b c d e f", 0)), (170, Lines("a b c d e f", 1)), (175, Lines("a b c d e f", 1.1))], 0));
+        Assert.Equal(-1, LyricMatch.Best([], 180));
+        Assert.Equal(-1, LyricMatch.Best([(250, Lines("a b c d e f", 0))], 180));
+        Assert.Equal(1, LyricMatch.Best([(183, Lines("a b c d e f", 0)), (180, Lines("u v w x y z", 0))], 180));   // the closer length
+        Assert.Equal(0, LyricMatch.Best([(0, Lines("a b c d e f", 0)), (250, Lines("a b c d e f", 0))], 180));     // no length: a last resort
+        Assert.Equal(1, LyricMatch.Best([(180, Lines("a b c d e f", 0)), (170, Lines("a b c d e f", 1)), (175, Lines("a b c d e f", 1.1))], 0));
     }
 
     private sealed class PlainResponses : HttpMessageHandler

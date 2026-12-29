@@ -95,15 +95,15 @@ public class SongMatchTests
     [Fact]
     public void Lines_that_all_move_before_the_start_are_not_each_others_translation()
     {
-        var lines = LyricsService.Parse("[00:08.00] one\n[00:12.00] two\n[00:12.00] deux\n[00:20.00] three")!;
+        var lines = LyricFile.Parse("[00:08.00] one\n[00:12.00] two\n[00:12.00] deux\n[00:20.00] three")!;
         Assert.Equal(["two", "deux", "three"], SongMatch.Shifted(lines, -15).Select(l => l.Text));
-        Assert.Equal(["two", "deux", "three"], LyricsService.Parse("[offset:15000]\n[00:08.00] one\n[00:12.00] two\n[00:12.00] deux\n[00:20.00] three")!.Select(l => l.Text));
+        Assert.Equal(["two", "deux", "three"], LyricFile.Parse("[offset:15000]\n[00:08.00] one\n[00:12.00] two\n[00:12.00] deux\n[00:20.00] three")!.Select(l => l.Text));
     }
 
     [Fact]
     public void Moving_the_words_moves_every_word_and_never_before_the_start()
     {
-        var lines = LyricsService.Parse("[00:01.00] <00:01.00> one <00:02.00> two\n[00:09.00] three")!;
+        var lines = LyricFile.Parse("[00:01.00] <00:01.00> one <00:02.00> two\n[00:09.00] three")!;
         var moved = SongMatch.Shifted(lines, -1.5);
         Assert.Equal([0, 7.5], moved.Select(l => l.At.TotalSeconds));
         Assert.Equal(0.5, moved[0].Words![1].At.TotalSeconds, 3);

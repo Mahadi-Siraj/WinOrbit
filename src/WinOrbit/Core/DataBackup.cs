@@ -275,7 +275,7 @@ internal static class DataBackup
             using var reader = new StreamReader(input);
             var text = new char[OwnLyrics.MostBytes + 1];
             var length = reader.ReadBlock(text);
-            if (length > OwnLyrics.MostBytes || LyricsService.Parse(new string(text, 0, length)) is null) throw new InvalidDataException("Invalid lyrics.");
+            if (length > OwnLyrics.MostBytes || LyricFile.Parse(new string(text, 0, length)) is null) throw new InvalidDataException("Invalid lyrics.");
             File.WriteAllText(file, new string(text, 0, length));
             return false;
         }

@@ -685,7 +685,7 @@ public partial class IslandWindow
         if (_lyrics is { Count: > 0 } lines && m.HasTrack)
         {
             var pos = m.Position - TimeSpan.FromSeconds(Hub.Settings.MusicMode.ShiftFor(MusicModeSettings.SongKey(m.Title, m.Artist)));
-            var i = LyricsService.IndexAt(lines, pos);
+            var i = LyricFile.IndexAt(lines, pos);
             line = i >= 0 ? lines[i].Text : null;
             if (string.IsNullOrWhiteSpace(line)) line = null;
             if (i != _lyricIndex)

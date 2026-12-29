@@ -25,7 +25,7 @@ internal sealed record LyricsSong(Recording Heard, TimeSpan Began, TimeSpan Move
     internal static readonly TimeSpan SettleOther = TimeSpan.FromSeconds(8);
     /// <summary>A length that keeps growing is a live stream, or two adverts and then the song, which stands still in the end.</summary>
     internal static readonly TimeSpan SettleGrown = TimeSpan.FromSeconds(20);
-    /// <summary>Seconds. Lyrics are matched to a length within 4 s (<see cref="LyricsService.Best"/>), so less is no difference.</summary>
+    /// <summary>Seconds. Lyrics are matched to a length within 4 s (<see cref="LyricMatch.Best"/>), so less is no difference.</summary>
     internal const int Small = 4;
     internal const int MostLookups = 3;
 

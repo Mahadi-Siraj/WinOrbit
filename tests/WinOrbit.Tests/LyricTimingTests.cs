@@ -7,7 +7,7 @@ namespace WinOrbit.Tests;
 
 public class LyricTimingTests
 {
-    private static List<LyricLine> Lrc(string text) => LyricsService.Parse(text)!;
+    private static List<LyricLine> Lrc(string text) => LyricFile.Parse(text)!;
     private static IReadOnlyList<SungLine> Build(string text, double duration = 0) => LyricTiming.Build(Lrc(text), duration);
 
     // ---------------------------------------------------------------- reading the file
@@ -224,7 +224,7 @@ public class OddLyricsFileTests
     [Fact]
     public void A_time_on_every_character_still_gives_words()
     {
-        var line = Assert.Single(LyricTiming.Build(LyricsService.Parse("[00:10.00]<00:10.00>君<00:10.40>の<00:10.80>名<00:11.20>前<00:11.60>を<00:12.00>呼<00:12.40>ぶ")!, 60));
+        var line = Assert.Single(LyricTiming.Build(LyricFile.Parse("[00:10.00]<00:10.00>君<00:10.40>の<00:10.80>名<00:11.20>前<00:11.60>を<00:12.00>呼<00:12.40>ぶ")!, 60));
         Assert.True(line.Exact);
         Assert.Equal(new[] { "君の", "名前を", "呼ぶ" }, line.Words.Select(w => w.Text));
         Assert.Equal(new[] { 10, 10.8, 12 }, line.Words.Select(w => Math.Round(w.At, 2)));
@@ -251,7 +251,7 @@ public class OddLyricsFileTests
     [InlineData("[00:20.00]<00:20.00>We're <00:20.50>no <00:21.00>strangers")]
     public void Word_times_in_square_brackets_are_times_not_words(string lrc)
     {
-        var line = Assert.Single(LyricsService.Parse(lrc)!);
+        var line = Assert.Single(LyricFile.Parse(lrc)!);
         Assert.Equal("We're no strangers", line.Text);
         Assert.Equal(new[] { 20, 20.5, 21 }, line.Words!.Select(w => w.At.TotalSeconds));
     }
@@ -261,7 +261,7 @@ public class OddLyricsFileTests
     [InlineData("[00:20.00]Hold on[00:26.00]", 23)]
     public void Two_words_with_times_keep_them(string lrc, double second)
     {
-        var line = Assert.Single(LyricsService.Parse(lrc)!);
+        var line = Assert.Single(LyricFile.Parse(lrc)!);
         Assert.Equal("Hold on", line.Text);
         Assert.Equal(new[] { 20, second }, line.Words!.Take(2).Select(w => w.At.TotalSeconds));
     }
@@ -271,7 +271,7 @@ public class OddLyricsFileTests
     [InlineData("[00:10.00][01:00.00]We're no strangers[00:11.50]", 10.5)]
     public void A_repeat_stays_a_repeat_when_the_words_have_times_too(string lrc, double second)
     {
-        var lines = LyricsService.Parse(lrc)!;
+        var lines = LyricFile.Parse(lrc)!;
         Assert.Equal(new[] { 10.0, 60 }, lines.Select(l => l.At.TotalSeconds));
         Assert.Equal(new[] { second, second + 50 }, lines.Select(l => l.Words![1].At.TotalSeconds));
     }
@@ -280,22 +280,22 @@ public class OddLyricsFileTests
     public void One_endless_line_is_read_quickly()
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        LyricsService.Parse("[00:01.00]" + new string('x', 500_000) + "\n" + string.Concat(Enumerable.Repeat("[00:01.00]", 50_000)));
+        LyricFile.Parse("[00:01.00]" + new string('x', 500_000) + "\n" + string.Concat(Enumerable.Repeat("[00:01.00]", 50_000)));
         Assert.True(clock.ElapsedMilliseconds < 5000, clock.ElapsedMilliseconds + " ms");
     }
 
     [Fact]
     public void A_single_word_with_its_own_time_is_not_shown_twice()
     {
-        var lines = LyricsService.Parse("[00:20.00] [00:20.10]We're [00:20.50]no\n[00:30.00] [00:30.40]Stay")!;
+        var lines = LyricFile.Parse("[00:20.00] [00:20.10]We're [00:20.50]no\n[00:30.00] [00:30.40]Stay")!;
         Assert.Equal(new[] { "We're no", "Stay" }, lines.Select(l => l.Text));
-        Assert.Equal(2, LyricsService.Parse("[00:30.00][00:31.50]Hey")!.Count);   // an ordinary file: sung twice
+        Assert.Equal(2, LyricFile.Parse("[00:30.00][00:31.50]Hey")!.Count);   // an ordinary file: sung twice
     }
 
     [Fact]
     public void A_space_between_two_line_times_keeps_the_repeat()
     {
-        var lines = LyricsService.Parse("[00:10.00] [01:00.00]again and again")!;
+        var lines = LyricFile.Parse("[00:10.00] [01:00.00]again and again")!;
         Assert.Equal(new[] { 10.0, 60 }, lines.Select(l => l.At.TotalSeconds));
         Assert.All(lines, l => Assert.Equal("again and again", l.Text));
     }

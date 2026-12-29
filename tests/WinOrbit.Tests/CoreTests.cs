@@ -499,28 +499,28 @@ public class LiveActivityTests
     [Fact]
     public void Lrc_parses_multi_stamps_and_skips_metadata()
     {
-        var lines = LyricsService.Parse("[ar:Someone]\n[00:12.50]First line\n[00:05.00][01:00.25]Chorus\n[00:20.00]\n")!;
+        var lines = LyricFile.Parse("[ar:Someone]\n[00:12.50]First line\n[00:05.00][01:00.25]Chorus\n[00:20.00]\n")!;
         Assert.Equal(new[] { "Chorus", "First line", "", "Chorus" }, lines.Select(l => l.Text));
         Assert.Equal(TimeSpan.FromSeconds(5), lines[0].At);
         Assert.Equal(TimeSpan.FromMilliseconds(60250), lines[3].At);
-        Assert.Null(LyricsService.Parse("plain text, no timestamps"));
+        Assert.Null(LyricFile.Parse("plain text, no timestamps"));
     }
 
     [Fact]
     public void Enhanced_lrc_word_stamps_are_removed()
     {
-        var lines = LyricsService.Parse("[00:18.89] <00:18.89>We're <00:19.25>no <00:19.53>strangers <00:20.07>to <00:20.33>love")!;
+        var lines = LyricFile.Parse("[00:18.89] <00:18.89>We're <00:19.25>no <00:19.53>strangers <00:20.07>to <00:20.33>love")!;
         Assert.Equal("We're no strangers to love", lines.Single().Text);
     }
 
     [Fact]
     public void Lyric_index_follows_position()
     {
-        var lines = LyricsService.Parse("[00:01.00]a\n[00:03.00]b\n[00:05.00]c")!;
-        Assert.Equal(-1, LyricsService.IndexAt(lines, TimeSpan.FromSeconds(0.5)));
-        Assert.Equal(0, LyricsService.IndexAt(lines, TimeSpan.FromSeconds(1)));
-        Assert.Equal(1, LyricsService.IndexAt(lines, TimeSpan.FromSeconds(4.9)));
-        Assert.Equal(2, LyricsService.IndexAt(lines, TimeSpan.FromMinutes(9)));
+        var lines = LyricFile.Parse("[00:01.00]a\n[00:03.00]b\n[00:05.00]c")!;
+        Assert.Equal(-1, LyricFile.IndexAt(lines, TimeSpan.FromSeconds(0.5)));
+        Assert.Equal(0, LyricFile.IndexAt(lines, TimeSpan.FromSeconds(1)));
+        Assert.Equal(1, LyricFile.IndexAt(lines, TimeSpan.FromSeconds(4.9)));
+        Assert.Equal(2, LyricFile.IndexAt(lines, TimeSpan.FromMinutes(9)));
     }
 
     [Theory]
@@ -537,55 +537,55 @@ public class LiveActivityTests
     [InlineData("Left Behind", "Left Behind")]
     [InlineData("(Official Video)", "(Official Video)")]
     public void Lyrics_titles_lose_video_page_noise(string raw, string clean) =>
-        Assert.Equal(clean, LyricsService.CleanTitle(raw));
+        Assert.Equal(clean, LyricMatch.CleanTitle(raw));
 
     [Fact]
     public void A_hostile_title_or_lyrics_text_costs_no_time_or_memory()
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        LyricsService.Queries(new string('(', 2000) + string.Concat(Enumerable.Repeat("hd ", 690)), "someone");
+        LyricMatch.Queries(new string('(', 2000) + string.Concat(Enumerable.Repeat("hd ", 690)), "someone");
         var times = string.Concat(Enumerable.Range(0, 7000).Select(i => $"[{i / 60}:{i % 60}]"));
         var before = GC.GetAllocatedBytesForCurrentThread();
-        Assert.Null(LyricsService.Parse(times + "<0:01>" + string.Concat(Enumerable.Repeat("a ", 25_000)) + "<0:09>"));
-        Assert.Null(LyricsService.Parse(string.Concat(Enumerable.Repeat("[0:1]a\n", 6000))));
-        Assert.Null(LyricsService.Parse("[0:1]" + new string('a', 1 << 20)));
+        Assert.Null(LyricFile.Parse(times + "<0:01>" + string.Concat(Enumerable.Repeat("a ", 25_000)) + "<0:09>"));
+        Assert.Null(LyricFile.Parse(string.Concat(Enumerable.Repeat("[0:1]a\n", 6000))));
+        Assert.Null(LyricFile.Parse("[0:1]" + new string('a', 1 << 20)));
         Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 100_000_000);
         Assert.InRange(clock.Elapsed.TotalSeconds, 0, 5);
         // A chorus that comes back is no attack.
-        Assert.Equal(12, LyricsService.Parse(string.Concat(Enumerable.Range(1, 12).Select(i => $"[{i}:00.00]")) + "la la la")!.Count);
+        Assert.Equal(12, LyricFile.Parse(string.Concat(Enumerable.Range(1, 12).Select(i => $"[{i}:00.00]")) + "la la la")!.Count);
     }
 
     [Fact]
     public void Lyrics_queries_split_artist_and_song_from_video_titles()
     {
         // A VEVO / Topic channel: the artist comes from the channel, the song from the title.
-        Assert.Equal(("Blinding Lights", "TheWeeknd"), LyricsService.Queries("Blinding Lights (Official Video)", "TheWeekndVEVO")[0]);
-        Assert.Equal(("Shape of You", "Ed Sheeran"), LyricsService.Queries("Shape of You", "Ed Sheeran - Topic")[0]);
+        Assert.Equal(("Blinding Lights", "TheWeeknd"), LyricMatch.Queries("Blinding Lights (Official Video)", "TheWeekndVEVO")[0]);
+        Assert.Equal(("Shape of You", "Ed Sheeran"), LyricMatch.Queries("Shape of You", "Ed Sheeran - Topic")[0]);
 
         // "Artist - Song" on a channel that isn't the artist: the split goes first.
-        var q2 = LyricsService.Queries("Daft Punk - Get Lucky (Official Audio) ft. Pharrell Williams", "Some Music Channel");
+        var q2 = LyricMatch.Queries("Daft Punk - Get Lucky (Official Audio) ft. Pharrell Williams", "Some Music Channel");
         Assert.Equal(("Get Lucky", "Daft Punk"), q2[0]);
 
         // A music app with a dash inside the real title: the name as given goes first.
-        var q3 = LyricsService.Queries("Lose Yourself - From 8 Mile", "Eminem");
+        var q3 = LyricMatch.Queries("Lose Yourself - From 8 Mile", "Eminem");
         Assert.Equal(("Lose Yourself - From 8 Mile", "Eminem"), q3[0]);
         Assert.True(q3.Count <= 2);
         // The name as the page published it is never asked for: docs/PRIVACY.md promises that.
         Assert.DoesNotContain(q2, q => q.Title.Contains("Official"));
 
         // No artist at all, but the title carries one.
-        Assert.Equal(("Halo", "Beyoncé"), LyricsService.Queries("Beyoncé - Halo", "")[0]);
-        Assert.Empty(LyricsService.Queries("Just a title", ""));
+        Assert.Equal(("Halo", "Beyoncé"), LyricMatch.Queries("Beyoncé - Halo", "")[0]);
+        Assert.Empty(LyricMatch.Queries("Just a title", ""));
     }
 
     [Fact]
     public void Lyrics_search_picks_the_closest_length()
     {
-        Assert.Equal(1, LyricsService.Pick(new[] { 250.0, 201.0, 199.5 }, 200.8));
-        Assert.Equal(-1, LyricsService.Pick(new[] { 250.0, 230.0 }, 200));       // nothing within 4 s
-        Assert.Equal(1, LyricsService.Pick(new[] { 250.0, 0 }, 200));            // unknown length as a last resort
-        Assert.Equal(0, LyricsService.Pick(new[] { 250.0, 200.0 }, 0));          // track length unknown: server order
-        Assert.Equal(-1, LyricsService.Pick(Array.Empty<double>(), 200));
+        Assert.Equal(1, LyricMatch.Pick(new[] { 250.0, 201.0, 199.5 }, 200.8));
+        Assert.Equal(-1, LyricMatch.Pick(new[] { 250.0, 230.0 }, 200));       // nothing within 4 s
+        Assert.Equal(1, LyricMatch.Pick(new[] { 250.0, 0 }, 200));            // unknown length as a last resort
+        Assert.Equal(0, LyricMatch.Pick(new[] { 250.0, 200.0 }, 0));          // track length unknown: server order
+        Assert.Equal(-1, LyricMatch.Pick(Array.Empty<double>(), 200));
     }
 
     [Fact]
