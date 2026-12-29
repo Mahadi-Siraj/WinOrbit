@@ -206,6 +206,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [x] **Big Word** lyrics: one huge word at a time *(3.0)*
 - [x] **C** jumps to the next chorus, with marks under the position bar *(3.0)*
 - [x] Edge light in the cover's colours, brighter with the music, never flashing *(3.0)*
+- [x] The same shapes as a visualizer round the edge: Glow, Visualizer, both or off *(3.1)*
 - [x] Lite mode, by itself on battery, weak graphics and while another app fills a screen *(3.0)*
 - [ ] Whole-line reveal for fast songs, automatically
 - [x] Lyrics offset per track (±5 s), remembered *(3.0)*
@@ -314,7 +315,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [x] Click the time to see how much is left *(3.0)*
 - [x] Podcast controls: 15 s back, 30 s ahead, playback speed, and words for them in the launcher *(3.0)*
 - [ ] Compact layout for video sessions
-- [ ] Mini equaliser styles: bars, dots, line
+- [x] Five shapes beside the song (Bars, Mirror, Dots, Wave, Liquid): bass, voice and treble move on their own, in the cover's colours *(3.1)*
 - [x] "Now playing" card when the song changes while collapsed
 - [ ] Local "recently played" (opt-in)
 

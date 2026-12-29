@@ -20,9 +20,6 @@ public partial class IslandWindow
 {
     private const string GlyphMic = "", GlyphCam = "", GlyphShelf = "";
     private DispatcherTimer? _hudTimer, _lyricTimer;
-    private readonly LevelBars _levels = new(0.2, [1.05, 0.85, 1.2], 0.65, 0.45, 0.041, 0.33);
-    private readonly Func<double> _musicLoudness = () => Math.Sqrt(Hub.Audio.Peak());
-    private FrameLoop? _levelLoop;
     private readonly Random _rng = new();
     private List<LyricLine>? _lyrics;
     private LyricsService.Recording? _lyricSong;
@@ -36,7 +33,6 @@ public partial class IslandWindow
     {
         _hudTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.6) };
         _hudTimer.Tick += (_, _) => { _hudTimer.Stop(); EndHud(); };
-        _levelLoop = new FrameLoop(TickLevels);
         _lyricTimer = new DispatcherTimer();
         _lyricTimer.Tick += (_, _) => { _lyricTimer.Stop(); UpdateLyric(); };
 
@@ -98,7 +94,8 @@ public partial class IslandWindow
         WindowsIntegration.QuickControls.RadiosChanged -= OnRadios;
         Hub.Timers.Changed -= OnFocusTile;
         foreach (var t in new[] { _hudTimer, _lyricTimer, _callTimer, _eyesTimer }) t?.Stop();
-        foreach (var l in new[] { _levelLoop, _callLoop, _eyesLoop }) l?.Run(false);
+        CEq.Set(false);
+        foreach (var l in new[] { _callLoop, _eyesLoop }) l?.Run(false);
         Hub.Audio.VolumeChanged -= OnVolumeEvent;
         Hub.Privacy.Changed -= UpdatePrivacyDot;
         Hub.Clipboard.Changed -= OnClipboardChanged;
@@ -489,17 +486,9 @@ public partial class IslandWindow
     private void UpdateEqualizerDrive()
     {
         var run = CMedia.Visibility == Visibility.Visible && Hub.Media.IsPlaying && IsVisible && !_expanded && !_card && !_autoHidden && CNormal.Visibility == Visibility.Visible && Hub.Power.IsScreenShowing;
-        var reactive = S.AudioReactive && !Motion.Still;
-        if (CEq.External != reactive) { CEq.Set(false); CEq.External = reactive; }
+        CEq.Look = S.SoundLook;
+        CEq.Live = S.AudioReactive;
         CEq.Set(run);
-        _levelLoop?.Run(run && reactive);
-    }
-
-    // The loudness is square-rooted, as we hear it: quiet passages still move, loud ones don't pin the bars.
-    private void TickLevels(double dt)
-    {
-        _levels.Step(dt, _musicLoudness);
-        CEq.Levels(_levels.Now[0], _levels.Now[1], _levels.Now[2]);
     }
 
     private void TintFromArt()
@@ -508,7 +497,7 @@ public partial class IslandWindow
         var key = m.Title + "|" + m.Artist + "|" + (m.Art?.GetHashCode() ?? 0);
         if (key == _artKey) return;
         _artKey = key;
-        Color? tint = null;
+        Color? tint = null, second = null;
         _artPalette = null;
         if (m.Art is BitmapSource art)
         {
@@ -518,11 +507,17 @@ public partial class IslandWindow
                 var px = new byte[conv.PixelWidth * conv.PixelHeight * 4];
                 conv.CopyPixels(px, conv.PixelWidth * 4, 0);
                 var p = Palette.FromPixels(px, conv.PixelWidth, conv.PixelHeight);
-                if (!p.IsNeutral) { tint = ColorMath.ForMode(p.Accent, Hub.Theme.IsDark); _artPalette = p; }
+                if (!p.IsNeutral)
+                {
+                    tint = ColorMath.ForMode(p.Accent, Hub.Theme.IsDark);
+                    second = ColorMath.ForMode(MusicEdge.TailEnd(p.Accent, p.Secondary), Hub.Theme.IsDark);
+                    _artPalette = p;
+                }
             }
             catch { /* a cover that can't be read has no colour to give */ }
         }
-        CEq.Tint(tint);
+        CEq.Tint(tint, second);
+        _soundTints = (tint, second);
         _washKey = "\0";   // new artwork: cross-fade even if the wash was already showing
         if (S.Rim == "Album") ApplyRim();
         if (_card && _cardIsMedia) RefreshMediaCardArt();
@@ -530,6 +525,7 @@ public partial class IslandWindow
 
     // ------------------------------------------------------------------ album colours in the glass
     private Palette? _artPalette;
+    private (Color? First, Color? Second) _soundTints;
     internal Color? AlbumAccent => _artPalette?.Accent;
     private string _washKey = "";
     private bool _washOnA;

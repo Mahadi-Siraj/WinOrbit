@@ -189,8 +189,7 @@ public class SpatialSurfaceTests
     {
         var equalizer = new Equalizer();
         equalizer.Set(true);
-        foreach (UIElement bar in equalizer.Children)
-            Assert.False(Assert.IsType<ScaleTransform>(bar.RenderTransform).HasAnimatedProperties);
+        Assert.False(equalizer.Moves);
         equalizer.Set(false);
     });
 

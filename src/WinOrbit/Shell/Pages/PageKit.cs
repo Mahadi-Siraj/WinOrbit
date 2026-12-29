@@ -421,6 +421,23 @@ public static class Kit
         return host;
     }
 
+    /// <summary>The five looks of the shape that moves with the music, each moving to the same made-up song.</summary>
+    internal static Border MusicShapes(string chosen, Action<string> changed)
+    {
+        var box = Segmented(WinOrbit.Design.Equalizer.Looks, Math.Max(0, Array.IndexOf(WinOrbit.Design.Equalizer.Looks, chosen)), i => changed(WinOrbit.Design.Equalizer.Looks[i]), "Shape beside the song");
+        var choices = ((SelectionTrack)box.Child).Children.OfType<StackPanel>().First();
+        foreach (var choice in choices.Children.OfType<RadioButton>())
+        {
+            var look = WinOrbit.Design.Equalizer.Looks[choices.Children.IndexOf(choice)];
+            var name = (string)choice.Content;
+            var shape = new WinOrbit.Design.Equalizer { Look = look, Height = 26, Margin = new Thickness(0, 6, 0, 8), HorizontalAlignment = HorizontalAlignment.Center };
+            shape.Set(true);
+            choice.Content = new StackPanel { Width = 62, Children = { shape, new TextBlock { Text = name, HorizontalAlignment = HorizontalAlignment.Center } } };
+            System.Windows.Automation.AutomationProperties.SetName(choice, name);
+        }
+        return box;
+    }
+
     public static ComboBox Combo(IEnumerable<string> items, int selected, Action<int> changed, double width = 220)
     {
         var c = new ComboBox { Width = width };

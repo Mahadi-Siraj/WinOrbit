@@ -93,6 +93,7 @@ public sealed class MusicMode : Window
     private readonly IPlayer _m;
     private readonly MusicBackdrop _backdrop = new();
     private readonly MusicEdge _edge;
+    private readonly SoundEdge _sound;
     private readonly MusicOpening _opening = new();
     private readonly Grid _stageHost = new(), _root = new(), _scene = new() { Background = Brushes.Black }, _hud = new(), _controls = new();
     /// <summary>The looks used so far; the scrolling one is always here, because words without times need it.</summary>
@@ -177,9 +178,11 @@ public sealed class MusicMode : Window
         AutomationProperties.SetName(this, Lang.T("Music Mode"));
 
         _edge = new MusicEdge(source is SamplePlayer ? () => 0.5 : () => Math.Sqrt(Hub.Audio.Peak()));   // the sample makes no sound
+        _sound = new SoundEdge(source is SamplePlayer);
         _scene.Children.Add(_backdrop);
         _backdrop.Missed += () => { if (_closing) return; ShowPanel(); if (S.Picture.Length > 0) Hint(Lang.T("Your picture can’t be opened, so this is Aura. Choose another one in the options")); };
         _scene.Children.Add(_edge);
+        _scene.Children.Add(_sound);
         _scene.Children.Add(_stageHost);
         _scene.Children.Add(_night);
         _scene.Children.Add(_hud);
@@ -388,6 +391,7 @@ public sealed class MusicMode : Window
         Animate(false);
         _opening.End();
         _edge.Move(false, seen: false);
+        _sound.Move(false, seen: false);
         _picker.Run(false);
         _backdrop.End();
         QuickControls.HoldAwake(false);
@@ -534,6 +538,8 @@ public sealed class MusicMode : Window
         _backdrop.Move(moves);
         _edge.Visibility = S.EdgeLight ? Visibility.Visible : Visibility.Collapsed;
         if (Motion.Still || Lite || !S.EdgeLight) _edge.Rest(); else _edge.Move(moves, _seen);
+        _sound.Look = Hub.Settings.Island.SoundLook;
+        _sound.Move(moves && S.EdgeSound, _seen && S.EdgeSound && !Motion.Still && !Lite);
         _picker.Run(_seen && _picker.IsVisible);
         if (_seen) Frame(); else { Animate(false); _wake.Stop(); }
     }
@@ -690,6 +696,7 @@ public sealed class MusicMode : Window
         (_accent, var second) = ColoursOf(_m.Art as BitmapSource);
         _glow = ColorMath.Lerp(_accent, Colors.White, 0.45);
         _edge.Paint(_glow, second);
+        _sound.Paint(_accent, second);
         ShowBackdrop();
         Refresh();
     }
@@ -952,6 +959,7 @@ public sealed class MusicMode : Window
         if (on == _controlsShown) return;
         _controlsShown = on;
         _controls.IsHitTestVisible = _seek.IsHitTestVisible = on;
+        _sound.Tuck(on);
         Cursor = on ? null : Cursors.None;
         Motion.To(_controls, OpacityProperty, on ? 1 : 0, on ? 160 : 420);
         if (Hub.Sleep.Down > 0) Lights();

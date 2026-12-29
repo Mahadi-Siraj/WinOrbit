@@ -149,8 +149,10 @@ public sealed class IslandSettings
     public bool SystemAlerts { get; set; } = true;
     /// <summary>A card 10 minutes before, and when, each calendar event with a time starts.</summary>
     public bool EventReminders { get; set; } = true;
-    /// <summary>Equaliser bars follow what is actually playing (Windows' output meter) instead of a loop.</summary>
+    /// <summary>The moving shape beside the song follows what is actually playing (Services/MusicEar) instead of a loop.</summary>
     public bool AudioReactive { get; set; } = true;
+    /// <summary>That shape: one of Equalizer.Looks. Music Mode's edge uses it too.</summary>
+    public string SoundLook { get; set; } = "Bars";
     /// <summary>The line under a song shows how loud it was where you have heard it.</summary>
     public bool SongRelief { get; set; } = true;
     /// <summary>Show a dot while an app uses the microphone or camera, like phones do.</summary>
@@ -606,6 +608,8 @@ public sealed class MusicModeSettings
     public string Picture { get; set; } = "";
     /// <summary>A light in the cover's colours that goes round the edge.</summary>
     public bool EdgeLight { get; set; } = true;
+    /// <summary>The visualizer round the edge, in the island's SoundLook. It can be there with the light, or alone.</summary>
+    public bool EdgeSound { get; set; }
     /// <summary>Nothing drifts or glows. Without it, that happens by itself on battery and with weak graphics.</summary>
     public bool Lite { get; set; }
     /// <summary>Seconds the words of every song are shown later (negative: sooner), for headphones that play late.</summary>

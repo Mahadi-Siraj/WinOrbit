@@ -78,7 +78,7 @@ The reasons behind these choices are logged in [DECISIONS.md](DECISIONS.md).
 * **Event-driven state.** Wallpaper and theme changes come from `WM_SETTINGCHANGE` and a file watcher; foreground changes from `SetWinEventHook` (out-of-context: nothing is injected); media from the Windows media-session events.
 * **Timers wake only on change.** Clocks schedule the next tick at the next minute boundary; the focus timer ticks only while running; the scheduled theme timer fires once at the next switch time.
 * **Fullscreen pause.** When a fullscreen app is in front: the island hides, widget content stops, sampling stops, live-wallpaper snapshots are skipped.
-* **Animations** are short `DoubleAnimation`s on transforms/opacity; the equaliser, call meter and music line follow the screen's own refresh (`Design/FrameLoop.cs`) while the level meter behind them is read 20 times a second, and only while there is sound and they are visible.
+* **Animations** are short `DoubleAnimation`s on transforms/opacity; the equaliser, call meter and music line follow the screen's own refresh (`Design/FrameLoop.cs`) while the level meter behind the call bars and the line is read 20 times a second, and only while there is sound and they are visible. The shape beside the song and Music Mode's visualizer share one listener on the speaker output (`Services/MusicEar.cs`), counted by who is looking: the last one to go closes it, because an open recording also keeps the PC awake.
 
 ## Safety boundaries
 

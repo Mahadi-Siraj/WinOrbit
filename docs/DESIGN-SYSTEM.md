@@ -127,6 +127,8 @@ The island's motion comes from its **feel** (Settings › Dynamic Island › Mot
 * The liquid ball: the ripple's second ring stays as a glass ball, liquid runs in to the battery's level by 1.4 s, the figure stands still for a second, and the ball boils away in separate bubbles that rise into the island. Small round bubbles, never one shapeless blob.
 * A thin white edge keeps all of it readable on white and on black. White figures sit on dark smoke or deep liquid, and bubbles fade where they pass behind them. At most one at a time per screen.
 
+**Shapes that move with sound** (`Design/Equalizer.cs`): 14 high beside text, up in about 35 ms and down in 200, coloured from the cover's first colour (bass) to its second (treble). Nothing switches on or off: a dot grows, a drop swells, so nothing can flash. Standing still they keep a shape: fuller while something plays, low when it is paused.
+
 ## Touch
 
 `Design/Physics.cs` holds the tested maths (`RubberBand`, `Resist`, `Stretch`, `PressScale`, `SwitchLands`, `Velocity`, `Swing`: something hanging from a moving hand, at most 24°, still after about a second). Turn it on for standard controls from their templates with `d:Touch.Switch="True"` and `d:Touch.Slider="True"`. Give each control its own transform in code: a transform written in a template is shared and frozen.

@@ -169,6 +169,7 @@ public sealed class AudioWatcher : IDisposable
         public int OnDefaultDeviceChanged(int flow, int role, string? id)
         {
             if (flow == 1) MicMeter.Stale();   // eCapture
+            if (flow == 0 && role == 0) _owner._ui.BeginInvoke(MusicEar.Stale);   // eRender, eConsole
             if (flow == 0 && role == 1) _owner._ui.BeginInvoke(() => { _owner.Attach(); _owner.Changed(); });   // eRender, eMultimedia
             return 0;
         }
