@@ -176,11 +176,11 @@ public class LiveGlassCostTests
                     int px = rnd.Next(w), py = rnd.Next(h);
                     b[(py * w + px) * 4 + rnd.Next(3)] ^= 0xFF;
                 }
-                foreach (var threshold in new[] { -1.0, 0, 0.5, 1, 2, 3, LiveGlass.ChangeThreshold, 4.5, 30, 300 })
-                    Assert.Equal(LiveGlassTests.Change(a, b, w, h) >= threshold, LiveGlass.Changed(a, b, w, h, threshold));
+                foreach (var threshold in new[] { -1.0, 0, 0.5, 1, 2, 3, GlassPixels.ChangeThreshold, 4.5, 30, 300 })
+                    Assert.Equal(LiveGlassTests.Change(a, b, w, h) >= threshold, GlassPixels.Changed(a, b, w, h, threshold));
             }
         // Pictures of different sizes always count as changed, as before.
-        Assert.Equal(LiveGlassTests.Change(new byte[16], new byte[20], 2, 2) >= LiveGlass.ChangeThreshold, LiveGlass.Changed(new byte[16], new byte[20], 2, 2, LiveGlass.ChangeThreshold));
+        Assert.Equal(LiveGlassTests.Change(new byte[16], new byte[20], 2, 2) >= GlassPixels.ChangeThreshold, GlassPixels.Changed(new byte[16], new byte[20], 2, 2, GlassPixels.ChangeThreshold));
     }
 
     // ---- each window's copy: only the part its glass reads ----
@@ -189,20 +189,20 @@ public class LiveGlassCostTests
     public void A_glass_reads_its_view_and_a_little_round_it()
     {
         // A widget a quarter of the way in, a tenth of the screen wide, on a 240 × 135 picture.
-        var area = LiveGlass.Area(new Rect(0.25, 0.5, 0.125, 0.25), 240, 135, margin: 3);
+        var area = GlassPixels.Area(new Rect(0.25, 0.5, 0.125, 0.25), 240, 135, margin: 3);
         Assert.Equal(new Int32Rect(57, 64, 36, 41), area);   // 60 − 3 … 90 + 3 across; 67.5 down to 67, − 3 … 101.25 up to 102, + 3 down
-        Assert.True(LiveGlass.Contains(area, LiveGlass.Area(new Rect(0.26, 0.52, 0.05, 0.1), 240, 135, margin: 3)));
+        Assert.True(GlassPixels.Contains(area, GlassPixels.Area(new Rect(0.26, 0.52, 0.05, 0.1), 240, 135, margin: 3)));
     }
 
     [Fact]
     public void What_a_glass_reads_stays_inside_the_picture()
     {
-        Assert.Equal(new Int32Rect(0, 0, 18, 12), LiveGlass.Area(new Rect(-0.25, -0.125, 0.3125, 0.1875), 240, 135, margin: 3));       // off the top left
-        Assert.Equal(new Int32Rect(222, 127, 18, 8), LiveGlass.Area(new Rect(0.9375, 0.96875, 0.25, 0.25), 240, 135, margin: 3));     // off the bottom right
-        Assert.Equal(new Int32Rect(0, 0, 240, 135), LiveGlass.Area(Rect.Empty, 240, 135));                                 // unusable: everything
-        Assert.Equal(new Int32Rect(0, 0, 240, 135), LiveGlass.Area(new Rect(double.NaN, 0, 1, 1), 240, 135));
-        Assert.Equal(new Int32Rect(0, 0, 240, 135), LiveGlass.Area(new Rect(-1, -1, 3, 3), 240, 135));
-        Assert.Equal(default, LiveGlass.Area(new Rect(0.1, 0.1, 0.1, 0.1), 0, 135));
+        Assert.Equal(new Int32Rect(0, 0, 18, 12), GlassPixels.Area(new Rect(-0.25, -0.125, 0.3125, 0.1875), 240, 135, margin: 3));       // off the top left
+        Assert.Equal(new Int32Rect(222, 127, 18, 8), GlassPixels.Area(new Rect(0.9375, 0.96875, 0.25, 0.25), 240, 135, margin: 3));     // off the bottom right
+        Assert.Equal(new Int32Rect(0, 0, 240, 135), GlassPixels.Area(Rect.Empty, 240, 135));                                 // unusable: everything
+        Assert.Equal(new Int32Rect(0, 0, 240, 135), GlassPixels.Area(new Rect(double.NaN, 0, 1, 1), 240, 135));
+        Assert.Equal(new Int32Rect(0, 0, 240, 135), GlassPixels.Area(new Rect(-1, -1, 3, 3), 240, 135));
+        Assert.Equal(default, GlassPixels.Area(new Rect(0.1, 0.1, 0.1, 0.1), 0, 135));
     }
 
     [Fact]
@@ -210,15 +210,15 @@ public class LiveGlassCostTests
     {
         var pill = new Int32Rect(100, 0, 40, 8);
         var bubble = new Int32Rect(150, 2, 6, 6);
-        Assert.Equal(new Int32Rect(100, 0, 56, 8), LiveGlass.Union(pill, bubble));
-        Assert.Equal(pill, LiveGlass.Union(default, pill));
-        Assert.Equal(pill, LiveGlass.Union(pill, default));
-        Assert.Equal(default, LiveGlass.Union(default, default));
-        Assert.True(LiveGlass.Contains(LiveGlass.Union(pill, bubble), bubble));
-        Assert.True(LiveGlass.Contains(pill, default));           // reading nothing is always covered
-        Assert.False(LiveGlass.Contains(default, pill));          // a copy current nowhere covers nothing
-        Assert.False(LiveGlass.Contains(pill, new Int32Rect(99, 0, 5, 5)));
-        Assert.False(LiveGlass.Contains(pill, new Int32Rect(130, 0, 11, 8)));
+        Assert.Equal(new Int32Rect(100, 0, 56, 8), GlassPixels.Union(pill, bubble));
+        Assert.Equal(pill, GlassPixels.Union(default, pill));
+        Assert.Equal(pill, GlassPixels.Union(pill, default));
+        Assert.Equal(default, GlassPixels.Union(default, default));
+        Assert.True(GlassPixels.Contains(GlassPixels.Union(pill, bubble), bubble));
+        Assert.True(GlassPixels.Contains(pill, default));           // reading nothing is always covered
+        Assert.False(GlassPixels.Contains(default, pill));          // a copy current nowhere covers nothing
+        Assert.False(GlassPixels.Contains(pill, new Int32Rect(99, 0, 5, 5)));
+        Assert.False(GlassPixels.Contains(pill, new Int32Rect(130, 0, 11, 8)));
     }
 
     [Fact]
@@ -228,10 +228,10 @@ public class LiveGlassCostTests
         var before = Noise(new Random(5), w * h * 4);
         var after = (byte[])before.Clone();
         after[(20 * w + 50) * 4 + 1] ^= 1;   // one colour of one pixel, at (50, 20)
-        Assert.True(LiveGlass.Same(before, after, w, new Int32Rect(0, 0, 50, 32)));     // just left of it
-        Assert.True(LiveGlass.Same(before, after, w, new Int32Rect(40, 21, 24, 11)));   // just below it
-        Assert.False(LiveGlass.Same(before, after, w, new Int32Rect(50, 20, 1, 1)));
-        Assert.False(LiveGlass.Same(before, after, w, new Int32Rect(0, 0, w, h)));
-        Assert.True(LiveGlass.Same(before, after, w, default));                          // nothing read, nothing changed
+        Assert.True(GlassPixels.Same(before, after, w, new Int32Rect(0, 0, 50, 32)));     // just left of it
+        Assert.True(GlassPixels.Same(before, after, w, new Int32Rect(40, 21, 24, 11)));   // just below it
+        Assert.False(GlassPixels.Same(before, after, w, new Int32Rect(50, 20, 1, 1)));
+        Assert.False(GlassPixels.Same(before, after, w, new Int32Rect(0, 0, w, h)));
+        Assert.True(GlassPixels.Same(before, after, w, default));                          // nothing read, nothing changed
     }
 }

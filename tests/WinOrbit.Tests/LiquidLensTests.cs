@@ -148,16 +148,16 @@ public class LiquidLensTests
     [Fact]
     public void Live_glass_is_sharper_and_quicker_for_clear_looks()
     {
-        Assert.Equal(LiveGlass.SharpLevel, LiveGlass.LevelFor(4));
-        Assert.Equal(LiveGlass.Level, LiveGlass.LevelFor(44));
-        Assert.Equal((480, 270), LiveGlass.Shrunk(1920, 1080, LiveGlass.SharpLevel));
-        Assert.Equal(LiveGlass.SharpGapMs, LiveGlass.Due(1000, 1000, calm: 0, LiveGlass.GapFor(4)));
-        Assert.Equal(LiveGlass.MinGapMs, LiveGlass.Due(1000, 1000, calm: 0, LiveGlass.GapFor(44)));
-        Assert.True(LiveGlass.GapFor(4) < LiveGlass.GapFor(4, battery: true));   // on battery it saves power
-        Assert.True(LiveGlass.GapFor(44) < LiveGlass.GapFor(44, battery: true));
-        Assert.Equal(LiveGlass.CalmGapMs, LiveGlass.Due(1000, 1000, calm: LiveGlass.CalmGapMs, LiveGlass.GapFor(4)));   // a still screen stays cheap
-        Assert.Equal(1, LiveGlass.BlurRadius(4, LiveGlass.SharpLevel));
-        Assert.Equal(LiveGlass.BlurRadius(44), LiveGlass.BlurRadius(44, LiveGlass.Level));
+        Assert.Equal(GlassPixels.SharpLevel, GlassPixels.LevelFor(4));
+        Assert.Equal(GlassPixels.Level, GlassPixels.LevelFor(44));
+        Assert.Equal((480, 270), GlassPixels.Shrunk(1920, 1080, GlassPixels.SharpLevel));
+        Assert.Equal(GlassPace.SharpGapMs, GlassPace.Due(1000, 1000, calm: 0, GlassPace.GapFor(4)));
+        Assert.Equal(GlassPace.MinGapMs, GlassPace.Due(1000, 1000, calm: 0, GlassPace.GapFor(44)));
+        Assert.True(GlassPace.GapFor(4) < GlassPace.GapFor(4, battery: true));   // on battery it saves power
+        Assert.True(GlassPace.GapFor(44) < GlassPace.GapFor(44, battery: true));
+        Assert.Equal(GlassPace.CalmGapMs, GlassPace.Due(1000, 1000, calm: GlassPace.CalmGapMs, GlassPace.GapFor(4)));   // a still screen stays cheap
+        Assert.Equal(1, GlassPixels.BlurRadius(4, GlassPixels.SharpLevel));
+        Assert.Equal(GlassPixels.BlurRadius(44), GlassPixels.BlurRadius(44, GlassPixels.Level));
     }
 
     [Fact]

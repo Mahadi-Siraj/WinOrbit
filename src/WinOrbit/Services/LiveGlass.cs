@@ -35,28 +35,6 @@ namespace WinOrbit.Services;
 /// </summary>
 public sealed partial class LiveGlass
 {
-    /// <summary>Mipmap level brought back to the CPU: 3 = an eighth of the screen's width and height.</summary>
-    internal const int Level = 3;
-    /// <summary>The level for nearly clear looks: 2 = a quarter of the screen's width and height.</summary>
-    internal const int SharpLevel = 2;
-    /// <summary>Shortest time between two updates of one screen's picture (20 a second; 10 on battery).</summary>
-    internal const int MinGapMs = 50, BatteryGapMs = 100;
-    /// <summary>The same for nearly clear looks (30 a second; 20 on battery), where movement behind the glass is plain to see.</summary>
-    internal const int SharpGapMs = 33, SharpBatteryGapMs = 50;
-
-    /// <summary>Which mipmap level to bring back for the theme's blur: sharper for nearly clear looks.</summary>
-    internal static int LevelFor(double themeBlur) => themeBlur < WallpaperEngine.SharpBelowBlur ? SharpLevel : Level;
-    /// <summary>Shortest time between two updates for the theme's blur.</summary>
-    internal static int GapFor(double themeBlur, bool battery = false) => themeBlur < WallpaperEngine.SharpBelowBlur
-        ? battery ? SharpBatteryGapMs : SharpGapMs
-        : battery ? BatteryGapMs : MinGapMs;
-    /// <summary>
-    /// On a strong PC that isn't saving power: a little under a sixtieth of a second, so that no picture of a 60 Hz screen
-    /// is let go for having come a moment early.
-    /// </summary>
-    internal const int SmoothGapMs = 14;
-    private static int Gap => PcFit.Saving ? GapFor(Hub.Wallpaper.Blur, true) : PcFit.Level == Effort.Full ? SmoothGapMs : GapFor(Hub.Wallpaper.Blur);
-
     private readonly Dispatcher _ui;
     private readonly Dictionary<string, Feed> _feeds = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Frame> _latest = new(StringComparer.OrdinalIgnoreCase);   // each screen's newest picture
@@ -300,13 +278,13 @@ public sealed partial class LiveGlass
         foreach (var (key, pic) in _pictures)
         {
             if (!ReferenceEquals(pic.Bitmap, image)) continue;
-            var area = Area(view, pic.Width, pic.Height);
+            var area = GlassPixels.Area(view, pic.Width, pic.Height);
             var sample = _samples.Find(s => s.Visual.TryGetTarget(out var v) && ReferenceEquals(v, visual));
             if (sample is null) _samples.Add(sample = new Sample(new WeakReference<Visual>(visual)));
             var moved = sample.Window != key.Window || sample.Device != key.Device || !sample.Area.Equals(area);
             sample.Window = key.Window; sample.Device = key.Device; sample.Area = area;
             if (moved) Publish(key.Device);
-            if (!Contains(pic.Current, area) && _latest.TryGetValue(key.Device, out var frame) && frame.Width == pic.Width && frame.Height == pic.Height)
+            if (!GlassPixels.Contains(pic.Current, area) && _latest.TryGetValue(key.Device, out var frame) && frame.Width == pic.Width && frame.Height == pic.Height)
             {
                 pic.Bitmap.WritePixels(pic.All, frame.Pixels, frame.Width * 4, 0);
                 pic.Current = pic.All;
@@ -447,119 +425,10 @@ public sealed partial class LiveGlass
         return want;
     }
 
-    /// <summary>Blur radius at the captured size (mipmap <paramref name="level"/>) that matches the wallpaper backdrop's blur.</summary>
-    internal static int BlurRadius(double themeBlur, int level = Level) => Math.Max(1, (int)Math.Round(themeBlur / (1 << level) / 1.6));
-
-/// <summary>Shortest time between looks while the screen behind only changes a little (about 3 a second).</summary>
-    internal const int CalmGapMs = 300;
-    /// <summary>A picture is shown when some 8 × 8 patch of it changed by at least this much on average (0–255 per colour).</summary>
-    internal const double ChangeThreshold = 3;
-    /// <summary>The same when the glass follows the screen at its own rate: looks come so close together that each differs only a little.</summary>
-    internal const double SmoothThreshold = 0.75;
-    /// <summary>How long the screen has to stay as good as still before the looks come further apart.</summary>
-    internal const int StillAfterMs = 1500;
-
-    /// <summary>
-    /// Whether to look less often: only once nothing worth showing has come for a while. One look that differs little says
-    /// nothing, since a wallpaper that drifts slowly gives many of those in a row, and the glass would follow it in steps.
-    /// </summary>
-    internal static bool IsCalm(long lastShown, long now) => now - lastShown >= StillAfterMs;
-
-    /// <summary>
-    /// Shortest time between looks while the screen changes, but nowhere near glass that can be seen: a video in a window,
-    /// a blinking cursor. Short enough that a window dragged behind the glass is followed as soon as it gets there.
-    /// </summary>
-    internal const int ElsewhereGapMs = 100;
-
-    /// <summary>How long until the next frame may be taken. A calm screen has a longer wait of its own (0: not calm).</summary>
-    internal static long Due(long lastTaken, long now, int calm, int gap = MinGapMs) => Math.Max(0, Math.Max(calm, gap) - (now - lastTaken));
-
-    /// <summary>How long the looks rest: not at all while glass has something to show, or had a moment ago.</summary>
-    internal static int Rest(bool changed, long lastShown, long now) => !IsCalm(lastShown, now) ? 0 : changed ? ElsewhereGapMs : CalmGapMs;
-
-    /// <summary>
-    /// Whether some 8 × 8 patch changed by at least <paramref name="threshold"/> on average; it stops looking at the first such patch.
-    /// A whole-picture average would hide a window moving behind a small island.
-    /// </summary>
-    internal static bool Changed(byte[] a, byte[] b, int w, int h, double threshold, int block = 8) => Changed(a, b, w, h, new Int32Rect(0, 0, w, h), threshold, block);
-
-    /// <summary>The same, looking only at the patches inside <paramref name="r"/>.</summary>
-    internal static bool Changed(byte[] a, byte[] b, int w, int h, Int32Rect r, double threshold, int block = 8)
-    {
-        if (None(r)) return false;
-        if (threshold <= 0) return true;
-        if (a.Length != b.Length || a.Length < w * h * 4) return 255 >= threshold;
-        int right = Math.Min(w, r.X + r.Width), bottom = Math.Min(h, r.Y + r.Height);
-        for (var by = r.Y; by < bottom; by += block)
-            for (var bx = r.X; bx < right; bx += block)
-            {
-                long sum = 0; var n = 0;
-                for (var y = by; y < Math.Min(by + block, bottom); y++)
-                    for (int x = bx, i = (y * w + bx) * 4; x < Math.Min(bx + block, right); x++, i += 4)
-                    {
-                        sum += Math.Abs(a[i] - b[i]) + Math.Abs(a[i + 1] - b[i + 1]) + Math.Abs(a[i + 2] - b[i + 2]);
-                        n += 3;
-                    }
-                if (n > 0 && (double)sum / n >= threshold) return true;
-            }
-        return false;
-    }
-
-    /// <summary>The size of mipmap <paramref name="level"/> for a screen of this size.</summary>
-    internal static (int Width, int Height) Shrunk(int width, int height, int level = Level) => (Math.Max(1, width >> level), Math.Max(1, height >> level));
-
     // ----- each window's copy of the picture -----
     // WPF redraws every window whose picture changes, and redrawing a see-through window is what costs. So each window
     // gets its own copy, updated only where its glass reads it and only when something there changed: a window whose
     // part of the screen stayed the same isn't redrawn, and what every glass draws is still the newest picture.
-
-    /// <summary>Pixels round what a glass shows that smooth scaling also reads (bilinear needs 1; the rest is to spare).</summary>
-    internal const int Margin = 3;
-
-    /// <summary>
-    /// The pixels of a <paramref name="width"/> × <paramref name="height"/> picture that a brush showing
-    /// <paramref name="view"/> (fractions of the picture) can read, with <paramref name="margin"/> more on every side,
-    /// within the picture. An unusable view counts as the whole picture.
-    /// </summary>
-    internal static Int32Rect Area(Rect view, int width, int height, int margin = Margin)
-    {
-        if (width < 1 || height < 1) return default;
-        if (view.IsEmpty || !double.IsFinite(view.X) || !double.IsFinite(view.Y) || !double.IsFinite(view.Width) || !double.IsFinite(view.Height))
-            return new Int32Rect(0, 0, width, height);
-        var left = (int)Math.Clamp(Math.Floor(view.X * width) - margin, 0, width);
-        var top = (int)Math.Clamp(Math.Floor(view.Y * height) - margin, 0, height);
-        var right = (int)Math.Clamp(Math.Ceiling(view.Right * width) + margin, 0, width);
-        var bottom = (int)Math.Clamp(Math.Ceiling(view.Bottom * height) + margin, 0, height);
-        return right > left && bottom > top ? new Int32Rect(left, top, right - left, bottom - top) : default;
-    }
-
-    private static bool None(Int32Rect r) => r.Width <= 0 || r.Height <= 0;
-
-    /// <summary>Whether <paramref name="inner"/> lies inside <paramref name="outer"/> (nothing lies inside anything).</summary>
-    internal static bool Contains(Int32Rect outer, Int32Rect inner) =>
-        None(inner) || (!None(outer) && inner.X >= outer.X && inner.Y >= outer.Y && inner.X + inner.Width <= outer.X + outer.Width && inner.Y + inner.Height <= outer.Y + outer.Height);
-
-    /// <summary>The smallest rectangle round both.</summary>
-    internal static Int32Rect Union(Int32Rect a, Int32Rect b)
-    {
-        if (None(a)) return None(b) ? default : b;
-        if (None(b)) return a;
-        int left = Math.Min(a.X, b.X), top = Math.Min(a.Y, b.Y);
-        return new Int32Rect(left, top, Math.Max(a.X + a.Width, b.X + b.Width) - left, Math.Max(a.Y + a.Height, b.Y + b.Height) - top);
-    }
-
-    /// <summary>Whether two pictures <paramref name="width"/> pixels wide have the same bytes inside <paramref name="r"/>.</summary>
-    internal static bool Same(byte[] a, byte[] b, int width, Int32Rect r)
-    {
-        if (None(r)) return true;
-        int stride = width * 4, run = r.Width * 4;
-        for (var y = r.Y; y < r.Y + r.Height; y++)
-        {
-            var at = y * stride + r.X * 4;
-            if (!a.AsSpan(at, run).SequenceEqual(b.AsSpan(at, run))) return false;
-        }
-        return true;
-    }
 
     /// <summary>A screen's newest picture.</summary>
     private sealed class Frame(byte[] pixels, int width, int height)
@@ -578,7 +447,7 @@ public sealed partial class LiveGlass
         public Int32Rect Current;
     }
 
-    /// <summary>The part of a window's copy one glass reads (its brush's viewbox, with <see cref="Margin"/>).</summary>
+    /// <summary>The part of a window's copy one glass reads (its brush's viewbox, with <see cref="GlassPixels.Margin"/>).</summary>
     private sealed class Sample(WeakReference<Visual> visual)
     {
         public readonly WeakReference<Visual> Visual = visual;
@@ -612,8 +481,8 @@ public sealed partial class LiveGlass
                 // picture, so comparing with the last picture there tells whether the window would draw anything new.
                 var read = default(Int32Rect);
                 foreach (var s in _samples)
-                    if (s.Window == key.Window && string.Equals(s.Device, device, StringComparison.OrdinalIgnoreCase)) read = Union(read, s.Area);
-                if (!Same(px, frame.Pixels, w, read))
+                    if (s.Window == key.Window && string.Equals(s.Device, device, StringComparison.OrdinalIgnoreCase)) read = GlassPixels.Union(read, s.Area);
+                if (!GlassPixels.Same(px, frame.Pixels, w, read))
                     pic.Bitmap.WritePixels(read, px, w * 4, read.X, read.Y);
                 pic.Current = read;
             }
@@ -636,7 +505,7 @@ public sealed partial class LiveGlass
     private void LookForCovered()
     {
         var now = Environment.TickCount64;
-        if (_lookedForCovered + (long)ElsewhereGapMs - 10 - now is > 0 and var wait)
+        if (_lookedForCovered + (long)GlassPace.ElsewhereGapMs - 10 - now is > 0 and var wait)
         {
             // This may have been the last picture for long, and the one on which a window went away.
             if (_covered.Count > 0) LookAgain(wait);
@@ -709,8 +578,8 @@ public sealed partial class LiveGlass
     private bool ChangedBehindGlass(string device, byte[] a, byte[] b, int w, int h, double threshold)
     {
         if (!_reads.TryGetValue(device, out var reads)) return true;   // not known yet
-        foreach (var r in reads) if (Changed(a, b, w, h, r, threshold)) return true;
-        return _plates?.Reads(device, w, h, r => Changed(a, b, w, h, r, threshold)) ?? false;
+        foreach (var r in reads) if (GlassPixels.Changed(a, b, w, h, r, threshold)) return true;
+        return _plates?.Reads(device, w, h, r => GlassPixels.Changed(a, b, w, h, r, threshold)) ?? false;
     }
 
     private void Fail(Exception ex)
@@ -730,7 +599,7 @@ public sealed partial class LiveGlass
         private readonly Direct3D11CaptureFramePool _pool;
         private readonly GraphicsCaptureSession _session;
         private IntPtr _mips, _view, _staging;
-        private int _w, _h, _sw, _sh, _level = Level;
+        private int _w, _h, _sw, _sh, _level = GlassPixels.Level;
         private const int Buffers = 1;   // one waiting frame at most: Windows holds the next until it is taken
         private bool _scheduled, _reading, _closed, _paused, _first = true;
         private int _calm;   // the looks rest this long (see Rest)
@@ -758,7 +627,7 @@ public sealed partial class LiveGlass
             {
                 _session.IsCursorCaptureEnabled = false;
                 GpuCapture.NoBorder(_session);
-                lock (_gpu.Gate) Allocate(_item.Size.Width, _item.Size.Height, LevelFor(Hub.Wallpaper.Blur));
+                lock (_gpu.Gate) Allocate(_item.Size.Width, _item.Size.Height, GlassPixels.LevelFor(Hub.Wallpaper.Blur));
                 _pool.FrameArrived += OnFrame;
                 _item.Closed += OnItemClosed;
                 _session.StartCapture();
@@ -771,10 +640,10 @@ public sealed partial class LiveGlass
         {
             Release();
             _w = w; _h = h; _level = level;
-            (_sw, _sh) = Shrunk(w, h, level);
+            (_sw, _sh) = GlassPixels.Shrunk(w, h, level);
             var desc = new Native.D3D11_TEXTURE2D_DESC
             {
-                Width = (uint)w, Height = (uint)h, MipLevels = Level + 1, ArraySize = 1, Format = Native.DXGI_FORMAT_B8G8R8A8_UNORM, SampleCount = 1,
+                Width = (uint)w, Height = (uint)h, MipLevels = GlassPixels.Level + 1, ArraySize = 1, Format = Native.DXGI_FORMAT_B8G8R8A8_UNORM, SampleCount = 1,
                 Usage = Native.D3D11_USAGE_DEFAULT, BindFlags = Native.D3D11_BIND_SHADER_RESOURCE | Native.D3D11_BIND_RENDER_TARGET, MiscFlags = Native.D3D11_RESOURCE_MISC_GENERATE_MIPS
             };
             Marshal.ThrowExceptionForHR(_gpu.CreateTexture2D(_gpu.Device, ref desc, IntPtr.Zero, out _mips));
@@ -804,7 +673,7 @@ public sealed partial class LiveGlass
             if (px.Length != _raw.Length) { _rawValid = false; return false; }
             if (_rawValid && _deciding == 0 && saturation == _rawSaturation && radius == _rawRadius && px.AsSpan().SequenceEqual(_raw))
             {
-                _calm = Rest(false, _lastShown, PreciseDelay.Now);
+                _calm = GlassPace.Rest(false, _lastShown, PreciseDelay.Now);
                 return true;
             }
             Buffer.BlockCopy(px, 0, _raw, 0, px.Length);
@@ -821,7 +690,7 @@ public sealed partial class LiveGlass
 
         // Windows has a changed frame waiting (any thread). It is left in the pool until it is due: with a one-frame
         // pool, Windows captures nothing more until it's taken, so a screen that changes 60 times a second (a video,
-        // an animated wallpaper) costs no more than MinGapMs allows.
+        // an animated wallpaper) costs no more than GlassPace.MinGapMs allows.
         private void OnFrame(Direct3D11CaptureFramePool pool, object _)
         {
             Interlocked.Increment(ref _frames);
@@ -830,7 +699,7 @@ public sealed partial class LiveGlass
             {
                 if (_closed || _scheduled || _paused) return;
                 _scheduled = true;
-                wait = Due(_lastTaken, PreciseDelay.Now, _calm, Gap);
+                wait = GlassPace.Due(_lastTaken, PreciseDelay.Now, _calm, GlassPace.Gap);
             }
             if (wait > 0) _ = PreciseDelay.Wait((int)wait).ContinueWith(_ => Take(), TaskScheduler.Default);
             else _ = Task.Run(Take);
@@ -862,7 +731,7 @@ public sealed partial class LiveGlass
         private void Retry()
         {
             lock (_gpu.Gate) { if (_closed || _scheduled) return; _scheduled = true; }
-            _ = PreciseDelay.Wait(Gap).ContinueWith(_ => Take(), TaskScheduler.Default);
+            _ = PreciseDelay.Wait(GlassPace.Gap).ContinueWith(_ => Take(), TaskScheduler.Default);
         }
 
         // Take the waiting frame: shrink it on the card, read the small picture back, blur it, hand it to the UI thread.
@@ -887,12 +756,12 @@ public sealed partial class LiveGlass
                     {
                         // The screen's resolution changed: resize everything and wait for the next frame.
                         _pool.Recreate(_gpu.WinRt, DirectXPixelFormat.B8G8R8A8UIntNormalized, Buffers, size);
-                        Allocate(size.Width, size.Height, LevelFor(Hub.Wallpaper.Blur));
+                        Allocate(size.Width, size.Height, GlassPixels.LevelFor(Hub.Wallpaper.Blur));
                         slot = -1;
                         return;
                     }
                     // The look switched between nearly clear and frosted: take this frame at the new picture size.
-                    var want = LevelFor(Hub.Wallpaper.Blur);
+                    var want = GlassPixels.LevelFor(Hub.Wallpaper.Blur);
                     if (want != _level) Allocate(_w, _h, want);
                     _busy[slot] = true;
                     _reading = mineToRead = true;
@@ -931,7 +800,7 @@ public sealed partial class LiveGlass
                             }
                             finally { _gpu.Unmap(_gpu.Context, _staging, 0); _reading = mineToRead = false; }
                             saturation = Hub.Wallpaper.Saturation;
-                            radius = BlurRadius(Hub.Wallpaper.Blur, level);
+                            radius = GlassPixels.BlurRadius(Hub.Wallpaper.Blur, level);
                             if (Repeats(px, saturation, radius)) return;   // finally hands the buffer back
                             _deciding++; deciding = true;
                         }
@@ -948,11 +817,11 @@ public sealed partial class LiveGlass
                 {
                     _deciding--; deciding = false;
                     if (w != _sw || h != _sh) return;   // the look changed meanwhile and the pictures are another size now
-                    var enough = Gap == SmoothGapMs ? SmoothThreshold : ChangeThreshold;
-                    var show = _first || Changed(px, _shown, w, h, enough);
+                    var enough = GlassPace.Gap == GlassPace.SmoothGapMs ? GlassPixels.SmoothThreshold : GlassPixels.ChangeThreshold;
+                    var show = _first || GlassPixels.Changed(px, _shown, w, h, enough);
                     var now = PreciseDelay.Now;
                     if (show && (_first || _owner.ChangedBehindGlass(_device, px, _shown, w, h, enough))) _lastShown = now;
-                    _calm = Rest(show, _lastShown, now);
+                    _calm = GlassPace.Rest(show, _lastShown, now);
                     if (!show) return;   // finally hands the buffer back
                     Buffer.BlockCopy(px, 0, _shown, 0, px.Length);
                     _first = false;

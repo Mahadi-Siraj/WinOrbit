@@ -1,7 +1,6 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Windows;
-using WinOrbit.Core;
 using WinOrbit.Interop;
 
 namespace WinOrbit.Services;
@@ -171,7 +170,7 @@ internal sealed unsafe class GlassPlates : IDisposable
             foreach (var sheet in _sheets.Values)
                 if (!sheet.Covered && string.Equals(sheet.Device, device, StringComparison.OrdinalIgnoreCase))
                     foreach (var plate in sheet.Plates)
-                        if (any(LiveGlass.Area(plate.Look.Seen, w, h))) return true;
+                        if (any(GlassPixels.Area(plate.Look.Seen, w, h))) return true;
         return false;
     }
 
@@ -208,7 +207,7 @@ internal sealed unsafe class GlassPlates : IDisposable
                     fixed (byte* p = px) Direct3D.Update(_gpu.Context, pic.Texture, p, w * 4);
                     foreach (var sheet in _sheets.Values)
                         if (sheet.Plates.Count > 0 && !sheet.Covered && string.Equals(sheet.Device, device, StringComparison.OrdinalIgnoreCase)
-                            && (whole || sheet.Changed || sheet.Plates.Exists(p => !LiveGlass.Same(px, pic.Pixels, w, LiveGlass.Area(p.Look.Seen, w, h)))))
+                            && (whole || sheet.Changed || sheet.Plates.Exists(p => !GlassPixels.Same(px, pic.Pixels, w, GlassPixels.Area(p.Look.Seen, w, h)))))
                             redraw.Add(sheet);
                 }
                 Buffer.BlockCopy(px, 0, pic.Pixels, 0, w * h * 4);

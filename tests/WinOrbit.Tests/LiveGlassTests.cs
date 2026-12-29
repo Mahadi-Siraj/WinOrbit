@@ -73,22 +73,22 @@ public class LiveGlassTests
     public void Updates_are_spaced_out_more_while_changes_are_small()
     {
         // A slowly drifting wallpaper gives many looks in a row that differ little: that alone must not slow the glass down.
-        Assert.False(LiveGlass.IsCalm(lastShown: 1000, now: 1000 + LiveGlass.SmoothGapMs * 10));
-        Assert.True(LiveGlass.IsCalm(lastShown: 1000, now: 1000 + LiveGlass.StillAfterMs));
-        Assert.Equal(LiveGlass.MinGapMs, LiveGlass.Due(1000, 1000, calm: 0));
-        Assert.Equal(0, LiveGlass.Due(1000, 1000 + LiveGlass.MinGapMs + 5, calm: 0));
-        Assert.Equal(LiveGlass.CalmGapMs - LiveGlass.MinGapMs, LiveGlass.Due(1000, 1000 + LiveGlass.MinGapMs, calm: LiveGlass.CalmGapMs));
+        Assert.False(GlassPace.IsCalm(lastShown: 1000, now: 1000 + GlassPace.SmoothGapMs * 10));
+        Assert.True(GlassPace.IsCalm(lastShown: 1000, now: 1000 + GlassPace.StillAfterMs));
+        Assert.Equal(GlassPace.MinGapMs, GlassPace.Due(1000, 1000, calm: 0));
+        Assert.Equal(0, GlassPace.Due(1000, 1000 + GlassPace.MinGapMs + 5, calm: 0));
+        Assert.Equal(GlassPace.CalmGapMs - GlassPace.MinGapMs, GlassPace.Due(1000, 1000 + GlassPace.MinGapMs, calm: GlassPace.CalmGapMs));
     }
 
     [Fact]
     public void The_looks_rest_while_nothing_moves_behind_the_glass()
     {
-        const long shown = 1000, soon = shown + 400, later = shown + LiveGlass.StillAfterMs;
-        Assert.Equal(0, LiveGlass.Rest(changed: true, shown, soon));
-        Assert.Equal(0, LiveGlass.Rest(changed: false, shown, soon));
-        Assert.Equal(LiveGlass.ElsewhereGapMs, LiveGlass.Rest(changed: true, shown, later));   // a video somewhere else
-        Assert.Equal(LiveGlass.CalmGapMs, LiveGlass.Rest(changed: false, shown, later));       // a still screen
-        Assert.Equal(LiveGlass.BatteryGapMs, LiveGlass.Due(1000, 1000, LiveGlass.ElsewhereGapMs, LiveGlass.BatteryGapMs));   // never faster than the pace itself
+        const long shown = 1000, soon = shown + 400, later = shown + GlassPace.StillAfterMs;
+        Assert.Equal(0, GlassPace.Rest(changed: true, shown, soon));
+        Assert.Equal(0, GlassPace.Rest(changed: false, shown, soon));
+        Assert.Equal(GlassPace.ElsewhereGapMs, GlassPace.Rest(changed: true, shown, later));   // a video somewhere else
+        Assert.Equal(GlassPace.CalmGapMs, GlassPace.Rest(changed: false, shown, later));       // a still screen
+        Assert.Equal(GlassPace.BatteryGapMs, GlassPace.Due(1000, 1000, GlassPace.ElsewhereGapMs, GlassPace.BatteryGapMs));   // never faster than the pace itself
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public class LiveGlassTests
         var a = new byte[w * h * 4];
         var b = (byte[])a.Clone();
         for (var y = 8; y < 16; y++) for (var x = 16; x < 24; x++) b[(y * w + x) * 4 + 2] = 200;
-        bool At(int x, int y, int wide, int tall) => LiveGlass.Changed(a, b, w, h, new System.Windows.Int32Rect(x, y, wide, tall), LiveGlass.ChangeThreshold);
+        bool At(int x, int y, int wide, int tall) => GlassPixels.Changed(a, b, w, h, new System.Windows.Int32Rect(x, y, wide, tall), GlassPixels.ChangeThreshold);
         Assert.True(At(10, 4, 20, 20));
         Assert.True(At(20, 10, 60, 60));    // reaching past the edge of the picture
         Assert.False(At(40, 0, 24, 32));
@@ -134,20 +134,20 @@ public class LiveGlassTests
         for (var y = 8; y < 16; y++)
             for (var x = 16; x < 24; x++)
                 b[(y * w + x) * 4 + 2] = 200;
-        Assert.True(Change(a, b, w, h) >= LiveGlass.ChangeThreshold);
+        Assert.True(Change(a, b, w, h) >= GlassPixels.ChangeThreshold);
         // A gentle shimmer over everything stays below the bar.
         var c = (byte[])a.Clone();
         for (var i = 0; i < c.Length; i += 4) c[i] = 2;
-        Assert.True(Change(a, c, w, h) < LiveGlass.ChangeThreshold);
+        Assert.True(Change(a, c, w, h) < GlassPixels.ChangeThreshold);
     }
 
     [Fact]
     public void Pictures_are_an_eighth_of_the_screen_with_matching_blur()
     {
-        Assert.Equal((240, 135), LiveGlass.Shrunk(1920, 1080));
-        Assert.Equal((480, 270), LiveGlass.Shrunk(3840, 2160));
-        Assert.Equal((1, 1), LiveGlass.Shrunk(4, 4));
-        Assert.Equal(3, LiveGlass.BlurRadius(44));
-        Assert.Equal(1, LiveGlass.BlurRadius(0));
+        Assert.Equal((240, 135), GlassPixels.Shrunk(1920, 1080));
+        Assert.Equal((480, 270), GlassPixels.Shrunk(3840, 2160));
+        Assert.Equal((1, 1), GlassPixels.Shrunk(4, 4));
+        Assert.Equal(3, GlassPixels.BlurRadius(44));
+        Assert.Equal(1, GlassPixels.BlurRadius(0));
     }
 }
