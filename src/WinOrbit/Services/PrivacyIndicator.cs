@@ -53,6 +53,7 @@ public sealed class PrivacyIndicator : IDisposable
     private readonly List<(IAudioSessionManager2 Manager, SessionCreated Sink)> _managers = new();
     private readonly Dictionary<string, (IAudioSessionControl2 Control, IntPtr Sink)> _watched = new();
     private SessionEvents? _events;
+    private bool _recorded;   // the registry names an app that is using something now
     private (IReadOnlyList<string> Mic, IReadOnlyList<string> Cam, IReadOnlyList<string> Loc) _read = ([], [], []);   // the watcher thread's own
 
     public PrivacyIndicator(Dispatcher ui) => _ui = ui;
@@ -82,7 +83,8 @@ public sealed class PrivacyIndicator : IDisposable
                 if (mic is not null) Native.RegNotifyChangeKeyValue(mic.Handle, true, filter, micEvt.SafeWaitHandle, true);
                 if (cam is not null) Native.RegNotifyChangeKeyValue(cam.Handle, true, filter, camEvt.SafeWaitHandle, true);
                 if (loc is not null) Native.RegNotifyChangeKeyValue(loc.Handle, true, filter, locEvt.SafeWaitHandle, true);
-                WaitHandle.WaitAny(new WaitHandle[] { micEvt, camEvt, locEvt, _audio, _wake });
+                // An app that is closed by force never writes that it stopped, so while a record says "in use" it is checked again now and then.
+                WaitHandle.WaitAny(new WaitHandle[] { micEvt, camEvt, locEvt, _audio, _wake }, _recorded ? 5000 : Timeout.Infinite);
                 if (_stop) break;
                 Thread.Sleep(150);   // a start/stop raises several events; read once they settle
                 Evaluate();
@@ -94,9 +96,9 @@ public sealed class PrivacyIndicator : IDisposable
 
     private void Evaluate()
     {
-        var mic = Merge(InUse("microphone"), RecordingApps());
-        var cam = InUse("webcam");
-        var loc = InUse("location");
+        List<string> micRecord = InUse("microphone"), cam = InUse("webcam"), loc = InUse("location");
+        _recorded = micRecord.Count + cam.Count + loc.Count > 0;
+        var mic = Merge(micRecord, RecordingApps());
         // Compared with what was read last, not with what the UI thread has got round to showing.
         if (mic.SequenceEqual(_read.Mic) && cam.SequenceEqual(_read.Cam) && loc.SequenceEqual(_read.Loc)) return;
         _read = (mic, cam, loc);
@@ -251,6 +253,7 @@ public sealed class PrivacyIndicator : IDisposable
     internal static List<string> InUse(string capability)
     {
         var apps = new List<string>();
+        List<Running>? running = null;
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey(Root + "\\" + capability);
@@ -261,7 +264,8 @@ public sealed class PrivacyIndicator : IDisposable
                 {
                     if (name == "NonPackaged") continue;
                     using var app = parent.OpenSubKey(name);
-                    if (app?.GetValue("LastUsedTimeStart") is long start && start != 0 && app.GetValue("LastUsedTimeStop") is long stop && stop == 0)
+                    if (app?.GetValue("LastUsedTimeStart") is long start && start != 0 && app.GetValue("LastUsedTimeStop") is long stop && stop == 0
+                        && StillOn(name, packaged, DateTime.FromFileTimeUtc(start), running ??= RunningNow()))
                         apps.Add(Friendly(name, packaged));
                 }
             }
@@ -271,6 +275,44 @@ public sealed class PrivacyIndicator : IDisposable
         }
         catch (Exception ex) { Log.WarnOnce("Privacy indicator: reading which apps use the mic or camera", ex); }
         return apps.Distinct().OrderBy(a => a, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>One running program, as plain data so the decision can be tested.</summary>
+    internal readonly record struct Running(string Path, DateTime StartedUtc);
+
+    /// <summary>
+    /// Whether a record without an end can be true. An app that crashed, or a PC that lost power, leaves one behind for
+    /// good, so the app has to be running still, and to have been running when it says the use began.
+    /// </summary>
+    internal static bool StillOn(string app, bool packaged, DateTime sinceUtc, IEnumerable<Running> running)
+    {
+        var path = app.Replace('#', '\\');
+        return running.Any(p => p.StartedUtc <= sinceUtc.AddSeconds(1)
+            && string.Equals(packaged ? Family(p.Path) : p.Path, packaged ? app : path, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The package a program belongs to, from its folder: "…\WindowsApps\Name_1.2.0.0_x64__hash\App.exe" is Name_hash. "" for an ordinary program.</summary>
+    internal static string Family(string path)
+    {
+        var parts = path.Split('\\');
+        var at = Array.FindLastIndex(parts, p => p.Equals("WindowsApps", StringComparison.OrdinalIgnoreCase) || p.Equals("SystemApps", StringComparison.OrdinalIgnoreCase));
+        if (at < 0 || at + 2 >= parts.Length) return "";
+        var name = parts[at + 1].Split('_');
+        return name.Length < 2 ? "" : name[0] + "_" + name[^1];
+    }
+
+    private static List<Running> RunningNow()
+    {
+        var list = new List<Running>();
+        foreach (var p in Process.GetProcesses())
+            using (p)
+            {
+                if (Native.ProcessImagePath((uint)p.Id) is not { } path) continue;
+                var started = DateTime.MinValue;   // a program that doesn't tell gets the benefit of the doubt
+                try { started = p.StartTime.ToUniversalTime(); } catch { /* run as administrator, or gone */ }
+                list.Add(new Running(path, started));
+            }
+        return list;
     }
 
     private static string Friendly(string name, bool packaged)
