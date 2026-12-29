@@ -115,8 +115,8 @@ public partial class GlassSurface : ContentControl
         _glint = GetTemplateChild("PART_Glint") as Border;
         _reflection = null;
         _shadow = GetTemplateChild("PART_Shadow") as Border;
+        LetGoOfLens();
         _backdrop = GetTemplateChild("PART_Backdrop") as Border;
-        _lens = null;
         UpdateShadow();
         UpdateShadowClip();
         UpdateBackdrop();
@@ -136,21 +136,22 @@ public partial class GlassSurface : ContentControl
         var wasLiquid = _liquid is not null;
         var curved = Backdrop is not null && IsLoaded && Hub.Ready && Hub.Settings.General.CurvedGlass && LiquidGlassEffect.Usable(this);
         var liquid = curved && LiquidStrength > 0.01 && LiquidLensEffect.Usable(this);
-        if (liquid)
-        {
-            _lens = null;
-            _liquid ??= new LiquidLensEffect();
-        }
-        else if (curved)
-        {
-            _liquid = null;
-            _lens ??= new LiquidGlassEffect();
-        }
-        else { _lens = null; _liquid = null; }
+        if (liquid ? _liquid is null : !curved || _lens is null) LetGoOfLens();
+        if (liquid) _liquid ??= new LiquidLensEffect();
+        else if (curved) _lens ??= new LiquidGlassEffect();
         Wear();
         if (HasLens) { UpdateLensShape(); UpdateLight(); }
         else Redraw(false);
         if (wasLiquid != (_liquid is not null) && SampleWallpaper) UpdateBackdrop();   // with or without the margin beyond the edge
+    }
+
+    /// <summary>Takes the lens off and releases it: a lens that isn't released keeps this glass and its window in memory for good.</summary>
+    private void LetGoOfLens()
+    {
+        if (_backdrop is not null) _backdrop.Effect = null;
+        _lens?.Release();
+        _liquid?.Release();
+        (_lens, _liquid) = (null, null);
     }
 
     /// <summary>The theme's liquid strength (0 = the classic curved edge).</summary>
@@ -339,6 +340,7 @@ public partial class GlassSurface : ContentControl
             Hub.Theme.Applied -= OnTheme;
         }
         RenderGuard.Switched -= OnRenderSwitched;
+        LetGoOfLens();   // Hook puts a new one on if this glass comes back
     }
 
     private void OnMoved(object? sender, EventArgs e) => UpdateBackdrop();

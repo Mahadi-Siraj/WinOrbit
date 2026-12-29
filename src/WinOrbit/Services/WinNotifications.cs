@@ -22,7 +22,7 @@ public sealed record WinNote(uint Id, string AppId, string App, string Title, st
 /// <para>
 /// When Windows pushes "the list changed" (<c>NotificationChanged</c>, which Windows offers only to apps installed
 /// from a package, such as the Store build) that event says when to look. Otherwise WinOrbit asks Windows for the list
-/// every 2 seconds (about 5 ms of work each time; every 10 seconds during Do not disturb, games and presentations,
+/// every 2 seconds, and reads only what it hasn't read yet (every 10 seconds during Do not disturb, games and presentations,
 /// when nothing pops up anyway). Windows' notification database gives no file change notices, so there is no cheaper
 /// signal. Each look compares ids.
 /// </para>
@@ -32,6 +32,7 @@ public sealed class WinNotifications : IDisposable
 {
     private readonly Dispatcher _ui;
     private readonly HashSet<uint> _known = new();
+    private Dictionary<(uint, DateTimeOffset), WinNote> _read = new();
     private readonly Dictionary<string, ImageSource?> _logos = new(StringComparer.OrdinalIgnoreCase);
     private DispatcherTimer? _tick;
     internal const int VisibleLimit = 30;
@@ -81,7 +82,7 @@ public sealed class WinNotifications : IDisposable
         {
             if (_pushed) { try { UserNotificationListener.Current.NotificationChanged -= OnPushed; } catch { /* access was taken back: nothing comes any more */ } _pushed = false; }
             _tick?.Stop();
-            _known.Clear(); _logos.Clear();
+            _known.Clear(); _logos.Clear(); _read = new();
             _first = true;
             Current = Array.Empty<WinNote>();
             Changed?.Invoke();
@@ -123,6 +124,7 @@ public sealed class WinNotifications : IDisposable
             ++Session;
             _known.Clear();
             _logos.Clear();
+            _read = new();
             _first = true;
             Current = Array.Empty<WinNote>();
             Changed?.Invoke();
@@ -141,12 +143,15 @@ public sealed class WinNotifications : IDisposable
                 _again = false;
                 var session = Session;
                 if (!CanRead(session)) return;
-                var list = await Task.Run(async () =>
+                var had = _read;
+                var now = await Task.Run(async () =>
                 {
                     var raw = await UserNotificationListener.Current.GetNotificationsAsync(NotificationKinds.Toast);
-                    return raw.Select(Read).Where(n => n is not null).Select(n => n!).OrderByDescending(n => n.At).ToList();
+                    return ReadNew(raw.Select(n => (n.Id, n.CreationTime, n)), had, Read);
                 });
                 if (!CanRead(session)) continue;
+                _read = now;
+                var list = now.Values.OrderByDescending(n => n.At).ToList();
                 var withLogos = new List<WinNote>(list.Count);
                 foreach (var n in list)
                 {
@@ -171,6 +176,20 @@ public sealed class WinNotifications : IDisposable
         }
         catch (Exception ex) { Log.Warn("Notifications: " + ex.GetType().Name); }
         finally { _busy = false; }
+    }
+
+    internal const int ReadAgain = 3;
+
+    /// <summary>
+    /// What is listed now. Asking Windows for one notification's words takes milliseconds, and someone who never clears
+    /// the list has hundreds, so each is read once. The newest few are read every time: an app may still change those.
+    /// </summary>
+    internal static Dictionary<(uint, DateTimeOffset), WinNote> ReadNew<T>(IEnumerable<(uint Id, DateTimeOffset At, T Raw)> listed, IReadOnlyDictionary<(uint, DateTimeOffset), WinNote> had, Func<T, WinNote?> read)
+    {
+        var now = new Dictionary<(uint, DateTimeOffset), WinNote>();
+        foreach (var (n, i) in listed.OrderByDescending(n => n.At).Select((n, i) => (n, i)))
+            if (((i >= ReadAgain ? had.GetValueOrDefault((n.Id, n.At)) : null) ?? read(n.Raw)) is { } note) now[(n.Id, n.At)] = note;
+        return now;
     }
 
     private static WinNote? Read(UserNotification n)

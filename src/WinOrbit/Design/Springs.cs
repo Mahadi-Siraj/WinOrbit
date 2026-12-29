@@ -224,12 +224,19 @@ public static class Springs
                 Active.Remove(key);
                 if (s.Done is not null) (callbacks ??= new()).Add(s.Done);
             }
-            s.Target.SetValue(s.Property, s.X);
+            s.Target.SetValue(s.Property, Fit(s.Property, s.X));
         }
         ThisFrame.Clear();   // don't keep finished windows' elements alive until the next frame
         if (Active.Count == 0) Unhook();
         if (callbacks is not null) foreach (var c in callbacks) c();
     }
+
+    /// <summary>
+    /// A bounce past a small size goes below zero, which WPF refuses with an exception, and that would hold up every other
+    /// spring of the frame. The spring itself swings on; only what is shown stops at zero.
+    /// </summary>
+    internal static double Fit(DependencyProperty property, double value) =>
+        value < 0 && (property == FrameworkElement.WidthProperty || property == FrameworkElement.HeightProperty) ? 0 : value;
 
     /// <summary>
     /// One late frame says nothing about the display, but six in a row do: the screen went from 144 to 60 Hz, or the

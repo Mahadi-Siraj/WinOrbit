@@ -10,15 +10,8 @@ namespace WinOrbit.Design;
 /// behind it (or nothing). What each number means is written beside the constants in the shader's source
 /// (compile with tools/compile-shader.ps1 -Profile ps_3_0). Needs a GPU.
 /// </summary>
-internal abstract class GlowEffect : ShaderEffect
+internal abstract class GlowEffect : SharedShaderEffect
 {
-    protected static PixelShader Load(string name)
-    {
-        var ps = new PixelShader { UriSource = new Uri($"pack://application:,,,/WinOrbit;component/Design/Shaders/{name}.ps"), ShaderRenderMode = ShaderRenderMode.HardwareOnly };
-        ps.Freeze();
-        return ps;
-    }
-
     protected static DependencyProperty Input(Type owner) => RegisterPixelShaderSamplerProperty("Input", owner, 0);
 
     protected static DependencyProperty Number(Type owner, string name, int register) => DependencyProperty.Register(name, typeof(Point4D),
@@ -31,12 +24,6 @@ internal abstract class GlowEffect : ShaderEffect
     }
 
     internal void Set(DependencyProperty p, double x, double y, double z, double w) => SetValue(p, new Point4D(x, y, z, w));
-
-    /// <summary>
-    /// Lets go of the shared shader. The shader lives as long as the app and holds on to every effect that uses it, and
-    /// with the effect its element, its window and the picture of the screen.
-    /// </summary>
-    internal void Release() => PixelShader = null;
 
     /// <summary>Whether this PC draws it now: pixel shader 3.0 on a GPU, and not in low memory mode, which draws on the CPU.</summary>
     internal static bool Available => RenderCapability.IsPixelShaderVersionSupported(3, 0) && RenderCapability.Tier >> 16 >= 2 &&

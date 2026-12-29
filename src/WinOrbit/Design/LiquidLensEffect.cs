@@ -13,16 +13,9 @@ namespace WinOrbit.Design;
 /// the shader cuts the rounded outline itself. Needs pixel shader 3.0 on a GPU; elsewhere glass falls back to
 /// <see cref="LiquidGlassEffect"/>.
 /// </summary>
-public sealed class LiquidLensEffect : ShaderEffect
+public sealed class LiquidLensEffect : SharedShaderEffect
 {
-    private static readonly PixelShader Shader = Load();
-
-    private static PixelShader Load()
-    {
-        var ps = new PixelShader { UriSource = new Uri("pack://application:,,,/Design/Shaders/LiquidLens.ps"), ShaderRenderMode = ShaderRenderMode.HardwareOnly };
-        ps.Freeze();
-        return ps;
-    }
+    private static readonly PixelShader Shader = Load("LiquidLens");
 
     public static readonly DependencyProperty InputProperty = RegisterPixelShaderSamplerProperty("Input", typeof(LiquidLensEffect), 0);
     public static readonly DependencyProperty ShapeProperty = DependencyProperty.Register(nameof(Shape), typeof(Point4D), typeof(LiquidLensEffect),

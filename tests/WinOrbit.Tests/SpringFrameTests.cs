@@ -35,4 +35,13 @@ public class SpringFrameTests
     [Fact]
     public void A_stall_never_makes_the_frame_longer_than_a_thirtieth() =>
         Assert.Equal(1 / 30.0, After(1 / 60.0, 1, 1, 1, 1, 1, 1), 4);
+
+    [Fact]
+    public void A_bounce_never_gives_a_size_below_zero()
+    {
+        Assert.Equal(0, Springs.Fit(System.Windows.FrameworkElement.HeightProperty, -0.27));
+        Assert.Equal(0, Springs.Fit(System.Windows.FrameworkElement.WidthProperty, -4));
+        Assert.Equal(12.5, Springs.Fit(System.Windows.FrameworkElement.HeightProperty, 12.5));
+        Assert.Equal(-9, Springs.Fit(System.Windows.Media.TranslateTransform.YProperty, -9));   // a place may well be below zero
+    }
 }

@@ -277,7 +277,8 @@ public partial class App : Application
         _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, async () => { await Task.Delay(4000); TrimMemory(); });
         // A new wallpaper or look leaves screen-sized pictures behind: give that memory back once things settle.
         var trimLater = new DispatcherTimer(DispatcherPriority.ApplicationIdle) { Interval = TimeSpan.FromSeconds(5) };
-        trimLater.Tick += (_, _) => { trimLater.Stop(); TrimMemory(); };
+        // Not while Settings is open: everything it shows would be read straight back in, from the disk on a busy PC. Closing it trims.
+        trimLater.Tick += (_, _) => { trimLater.Stop(); if (_main is not { IsVisible: true }) TrimMemory(); };
         Hub.Wallpaper.Rebuilt += () => { trimLater.Stop(); trimLater.Start(); };
     }
 
@@ -338,8 +339,8 @@ public partial class App : Application
         try { Interop.Native.SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, -1, -1); } catch { }   // trimming memory is optional
     }
 
-    /// <summary>Give the frozen screens' memory back a moment after they're gone, unless <paramref name="busy"/> says one is open again.</summary>
-    internal static void TrimMemorySoon(Func<bool>? busy = null) => Design.Ui.After(1500, () => { if (busy?.Invoke() != true) TrimMemory(); });
+    /// <summary>Give memory back a moment after something big (frozen screens, the settings window) is gone, unless <paramref name="busy"/> says one is open again.</summary>
+    internal static void TrimMemorySoon(Func<bool>? busy = null, int ms = 1500) => Design.Ui.After(ms, () => { if (busy?.Invoke() != true) TrimMemory(); });
 
     /// <summary>
     /// A new install's island: five tabs that fit without squeezing, and no cards for things most people plug in all day.
@@ -467,7 +468,7 @@ public partial class App : Application
     private MainWindow NewMain(bool layered)
     {
         var window = new MainWindow(layered);
-        window.Closed += (_, _) => { if (_main == window) _main = null; TrimMemory(); };
+        window.Closed += (_, _) => { if (_main == window) _main = null; TrimMemorySoon(() => _main is not null, 10_000); };   // opened again at once, it needs the same memory
         window.NotShown += () =>
         {
             Hub.Settings.General.LayeredWindowOn = DrawnOn;

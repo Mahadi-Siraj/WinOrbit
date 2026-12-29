@@ -11,16 +11,9 @@ namespace WinOrbit.Design;
 /// Source: Design/Shaders/LiquidGlass.fx (compile with tools/compile-shader.ps1). Only ever applied to the backdrop
 /// layer, never to text or icons.
 /// </summary>
-public sealed class LiquidGlassEffect : ShaderEffect
+public sealed class LiquidGlassEffect : SharedShaderEffect
 {
-    private static readonly PixelShader Shader = Load();
-
-    private static PixelShader Load()
-    {
-        var ps = new PixelShader { UriSource = new Uri("pack://application:,,,/Design/Shaders/LiquidGlass.ps") };
-        ps.Freeze();
-        return ps;
-    }
+    private static readonly PixelShader Shader = Load("LiquidGlass", ShaderRenderMode.Auto);
 
     public static readonly DependencyProperty InputProperty = RegisterPixelShaderSamplerProperty("Input", typeof(LiquidGlassEffect), 0);
     public static readonly DependencyProperty ShapeProperty = DependencyProperty.Register(nameof(Shape), typeof(Point4D), typeof(LiquidGlassEffect),

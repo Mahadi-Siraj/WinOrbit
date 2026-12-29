@@ -8,6 +8,30 @@ public class WinNotificationsTests
     private static readonly DateTimeOffset Now = new(2026, 12, 3, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
+    public void Each_notification_is_read_once_except_the_newest_few()
+    {
+        var asked = new List<uint>();
+        WinNote? Read(uint id) { asked.Add(id); return id == 7 ? null : new WinNote(id, "app", "App", "Title " + id, "", Now.AddMinutes(-id)); }
+        (uint, DateTimeOffset, uint)[] Listed(params uint[] ids) => [.. ids.Select(id => (id, Now.AddMinutes(-id), id))];
+
+        var first = WinNotifications.ReadNew(Listed(1, 2, 3, 4, 5, 6, 7), new Dictionary<(uint, DateTimeOffset), WinNote>(), Read);
+        Assert.Equal(6, first.Count);   // 7 says nothing
+        Assert.Equal(7, asked.Count);
+
+        asked.Clear();
+        var second = WinNotifications.ReadNew(Listed(6, 5, 4, 3, 2, 1), first, Read);
+        Assert.Equal(new uint[] { 1, 2, 3 }, asked);
+        Assert.Equal(first.Values.OrderBy(n => n.Id), second.Values.OrderBy(n => n.Id));
+
+        asked.Clear();
+        Assert.Equal(5, WinNotifications.ReadNew(Listed(1, 2, 3, 4, 6), first, Read).Count);   // dismissed: gone here too
+
+        asked.Clear();   // sent again under the same id: read again, wherever it is in the list
+        WinNotifications.ReadNew([.. Listed(1, 2, 3, 4), (5u, Now.AddMinutes(-9), 5u)], first, Read);
+        Assert.Contains(5u, asked);
+    }
+
+    [Fact]
     public void The_first_look_only_learns_what_is_there()
     {
         var list = new[] { (1u, Now.AddSeconds(-5)), (2u, Now.AddSeconds(-2)) };
