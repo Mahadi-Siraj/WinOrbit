@@ -345,7 +345,7 @@ internal sealed class CaptureOverlay : Window
         if (e.ClickCount == 2 && Video && _layer.Selection is { } s && s.Contains(p)) { StartRecording(); return; }
         _down = p;
         _dragging = false;
-        _grab = Video && _layer.Selection is { } sel ? GrabAt(sel, p, Handle) : "";
+        _grab = Video && _layer.Selection is { } sel ? CaptureArea.GrabAt(sel, p, Handle) : "";
         _downSel = _layer.Selection ?? Rect.Empty;
         CaptureMouse();
     }
@@ -360,7 +360,7 @@ internal sealed class CaptureOverlay : Window
             if (!_dragging && ScreenText.IsClick(d, p)) return;
             _dragging = true;
             var bounds = new Rect(0, 0, ActualWidth, ActualHeight);
-            var sel = _grab.Length == 0 ? ScreenText.Between(d, p) : Adjust(_downSel, _grab, p - d, bounds, 16);
+            var sel = _grab.Length == 0 ? ScreenText.Between(d, p) : CaptureArea.Adjust(_downSel, _grab, p - d, bounds, 16);
             sel.Intersect(bounds);
             _layer.Select(sel, live: true);
             return;
@@ -368,7 +368,7 @@ internal sealed class CaptureOverlay : Window
         if (_bar.IsMouseOver) { _layer.Hover(null); return; }
         if (Video && _layer.Selection is { } s)
         {
-            Cursor = CursorFor(GrabAt(s, p, Handle));
+            Cursor = CursorFor(CaptureArea.GrabAt(s, p, Handle));
             return;
         }
         Cursor = Cursors.Cross;
@@ -546,56 +546,6 @@ internal sealed class CaptureOverlay : Window
 
     // ------------------------------------------------------------------ area editing (tested)
 
-    /// <summary>Which part of the chosen area a press at <paramref name="p"/> takes: edges ("l", "t", "tr"…), "move" inside, or "" outside.</summary>
-    internal static string GrabAt(Rect sel, Point p, double reach)
-    {
-        var grown = sel; grown.Inflate(reach, reach);
-        if (!grown.Contains(p)) return "";
-        var left = Math.Abs(p.X - sel.Left) <= reach;
-        var right = !left && Math.Abs(p.X - sel.Right) <= reach;
-        var top = Math.Abs(p.Y - sel.Top) <= reach;
-        var bottom = !top && Math.Abs(p.Y - sel.Bottom) <= reach;
-        var edge = (top ? "t" : bottom ? "b" : "") + (left ? "l" : right ? "r" : "");
-        if (edge.Length > 0) return edge;
-        return sel.Contains(p) ? "move" : "";
-    }
-
-    /// <summary>The area after dragging <paramref name="grab"/> by <paramref name="by"/>: moved (kept on screen) or resized (never below <paramref name="min"/>).</summary>
-    internal static Rect Adjust(Rect start, string grab, Vector by, Rect bounds, double min)
-    {
-        if (grab == "move")
-        {
-            var x = Math.Clamp(start.X + by.X, bounds.Left, Math.Max(bounds.Left, bounds.Right - start.Width));
-            var y = Math.Clamp(start.Y + by.Y, bounds.Top, Math.Max(bounds.Top, bounds.Bottom - start.Height));
-            return new Rect(x, y, start.Width, start.Height);
-        }
-        double l = start.Left, t = start.Top, r = start.Right, b = start.Bottom;
-        if (grab.Contains('l')) l = Math.Clamp(l + by.X, bounds.Left, r - min);
-        if (grab.Contains('r')) r = Math.Clamp(r + by.X, l + min, bounds.Right);
-        if (grab.Contains('t')) t = Math.Clamp(t + by.Y, bounds.Top, b - min);
-        if (grab.Contains('b')) b = Math.Clamp(b + by.Y, t + min, bounds.Bottom);
-        return new Rect(new Point(l, t), new Point(r, b));
-    }
-
-    /// <summary>
-    /// Where the size pill goes: under the area, else above it, else inside its top, else inside its bottom — the first
-    /// place that's on the screen and clear of the bar (<paramref name="avoid"/>).
-    /// </summary>
-    internal static Rect PillAt(Rect area, Size pill, Size screen, Rect avoid)
-    {
-        var x = Math.Clamp(area.Left + area.Width / 2 - pill.Width / 2, 6, Math.Max(6, screen.Width - pill.Width - 6));
-        var clear = avoid.IsEmpty ? avoid : Rect.Inflate(avoid, 6, 6);
-        Rect? first = null;
-        foreach (var y in new[] { area.Bottom + 8, area.Top - pill.Height - 8, area.Top + 8, area.Bottom - pill.Height - 8 })
-        {
-            var r = new Rect(new Point(x, y), pill);
-            if (r.Top < 4 || r.Bottom > screen.Height - 4) continue;
-            first ??= r;
-            if (clear.IsEmpty || !r.IntersectsWith(clear)) return r;
-        }
-        return first ?? new Rect(new Point(x, 4), pill);
-    }
-
     /// <summary>The bar's place on this overlay (empty before it's laid out).</summary>
     internal Rect BarRect => _bar.IsLoaded && _bar.ActualWidth > 0 ? _bar.TransformToAncestor(this).TransformBounds(new Rect(_bar.RenderSize)) : Rect.Empty;
 
@@ -626,7 +576,6 @@ internal sealed class CaptureOverlay : Window
         public Rect? HoverRect { get; private set; }
 
         public Layer(CaptureOverlay owner) { _owner = owner; IsHitTestVisible = false; }
-
 
         public void Start() { _clock.Start(); Tick(); }
         public void Stop() { _clock.Stop(); Untick(); }
@@ -722,13 +671,13 @@ internal sealed class CaptureOverlay : Window
                 dc.DrawEllipse(fill, pen, p, 4.5, 4.5);
         }
 
-        /// <summary>"1280 × 720" in device pixels, in an accent pill by the area (see <see cref="PillAt"/>).</summary>
+        /// <summary>"1280 × 720" in device pixels, in an accent pill by the area (see <see cref="CaptureArea.PillAt"/>).</summary>
         private void Size(DrawingContext dc, Rect s, Color accent, double w, double h)
         {
             var px = _owner.ToPixels(s);
             var label = new FormattedText($"{(int)Math.Round(px.Width)} × {(int)Math.Round(px.Height)}", System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
                 new Typeface(_owner.FontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), 11.5, Brushes.White, VisualTreeHelper.GetDpi(this).PixelsPerDip);
-            var pill = PillAt(s, new Size(label.Width + 16, label.Height + 6), new Size(w, h), _owner.BarRect);
+            var pill = CaptureArea.PillAt(s, new Size(label.Width + 16, label.Height + 6), new Size(w, h), _owner.BarRect);
             dc.DrawRoundedRectangle(accent.Solid(0.95), null, pill, pill.Height / 2, pill.Height / 2);
             dc.DrawText(label, new Point(pill.X + 8, pill.Y + 3));
         }

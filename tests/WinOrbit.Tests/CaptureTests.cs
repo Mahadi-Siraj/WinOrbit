@@ -100,7 +100,7 @@ public class CaptureAreaEditingTests
     [InlineData(50, 50, "")]
     [InlineData(320, 150, "")]
     public void A_press_takes_an_edge_a_corner_the_middle_or_nothing(double x, double y, string grab) =>
-        Assert.Equal(grab, CaptureOverlay.GrabAt(Sel, new Point(x, y), 6));
+        Assert.Equal(grab, CaptureArea.GrabAt(Sel, new Point(x, y), 6));
 
     [Fact]
     public void The_size_pill_sits_under_the_area_but_steps_around_the_bar_and_the_screen_edge()
@@ -108,32 +108,32 @@ public class CaptureAreaEditingTests
         var screen = new Size(1920, 1080);
         var pill = new Size(80, 20);
         var bar = new Rect(560, 980, 800, 70);
-        Assert.Equal(new Rect(160, 208, 80, 20), CaptureOverlay.PillAt(Sel, pill, screen, bar));                       // under
+        Assert.Equal(new Rect(160, 208, 80, 20), CaptureArea.PillAt(Sel, pill, screen, bar));                       // under
         var low = new Rect(500, 300, 900, 670);                                                                          // ends just above the bar
-        Assert.Equal(new Rect(910, 272, 80, 20), CaptureOverlay.PillAt(low, pill, screen, bar));                       // so above it
+        Assert.Equal(new Rect(910, 272, 80, 20), CaptureArea.PillAt(low, pill, screen, bar));                       // so above it
         var full = new Rect(0, 0, 1920, 1080);
-        Assert.Equal(new Rect(920, 8, 80, 20), CaptureOverlay.PillAt(full, pill, screen, bar));                         // inside, at the top
-        Assert.Equal(new Rect(160, 208, 80, 20), CaptureOverlay.PillAt(Sel, pill, screen, Rect.Empty));
+        Assert.Equal(new Rect(920, 8, 80, 20), CaptureArea.PillAt(full, pill, screen, bar));                         // inside, at the top
+        Assert.Equal(new Rect(160, 208, 80, 20), CaptureArea.PillAt(Sel, pill, screen, Rect.Empty));
     }
 
     [Fact]
     public void Moving_keeps_the_area_on_screen()
     {
         var screen = new Rect(0, 0, 1920, 1080);
-        Assert.Equal(new Rect(150, 120, 200, 100), CaptureOverlay.Adjust(Sel, "move", new Vector(50, 20), screen, 32));
-        Assert.Equal(new Rect(0, 0, 200, 100), CaptureOverlay.Adjust(Sel, "move", new Vector(-500, -500), screen, 32));
-        Assert.Equal(new Rect(1720, 980, 200, 100), CaptureOverlay.Adjust(Sel, "move", new Vector(5000, 5000), screen, 32));
+        Assert.Equal(new Rect(150, 120, 200, 100), CaptureArea.Adjust(Sel, "move", new Vector(50, 20), screen, 32));
+        Assert.Equal(new Rect(0, 0, 200, 100), CaptureArea.Adjust(Sel, "move", new Vector(-500, -500), screen, 32));
+        Assert.Equal(new Rect(1720, 980, 200, 100), CaptureArea.Adjust(Sel, "move", new Vector(5000, 5000), screen, 32));
     }
 
     [Fact]
     public void Resizing_never_flips_or_shrinks_below_the_minimum_or_leaves_the_screen()
     {
         var screen = new Rect(0, 0, 1920, 1080);
-        Assert.Equal(new Rect(80, 100, 220, 100), CaptureOverlay.Adjust(Sel, "l", new Vector(-20, 999), screen, 32));
-        Assert.Equal(new Rect(268, 100, 32, 100), CaptureOverlay.Adjust(Sel, "l", new Vector(500, 0), screen, 32));
-        Assert.Equal(new Rect(100, 100, 200, 32), CaptureOverlay.Adjust(Sel, "b", new Vector(0, -500), screen, 32));
-        Assert.Equal(new Rect(0, 0, 300, 200), CaptureOverlay.Adjust(Sel, "tl", new Vector(-500, -500), screen, 32));
-        Assert.Equal(new Rect(100, 100, 1820, 980), CaptureOverlay.Adjust(Sel, "br", new Vector(5000, 5000), screen, 32));
+        Assert.Equal(new Rect(80, 100, 220, 100), CaptureArea.Adjust(Sel, "l", new Vector(-20, 999), screen, 32));
+        Assert.Equal(new Rect(268, 100, 32, 100), CaptureArea.Adjust(Sel, "l", new Vector(500, 0), screen, 32));
+        Assert.Equal(new Rect(100, 100, 200, 32), CaptureArea.Adjust(Sel, "b", new Vector(0, -500), screen, 32));
+        Assert.Equal(new Rect(0, 0, 300, 200), CaptureArea.Adjust(Sel, "tl", new Vector(-500, -500), screen, 32));
+        Assert.Equal(new Rect(100, 100, 1820, 980), CaptureArea.Adjust(Sel, "br", new Vector(5000, 5000), screen, 32));
     }
 }
 
