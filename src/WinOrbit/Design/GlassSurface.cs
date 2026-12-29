@@ -37,6 +37,13 @@ public partial class GlassSurface : ContentControl
     public static readonly DependencyProperty ShadowSizeProperty = DependencyProperty.Register(nameof(ShadowSize), typeof(double), typeof(GlassSurface),
         new PropertyMetadata(30.0, (d, _) => ((GlassSurface)d).UpdateShadow()));
 
+    /// <summary>
+    /// How much of the glass itself is there (0..1); its content stays. At 0 nothing of it is drawn, sampled or kept
+    /// on the graphics card: the open island's one pane makes way for the Control Centre's own pieces of glass.
+    /// </summary>
+    public static readonly DependencyProperty PresenceProperty = DependencyProperty.Register(nameof(Presence), typeof(double), typeof(GlassSurface),
+        new PropertyMetadata(1.0, (d, e) => ((GlassSurface)d).OnPresence((double)e.OldValue)));
+
     public CornerRadius CornerRadius { get => (CornerRadius)GetValue(CornerRadiusProperty); set => SetValue(CornerRadiusProperty, value); }
     public Brush? Backdrop { get => (Brush?)GetValue(BackdropProperty); set => SetValue(BackdropProperty, value); }
     public Brush? Tint { get => (Brush?)GetValue(TintProperty); set => SetValue(TintProperty, value); }
@@ -46,6 +53,27 @@ public partial class GlassSurface : ContentControl
     public bool AllowLive { get => (bool)GetValue(AllowLiveProperty); set => SetValue(AllowLiveProperty, value); }
     public bool CastShadow { get => (bool)GetValue(CastShadowProperty); set => SetValue(CastShadowProperty, value); }
     public double ShadowSize { get => (double)GetValue(ShadowSizeProperty); set => SetValue(ShadowSizeProperty, value); }
+
+    public double Presence { get => (double)GetValue(PresenceProperty); set => SetValue(PresenceProperty, value); }
+
+    /// <summary>
+    /// The widest the liquid lens may bend in from the edge (px). A squarish piece needs it near its corner radius:
+    /// wider, the bends of neighbouring sides meet in a crease along the diagonals.
+    /// </summary>
+    internal double WidestBevel { get; init; } = 64;
+
+    private void OnPresence(double before)
+    {
+        ShowMaterial();
+        if (Presence > 0 == before > 0) { Moved(); return; }
+        UpdateBackdrop();
+        if (Presence <= 0) Hub.LiveGlass?.NotRead(this);
+    }
+
+    private void ShowMaterial()
+    {
+        if (_material is not null) _material.Visibility = Presence > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     /// <summary>
     /// The surfaces people can pick for the island and widgets: Glass frosts the wallpaper (or, with Live glass, the
@@ -82,6 +110,7 @@ public partial class GlassSurface : ContentControl
     private static readonly DependencyProperty TurnProperty = DependencyProperty.Register("Turn", typeof(double), typeof(GlassSurface),
         new PropertyMetadata(0.0, (d, _) => ((GlassSurface)d).UpdateLight()));
 
+    private UIElement? _material;
     private Border? _shadow;
     private Border? _glint;
     private RadialGradientBrush? _reflection;
@@ -113,6 +142,8 @@ public partial class GlassSurface : ContentControl
     {
         base.OnApplyTemplate();
         _glint = GetTemplateChild("PART_Glint") as Border;
+        _material = GetTemplateChild("PART_Material") as UIElement;
+        ShowMaterial();
         _reflection = null;
         _shadow = GetTemplateChild("PART_Shadow") as Border;
         LetGoOfLens();
@@ -163,7 +194,7 @@ public partial class GlassSurface : ContentControl
         if (_liquid is not null)
         {
             var liquid = LiquidStrength;
-            var (bevel, reach, _, rim) = LiquidLensEffect.Profile(ActualWidth, ActualHeight, liquid);
+            var (bevel, reach, _, rim) = LiquidLensEffect.Profile(ActualWidth, ActualHeight, liquid, WidestBevel);
             var flex = Math.Clamp((double)GetValue(FlexProperty), -0.8, LiquidLensEffect.MaxFlex);
             _liquid.Shape = new System.Windows.Media.Media3D.Point4D(ActualWidth, ActualHeight, bevel, 0);
             _liquid.Radii = LiquidGlassEffect.Corners(CornerRadius, ActualWidth, ActualHeight);
@@ -201,7 +232,7 @@ public partial class GlassSurface : ContentControl
             // The light rests at the upper left; the pointer, while it is over the glass, pulls it round to its side.
             var rest = LiquidLensEffect.RestingLight((double)GetValue(TurnProperty));
             var dir = _pointer is { } at ? LiquidGlassEffect.Toward(at, ActualWidth, ActualHeight) : rest;
-            var split = LiquidLensEffect.Profile(ActualWidth, ActualHeight, LiquidStrength).Split;
+            var split = LiquidLensEffect.Profile(ActualWidth, ActualHeight, LiquidStrength, WidestBevel).Split;
             _liquid.Light = new System.Windows.Media.Media3D.Point4D(dir.X, dir.Y, shine, split);
             Redraw(false);
             return;
@@ -419,12 +450,12 @@ public partial class GlassSurface : ContentControl
     /// <summary>Point the backdrop brush at the slice of blurred wallpaper that lies under this surface.</summary>
     public void UpdateBackdrop()
     {
-        if (!SampleWallpaper || !Hub.Ready || !IsLoaded || ActualWidth < 1 || ActualHeight < 1)
+        if (!SampleWallpaper || Presence <= 0 || !Hub.Ready || !IsLoaded || ActualWidth < 1 || ActualHeight < 1)
         {
             Leave();
             // Take back only the slice this surface sampled itself: a backdrop someone else set (the in-app previews
             // hand their glass a slice of the wallpaper picture) stays, or those previews lose their blur and lens.
-            if (!SampleWallpaper && _brush is not null && ReferenceEquals(Backdrop, _brush)) { Backdrop = null; _brush = null; }
+            if ((!SampleWallpaper || Presence <= 0) && _brush is not null && ReferenceEquals(Backdrop, _brush)) { Backdrop = null; _brush = null; }
             return;
         }
         try
@@ -432,7 +463,7 @@ public partial class GlassSurface : ContentControl
             if (Redraw(true)) return;   // at rest on its sheet; the window may have moved
             Leave();
             // The liquid lens bends in what lies beyond the edge, so it gets a margin of backdrop all round.
-            var pad = _liquid is not null ? LiquidLensEffect.PadFor(ActualWidth, ActualHeight, LiquidStrength) : 0;
+            var pad = _liquid is not null ? LiquidLensEffect.PadFor(ActualWidth, ActualHeight, LiquidStrength, WidestBevel) : 0;
             if (Slice(this, new Rect(0, 0, ActualWidth, ActualHeight), true, pad) is not { } slice) { Backdrop = null; return; }
             if (_brush is null || !ReferenceEquals(_brush.ImageSource, slice.Image))
             {

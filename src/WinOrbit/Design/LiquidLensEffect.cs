@@ -63,19 +63,19 @@ public sealed class LiquidLensEffect : SharedShaderEffect
     /// reaches beyond the edge, the prism split and the rim light. A small capsule gets a bevel of about half its
     /// height, so all of it reads as one rounded drop; a big panel keeps a flat, readable middle (bevel at most 64 px).
     /// </summary>
-    internal static (double Bevel, double Reach, double Split, double Rim) Profile(double width, double height, double liquid)
+    internal static (double Bevel, double Reach, double Split, double Rim) Profile(double width, double height, double liquid, double widest = 64)
     {
         liquid = Math.Clamp(liquid, 0, 1);
         var shortSide = Math.Max(0, Math.Min(width, height));
-        var bevel = Math.Clamp(shortSide * (0.3 + 0.18 * liquid), Math.Min(6, shortSide / 2), 64);
+        var bevel = Math.Clamp(shortSide * (0.3 + 0.18 * liquid), Math.Min(6, shortSide / 2), Math.Max(6, widest));
         var reach = bevel * (0.4 + 0.55 * liquid);
         return (bevel, reach, 0.04 + 0.08 * liquid, 0.3 + 0.4 * liquid);
     }
 
     /// <summary>How much backdrop beyond each edge the lens can use (px): its reach at the strongest flex, with the prism.</summary>
-    internal static double PadFor(double width, double height, double liquid)
+    internal static double PadFor(double width, double height, double liquid, double widest = 64)
     {
-        var (_, reach, split, _) = Profile(width, height, liquid);
+        var (_, reach, split, _) = Profile(width, height, liquid, widest);
         return Math.Ceiling(reach * (1 + MaxFlex) * (1 + split)) + 2;
     }
 

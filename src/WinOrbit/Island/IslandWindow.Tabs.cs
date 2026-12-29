@@ -218,6 +218,24 @@ public partial class IslandWindow
     // ----- quick tiles: each one switches the real setting; the chevron or right-click opens its settings page -----
     private readonly Dictionary<string, IQuickToggle> _quick = new();
 
+    /// <summary>The space between any two pieces of glass, across and down.</summary>
+    internal const double PieceGap = 8;
+
+    /// <summary>
+    /// The sizes of the Control Centre's upper half for an open island of this size: a slider's width (the two stand
+    /// exactly over the last column of tiles), and the height of a wide pill, which is also a round button's width:
+    /// three rows fill the height, three buttons the column.
+    /// </summary>
+    internal static (double Slider, double Row) DeckSizes(double panelWidth, double panelHeight)
+    {
+        var inside = panelWidth - 22;
+        var tile = (inside - 3 * PieceGap) / 4;
+        var slider = (tile - PieceGap) / 2;
+        var column = (inside - tile - 2 * PieceGap) / 2;
+        var top = (panelHeight - 24 - 38 - 10 - PieceGap) * 1.15 / 2.15;
+        return (slider, Math.Floor(Math.Min((top - 2 * PieceGap) / 3, (column - 2 * PieceGap) / 3)));
+    }
+
     /// <summary>The Control Centre assembles itself: switches, then the two pills, then the tiles, a beat apart.</summary>
     private void IntroQuick()
     {
@@ -229,34 +247,46 @@ public partial class IslandWindow
     }
     private PillSlider? _volPill, _brightPill;
     private Press? _nowPlaying;
+    private (double, double) _builtSize;
     private bool _quickHooked;
     private bool? _builtLabels;
     private List<string> _builtTiles = [];
 
     /// <summary>
-    /// Control Centre, laid out like a phone's: a connectivity block of round buttons, the music that's playing,
-    /// tall volume and brightness pills, and the other switches as tiles underneath. Every part stretches with the
-    /// island's open size (Settings › Island layout).
+    /// Control Centre, laid out like a phone's: Wi-Fi and Bluetooth as wide pills over round buttons, the music that's
+    /// playing, tall volume and brightness sliders, and the other switches as tiles underneath. Each is its own piece of
+    /// glass (see IslandWindow.Apart.cs) and stretches with the island's open size (Settings › Island layout).
     /// </summary>
     private void BuildShortcuts()
     {
         QShortcuts.Children.Clear();
         QShortcuts.RowDefinitions.Clear();
         _quick.Clear();
-        QShortcuts.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.1, GridUnitType.Star) });
-        QShortcuts.RowDefinitions.Add(new RowDefinition { Height = new GridLength(8) });
+        _pieces.Clear();
+        _builtSize = (ExpandedWidth, ControlsHeight);
+        var labels = S.ControlLabels;
+        _builtLabels = labels;
+        _builtTiles = ControlTiles.Shown(S.ControlTiles);
+        var (pillWidth, row) = DeckSizes(ExpandedWidth, ControlsHeight);
+        QShortcuts.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.15, GridUnitType.Star) });
+        QShortcuts.RowDefinitions.Add(new RowDefinition { Height = new GridLength(PieceGap) });
         QShortcuts.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-        var top = Ui.Grid("1.05*,8,*,8,auto", "*");
-        var connect = new UniformGrid { Columns = 2, Rows = 2, Margin = new Thickness(4, 6, 4, 6) };
-        top.Children.Add(Block(connect));
-        _nowPlaying = Block(null, new Press());
+        var top = Ui.Grid("*,8,*,8,auto", "*");
+        // With names: two wide pills over a row of round buttons. Icons only: four round buttons, two by two.
+        var connect = labels ? Ui.Grid("*", "*,8,*,8,*") : (Panel)new UniformGrid { Columns = 2, Rows = 2 };
+        var round = Ui.Grid("auto,*,auto,*,auto", "*");
+        if (labels) connect.Children.Add(round.At(4, 0));
+        top.Children.Add(connect);
+        var song = new GlassSurface { WidestBevel = 34, CornerRadius = new CornerRadius(22), Presence = 0, CastShadow = false };
+        _pieces.Add(song);
+        top.Children.Add(song.At(0, 2));
+        _nowPlaying = new Press { CornerRadius = new CornerRadius(22) };
         System.Windows.Automation.AutomationProperties.SetName(_nowPlaying, Lang.T("Media"));
         _nowPlaying.Pressed += () => ShowTab("media");
         top.Children.Add(_nowPlaying.At(0, 2));
         var pills = new StackPanel { Orientation = Orientation.Horizontal };
-        var pillWidth = Math.Clamp(ExpandedWidth * 0.12, 50, 74);
-        _volPill = new PillSlider(Glyph.Volume, Lang.T("Volume")) { Width = pillWidth, Margin = new Thickness(0, 0, 8, 0) };
+        _volPill = new PillSlider(Glyph.Volume, Lang.T("Volume")) { Width = pillWidth, Margin = new Thickness(0, 0, PieceGap, 0) };
         _volPill.ValueChanged += v => { QVolume.Value = v; Poke(); };
         _volPill.Tapped += () => { OnMute(this, new RoutedEventArgs()); Poke(); };
         _volPill.MouseRightButtonUp += (_, e) => { e.Handled = true; ShowMixer(true); };
@@ -265,17 +295,16 @@ public partial class IslandWindow
         _brightPill.ValueChanged += v => { QBrightness.Value = v; Poke(); };
         pills.Children.Add(_volPill);
         pills.Children.Add(_brightPill);
+        _pieces.Add(_volPill.Glass);
+        _pieces.Add(_brightPill.Glass);
         top.Children.Add(pills.At(0, 4));
         QShortcuts.Children.Add(top);
 
-        var tiles = new UniformGrid { Columns = 4, Rows = 2, Margin = new Thickness(-3) };
+        var tiles = new UniformGrid { Columns = 4, Rows = 2, Margin = new Thickness(-PieceGap / 2) };
         QShortcuts.Children.Add(tiles.At(2, 0));
-        var labels = S.ControlLabels;
-        _builtLabels = labels;
-        _builtTiles = ControlTiles.Shown(S.ControlTiles);
         var made = new Dictionary<string, QuickTile>();
-        // Without names the discs have the room their labels had, so they grow, like a phone's.
-        var disc = labels ? Math.Clamp(ExpandedWidth * 0.1, 42, 60) : Math.Clamp(ExpandedWidth * 0.12, 48, 70);
+        // Without names two discs fill the height (or the width) of the block.
+        var disc = Math.Min(3 * row + PieceGap, 2 * 96) / 2;
 
         void Add(string id, string glyph, string label, Action toggle, Action secondary)
         {
@@ -283,8 +312,11 @@ public partial class IslandWindow
             if (id is not ("wifi" or "bt" or "airplane" or "dnd") && !_builtTiles.Contains(id)) return;
             if (id is "wifi" or "bt" or "airplane" or "dnd")
             {
-                var r = new RoundToggle(glyph, label, disc) { Status = "…", ShowLabel = labels };
-                connect.Children.Add(r);
+                var wide = labels && id is "wifi" or "bt";
+                var r = new RoundToggle(glyph, label, labels ? row : disc, wide) { Status = "…", ShowLabel = wide };
+                if (!labels) connect.Children.Add(r);
+                else if (wide) connect.Children.Add(r.At(id == "wifi" ? 0 : 2, 0));
+                else round.Children.Add(r.At(0, id == "airplane" ? 0 : 2));
                 t = r;
             }
             else
@@ -296,6 +328,7 @@ public partial class IslandWindow
             t.Toggled += toggle;
             t.Secondary += () => { secondary(); if (id is not ("focus" or "timer")) Collapse(); };
             _quick[id] = t;
+            _pieces.Add(t.Glass);
         }
         Add("wifi", LineIcons.WiFi, Lang.T("Wi-Fi"), () => ToggleRadio("wifi", RadioKind.WiFi), () => OpenUri("ms-settings:network-wifi"));
         Add("bt", LineIcons.Bluetooth, Lang.T("Bluetooth"), () => ToggleRadio("bt", RadioKind.Bluetooth), () => OpenUri("ms-settings:bluetooth"));
@@ -374,7 +407,19 @@ public partial class IslandWindow
         }
 
         foreach (var id in _builtTiles) tiles.Children.Add(made[id]);
+        if (labels)
+        {
+            // Until now only a right-click on the volume slider led there.
+            var mixer = new RoundToggle(LineIcons.Sliders, Lang.T("Volume by app"), row) { ShowLabel = false };
+            mixer.Toggled += () => { ShowMixer(true); Poke(); };
+            mixer.ToolTip = Lang.T("Volume by app");
+            round.Children.Add(mixer.At(0, 4));
+            _quick["mixer"] = mixer;
+            _pieces.Add(mixer.Glass);
+        }
         RetintQuick();
+        DressPieces();
+        ComeApart();
         if (!_quickHooked)
         {
             _quickHooked = true;
@@ -387,38 +432,27 @@ public partial class IslandWindow
     private void OnFocusTile() { if (_expanded && _tab == "controls") UpdateFocusTile(); }
 
     /// <summary>
-    /// Phone-style colours (Settings › Appearance › Accent colour › Things in their own colour): round buttons fill with
-    /// their own colour, and on a white accent the tiles' icons and the brightness sun take theirs. Runs again whenever
-    /// the theme changes, since the accent decides whether coloured icons fit.
+    /// What a lit switch looks like (Settings › Appearance › Accent colour): white with a coloured icon, or filled with
+    /// its own colour or the accent. A colour chosen for the sound or the brightness in Master mode wins over the white.
+    /// Runs again whenever the theme changes, since the accent decides whether coloured icons fit.
     /// </summary>
     private void RetintQuick()
     {
-        var colourful = S.ColourfulControls;
-        var icons = ControlTint.TintIcons(Hub.Theme.Accent, colourful);
+        var (white, colourful, accent) = (S.WhiteControls, S.ColourfulControls, Hub.Theme.Accent);
         foreach (var (id, t) in _quick)
-            t.Tint = t is RoundToggle ? (colourful ? ControlTint.Fill(id) : null) : (icons ? ControlTint.Icon(id) : null);
-        var general = Hub.Settings.General;
-        _volPill?.Fill(SubjectColours.ControlKey(general, "sound"));
-        if (_brightPill is null) return;
-        var sun = SubjectColours.ControlKey(general, "brightness");
-        _brightPill.CoveredTint = icons && sun == "T.Accent" ? ControlTint.Sun : null;
-        _brightPill.Fill(sun);
-    }
-
-    /// <summary>A Control Centre block: a frosted rounded panel with a lit rim, the size its grid cell gives it.</summary>
-    private static Border Block(UIElement? child) => Block(child, new Border());
-
-    private static T Block<T>(UIElement? child, T b) where T : Border
-    {
-        (b.CornerRadius, b.Child, b.BorderThickness) = (new CornerRadius(22), child, new Thickness(1));
-        b.SetResourceReference(Border.BackgroundProperty, "T.Input");
-        var rim = new LinearGradientBrush(new GradientStopCollection
         {
-            new(Color.FromArgb(0x5A, 0xFF, 0xFF, 0xFF), 0), new(Color.FromArgb(0x10, 0xFF, 0xFF, 0xFF), 0.5), new(Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF), 1),
-        }, 90);
-        rim.Freeze();
-        b.BorderBrush = rim;
-        return b;
+            var (fill, icon) = ControlTint.Look(id, white, colourful, t is RoundToggle, accent);
+            t.Dress(fill, icon);
+        }
+        Slider(_volPill, "sound", ControlTint.Icon("sound"));
+        Slider(_brightPill, "brightness", ControlTint.Sun);
+
+        void Slider(PillSlider? slider, string subject, Color? icon)
+        {
+            var key = SubjectColours.ControlKey(Hub.Settings.General, subject);
+            var plain = key == "T.Accent";
+            slider?.Dress(key, white && plain ? ControlTint.Lit : null, plain && colourful && (white || ControlTint.TintIcons(accent, true)) ? icon : null);
+        }
     }
 
     /// <summary>The Control Centre's music block: artwork, title and artist, and the three buttons; or a quiet "Not playing".</summary>
@@ -426,6 +460,8 @@ public partial class IslandWindow
     {
         if (_nowPlaying is null) return;
         var m = Hub.Media;
+        // The playing song's colours, on its own piece of glass now that there is no pane for them.
+        _nowPlaying.Background = S.AlbumTint && m.HasTrack && _artPalette is { } song ? WashBrush(song) : Brushes.Transparent;
         if (!m.HasTrack)
         {
             var idle = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };

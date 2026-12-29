@@ -35,6 +35,7 @@ public class LiquidLensTests
     {
         Assert.True(LiquidLensEffect.Profile(200, 38, 1).Bevel >= 38 * 0.45);    // about half the height
         Assert.Equal(64, LiquidLensEffect.Profile(432, 266, 1).Bevel, 6);        // capped, the middle stays flat for text
+        Assert.Equal(34, LiquidLensEffect.Profile(160, 160, 1, 34).Bevel, 6);    // a squarish piece keeps its bends apart
         Assert.True(LiquidLensEffect.Profile(200, 38, 1).Reach > LiquidLensEffect.Profile(200, 38, 0.3).Reach);
         Assert.Equal((0.0, 0.0), (LiquidLensEffect.Profile(0, 40, 1).Bevel, LiquidLensEffect.Profile(0, 40, 1).Reach));
     }

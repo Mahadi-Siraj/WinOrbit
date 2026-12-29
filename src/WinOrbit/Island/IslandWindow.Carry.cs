@@ -105,7 +105,7 @@ public partial class IslandWindow
         PillWeather.Carried(vx, vy);
         Flow(dt);
         if (moved) { Place(); LeadSeat(); }
-        else if (_flowAlong != 0 || _flowAway != 0) Pill.UpdateBackdrop();
+        else if (_flowAlong != 0 || _flowAway != 0) { Pill.UpdateBackdrop(); MovePieces(); }
         if (!_dragging && _live is null && _flowAlong == 0 && _flowAway == 0) _carry?.Run(false);
     }
 

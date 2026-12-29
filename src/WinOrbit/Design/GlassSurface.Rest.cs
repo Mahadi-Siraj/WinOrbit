@@ -54,7 +54,7 @@ public partial class GlassSurface
     /// <summary>Its place in the window, or null while a sheet under the window couldn't look exactly the same.</summary>
     private Seat? See()
     {
-        if (_somethingBehind || !IsVisible || !AllowLive || _window is not { AllowsTransparency: true } window || !LiquidGlassEffect.Usable(this)) return null;
+        if (_somethingBehind || Presence < 0.999 || !IsVisible || !AllowLive || _window is not { AllowsTransparency: true } window || !LiquidGlassEffect.Usable(this)) return null;
         try
         {
             if (PresentationSource.FromVisual(this) is not HwndSource { CompositionTarget: { } target } source || !ReferenceEquals(source.RootVisual, window)) return null;
@@ -126,7 +126,7 @@ public partial class GlassSurface
         if (Hub.LiveGlass is not { } live || _window is null) return false;
         var hwnd = new WindowInteropHelper(_window).Handle;
         if (hwnd == IntPtr.Zero || !Native.GetWindowRect(hwnd, out var r) || r.Width < 1 || r.Height < 1) return false;
-        var pad = _liquid is not null ? LiquidLensEffect.PadFor(ActualWidth, ActualHeight, LiquidStrength) : 0;
+        var pad = _liquid is not null ? LiquidLensEffect.PadFor(ActualWidth, ActualHeight, LiquidStrength, WidestBevel) : 0;
         if (Under(this, new Rect(0, 0, ActualWidth, ActualHeight), true, pad) is not { } under) return false;
         if (_liquid is not null) _liquid.Pad = PadOf(under.Pad);
         return live.Rest(this, hwnd, under.On.Device, Look(seat, under.View, r.Width, r.Height), _liquid is not null, now);

@@ -302,6 +302,8 @@ public sealed class ThemeEngine
         B("T.Good", good);
         B("T.Warn", warn);
         B("G.Tint", tint.Alpha(tintOpacity));
+        // Small pieces of glass with words on them, straight on the desktop: enough tint that the words read over anything.
+        B("G.TintPiece", tint.Alpha(Math.Max(tintOpacity, dark ? 0.42 : 0.66)));
         B("G.TintSmoked", tint.Alpha(Math.Max(tintOpacity, 0.86)));
         B("G.TintSolid", tint);
         B("G.Stroke", dark ? Colors.Black.Alpha(0.35) : Colors.Black.Alpha(0.10));

@@ -64,3 +64,59 @@ public class ControlTintTests
         Assert.True(new WinOrbit.Core.IslandSettings().ColourfulControls);
     }
 }
+
+public class ControlCentrePiecesTests
+{
+    [Fact]
+    public void A_lit_switch_is_white_with_an_icon_that_reads()
+    {
+        var accent = ColorMath.Parse("#2463EB");
+        foreach (var id in new[] { "wifi", "bt", "airplane", "dnd", "sound", "night", "dark", "saver", "power", "mic", "awake", "focus", "widgets", "timer", "mixer" })
+        {
+            var (fill, icon) = ControlTint.Look(id, white: true, colourful: true, round: false, accent);
+            Assert.Equal(ControlTint.Lit, fill);
+            Assert.True(ColorMath.Contrast(icon!.Value, fill!.Value) >= 3, id);
+        }
+        Assert.Equal((ControlTint.Lit, ControlTint.Ink), ControlTint.Look("wifi", true, false, true, accent));   // no colours wanted: a black icon
+    }
+
+    [Fact]
+    public void Without_white_the_own_colours_and_the_accent_are_back()
+    {
+        var accent = ColorMath.Parse("#2463EB");
+        Assert.Equal((ControlTint.Fill("wifi"), null), ControlTint.Look("wifi", false, true, true, accent));
+        Assert.Equal(((System.Windows.Media.Color?)null, (System.Windows.Media.Color?)null), ControlTint.Look("wifi", false, false, true, accent));
+        Assert.Equal(((System.Windows.Media.Color?)null, (System.Windows.Media.Color?)null), ControlTint.Look("mic", false, true, false, accent));
+        Assert.Equal(ControlTint.Icon("mic"), ControlTint.Look("mic", false, true, false, ColorMath.Parse("#EEF1F5")).Icon);   // on a white accent
+    }
+
+    [Theory]
+    [InlineData(400, 326), InlineData(460, 366), InlineData(720, 596)]
+    public void The_upper_half_fits_its_column_and_its_height(double width, double height)
+    {
+        var (slider, row) = IslandWindow.DeckSizes(width, height);
+        var inside = width - 22;
+        var column = (inside - 2 * slider - 3 * IslandWindow.PieceGap) / 2;
+        Assert.True(slider >= 38);
+        Assert.True(row >= 38);
+        Assert.True(3 * row + 2 * IslandWindow.PieceGap <= column + 0.01);                      // three round buttons across
+        Assert.True(3 * row + 2 * IslandWindow.PieceGap <= (height - 80) * 1.15 / 2.15 + 0.01);   // three rows down
+        // The two sliders stand exactly over the last of the four tile columns.
+        Assert.Equal((inside - 3 * IslandWindow.PieceGap) / 4, 2 * slider + IslandWindow.PieceGap, 6);
+    }
+
+    [Fact]
+    public void The_glass_never_thins_out_while_it_comes_apart()
+    {
+        Assert.Equal((1.0, 0.0), IslandWindow.Parting(0));
+        Assert.Equal((0.0, 1.0), IslandWindow.Parting(1));
+        for (var a = 0.0; a <= 1; a += 0.05)
+        {
+            var (pane, pieces) = IslandWindow.Parting(a);
+            Assert.True(Math.Max(pane, pieces) >= 0.8, $"{a}");
+        }
+    }
+
+    [Fact]
+    public void White_switches_are_the_default() => Assert.True(new WinOrbit.Core.IslandSettings().WhiteControls);
+}

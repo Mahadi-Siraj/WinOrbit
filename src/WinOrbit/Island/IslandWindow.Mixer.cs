@@ -29,6 +29,7 @@ public partial class IslandWindow
     private void ShowMixer(bool open)
     {
         _mixerOpen = open;
+        Part();
         QShortcuts.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
         QVolumeRow.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         QMixerScroll.Visibility = open ? Visibility.Visible : Visibility.Collapsed;

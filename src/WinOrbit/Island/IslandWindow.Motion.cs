@@ -146,6 +146,7 @@ public partial class IslandWindow
         Expanded.Opacity = 0;
         Expanded.Visibility = Visibility.Visible;
         if (AgentsWaiting && ActiveTabs().Contains("agents")) _tab = "agents";   // open where the waiting session is
+        if (!WantsPieces) { BeginAnimation(ApartProperty, null); SetValue(ApartProperty, 0.0); }   // reopened on another tab before the pieces had gone
         Expanded.Height = HeightFor(_tab) - 24;
         ShowTab(_tab);
         Expanded.UpdateLayout();
@@ -163,12 +164,13 @@ public partial class IslandWindow
         Springs.To(Pill, HeightProperty, HeightFor(_tab), feel.MorphResponse, feel.MorphDamping);
         Springs.To(this, RadiusProperty, IslandTuning.PanelRadius(S), feel.MorphResponse, feel.MorphDamping);
         // The content grows out of the capsule as it opens (Calm: it comes into focus a beat after the glass moves).
-        Pop(Expanded, 0.94, EdgeOrigin.Y, cache: true, response: feel.MorphResponse, damping: feel.MorphDamping, originX: EdgeOrigin.X, delayMs: feel.ContentDelayMs);
+        if (WantsPieces) SpreadPieces(feel);
+        else Pop(Expanded, 0.94, EdgeOrigin.Y, cache: true, response: feel.MorphResponse, damping: feel.MorphDamping, originX: EdgeOrigin.X, delayMs: feel.ContentDelayMs);
         if (Pill.IsLiquid)
         {
             // Liquid glass: light runs round the rim as the drop swells, and the content comes into focus through it.
             Pill.Sweep();
-            if (!feel.IsCalm && blur) BlurPass(Expanded, 9, 0, 280);   // Calm's Pop already focuses it
+            if (!feel.IsCalm && blur && !WantsPieces) BlurPass(Expanded, 9, 0, 280);   // Calm's Pop already focuses it
         }
         FlyCover(true);
         if (keyboard) SetInteractive(true);
@@ -180,6 +182,7 @@ public partial class IslandWindow
         if (!_expanded) return;
         CloseTabEdit();
         _expanded = false;
+        Part();
         SetPinned(false);
         _collapseTimer.Stop();
         _mediaTick.Stop();
@@ -192,7 +195,7 @@ public partial class IslandWindow
         var feel = Feel;
         var response = immediate ? 0 : feel.CloseResponse;
         Motion.To(Expanded, OpacityProperty, 0, immediate ? 0 : feel.IsCalm ? 110 : 120, null, () => { if (!_expanded) Expanded.Visibility = Visibility.Hidden; });   // Hidden keeps it laid out for the next open
-        if (!immediate && BlurAffordable && (Pill.IsLiquid || feel.IsCalm))
+        if (!immediate && Apart <= 0 && BlurAffordable && (Pill.IsLiquid || feel.IsCalm))
             BlurPass(Expanded, 0, feel.IsCalm ? 8 : 6, feel.IsCalm ? 110 : 120);   // the content melts into the glass as it draws back
         if (Pill.IsLiquid && !immediate) Pill.Sweep(0.6);
         CloseTo(Pill, HeightProperty, CollapsedHeight, response, feel);

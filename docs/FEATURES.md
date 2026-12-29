@@ -270,6 +270,7 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 - [ ] Check notifications on the Store (MSIX) build with package identity
 
 ### Control Centre and quick controls — [12 §40–42](research/12-design-activities-controls-widgets.md#40-control-centre)
+- [x] Every control its own piece of liquid glass, no pane behind; switches that are on are white with a coloured icon, own colours as a choice *(3.1)*
 - [ ] Two tile sizes; "↗" on tiles that only open Settings
 - [ ] Now-playing row at the top
 - [ ] Edit mode on the island itself to rearrange tiles (adding and removing is in settings)

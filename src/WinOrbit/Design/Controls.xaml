@@ -108,16 +108,18 @@
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type d:GlassSurface}">
                     <Grid>
-                        <Border x:Name="PART_Shadow" CornerRadius="{TemplateBinding CornerRadius}" Background="Black" IsHitTestVisible="False"/>
-                        <!-- Rounded by GlassSurface.UpdateLens: a plain rectangle under the liquid lens, which cuts its own outline -->
-                        <Border x:Name="PART_Backdrop" Background="{TemplateBinding Backdrop}"/>
-                        <Border CornerRadius="{TemplateBinding CornerRadius}" Background="{TemplateBinding Tint}"/>
-                        <Border CornerRadius="{TemplateBinding CornerRadius}" Background="{DynamicResource T.Wash}" Opacity="{TemplateBinding WashOpacity}" IsHitTestVisible="False"/>
-                        <Border CornerRadius="{TemplateBinding CornerRadius}" Background="{DynamicResource G.Glow}" Opacity="{TemplateBinding OrnamentOpacity}" IsHitTestVisible="False"/>
-                        <Border CornerRadius="{TemplateBinding CornerRadius}" Background="{DynamicResource G.Highlight}" Opacity="{TemplateBinding OrnamentOpacity}" IsHitTestVisible="False"/>
-                        <Border CornerRadius="{TemplateBinding CornerRadius}" BorderThickness="1" BorderBrush="{DynamicResource G.Stroke}" Margin="-1" IsHitTestVisible="False" Opacity="0.6"/>
-                        <Border CornerRadius="{TemplateBinding CornerRadius}" BorderThickness="1" BorderBrush="{DynamicResource G.Border}" IsHitTestVisible="False"/>
-                        <Border x:Name="PART_Glint" CornerRadius="{TemplateBinding CornerRadius}" BorderThickness="1" IsHitTestVisible="False" Opacity="0"/>
+                        <Grid x:Name="PART_Material" Opacity="{TemplateBinding Presence}">
+                            <Border x:Name="PART_Shadow" CornerRadius="{TemplateBinding CornerRadius}" Background="Black" IsHitTestVisible="False"/>
+                            <!-- Rounded by GlassSurface.UpdateLens: a plain rectangle under the liquid lens, which cuts its own outline -->
+                            <Border x:Name="PART_Backdrop" Background="{TemplateBinding Backdrop}"/>
+                            <Border CornerRadius="{TemplateBinding CornerRadius}" Background="{TemplateBinding Tint}"/>
+                            <Border CornerRadius="{TemplateBinding CornerRadius}" Background="{DynamicResource T.Wash}" Opacity="{TemplateBinding WashOpacity}" IsHitTestVisible="False"/>
+                            <Border CornerRadius="{TemplateBinding CornerRadius}" Background="{DynamicResource G.Glow}" Opacity="{TemplateBinding OrnamentOpacity}" IsHitTestVisible="False"/>
+                            <Border CornerRadius="{TemplateBinding CornerRadius}" Background="{DynamicResource G.Highlight}" Opacity="{TemplateBinding OrnamentOpacity}" IsHitTestVisible="False"/>
+                            <Border CornerRadius="{TemplateBinding CornerRadius}" BorderThickness="1" BorderBrush="{DynamicResource G.Stroke}" Margin="-1" IsHitTestVisible="False" Opacity="0.6"/>
+                            <Border CornerRadius="{TemplateBinding CornerRadius}" BorderThickness="1" BorderBrush="{DynamicResource G.Border}" IsHitTestVisible="False"/>
+                            <Border x:Name="PART_Glint" CornerRadius="{TemplateBinding CornerRadius}" BorderThickness="1" IsHitTestVisible="False" Opacity="0"/>
+                        </Grid>
                         <ContentPresenter Margin="{TemplateBinding Padding}"
                                           HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>

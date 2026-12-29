@@ -126,7 +126,7 @@ public partial class IslandWindow : Window
     {
         var c = CornersFor(S, Math.Max(0, Radius), Edge);
         Pill.CornerRadius = c; PillRim.CornerRadius = c; PillGlow.CornerRadius = c;
-        ArtWashA.CornerRadius = c; ArtWashB.CornerRadius = c;
+        ArtWashA.CornerRadius = c; ArtWashB.CornerRadius = c; PillCatch.CornerRadius = c;
         if (PillDay.Child is DayRing day) day.Corners = c;
         if (PillWeather.Awake) PillWeather.Corners(c);
     }
@@ -369,7 +369,7 @@ public partial class IslandWindow : Window
         Height = wh * scale;
         Expanded.Width = ExpandedWidth - 28;
         FitTabsToSize();
-        if (_builtLabels is { } built && (built != S.ControlLabels || !_builtTiles.SequenceEqual(ControlTiles.Shown(S.ControlTiles))))
+        if (_builtLabels is { } built && (built != S.ControlLabels || _builtSize != (ExpandedWidth, ControlsHeight) || !_builtTiles.SequenceEqual(ControlTiles.Shown(S.ControlTiles))))
         {
             BuildShortcuts();
             if (_expanded && _tab == "controls") { LoadVolume(); LoadBrightness(); RefreshQuick(); UpdateNowPlaying(); }
@@ -417,6 +417,7 @@ public partial class IslandWindow : Window
         Pill.UseMaterial(S.Material);
         Pill.ShadowSize = IslandTuning.Get(S, "shadow");
         MatchLook(Pill);
+        DressPieces();
         ApplyRim();
     }
 
@@ -480,13 +481,14 @@ public partial class IslandWindow : Window
             wait.Freeze();
             PillRim.BorderBrush = PillGlow.BorderBrush = wait;
             PillGlow.Opacity = WaitGlow;   // whatever brightness the chosen rim's halo has
-            PillRim.Visibility = PillGlow.Visibility = Visibility.Visible;
+            PillRim.Visibility = Visibility.Visible;
+            ShowHalo(true);
             PillDay.Visibility = Visibility.Collapsed;
             return;
         }
         var rim = Rims.FirstOrDefault(r => r.Id == S.Rim);
         PillDay.Visibility = rim.Id == "Day" ? Visibility.Visible : Visibility.Collapsed;
-        if (rim.Id is null or "Glass") { PillRim.Visibility = PillGlow.Visibility = Visibility.Collapsed; return; }
+        if (rim.Id is null or "Glass") { PillRim.Visibility = Visibility.Collapsed; ShowHalo(false); return; }
         Color[] colors;
         if (rim.Id == "Album" && _artPalette is { } art)
             colors = new[] { WinOrbit.Wallpaper.ColorMath.ForMode(art.Accent, true), WinOrbit.Wallpaper.ColorMath.ForMode(art.Secondary, true), art.Dominant };
@@ -510,7 +512,15 @@ public partial class IslandWindow : Window
         if (PillGlow.Effect is System.Windows.Media.Effects.BlurEffect halo) halo.Radius = IslandTuning.Get(S, "halo");
         PillGlow.Opacity = IslandTuning.Get(S, "haloLight") / 100;
         PillGlow.BorderBrush = brush;
-        PillGlow.Visibility = S.RimGlow ? Visibility.Visible : Visibility.Collapsed;
+        ShowHalo(S.RimGlow);
+    }
+
+    private bool _haloShown;
+
+    private void ShowHalo(bool on)
+    {
+        _haloShown = on;
+        PillGlow.Visibility = on && Parting(Apart).Pane > 0.5 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Rim › Day: the line follows the clock, or the timer while one runs.</summary>

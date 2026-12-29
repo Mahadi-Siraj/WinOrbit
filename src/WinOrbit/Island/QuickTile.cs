@@ -12,28 +12,25 @@ using WinOrbit.Design;
 namespace WinOrbit.Island;
 
 /// <summary>
-/// A Liquid Glass quick-setting tile, shaped like a phone's control-centre tile: clear glass with a lit rim when off,
-/// a solid fill when on (white with the accent White, its icon in its own colour), the icon at the top left and the
-/// name and status at the bottom left.
-/// It reacts like glass under a fingertip: a soft light follows the pointer across it, pressing squeezes it,
-/// and a ripple spreads from the exact point you clicked (bright when switching on, dark when switching off).
-/// The chevron (or right-click) opens the related settings page.
+/// A quick-setting tile, shaped like a phone's control-centre tile: its own piece of glass when off, a solid fill when
+/// on (white, its icon in its own colour), the icon at the top left and the name and status at the bottom left.
+/// The glass answers the pointer itself: its rim light follows it and its lens gives when pressed. Switching spreads the
+/// fill from the exact point you clicked. The chevron (or right-click) opens the related settings page.
 /// </summary>
 public sealed class QuickTile : Grid, IQuickToggle
 {
     private static readonly CornerRadius Radius = new(20);
-    private Color? _tint;
+    private Color? _tint, _fillColour;
+    public GlassSurface Glass { get; } = new() { Presence = 0, CastShadow = false };
     private bool _compact;
     private Point _revealAt;
     private long _revealUntil;
     private readonly Grid _content;
-    private readonly Border _fill, _sheen, _bead;
+    private readonly Border _fill, _bead;
     private readonly Ellipse _beadFill;
     private readonly TextBlock _icon, _label, _status, _chevron;
     private readonly Path _path = new() { StrokeThickness = 1.7, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round };
     private readonly Viewbox _pathBox;
-    private readonly Border _light;
-    private readonly RadialGradientBrush _lightBrush;
     private readonly Canvas _ripples = new() { IsHitTestVisible = false, ClipToBounds = true };
     private readonly ScaleTransform _scale = new(1, 1);
     private bool _on, _available = true, _down;
@@ -96,7 +93,6 @@ public sealed class QuickTile : Grid, IQuickToggle
             var reveal = was != value && Environment.TickCount64 < _revealUntil && !Motion.Still && ActualWidth > 1;
             if (reveal) { _revealUntil = 0; Reveal(_revealAt, value); }
             else Motion.To(_fill, OpacityProperty, value ? 1 : 0, 300, Motion.Settle);
-            Motion.To(_sheen, OpacityProperty, value ? 0.95 : 0.55, 300);
             // Keep the old ink until the fill has mostly spread (or drained), so the name never vanishes into it.
             if (reveal) { _ = InkLater(value, value ? 70 : 200); AutomationProperties.SetItemStatus(this, value ? Lang.T("On") : Lang.T("Off")); return; }
             Ink(value);
@@ -141,6 +137,12 @@ public sealed class QuickTile : Grid, IQuickToggle
             var fg = value ? "T.OnAccent" : "T.Text";
             foreach (var t in new[] { _icon, _label, _status, _chevron }) t.SetResourceReference(TextBlock.ForegroundProperty, fg);
             _path.SetResourceReference(Shape.StrokeProperty, fg);
+            if (value && _fillColour is { } fill)
+            {
+                var ink = new SolidColorBrush(ControlTint.GlyphOn(fill)).Frozen();
+                foreach (var t in new[] { _icon, _label, _status, _chevron }) t.Foreground = ink;
+                _path.Stroke = ink;
+            }
             if (value && _tint is { } tint)
             {
                 var b = new SolidColorBrush(tint); b.Freeze();
@@ -154,8 +156,13 @@ public sealed class QuickTile : Grid, IQuickToggle
 
     public void Intro(int index) => QuickIntro.Play(this, _scale, index);
 
-    /// <summary>The icon's own colour when on (shown on a white tile); null keeps the ink colour.</summary>
-    public Color? Tint { get => _tint; set { _tint = value; IsOn = _on; } }
+    public void Dress(Color? fill, Color? icon)
+    {
+        (_fillColour, _tint) = (fill, icon);
+        if (fill is { } c) _fill.Background = new SolidColorBrush(c).Frozen();
+        else _fill.SetResourceReference(Border.BackgroundProperty, "T.Accent");
+        IsOn = _on;
+    }
 
     /// <summary>Round in icons-only mode (as wide as it is tall), else a phone tile's corners.</summary>
     private void FitShape(Size size)
@@ -163,6 +170,7 @@ public sealed class QuickTile : Grid, IQuickToggle
         // A short tile keeps the name and drops the state line rather than cutting it in half.
         _status.Visibility = !_compact && size.Height >= StatusFits ? Visibility.Visible : Visibility.Collapsed;
         var r = _compact ? size.Height / 2 : TileRadius(size.Height);
+        Glass.CornerRadius = new CornerRadius(r);
         foreach (var b in Children.OfType<Border>()) b.CornerRadius = new CornerRadius(r);
         if (_fill.Child is Border depth) depth.CornerRadius = new CornerRadius(r);
         _ripples.Clip = new RectangleGeometry(new Rect(size), r, r);
@@ -183,20 +191,19 @@ public sealed class QuickTile : Grid, IQuickToggle
 
     public QuickTile()
     {
-        MinHeight = 60;
-        Margin = new Thickness(3);
+        MinHeight = 46;   // icon and name; shorter than StatusFits it drops the state
+        Margin = new Thickness(IslandWindow.PieceGap / 2);
         Focusable = true;
         Cursor = Cursors.Hand;
         RenderTransformOrigin = new Point(0.5, 0.5);
         RenderTransform = _scale;
         FocusVisualStyle = null;
 
-        var glass = new Border { CornerRadius = Radius };
-        glass.SetResourceReference(Border.BackgroundProperty, "T.Card");
-        Children.Add(glass);
+        Background = Brushes.Transparent;   // clickable before its glass is there
+        Children.Add(Glass);
 
         // accent fill (on) with depth towards the bottom edge
-        _fill = new Border { CornerRadius = Radius, Opacity = 0 };
+        _fill = new Border { CornerRadius = Radius, Opacity = 0, IsHitTestVisible = false };
         _fill.SetResourceReference(Border.BackgroundProperty, "T.Accent");
         _fill.Child = new Border
         {
@@ -204,43 +211,14 @@ public sealed class QuickTile : Grid, IQuickToggle
             Background = new LinearGradientBrush(new GradientStopCollection
             {
                 new(Color.FromArgb(0x34, 0xFF, 0xFF, 0xFF), 0), new(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0.45),
-                new(Color.FromArgb(0x00, 0, 0, 0), 0.6), new(Color.FromArgb(0x2A, 0, 0, 0), 1)
+                new(Color.FromArgb(0x00, 0, 0, 0), 0.6), new(Color.FromArgb(0x0C, 0, 0, 0), 1)
             }, 90).Frozen()
         };
         Children.Add(_fill);
 
-        // the light that follows the pointer — the "liquid" feel
-        _lightBrush = new RadialGradientBrush(new GradientStopCollection
-        {
-            new(Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF), 0), new(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF), 0.5), new(Color.FromArgb(0, 0xFF, 0xFF, 0xFF), 1)
-        }) { RadiusX = 0.75, RadiusY = 1.1, Center = new Point(0.5, 0.3), GradientOrigin = new Point(0.5, 0.3) };
-        _light = new Border { CornerRadius = Radius, Opacity = 0, IsHitTestVisible = false, Background = _lightBrush };
-        Children.Add(_light);
-
-        // fixed specular sheen at the top-left, like light on a droplet
-        _sheen = new Border
-        {
-            CornerRadius = Radius, Opacity = 0.55, IsHitTestVisible = false,
-            Background = new RadialGradientBrush(new GradientStopCollection
-            {
-                new(Color.FromArgb(0x5C, 0xFF, 0xFF, 0xFF), 0), new(Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF), 0.55), new(Color.FromArgb(0, 0xFF, 0xFF, 0xFF), 1)
-            }) { Center = new Point(0.22, -0.15), GradientOrigin = new Point(0.22, -0.15), RadiusX = 0.95, RadiusY = 1.1 }.Frozen()
-        };
-        Children.Add(_sheen);
-
         // click ripples, clipped to the tile's rounded shape
         SizeChanged += (_, e) => FitShape(e.NewSize);
         Children.Add(_ripples);
-
-        // lit rim
-        Children.Add(new Border
-        {
-            CornerRadius = Radius, BorderThickness = new Thickness(1), IsHitTestVisible = false,
-            BorderBrush = new LinearGradientBrush(new GradientStopCollection
-            {
-                new(Color.FromArgb(0x9A, 0xFF, 0xFF, 0xFF), 0), new(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF), 0.5), new(Color.FromArgb(0x44, 0xFF, 0xFF, 0xFF), 1)
-            }, 70).Frozen()
-        });
 
         // Content, laid out like a phone's tile: the icon at the top left, then the name and its state stacked at the
         // bottom left, all on one left edge.
@@ -282,20 +260,11 @@ public sealed class QuickTile : Grid, IQuickToggle
 
         IsOn = false;
 
-        MouseEnter += (_, _) => { Motion.To(_chevron, OpacityProperty, 0.8, 140); Motion.To(_light, OpacityProperty, 1, 180); };
+        MouseEnter += (_, _) => { Motion.To(_chevron, OpacityProperty, 0.8, 140); };
         MouseLeave += (_, _) =>
         {
             Motion.To(_chevron, OpacityProperty, 0, 160);
-            Motion.To(_light, OpacityProperty, 0, 260);
             if (_down) { _down = false; Release(); }
-        };
-        MouseMove += (_, e) =>
-        {
-            if (ActualWidth < 1) return;
-            var p = e.GetPosition(this);
-            var c = new Point(p.X / ActualWidth, p.Y / ActualHeight);
-            _lightBrush.Center = c;
-            _lightBrush.GradientOrigin = c;
         };
         MouseLeftButtonDown += (_, e) => { _down = true; _pressAt = e.GetPosition(this); Press(); e.Handled = true; };
         MouseLeftButtonUp += (_, e) =>
@@ -367,14 +336,13 @@ public sealed class QuickTile : Grid, IQuickToggle
 
     /// <summary>
     /// Pressed: the tile sinks a few pixels (the same depth whatever its size) on a stiff spring, and the pointer
-    /// light brightens where the finger is, like glass taking the pressure.
+    /// glass takes the pressure: its lens deepens and the rim light gathers.
     /// </summary>
     private void Press()
     {
         var to = Physics.PressScale(Math.Max(ActualWidth, ActualHeight), 3.5);
         Springs.Scale(_scale, to, 0.16, 1);
-        Springs.To(_light, OpacityProperty, 1, 0.12, 1);
-        _lightBrush.RadiusX = 0.55; _lightBrush.RadiusY = 0.8;
+        Glass.Press(true);
     }
 
     /// <summary>Let go: it springs back past its size and settles, a bigger bounce in the Lively island feel.</summary>
@@ -382,8 +350,7 @@ public sealed class QuickTile : Grid, IQuickToggle
     {
         var damping = IslandTuning.Feel(Hub.Settings.Island).TapDamping;
         Springs.Scale(_scale, 1, 0.36, damping);
-        _lightBrush.RadiusX = 0.75; _lightBrush.RadiusY = 1.1;
-        if (!IsMouseOver) Motion.To(_light, OpacityProperty, 0, 260);
+        Glass.Press(false);
     }
 
     /// <summary>Switched: the icon bead hops (a little higher when switching on), so the change is felt, not only seen.</summary>

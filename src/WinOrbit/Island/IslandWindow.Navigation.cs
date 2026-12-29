@@ -142,6 +142,7 @@ public partial class IslandWindow
             Springs.To(Pill, HeightProperty, HeightFor(id), Feel.FitResponse, Feel.FitDamping);
         }
         _tab = id;
+        Part();
         if (id != "media") LandCover();   // the cover only flies to the player: on any other page it would hang over the buttons
         UpdateArtWash();
         _loadingUi = true;

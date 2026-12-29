@@ -72,24 +72,28 @@
                     <TranslateTransform x:Name="PillTail"/>
                 </TransformGroup>
             </d:GlassSurface.RenderTransform>
-            <Grid ClipToBounds="True">
-                <!-- Album colours: while a song plays, the glass picks up its artwork's colours. Two layers so one
-                     track's colours cross-fade into the next instead of switching. -->
-                <Border x:Name="ArtWashA" IsHitTestVisible="False" Opacity="0" CornerRadius="19"/>
-                <Border x:Name="ArtWashB" IsHitTestVisible="False" Opacity="0" CornerRadius="19"/>
-                <!-- Optional coloured rim (Island settings › Rim); hidden for the plain glass edge -->
-                <Border x:Name="PillRim" IsHitTestVisible="False" BorderThickness="1.6" CornerRadius="19" Visibility="Collapsed"/>
-                <Border x:Name="PillDay" IsHitTestVisible="False" Visibility="Collapsed"/>
-                <!-- A soft light that follows the pointer across the glass -->
-                <Border x:Name="PillSheen" IsHitTestVisible="False" Opacity="0">
-                    <Border.Background>
-                        <RadialGradientBrush x:Name="PillSheenBrush" RadiusX="0.32" RadiusY="0.9" Center="0.5,0.3" GradientOrigin="0.5,0.3">
-                            <GradientStop Color="#38FFFFFF" Offset="0"/>
-                            <GradientStop Color="#0CFFFFFF" Offset="0.55"/>
-                            <GradientStop Color="#00FFFFFF" Offset="1"/>
-                        </RadialGradientBrush>
-                    </Border.Background>
-                </Border>
+            <Grid x:Name="PillInside" ClipToBounds="True">
+                <Border x:Name="PillCatch" Background="#01000000" CornerRadius="19" Visibility="Collapsed"/>
+                <!-- What dresses the one pane of glass; it goes when the pane does (IslandWindow.Apart.cs) -->
+                <Grid x:Name="PillDress">
+                    <!-- Album colours: while a song plays, the glass picks up its artwork's colours. Two layers so one
+                         track's colours cross-fade into the next instead of switching. -->
+                    <Border x:Name="ArtWashA" IsHitTestVisible="False" Opacity="0" CornerRadius="19"/>
+                    <Border x:Name="ArtWashB" IsHitTestVisible="False" Opacity="0" CornerRadius="19"/>
+                    <!-- Optional coloured rim (Island settings › Rim); hidden for the plain glass edge -->
+                    <Border x:Name="PillRim" IsHitTestVisible="False" BorderThickness="1.6" CornerRadius="19" Visibility="Collapsed"/>
+                    <Border x:Name="PillDay" IsHitTestVisible="False" Visibility="Collapsed"/>
+                    <!-- A soft light that follows the pointer across the glass -->
+                    <Border x:Name="PillSheen" IsHitTestVisible="False" Opacity="0">
+                        <Border.Background>
+                            <RadialGradientBrush x:Name="PillSheenBrush" RadiusX="0.32" RadiusY="0.9" Center="0.5,0.3" GradientOrigin="0.5,0.3">
+                                <GradientStop Color="#38FFFFFF" Offset="0"/>
+                                <GradientStop Color="#0CFFFFFF" Offset="0.55"/>
+                                <GradientStop Color="#00FFFFFF" Offset="1"/>
+                            </RadialGradientBrush>
+                        </Border.Background>
+                    </Border>
+                </Grid>
 
                 <!-- Snow or rain in the closed island's glass (IslandWindow.Sky.cs) -->
                 <d:GlassWeather x:Name="PillWeather" Visibility="Collapsed"/>
@@ -229,7 +233,8 @@
                 </Grid>
 
                 <!-- ============ Expanded ============ -->
-                <Grid x:Name="Expanded" UseLayoutRounding="True" Opacity="0" Visibility="Hidden" Margin="14,10,14,14" Cursor="Arrow" Width="432" Height="266" HorizontalAlignment="Center" VerticalAlignment="Top">
+                <i:PanelHost x:Name="ExpandedHost" Margin="14,10,14,14" ClipToBounds="True">
+                <Grid x:Name="Expanded" UseLayoutRounding="True" Opacity="0" Visibility="Hidden" Cursor="Arrow" Width="432" Height="266" HorizontalAlignment="Center" VerticalAlignment="Top">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="38"/>
                         <RowDefinition Height="*"/>
@@ -240,9 +245,15 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <Border x:Name="TabBar" Background="{DynamicResource T.Input}" CornerRadius="10" HorizontalAlignment="Left" VerticalAlignment="Center" Padding="1" ClipToBounds="True">
-                            <d:SelectionTrack Radius="8"><StackPanel x:Name="Tabs" Orientation="Horizontal"/></d:SelectionTrack>
-                        </Border>
+                        <!-- Two pieces of glass of their own while the Control Centre has no pane behind it -->
+                        <Grid HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <d:GlassSurface x:Name="TabsGlass" Presence="0" CastShadow="False" CornerRadius="13" Margin="-3"/>
+                            <Border x:Name="TabWell" Background="{DynamicResource T.Input}" CornerRadius="10"/>
+                            <Border x:Name="TabBar" Background="Transparent" CornerRadius="10" HorizontalAlignment="Left" VerticalAlignment="Center" Padding="1" ClipToBounds="True">
+                                <d:SelectionTrack Radius="8"><StackPanel x:Name="Tabs" Orientation="Horizontal"/></d:SelectionTrack>
+                            </Border>
+                        </Grid>
+                        <d:GlassSurface x:Name="ButtonsGlass" Grid.Column="1" Presence="0" CastShadow="False" CornerRadius="13" Margin="3,0,-3,0" VerticalAlignment="Center" Height="{Binding ActualHeight, ElementName=TabsGlass}"/>
                         <StackPanel Grid.Column="1" Margin="6,0,0,0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                             <Button x:Name="CentreButton" Style="{StaticResource Button.Icon}" Content="&#xE81D;" Width="30" Height="30" FontSize="12" ToolTip="{w:Text 'Centre the island'}" AutomationProperties.Name="{w:Text 'Centre the island'}" Visibility="Collapsed" Click="OnCentre"/>
                             <Button x:Name="PinButton" Style="{StaticResource Button.Icon}" Content="&#xE718;" Width="30" Height="30" FontSize="12" ToolTip="{w:Text 'Keep open'}" AutomationProperties.Name="{w:Text 'Keep open'}" Click="OnPin"/>
@@ -360,7 +371,7 @@
                                 <TextBlock x:Name="QBrightnessText" Grid.Column="2" Style="{StaticResource Text.Caption}" TextAlignment="Right" VerticalAlignment="Center"/>
                             </Grid>
                             <!-- the deck (built in code): connectivity, now playing, volume and brightness pills, then the tiles -->
-                            <Grid x:Name="QShortcuts" Grid.Row="2" Margin="0,2,0,0"/>
+                            <Grid x:Name="QShortcuts" Grid.Row="2" Margin="-3,0,-3,0"/>
                             <!-- Volume by app: replaces the tiles while open -->
                             <ScrollViewer x:Name="QMixerScroll" Grid.Row="2" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
                                 <StackPanel x:Name="QMixer"/>
@@ -520,6 +531,7 @@
                         </Grid>
                     </Grid>
                 </Grid>
+                </i:PanelHost>
             </Grid>
         </d:GlassSurface>
     </Grid>

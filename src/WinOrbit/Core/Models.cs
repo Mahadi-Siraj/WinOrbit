@@ -179,6 +179,8 @@ public sealed class IslandSettings
     public string WallpaperScreen { get; set; } = "all";
     /// <summary>Control Centre switches light up in their own colour when on (blue Wi-Fi, green Energy saver), like a phone.</summary>
     public bool ColourfulControls { get; set; } = true;
+    /// <summary>A Control Centre switch that is on turns white, its icon in its own colour. Off: it fills with its own colour, or the accent.</summary>
+    public bool WhiteControls { get; set; } = true;
     /// <summary>Names and states under the Control Centre switches; off shows round icon buttons only, like a phone.</summary>
     public bool ControlLabels { get; set; } = true;
     /// <summary>The Control Centre switches to show, in order. Empty means the usual eight.</summary>

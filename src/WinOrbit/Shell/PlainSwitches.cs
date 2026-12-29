@@ -62,6 +62,7 @@ internal static class PlainSwitches
         new("island", "Make way for windows", s => s.Island.MakeWay),
         new("island", "Expand on hover", s => s.Island.ExpandOnHover),
         new("appearance", "Things in their own colour", s => s.Island.ColourfulControls),
+        new("appearance", "White Control Centre switches", s => s.Island.WhiteControls),
         new("appearance", "Names on Control Centre switches", s => s.Island.ControlLabels),
         new("appearance", "Reduce motion", s => s.General.ReducedMotion),
         new("master", "Own colours", s => s.Island.ColourfulControls),

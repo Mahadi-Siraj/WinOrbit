@@ -23,6 +23,10 @@ internal static class ControlTint
     /// <summary>The icon colour of a tile that's on, shown on a white tile; null keeps the ink colour (Dark mode's icon stays black).</summary>
     internal static Color? Icon(string id) => id switch
     {
+        "wifi" or "bt" => Rgb(0x0A, 0x7A, 0xF0),
+        "airplane" => Rgb(0xC4, 0x6A, 0x00),
+        "dnd" => Rgb(0x58, 0x56, 0xD6),
+        "sound" => Rgb(0x1E, 0x87, 0x3A),
         "night" => Rgb(0xC4, 0x5A, 0x00),
         "saver" => Rgb(0x1E, 0x87, 0x3A),
         "power" => Rgb(0xA8, 0x62, 0x00),
@@ -40,6 +44,18 @@ internal static class ControlTint
     /// <summary>Coloured icons only make sense on a light (white) "on" fill; on a coloured or dark accent they would clash.</summary>
     internal static bool TintIcons(Color accent, bool colourful) => colourful && ColorMath.Luminance(accent) > 0.6;
 
+    /// <summary>A lit switch, the way a phone's control centre lights one: white, with a coloured icon.</summary>
+    internal static readonly Color Lit = Rgb(0xF8, 0xFA, 0xFD);
+    internal static readonly Color Ink = Rgb(0x0B, 0x10, 0x18);
+
+    /// <summary>
+    /// How a switch looks while it's on: its fill (null = the accent) and its icon (null = whatever reads on the fill).
+    /// </summary>
+    internal static (Color? Fill, Color? Icon) Look(string id, bool white, bool colourful, bool round, Color accent) =>
+        white ? (Lit, colourful ? Icon(id) ?? Ink : Ink)
+        : round ? (colourful ? Fill(id) : null, null)
+        : (null, TintIcons(accent, colourful) ? Icon(id) : null);
+
     /// <summary>White on a fill dark enough for it, otherwise near-black, so the glyph always reads.</summary>
-    internal static Color GlyphOn(Color fill) => ColorMath.Contrast(fill, Colors.White) >= 3 ? Colors.White : Rgb(0x0B, 0x10, 0x18);
+    internal static Color GlyphOn(Color fill) => ColorMath.Contrast(fill, Colors.White) >= 3 ? Colors.White : Ink;
 }
