@@ -141,7 +141,7 @@ The open panel's size is a setting (`Island.PanelWidth`/`PanelHeight`, read thro
 
 ### Hiding for fullscreen apps
 
-`ForegroundWatcher` (in `Services/SystemServices.cs`) listens for foreground changes with an out-of-context `SetWinEventHook` (nothing is injected). It also hooks move/resize events of the foreground app only, coalesced over 60 ms, so a video going fullscreen is noticed in about 90 ms. A 2.5 s timer is the safety net. `IslandWindow.ShouldHide()` decides using the two app lists (`ShowOverFullscreenApps`, `HideForApps`).
+`ForegroundWatcher` (in `Services/ForegroundWatcher.cs`) listens for foreground changes with an out-of-context `SetWinEventHook` (nothing is injected). It also hooks move/resize events of the foreground app only, coalesced over 60 ms, so a video going fullscreen is noticed in about 90 ms. A 2.5 s timer is the safety net. `IslandWindow.ShouldHide()` decides using the two app lists (`ShowOverFullscreenApps`, `HideForApps`).
 
 ### Live activities
 
