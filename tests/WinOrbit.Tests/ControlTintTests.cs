@@ -86,30 +86,6 @@ public class ControlCentrePiecesTests
     public void The_level_of_a_slider_shows_on_dark_and_on_light_glass(bool colourful, bool dark) =>
         Assert.True(ColorMath.Contrast(ControlTint.Level(colourful, dark), ColorMath.Parse(dark ? "#232226" : "#D2D3DC")) >= 2.8);
 
-    [Theory]
-    [InlineData(1), InlineData(2), InlineData(3), InlineData(4), InlineData(5), InlineData(6), InlineData(7), InlineData(8)]
-    public void The_grid_is_full_whatever_is_chosen(int count)
-    {
-        var chosen = ControlTiles.All.Take(count).Select(x => x.Id).ToList();
-        var slots = ControlGrid.Place(chosen);
-        Assert.Equal(new[] { "wifi", "bt", "dnd", "airplane" }.Concat(chosen).Order(), slots.Select(s => s.Id).Order());
-        // The song takes two by two units, the sliders the whole third row: together with the switches every unit is used once.
-        var used = new List<(int, int)> { (0, 2), (0, 3), (1, 2), (1, 3) };
-        for (var c = 0; c < ControlGrid.Columns; c++) used.Add((2, c));
-        foreach (var s in slots)
-            for (var c = 0; c < s.Wide; c++) used.Add((s.Row, s.Column + c));
-        Assert.Equal(used.Count, used.Distinct().Count());
-        Assert.Equal(ControlGrid.Rows(count) * ControlGrid.Columns, used.Count);
-        Assert.All(used, u => { Assert.InRange(u.Item1, 0, ControlGrid.Rows(count) - 1); Assert.InRange(u.Item2, 0, ControlGrid.Columns - 1); });
-    }
-
-    [Fact]
-    public void Switches_keep_the_order_they_were_chosen_in()
-    {
-        List<string> chosen = ["a", "b", "c", "d", "e", "f", "g", "h"];
-        Assert.Equal(chosen, ControlGrid.Place(chosen).Where(s => chosen.Contains(s.Id)).OrderBy(s => s.Row).ThenBy(s => s.Column).Select(s => s.Id));
-    }
-
     [Fact]
     public void Big_and_small_pieces_turn_the_same_curve() =>
         Assert.Equal(ControlGrid.Radius(64, 1), ControlGrid.Radius(2 * 64 + ControlGrid.Gap, 2));

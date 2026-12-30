@@ -12,42 +12,21 @@ using WinOrbit.Design;
 namespace WinOrbit.Island;
 
 /// <summary>
-/// Where everything stands in the Control Centre: six columns of equal units with the same gap everywhere, so every
-/// edge lines up with another. Wi-Fi and Bluetooth take two units, the song two by two, each slider three.
+/// The measures of the Control Centre's grid (<see cref="ControlLayout"/> says what stands where): equal units with the
+/// same gap everywhere, so every edge lines up with another.
 /// </summary>
 internal static class ControlGrid
 {
-    internal const int Columns = 6;
     internal const double Gap = 10;
 
-    internal readonly record struct Slot(string Id, int Row, int Column, int Wide);
+    /// <summary>How long this many units are, with the gaps between them.</summary>
+    internal static double Span(int units, double unit) => units * unit + (units - 1) * Gap;
 
-    /// <summary>One or two chosen switches fit beside the song; then there is no fourth row.</summary>
-    internal static int Rows(int tiles) => tiles <= 2 ? 3 : 4;
+    /// <summary>One unit's length when this many share a side.</summary>
+    internal static double Unit(double length, int units) => Math.Max(1, (length - (units - 1) * Gap) / units);
 
-    /// <summary>
-    /// The place of each switch. Do not disturb, Airplane and the first chosen ones stand beside the song, the others
-    /// in the last row. Where there are fewer than fit, the first of them are two units wide, so no row has a hole.
-    /// </summary>
-    internal static List<Slot> Place(IReadOnlyList<string> tiles)
-    {
-        var beside = tiles.Count switch { <= 2 => tiles.Count, 3 => 0, 4 => 1, _ => 2 };
-        List<Slot> all = [new("wifi", 0, 0, 2), new("bt", 1, 0, 2)];
-        Fill(["dnd", "airplane", .. tiles.Take(beside)], row: 0, column: 4, across: 2, units: 4);
-        Fill([.. tiles.Skip(beside)], row: 3, column: 0, across: Columns, units: Columns);
-        return all;
-
-        void Fill(List<string> ids, int row, int column, int across, int units)
-        {
-            var at = 0;
-            for (var i = 0; i < ids.Count; i++)
-            {
-                var wide = i < units - ids.Count ? 2 : 1;
-                all.Add(new(ids[i], row + at / across, column + at % across, wide));
-                at += wide;
-            }
-        }
-    }
+    /// <summary>The unit something nearest to this distance from the grid's edge stands on.</summary>
+    internal static int At(double distance, double unit) => (int)Math.Round(distance / (unit + Gap));
 
     /// <summary>Corners for something this many units tall: half a unit, so big and small pieces turn the same curve.</summary>
     internal static double Radius(double height, int units) => (height - (units - 1) * Gap) / units / 2;
@@ -99,13 +78,15 @@ internal static class QuickIntro
 }
 
 /// <summary>
-/// A Control Centre switch in one of two shapes: a round button, or a pill two units wide with a disc, its name and its
-/// state. On, the disc turns white (or its colour) and nothing else changes. It sinks under the pointer and pops when it
-/// switches. Right-click (or the Menu key) opens its settings.
+/// A Control Centre switch in one of three shapes: a round button, a pill two units wide with a disc, its name and its
+/// state, or a block two by two with the same things in its corners. On, the disc turns white (or its colour) and
+/// nothing else changes. It sinks under the pointer and pops when it switches. Right-click (or the Menu key) opens its
+/// settings.
 /// </summary>
 public sealed class QuickSwitch : Grid
 {
-    private readonly bool _wide, _named;
+    private readonly ControlSize _size;
+    private readonly bool _wide, _named;   // wide: anything but the round button
     private readonly Border _cell = ControlGrid.Cell(), _hover = new() { Opacity = 0, IsHitTestVisible = false }, _fill = new() { Opacity = 0, IsHitTestVisible = false };
     private readonly Border? _well;   // the disc's place in a pill while it's off
     private readonly Grid _body, _disc = new() { IsHitTestVisible = false };
@@ -121,11 +102,12 @@ public sealed class QuickSwitch : Grid
     public event Action? Toggled;
     public event Action? Secondary;
 
-    /// <param name="wide">A pill two units wide, which always shows its name and state.</param>
+    /// <param name="size">The pill and the block always show their name and state.</param>
     /// <param name="named">A round button with its name under it.</param>
-    public QuickSwitch(string glyph, string label, bool wide = false, bool named = false)
+    internal QuickSwitch(string glyph, string label, ControlSize size = ControlSize.Small, bool named = false)
     {
-        _wide = wide;
+        _size = size;
+        var wide = _wide = size != ControlSize.Small;
         _named = named && !wide;
         _name = label;
         Focusable = true;
@@ -153,7 +135,6 @@ public sealed class QuickSwitch : Grid
         if (wide)
         {
             _label.FontSize = 12.5;
-            _label.MaxWidth = 130;
             _state = new TextBlock { FontSize = 10.5, TextTrimming = TextTrimming.CharacterEllipsis };
             _state.SetResourceReference(TextBlock.ForegroundProperty, "T.CellText2");
             _body.Children.Add(_words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Shrinks(_label, HorizontalAlignment.Left), _state } });
@@ -161,7 +142,6 @@ public sealed class QuickSwitch : Grid
         else if (_named)
         {
             _label.FontSize = 10.5;
-            _label.MaxWidth = 100;
             Children.Add(_under = Shrinks(_label, HorizontalAlignment.Center).With(v => { v.VerticalAlignment = VerticalAlignment.Top; v.MaxHeight = NameHeight; }));
         }
         AutomationProperties.SetName(this, label);
@@ -202,7 +182,23 @@ public sealed class QuickSwitch : Grid
     {
         var (w, h) = (size.Width, _named ? Math.Max(1, size.Height - NameHeight - 3) : size.Height);
         double disc;
-        if (_wide)
+        if (_size == ControlSize.Large)
+        {
+            // The disc in the top left corner, the words in the bottom left one, both as far in as the corner is round.
+            var corner = ControlGrid.Radius(Math.Min(w, h), 2);
+            var inset = Math.Round(corner * 0.45);
+            disc = Math.Round(Math.Min(w, h) * 0.38);
+            _disc.HorizontalAlignment = HorizontalAlignment.Left;
+            _disc.VerticalAlignment = VerticalAlignment.Top;
+            _disc.Margin = new Thickness(inset, inset, 0, 0);
+            _disc.Width = _disc.Height = disc;
+            _label.FontSize = ControlGrid.NameSize(h / 2) + 1;
+            _state!.FontSize = _label.FontSize - 2;
+            _words!.VerticalAlignment = VerticalAlignment.Bottom;
+            _words.Margin = new Thickness(inset + 3, 0, inset, inset + 1);
+            _cell.CornerRadius = _hover.CornerRadius = new CornerRadius(corner);
+        }
+        else if (_wide)
         {
             (disc, var inset) = DiscIn(w, h);
             _disc.HorizontalAlignment = HorizontalAlignment.Left;
@@ -230,10 +226,37 @@ public sealed class QuickSwitch : Grid
             disc = Math.Min(w, h);
             _body.Width = _body.Height = NearlySquare(w, h) ? disc : double.NaN;
         }
-        _cell.CornerRadius = _hover.CornerRadius = new CornerRadius(Math.Min(_named ? disc : w, h) / 2);
+        var room = _words is { } words ? w - words.Margin.Left - words.Margin.Right : w;
+        _label.MaxWidth = Cuts ? Math.Max(0, room) : Math.Max(room, _words is null ? 100 : 130);
+        if (_size != ControlSize.Large) _cell.CornerRadius = _hover.CornerRadius = new CornerRadius(Math.Min(_named ? disc : w, h) / 2);
         _fill.CornerRadius = new CornerRadius(disc / 2);
         if (_well is not null) _well.CornerRadius = _fill.CornerRadius;
+        if (_picture is not null) _picture.CornerRadius = _shade.CornerRadius = _fill.CornerRadius;
         FitIcon(_icon, Math.Round(disc * (_wide ? 0.5 : _named ? 0.4 : 0.36)));
+    }
+
+    /// <summary>A name that can be any length (a song) is cut off with dots; the fixed ones get a little smaller instead.</summary>
+    internal bool Cuts { get; init; }
+
+    private Border? _picture;
+    private readonly Border _shade = new() { Background = new SolidColorBrush(Color.FromArgb(0x73, 0, 0, 0)).Frozen() };
+
+    /// <summary>A picture on the disc (the song's cover), dimmed so the white icon on it always reads. Null takes it off.</summary>
+    internal void Show(ImageSource? picture)
+    {
+        if (picture is null)
+        {
+            if (_picture is null) return;
+            _disc.Children.Remove(_picture);
+            _picture = null;
+        }
+        else
+        {
+            if (_picture is null) _disc.Children.Insert(_disc.Children.IndexOf(_fill), _picture = new Border { Child = _shade });
+            _picture.Background = new ImageBrush(picture) { Stretch = Stretch.UniformToFill }.With(b => RenderOptions.SetBitmapScalingMode(b, BitmapScalingMode.HighQuality));
+        }
+        if (ActualHeight > 0) Fit(RenderSize);
+        Ink();
     }
 
     internal static bool NearlySquare(double width, double height) => Math.Max(width, height) < Math.Min(width, height) * 1.15;
@@ -252,6 +275,15 @@ public sealed class QuickSwitch : Grid
 
     /// <summary>While it's on, the name under the round button gives way to its state: the minutes left, the power mode.</summary>
     internal bool TellsState { get; init; }
+
+    /// <summary>Takes over from the same switch in another size, with nothing to be seen of the change but the size.</summary>
+    internal void Follow(QuickSwitch before)
+    {
+        (_on, Status, IsAvailable) = (before._on, before.Status, before.IsAvailable);
+        Label = before.Label;
+        _fill.Opacity = _on ? 1 : 0;
+        Ink();
+    }
 
     private void Say()
     {
@@ -297,7 +329,8 @@ public sealed class QuickSwitch : Grid
 
     private void Ink()
     {
-        if (_on && (_iconColour ?? (_fillColour is { } on ? ControlTint.GlyphOn(on) : null)) is { } ink) Paint(_icon, new SolidColorBrush(ink).Frozen());
+        if (_picture is not null) Paint(_icon, Brushes.White);
+        else if (_on && (_iconColour ?? (_fillColour is { } on ? ControlTint.GlyphOn(on) : null)) is { } ink) Paint(_icon, new SolidColorBrush(ink).Frozen());
         else Recolour(_icon, _on ? "T.OnAccent" : "T.Text");
     }
 
@@ -340,7 +373,7 @@ public sealed class QuickSwitch : Grid
         Toggled?.Invoke();
         if (_on != was && !Motion.Still)
         {
-            var kick = _wide ? 0.3 : 1;   // the same few pixels on a wide pill as on a disc
+            var kick = _wide ? 0.3 : 1;   // the same few pixels on something big as on a disc
             Springs.KickScale(_scale, 1 + (_on ? 0.1 : -0.06) * kick, 1, 0.34, 0.5);
         }
     }
@@ -420,8 +453,8 @@ public sealed class PillSlider : Grid
     /// <summary>The level being drawn (animates towards <see cref="Value"/>).</summary>
     public double Shown { get => (double)GetValue(ShownProperty); set => SetValue(ShownProperty, value); }
 
-    /// <param name="end">What stands at the far end: a bigger icon, or a round button of its own.</param>
-    public PillSlider(string glyph, string name, FrameworkElement end)
+    /// <param name="end">What stands at the far end: a bigger icon, or a round button of its own. A short one has nothing there.</param>
+    public PillSlider(string glyph, string name, FrameworkElement? end)
     {
         _name = name;
         Focusable = true;
@@ -457,7 +490,7 @@ public sealed class PillSlider : Grid
         _content = Ui.Grid("*,auto", "*,auto,auto,*");
         _content.Children.Add(head.At(1, 0));
         _content.Children.Add(bar.At(2, 0));
-        _content.Children.Add(isButton ? end.At(0, 1, 4) : end.At(2, 1));
+        if (end is not null) _content.Children.Add(isButton ? end.At(0, 1, 4) : end.At(2, 1));
         Children.Add(_content);
 
         SizeChanged += (_, e) =>
@@ -466,8 +499,8 @@ public sealed class PillSlider : Grid
             _cell.CornerRadius = new CornerRadius(Math.Min(e.NewSize.Width, h) / 2);
             label.FontSize = ControlGrid.NameSize(h) - 0.5;
             var (disc, inset) = QuickSwitch.DiscIn(e.NewSize.Width, h);
-            if (isButton) { end.Width = end.Height = disc; end.Margin = new Thickness(12, 0, 0, 0); }
-            else end.Margin = new Thickness(9, 3, 0, 0);
+            if (isButton) { end!.Width = end.Height = disc; end.Margin = new Thickness(12, 0, 0, 0); }
+            else if (end is not null) end.Margin = new Thickness(9, 3, 0, 0);
             _content.Margin = new Thickness(inset + 9, 0, isButton ? inset : inset + 7, 1);
         };
         _track.SizeChanged += (_, _) => Layout();

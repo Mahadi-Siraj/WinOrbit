@@ -244,7 +244,7 @@
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <Grid>
+                    <Grid x:Name="Header">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
@@ -255,10 +255,13 @@
                         <StackPanel Grid.Column="1" Margin="6,0,0,0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                             <Button x:Name="CentreButton" Style="{StaticResource Button.Icon}" Content="&#xE81D;" Width="30" Height="30" FontSize="12" ToolTip="{w:Text 'Centre the island'}" AutomationProperties.Name="{w:Text 'Centre the island'}" Visibility="Collapsed" Click="OnCentre"/>
                             <Button x:Name="PinButton" Style="{StaticResource Button.Icon}" Content="&#xE718;" Width="30" Height="30" FontSize="12" ToolTip="{w:Text 'Keep open'}" AutomationProperties.Name="{w:Text 'Keep open'}" Click="OnPin"/>
-                            <Button Style="{StaticResource Button.Icon}" Content="&#xE713;" Width="30" Height="30" FontSize="12" ToolTip="{w:Text 'Island settings'}" AutomationProperties.Name="{w:Text 'Island settings'}" Click="OnSettings"/>
+                            <Button x:Name="GearButton" Style="{StaticResource Button.Icon}" Content="&#xE713;" Width="30" Height="30" FontSize="12" ToolTip="{w:Text 'Island settings'}" AutomationProperties.Name="{w:Text 'Island settings'}" Click="OnSettings"/>
                             <Button Style="{StaticResource Button.Icon}" Content="&#xE70E;" Width="30" Height="30" FontSize="12" ToolTip="{w:Text 'Collapse (Esc)'}" AutomationProperties.Name="{w:Text 'Collapse'}" Click="OnCollapseClick"/>
                         </StackPanel>
                     </Grid>
+
+                    <!-- Edit the Control Centre: its tools stand where the tabs were (IslandWindow.ControlEdit.cs) -->
+                    <Border x:Name="ControlEditBar" Visibility="Collapsed"/>
 
                     <!-- Carry the open panel by the bar at its foot; it lies in the panel's own margin and takes no room -->
                     <Border x:Name="Grab" Grid.RowSpan="2" Panel.ZIndex="1" Width="140" Height="14" Margin="0,0,0,-14" HorizontalAlignment="Center" VerticalAlignment="Bottom" Background="Transparent" Cursor="SizeAll"

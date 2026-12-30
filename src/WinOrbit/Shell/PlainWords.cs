@@ -62,7 +62,7 @@ internal static class PlainWords
     private static readonly Dictionary<string, string> Extra = new()
     {
         ["island/Show the Dynamic Island"] = "notch",
-        ["island/Control Centre switches"] = "tiles buttons toggles choose add remove lock screen off timer screenshot",
+        ["island/Control Centre"] = "tiles switches buttons toggles choose add remove edit move drag resize size layout lock screen off timer screenshot",
         ["settings/Your place"] = "city town location coordinates latitude sunrise sunset moon sky",
         ["settings/Add-ons"] = "plugins extensions extras prayer times",
         ["island/Display"] = "monitor screen island second both",

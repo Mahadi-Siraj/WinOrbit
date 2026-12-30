@@ -371,10 +371,13 @@ public partial class IslandWindow : Window
         Height = wh * scale;
         Expanded.Width = ExpandedWidth - 28;
         FitTabsToSize();
-        if (_builtLabels is { } built && (built != S.ControlLabels || _builtSize != (ExpandedWidth, ControlsHeight) || !_builtTiles.SequenceEqual(ControlTiles.Shown(S.ControlTiles))))
+        var moved = !(_before ?? _layout).SequenceEqual(ControlLayout.Read(S.ControlLayout, S.ControlTiles));
+        if (_builtLabels is { } built && (moved || built != S.ControlLabels || _builtSize != (ExpandedWidth, ControlsHeight)))
         {
+            // Another profile, or Settings, laid it out anew: what could be undone here belongs to the old one.
+            if (moved) { _undoControls.Clear(); CloseControlEdit(); }
             BuildShortcuts();
-            if (_expanded && _tab == "controls") { LoadVolume(); LoadBrightness(); RefreshQuick(); UpdateNowPlaying(); }
+            if (_expanded && _tab == "controls") RefreshControls();
         }
         var was = _tab;
         BuildTabs();

@@ -380,6 +380,7 @@ public partial class IslandWindow
             case "notification": DemoNotification(); break;
             case "open": Expand(false); break;   // opens the panel (closes again on its own); for testing the morph
             case "tabs": Expand(false); EditTabs(); break;   // the island's tab chooser
+            case "controls": EditControls(); break;
             case { } page when page.StartsWith("open:", StringComparison.Ordinal)
                 && page[5..] is "media" or "system" or "controls" or "focus" or "calendar" or "weather" or "notes" or "clipboard" or "shelf" or "agents" or "usage" or "notifications" or "ai" or "wallpaper" or "day":
                 Expand(false); ShowTab(page[5..]); break;   // "open:controls": the panel on that page

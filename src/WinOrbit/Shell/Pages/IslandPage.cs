@@ -106,53 +106,20 @@ public sealed class IslandPage : PageBase
                 Kit.Btn("Automatic", () => { S.WallpaperFolder = ""; FolderNote(); Save(); }, tooltip: "Let the Wallpaper tab pick the folder")));
         System.Windows.Automation.AutomationProperties.SetName(folder, Lang.T("Wallpaper tab folder"));
         return Kit.Fold(Glyph.Tiles, "Island layout", "Which tabs it has, in which order, and how big it opens.", "Keep only what you use, in the order you like, at the size you like. On the island, ←/→ or the number keys switch between tabs.", Kit.FoldState.None,
-            size, tabs, wallpaperRow, ControlTilesRow(),
+            size, tabs, wallpaperRow, ControlsRow(),
             Kit.Row("Reset", "Standard size, every tab back in its usual order.", Kit.Btn("Reset layout", () => { S.TabOrder.Clear(); Resize(460, 290); Rebuild(); }), false));
     }
 
     private static void Save() { Hub.Store.Save(); Hub.Island.Apply(); }
 
-    /// <summary>Which switches the Control Centre has. Eight fit; while all places are taken the others wait.</summary>
-    private static UIElement ControlTilesRow()
-    {
-        var boxes = new WrapPanel { Margin = new Thickness(0, 2, 0, 10) };
-        var note = Ui.Text("", "Text.Caption");
-        var filling = false;
-        void Refresh()
+    /// <summary>The Control Centre is edited where it stands, on the island.</summary>
+    private UIElement ControlsRow() => Kit.Row("Control Centre", "Drag controls where you want them, make each one small, medium or large, take some out or add others. A long press on the Control Centre opens this too.", Kit.Buttons(
+        Kit.Btn("Edit on the island", () =>
         {
-            filling = true;
-            var shown = Island.ControlTiles.Shown(S.ControlTiles);
-            var full = shown.Count >= Island.ControlTiles.Most;
-            foreach (var box in boxes.Children.OfType<CheckBox>())
-            {
-                var on = shown.Contains((string)box.Tag);
-                box.IsChecked = on;
-                box.IsEnabled = on ? shown.Count > 1 : !full;
-            }
-            filling = false;
-            note.Text = full ? Lang.T("All eight places are taken. Switch one off to swap it for another.") : Lang.F($"{shown.Count} of eight places used. A new one goes to the end.");
-        }
-        foreach (var (id, name) in Island.ControlTiles.All)
-        {
-            var box = new CheckBox { Content = name, Tag = id, Width = 140, Margin = new Thickness(0, 5, 8, 5) };
-            void Switched(object s, RoutedEventArgs e)
-            {
-                if (filling) return;
-                if (Island.ControlTiles.With(S.ControlTiles, id, box.IsChecked == true) is { } now) { S.ControlTiles = now; Save(); }
-                Refresh();
-            }
-            box.Checked += Switched;
-            box.Unchecked += Switched;
-            boxes.Children.Add(box);
-        }
-        Refresh();
-        var all = new StackPanel();
-        all.Children.Add(Kit.Row("Control Centre switches", "The eight under the sliders. Wi-Fi, Bluetooth, Airplane and Don't disturb always stay.",
-            Kit.Btn("The usual eight", () => { S.ControlTiles = new(); Save(); Refresh(); }), false));
-        all.Children.Add(note);
-        all.Children.Add(boxes);
-        return all;
-    }
+            if (!Island.TabChoice.IsOn("controls")) { Island.TabChoice.Set("controls", true); Save(); Rebuild(); }
+            Hub.Island.EditControls();
+        }, Glyph.Edit),
+        Kit.Btn("Usual layout", () => { S.ControlLayout = new(); S.ControlTiles = new(); Save(); }, tooltip: "Put the Control Centre back as it was at first")), false);
 
     private System.Windows.Controls.Primitives.ToggleButton? _dayTab;
 

@@ -138,6 +138,7 @@ public partial class IslandWindow
     private void ShowTab(string id)
     {
         CloseTabEdit();
+        CloseControlEdit();
         if (_expanded && HeightFor(id) != HeightFor(_tab))
         {
             Expanded.Height = HeightFor(id) - 24;
@@ -147,6 +148,9 @@ public partial class IslandWindow
         if (id != "media") LandCover();   // the cover only flies to the player: on any other page it would hang over the buttons
         UpdateArtWash();
         Frost();
+        GearButton.Content = id == "controls" ? Glyph.Edit : Glyph.Settings;
+        GearButton.ToolTip = id == "controls" ? Lang.T("Edit the Control Centre") : Lang.T("Island settings");
+        System.Windows.Automation.AutomationProperties.SetName(GearButton, (string)GearButton.ToolTip);
         _loadingUi = true;
         foreach (var rb in Tabs.Children.OfType<RadioButton>()) rb.IsChecked = (string)rb.Tag == id;
         _loadingUi = false;
@@ -172,7 +176,7 @@ public partial class IslandWindow
         switch (id)
         {
             case "media": UpdateMedia(); LoadVolume(); break;
-            case "controls": LoadVolume(); LoadBrightness(); RefreshQuick(); UpdateNowPlaying(); IntroQuick(); break;
+            case "controls": RefreshControls(); IntroQuick(); break;
             case "focus": UpdateFocus(); FWeek.Rise(); break;
             case "calendar": _calDay = DateTime.Today; CalAddHint.Text = AddHint; CalView.Select(_calDay); UpdateCalendar(); break;
             case "weather": ShowWeather(); break;

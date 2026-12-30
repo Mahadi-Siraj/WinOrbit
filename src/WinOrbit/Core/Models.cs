@@ -2,6 +2,15 @@ using System.Text.Json.Serialization;
 
 namespace WinOrbit.Core;
 
+/// <summary>One control's place in the Control Centre: its size ("Small", "Medium" or "Large") and its top left unit.</summary>
+public sealed class ControlPlace
+{
+    public string Id { get; set; } = "";
+    public string Size { get; set; } = "";
+    public int Row { get; set; }
+    public int Column { get; set; }
+}
+
 public sealed class IslandSettings
 {
     public bool Enabled { get; set; } = true;
@@ -96,7 +105,9 @@ public sealed class IslandSettings
     public bool WhiteControls { get; set; } = true;
     /// <summary>Names and states under the Control Centre switches; off shows round icon buttons only, like a phone.</summary>
     public bool ControlLabels { get; set; } = true;
-    /// <summary>The Control Centre switches to show, in order. Empty means the usual eight.</summary>
+    /// <summary>What the Control Centre holds, where and how big (edited on the island). Empty means the usual layout.</summary>
+    public List<ControlPlace> ControlLayout { get; set; } = new();
+    /// <summary>The switches chosen before 3.2, in order; the usual layout still begins with them. Empty means the usual eight.</summary>
     public List<string> ControlTiles { get; set; } = new();
     /// <summary>Windows notifications pop up on the island and list in a Notifications tab. Off by default.</summary>
     public bool Notifications { get; set; }
@@ -178,6 +189,7 @@ public sealed class IslandSettings
         c.Tune = new(Tune);
         c.TabOrder = [.. TabOrder];
         c.ControlTiles = [.. ControlTiles];
+        c.ControlLayout = [.. ControlLayout];   // a saved place is never changed, only replaced
         c.HideForApps = [.. HideForApps];
         c.ShowOverFullscreenApps = [.. ShowOverFullscreenApps];
         c.NotificationMuted = [.. NotificationMuted];

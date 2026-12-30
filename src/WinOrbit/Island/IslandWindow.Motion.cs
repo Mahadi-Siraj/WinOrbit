@@ -179,6 +179,7 @@ public partial class IslandWindow
     {
         if (!_expanded) return;
         CloseTabEdit();
+        CloseControlEdit();
         _expanded = false;
         Frost();
         SetPinned(false);
@@ -233,7 +234,7 @@ public partial class IslandWindow
     private void Poke() { if (_expanded) ArmCollapse(); }
 
     // A pointer resting on the open island (reading the weather, say) keeps it open; leaving starts the short count.
-    private bool BusyInside => _pinned || _menuOpen || _dragging || _seekDragging || Pill.IsMouseOver || NotesBox.IsKeyboardFocusWithin || CalAdd.IsKeyboardFocusWithin || _day?.Box?.IsKeyboardFocusWithin == true || _dayMenu is not null
+    private bool BusyInside => _pinned || _menuOpen || _dragging || _seekDragging || Pill.IsMouseOver || _editingControls && IsActive || NotesBox.IsKeyboardFocusWithin || CalAdd.IsKeyboardFocusWithin || _day?.Box?.IsKeyboardFocusWithin == true || _dayMenu is not null
         || (_tab == "ai" && (Hub.AiChat.Busy || TabAi.IsKeyboardFocusWithin));   // typing to the AI, or its answer is still coming
 
     /// <summary>Keyboard interaction is opt-in: only then does the island accept focus.</summary>
@@ -266,7 +267,12 @@ public partial class IslandWindow
         if (!_expanded) return;
         var typing = Keyboard.FocusedElement is TextBox;
         if (e.Key == Key.Escape && Keyboard.FocusedElement is WeatherThread { Holding: true }) return;   // it lets go of its hour first
-        if (e.Key == Key.Escape) { if (_editingTabs) ShowTab(_tab); else Collapse(); e.Handled = true; return; }
+        if (e.Key == Key.Escape) { if (_editingTabs) ShowTab(_tab); else if (_editingControls) CloseControlEdit(); else Collapse(); e.Handled = true; return; }
+        if (_editingControls)
+        {
+            if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control) { UndoControls(); e.Handled = true; }
+            return;
+        }
         if (typing) return;
         var tabs = ActiveTabs();
         var i = Math.Max(0, tabs.IndexOf(_tab));

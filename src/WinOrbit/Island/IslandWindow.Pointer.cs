@@ -139,6 +139,7 @@ public partial class IslandWindow
         }
         Add(Lang.T("Open WinOrbit"), () => App.Current.ShowMain("island"));
         Add(Lang.T("Choose tabs…"), EditTabs);
+        if (ActiveTabs().Contains("controls")) Add(Lang.T("Edit the Control Centre…"), EditControls);
         menu.Items.Add(new Separator());
         Add(Lang.T("Expand on hover"), () => { S.ExpandOnHover = !S.ExpandOnHover; Hub.Store.Save(); }, S.ExpandOnHover);
         Add(Lang.T("Auto-hide"), () => { S.AutoHide = !S.AutoHide; Hub.Store.Save(); Hub.Island.Apply(); }, S.AutoHide);

@@ -1011,7 +1011,7 @@ public class ControlCentreAccessibilityTests
         {
             try
             {
-                var tile = new WinOrbit.Island.QuickSwitch("", "Wi-Fi", wide: true) { Status = "Home network" };
+                var tile = new WinOrbit.Island.QuickSwitch("", "Wi-Fi", WinOrbit.Island.ControlSize.Medium) { Status = "Home network" };
                 var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(tile);
                 Assert.Equal(System.Windows.Automation.Peers.AutomationControlType.Button, peer.GetAutomationControlType());
                 Assert.Equal("Wi-Fi", peer.GetName());

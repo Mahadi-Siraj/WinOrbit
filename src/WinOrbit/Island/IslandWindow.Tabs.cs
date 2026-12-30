@@ -220,43 +220,73 @@ public partial class IslandWindow
     /// <summary>The Control Centre assembles itself from the top left to the bottom right, a beat apart.</summary>
     private void IntroQuick()
     {
+        if (_editingControls) return;
         var i = 0;
-        foreach (var row in QShortcuts.Children.OfType<UIElement>().GroupBy(Grid.GetRow).OrderBy(g => g.Key))
-            foreach (var el in row.OrderBy(Grid.GetColumn))
-                switch (el)
-                {
-                    case QuickSwitch s: s.Intro(i++); break;
-                    case PillSlider s: s.Intro(i++); break;
-                }
+        foreach (var p in _layout.OrderBy(p => p.Row).ThenBy(p => p.Column)) _boxes[p.Id].Intro(i++);
     }
+
     private PillSlider? _volPill, _brightPill;
-    private Press? _nowPlaying;
+    private Press? _nowPlaying;      // the song as a block
+    private QuickSwitch? _songSwitch;   // the song as a dot or a pill
     private (double, double) _builtSize;
     private bool _quickHooked;
     private bool? _builtLabels;
-    private List<string> _builtTiles = [];
+    private List<Placed> _layout = [];
+    private readonly Dictionary<string, ControlBox> _boxes = new();
 
     /// <summary>
-    /// The Control Centre on one pane: Wi-Fi and Bluetooth, the song that's playing, brightness and sound, and the
-    /// chosen switches, all on one grid (<see cref="ControlGrid"/>) that stretches with the island's open size
-    /// (Settings › Island layout).
+    /// The Control Centre on one pane, as laid out by the user (<see cref="ControlLayout"/>), on one grid that stretches
+    /// with the island's open size (Settings › Island layout).
     /// </summary>
     private void BuildShortcuts()
     {
         QShortcuts.Children.Clear();
-        QShortcuts.RowDefinitions.Clear();
         QShortcuts.ColumnDefinitions.Clear();
         _quick.Clear();
+        _boxes.Clear();
+        _before = null;
+        (_volPill, _brightPill, _nowPlaying, _songSwitch) = (null, null, null, null);
         _builtSize = (ExpandedWidth, ControlsHeight);
-        var labels = S.ControlLabels;
-        _builtLabels = labels;
-        _builtTiles = ControlTiles.Shown(S.ControlTiles);
-        for (var c = 0; c < ControlGrid.Columns * 2 - 1; c++)
+        _builtLabels = S.ControlLabels;
+        _layout = ControlLayout.Read(S.ControlLayout, S.ControlTiles);
+        for (var c = 0; c < ControlLayout.Columns * 2 - 1; c++)
             QShortcuts.ColumnDefinitions.Add(new ColumnDefinition { Width = c % 2 == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(ControlGrid.Gap) });
-        for (var r = 0; r < ControlGrid.Rows(_builtTiles.Count) * 2 - 1; r++)
-            QShortcuts.RowDefinitions.Add(new RowDefinition { Height = r % 2 == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(ControlGrid.Gap) });
-        void Put(UIElement el, int row, int column, int wide, int tall = 1) => QShortcuts.Children.Add(el.At(row * 2, column * 2, tall * 2 - 1, wide * 2 - 1));
+        SetControlRows();
+        if (_editingControls) AddFreeUnits();
+        foreach (var p in _layout) AddBox(p);
+        UpdateEditBar();
+        RetintQuick();
+        if (_quickHooked) return;
+        _quickHooked = true;
+        QuickControls.RadiosChanged += OnRadios;
+        Hub.Timers.Changed += OnFocusTile;
+        HookControlEdit();
+    }
 
+    private ControlBox AddBox(Placed p)
+    {
+        var box = _boxes[p.Id] = new ControlBox(p.Id);
+        Fill(box, p.Size);
+        box.Put(p);
+        if (_editingControls) Cover(box);
+        QShortcuts.Children.Add(box);
+        return box;
+    }
+
+    private void Fill(ControlBox box, ControlSize size) => box.Fill(box.Id switch
+    {
+        "media" => size == ControlSize.Large ? SongBlock() : SongSwitch(size),
+        "brightness" => BrightnessPill(size),
+        "volume" => VolumePill(size),
+        _ => Switch(box.Id, size),
+    });
+
+    /// <summary>Everything in the Control Centre shows what is true now.</summary>
+    private void RefreshControls() { LoadVolume(); LoadBrightness(); RefreshQuick(); UpdateNowPlaying(); UpdateCaptureTile(); }
+
+    private Grid SongBlock()
+    {
+        _songSwitch = null;
         _nowPlaying = new Press();
         var song = new Grid { Children = { ControlGrid.Cell(), _nowPlaying } };
         song.SizeChanged += (_, e) =>
@@ -266,116 +296,135 @@ public partial class IslandWindow
         };
         System.Windows.Automation.AutomationProperties.SetName(_nowPlaying, Lang.T("Media"));
         _nowPlaying.Pressed += () => ShowTab("media");
-        Put(song, 0, 2, 2, 2);
+        return song;
+    }
 
-        _brightPill = new PillSlider(Glyph.Brightness, Lang.T("Brightness"), QuickSwitch.Icon(Glyph.Brightness, 19));
-        _brightPill.ValueChanged += v => { QBrightness.Value = v; Poke(); };
-        Put(_brightPill, 2, 0, 3);
-        var mixer = new QuickSwitch(LineIcons.Sliders, Lang.T("Volume by app"));
-        mixer.ToolTip = Lang.T("Volume by app");
-        mixer.Toggled += () => { ShowMixer(true); Poke(); };
-        _quick["mixer"] = mixer;
-        _volPill = new PillSlider(Glyph.Volume, Lang.T("Volume"), mixer);
-        _volPill.ValueChanged += v => { QVolume.Value = v; Poke(); };
-        _volPill.Tapped += () => { OnMute(this, new RoutedEventArgs()); Poke(); };
-        _volPill.MouseRightButtonUp += (_, e) => { e.Handled = true; ShowMixer(true); };
-        _volPill.ToolTip = Lang.T("Volume · tap to mute · right-click for volume by app");
-        Put(_volPill, 2, 3, 3);
+    /// <summary>The song as a dot or a pill: its cover plays and pauses; a right-click opens the player.</summary>
+    private QuickSwitch SongSwitch(ControlSize size)
+    {
+        _nowPlaying = null;
+        var song = _songSwitch = new QuickSwitch(Glyph.Music, Lang.T("Media"), size, S.ControlLabels) { Cuts = true };
+        song.Toggled += () => { if (Hub.Media.HasTrack) { Hub.Media.PlayPause(); Poke(); } else ShowTab("media"); };
+        song.Secondary += () => ShowTab("media");
+        return song;
+    }
 
-        var slots = ControlGrid.Place(_builtTiles).ToDictionary(s => s.Id);
+    private PillSlider BrightnessPill(ControlSize size)
+    {
+        var pill = _brightPill = new PillSlider(Glyph.Brightness, Lang.T("Brightness"), size == ControlSize.Small ? null : QuickSwitch.Icon(Glyph.Brightness, 19));
+        pill.ValueChanged += v => { QBrightness.Value = v; Poke(); };
+        return pill;
+    }
 
-        void Add(string id, string glyph, string label, Action toggle, Action secondary)
+    private PillSlider VolumePill(ControlSize size)
+    {
+        QuickSwitch? mixer = null;
+        _quick.Remove("mixer");
+        if (size != ControlSize.Small)
         {
-            if (!slots.TryGetValue(id, out var slot)) return;
-            var t = new QuickSwitch(glyph, label, slot.Wide > 1, labels) { Status = "…", TellsState = id is "focus" or "timer" or "power" };
-            t.Toggled += toggle;
-            t.Secondary += () => { secondary(); if (id is not ("focus" or "timer")) Collapse(); };
-            _quick[id] = t;
-            Put(t, slot.Row, slot.Column, slot.Wide);
+            mixer = _quick["mixer"] = new QuickSwitch(LineIcons.Sliders, Lang.T("Volume by app")) { ToolTip = Lang.T("Volume by app") };
+            mixer.Toggled += () => { ShowMixer(true); Poke(); };
         }
-        Add("wifi", LineIcons.WiFi, Lang.T("Wi-Fi"), () => ToggleRadio("wifi", RadioKind.WiFi), () => OpenUri("ms-settings:network-wifi"));
-        Add("bt", LineIcons.Bluetooth, Lang.T("Bluetooth"), () => ToggleRadio("bt", RadioKind.Bluetooth), () => OpenUri("ms-settings:bluetooth"));
-        // Windows offers apps no way to switch these; the tile shows what it can and opens the right place.
-        Add("airplane", LineIcons.Airplane, Lang.T("Airplane"), () => { OpenUri("ms-settings:network-airplanemode"); Collapse(); }, () => OpenUri("ms-settings:network-airplanemode"));
-        Add("dnd", LineIcons.Moon, Lang.T("Don't disturb"), () => { OpenUri("ms-actioncenter:"); Collapse(); }, () => OpenUri("ms-settings:notifications"));
-        Add("night", LineIcons.Sunset, Lang.T("Night light"), () =>
-        {
-            var on = !(_quick["night"].IsOn);
-            if (QuickControls.SetNightLight(on)) SetTile("night", on, on ? Lang.T("On") : Lang.T("Off"));
-            else OpenUri("ms-settings:nightlight");
-        }, () => OpenUri("ms-settings:nightlight"));
-        Add("dark", LineIcons.Contrast, Lang.T("Dark mode"), () =>
-        {
-            var dark = !QuickControls.WindowsDark;
-            if (QuickControls.SetWindowsDark(dark)) SetTile("dark", dark, dark ? Lang.T("Dark") : Lang.T("Light"));
-            else { OpenUri("ms-settings:colors"); Collapse(); }
-        }, () => OpenUri("ms-settings:colors"));
-        Add("saver", LineIcons.Leaf, Lang.T("Energy saver"), () => { OpenUri("ms-settings:batterysaver"); Collapse(); }, () => OpenUri("ms-settings:batterysaver"));
-        Add("power", LineIcons.Bolt, Lang.T("Power mode"), () =>
-        {
-            // Balanced → Performance → Efficiency → Balanced
-            var i = QuickControls.PowerModeIndex() ?? 1;
-            var next = i == 1 ? 2 : i == 2 ? 0 : 1;
-            if (QuickControls.SetPowerMode(next)) RefreshQuick(); else OpenUri("ms-settings:powersleep");
-        }, () => OpenUri("ms-settings:powersleep"));
-        Add("mic", LineIcons.Mic, Lang.T("Microphone"), () =>
-        {
-            var muted = Audio.GetMicMute();
-            if (muted is null) { OpenUri("ms-settings:sound"); return; }
-            Hub.Island.ToggleMic(shown: true);
-            RefreshQuick();
-        }, () => { if (AudioDevices.List(microphones: true).Count > 1) ShowMixer(true); else OpenUri("ms-settings:sound"); });
-        Add("awake", LineIcons.Cup, Lang.T("Keep awake"), () =>
-        {
-            if (!QuickControls.SetKeepAwake(!QuickControls.KeepAwake)) Say(Glyph.Warning, Lang.T("Windows could not change Keep awake"), 4);
-            RefreshQuick();
-        }, () => OpenUri("ms-settings:powersleep"));
-        Add("focus", LineIcons.Target, Lang.T("Focus"), () =>
-        {
-            var t = Hub.Timers;
-            if (t.Running && t.Mode == TimerMode.Focus) t.Stop();
-            else { t.SetMode(TimerMode.Focus); t.Start(); }
-            RefreshQuick();
-        }, () => ShowTab("focus"));
-        Add("widgets", LineIcons.Grid, Lang.T("Widgets"), () =>
-        {
-            Hub.Settings.Layout.WidgetsVisible = !Hub.Settings.Layout.WidgetsVisible;
-            Hub.Store.Save();
-            Hub.Widgets.Apply();
-            RefreshQuick();
-        }, () => App.Current.ShowMain("widgets"));
-        Add("timer", LineIcons.Clock, Lang.T("Timer"), () =>
-        {
-            // One that is set stops or goes on here; without one the tab opens to set it.
-            var t = Hub.Timers;
-            if (t.IsActive && t.Mode == TimerMode.Countdown) { t.Toggle(); return; }
-            if (!t.IsActive) t.SetMode(TimerMode.Countdown);
-            ShowTab("focus");
-        }, () => { if (!Hub.Timers.IsActive) Hub.Timers.SetMode(TimerMode.Countdown); ShowTab("focus"); });
-        AddAction("photo", LineIcons.Frame, Lang.T("Screenshot"), Lang.T("Pick an area"), CaptureTile);
-        UpdateCaptureTile();
-        AddAction("lock", LineIcons.Lock, Lang.T("Lock"), Lang.T("This PC"), () => Interop.Native.LockWorkStation());
-        AddAction("screenoff", LineIcons.Screen, Lang.T("Screen off"), Lang.T("Until you move"), PowerMoves.ScreenOff);
-        AddAction("music", LineIcons.Note, Lang.T("Music Mode"), Lang.T("Full screen"), () => MusicMode.Open());
-        AddAction("skylight", LineIcons.Star, Lang.T("Skylight"), Lang.T("Full screen"), () => Skylight.Skylight.Open());
-        AddAction("dashboard", LineIcons.Grid, Lang.T("Dashboard"), Lang.T("Full screen"), Day.Dashboard.Open);
+        var pill = _volPill = new PillSlider(Glyph.Volume, Lang.T("Volume"), mixer);
+        pill.ValueChanged += v => { QVolume.Value = v; Poke(); };
+        pill.Tapped += () => { OnMute(this, new RoutedEventArgs()); Poke(); };
+        pill.MouseRightButtonUp += (_, e) => { e.Handled = true; ShowMixer(true); };
+        pill.ToolTip = Lang.T("Volume · tap to mute · right-click for volume by app");
+        return pill;
+    }
 
-        Add("profile", LineIcons.Layers, Lang.T("Profile"), ChooseProfile, () => App.Current.ShowMain("profiles"));
+    private QuickSwitch Switch(string id, ControlSize size)
+    {
+        var (_, glyph, label) = ControlLayout.Of(id);
+        var t = _quick[id] = new QuickSwitch(glyph, label, size, S.ControlLabels) { Status = "…", TellsState = id is "focus" or "timer" or "power" };
+        var (toggle, secondary) = Work(id);
+        t.Toggled += toggle;
+        t.Secondary += () => { secondary(); if (id is not ("focus" or "timer")) Collapse(); };
+        if (Does(id) is { } about) SetTile(id, false, about);
+        return t;
+    }
 
-        // Does something once, so it never lights up.
-        void AddAction(string id, string glyph, string label, string about, Action run)
-        {
-            Add(id, glyph, label, () => { Collapse(); run(); }, run);
-            SetTile(id, false, about);
-        }
+    /// <summary>What the ones say that do something once, so they never light up.</summary>
+    private static string? Does(string id) => id switch
+    {
+        "photo" => Lang.T("Pick an area"), "lock" => Lang.T("This PC"), "screenoff" => Lang.T("Until you move"),
+        "music" or "skylight" or "dashboard" => Lang.T("Full screen"), _ => null,
+    };
 
-        RetintQuick();
-        if (!_quickHooked)
+    /// <summary>What a click and a right-click on a switch do.</summary>
+    private (Action Toggle, Action Secondary) Work(string id)
+    {
+        return id switch
         {
-            _quickHooked = true;
-            QuickControls.RadiosChanged += OnRadios;
-            Hub.Timers.Changed += OnFocusTile;
-        }
+            "wifi" => (() => ToggleRadio("wifi", RadioKind.WiFi), Open("ms-settings:network-wifi")),
+            "bt" => (() => ToggleRadio("bt", RadioKind.Bluetooth), Open("ms-settings:bluetooth")),
+            // Windows offers apps no way to switch these; they show what they can and open the right place.
+            "airplane" => (() => { OpenUri("ms-settings:network-airplanemode"); Collapse(); }, Open("ms-settings:network-airplanemode")),
+            "dnd" => (() => { OpenUri("ms-actioncenter:"); Collapse(); }, Open("ms-settings:notifications")),
+            "saver" => (() => { OpenUri("ms-settings:batterysaver"); Collapse(); }, Open("ms-settings:batterysaver")),
+            "night" => (() =>
+            {
+                var on = !_quick["night"].IsOn;
+                if (QuickControls.SetNightLight(on)) SetTile("night", on, on ? Lang.T("On") : Lang.T("Off"));
+                else OpenUri("ms-settings:nightlight");
+            }, Open("ms-settings:nightlight")),
+            "dark" => (() =>
+            {
+                var dark = !QuickControls.WindowsDark;
+                if (QuickControls.SetWindowsDark(dark)) SetTile("dark", dark, dark ? Lang.T("Dark") : Lang.T("Light"));
+                else { OpenUri("ms-settings:colors"); Collapse(); }
+            }, Open("ms-settings:colors")),
+            "power" => (() =>
+            {
+                // Balanced → Performance → Efficiency → Balanced
+                var i = QuickControls.PowerModeIndex() ?? 1;
+                var next = i == 1 ? 2 : i == 2 ? 0 : 1;
+                if (QuickControls.SetPowerMode(next)) RefreshQuick(); else OpenUri("ms-settings:powersleep");
+            }, Open("ms-settings:powersleep")),
+            "mic" => (() =>
+            {
+                if (Audio.GetMicMute() is null) { OpenUri("ms-settings:sound"); return; }
+                Hub.Island.ToggleMic(shown: true);
+                RefreshQuick();
+            }, () => { if (AudioDevices.List(microphones: true).Count > 1) ShowMixer(true); else OpenUri("ms-settings:sound"); }),
+            "awake" => (() =>
+            {
+                if (!QuickControls.SetKeepAwake(!QuickControls.KeepAwake)) Say(Glyph.Warning, Lang.T("Windows could not change Keep awake"), 4);
+                RefreshQuick();
+            }, Open("ms-settings:powersleep")),
+            "focus" => (() =>
+            {
+                var t = Hub.Timers;
+                if (t.Running && t.Mode == TimerMode.Focus) t.Stop();
+                else { t.SetMode(TimerMode.Focus); t.Start(); }
+                RefreshQuick();
+            }, () => ShowTab("focus")),
+            "widgets" => (() =>
+            {
+                Hub.Settings.Layout.WidgetsVisible = !Hub.Settings.Layout.WidgetsVisible;
+                Hub.Store.Save();
+                Hub.Widgets.Apply();
+                RefreshQuick();
+            }, () => App.Current.ShowMain("widgets")),
+            "timer" => (() =>
+            {
+                // One that is set stops or goes on here; without one the tab opens to set it.
+                var t = Hub.Timers;
+                if (t.IsActive && t.Mode == TimerMode.Countdown) { t.Toggle(); return; }
+                if (!t.IsActive) t.SetMode(TimerMode.Countdown);
+                ShowTab("focus");
+            }, () => { if (!Hub.Timers.IsActive) Hub.Timers.SetMode(TimerMode.Countdown); ShowTab("focus"); }),
+            "photo" => Once(CaptureTile),
+            "lock" => Once(() => Interop.Native.LockWorkStation()),
+            "screenoff" => Once(PowerMoves.ScreenOff),
+            "music" => Once(() => MusicMode.Open()),
+            "skylight" => Once(() => Skylight.Skylight.Open()),
+            "dashboard" => Once(Day.Dashboard.Open),
+            _ => (ChooseProfile, () => App.Current.ShowMain("profiles")),
+        };
+
+        static Action Open(string uri) => () => OpenUri(uri);
+        (Action, Action) Once(Action run) => (() => { Collapse(); run(); }, run);
     }
 
     private void OnRadios() => Dispatcher.BeginInvoke(RefreshQuick);
@@ -408,8 +457,15 @@ public partial class IslandWindow
     /// <summary>The Control Centre's music block: artwork, title and artist, and the three buttons; or a quiet "Not playing".</summary>
     private void UpdateNowPlaying()
     {
-        if (_nowPlaying is null) return;
         var m = Hub.Media;
+        if (_songSwitch is { } small)
+        {
+            small.Label = m.HasTrack ? m.DisplayTitle : Lang.T("Media");
+            small.Status = !m.HasTrack ? Lang.T("Not playing") : m.Artist.Length > 0 ? m.Artist : m.Source;
+            small.Glyph = !m.HasTrack ? Glyph.Music : m.IsPlaying ? Glyph.Pause : Glyph.Play;
+            small.Show(m.HasTrack ? m.Art : null);
+        }
+        if (_nowPlaying is null) return;
         _nowPlaying.Background = S.AlbumTint && m.HasTrack && _artPalette is { } song ? WashBrush(song) : Brushes.Transparent;
         if (!m.HasTrack)
         {
@@ -680,6 +736,12 @@ public partial class IslandWindow
         PinButton.SetResourceReference(ForegroundProperty, on ? "T.Accent" : "T.Text");
     }
 
-    private void OnSettings(object s, RoutedEventArgs e) { Collapse(); App.Current.ShowMain("island"); }
+    /// <summary>On the Control Centre the same button edits it; what else there is to set is in the island's menu.</summary>
+    private void OnSettings(object s, RoutedEventArgs e)
+    {
+        if (_tab == "controls") { EditControls(); return; }
+        Collapse();
+        App.Current.ShowMain("island");
+    }
     private void OnCollapseClick(object s, RoutedEventArgs e) => Collapse();
 }

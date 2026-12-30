@@ -81,7 +81,7 @@ Last updated 30 December 2026. 3.1 is released; *(3.0)* and *(3.1)* mark the ver
 - [x] Live activities from your scripts and apps: progress, countdown, value *(3.0)* — [format](PIPE-PROTOCOL.md)
 
 ### Control Centre
-- [x] Five fixed buttons and eight tiles chosen from sixteen that switch the real setting (or open the right panel where Windows allows no switch)
+- [x] 23 controls to choose from, placed and sized as you like, that switch the real setting (or open the right panel where Windows allows no switch)
 - [x] Volume and brightness sliders
 - [x] Volume by app and an output device switch
 - [x] Phone-style layout *(3.0)*
@@ -281,9 +281,10 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 
 ### Control Centre and quick controls — [12 §40–42](research/12-design-activities-controls-widgets.md#40-control-centre)
 - [x] One framed, frosted pane with everything on one grid; switches that are on are white with a coloured icon, own colours as a choice *(after 3.1; 3.1 had separate pieces of glass)*
-- [ ] Two tile sizes; "↗" on tiles that only open Settings
-- [ ] Now-playing row at the top
-- [ ] Edit mode on the island itself to rearrange tiles (adding and removing is in settings)
+- [x] Three sizes for every control: dot, pill, block; three lengths for the sliders *(after 3.1)*
+- [ ] "↗" on tiles that only open Settings
+- [x] Now playing in the Control Centre, as a block, a pill or a dot
+- [x] Edit mode on the island itself: move, resize, add, remove, undo *(after 3.1)*
 - [x] Hotkey for the Control Centre (rebindable, none by default) *(3.0)*
 - [x] Microphone selector beside the output one; a mute goes along to the next microphone *(3.0)*
 - [ ] Projection mode button (Win+P panel)

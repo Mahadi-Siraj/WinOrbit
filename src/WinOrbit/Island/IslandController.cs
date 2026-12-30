@@ -340,6 +340,7 @@ public sealed class IslandController
     internal event Action? ShowingChanged;
     internal void TellShowing() => ShowingChanged?.Invoke();
     public void Centre() { foreach (var w in _windows) w.Centre(); }
+    public void EditControls() => Called()?.EditControls();
     public void Demo(string what)
     {
         if (what == "activity") { DemoActivity(); return; }
