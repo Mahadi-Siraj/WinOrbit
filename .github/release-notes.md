@@ -1,6 +1,6 @@
 ## WinOrbit — the Dynamic Island and desktop suite Windows deserves
 
-Free, open source (GPL-3.0), ~0.1 % CPU at idle, zero telemetry. Memory depends on what you turn on: about 105 MB private with the default settings, about 270 MB (and about 1.3 % CPU) with live glass over a moving wallpaper and a desktop full of widgets ([measurements](https://github.com/Mahadi-Siraj/WinOrbit/blob/main/docs/TEST-REPORT.md)).
+Free, open source (GPL-3.0), ~0.1 % CPU at idle, zero telemetry. Memory depends on what you turn on: about 125 to 200 MB private with the default settings, about 285 to 415 MB (and up to about 1.3 % CPU) with live glass over a moving wallpaper and a desktop full of widgets, highest just after the start ([measurements](https://github.com/Mahadi-Siraj/WinOrbit/blob/main/docs/TEST-REPORT.md)).
 
 ### Download
 | File | For |
@@ -12,6 +12,25 @@ Free, open source (GPL-3.0), ~0.1 % CPU at idle, zero telemetry. Memory depends 
 Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScreen warns, choose *More info → Run anyway*. [Code signing policy](https://github.com/Mahadi-Siraj/WinOrbit/blob/main/CODE_SIGNING_POLICY.md)
 
 ▶ **[Watch the demo on YouTube](https://youtube.com/shorts/y_mH75sHQvM)**: no download needed.
+
+### New in 3.1
+- 🎛️ **Control Centre in separate pieces of glass**: each group is its own block, like on a phone, and all of it can be reached by keyboard and read by a screen reader
+- 🎚️ **The shape beside a song hears bass, voice and treble**, in five looks: Bars, Mirror, Dots, Wave and Liquid. Switch on *Move with the music* and it follows what really plays
+- 🌈 **Music Mode's edge**: a glow, a visualizer, both or nothing
+- 🔔 **Reminders wait for you**: a reminder stays on the island until you answer it. Prefer it to go by itself? Switch off *Keep reminders until I answer*
+- 📅 **Your week starts when you say**: choose the first day, and the week row shows this week with today marked
+- 😴 **Rests when nobody is looking**: animations and checks stop while the island is tucked away, a full-screen app covers it or the screen is off
+- 🧠 **Gives memory back**: closed widgets and settings pages no longer keep theirs
+- 🪟 **Settings opens with its first picture**, not as an empty window
+- 🎙️ **The microphone dot goes when the app closes**, and the sound bars come back by themselves and follow quiet microphones too
+- 🎬 **Recordings end well** when the drive is nearly full or a screen is unplugged, run at the right speed on 75 and 144 Hz screens and keep their sound when you change the output
+- 🎤 **Lyrics return after an advert**, and the weather keeps its last report while you are offline
+- 👓 **Easier to read**: small text has more contrast on light looks
+- 🔒 **Safer**: a backup from somebody else can't point the Photos widget at another computer, and a held Enter can't confirm shutting down
+- ⭐ **A star button** in Settings, and one card that asks once
+- 🧹 **About 340 bugs fixed**: every file was read, then the app as one whole. Most were small. The two that mattered most: a full drive could lose a recording, and a backup from somebody else could reach another computer
+
+Tried on one desktop PC (Windows 11, one 60 Hz screen) and by 3,886 automatic tests. Not tried by hand: a laptop, a second screen, 75 and 144 Hz screens, Windows 10, a full drive, sleep.
 
 ### New in 3.0
 - 🌍 **In your language**: Spanish, French, German and Brazilian Portuguese, next to English. WinOrbit follows the language of Windows, and you can choose another in Settings. What you type in the launcher stays in English for now

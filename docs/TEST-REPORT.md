@@ -1,4 +1,4 @@
-# Test & performance report — WinOrbit 1.0 → 3.0
+# Test & performance report — WinOrbit 1.0 → 3.1
 
 **Test machine:** Windows 11 Home build 26300 · Intel Core i5-12400F (6C/12T) · NVIDIA GeForce GTX 1660 SUPER (driver 32.0.16.1047) · 16 GB RAM · NVMe SSD · one 1920×1080 display at 100 % scaling, 60 Hz · Wallpaper Engine running a black-and-white live wallpaper · Rainmeter tested with a throw-away **portable** Rainmeter 4.5.28 (official signed release) in a temporary folder, removed afterwards.
 
@@ -76,7 +76,7 @@ WinOrbit was measured on the owner's setup with live glass off for the recording
 
 Re-check after adding live activities (volume meter, privacy dot, reactive bars, lyrics, clipboard/shelf), release build, 60 s sampled 20 s after start: **0.113 % CPU, 56 MB average working set (max 65 MB), 18 threads, 0 TCP / 0 UDP**. Short sample, so it includes the tail of start-up, and the reactive bars run while music plays; the 5-minute figure above remains the reference.
 
-## 2. Automated tests — 3,512 passing (26 Dec 2026; 3,320 on 25 Dec, 1,377 on 23 Dec, 833 on 11 Dec, 322 on 20 Nov, 85 at 1.0)
+## 2. Automated tests — 3,886 passing (30 Dec 2026; 3,512 on 26 Dec, 3,320 on 25 Dec, 1,377 on 23 Dec, 833 on 11 Dec, 322 on 20 Nov, 85 at 1.0)
 
 **23 December 2026:** all 1,377 tests passed on the 3.0 branch, with Music Mode and the higher frame rates in. One timing test (`Short_waits_end_on_time`) had failed once while the PC was busy; it now allows for a busy PC.
 
@@ -200,15 +200,34 @@ Run on the files `tools/build-release.ps1` made, on the test PC only.
 
 Not tried: a clean PC or virtual machine, and everything in section 4. The builds are not code-signed.
 
-## 3c. Code health (26 December 2026)
+### Release check for 3.1 (30 December 2026)
+
+On the test PC only, release build. "% of a core" means one of its 12 threads.
+
+| Check | Result |
+|---|---|
+| Build and tests | ✅ 0 warnings, 3,886 of 3,886 passed |
+| Reading for bugs | ✅ Every file read, then the app as one whole; about 340 problems fixed, most of them small |
+| Idle, default settings, an ordinary second start, 3 minutes after a 60 s settle | ✅ 0.07 % of the processor (0.8 % of a core), 126–197 MB private, 54 MB working set, handles 1,001 → 980, no sockets |
+| Idle, default settings, 3.0 and 3.1 in turns | Same: 3.1 took 1.3 and 1.5 % of a core, 3.0 took 1.5 and 1.6 % |
+| 5 minutes while another app used the microphone, default settings | ✅ 5.9 % of a core; 3.0: 12.1 % |
+| Idle, full setup with live glass over a moving wallpaper, 3 minutes | ⚠️ 0.39 % of the processor (4.7 % of a core), 286–416 MB private, handles 1,570 → 1,550, no sockets. Memory is above the 150–200 MB budget, which is for the default settings |
+| Memory after turning widgets off and on and opening settings, 20 times each | ✅ 293 → 311 MB; 3.0: 318 → 764 MB. Measured before the last round of bug fixes |
+| All 12 settings pages and all widgets, dark and light | ✅ Look right, no error in the log |
+| Island hiding itself with two activities running, four edges | ✅ Hides, and comes up for a message |
+| Installer (9.8 MB) and portable zip (95.7 MB), tried with a copy under another name: install 3.0, upgrade while it runs, uninstall while it runs, clean install, install over a half-removed copy | ✅ Settings kept, one entry in the Apps list, nothing left behind. **Found and fixed on the way:** the uninstaller no longer closed a running WinOrbit, so files stayed behind and the next install got stuck. 3.0 did not have this |
+
+Not tried: most of the small fixes on screen (tests cover them where a test can), a laptop, a second screen, Windows 10, sleep and lock, a full drive, a real screen reader. The builds are not code-signed.
+
+## 3c. Code health (30 December 2026)
 
 | What | Value |
 |---|---|
-| App code | 79,200 lines of C# in 331 files, 1,700 lines of XAML in 4 files; no NuGet package |
-| Tests | 23,100 lines, 3,514 tests, all passing |
+| App code | 83,300 lines of C# in 384 files, 1,800 lines of XAML; no NuGet package |
+| Tests | 25,700 lines, 3,886 tests, all passing |
 | Build | 0 warnings, 0 errors; no warning switched off in the code; no `TODO`, `FIXME` or `HACK` |
 | Windows calls | All in `Interop/Native.cs` as `[LibraryImport]` |
-| Largest files | `Native.cs` 1,183 lines, `MusicMode.cs` 1,165, `DesktopPages.cs` 1,160, `Controls.xaml` 1,055 |
+| Largest files | `Native.cs` 1,213 lines, `Controls.xaml` 1,058, `LiveGlass.cs` 866, `IslandWindow.xaml.cs` 846 |
 
 Still untidy, none of it a known fault: the profile menu is built in three places. The other repeated code found here was folded into shared helpers the same day.
 

@@ -4,13 +4,14 @@
 
 ## The plan from here
 
-Updated 26 December 2026. This is the owner's call: change it here when it changes, and keep it short.
+Updated 30 December 2026. This is the owner's call: change it here when it changes, and keep it short.
 
 ### Where things stand
 
 * **3.0.0 is released** (26 Dec 2026). It's the public version. Everything new in it is in [`.github/release-notes.md`](../.github/release-notes.md), "New in 3.0".
-* **No new features since 25 Dec 2026.** The work now is making what is there solid: bugs, motion, speed, plain code and correct documents.
-* **Health:** 0 build warnings, 3,512 tests, all passing. Stress and frame-rate results are in the [test report](TEST-REPORT.md#3b-30-checks-december-2026).
+* **3.1.0 is prepared, not released** (30 Dec 2026): bug fixes, less work at rest, memory given back, a new Control Centre. Waiting for the owner's OK.
+* **Hardly any new features since 25 Dec 2026.** The work now is making what is there solid: bugs, motion, speed, plain code and correct documents.
+* **Health:** 0 build warnings, 3,886 tests, all passing. Stress and frame-rate results are in the [test report](TEST-REPORT.md#3b-30-checks-december-2026).
 * **Research:** [research/](research/README.md) answers the master question list (01–08) and the feature, UI and design inventory (09–14).
 
 ### What to do next, in order
@@ -21,7 +22,7 @@ After the owner's weekly allowance starts again on 29 December 2026:
 2. **Check by hand what no test can do** (with the owner, about half an hour): drag the island, files and tickets; Win+Shift+S with Live glass on; sleep and unlock; a real call; headphones; a video in the browser with lyrics.
 3. **Get 3.0 ready.** ✅ Release check (26 Dec). Still useful: new pictures for the README, Dependabot #5 merged or closed.
 4. **The short launch video**, calm product-launch style, about a minute. It comes before the release, so the release can link to it.
-5. ✅ **Release 3.0** (26 Dec 2026).
+5. ✅ **Release 3.0** (26 Dec 2026). Next: **3.1**, as soon as the owner says so.
 6. **Trust.** Microsoft Store listing, the SignPath application, the winget package, releases only from a tag with an approval click.
 7. **Reach.** A laptop, several monitors with mixed scaling, a weak PC and Windows 10. Beta testers.
 8. **Only then new things**, one at a time, each through the [admission test](PLAYBOOK.md#feature-admission-test) and the [scoring card](research/14-feature-decisions-and-inventory.md#74-feature-comparison-framework). First in line: an activity queue (one main, two side, "+N"), a device hub with honest battery data, the island following the pointer between monitors, an ARM64 build.

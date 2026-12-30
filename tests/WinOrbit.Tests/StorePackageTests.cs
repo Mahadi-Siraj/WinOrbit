@@ -257,6 +257,18 @@ public class StorePackageTests
         }
     }
 
+    [Theory]
+    [InlineData("if CurStep = ssInstall then")]
+    [InlineData("if CurUninstallStep = usUninstall then")]
+    public void Setup_and_the_uninstaller_first_close_a_running_copy(string step)
+    {
+        var script = File.ReadAllText(Path.Combine(RepoRoot(), "installer", "WinOrbit.iss"));
+        var at = script.IndexOf(step, StringComparison.Ordinal);
+        Assert.True(at > 0);
+        var next = script[at..].Split('\n').Skip(1).Select(l => l.Trim()).First(l => l is not ("begin" or "") && !l.StartsWith("//"));
+        Assert.Equal("CloseRunningCopy();", next);
+    }
+
     private static string RepoRoot()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)

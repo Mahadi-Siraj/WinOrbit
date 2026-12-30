@@ -34,6 +34,15 @@
   <br><sub>▶ <a href="https://youtube.com/shorts/y_mH75sHQvM">Watch WinOrbit 3.0 on YouTube</a> (58 seconds, with music; plays right in your browser)</sub>
 </p>
 
+## New in 3.1
+
+Mostly care: about 340 bugs fixed, and WinOrbit rests while nobody is looking.
+
+* **Control Centre in separate pieces of glass**, all of it within reach of the keyboard and a screen reader.
+* **The shape beside a song hears bass, voice and treble**, in five looks: Bars, Mirror, Dots, Wave and Liquid.
+* **Reminders wait** on the island until you answer them.
+* **Closed widgets and settings pages give their memory back.**
+
 ## New in 3.0
 
 <table>
@@ -165,7 +174,7 @@ Everything new, one line each, is in the [release notes](https://github.com/Maha
 
 People stack half a dozen tools to make Windows feel modern — a Dynamic Island app, Rainmeter, a volume-flyout replacement, a clipboard manager, a launcher, a night-light toggle. WinOrbit replaces them with **one** native app:
 
-* **Featherweight.** Under 0.1 % CPU at idle with the default settings. Private memory (everything WinOrbit has reserved, the stricter measure) was about 105 MB with the default settings and about 270 MB, with more just after the start, on a full setup with live glass, all island tabs and a desktop full of widgets, measured 26 December 2026. Live glass over a moving wallpaper also costs processor time: about 1.3 % on the test PC ([test report](docs/TEST-REPORT.md)). Native WPF on .NET 10 — no Electron, no WebView, **no third-party packages**. Almost everything is event-driven: Windows tells WinOrbit when something changes. The small exceptions: the lock-key alert checks three key lights about eight times a second, and — only if you have more than one keyboard — the keyboard-language card checks which keyboard is in use four times a second, and the optional Eyes glance reads where the pointer is while it's on screen.
+* **Featherweight.** About 0.1 % CPU at idle with the default settings. Private memory (everything WinOrbit has reserved, the stricter measure) was about 125 to 200 MB with the default settings and 285 to 415 MB on a full setup with live glass and a desktop full of widgets, highest just after the start, measured 30 December 2026. Live glass over a moving wallpaper also costs processor time: between 0.4 and 1.3 % on the test PC ([test report](docs/TEST-REPORT.md)). Native WPF on .NET 10 — no Electron, no WebView, **no third-party packages**. Almost everything is event-driven: Windows tells WinOrbit when something changes. The small exceptions: the lock-key alert checks three key lights about eight times a second, and — only if you have more than one keyboard — the keyboard-language card checks which keyboard is in use four times a second (both twice a second once nobody has touched the PC for a minute, and never while the screen is off or locked), and the optional Eyes glance reads where the pointer is while it's on screen.
 * **Private by design.** No telemetry, analytics or accounts. **Zero network connections by default**: weather, synced lyrics, the update check and AI chat with an online service are each off until you turn them on, and every request is shown in a ledger. AI chat with a model on your own PC, the AI usage meter, copy-text and notifications never go online.
 * **Free forever.** Open source under GPL-3.0 — every copy and fork has to stay free and open.
 * **No admin rights, no hacks.** Per-user install. No DLL injection, no system-file patching, nothing that weakens Windows security.
@@ -268,7 +277,7 @@ All changeable in Settings.
 | Switching the output device uses an undocumented Windows interface (`IPolicyConfig`, the one Sound settings uses; falls back to Settings) | ⚠️ |
 | Do not disturb, airplane mode and Energy Saver can't be switched by apps (Windows offers no API) — their tiles open the right panel | ⚠️ |
 | New in 3.0: copy text, screenshots and recording, Music Mode, live activities from scripts, AI chat, AI usage, notifications, palettes, game bar — checked on screen on the test PC, with a stress test on every screen edge ([test report](docs/TEST-REPORT.md)). Not tried yet: a real call, headphones, sleep, a laptop, a second screen | 🧪 |
-| Notifications outside the Microsoft Store version are checked every 2 seconds (10 during Do not disturb or a game), because Windows only sends change events to packaged apps | ⚠️ |
+| Notifications outside the Microsoft Store version are checked every 2 seconds (10 during Do not disturb or a game, not at all while the screen is off or locked), because Windows only sends change events to packaged apps | ⚠️ |
 | No FPS in the game bar: that needs code inside the game or admin rights, which WinOrbit refuses | ➖ |
 | See-through taskbar: impossible on Windows 11 without injecting into Explorer, which WinOrbit refuses to do | ➖ |
 

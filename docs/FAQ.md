@@ -20,14 +20,14 @@ Not by default. With default settings WinOrbit makes **no network connections at
 
 ## How much memory does it use? Task Manager shows a different number
 
-It depends on what you turn on. Measured with 3.0 on 26 December 2026:
+It depends on what you turn on. Measured with 3.1 on 30 December 2026, highest just after the start:
 
 | Setup | Private memory |
 |---|---|
-| Default settings | about 105 MB |
-| Full setup: live glass over a moving wallpaper, all island tabs, a desktop full of widgets | about 270 MB; up to 420 MB in the first minutes |
+| Default settings | 125 to 200 MB |
+| Full setup: live glass over a moving wallpaper, all island tabs, a desktop full of widgets | 285 to 415 MB |
 
-Idle CPU stays under about 0.1 % with the default settings; live glass over a moving wallpaper takes about 1.3 %. Task Manager's default *Memory* column shows a smaller "active private working set", so it often reads lower than these figures. Opening the settings window raises memory for a while; closing it lets Windows take that back. **About & Diagnostics** shows WinOrbit's own numbers. Details: [test report](TEST-REPORT.md).
+Idle CPU is about 0.1 % with the default settings; live glass over a moving wallpaper takes between 0.4 and 1.3 %. Task Manager's default *Memory* column shows a smaller "active private working set", so it often reads lower than these figures. Opening the settings window raises memory for a while; closing it lets Windows take that back. **About & Diagnostics** shows WinOrbit's own numbers. Details: [test report](TEST-REPORT.md).
 
 ## Does it work on Windows 10?
 
@@ -61,7 +61,7 @@ Windows offers apps no way to switch these, so those tiles open the right Window
 
 ## Notifications on the island: why a short delay?
 
-The GitHub version asks Windows for new notifications every 2 seconds (10 during Do not disturb or a game), because Windows only sends change events to Store-installed apps. The Microsoft Store version is told straight away. Windows asks once whether WinOrbit may read notifications.
+The GitHub version asks Windows for new notifications every 2 seconds (10 during Do not disturb or a game, not at all while the screen is off or locked), because Windows only sends change events to Store-installed apps. The Microsoft Store version is told straight away. Windows asks once whether WinOrbit may read notifications.
 
 ## Is the AI chat free? Where does my key go?
 

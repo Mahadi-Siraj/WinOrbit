@@ -3,7 +3,7 @@
 
 #define AppName "WinOrbit"
 #ifndef AppVersion
-  #define AppVersion "3.0.0"
+  #define AppVersion "3.1.0"
 #endif
 #define AppExe "WinOrbit.exe"
 #ifndef PublishDir
@@ -110,12 +110,14 @@ begin
 end;
 
 // Asks the running copy to close and waits until it has: --quit itself comes back at once, while the other copy may
-// still be finishing a recording or saving.
+// still be finishing a recording or saving. A half-removed program can't start (Windows would show an error and setup
+// would wait for it), so it isn't asked.
 procedure CloseRunningCopy();
 var
   ResultCode, Waited: Integer;
 begin
-  if FileExists(ExpandConstant('{app}\WinOrbit.exe')) then
+  if FileExists(ExpandConstant('{app}\WinOrbit.exe')) and FileExists(ExpandConstant('{app}\WinOrbit.dll')) and
+     FileExists(ExpandConstant('{app}\WinOrbit.runtimeconfig.json')) then
     Exec(ExpandConstant('{app}\WinOrbit.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Waited := 0;
   while CheckForMutexes('WinOrbit.SingleInstance.v1') and (Waited < 40000) do
@@ -149,6 +151,8 @@ var
 begin
   if CurUninstallStep = usUninstall then
   begin
+    // First, or its files stay behind and it keeps running.
+    CloseRunningCopy();
     DataDir := ExpandConstant('{userappdata}\WinOrbit');
     if FileExists(DataDir + '\backups\windows-settings-backup.json') then
       if SuppressibleMsgBox('WinOrbit changed some Windows appearance settings (for example accent colour or taskbar options).' + #13#10#13#10 +

@@ -10,18 +10,25 @@ One list of what WinOrbit has and what it will get. GitHub shows the boxes as ch
 * New ideas go under **Ideas to consider** until they pass the [feature admission test](PLAYBOOK.md#feature-admission-test).
 * The order of work is in [ROADMAP.md › The plan from here](ROADMAP.md#the-plan-from-here). The reasons behind big calls are in [DECISIONS.md](DECISIONS.md).
 
-Last updated 26 December 2026. 3.0 is released; everything marked *(3.0)* is new in it.
+Last updated 30 December 2026. 3.0 is released; everything marked *(3.0)* is new in it. 3.1 is prepared, not released.
 
 ## Next up
+
+### Release 3.1
+
+- [x] Every file read for bugs, then the app as one whole; what was found is fixed (30 Dec 2026)
+- [x] Rests while tucked away, covered by a full-screen app or with the screen off; memory given back (30 Dec 2026)
+- [ ] Checks by hand, still open: dragging, Win+Shift+S, sleep, a real call, headphones
+- [ ] A week of daily use without a new fault
+- [ ] Ship 3.1
 
 ### Release 3.0
 
 - [x] Every bug of the December review fixed, animations and controls gone through (26 Dec 2026)
 - [x] Live glass drawn by the graphics card at rest: as smooth as without it on the test PC (26 Dec 2026)
 - [x] Stress test before and after
-- [ ] Checks by hand, still open: dragging, Win+Shift+S, sleep, a real call, headphones
-- [ ] `/code-review` in a fresh session (for 3.0.1)
-- [ ] The settings window is blank for about a tenth of a second when it opens (for 3.0.1)
+- [x] Code review of everything since 2.0 *(3.1)*
+- [x] The settings window no longer opens empty *(3.1)*
 - [x] Release checks (26 Dec 2026)
 - [x] Short launch video
 - [x] Ship 3.0 (26 Dec 2026)
