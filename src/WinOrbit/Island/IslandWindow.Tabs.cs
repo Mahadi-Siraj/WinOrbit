@@ -389,7 +389,8 @@ public partial class IslandWindow
             if (!t.IsActive) t.SetMode(TimerMode.Countdown);
             ShowTab("focus");
         }, () => { if (!Hub.Timers.IsActive) Hub.Timers.SetMode(TimerMode.Countdown); ShowTab("focus"); });
-        AddAction("photo", LineIcons.Frame, Lang.T("Screenshot"), Lang.T("Pick an area"), () => Capture.ScreenCapture.StartSoon("photo"));
+        AddAction("photo", LineIcons.Frame, Lang.T("Screenshot"), Lang.T("Pick an area"), CaptureTile);
+        UpdateCaptureTile();
         AddAction("lock", LineIcons.Lock, Lang.T("Lock"), Lang.T("This PC"), () => Interop.Native.LockWorkStation());
         AddAction("screenoff", LineIcons.Screen, Lang.T("Screen off"), Lang.T("Until you move"), PowerMoves.ScreenOff);
         AddAction("music", LineIcons.Note, Lang.T("Music Mode"), Lang.T("Full screen"), () => MusicMode.Open());

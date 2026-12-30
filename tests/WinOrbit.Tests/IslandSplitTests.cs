@@ -42,12 +42,33 @@ public class IslandSplitTests
     public void Neck_thins_as_they_part_and_is_gone_at_its_reach()
     {
         var touching = IslandWindow.NeckWaist(0, 19);
-        var near = IslandWindow.NeckWaist(7, 19);
+        var near = IslandWindow.NeckWaist(5, 19);
         var far = IslandWindow.NeckWaist(IslandWindow.NeckReach, 19);
         Assert.True(touching > near && near > 0);
         Assert.Equal(0, far);
         Assert.True(touching < 19);   // always a waist, never wider than the glass
         Assert.Equal(touching, IslandWindow.NeckWaist(-20, 19));   // overlapping: full neck
+    }
+
+    [Fact]
+    public void A_bubble_at_rest_has_no_neck_even_while_its_spring_settles()
+    {
+        Assert.Equal(0, IslandWindow.NeckWaist(IslandWindow.GapAtRest, 19));
+        Assert.Equal(0, IslandWindow.NeckWaist(IslandWindow.GapAtRest - 0.5, 19));
+    }
+
+    [Theory]
+    [InlineData(1, 39, 1, 39, 220, 20, 19)]      // top or bottom, the capsule: its whole rounded end
+    [InlineData(10, 30, 1, 39, 21, 20, 10)]      // a bubble still small: from its own middle, no thicker than it
+    [InlineData(1, 221, 1, 39, 38, 20, 19)]      // left, a round bubble under a wide capsule: over the bubble, not the capsule's middle
+    [InlineData(300, 520, 482, 520, 38, 501, 19)] // the same on the right
+    [InlineData(1, 221, 1, 161, 38, 81, 19)]     // left, a bubble with words: the middle of what they share
+    [InlineData(1, 39, 1, 221, 38, 20, 19)]      // and seen from the round bubble
+    public void The_neck_joins_the_two_where_they_meet_on_every_edge(double from, double to, double otherFrom, double otherTo, double along, double mid, double half)
+    {
+        var end = IslandWindow.NeckEnd(from, to, otherFrom, otherTo, along);
+        Assert.Equal(mid, end.Mid, 6);
+        Assert.Equal(half, end.Half, 6);
     }
 }
 

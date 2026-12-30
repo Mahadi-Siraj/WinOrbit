@@ -87,6 +87,7 @@ public static class ReminderCommand
         if (minute > 59) return null;
         var today = now.Date;
         var start = day == "tomorrow" ? today.AddDays(1) : today;
+        if (!explicitAt && !m.Groups[2].Success && !m.Groups[3].Success) return null;   // "remind me 3 books", "remind me 20 minutes before" are not times
 
         if (m.Groups[3].Success)
         {
@@ -95,7 +96,6 @@ public static class ReminderCommand
         }
         else if (!m.Groups[2].Success && hour is >= 1 and <= 12)
         {
-            if (!explicitAt) return null;                               // "remind me 3 books" is not a time
             if (day == "tomorrow") return start.AddHours(hour <= 6 ? hour + 12 : hour);
             var morning = today.AddHours(hour % 12);
             var evening = morning.AddHours(12);

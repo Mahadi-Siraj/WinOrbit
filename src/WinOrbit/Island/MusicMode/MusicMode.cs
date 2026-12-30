@@ -639,7 +639,8 @@ public sealed partial class MusicMode : Window
 
     private void OnMedia()
     {
-        if (_m.IsPlaying) Hub.Sleep.Wake();
+        // Only when it begins to play: a player that refused to pause goes on reporting, and nobody is awake.
+        if (_m.IsPlaying && !_played) Hub.Sleep.Wake();
         var m = _m;
         var artist = string.Join(" · ", new[] { m.Artist, m.Album }.Where(s => !string.IsNullOrWhiteSpace(s)));
         _title.Text = _bigTitle.Text = m.HasTrack ? m.DisplayTitle : Lang.T("Nothing is playing");

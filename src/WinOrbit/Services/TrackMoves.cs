@@ -35,7 +35,8 @@ internal static class TrackMoves
         if (q is "start over" or "from the start" or "from the beginning" or "restart song" or "restart the song" or "restart track") return new(To: TimeSpan.Zero);
         if (q is "normal speed" or "speed normal") return new(Rate: 1);
 
-        var speed = Regex.Match(q, @"^(?:(?:playback )?speed(?: to)? (?<n>\d(?:[.,]\d{1,2})?) ?[x×]?|(?<n>\d(?:[.,]\d{1,2})?) ?[x×] speed)$");
+        // [0-9]: \d takes every script's digits, and Parse only these.
+        var speed = Regex.Match(q, "^(?:(?:playback )?speed(?: to)? (?<n>[0-9](?:[.,][0-9]{1,2})?) ?[x×]?|(?<n>[0-9](?:[.,][0-9]{1,2})?) ?[x×] speed)$");
         if (speed.Success)
         {
             var rate = double.Parse(speed.Groups["n"].Value.Replace(',', '.'), CultureInfo.InvariantCulture);
@@ -52,9 +53,9 @@ internal static class TrackMoves
     /// <summary>"1:30", "1:02:30", "2 min"; a bare number is seconds where that can be meant.</summary>
     private static TimeSpan? Length(string text, bool bare)
     {
-        if (Regex.Match(text, @"^(?:(?<h>\d{1,2}):)?(?<m>\d{1,3}):(?<s>[0-5]\d)$") is { Success: true } clock)
+        if (Regex.Match(text, "^(?:(?<h>[0-9]{1,2}):)?(?<m>[0-9]{1,3}):(?<s>[0-5][0-9])$") is { Success: true } clock)
             return new TimeSpan(clock.Groups["h"].Success ? N(clock.Groups["h"]) : 0, N(clock.Groups["m"]), N(clock.Groups["s"]));
-        if (bare && Regex.IsMatch(text, @"^\d{1,3}$")) return TimeSpan.FromSeconds(int.Parse(text, CultureInfo.InvariantCulture));
+        if (bare && Regex.IsMatch(text, "^[0-9]{1,3}$")) return TimeSpan.FromSeconds(int.Parse(text, CultureInfo.InvariantCulture));
         return TimerCommand.Duration(text);
 
         static int N(Group g) => int.Parse(g.Value, CultureInfo.InvariantCulture);

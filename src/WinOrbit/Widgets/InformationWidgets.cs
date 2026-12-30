@@ -172,14 +172,14 @@ internal sealed class WeatherWidget : WidgetView
         _timer.Start();
     });
 
-    private void Draw(WeatherReport r)
+    internal void Draw(WeatherReport r)
     {
         {
             var p = Hub.Settings.Privacy;
             _body.Children.Clear();
             _room = Room;
             var unit = p.WeatherFahrenheit ? "°F" : "°C";
-            var (text, icon) = WeatherService.Describe(r.Code);
+            var (text, icon) = WeatherService.Describe(r.Code, r.IsDay);
             var place = string.IsNullOrWhiteSpace(p.WeatherPlace) ? Lang.T("Weather") : p.WeatherPlace;
             if (Line)
             {

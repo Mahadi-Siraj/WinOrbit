@@ -152,6 +152,9 @@ public partial class IslandWindow
     private bool _dragOut;
     private bool CardInteractive => _card && (_cardClick is not null || _cardFiles is not null || CardActions.Children.Count > 0 || _waitCard != 0);
 
+    /// <summary>Whether resting on the capsule opens the panel: not over a card you can act on, which would go before you could click it.</summary>
+    internal static bool HoverOpens(bool wanted, bool over, bool open, bool cardToActOn) => wanted && over && !open && !cardToActOn;
+
     private void SetCardActions(Action? onClick, IReadOnlyList<string>? files, IReadOnlyList<(string Glyph, string Name, Action Do)>? actions)
     {
         _cardClick = onClick;

@@ -118,6 +118,7 @@ internal sealed class CaptureOverlay : Window
         Focus();
     }
 
+    internal bool Chosen => _layer.Selection is not null;
     private static bool Video => ScreenCapture.VideoMode;
     private double PixelsPerDip => ActualWidth > 0 ? _shot.PixelWidth / ActualWidth : 1;
 
@@ -316,7 +317,16 @@ internal sealed class CaptureOverlay : Window
         {
             case Key.Escape:
                 e.Handled = true;
-                if (_layer.Selection is not null) { _layer.Select(null); Refresh(); return; }
+                if (_layer.Selection is not null)
+                {
+                    // Also in the middle of a drag: letting go of the button then takes nothing.
+                    _down = null;
+                    _dragging = false;
+                    ReleaseMouseCapture();
+                    _layer.Select(null);
+                    Refresh();
+                    return;
+                }
                 ScreenCapture.CloseAll();
                 return;
             case Key.Space:
@@ -365,6 +375,8 @@ internal sealed class CaptureOverlay : Window
             _layer.Select(sel, live: true);
             return;
         }
+        // Over to another screen: the keys come along, unless they still belong to an area chosen on the other one.
+        if (!IsActive && e.LeftButton == MouseButtonState.Released && !ScreenCapture.ChosenElsewhere(this)) TakeFocus();
         if (_bar.IsMouseOver) { _layer.Hover(null); return; }
         if (Video && _layer.Selection is { } s)
         {

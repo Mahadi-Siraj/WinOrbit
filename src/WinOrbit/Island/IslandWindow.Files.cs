@@ -84,12 +84,20 @@ public partial class IslandWindow
         ".zip", ".7z", ".rar", ".tar", ".gz",
     };
 
+    /// <summary>What to hand to Windows to open this file or folder; null when it is gone.</summary>
+    internal static string? OpenTarget(string path)
+    {
+        if (!Directory.Exists(path)) return File.Exists(path) ? path : null;
+        // The closing slash says "the folder": without it Windows may start a "report.exe" that lies beside a folder "report".
+        return Path.EndsInDirectorySeparator(path) ? path : path + Path.DirectorySeparatorChar;
+    }
+
     internal static void OpenFile(string path)
     {
         try
         {
-            if (!File.Exists(path)) return;
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            if (OpenTarget(path) is not { } target) return;
+            Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
         }
         catch (Exception ex) { Log.Warn("Open file: " + Log.Kind(ex)); }
     }

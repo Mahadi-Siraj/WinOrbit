@@ -247,6 +247,31 @@ public class RainmeterTests
     }
 
     [Fact]
+    public void A_variant_that_brings_its_own_code_asks_first_like_the_skin_itself()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "gw-v-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "A.ini"), "[Metadata]\nName=Plain\n");
+        File.WriteAllText(Path.Combine(dir, "B.ini"), "[M]\nMeasure=Plugin\nPlugin=SpotifyPlugin\n");
+        var skin = new RmSkin { Config = "S", Folder = dir, Variants = ["A.ini", "B.ini"], Name = "Plain" };
+        var (a, b) = (RainmeterService.ReadVariant(skin, "A.ini"), RainmeterService.ReadVariant(skin, "B.ini"));
+        Directory.Delete(dir, true);
+        Assert.Equal(new[] { "SpotifyPlugin" }, b.ThirdPartyPlugins);
+        Assert.False(skin.UsesPlugins);   // what is known about the skin itself stays
+
+        var prefs = new RainmeterPrefs();
+        Assert.False(Asks(a));
+        Assert.True(Asks(b));
+        skin.Active = true;               // it runs already: only another look of it
+        Assert.False(Asks(b));
+        skin.Active = false;
+        prefs.Recent.Add("S");
+        Assert.False(Asks(b));
+
+        bool Asks(RmSkin file) => WinOrbit.Shell.Pages.RainmeterPage.AsksFirst(skin, file, prefs);
+    }
+
+    [Fact]
     public void Links_and_folders_are_not_reported_as_programs()
     {
         Assert.Empty(RainmeterService.LaunchTargets("[\"http://rainmeter.net/discover\"]"));
@@ -451,6 +476,26 @@ public class SettingsTests
         Assert.Equal("night", ProfileService.CurrentTimeRule(rules, new DateTime(2026, 1, 2, 1, 0, 0))!.ProfileId);
         Assert.Equal("productivity", ProfileService.CurrentTimeRule(rules, new DateTime(2026, 1, 2, 9, 0, 0))!.ProfileId);
         Assert.Equal(new DateTime(2026, 1, 2, 22, 0, 0), ProfileService.NextOccurrence("22:00", new DateTime(2026, 1, 2, 9, 0, 0)));
+    }
+
+    [Theory]
+    [InlineData("-05:00")]
+    [InlineData("2.05:00")]
+    [InlineData("24:00:00")]
+    [InlineData("soon")]
+    [InlineData("")]
+    public void A_time_no_clock_shows_never_puts_a_rule_in_the_past(string saved)
+    {
+        Assert.False(ProfileService.TryTime(saved, out _));
+        foreach (var hour in new[] { 0, 12, 20, 23 })
+        {
+            var now = new DateTime(2026, 1, 2, hour, 30, 0);
+            var next = ProfileService.NextOccurrence(saved, now);
+            Assert.True(next > now && next <= now.AddDays(1), $"{next} at {now}");
+            Assert.Null(ProfileService.CurrentTimeRule([new TimeRule { Time = saved, ProfileId = "night" }], now));
+        }
+        Assert.True(ProfileService.TryTime("00:00", out _));
+        Assert.True(ProfileService.TryTime("23:59", out _));
     }
 
     [Theory]

@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using WinOrbit.Core;
 using WinOrbit.Design;
+using WinOrbit.Services;
 using Microsoft.Win32;
 
 namespace WinOrbit.Shell.Pages;
@@ -32,16 +33,17 @@ public sealed class ProfilesPage : PageBase
         var body = new StackPanel { IsEnabled = a.Enabled };
 
         body.Children.Add(Kit.ToggleRow("When a fullscreen app or game is running", "Switch to the chosen profile, and back again when it closes.", a.FullscreenRule, v => { a.FullscreenRule = v; Hub.Store.Save(); }, false, Glyph.Game));
-        body.Children.Add(Kit.Row("Fullscreen profile", null, Kit.Combo(names, Math.Max(0, ids.IndexOf(a.FullscreenProfileId)), i => { a.FullscreenProfileId = ids[i]; Hub.Store.Save(); })));
+        // A rule whose profile was deleted shows an empty box: it does nothing until another one is picked.
+        body.Children.Add(Kit.Row("Fullscreen profile", null, Kit.Combo(names, ids.IndexOf(a.FullscreenProfileId), i => { a.FullscreenProfileId = ids[i]; Hub.Store.Save(); })));
 
         body.Children.Add(Ui.Text(Lang.T("BY TIME OF DAY"), "Text.Label").With(t => t.Margin = new Thickness(0, 18, 0, 4)));
         foreach (var rule in a.TimeRules.ToList())
         {
             var time = new TextBox { Text = rule.Time, Width = 70, TextAlignment = TextAlignment.Center };
-            time.LostFocus += (_, _) => { if (TimeSpan.TryParse(time.Text, out var ts) && ts < TimeSpan.FromDays(1)) { rule.Time = $"{ts.Hours:00}:{ts.Minutes:00}"; time.Text = rule.Time; Hub.Store.Save(); Hub.Profiles.ArmTimeRules(); } else time.Text = rule.Time; };
+            time.LostFocus += (_, _) => { if (ProfileService.TryTime(time.Text, out var ts)) { rule.Time = $"{ts.Hours:00}:{ts.Minutes:00}"; time.Text = rule.Time; Hub.Store.Save(); Hub.Profiles.ArmTimeRules(); } else time.Text = rule.Time; };
             body.Children.Add(Kit.Row("At", null, Kit.Buttons(time,
                 Ui.Text(Lang.T("switch to"), "Text.Caption").With(t => t.VerticalAlignment = VerticalAlignment.Center),
-                Kit.Combo(names, Math.Max(0, ids.IndexOf(rule.ProfileId)), i => { rule.ProfileId = ids[i]; Hub.Store.Save(); }, 170),
+                Kit.Combo(names, ids.IndexOf(rule.ProfileId), i => { rule.ProfileId = ids[i]; Hub.Store.Save(); }, 170),
                 Ui.IconButton(Glyph.Delete, "Remove rule", () => { a.TimeRules.Remove(rule); Hub.Store.Save(); Hub.Profiles.ArmTimeRules(); Rebuild(); }))));
         }
         body.Children.Add(Kit.Btn("Add time rule", () => { a.TimeRules.Add(new TimeRule { Time = "22:00", ProfileId = "night" }); Hub.Store.Save(); Hub.Profiles.ArmTimeRules(); Rebuild(); }, Glyph.Add).With(b => { b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 6, 0, 0); }));
@@ -53,7 +55,7 @@ public sealed class ProfilesPage : PageBase
             proc.LostFocus += (_, _) => { rule.ProcessName = proc.Text.Trim(); Hub.Store.Save(); };
             body.Children.Add(Kit.Row("App", null, Kit.Buttons(proc,
                 Ui.Text("uses", "Text.Caption").With(t => t.VerticalAlignment = VerticalAlignment.Center),
-                Kit.Combo(names, Math.Max(0, ids.IndexOf(rule.ProfileId)), i => { rule.ProfileId = ids[i]; Hub.Store.Save(); }, 170),
+                Kit.Combo(names, ids.IndexOf(rule.ProfileId), i => { rule.ProfileId = ids[i]; Hub.Store.Save(); }, 170),
                 Ui.IconButton(Glyph.Delete, "Remove rule", () => { a.AppRules.Remove(rule); Hub.Store.Save(); Rebuild(); }))));
         }
         body.Children.Add(Kit.Btn("Add app rule", () =>

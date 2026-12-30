@@ -68,6 +68,10 @@ public class LevelCommandTests
     [InlineData("play store")]
     [InlineData("pause music after this song")]
     [InlineData("sound settings")]
+    [InlineData("volume \u0665\u0660")]        // other scripts' digits: a search, never a crash
+    [InlineData("brightness \u09EB\u09E6")]
+    [InlineData("volume up by \u06F5")]
+    [InlineData("spotify \u0663\u0660%")]
     public void Everything_else_stays_a_search(string q) => Assert.True(Read(q) is null or { Sure: false });
 
     [Fact]

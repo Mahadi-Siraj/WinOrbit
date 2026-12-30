@@ -47,6 +47,11 @@ public sealed class AppearancePage : PageBase
         var custom = new StackPanel { Visibility = t.AccentFromWallpaper ? Visibility.Collapsed : Visibility.Visible };
         custom.Children.Add(Kit.Row("Dark mode accent", null, darkAccent));
         custom.Children.Add(Kit.Row("Light mode accent", null, lightAccent));
+        var match = Kit.ToggleRow("Match my wallpaper", "Pick the accent from the wallpaper automatically and update it when the wallpaper changes.", t.AccentFromWallpaper, v =>
+        {
+            if (Hub.Theme.Current.AccentFromWallpaper != v) Hub.Theme.Edit(x => x.AccentFromWallpaper = v);   // a colour picked below has already changed it
+            custom.Visibility = v ? Visibility.Collapsed : Visibility.Visible;
+        }, false);
         var presets = new WrapPanel();
         foreach (var preset in AccentPresets.All)
         {
@@ -56,11 +61,15 @@ public sealed class AppearancePage : PageBase
             pick.SetResourceReference(StyleProperty, "Button.Icon");
             System.Windows.Automation.AutomationProperties.SetName(pick, Lang.F($"{Lang.T(preset.Name)} accent"));
             var chosen = preset;
-            pick.Click += (_, _) => ThemeSpread.Change(() => Hub.Theme.Edit(x =>
+            pick.Click += (_, _) =>
             {
-                x.AccentFromWallpaper = false; x.AccentDark = chosen.Dark; x.AccentLight = chosen.Light;
-                darkAccent.Color = ColorMath.Parse(chosen.Dark); lightAccent.Color = ColorMath.Parse(chosen.Light); custom.Visibility = Visibility.Visible;
-            }));
+                ThemeSpread.Change(() => Hub.Theme.Edit(x =>
+                {
+                    x.AccentFromWallpaper = false; x.AccentDark = chosen.Dark; x.AccentLight = chosen.Light;
+                    darkAccent.Color = ColorMath.Parse(chosen.Dark); lightAccent.Color = ColorMath.Parse(chosen.Light); custom.Visibility = Visibility.Visible;
+                }));
+                Kit.SwitchOf(match).IsChecked = false;
+            };
             presets.Children.Add(pick);
         }
         Children.Add(Kit.Open(Kit.Fold(Glyph.Personalize, "Accent colour", "Controls, progress and the glow in glass.", null, Kit.FoldState.None,
@@ -77,17 +86,17 @@ public sealed class AppearancePage : PageBase
             {
                 Hub.Settings.Island.ControlLabels = v; Hub.Store.Save(); Hub.Island.Apply();
             }, false),
-            Kit.ToggleRow("Match my wallpaper", "Pick the accent from the wallpaper automatically and update it when the wallpaper changes.", t.AccentFromWallpaper, v =>
-            {
-                Hub.Theme.Edit(x => x.AccentFromWallpaper = v);
-                custom.Visibility = v ? Visibility.Collapsed : Visibility.Visible;
-            }, false),
+            match,
             custom,
-            Kit.Row("Use a wallpaper colour", "Click a swatch to make it your accent.", HomePage.PaletteStrip(24, c => ThemeSpread.Change(() => Hub.Theme.Edit(x =>
+            Kit.Row("Use a wallpaper colour", "Click a swatch to make it your accent.", HomePage.PaletteStrip(24, c =>
             {
-                x.AccentFromWallpaper = false; x.AccentDark = ColorMath.Hex(ColorMath.ForMode(c, true)); x.AccentLight = ColorMath.Hex(ColorMath.ForMode(c, false));
-                darkAccent.Color = ColorMath.Parse(x.AccentDark); lightAccent.Color = ColorMath.Parse(x.AccentLight); custom.Visibility = Visibility.Visible;
-            })))))));
+                ThemeSpread.Change(() => Hub.Theme.Edit(x =>
+                {
+                    x.AccentFromWallpaper = false; x.AccentDark = ColorMath.Hex(ColorMath.ForMode(c, true)); x.AccentLight = ColorMath.Hex(ColorMath.ForMode(c, false));
+                    darkAccent.Color = ColorMath.Parse(x.AccentDark); lightAccent.Color = ColorMath.Parse(x.AccentLight); custom.Visibility = Visibility.Visible;
+                }));
+                Kit.SwitchOf(match).IsChecked = false;
+            })))));
 
         var fontIndex = Math.Max(0, Array.FindIndex(Fonts, f => f == t.FontFamily));
         var installed = new HashSet<string>(System.Windows.Media.Fonts.SystemFontFamilies.Select(f => f.Source), StringComparer.OrdinalIgnoreCase);

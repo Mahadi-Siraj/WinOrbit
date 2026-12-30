@@ -11,6 +11,8 @@ namespace WinOrbit.Services;
 /// <summary>A player found by its window rather than through the Windows media session.</summary>
 public sealed record WindowPlayer(IntPtr Hwnd, int Pid, string App, string Title, string Artist, bool Playing)
 {
+    /// <summary>Its program, without ".exe": tells whether a media session is this same player's.</summary>
+    public string Process { get; init; } = "";
     /// <summary>The file being played, when the player tells (classic Media Player) — used for album art.</summary>
     public string? File { get; init; }
     public string Album { get; init; } = "";
@@ -128,7 +130,7 @@ public sealed class WindowPlayers : IDisposable
         if (known.Suffix is null && Native.GetWindow(hwnd, 4) != IntPtr.Zero) return null;   // GW_OWNER: one of its dialogs, not the player
         var parsed = ParseTitle(Native.WindowText(hwnd), known.Suffix, known.App);
         if (parsed is null) return null;
-        var read = new WindowPlayer(hwnd, pid, known.App, parsed.Value.Title, parsed.Value.Artist, Current?.Hwnd == hwnd && Current.Playing);
+        var read = new WindowPlayer(hwnd, pid, known.App, parsed.Value.Title, parsed.Value.Artist, Current?.Hwnd == hwnd && Current.Playing) { Process = known.Process };
         // Still the same song: what VLC's window said about it stays until it says something new.
         return known.App == "VLC" && Current is { } now && now.Hwnd == hwnd && now.Title == read.Title && now.Artist == read.Artist
             ? now : read;
@@ -291,7 +293,7 @@ public sealed class WindowPlayers : IDisposable
         if (_wmp.Read() is not { } t) return null;
         return new WindowPlayer(_wmpHwnd != IntPtr.Zero ? _wmpHwnd : hwnd, pid, ClassicName, t.Title, t.Artist, t.Playing)
         {
-            File = t.File, Album = t.Album, Position = t.Position, At = _wmp.ReadAt, Duration = t.Duration, CanSeek = t.Duration > TimeSpan.Zero,
+            Process = "wmplayer", File = t.File, Album = t.Album, Position = t.Position, At = _wmp.ReadAt, Duration = t.Duration, CanSeek = t.Duration > TimeSpan.Zero,
         };
     }
 

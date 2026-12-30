@@ -35,6 +35,46 @@ public class OwnWordsTests
     [InlineData("{}", "file:///C:/x.exe", null)]
     public void What_is_typed_stays_inside_the_address(string step, string typed, string? address) => Assert.Equal(address, OwnWords.Link(step, typed));
 
+    private static readonly List<DayKind> Kinds = [new() { Id = "work", Name = "Work" }, new() { Id = "study", Name = "Study" }];
+
+    [Theory]
+    [InlineData("pause")]                              // nothing plays now, but it is still a step
+    [InlineData("play")]
+    [InlineData("next song")]
+    [InlineData("volume 20")]
+    [InlineData("mute discord")]                       // installed, but not in the mixer now
+    [InlineData("stop the music after this song")]
+    [InlineData("sleep timer off")]
+    [InlineData("stop")]
+    [InlineData("stop work")]
+    [InlineData("start study")]
+    public void A_phrase_is_understood_whatever_the_pc_is_doing(string step) => Assert.True(OwnWords.Understood(step, Kinds, true, () => ["Discord"]));
+
+    [Fact]
+    public void Only_phrases_that_mean_something_are_understood()
+    {
+        foreach (var step in new[] { "open sesame", "mute nobody", "Spotify", "stop everything" }) Assert.False(OwnWords.Understood(step, Kinds, true, () => ["Discord"]));
+        Assert.False(OwnWords.Understood("stop work", null, true, () => []));      // the day isn't in use
+    }
+
+    [Theory]
+    [InlineData("pause", null, false, false, true)]
+    [InlineData("play the music", null, true, false, true)]
+    [InlineData("play", null, false, false, false)]    // there was nothing to play
+    [InlineData("next song", null, false, false, false)]
+    [InlineData("volume 20", null, false, false, false)]
+    [InlineData("stop the music after this song", null, false, false, false)]
+    [InlineData("sleep timer off", null, false, false, true)]
+    [InlineData("sleep timer off", null, false, true, false)]
+    [InlineData("stop", null, false, false, true)]
+    [InlineData("stop work", null, false, false, true)]
+    [InlineData("stop work", "study", false, false, true)]
+    [InlineData("start work", "work", false, false, true)]
+    [InlineData("stop work", "work", false, false, false)]
+    [InlineData("start work", "study", false, false, false)]
+    public void A_step_with_nothing_to_do_worked_only_if_it_is_so_already(string step, string? tracked, bool playing, bool sleeping, bool so) =>
+        Assert.Equal(so, OwnWords.AlreadySo(step, WinOrbit.Day.DayWords.Read(step, Kinds, true), tracked, playing, sleeping));
+
     [Fact]
     public void The_longest_word_wins_and_only_some_take_more()
     {

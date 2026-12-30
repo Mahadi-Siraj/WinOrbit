@@ -239,6 +239,43 @@ public class OneLapTests
     });
 
     [Fact]
+    public void Changing_a_paused_timer_keeps_its_time_and_its_name() => SettingsDesk.Run(() =>
+    {
+        var t = Hub.Timers;
+        t.SetCountdown(TimeSpan.FromMinutes(20), "Tea");
+        t.Start();
+        t.Ago(TimeSpan.FromMinutes(12));
+        t.Stop();
+        t.Adjust(5);
+        Assert.Equal((TimeSpan.FromMinutes(25), "Tea", 13.0), (t.Total, t.Label, Math.Round(t.Remaining.TotalMinutes, 1)));
+        t.Adjust(-5);
+        t.Adjust(-5);
+        Assert.Equal((TimeSpan.FromMinutes(15), 3.0), (t.Total, Math.Round(t.Remaining.TotalMinutes, 1)));
+        t.Adjust(-5);   // twelve minutes are gone: there is no ten-minute timer to go back to
+        Assert.Equal((TimeSpan.FromMinutes(15), 3.0), (t.Total, Math.Round(t.Remaining.TotalMinutes, 1)));
+        t.SetCountdown(TimeSpan.FromHours(4));
+        t.Adjust(5);
+        Assert.Equal(TimeSpan.FromHours(4), t.Total);   // more never means less
+        t.Reset();
+    });
+
+    [Fact]
+    public void The_usual_lengths_are_still_there_after_a_restart() => SettingsDesk.Run(() =>
+    {
+        Assert.Equal((25, 5), (Hub.Timers.FocusMinutes, Hub.Timers.BreakMinutes));
+        Hub.Timers.SetMode(TimerMode.Focus, 50);
+        Hub.Timers.BreakMinutes = 10;
+        Hub.Timers.SetMode(TimerMode.Focus, 45, remember: false);
+        Hub.Store.Flush();
+        var next = new Store();
+        next.Load();
+        var t = new TimerService(next);
+        Assert.Equal((50, 10, TimeSpan.FromMinutes(50)), (t.FocusMinutes, t.BreakMinutes, t.Total));
+        var odd = System.Text.Json.JsonSerializer.Deserialize<GeneralSettings>("""{"FocusMinutes":0,"BreakMinutes":900}""")!;
+        Assert.Equal((1, 60), (odd.FocusMinutes, odd.BreakMinutes));
+    });
+
+    [Fact]
     public void Ten_more_is_focus_of_its_own_and_keeps_the_usual_length() => SettingsDesk.Run(() =>
     {
         var t = Hub.Timers;

@@ -57,6 +57,31 @@ public sealed class SaveReliabilityTests : IDisposable
     });
 
     [Fact]
+    public void A_copy_of_a_built_in_look_resets_to_that_look() => WpfTest.Run(() =>
+    {
+        var intensity = Motion.Intensity;
+        try
+        {
+            var engine = new ThemeEngine(_store, new WallpaperEngine(Dispatcher.CurrentDispatcher), new());
+            engine.Load();
+            var look = Presets.All.Last(p => p.AccentDark != Presets.All[0].AccentDark);
+            var copy = engine.SaveAsNew(look, "Copy");
+            Assert.Equal(look.Id, copy.BasedOn);
+            engine.Use(copy.Id);
+            engine.Edit(t => t.AccentDark = "#FF123456");
+            engine.ResetToBase();
+            Assert.Equal((copy.Id, "Copy", look.Id, look.AccentDark), (engine.Current.Id, engine.Current.Name, engine.Current.BasedOn, engine.Current.AccentDark));
+
+            Assert.Equal(look.Id, engine.SaveAsNew(engine.Current, "Copy of the copy").BasedOn);
+            var file = look.Clone();
+            file.BuiltIn = false;   // as an exported one says
+            Assert.Equal(look.Id, engine.SaveAsNew(file, "Imported").BasedOn);
+            Assert.Equal("", engine.SaveAsNew(new Theme { Id = "from-scratch" }, "Own").BasedOn);
+        }
+        finally { Motion.Intensity = intensity; }
+    });
+
+    [Fact]
     public void Pending_snapshots_coalesce_and_deleting_one_cancels_its_write() => WpfTest.Run(() =>
     {
         _ = Dispatcher.CurrentDispatcher;

@@ -164,7 +164,7 @@ public sealed class ProfileService
         var copy = Json.Clone(p);
 
         // Built-in profiles describe widgets with placeholder positions; place them on the primary display.
-        if (p.BuiltIn) LayoutBuiltIn(copy);
+        if (p.BuiltIn) { KeepNumbers(copy); LayoutBuiltIn(copy); }
         foreach (var w in copy.Widgets) if (string.IsNullOrEmpty(w.Monitor)) w.Monitor = Monitors.Primary.Device;
 
         s.ActiveThemeId = copy.ThemeId;
@@ -296,6 +296,27 @@ public sealed class ProfileService
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// The widgets of a built-in profile get the same numbers in every run. What is written in a widget is kept under
+    /// its number, so with the random ones a new widget has, the tasks would be out of reach after a restart.
+    /// </summary>
+    private static void KeepNumbers(Profile p)
+    {
+        var s = Hub.Settings;
+        foreach (var w in p.Widgets) w.Id = $"{p.Id}-{w.Kind}";
+        if (s.ActiveProfileId != p.Id) return;
+        // This profile was put on the desktop when the numbers were still random: its tasks come along. A copy, because
+        // the desktop kept for "Restore previous desktop" still has the old widget.
+        var tasks = Hub.Store.Data.Tasks;
+        foreach (var w in p.Widgets.Where(w => w.Kind == "tasks" && s.Widgets.All(o => o.Id != w.Id)))
+        {
+            if (tasks.TryGetValue(w.Id, out var has) && has is { Count: > 0 }) continue;
+            if (s.Widgets.Find(o => o.Kind == w.Kind) is not { } old || !tasks.TryGetValue(old.Id, out var list) || list is not { Count: > 0 }) continue;
+            tasks[w.Id] = Json.Clone(list);
+            Hub.Store.SaveData();
+        }
+    }
+
     private static void LayoutBuiltIn(Profile p)
     {
         var mon = Monitors.Primary;
@@ -391,9 +412,16 @@ public sealed class ProfileService
         _timeRules.Start();
     }
 
+    /// <summary>
+    /// A time of day. TimeSpan also reads "-05:00" and "2.05:00": such a rule would be due in the past, which the timer
+    /// refuses with an exception, and WinOrbit then can't start.
+    /// </summary>
+    internal static bool TryTime(string? text, out TimeSpan time) =>
+        TimeSpan.TryParse(text, CultureInfo.InvariantCulture, out time) && time >= TimeSpan.Zero && time < TimeSpan.FromDays(1);
+
     internal static DateTime NextOccurrence(string hhmm, DateTime now)
     {
-        if (!TimeSpan.TryParse(hhmm, CultureInfo.InvariantCulture, out var t)) t = TimeSpan.FromHours(22);
+        if (!TryTime(hhmm, out var t)) t = TimeSpan.FromHours(22);
         var today = now.Date + t;
         return today > now ? today : today.AddDays(1);
     }
@@ -404,7 +432,7 @@ public sealed class ProfileService
         TimeRule? best = null; var bestAt = DateTime.MinValue;
         foreach (var r in rules.Where(r => r.Enabled))
         {
-            if (!TimeSpan.TryParse(r.Time, CultureInfo.InvariantCulture, out var t)) continue;
+            if (!TryTime(r.Time, out var t)) continue;
             var at = now.Date + t;
             if (at > now) at = at.AddDays(-1);
             if (at > bestAt) { best = r; bestAt = at; }

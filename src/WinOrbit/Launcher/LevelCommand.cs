@@ -16,7 +16,8 @@ internal static class LevelCommand
     /// <param name="Sure">Two words or a number: nothing else can be meant. A bare "next" may still be an app's name.</param>
     internal sealed record Command(What What, int? To = null, int By = 0, string? App = null, bool Sure = true);
 
-    private const string Sound = "(?:volume|vol|sound)", Level = @"(?<n>\d{1,3}) ?(?:%|percent)?", To = "(?: to| at)?", Song = "(?:song|track|video)", Music = "(?:the )?(?:music|song|video)";
+    // [0-9]: \d takes every script's digits, int.Parse only these.
+    private const string Sound = "(?:volume|vol|sound)", Level = "(?<n>[0-9]{1,3}) ?(?:%|percent)?", To = "(?: to| at)?", Song = "(?:song|track|video)", Music = "(?:the )?(?:music|song|video)";
     private const int Step = 10;
 
     /// <param name="apps">The apps in Windows' mixer, asked for only when the line may name one.</param>
@@ -59,7 +60,7 @@ internal static class LevelCommand
         // One app: "spotify volume 30", "volume spotify 30", "spotify 30%". Without a sign or the word, "word 97" is a search.
         var one = Regex.Match(q, $"^(?<app>.+?) {Sound}{To} {Level}$");
         if (!one.Success) one = Regex.Match(q, $"^{Sound} (?:of |for )?(?<app>.+?){To} {Level}$");
-        if (!one.Success) one = Regex.Match(q, @"^(?<app>.+?)(?: to| at)? (?<n>\d{1,3}) ?(?:%|percent)$");
+        if (!one.Success) one = Regex.Match(q, "^(?<app>.+?)(?: to| at)? (?<n>[0-9]{1,3}) ?(?:%|percent)$");
         return one.Success && Percent(one) is { } n && App(one.Groups["app"].Value) is { } found ? new(What.Volume, n, App: found) : null;
 
         string? App(string typed) => typed.Length < 2 ? null

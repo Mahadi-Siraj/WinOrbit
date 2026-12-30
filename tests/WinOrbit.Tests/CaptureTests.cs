@@ -116,6 +116,13 @@ public class CaptureAreaEditingTests
         Assert.Equal(new Rect(160, 208, 80, 20), CaptureArea.PillAt(Sel, pill, screen, Rect.Empty));
     }
 
+    [Theory]
+    [InlineData(null, true)]        // the shortcut again
+    [InlineData("video", true)]
+    [InlineData("photo", false)]    // the island's Screenshot tile
+    [InlineData("text", false)]
+    public void Only_the_shortcut_or_video_ends_a_recording(string? mode, bool ends) => Assert.Equal(ends, ScreenCapture.EndsRecording(mode));
+
     [Fact]
     public void Moving_keeps_the_area_on_screen()
     {

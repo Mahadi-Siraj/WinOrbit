@@ -20,6 +20,15 @@ public class IslandPressAndDragTests
     public void A_press_acts_only_on_the_card_it_began_on(int pressed, int showing, bool drag, bool acts, string expected) =>
         Assert.Equal(expected, PressOn(pressed, showing, drag, acts).ToString());
 
+    [Theory]
+    [InlineData(true, true, false, false, true)]
+    [InlineData(true, true, false, true, false)]    // a card with buttons, a file or a click of its own keeps its place
+    [InlineData(true, false, false, false, false)]  // the pointer has gone
+    [InlineData(true, true, true, false, false)]    // open already
+    [InlineData(false, true, false, false, false)]  // switched off
+    public void Resting_on_the_capsule_never_takes_a_card_you_can_act_on(bool wanted, bool over, bool open, bool cardToActOn, bool opens) =>
+        Assert.Equal(opens, HoverOpens(wanted, over, open, cardToActOn));
+
     [Fact]
     public void A_drag_that_leaves_gives_back_the_tab_and_pin_from_before_it()
     {

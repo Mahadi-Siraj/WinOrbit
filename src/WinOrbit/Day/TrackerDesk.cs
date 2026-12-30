@@ -441,7 +441,7 @@ internal static class TrackerDesk
     private static bool Water()
     {
         var d = new Dialogs.DialogWindow("Water", 420);
-        double goal = Hub.Day.WaterGoal;
+        double goal = Math.Clamp(Hub.Settings.Day.WaterGoal, 1, 30);   // the usual one, also on a light day
         var row = Ui.Grid("150,*");
         row.Children.Add(Ui.Text(Lang.T("Glasses a day"), "Text.Body").With(t => t.VerticalAlignment = VerticalAlignment.Center));
         row.Children.Add(Kit.Slider(1, 20, goal, v => goal = v, v => $"{v:0}", 180, 1).With(s => AutomationProperties.SetName(s, Lang.T("Glasses a day"))).At(0, 1));

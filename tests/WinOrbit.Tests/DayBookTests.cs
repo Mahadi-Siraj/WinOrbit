@@ -377,6 +377,23 @@ public class DayBookTests
     });
 
     [Fact]
+    public void Half_the_water_is_enough_on_a_light_day_everywhere() => SettingsDesk.Run(() =>
+    {
+        var s = Hub.Settings.Day;
+        (s.WaterGoal, s.WaterEvery) = (8, 60);
+        for (var i = 0; i < 4; i++) Book.Sip();
+        Assert.Equal(8, Book.WaterGoal);
+        Book.SetLight(DateTime.Today, true);
+        Assert.Equal((4, true), (Book.WaterGoal, Book.State(Book.Kind(Trackers.Water), DateTime.Today).Done));
+        // No reminder is planned for the rest of the day.
+        Assert.True((bool)typeof(DayBook).GetField("_morning", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(Book)!);
+        Book.SetLight(DateTime.Today, false);
+        Assert.Equal((8, 8), (Book.WaterGoal, s.WaterGoal));
+        s.WaterEvery = 0;
+        Book.PlanWater();
+    });
+
+    [Fact]
     public void Old_files_load_with_an_empty_day()
     {
         var data = System.Text.Json.JsonSerializer.Deserialize<UserData>("{}")!;

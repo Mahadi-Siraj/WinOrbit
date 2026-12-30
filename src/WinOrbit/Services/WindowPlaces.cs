@@ -30,7 +30,7 @@ internal sealed class WindowPlaces
     }
 
     private CancellationTokenSource? _going;
-    private List<(IntPtr Window, Native.WINDOWPLACEMENT Place)>? _before;
+    private List<(IntPtr Window, Native.WINDOWPLACEMENT Place, double Scale)>? _before;
     internal bool CanUndo => _before is not null;
 
     // ------------------------------------------------------------------ keeping one
@@ -215,12 +215,12 @@ internal sealed class WindowPlaces
     {
         _going?.Cancel();
         if (_before is null) return;
-        foreach (var (window, was) in _before)
+        foreach (var (window, was, scale) in _before)
         {
             var place = was;
             place.flags = Native.WPF_ASYNCWINDOWPLACEMENT;
             if (place.showCmd == Native.SW_SHOWMINIMIZED) place.showCmd = Native.SW_SHOWMINNOACTIVE;
-            if (Native.IsWindow(window)) Native.SetWindowPlacement(window, ref place);
+            if (Native.IsWindow(window)) Put(window, place, scale);
         }
         _before = null;
     }
@@ -233,8 +233,9 @@ internal sealed class WindowPlaces
             var place = Native.WINDOWPLACEMENT.New();
             if (!Native.GetWindowPlacement(o.Window, ref place)) continue;
             // A window snapped to a side calls itself normal but remembers the place it had before: take where it really is.
-            if (place.showCmd == Native.SW_SHOWNORMAL && Native.GetWindowRect(o.Window, out var rect)) place.rcNormalPosition = Shift(rect, ScreenOf(o.Window), -1);
-            _before.Add((o.Window, place));
+            var screen = ScreenOf(o.Window);
+            if (place.showCmd == Native.SW_SHOWNORMAL && Native.GetWindowRect(o.Window, out var rect)) place.rcNormalPosition = Shift(rect, screen, -1);
+            _before.Add((o.Window, place, screen.Scale));
         }
     }
 
@@ -254,7 +255,18 @@ internal sealed class WindowPlaces
         place.flags = Native.WPF_ASYNCWINDOWPLACEMENT;        // an app that hangs doesn't hold up the others
         place.showCmd = where.Full ? Native.SW_SHOWMAXIMIZED : Native.SW_SHOWNOACTIVATE;
         place.rcNormalPosition = Shift(Pixels(where, screen.Work), screen, -1);
+        Put(window, place, screen.Scale);
+    }
+
+    /// <summary>
+    /// Moves a window. One that comes to a screen with other scaling usually resizes itself as it arrives, from the size it
+    /// was just given, so it is told a second time. Both wait in the window's own queue, in this order.
+    /// </summary>
+    private static void Put(IntPtr window, Native.WINDOWPLACEMENT place, double scale)
+    {
+        var again = ScreenOf(window).Scale != scale;
         Native.SetWindowPlacement(window, ref place);
+        if (again) Native.SetWindowPlacement(window, ref place);
     }
 
     /// <summary>It is where it belongs. The size may differ a little: many apps have a smallest size.</summary>

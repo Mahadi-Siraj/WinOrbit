@@ -479,9 +479,12 @@ public sealed class IslandPage : PageBase
         void Place()
         {
             place.Children.Clear();
-            place.Children.Add(Kit.Adv(Kit.SliderRow(Side ? "Vertical offset" : "Horizontal offset", "Distance from the middle of the edge. You can also drag the island.", -900, 900, S.OffsetX, v => { S.OffsetX = Math.Round(v); Save(); }, v => $"{v:0}")));
-            place.Children.Add(Kit.Adv(Kit.SliderRow(Lang.F($"Distance from {(S.Edge == "Top" ? Lang.T("top") : S.Edge == "Bottom" ? Lang.T("the taskbar") : Lang.T("the edge"))}"), null, 0, 120, S.OffsetY, v => { S.OffsetY = Math.Round(v); Save(); }, v => $"{v:0} px")));
-            place.Children.Add(Kit.Row("Centre the island", S.OffsetX == 0 ? "It's exactly centred now." : Lang.F($"It's {Math.Abs(S.OffsetX):0} px {(S.OffsetX < 0 ? (Side ? Lang.T("above") : Lang.T("left")) : (Side ? Lang.T("below") : Lang.T("right")))} of centre."),
+            // With an island on every display each has its own place: the sliders start at the first one's and move them all.
+            var spots = (S.Monitor == "all" ? Monitors.All().Select(m => m.Device) : [""]).Select(d => WinOrbit.Island.IslandWindow.OffsetOn(S, d)).ToList();
+            var far = spots.MaxBy(o => Math.Abs(o.X)).X;
+            place.Children.Add(Kit.Adv(Kit.SliderRow(Side ? "Vertical offset" : "Horizontal offset", "Distance from the middle of the edge. You can also drag the island.", -900, 900, spots[0].X, v => { WinOrbit.Island.IslandWindow.OffsetAll(S, x: Math.Round(v)); Save(); }, v => $"{v:0}")));
+            place.Children.Add(Kit.Adv(Kit.SliderRow(Lang.F($"Distance from {(S.Edge == "Top" ? Lang.T("top") : S.Edge == "Bottom" ? Lang.T("the taskbar") : Lang.T("the edge"))}"), null, 0, 120, spots[0].Y, v => { WinOrbit.Island.IslandWindow.OffsetAll(S, y: Math.Round(v)); Save(); }, v => $"{v:0} px")));
+            place.Children.Add(Kit.Row("Centre the island", far == 0 ? "It's exactly centred now." : Lang.F($"It's {Math.Abs(far):0} px {(far < 0 ? (Side ? Lang.T("above") : Lang.T("left")) : (Side ? Lang.T("below") : Lang.T("right")))} of centre."),
                 Kit.Btn("Centre now", () => { Hub.Island.Centre(); Place(); }, Glyph.Check, true)));
         }
         Place();
@@ -489,7 +492,7 @@ public sealed class IslandPage : PageBase
             Kit.ToggleRow("Show the Dynamic Island", null, S.Enabled, v => { S.Enabled = v; Save(); off.Visibility = v ? Visibility.Collapsed : Visibility.Visible; }, false),
             LookPictures.EdgeRow(Place),
             Kit.Row("Display", monitors.Count > 1 ? "With several displays each island can be dragged to its own position." : "Only one display is connected.",
-                Kit.Combo(monitorOptions, selected, i => { if (i - 2 < monitors.Count) { S.Monitor = i == 0 ? "primary" : i == 1 ? "all" : monitors[i - 2].Device; Save(); } })),
+                Kit.Combo(monitorOptions, selected, i => { if (i - 2 < monitors.Count) { S.Monitor = i == 0 ? "primary" : i == 1 ? "all" : monitors[i - 2].Device; Save(); Place(); } })),
             place,
             Kit.Adv(Kit.ToggleRow("Snap to centre while dragging", "An outline marks the exact centre and draws the island in when you drag it close.", S.SnapToCentre, v => { S.SnapToCentre = v; Save(); })),
             Kit.Adv(Kit.ToggleRow("Keep centred", "Dragging only changes the distance from the edge.", S.KeepCentred, v => { S.KeepCentred = v; if (v) Hub.Island.Centre(); Save(); Place(); })),

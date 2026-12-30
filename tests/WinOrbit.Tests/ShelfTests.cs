@@ -148,6 +148,24 @@ public class ShelfTests
         Assert.Equal(opens, IslandWindow.SafeToOpen(path));
 
     [Fact]
+    public void A_folder_on_the_shelf_opens_and_never_the_program_beside_it()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "wo-open-" + Guid.NewGuid().ToString("N"));
+        var folder = Path.Combine(root, "report");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var file = folder + ".exe";
+            File.WriteAllText(file, "");
+            Assert.Equal(folder + @"\", IslandWindow.OpenTarget(folder));
+            Assert.Equal(folder + @"\", IslandWindow.OpenTarget(folder + @"\"));
+            Assert.Equal(file, IslandWindow.OpenTarget(file));
+            Assert.Null(IslandWindow.OpenTarget(Path.Combine(root, "gone")));
+        }
+        finally { try { Directory.Delete(root, true); } catch { } }
+    }
+
+    [Fact]
     public async Task Shelf_add_remove_and_zip_work_on_real_files()
     {
         var root = Path.Combine(Path.GetTempPath(), "wo-shelf-" + Guid.NewGuid().ToString("N"));
@@ -268,6 +286,23 @@ public class ShelfTests
     [InlineData(0, 0, false)] [InlineData(42, 0, false)]
     public void Phone_photos_are_turned_upright(int orientation, int turn, bool mirror) =>
         Assert.Equal((turn, mirror), FileShelf.Upright(orientation));
+
+    [Theory]
+    [InlineData(1, 144, 96)]
+    [InlineData(6, 64, 96)]    // held upright, stored sideways
+    [InlineData(8, 64, 96)]
+    public void Tiles_show_phone_photos_upright(int orientation, int w, int h)
+    {
+        var path = Path.Combine(Path.GetTempPath(), "wo-thumb-" + Guid.NewGuid().ToString("N") + ".jpg");
+        try
+        {
+            SaveJpeg(path, 600, 400, orientation);
+            var thumb = FileShelf.Thumb(path);
+            Assert.Equal((w, h), (thumb.PixelWidth, thumb.PixelHeight));
+            Assert.True(thumb.IsFrozen);
+        }
+        finally { try { File.Delete(path); } catch { } }
+    }
 
     [Fact]
     public void See_through_pixels_go_onto_white_for_jpg()

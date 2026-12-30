@@ -236,7 +236,7 @@ public sealed class RainmeterPage : PageBase
                 foreach (var v in s.Variants)
                 {
                     var mi = new MenuItem { Header = v, IsChecked = s.Active && v == s.ActiveVariant };
-                    mi.Click += (_, _) => { Remember(s); R.Activate(s, v); Ui.After(900, () => { R.Scan(); RenderLibrary(); }); };
+                    mi.Click += (_, _) => Toggle(s, true, v);
                     menu.Items.Add(mi);
                 }
                 menu.PlacementTarget = variants; menu.IsOpen = true;
@@ -258,26 +258,39 @@ public sealed class RainmeterPage : PageBase
         Hub.Store.Save();
     }
 
-    private void Toggle(RmSkin s, bool on)
+    /// <summary>A skin that brings its own code or starts programs asks first, unless it runs already or you have used or starred it before.</summary>
+    /// <param name="file">What the variant about to load contains; the skin's own details are about another variant.</param>
+    internal static bool AsksFirst(RmSkin skin, RmSkin file, RainmeterPrefs prefs) =>
+        !skin.Active && (file.UsesPlugins || file.RunsCommands) && !prefs.Favourites.Contains(skin.Config) && !prefs.Recent.Contains(skin.Config);
+
+    private void Toggle(RmSkin s, bool on, string? variant = null)
     {
-        if (on && (s.UsesPlugins || s.RunsCommands) && !Hub.Settings.Rainmeter.Favourites.Contains(s.Config) && !Hub.Settings.Rainmeter.Recent.Contains(s.Config))
+        var file = on && variant is not null ? RainmeterService.ReadVariant(s, variant) : s;
+        if (on && AsksFirst(s, file, Hub.Settings.Rainmeter))
         {
-            var plugins = Lang.F($"loads third-party plugin code ({string.Join(", ", s.ThirdPartyPlugins)})");
-            var launches = (s.Launches.Count > 3 ? Lang.F($"can launch {string.Join(", ", s.Launches.Take(3))} and more") : Lang.F($"can launch {string.Join(", ", s.Launches.Take(3))}"));
-            var what = s.UsesPlugins && s.RunsCommands ? Lang.F($"{plugins} and {launches}") : s.UsesPlugins ? plugins : launches;
+            var plugins = Lang.F($"loads third-party plugin code ({string.Join(", ", file.ThirdPartyPlugins)})");
+            var launches = (file.Launches.Count > 3 ? Lang.F($"can launch {string.Join(", ", file.Launches.Take(3))} and more") : Lang.F($"can launch {string.Join(", ", file.Launches.Take(3))}"));
+            var what = file.UsesPlugins && file.RunsCommands ? Lang.F($"{plugins} and {launches}") : file.UsesPlugins ? plugins : launches;
             if (!Dialogs.Confirm("Activate this skin?", Lang.F($"“{s.DisplayName}” {what}. That is common for advanced skins, but only activate skins from sources you trust."), "Activate"))
             { Ui.After(10, RenderLibrary); return; }
         }
-        if (!RainmeterService.IsRunning) R.Start();
-        if (on) { Remember(s); R.Activate(s); } else R.Deactivate(s);
-        Ui.After(on && !RainmeterService.IsRunning ? 3000 : 1200, () =>
+        if (on) Remember(s);
+        // Its process is there at once, but it only takes commands when it has loaded: a cold start gets the same time as the Start button.
+        var cold = !RainmeterService.IsRunning;
+        if (cold) { R.Start(); Ui.After(2500, Send); } else Send();
+
+        void Send()
         {
-            R.Scan();
-            var now = R.Skins.FirstOrDefault(x => x.Config == s.Config);
-            if (on && now is { Active: false } && RainmeterService.IsRunning)
-                Dialogs.Message("The skin did not load", Lang.F($"Rainmeter did not activate “{s.DisplayName}”. The skin may have an error or need a plugin that isn't installed. Open it in Rainmeter's Manage window or check Rainmeter's log (Manage › About › Log) for details."));
-            RenderLibrary();
-        });
+            if (on) R.Activate(s, variant); else R.Deactivate(s);
+            Ui.After(1200, () =>
+            {
+                R.Scan();
+                var now = R.Skins.FirstOrDefault(x => x.Config == s.Config);
+                if (on && now is { Active: false } && RainmeterService.IsRunning)
+                    Dialogs.Message("The skin did not load", Lang.F($"Rainmeter did not activate “{s.DisplayName}”. The skin may have an error or need a plugin that isn't installed. Open it in Rainmeter's Manage window or check Rainmeter's log (Manage › About › Log) for details."));
+                if (cold) Rebuild(); else RenderLibrary();   // the page still says that Rainmeter is not running
+            });
+        }
     }
 
     private void PositionDialog(RmSkin s)

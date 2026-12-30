@@ -396,18 +396,26 @@ public sealed class MediaService : IPlayer
 
     /// <summary>
     /// Prefer the Windows media session (richer: art, timeline). Use a window-title player when there is no
-    /// session, or when that player is the one making sound while the session is paused.
+    /// session, or when that player is the one making sound while another app's session is paused.
     /// </summary>
     private bool UseWindowPlayer(GlobalSystemMediaTransportControlsSession? session, out WindowPlayer wp)
     {
         wp = _players?.Current!;
         if (wp is null || IsHidden(wp.App)) return false;
         if (session is null) return true;
-        bool sessionPlaying;
-        try { sessionPlaying = session.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing; }
+        try
+        {
+            var playing = session.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+            return PrefersWindow(wp, session.SourceAppUserModelId, playing, Pinned is not null);
+        }
         catch { return true; }
-        return wp.Playing && !sessionPlaying;
     }
+
+    /// <summary>Whether a player's window says more than the media session. Never over an app you picked.</summary>
+    internal static bool PrefersWindow(WindowPlayer window, string? sessionId, bool sessionPlaying, bool pinned) =>
+        window.Playing && !sessionPlaying && !pinned
+        // The same program: its session knows of a pause at once, its window only seconds after the last sound.
+        && !window.Process.Equals(Path.GetFileNameWithoutExtension(sessionId), StringComparison.OrdinalIgnoreCase);
 
     private static string FriendlySource(string? id)
     {

@@ -21,7 +21,8 @@ namespace WinOrbit.Island;
 /// </summary>
 public partial class IslandWindow
 {
-    internal const double GapAtRest = 8, NeckReach = 14;
+    // The neck lets go just before the bubble comes to rest, so it isn't tied to the capsule for good, nor again as the spring settles.
+    internal const double GapAtRest = 8, NeckReach = 7;
 
     public static readonly DependencyProperty SplitGapProperty = DependencyProperty.Register(nameof(SplitGap), typeof(double), typeof(IslandWindow),
         new PropertyMetadata(-38.0, (d, _) => ((IslandWindow)d).LayoutSplit()));
@@ -36,7 +37,7 @@ public partial class IslandWindow
     /// <summary>The capsule is showing a live activity that a short alert shouldn't push aside.</summary>
     private bool PillBusy => S.SplitAlerts && !_expanded && !_card && IsVisible && Pill.ActualWidth > 0
         && CNormal.Visibility == Visibility.Visible && CHud.Visibility != Visibility.Visible && CPeek.Visibility != Visibility.Visible
-        && (CMedia.Visibility == Visibility.Visible || CCall.Visibility == Visibility.Visible || CLeave.Visibility == Visibility.Visible || CTimer.Visibility == Visibility.Visible || CDay.Visibility == Visibility.Visible || CDownload.Visibility == Visibility.Visible);
+        && (CRec.Visibility == Visibility.Visible || CApp.Visibility == Visibility.Visible || CMedia.Visibility == Visibility.Visible || CCall.Visibility == Visibility.Visible || CLeave.Visibility == Visibility.Visible || CTimer.Visibility == Visibility.Visible || CDay.Visibility == Visibility.Visible || CDownload.Visibility == Visibility.Visible);
 
     private void InitSplit()
     {
@@ -64,6 +65,8 @@ public partial class IslandWindow
         Pill.SizeChanged += (_, _) => LayoutSplit();
         PillShift.Changed += (_, _) => LayoutSplit();
         PillScale.Changed += (_, _) => { if (SatelliteShowing) LayoutSplit(); };
+        // A neck that is gone must not keep the live picture under it up to date.
+        Bridge.IsVisibleChanged += (_, _) => { if (!Bridge.IsVisible) Hub.LiveGlass?.NotRead(Bridge); };
     }
 
     /// <summary>Match the capsule's edge, margin, shape and material.</summary>
@@ -231,6 +234,18 @@ public partial class IslandWindow
         return halfHeight * 0.78 * Math.Pow(s, 0.7);
     }
 
+    /// <summary>
+    /// Where the neck meets one of the two pieces, across the edge: its middle and half its thickness there. On the left
+    /// and right the pieces are far wider than they are deep and need not share a middle, so the neck is no thicker than
+    /// a rounded end and sits where the two lie over each other.
+    /// </summary>
+    internal static (double Mid, double Half) NeckEnd(double from, double to, double otherFrom, double otherTo, double along)
+    {
+        var half = Math.Min(to - from, along) / 2;
+        var shared = (Math.Max(from, otherFrom) + Math.Min(to, otherTo)) / 2;
+        return (Math.Max(from + half, Math.Min(shared, to - half)), half);
+    }
+
     private void DrawNeck()
     {
         var gap = SplitGap;
@@ -242,8 +257,8 @@ public partial class IslandWindow
         Rect pill, sat;
         try
         {
-            pill = Pill.TransformToAncestor(Bridge).TransformBounds(new Rect(Pill.RenderSize));
-            sat = Satellite.TransformToAncestor(Bridge).TransformBounds(new Rect(Satellite.RenderSize));
+            pill = Pill.TransformToAncestor(Root).TransformBounds(new Rect(Pill.RenderSize));
+            sat = Satellite.TransformToAncestor(Root).TransformBounds(new Rect(Satellite.RenderSize));
         }
         catch { return; }   // not in the tree yet
 
@@ -251,9 +266,8 @@ public partial class IslandWindow
         var side = SideEdge;
         Point P(double a, double c) => side ? new Point(c, a) : new Point(a, c);
         double pEnd = side ? pill.Bottom : pill.Right, sStart = side ? sat.Top : sat.Left;
-        double pMid = side ? (pill.Left + pill.Right) / 2 : (pill.Top + pill.Bottom) / 2;
-        double sMid = side ? (sat.Left + sat.Right) / 2 : (sat.Top + sat.Bottom) / 2;
-        double pHalf = (side ? pill.Width : pill.Height) / 2, sHalf = (side ? sat.Width : sat.Height) / 2;
+        var (pMid, pHalf) = side ? NeckEnd(pill.Left, pill.Right, sat.Left, sat.Right, pill.Height) : NeckEnd(pill.Top, pill.Bottom, sat.Top, sat.Bottom, pill.Width);
+        var (sMid, sHalf) = side ? NeckEnd(sat.Left, sat.Right, pill.Left, pill.Right, sat.Height) : NeckEnd(sat.Top, sat.Bottom, pill.Top, pill.Bottom, sat.Width);
         var waist = NeckWaist(gap, Math.Min(pHalf, sHalf));
         if (waist < 0.5) { Bridge.Visibility = Visibility.Collapsed; return; }
 

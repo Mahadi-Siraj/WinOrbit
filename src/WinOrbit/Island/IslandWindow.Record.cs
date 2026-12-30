@@ -41,7 +41,26 @@ public partial class IslandWindow
     private void OnRecordingChanged()
     {
         if (ScreenCapture.Recording && _expanded) Collapse(true);
+        UpdateCaptureTile();
         RefreshCompact();
+    }
+
+    private const string StopIcon = "M7,7 L17,7 L17,17 L7,17 Z";
+
+    private static void CaptureTile()
+    {
+        if (ScreenCapture.Recording) ScreenCapture.StopRecording();
+        else ScreenCapture.StartSoon("photo");
+    }
+
+    /// <summary>The Control Centre's Screenshot tile is the stop button while a recording runs, when no screenshot can be taken.</summary>
+    private void UpdateCaptureTile()
+    {
+        if (!_quick.TryGetValue("photo", out var tile)) return;
+        var recording = ScreenCapture.Recording;
+        tile.Label = recording ? Lang.T("Stop recording") : Lang.T("Screenshot");
+        tile.Status = recording ? Lang.T("Screen recording") : Lang.T("Pick an area");   // after the label: an icon's tooltip is made of both
+        if (tile is QuickTile quick) quick.Glyph = recording ? StopIcon : LineIcons.Frame;
     }
 
     /// <summary>Called from RefreshCompact.</summary>

@@ -283,6 +283,9 @@ public sealed class GeneralSettings
     public string WeekStart { get; set; } = "auto";
     /// <summary>Minutes without a touch after which the Skylight opens by itself (Music Mode has its own when music plays). 0: never.</summary>
     public int SkylightAway { get; set => field = Math.Clamp(value, 0, 60); }
+    /// <summary>The usual length of a focus block and of its break, in minutes.</summary>
+    public int FocusMinutes { get; set => field = Math.Clamp(value, 1, 240); } = 25;
+    public int BreakMinutes { get; set => field = Math.Clamp(value, 1, 60); } = 5;
     public string HotkeyIsland { get; set; } = "Ctrl+Alt+Space";
     public string HotkeyWidgets { get; set; } = "Ctrl+Alt+W";
     public string HotkeyMain { get; set; } = "Ctrl+Alt+G";

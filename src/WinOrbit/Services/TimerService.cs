@@ -10,13 +10,22 @@ public sealed class TimerService
 {
     public TimerMode Mode { get; private set; } = TimerMode.Focus;
     public bool Running { get; private set; }
-    public TimeSpan Total { get; private set; } = TimeSpan.FromMinutes(25);
+    public TimeSpan Total { get; private set; }
     public TimeSpan Elapsed => _banked + (Running ? DateTime.UtcNow - _startedAt : TimeSpan.Zero);
     public TimeSpan Remaining => Mode == TimerMode.Stopwatch ? Elapsed : (Total - Elapsed < TimeSpan.Zero ? TimeSpan.Zero : Total - Elapsed);
     public double Progress => Mode == TimerMode.Stopwatch || Total.TotalSeconds <= 0 ? 0 : Math.Clamp(Elapsed.TotalSeconds / Total.TotalSeconds, 0, 1);
     public bool IsActive => Running || _banked > TimeSpan.Zero;
-    public int FocusMinutes { get; set; } = 25;
-    public int BreakMinutes { get; set; } = 5;
+    /// <summary>Your usual lengths, kept in the settings.</summary>
+    public int FocusMinutes
+    {
+        get => _store.Settings.General.FocusMinutes;
+        set { if (value == FocusMinutes) return; _store.Settings.General.FocusMinutes = value; _store.Save(); }
+    }
+    public int BreakMinutes
+    {
+        get => _store.Settings.General.BreakMinutes;
+        set { if (value == BreakMinutes) return; _store.Settings.General.BreakMinutes = value; _store.Save(); }
+    }
     public int CompletedToday => _store.Data.Sessions.Count(s => s.Start.Date == DateTime.Today);
     public int MinutesToday => _store.Data.Sessions.Where(s => s.Start.Date == DateTime.Today).Sum(s => s.Minutes);
 
@@ -33,6 +42,7 @@ public sealed class TimerService
     public TimerService(Store store)
     {
         _store = store;
+        Total = TimeSpan.FromMinutes(FocusMinutes);
         _tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _tick.Tick += (_, _) => OnTick();
     }
@@ -55,11 +65,18 @@ public sealed class TimerService
         Changed?.Invoke();
     }
 
-    /// <summary>The − and + buttons. In "10 more" they change that one block, not your usual length.</summary>
+    /// <summary>The − and + buttons. In "10 more" they change that one block, not your usual length. A paused timer keeps its time and its name.</summary>
     public void Adjust(int delta)
     {
         if (Mode == TimerMode.Stopwatch || Running) return;
-        SetMode(Mode, Math.Clamp((int)Math.Round(Total.TotalMinutes) + delta, 5, 180), Total == TimeSpan.FromMinutes(FocusMinutes));
+        var now = (int)Math.Round(Total.TotalMinutes);
+        var minutes = Math.Clamp(now + delta, Math.Min(5, now), Math.Max(180, now));   // a longer one from the launcher is not cut short
+        var total = TimeSpan.FromMinutes(minutes);
+        if (total <= _banked) return;   // more than that has gone by already
+        var usual = Mode == TimerMode.Focus && Total == TimeSpan.FromMinutes(FocusMinutes);
+        Total = total;
+        if (usual) FocusMinutes = minutes;
+        Changed?.Invoke();
     }
 
     /// <summary>A countdown of any length from 1 second to 24 hours (the launcher's "timer 90s", "timer 1h 30m").</summary>

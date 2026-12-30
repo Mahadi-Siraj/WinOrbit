@@ -114,6 +114,47 @@ public sealed class ProfileRuleTests
         Assert.Equal("Chat", Assert.Single(s.Island.NotificationMuted));
         Assert.Equal("player", Assert.Single(s.Island.HiddenPlayers));
     });
+
+    [Fact]
+    public void Tasks_written_in_a_built_in_profile_are_there_again_in_the_next_run() => Desk((profiles, s) =>
+    {
+        // The number must not come from this run's list of profiles: after a restart that list has others.
+        Assert.All(ProfileService.BuiltIn, p => Assert.Equal(p.Widgets.Count, p.Widgets.Select(w => w.Kind).Distinct().Count()));
+        profiles.Apply(Of("productivity"));
+        Assert.Equal("productivity-tasks", s.Widgets.Single(w => w.Kind == "tasks").Id);
+        Assert.Equal(s.Widgets.Count, s.Widgets.Select(w => w.Id).Distinct().Count());
+
+        var copy = profiles.Duplicate(Of("productivity"), "Mine");
+        Assert.DoesNotContain(copy.Widgets, w => w.Id == "productivity-tasks");
+    });
+
+    [Fact]
+    public void Tasks_from_before_the_fixed_numbers_come_along_once() => Desk((profiles, s) =>
+    {
+        var tasks = Hub.Store.Data.Tasks;
+        s.ActiveProfileId = "productivity";
+        s.Widgets = [new WidgetInstance { Id = "random", Kind = "tasks" }];
+        tasks["random"] = [new TaskItem { Text = "Read" }];
+        profiles.Apply(Of("productivity"));
+        Assert.Equal("Read", Assert.Single(tasks["productivity-tasks"]).Text);
+        Assert.Single(tasks["random"]);   // "Restore previous desktop" still has the old widget
+
+        tasks["productivity-tasks"].Clear();
+        profiles.Apply(Of("productivity"));
+        Assert.Empty(tasks["productivity-tasks"]);
+    });
+
+    [Fact]
+    public void A_rule_whose_profile_is_gone_shows_no_profile() => Desk((_, s) =>
+    {
+        s.Automation.FullscreenProfileId = "gone";
+        s.Automation.TimeRules = [new TimeRule { Time = "22:00", ProfileId = "gone" }];
+        s.Automation.AppRules = [new AppRule { ProcessName = "code", ProfileId = "gone" }, new AppRule { ProcessName = "game", ProfileId = "gaming" }];
+        var page = new WinOrbit.Shell.Pages.ProfilesPage();
+        page.EnsureBuilt();
+        var boxes = WinOrbit.Shell.SettingsSearch.Walk(page).OfType<System.Windows.Controls.ComboBox>().Select(b => b.SelectedIndex);
+        Assert.Equal([-1, -1, -1, ProfileService.BuiltIn.FindIndex(p => p.Id == "gaming")], boxes);
+    });
 }
 
 [Collection(DataFolderTests.Name)]

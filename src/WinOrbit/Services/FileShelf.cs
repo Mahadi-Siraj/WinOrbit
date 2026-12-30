@@ -211,18 +211,21 @@ public sealed partial class FileShelf
     /// <summary>The longest side of a "smaller copy": sharp on a phone, light enough for any chat app.</summary>
     internal const int SmallerMax = 1920;
 
-    /// <summary>A small thumbnail, decoded now so the file isn't held open.</summary>
-    internal static BitmapImage Thumb(string path)
+    /// <summary>A small thumbnail, turned upright and decoded now so the file isn't held open.</summary>
+    internal static BitmapSource Thumb(string path)
     {
+        const int high = 96;   // 44 px tile at up to 2× scaling
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var orientation = OrientationOf(BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).Frames[0]);
+        stream.Position = 0;
         var img = new BitmapImage();
         img.BeginInit();
         img.CacheOption = BitmapCacheOption.OnLoad;
-        img.DecodePixelHeight = 96;   // 44 px tile at up to 2× scaling
+        if (Upright(orientation).Turn % 180 == 0) img.DecodePixelHeight = high; else img.DecodePixelWidth = high;   // its width becomes the height
         img.StreamSource = stream;
         img.EndInit();
         img.Freeze();
-        return img;
+        return TurnUpright(img, orientation);
     }
 
     /// <summary>A picture turned upright, decoded at most <paramref name="maxSide"/> pixels on its longest side (0 = full size).</summary>
@@ -233,7 +236,7 @@ public sealed partial class FileShelf
         {
             var frame = BitmapDecoder.Create(probe, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).Frames[0];
             width = frame.PixelWidth; height = frame.PixelHeight;
-            orientation = OrientationOf(frame.Metadata as BitmapMetadata);
+            orientation = OrientationOf(frame);
         }
         var img = new BitmapImage();
         img.BeginInit();
@@ -244,6 +247,12 @@ public sealed partial class FileShelf
         if (w < width) { if (width >= height) img.DecodePixelWidth = w; else img.DecodePixelHeight = h; }
         img.EndInit();
         img.Freeze();
+        return TurnUpright(img, orientation);
+    }
+
+    /// <summary>WPF ignores a photo's orientation tag, so the picture is turned here.</summary>
+    private static BitmapSource TurnUpright(BitmapSource img, int orientation)
+    {
         var (turn, mirror) = Upright(orientation);
         if (turn == 0 && !mirror) return img;
         var t = new System.Windows.Media.TransformGroup();
@@ -254,9 +263,9 @@ public sealed partial class FileShelf
         return upright;
     }
 
-    private static int OrientationOf(BitmapMetadata? meta)
+    private static int OrientationOf(BitmapFrame frame)
     {
-        try { return meta?.GetQuery("System.Photo.Orientation") is ushort o ? o : 1; }
+        try { return (frame.Metadata as BitmapMetadata)?.GetQuery("System.Photo.Orientation") is ushort o ? o : 1; }
         catch { return 1; }   // formats without that tag
     }
 

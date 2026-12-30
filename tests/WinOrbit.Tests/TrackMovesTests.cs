@@ -67,6 +67,10 @@ public sealed class TrackMovesTests
     [InlineData("speed 0")]
     [InlineData("speed test")]
     [InlineData("need for speed")]
+    [InlineData("speed \u0662")]                // other scripts' digits: a search, never a crash
+    [InlineData("back \u09E9\u09E6")]
+    [InlineData("jump to \u0661:\u0663\u0660")]
+    [InlineData("jump to 1:3\u0660")]
     public void Leaves_other_words_alone(string said) => Assert.Null(TrackMoves.Parse(said));
 
     [Fact]

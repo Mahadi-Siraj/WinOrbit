@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.RegularExpressions;
 using WinOrbit.Core;
+using WinOrbit.Day;
 using WinOrbit.Design;
 
 namespace WinOrbit.Launcher;
@@ -104,13 +105,47 @@ internal static partial class OwnWords
 
     /// <summary>The phrases and actions a line can name. The words that open a dialog or need a pointer are left to the launcher.</summary>
     private static LauncherItem? Action(string step, IReadOnlyList<LauncherItem> snapshot) =>
-        GlowCommand.Item(step) ?? DayCommand.Item(step) ?? SleepCommand.Item(step, Hub.Sleep, Hub.Media.IsPlaying) ?? LevelCommand.Item(step) ?? RestCommand.Item(step) ?? DeskCommand.Item(step, true) ?? TimerCommand.Item(step, Hub.Timers)
+        GlowCommand.Item(step) ?? DayCommand.Item(step)
+        ?? (Hub.Sleep.Active && SleepCommand.Parse(step) is { Off: true } ? SleepCommand.Stop(Hub.Sleep) : SleepCommand.Item(step, Hub.Sleep, Hub.Media.IsPlaying))
+        ?? LevelCommand.Item(step) ?? RestCommand.Item(step) ?? DeskCommand.Item(step, true) ?? TimerCommand.Item(step, Hub.Timers)
         ?? snapshot.FirstOrDefault(i => i.English.Equals(step, StringComparison.OrdinalIgnoreCase) || i.Title.Equals(step, StringComparison.OrdinalIgnoreCase));
 
     private static bool Settled(string step) => Pairs.Any(p => p.Contains(step, StringComparer.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// A phrase the launcher knows, also while there is nothing for it to do: "pause" in silence, "stop work" before it began.
+    /// Whether a word can be saved must not hang on what the PC is doing at that moment.
+    /// </summary>
+    /// <param name="kinds">What the day keeps; null while the day isn't in use.</param>
+    /// <param name="apps">Apps that may be named ("mute discord"), whether or not they are in the mixer now.</param>
+    internal static bool Understood(string step, IEnumerable<DayKind>? kinds, bool water, Func<IReadOnlyList<string>> apps) =>
+        kinds is not null && DayWords.Read(step, kinds, running: true, water) is not null || SleepCommand.Parse(step) is not null || LevelCommand.Parse(step, apps) is not null;
+
+    /// <summary>
+    /// Whether a phrase with nothing to do has what it asks for already. "Next song" without a song, or "volume 20" with
+    /// nothing to hear it on, has not: that did not work.
+    /// </summary>
+    /// <param name="day">The phrase as the day reads it, or null.</param>
+    /// <param name="tracked">The kind that is being timed now, or null.</param>
+    internal static bool AlreadySo(string step, DayAsk? day, string? tracked, bool playing, bool sleeping)
+    {
+        if (day is not null)
+            return day.Act switch
+            {
+                DayAct.Stop => tracked is null || day.Kind.Length > 0 && day.Kind != tracked,
+                DayAct.Start => day.Minutes == 0 && day.Kind == tracked,
+                _ => false
+            };
+        if (SleepCommand.Parse(step) is { } sleep) return sleep.Off && !sleeping;
+        return LevelCommand.Parse(step, () => [])?.What switch { LevelCommand.What.Pause => !playing, LevelCommand.What.Play => playing, _ => false };
+    }
+
+    private static List<DayKind>? DayKinds => Hub.Day.InUse ? Hub.Settings.Day.Kinds : null;
+
     internal static (StepKind Kind, string Value) Read(string? line, IReadOnlyList<LauncherItem> snapshot) =>
-        Read(line, name => LauncherIndex.AppNamed(name) is not null, step => Settled(step) || step.Equals(Shot, StringComparison.OrdinalIgnoreCase) || Action(step, snapshot) is { } a && !(a.Kind is ItemKind.Setting or ItemKind.WinOrbit && LauncherIndex.AppNamed(step) is not null));
+        Read(line, name => LauncherIndex.AppNamed(name) is not null, step => Settled(step) || step.Equals(Shot, StringComparison.OrdinalIgnoreCase)
+            || (Action(step, snapshot) is { } a ? !(a.Kind is ItemKind.Setting or ItemKind.WinOrbit && LauncherIndex.AppNamed(step) is not null)
+                : LauncherIndex.AppNamed(step) is null && Understood(step, DayKinds, Hub.Settings.Day.Water, LauncherIndex.AppNames)));
 
     /// <summary>What can be picked instead of typed: the actions there are now, and the other half of each pair.</summary>
     internal static IReadOnlyList<string> Offered() =>
@@ -156,7 +191,8 @@ internal static partial class OwnWords
                 LauncherIndex.AppNamed(value)!.Run();
                 return true;
             case StepKind.Action:
-                if (Action(value, snapshot) is not { } action) return Settled(value);       // the other half of a pair: it is that way already
+                if (Action(value, snapshot) is not { } action)       // the other half of a pair, or nothing to stop or start: it is that way already
+                    return Settled(value) || AlreadySo(value, DayKinds is { } kinds ? DayWords.Read(value, kinds, running: true, Hub.Settings.Day.Water) : null, Hub.Day.Run?.Kind, Hub.Media.IsPlaying, Hub.Sleep.Active);
                 action.Run();
                 return true;
             default: return false;

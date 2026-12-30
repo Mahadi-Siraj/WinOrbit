@@ -50,7 +50,7 @@ public sealed class WallpaperPage : PageBase
         Children.Add(top);
 
         Children.Add(Kit.Open(Kit.Fold(Glyph.Picture, "Wallpaper awareness", "Colours that follow your wallpaper.", null, Kit.FoldState.None,
-            Kit.ToggleRow("Extract colours from my wallpaper", "When off, WinOrbit uses a neutral built-in palette and never reads the wallpaper's pixels.", Hub.Settings.WallpaperAutoExtract, v =>
+            Kit.ToggleRow("Extract colours from my wallpaper", "When off, WinOrbit uses a neutral built-in palette. Glass still shows your wallpaper, and text still adapts to how bright it is.", Hub.Settings.WallpaperAutoExtract, v =>
             {
                 Hub.Settings.WallpaperAutoExtract = v; Hub.Store.Save(); Hub.Theme.Apply();
             }, false),

@@ -1,6 +1,9 @@
 using System.Text.Json;
+using System.Windows.Controls;
 using WinOrbit.Core;
 using WinOrbit.Island;
+using WinOrbit.Services;
+using WinOrbit.Shell;
 using WinOrbit.Widgets;
 using Xunit;
 
@@ -316,4 +319,18 @@ public class IslandGlanceTests
         Assert.True(IslandWindow.BatteryLook(0, false).Fill > 0);         // an empty battery still shows a sliver
         Assert.Equal(1, IslandWindow.BatteryLook(140, false).Fill, 9);
     }
+}
+
+[Collection(DataFolderTests.Name)]
+public class WeatherWidgetTests
+{
+    [Theory]
+    [InlineData(true, "Partly cloudy")]
+    [InlineData(false, "Mostly clear")]    // as the island and the dashboard say it
+    public void The_weather_now_knows_day_from_night(bool day, string words) => SettingsDesk.Run(() =>
+    {
+        var w = new WeatherWidget(new WidgetInstance { Kind = "weather", Width = 336, Height = 160 });
+        w.Draw(new WeatherReport { Code = 1, IsDay = day, Temperature = 9, Feels = 7 });
+        Assert.Contains(SettingsSearch.Walk(w).OfType<TextBlock>(), t => t.Text.StartsWith(words, StringComparison.Ordinal));
+    });
 }

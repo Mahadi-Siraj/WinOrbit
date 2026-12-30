@@ -124,7 +124,7 @@ public partial class IslandWindow
     private void AnnounceShelf(int added, string words = "")
     {
         if (added <= 0) return;
-        if (Services.FileShelf.IsCut(words)) { Peek(GlyphShelf, Lang.F($"Only the first {Services.FileShelf.MaxText.ToString("N0")} characters are on the shelf"), 3); return; }
+        if (Services.FileShelf.IsCut(words)) { Say(GlyphShelf, Lang.F($"Only the first {Services.FileShelf.MaxText.ToString("N0")} characters are on the shelf"), 3); return; }
         var n = Hub.Shelf.Count;
         Peek(GlyphShelf, added == n ? (n == 1 ? Lang.T("On the shelf") : Lang.F($"{n} on the shelf")) : Lang.F($"{added} added · {n} on the shelf"), 2);
     }

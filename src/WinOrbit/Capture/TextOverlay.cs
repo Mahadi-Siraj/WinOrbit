@@ -56,6 +56,9 @@ public static class TextGrab
     }
 
     internal static void Forget(TextOverlay overlay) => Open.Remove(overlay);
+
+    /// <summary>Whether text is chosen on another screen than this one's.</summary>
+    internal static bool ChosenElsewhere(TextOverlay overlay) => Open.Any(o => o != overlay && o.Chosen);
 }
 
 /// <summary>One screen's frozen picture with the recognised text drawn over it, and the pointer and keys that pick from it.</summary>
@@ -109,7 +112,15 @@ internal sealed class TextOverlay : FrozenWindow
         {
             case Key.Escape:
                 e.Handled = true;
-                if (_layer.Selection is not null && !_busy) { _layer.Select(null, Array.Empty<ReadLine>()); return; }
+                if (_layer.Selection is not null && !_busy)
+                {
+                    // Also in the middle of a drag: letting go of the button then copies nothing.
+                    _down = null;
+                    _dragging = false;
+                    ReleaseMouseCapture();
+                    _layer.Select(null, Array.Empty<ReadLine>());
+                    return;
+                }
                 TextGrab.CloseAll();
                 return;
             case Key.A when ctrl && _read && _lines.Count > 0:
@@ -124,6 +135,7 @@ internal sealed class TextOverlay : FrozenWindow
         }
     }
 
+    internal bool Chosen => _layer.Selection is not null;
     private static bool Shift => (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
@@ -149,6 +161,8 @@ internal sealed class TextOverlay : FrozenWindow
             _layer.Select(sel, _read ? ScreenText.Picked(_lines, ToPixels(sel)) : Array.Empty<ReadLine>());
             return;
         }
+        // Over to another screen: the keys come along, unless they still belong to text chosen on the other one.
+        if (!IsActive && e.LeftButton == MouseButtonState.Released && !TextGrab.ChosenElsewhere(this)) TakeFocus();
         var line = _read ? ScreenText.LineAt(_lines, ToPixels(p), 4 * PixelsPerDip) : null;
         _layer.Hover(line);
         Cursor = line is null ? Cursors.Cross : Cursors.IBeam;

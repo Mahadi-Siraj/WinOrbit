@@ -42,12 +42,13 @@ public static class ScreenCapture
 
     /// <summary>
     /// The shortcut. Opens the capture bar (in <paramref name="mode"/>, or the last one used). Pressed again it closes
-    /// the bar, cancels a countdown, or stops the recording.
+    /// the bar, cancels a countdown, or stops the recording. Asked for a photo or text during a recording it does nothing:
+    /// the frozen screen would be in the video.
     /// </summary>
     public static async void Start(string? mode = null)
     {
         if (Jobs.Closing) return;
-        if (_rec is not null) { StopRecording(); return; }
+        if (_rec is not null) { if (EndsRecording(mode)) StopRecording(); return; }
         if (_busy) { _cancelCountdown = true; return; }
         if (Active) { CloseAll(); return; }
         if (mode == "text") { TextGrab.Start(); return; }
@@ -67,6 +68,9 @@ public static class ScreenCapture
         }
     }
 
+    /// <summary>Whether asking for the bar ends the recording that runs: the shortcut (no mode) or video again, never a photo or text.</summary>
+    internal static bool EndsRecording(string? mode) => mode is null or "video";
+
     /// <summary>Start after <paramref name="ms"/>, so a menu or the launcher that asked for it has gone from the screen first.</summary>
     public static void StartSoon(string? mode = null, int ms = 220)
     {
@@ -76,6 +80,9 @@ public static class ScreenCapture
     internal static void CloseAll() => FrozenScreens.CloseAll(Open, () => Active || Recording);
 
     internal static void Forget(CaptureOverlay overlay) => Open.Remove(overlay);
+
+    /// <summary>Whether an area is chosen on another screen than this one's.</summary>
+    internal static bool ChosenElsewhere(CaptureOverlay overlay) => Open.Any(o => o != overlay && o.Chosen);
 
     /// <summary>Every screen's bar shows the same mode and options.</summary>
     internal static void Changed(Action change)

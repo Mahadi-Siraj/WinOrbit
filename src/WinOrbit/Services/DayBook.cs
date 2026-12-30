@@ -56,7 +56,8 @@ internal sealed class DayBook
     internal List<string> KindIds => Shown.Where(k => k.Measure == Trackers.Time).Select(k => k.Id).ToList();
     internal DayKind Kind(string id) => id == Trackers.Water ? Trackers.Glass(_settings()) : _settings().Kinds.FirstOrDefault(k => k?.Id == id) ?? new DayKind { Id = id, Name = DaySettings.NameOf(id) };
     internal string Name(string id) => DaySettings.Shown(id, Kind(id).Name);
-    internal int WaterGoal => Math.Clamp(_settings().WaterGoal, 1, 30);
+    /// <summary>Glasses for today: half of them on a light day.</summary>
+    internal int WaterGoal => (int)Trackers.Goal(Trackers.Glass(_settings()), Light(DateTime.Today));
     internal TimeSpan RunTime => Run is { } r && DateTime.UtcNow - r.Start is { } t && t > TimeSpan.Zero ? t : TimeSpan.Zero;
 
     /// <summary>Whether the day is used at all: the launcher offers its commands only then.</summary>
@@ -324,6 +325,7 @@ internal sealed class DayBook
         var key = DayMath.Key(day);
         if (light == Data.LightDays.Contains(key)) return;
         if (light) Data.LightDays.Add(key); else Data.LightDays.Remove(key);
+        PlanWater();
         Raise();
     }
 

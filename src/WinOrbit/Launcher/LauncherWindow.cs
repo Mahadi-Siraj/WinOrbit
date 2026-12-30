@@ -32,6 +32,7 @@ public sealed class LauncherWindow : Window
     private readonly List<(TextBlock Subtitle, TextBlock Enter, ToggleButton? Switch)> _labels = [];
     private CancellationTokenSource? _session;
     private readonly TextBlock _footer = new();
+    private (int X, int Y) _corner;   // the window's, in screen pixels
     private int _opened;   // times, so there is something else to try each time
     private List<LauncherItem> _results = new();
     private List<LauncherItem> _snapshot = new();
@@ -136,6 +137,7 @@ public sealed class LauncherWindow : Window
         };
         Deactivated += (_, _) => Dismiss();
         LocationChanged += (_, _) => _glass.UpdateBackdrop();
+        DpiChanged += (_, _) => Dispatcher.BeginInvoke(Place);
         SizeChanged += (_, _) => _glass.UpdateBackdrop();
     }
 
@@ -157,13 +159,15 @@ public sealed class LauncherWindow : Window
         var home = new Point((mon.Bounds.Left + mon.Bounds.Width / 2.0) / scale - PanelWidth / 2, (mon.Bounds.Top + mon.Bounds.Height * 0.2) / scale);
         var from = !Motion.Still ? LauncherStage.Start(Hub.Island?.PillOn(mon.Device), new Rect(mon.Bounds.Left, mon.Bounds.Top, mon.Bounds.Width, mon.Bounds.Height)) : null;
         if (from is { } pill) from = new Rect(pill.X / scale, pill.Y / scale, pill.Width / scale, pill.Height / scale);
-        var place = _stage.Set(from, home);
-        Left = place.X;
-        Top = place.Y;
+        var corner = _stage.Set(from, home).TopLeft;
+        _corner = ((int)Math.Round(corner.X * scale), (int)Math.Round(corner.Y * scale));
+        new WindowInteropHelper(this).EnsureHandle();
+        Place();
         _armed = null;
         Refresh();
         if (from is not null) _stage.Fly();
         Show();
+        Place();   // again: another scaling makes Windows propose a place of its own
         Activate();
         var hwnd = new WindowInteropHelper(this).Handle;
         Native.SetForegroundWindow(hwnd);
@@ -185,6 +189,13 @@ public sealed class LauncherWindow : Window
         }
         _glass.UpdateBackdrop();
     }
+
+    /// <summary>
+    /// To its corner in the screen's own pixels. Left and Top won't do: WPF reads those with the scaling of the screen the
+    /// window was on last, which puts it elsewhere on a screen with another one.
+    /// </summary>
+    private void Place() =>
+        Native.SetWindowPos(new WindowInteropHelper(this).Handle, IntPtr.Zero, _corner.X, _corner.Y, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
 
     private void EndSession()
     {

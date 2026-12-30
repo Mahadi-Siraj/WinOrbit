@@ -13,6 +13,7 @@ public class LauncherReminderTests
     [InlineData("remind me in 1h 30m drink water", "2026-11-19 15:40", "Drink water")]
     [InlineData("Remind me to call mom in 2 hours", "2026-11-19 16:10", "Call mom")]
     [InlineData("remind me at 15:30 to call the bank", "2026-11-19 15:30", "Call the bank")]
+    [InlineData("remind me at 20 to call home", "2026-11-19 20:00", "Call home")]
     [InlineData("remind me at 9:30 standup", "2026-11-20 09:30", "Standup")]              // passed today → tomorrow
     [InlineData("remind me tomorrow at 9 stand-up", "2026-11-20 09:00", "Stand-up")]
     [InlineData("remind me tomorrow at 3 dentist", "2026-11-20 15:00", "Dentist")]          // 1–6 tomorrow → afternoon
@@ -37,6 +38,8 @@ public class LauncherReminderTests
 
     [Theory]
     [InlineData("remind me 3 books to return")]   // a bare number without "at" is not a time
+    [InlineData("remind me 20 minutes before the meeting")]
+    [InlineData("remind me 15 minutes before lunch")]
     [InlineData("remind me in 20 min")]           // nothing to be reminded of
     [InlineData("remind me today at 9:00 standup")]  // already past today
     [InlineData("remind me at 25:00 x")]

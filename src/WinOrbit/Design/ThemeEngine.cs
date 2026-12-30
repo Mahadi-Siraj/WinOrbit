@@ -596,6 +596,8 @@ public sealed class ThemeEngine
     public Theme SaveAsNew(Theme source, string name)
     {
         var copy = source.Clone();
+        // Reset and Delete go back to the look it came from. An exported built-in no longer says it is one, but keeps its id.
+        if (Presets.All.Any(p => p.Id == source.Id)) copy.BasedOn = source.Id;
         copy.Id = Guid.NewGuid().ToString("N")[..12];
         copy.Name = name;
         copy.BuiltIn = false;

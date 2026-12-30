@@ -183,6 +183,14 @@ public sealed class RainmeterService
         try { return Directory.GetFiles(dir, pattern, SearchOption.TopDirectoryOnly).ToList(); } catch { return new(); }
     }
 
+    /// <summary>The same skin as one of its other files describes it: which plugins that one loads and what it can start.</summary>
+    internal static RmSkin ReadVariant(RmSkin skin, string variant)
+    {
+        var other = new RmSkin { Config = skin.Config, Folder = skin.Folder, Variants = skin.Variants };
+        ReadMetadata(other, Path.Combine(skin.Folder, variant));
+        return other;
+    }
+
     private static void ReadMetadata(RmSkin skin, string iniPath)
     {
         try

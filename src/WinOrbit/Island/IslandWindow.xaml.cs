@@ -201,7 +201,7 @@ public partial class IslandWindow : Window
         _peekTimer = new DispatcherTimer();
         _peekTimer.Tick += (_, _) => { _peekTimer.Stop(); CPeek.Visibility = Visibility.Collapsed; CNormal.Visibility = Visibility.Visible; Pop(CNormal, 0.9); RefreshCompact(); PayOwedSoon(); };
         _hoverIntent = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(260) };
-        _hoverIntent.Tick += (_, _) => { _hoverIntent.Stop(); if (Pill.IsMouseOver && !CWait.IsMouseOver && !_expanded && S.ExpandOnHover) Expand(false); };
+        _hoverIntent.Tick += (_, _) => { _hoverIntent.Stop(); if (HoverOpens(S.ExpandOnHover, Pill.IsMouseOver && !CWait.IsMouseOver, _expanded, CardInteractive)) Expand(false); };
 
         SourceInitialized += OnSourceInitialized;
         Loaded += OnLoaded;
@@ -411,6 +411,7 @@ public partial class IslandWindow : Window
         ApplyCorners();
         Pill.RefreshShadowClip();
         if (_expanded || _card) return;
+        if (_autoHidden) Tuck(Pill.ActualWidth);   // the edge, the distance or the thickness may be new: hide behind the edge as it is now
         Springs.To(Pill, HeightProperty, CollapsedHeight, Feel.FitResponse, Feel.FitDamping);
         Springs.To(this, RadiusProperty, CollapsedRadius, Feel.FitResponse, Feel.FitDamping);
     }
@@ -587,8 +588,21 @@ public partial class IslandWindow : Window
         return new(mon, LapPath.For(Edge, Offset(), S.Shape == "Notch", new Size(IslandTuning.Get(S, "width"), CollapsedHeight), Math.Clamp(S.Scale, 0.8, 1.4), mon.Bounds, mon.Work, mon.Scale), _hwnd);
     }
 
-    private (double X, double Y) Offset()
-        => S.Monitor == "all" && S.PerMonitorOffset.TryGetValue(Device, out var o) && o.Length == 2 ? (o[0], o[1]) : (S.OffsetX, S.OffsetY);
+    private (double X, double Y) Offset() => OffsetOn(S, Device);
+
+    /// <summary>The offsets in force on a display: with an island on every display, the ones it was dragged to there.</summary>
+    internal static (double X, double Y) OffsetOn(IslandSettings s, string device)
+        => s.Monitor == "all" && s.PerMonitorOffset.TryGetValue(device, out var o) && o is { Length: 2 } ? (o[0], o[1]) : (s.OffsetX, s.OffsetY);
+
+    /// <summary>Sets one offset (or both) for every island there is. The one left out stays as it is on each display.</summary>
+    internal static void OffsetAll(IslandSettings s, double? x = null, double? y = null)
+    {
+        s.OffsetX = x ?? s.OffsetX;
+        s.OffsetY = y ?? s.OffsetY;
+        if (s.Monitor != "all") return;
+        foreach (var o in s.PerMonitorOffset.Values)
+            if (o is { Length: 2 }) (o[0], o[1]) = (x ?? o[0], y ?? o[1]);
+    }
 
     private void SetOffset(double x, double y)
     {

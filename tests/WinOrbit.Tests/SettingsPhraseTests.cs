@@ -225,6 +225,46 @@ public sealed class SettingsPhraseTests(ITestOutputHelper output)
     });
 
     [Fact]
+    public void The_offset_sliders_move_islands_that_have_a_place_of_their_own() => SettingsDesk.Run(() =>
+    {
+        var s = Hub.Settings.Island;
+        s.Monitor = "all";
+        foreach (var m in WinOrbit.Services.Monitors.All()) s.PerMonitorOffset[m.Device] = [40, 12];
+        s.PerMonitorOffset["not connected"] = [-300, 60];
+        var page = new IslandPage();
+        page.EnsureBuilt();
+        var texts = SettingsSearch.Walk(page).OfType<TextBlock>().Select(t => t.Text).ToList();
+        Assert.Contains("It's 40 px right of centre.", texts);
+        Assert.DoesNotContain("It's exactly centred now.", texts);
+
+        var along = Bar("Horizontal offset");
+        Assert.Equal(40, along.Value);
+        along.Value = 100;
+        Assert.All(s.PerMonitorOffset.Values, o => Assert.Equal(100, o[0]));
+        Assert.Equal(60, s.PerMonitorOffset["not connected"][1]);   // the other direction stays
+        Assert.Equal(12, Bar("Distance from top").Value);
+        Bar("Distance from top").Value = 30;
+        Assert.All(s.PerMonitorOffset.Values, o => Assert.Equal(new double[] { 100, 30 }, o));
+
+        Slider Bar(string name) => SettingsSearch.Walk(page).OfType<Slider>().First(x => System.Windows.Automation.AutomationProperties.GetName(x) == name);
+    });
+
+    [Fact]
+    public void Picking_an_accent_switches_matching_the_wallpaper_off_for_all_to_see() => SettingsDesk.Run(() =>
+    {
+        Hub.Theme.Edit(t => t.AccentFromWallpaper = true);
+        var page = new AppearancePage();
+        page.EnsureBuilt();
+        var match = Kit.SwitchOf(SettingsSearch.Walk(page).OfType<Grid>().First(g => g.Tag is Kit.SearchTag { Label: "Match my wallpaper" }));
+        Assert.True(match.IsChecked);
+        SettingsSearch.Walk(page).OfType<Button>().First(b => System.Windows.Automation.AutomationProperties.GetName(b) == "White accent").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.False(Hub.Theme.Current.AccentFromWallpaper);
+        Assert.False(match.IsChecked);
+        match.IsChecked = true;   // one press is enough to have it back
+        Assert.True(Hub.Theme.Current.AccentFromWallpaper);
+    });
+
+    [Fact]
     public void What_is_not_plain_is_never_offered_a_switch() => SettingsDesk.Run(() =>
     {
         Learn();
