@@ -10,7 +10,7 @@ One list of what WinOrbit has and what it will get. GitHub shows the boxes as ch
 * New ideas go under **Ideas to consider** until they pass the [feature admission test](PLAYBOOK.md#feature-admission-test).
 * The order of work is in [ROADMAP.md › The plan from here](ROADMAP.md#the-plan-from-here). The reasons behind big calls are in [DECISIONS.md](DECISIONS.md).
 
-Last updated 30 December 2026. 3.0 is released; everything marked *(3.0)* is new in it. 3.1 is prepared, not released.
+Last updated 30 December 2026. 3.1 is released; *(3.0)* and *(3.1)* mark the version a feature came in.
 
 ## Next up
 
@@ -20,7 +20,7 @@ Last updated 30 December 2026. 3.0 is released; everything marked *(3.0)* is new
 - [x] Rests while tucked away, covered by a full-screen app or with the screen off; memory given back (30 Dec 2026)
 - [ ] Checks by hand, still open: dragging, Win+Shift+S, sleep, a real call, headphones
 - [ ] A week of daily use without a new fault
-- [ ] Ship 3.1
+- [x] Ship 3.1 (30 Dec 2026)
 
 ### Release 3.0
 
