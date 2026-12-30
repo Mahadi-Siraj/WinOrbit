@@ -38,7 +38,7 @@
 
 Mostly care: about 340 bugs fixed, and WinOrbit rests while nobody is looking.
 
-* **Control Centre in separate pieces of glass**, all of it within reach of the keyboard and a screen reader.
+* **A new Control Centre**: one framed pane with everything on one grid, all of it within reach of the keyboard and a screen reader.
 * **The shape beside a song hears bass, voice and treble**, in five looks: Bars, Mirror, Dots, Wave and Liquid.
 * **Reminders wait** on the island until you answer them.
 * **Closed widgets and settings pages give their memory back.**

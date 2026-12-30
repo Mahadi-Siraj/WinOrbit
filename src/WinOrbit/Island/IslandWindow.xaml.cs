@@ -20,7 +20,7 @@ public partial class IslandWindow : Window
     /// <summary>The open island's size, from Settings › Dynamic Island › Size (kept within what every tab can lay out).</summary>
     private double ExpandedWidth => PanelSize(S.PanelWidth, S.PanelHeight).Width;
     private double ExpandedHeight => PanelSize(S.PanelWidth, S.PanelHeight).Height;
-    private double ControlsHeight => ExpandedHeight + 76;
+    private double ControlsHeight => ExpandedHeight + 76;   // a row of the Control Centre and its gap
 
     internal const double MinPanelWidth = 400, MaxPanelWidth = 720, MinPanelHeight = 250, MaxPanelHeight = 520;
 
@@ -126,7 +126,7 @@ public partial class IslandWindow : Window
     {
         var c = CornersFor(S, Math.Max(0, Radius), Edge);
         Pill.CornerRadius = c; PillRim.CornerRadius = c; PillGlow.CornerRadius = c;
-        ArtWashA.CornerRadius = c; ArtWashB.CornerRadius = c; PillCatch.CornerRadius = c;
+        ArtWashA.CornerRadius = c; ArtWashB.CornerRadius = c; PillFrost.CornerRadius = c;
         if (PillDay.Child is DayRing day) day.Corners = c;
         if (PillWeather.Awake) PillWeather.Corners(c);
     }
@@ -423,7 +423,6 @@ public partial class IslandWindow : Window
         Pill.UseMaterial(S.Material);
         Pill.ShadowSize = IslandTuning.Get(S, "shadow");
         MatchLook(Pill);
-        DressPieces();
         ApplyRim();
     }
 
@@ -457,6 +456,9 @@ public partial class IslandWindow : Window
         B("T.StrokeStrong", 0x2E);
         B("T.Divider", 0x12);
         B("T.Track", 0x24);
+        B("T.Cell", 0x1C);
+        B("T.CellRim", 0x1A);
+        B("T.CellText2", 0xB3, 0xF5);
         B("G.Border", 0x24);   // the one fine light edge
         B("G.Stroke", 0x00);   // no dark outline: black needs no extra contrast line
         return d;
@@ -521,12 +523,9 @@ public partial class IslandWindow : Window
         ShowHalo(S.RimGlow);
     }
 
-    private bool _haloShown;
-
     private void ShowHalo(bool on)
     {
-        _haloShown = on;
-        PillGlow.Visibility = on && Parting(Apart).Pane > 0.5 ? Visibility.Visible : Visibility.Collapsed;
+        PillGlow.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Rim › Day: the line follows the clock, or the timer while one runs.</summary>

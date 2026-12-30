@@ -60,7 +60,7 @@ public partial class IslandWindow
         var recording = ScreenCapture.Recording;
         tile.Label = recording ? Lang.T("Stop recording") : Lang.T("Screenshot");
         tile.Status = recording ? Lang.T("Screen recording") : Lang.T("Pick an area");   // after the label: an icon's tooltip is made of both
-        if (tile is QuickTile quick) quick.Glyph = recording ? StopIcon : LineIcons.Frame;
+        tile.Glyph = recording ? StopIcon : LineIcons.Frame;
     }
 
     /// <summary>Called from RefreshCompact.</summary>

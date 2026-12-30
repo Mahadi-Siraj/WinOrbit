@@ -23,7 +23,6 @@ public partial class IslandWindow
         if (!_expanded) Expand(false);
         if (_editingTabs) return;
         _editingTabs = true;
-        Part();
 
         var room = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 8, 0), FontSize = 11 };
         var picker = new TabPicker(true, _ => null);
@@ -77,7 +76,6 @@ public partial class IslandWindow
     {
         if (!_editingTabs) return;
         _editingTabs = false;
-        Part();
         TabEditHost.Visibility = Visibility.Collapsed;
         TabEditHost.Child = null;
         TabContent.Visibility = Visibility.Visible;

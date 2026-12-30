@@ -43,6 +43,14 @@ internal static class SurfaceTokens
         return brush;
     }
 
+    /// <summary>Light from above: a gradient straight down.</summary>
+    private static LinearGradientBrush Down(params (Color Colour, double Stop)[] stops)
+    {
+        var brush = new LinearGradientBrush(new GradientStopCollection(stops.Select(s => new GradientStop(s.Colour, s.Stop))), 90);
+        brush.Freeze();
+        return brush;
+    }
+
     /// <summary>The sliding pane behind the chosen item.</summary>
     internal static void ApplySelection(ResourceDictionary r, bool dark, Color accent)
     {
@@ -74,6 +82,12 @@ internal static class SurfaceTokens
             (tint.Alpha(dark ? 0.54 : 0.64), 0.52),
             (ColorMath.Lerp(tint, accent, 0.075).Alpha(0.74), 1));
         ApplySelection(r, dark, accent);
+        // The Control Centre: a frosted pane with a clear line round it, and what stands on it.
+        r["T.Frost"] = tint.Alpha(dark ? 0.6 : 0.5).Solid();
+        r["T.FrostRim"] = Down((white.Alpha(dark ? 0.5 : 0.95), 0), (white.Alpha(dark ? 0.2 : 0.6), 0.4), (white.Alpha(dark ? 0.3 : 0.8), 1));
+        r["T.Cell"] = (dark ? white.Alpha(0.12) : black.Alpha(0.06)).Solid();
+        r["T.CellText2"] = (dark ? white.Alpha(0.74) : black.Alpha(0.68)).Solid();   // the grey text on it; plain T.Text2 is too faint on a light one
+        r["T.CellRim"] = Down((white.Alpha(dark ? 0.24 : 0.75), 0), (white.Alpha(dark ? 0.06 : 0.2), 0.45), (white.Alpha(dark ? 0.09 : 0.35), 1));
         r["G.Border"] = Diagonal(
             (white.Alpha((dark ? 0.78 : 1) * border), 0),
             (reflection.Alpha((dark ? 0.26 : 0.58) * border), 0.27),

@@ -26,7 +26,6 @@ public class ControlTintTests
         var white = ColorMath.ForMode(ColorMath.Parse("#EEF1F5"), true);
         foreach (var id in Tiles)
             if (ControlTint.Icon(id) is { } c) Assert.True(ColorMath.Contrast(c, white) >= 3, id);
-        Assert.True(ColorMath.Contrast(ControlTint.Sun, white) >= 3, "sun");
         Assert.Null(ControlTint.Icon("dark"));
     }
 
@@ -38,14 +37,6 @@ public class ControlTintTests
         Assert.False(ControlTint.TintIcons(white, false));
         Assert.False(ControlTint.TintIcons(ColorMath.Parse("#2463EB"), true));
         Assert.False(ControlTint.TintIcons(ColorMath.Parse("#1C2128"), true));
-    }
-
-    [Fact]
-    public void Tile_corners_follow_height()
-    {
-        Assert.Equal(24, QuickTile.TileRadius(90));
-        Assert.Equal(14, QuickTile.TileRadius(20));
-        Assert.InRange(QuickTile.TileRadius(60), 20, 21);
     }
 
     [Fact]
@@ -73,48 +64,78 @@ public class ControlCentrePiecesTests
         var accent = ColorMath.Parse("#2463EB");
         foreach (var id in new[] { "wifi", "bt", "airplane", "dnd", "sound", "night", "dark", "saver", "power", "mic", "awake", "focus", "widgets", "timer", "mixer" })
         {
-            var (fill, icon) = ControlTint.Look(id, white: true, colourful: true, round: false, accent);
+            var (fill, icon) = ControlTint.Look(id, white: true, colourful: true, accent);
             Assert.Equal(ControlTint.Lit, fill);
             Assert.True(ColorMath.Contrast(icon!.Value, fill!.Value) >= 3, id);
         }
-        Assert.Equal((ControlTint.Lit, ControlTint.Ink), ControlTint.Look("wifi", true, false, true, accent));   // no colours wanted: a black icon
+        Assert.Equal((ControlTint.Lit, ControlTint.Ink), ControlTint.Look("wifi", true, false, accent));   // no colours wanted: a black icon
     }
 
     [Fact]
     public void Without_white_the_own_colours_and_the_accent_are_back()
     {
         var accent = ColorMath.Parse("#2463EB");
-        Assert.Equal((ControlTint.Fill("wifi"), null), ControlTint.Look("wifi", false, true, true, accent));
-        Assert.Equal(((System.Windows.Media.Color?)null, (System.Windows.Media.Color?)null), ControlTint.Look("wifi", false, false, true, accent));
-        Assert.Equal(((System.Windows.Media.Color?)null, (System.Windows.Media.Color?)null), ControlTint.Look("mic", false, true, false, accent));
-        Assert.Equal(ControlTint.Icon("mic"), ControlTint.Look("mic", false, true, false, ColorMath.Parse("#EEF1F5")).Icon);   // on a white accent
+        Assert.Equal((ControlTint.Fill("wifi"), null), ControlTint.Look("wifi", false, true, accent));
+        Assert.Equal(((System.Windows.Media.Color?)null, (System.Windows.Media.Color?)null), ControlTint.Look("wifi", false, false, accent));
+        Assert.Equal(((System.Windows.Media.Color?)null, (System.Windows.Media.Color?)null), ControlTint.Look("mic", false, true, accent));
+        Assert.Equal(ControlTint.Icon("mic"), ControlTint.Look("mic", false, true, ColorMath.Parse("#EEF1F5")).Icon);   // on a white accent
     }
 
     [Theory]
-    [InlineData(400, 326), InlineData(460, 366), InlineData(720, 596)]
-    public void The_upper_half_fits_its_column_and_its_height(double width, double height)
+    [InlineData(true, true), InlineData(true, false), InlineData(false, true), InlineData(false, false)]
+    public void The_level_of_a_slider_shows_on_dark_and_on_light_glass(bool colourful, bool dark) =>
+        Assert.True(ColorMath.Contrast(ControlTint.Level(colourful, dark), ColorMath.Parse(dark ? "#232226" : "#D2D3DC")) >= 2.8);
+
+    [Theory]
+    [InlineData(1), InlineData(2), InlineData(3), InlineData(4), InlineData(5), InlineData(6), InlineData(7), InlineData(8)]
+    public void The_grid_is_full_whatever_is_chosen(int count)
     {
-        var (slider, row) = IslandWindow.DeckSizes(width, height);
-        var inside = width - 22;
-        var column = (inside - 2 * slider - 3 * IslandWindow.PieceGap) / 2;
-        Assert.True(slider >= 38);
-        Assert.True(row >= 38);
-        Assert.True(3 * row + 2 * IslandWindow.PieceGap <= column + 0.01);                      // three round buttons across
-        Assert.True(3 * row + 2 * IslandWindow.PieceGap <= (height - 80) * 1.15 / 2.15 + 0.01);   // three rows down
-        // The two sliders stand exactly over the last of the four tile columns.
-        Assert.Equal((inside - 3 * IslandWindow.PieceGap) / 4, 2 * slider + IslandWindow.PieceGap, 6);
+        var chosen = ControlTiles.All.Take(count).Select(x => x.Id).ToList();
+        var slots = ControlGrid.Place(chosen);
+        Assert.Equal(new[] { "wifi", "bt", "dnd", "airplane" }.Concat(chosen).Order(), slots.Select(s => s.Id).Order());
+        // The song takes two by two units, the sliders the whole third row: together with the switches every unit is used once.
+        var used = new List<(int, int)> { (0, 2), (0, 3), (1, 2), (1, 3) };
+        for (var c = 0; c < ControlGrid.Columns; c++) used.Add((2, c));
+        foreach (var s in slots)
+            for (var c = 0; c < s.Wide; c++) used.Add((s.Row, s.Column + c));
+        Assert.Equal(used.Count, used.Distinct().Count());
+        Assert.Equal(ControlGrid.Rows(count) * ControlGrid.Columns, used.Count);
+        Assert.All(used, u => { Assert.InRange(u.Item1, 0, ControlGrid.Rows(count) - 1); Assert.InRange(u.Item2, 0, ControlGrid.Columns - 1); });
     }
 
     [Fact]
-    public void The_glass_never_thins_out_while_it_comes_apart()
+    public void Switches_keep_the_order_they_were_chosen_in()
     {
-        Assert.Equal((1.0, 0.0), IslandWindow.Parting(0));
-        Assert.Equal((0.0, 1.0), IslandWindow.Parting(1));
-        for (var a = 0.0; a <= 1; a += 0.05)
-        {
-            var (pane, pieces) = IslandWindow.Parting(a);
-            Assert.True(Math.Max(pane, pieces) >= 0.8, $"{a}");
-        }
+        List<string> chosen = ["a", "b", "c", "d", "e", "f", "g", "h"];
+        Assert.Equal(chosen, ControlGrid.Place(chosen).Where(s => chosen.Contains(s.Id)).OrderBy(s => s.Row).ThenBy(s => s.Column).Select(s => s.Id));
+    }
+
+    [Fact]
+    public void Big_and_small_pieces_turn_the_same_curve() =>
+        Assert.Equal(ControlGrid.Radius(64, 1), ControlGrid.Radius(2 * 64 + ControlGrid.Gap, 2));
+
+    [Theory]
+    [InlineData(140, 62), InlineData(120, 50), InlineData(180, 118)]
+    public void The_disc_in_a_pill_leaves_room_for_the_words(double width, double height)
+    {
+        var (disc, inset) = QuickSwitch.DiscIn(width, height);
+        Assert.Equal(height, disc + 2 * inset, 6);   // the same space above and below
+        Assert.InRange(disc, height * 0.4, width * 0.37);
+    }
+
+    [Theory]
+    [InlineData(50, 50, 200, 75), InlineData(50, -50, 200, 25), InlineData(90, 100, 200, 100), InlineData(10, -100, 200, 0), InlineData(30, 40, 0, 30)]
+    public void Dragging_a_slider_follows_the_hand(double from, double dragged, double length, double level) =>
+        Assert.Equal(level, PillSlider.DragLevel(from, dragged, length));
+
+    [Fact]
+    public void Only_a_press_on_the_track_goes_there()
+    {
+        Assert.True(PillSlider.OnTrack(100, 4, 200));
+        Assert.True(PillSlider.OnTrack(-4, 0, 200));
+        Assert.False(PillSlider.OnTrack(100, 20, 200));   // the name above it
+        Assert.False(PillSlider.OnTrack(230, 0, 200));    // the icon beside it
+        Assert.False(PillSlider.OnTrack(0, 0, 0));        // not laid out yet
     }
 
     [Fact]

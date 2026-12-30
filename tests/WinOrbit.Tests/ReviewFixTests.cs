@@ -153,7 +153,7 @@ public class ReviewFixTests
     [Fact]
     public void The_capsule_buttons_show_where_the_keyboard_is() => WpfTest.Run(() =>
     {
-        Assert.NotNull(new WinOrbit.Island.QuickTile().FocusVisualStyle);
+        Assert.NotNull(new WinOrbit.Island.QuickSwitch("M0,0", "Focus").FocusVisualStyle);
         var ring = Ui.FocusRing(60, 52);
         Assert.True(ring.IsSealed);
         Assert.Contains(ring.Setters.OfType<Setter>(), x => x.Property == Control.TemplateProperty);

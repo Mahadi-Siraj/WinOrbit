@@ -133,6 +133,8 @@ public partial class IslandWindow
         return (1, 11);
     }
 
+    private void Frost() => Motion.To(PillFrost, OpacityProperty, _expanded && _tab == "controls" ? 1 : 0, 240);
+
     private void ShowTab(string id)
     {
         CloseTabEdit();
@@ -142,9 +144,9 @@ public partial class IslandWindow
             Springs.To(Pill, HeightProperty, HeightFor(id), Feel.FitResponse, Feel.FitDamping);
         }
         _tab = id;
-        Part();
         if (id != "media") LandCover();   // the cover only flies to the player: on any other page it would hang over the buttons
         UpdateArtWash();
+        Frost();
         _loadingUi = true;
         foreach (var rb in Tabs.Children.OfType<RadioButton>()) rb.IsChecked = (string)rb.Tag == id;
         _loadingUi = false;

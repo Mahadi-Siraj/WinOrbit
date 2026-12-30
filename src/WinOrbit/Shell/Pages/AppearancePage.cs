@@ -78,7 +78,7 @@ public sealed class AppearancePage : PageBase
             {
                 Hub.Settings.Island.ColourfulControls = v; Hub.Store.Save(); Hub.Theme.Apply();
             }, false),
-            Kit.ToggleRow("White Control Centre switches", "A switch that is on turns white, with its icon in colour, and the sliders fill white. Off fills them with your accent or their own colours.", Hub.Settings.Island.WhiteControls, v =>
+            Kit.ToggleRow("White Control Centre switches", "A switch that is on turns white, with its icon in colour, and the sliders fill white (blue on light glass). Off fills them with your accent or their own colours.", Hub.Settings.Island.WhiteControls, v =>
             {
                 Hub.Settings.Island.WhiteControls = v; Hub.Store.Save(); Hub.Theme.Apply();
             }, false),

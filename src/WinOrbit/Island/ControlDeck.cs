@@ -11,21 +11,58 @@ using WinOrbit.Design;
 
 namespace WinOrbit.Island;
 
-/// <summary>What a Control Centre switch offers, whether it is a tile or a round button.</summary>
-public interface IQuickToggle
+/// <summary>
+/// Where everything stands in the Control Centre: six columns of equal units with the same gap everywhere, so every
+/// edge lines up with another. Wi-Fi and Bluetooth take two units, the song two by two, each slider three.
+/// </summary>
+internal static class ControlGrid
 {
-    bool IsOn { get; set; }
-    string Status { get; set; }
-    bool IsAvailable { get; set; }
-    string Label { get; set; }
-    /// <summary>Plays its part in the Control Centre's opening cascade (see <see cref="QuickIntro"/>).</summary>
-    void Intro(int index);
-    /// <summary>What it looks like when it's on (see <see cref="ControlTint.Look"/>): its fill, null for the accent, and its icon, null for whatever reads on the fill.</summary>
-    void Dress(Color? fill, Color? icon);
-    /// <summary>The piece of glass it is made of. Not there (Presence 0) until the Control Centre comes apart into its pieces.</summary>
-    GlassSurface Glass { get; }
-    event Action? Toggled;
-    event Action? Secondary;
+    internal const int Columns = 6;
+    internal const double Gap = 10;
+
+    internal readonly record struct Slot(string Id, int Row, int Column, int Wide);
+
+    /// <summary>One or two chosen switches fit beside the song; then there is no fourth row.</summary>
+    internal static int Rows(int tiles) => tiles <= 2 ? 3 : 4;
+
+    /// <summary>
+    /// The place of each switch. Do not disturb, Airplane and the first chosen ones stand beside the song, the others
+    /// in the last row. Where there are fewer than fit, the first of them are two units wide, so no row has a hole.
+    /// </summary>
+    internal static List<Slot> Place(IReadOnlyList<string> tiles)
+    {
+        var beside = tiles.Count switch { <= 2 => tiles.Count, 3 => 0, 4 => 1, _ => 2 };
+        List<Slot> all = [new("wifi", 0, 0, 2), new("bt", 1, 0, 2)];
+        Fill(["dnd", "airplane", .. tiles.Take(beside)], row: 0, column: 4, across: 2, units: 4);
+        Fill([.. tiles.Skip(beside)], row: 3, column: 0, across: Columns, units: Columns);
+        return all;
+
+        void Fill(List<string> ids, int row, int column, int across, int units)
+        {
+            var at = 0;
+            for (var i = 0; i < ids.Count; i++)
+            {
+                var wide = i < units - ids.Count ? 2 : 1;
+                all.Add(new(ids[i], row + at / across, column + at % across, wide));
+                at += wide;
+            }
+        }
+    }
+
+    /// <summary>Corners for something this many units tall: half a unit, so big and small pieces turn the same curve.</summary>
+    internal static double Radius(double height, int units) => (height - (units - 1) * Gap) / units / 2;
+
+    /// <summary>The names in the pills grow a little with a bigger panel.</summary>
+    internal static double NameSize(double height) => Math.Clamp(10 + height / 30, 11.5, 14);
+
+    /// <summary>The quiet fill with its fine lit edge that everything in the grid stands on.</summary>
+    internal static Border Cell()
+    {
+        var cell = new Border { BorderThickness = new Thickness(1), IsHitTestVisible = false };
+        cell.SetResourceReference(Border.BackgroundProperty, "T.Cell");
+        cell.SetResourceReference(Border.BorderBrushProperty, "T.CellRim");
+        return cell;
+    }
 }
 
 /// <summary>
@@ -62,119 +99,176 @@ internal static class QuickIntro
 }
 
 /// <summary>
-/// A connectivity switch (Wi-Fi, Bluetooth, Airplane mode, Do not disturb) in one of two shapes: a round piece of glass,
-/// or a wide pill of glass with a disc, its name and its state. On, the disc fills. It sinks under the pointer and pops
-/// when it switches. Right-click (or the Menu key) opens its settings.
+/// A Control Centre switch in one of two shapes: a round button, or a pill two units wide with a disc, its name and its
+/// state. On, the disc turns white (or its colour) and nothing else changes. It sinks under the pointer and pops when it
+/// switches. Right-click (or the Menu key) opens its settings.
 /// </summary>
-public sealed class RoundToggle : Grid, IQuickToggle
+public sealed class QuickSwitch : Grid
 {
-    /// <summary>The space round a wide pill's disc.</summary>
-    internal const double Inset = 6;
-
-    private readonly bool _wide;
-    private readonly TextBlock? _state;
-    private readonly Grid _disc;
-    private readonly Grid _fill;
-    private readonly Ellipse _colour;
-    public GlassSurface Glass { get; } = new() { Presence = 0, CastShadow = false };
+    private readonly bool _wide, _named;
+    private readonly Border _cell = ControlGrid.Cell(), _hover = new() { Opacity = 0, IsHitTestVisible = false }, _fill = new() { Opacity = 0, IsHitTestVisible = false };
+    private readonly Border? _well;   // the disc's place in a pill while it's off
+    private readonly Grid _body, _disc = new() { IsHitTestVisible = false };
     private readonly TextBlock _label;
-    private readonly ContentControl _icon = new() { IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-    private readonly ScaleTransform _scale = new(1, 1);
+    private readonly TextBlock? _state;
+    private FrameworkElement _icon;
+    private readonly ScaleTransform _scale = new(1, 1), _fillScale = new(1, 1);
     private bool _on, _available = true, _down;
-    private string _status = "";
+    private string _name, _status = "";
     private Color? _fillColour, _iconColour;
-    private readonly ScaleTransform _fillScale = new(1, 1);
     private long _userUntil;
 
     public event Action? Toggled;
     public event Action? Secondary;
 
-    /// <param name="size">The round button's width, or the wide pill's height.</param>
-    public RoundToggle(string glyph, string label, double size, bool wide = false)
+    /// <param name="wide">A pill two units wide, which always shows its name and state.</param>
+    /// <param name="named">A round button with its name under it.</param>
+    public QuickSwitch(string glyph, string label, bool wide = false, bool named = false)
     {
         _wide = wide;
-        var across = wide ? size - 2 * Inset : size;
+        _named = named && !wide;
+        _name = label;
         Focusable = true;
-        FocusVisualStyle = Ui.FocusRing(60, wide ? double.NaN : size);   // round its disc, not its name
+        FocusVisualStyle = Ui.FocusRing(60);
         Cursor = Cursors.Hand;
-        HorizontalAlignment = wide ? HorizontalAlignment.Stretch : HorizontalAlignment.Center;
-        VerticalAlignment = VerticalAlignment.Center;
-        Background = Brushes.Transparent;
-        Glass.CornerRadius = new CornerRadius(size / 2);
-        _disc = new Grid { Width = across, Height = across };
-        var body = wide ? this : _disc;   // what sinks and pops
-        body.RenderTransformOrigin = new Point(0.5, 0.5);
-        body.RenderTransform = _scale;
-        _colour = new Ellipse();
-        _colour.SetResourceReference(Shape.FillProperty, "T.Accent");
-        _fill = new Grid { Opacity = 0, IsHitTestVisible = false, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = _fillScale };
-        var sheen = new Ellipse
-        {
-            IsHitTestVisible = false,
-            Fill = new LinearGradientBrush(new GradientStopCollection
-            {
-                new(Color.FromArgb(0x3A, 0xFF, 0xFF, 0xFF), 0), new(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0.5), new(Color.FromArgb(0x12, 0, 0, 0), 1),
-            }, 90).Frozen(),
-        };
-        var rim = new Ellipse { StrokeThickness = 1, IsHitTestVisible = false, Stroke = new LinearGradientBrush(Color.FromArgb(0x70, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x10, 0xFF, 0xFF, 0xFF), 90).Frozen() };
-        _icon.Content = Icon(glyph, across * (wide ? 0.54 : 0.42));
-        _fill.Children.Add(_colour);
-        _fill.Children.Add(sheen);
-        _fill.Children.Add(rim);
+        Background = Brushes.Transparent;   // the whole cell takes the click
+        _hover.SetResourceReference(Border.BackgroundProperty, "T.Cell");
+        _fill.SetResourceReference(Border.BackgroundProperty, "T.Accent");
+        _fill.RenderTransformOrigin = new Point(0.5, 0.5);
+        _fill.RenderTransform = _fillScale;
+        _icon = Icon(glyph, 20);
         if (wide)
         {
-            var well = new Ellipse { IsHitTestVisible = false };   // the disc's place while it's off
-            well.SetResourceReference(Shape.FillProperty, "T.Track");
-            _disc.Children.Add(well);
+            _well = new Border { IsHitTestVisible = false };
+            _well.SetResourceReference(Border.BackgroundProperty, "T.Track");
+            _disc.Children.Add(_well);
         }
-        else _disc.Children.Add(Glass);
         _disc.Children.Add(_fill);
         _disc.Children.Add(_icon);
+        // What sinks and pops: the name under a round button stays where it is.
+        _body = new Grid { RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = _scale, IsHitTestVisible = false, Children = { _cell, _hover, _disc } };
+        Children.Add(_body);
+        _label = new TextBlock { Text = label, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, IsHitTestVisible = false };
+        _label.SetResourceReference(TextBlock.ForegroundProperty, "T.Text");
         if (wide)
         {
-            Height = size;
-            Children.Add(Glass);
-            _disc.IsHitTestVisible = false;
-            _label = new TextBlock { Text = label, FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-            _label.SetResourceReference(TextBlock.ForegroundProperty, "T.Text");
+            _label.FontSize = 12.5;
+            _label.MaxWidth = 130;
             _state = new TextBlock { FontSize = 10.5, TextTrimming = TextTrimming.CharacterEllipsis };
-            _state.SetResourceReference(TextBlock.ForegroundProperty, "T.Text2");
-            var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 0, 12, 1), Children = { _label, _state } };
-            var row = new Grid { IsHitTestVisible = false, Margin = new Thickness(Inset, 0, 0, 0), ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition() }, Children = { _disc, words } };
-            SetColumn(words, 1);
-            Children.Add(row);
+            _state.SetResourceReference(TextBlock.ForegroundProperty, "T.CellText2");
+            _body.Children.Add(_words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Shrinks(_label, HorizontalAlignment.Left), _state } });
         }
-        else
+        else if (_named)
         {
-            var stack = new StackPanel { Children = { _disc } };
-            Children.Add(stack);
-            _label = new TextBlock { Text = label, FontSize = 10.5, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 5, 0, 0), MaxWidth = 100 };
-            _label.SetResourceReference(TextBlock.ForegroundProperty, "T.Text");
-            stack.Children.Add(new Viewbox { StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Center, Child = _label });   // a long name gets a little small
+            _label.FontSize = 10.5;
+            _label.MaxWidth = 100;
+            Children.Add(_under = Shrinks(_label, HorizontalAlignment.Center).With(v => { v.VerticalAlignment = VerticalAlignment.Top; v.MaxHeight = NameHeight; }));
         }
         AutomationProperties.SetName(this, label);
         IsOn = false;
 
+        SizeChanged += (_, e) => Fit(e.NewSize);
+        MouseEnter += (_, _) => Motion.To(_hover, OpacityProperty, 0.7, 120);
+        MouseLeave += (_, _) =>
+        {
+            Motion.To(_hover, OpacityProperty, 0, 200);
+            if (_down) { _down = false; Release(); }
+        };
         MouseLeftButtonDown += (_, e) => { _down = true; Press(); e.Handled = true; };
         MouseLeftButtonUp += (_, e) => { if (!_down) return; _down = false; Release(); e.Handled = true; Activate(); };
-        MouseLeave += (_, _) => { if (_down) { _down = false; Release(); } };
         MouseRightButtonUp += (_, e) => { e.Handled = true; Secondary?.Invoke(); };
         KeyDown += (_, e) =>
         {
             if (e.Key is Key.Space or Key.Enter) { e.Handled = true; if (!e.IsRepeat) Activate(); }
             else if (e.Key == Key.Apps) { e.Handled = true; Secondary?.Invoke(); }
         };
+
+        // A long name gets a little smaller before it is cut.
+        static Viewbox Shrinks(TextBlock text, HorizontalAlignment side) => new() { StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = side, Child = text };
     }
 
-    public string Label { get => _label.Text; set { _label.Text = value; AutomationProperties.SetName(this, value); } }
+    private readonly StackPanel? _words;
+    private readonly Viewbox? _under;
+    private const double NameHeight = 15;
 
-    /// <summary>The name under the disc; hidden in icons-only mode (it stays in the tooltip and for screen readers).</summary>
-    public bool ShowLabel { get => _label.Visibility == Visibility.Visible; set => _label.Visibility = value ? Visibility.Visible : Visibility.Collapsed; }
+    /// <summary>The disc in a pill of this size, and the space round it: the same above, below and beside. Never so big that the words have no room.</summary>
+    internal static (double Disc, double Inset) DiscIn(double width, double height)
+    {
+        var inset = Math.Round(Math.Max(height * 0.16, (height - width * 0.36) / 2));
+        return (Math.Max(0, height - 2 * inset), inset);
+    }
+
+    private void Fit(Size size)
+    {
+        var (w, h) = (size.Width, _named ? Math.Max(1, size.Height - NameHeight - 3) : size.Height);
+        double disc;
+        if (_wide)
+        {
+            (disc, var inset) = DiscIn(w, h);
+            _disc.HorizontalAlignment = HorizontalAlignment.Left;
+            _disc.Margin = new Thickness(inset, 0, 0, 0);
+            _disc.Width = _disc.Height = disc;
+            _label.FontSize = ControlGrid.NameSize(h);
+            _state!.FontSize = _label.FontSize - 2;
+            _words!.Margin = new Thickness(inset + disc + 8, 0, 9, 1);
+        }
+        else if (_named)
+        {
+            // Under a name only a true circle looks right.
+            disc = Math.Min(w, h);
+            _body.VerticalAlignment = VerticalAlignment.Top;
+            _body.Width = _body.Height = disc;
+            // The name keeps close to its button, however tall the panel is.
+            var top = Math.Max(0, (h - disc) / 2);
+            _body.Margin = new Thickness(0, top, 0, 0);
+            _under!.Margin = new Thickness(0, top + disc + 3, 0, 0);
+            FocusVisualStyle = Ui.FocusRing(60, disc, top);
+        }
+        else
+        {
+            // A true circle where the unit is nearly square; a capsule in a stretched panel.
+            disc = Math.Min(w, h);
+            _body.Width = _body.Height = NearlySquare(w, h) ? disc : double.NaN;
+        }
+        _cell.CornerRadius = _hover.CornerRadius = new CornerRadius(Math.Min(_named ? disc : w, h) / 2);
+        _fill.CornerRadius = new CornerRadius(disc / 2);
+        if (_well is not null) _well.CornerRadius = _fill.CornerRadius;
+        FitIcon(_icon, Math.Round(disc * (_wide ? 0.5 : _named ? 0.4 : 0.36)));
+    }
+
+    internal static bool NearlySquare(double width, double height) => Math.Max(width, height) < Math.Min(width, height) * 1.15;
+
+    public string Label
+    {
+        get => _name;
+        set { _name = value; AutomationProperties.SetName(this, value); Say(); }
+    }
 
     public string Status
     {
         get => _status;
-        set { _status = value; if (_state is not null) _state.Text = value; ToolTip = $"{Label} · {value}"; AutomationProperties.SetItemStatus(this, value); }
+        set { _status = value; if (_state is not null) _state.Text = value; Say(); AutomationProperties.SetItemStatus(this, value); }
+    }
+
+    /// <summary>While it's on, the name under the round button gives way to its state: the minutes left, the power mode.</summary>
+    internal bool TellsState { get; init; }
+
+    private void Say()
+    {
+        _label.Text = _named && TellsState && _on && _status.Length > 0 ? _status : _name;
+        ToolTip = _status.Length > 0 ? $"{_name} · {_status}" : _name;
+    }
+
+    /// <summary>A Segoe Fluent glyph, or SVG-style path data in a 24×24 box (starts with "M") for a line icon.</summary>
+    public string Glyph
+    {
+        set
+        {
+            _disc.Children.Remove(_icon);
+            _disc.Children.Add(_icon = Icon(value, 20));
+            if (ActualHeight > 0) Fit(RenderSize);
+            Ink();
+        }
     }
 
     public bool IsOn
@@ -184,7 +278,7 @@ public sealed class RoundToggle : Grid, IQuickToggle
         {
             var was = _on;
             _on = value;
-            if (was != value && UIElementAutomationPeer.FromElement(this) is TogglePeer peer)
+            if (was != value && UIElementAutomationPeer.FromElement(this) is SwitchPeer peer)
                 peer.RaisePropertyChangedEvent(TogglePatternIdentifiers.ToggleStateProperty, was ? ToggleState.On : ToggleState.Off, value ? ToggleState.On : ToggleState.Off);
             if (was != value && value && Environment.TickCount64 < _userUntil && !Motion.Still)
             {
@@ -196,20 +290,27 @@ public sealed class RoundToggle : Grid, IQuickToggle
                 Motion.To(_fill, OpacityProperty, 1, 140);
             }
             else Motion.To(_fill, OpacityProperty, value ? 1 : 0, 260, Motion.Settle);
-            if (_icon.Content is not FrameworkElement icon) return;
-            if (value && (_iconColour ?? (_fillColour is { } on ? ControlTint.GlyphOn(on) : null)) is { } ink) Paint(icon, new SolidColorBrush(ink).Frozen());
-            else Recolour(icon, value ? "T.OnAccent" : "T.Text");
+            Ink();
+            Say();
         }
     }
 
+    private void Ink()
+    {
+        if (_on && (_iconColour ?? (_fillColour is { } on ? ControlTint.GlyphOn(on) : null)) is { } ink) Paint(_icon, new SolidColorBrush(ink).Frozen());
+        else Recolour(_icon, _on ? "T.OnAccent" : "T.Text");
+    }
+
+    /// <summary>What it looks like when it's on (see <see cref="ControlTint.Look"/>): its fill, null for the accent, and its icon, null for whatever reads on the fill.</summary>
     public void Dress(Color? fill, Color? icon)
     {
         (_fillColour, _iconColour) = (fill, icon);
-        if (fill is { } c) _colour.Fill = new SolidColorBrush(c).Frozen();
-        else _colour.SetResourceReference(Shape.FillProperty, "T.Accent");
-        IsOn = _on;
+        if (fill is { } c) _fill.Background = new SolidColorBrush(c).Frozen();
+        else _fill.SetResourceReference(Border.BackgroundProperty, "T.Accent");
+        Ink();
     }
 
+    /// <summary>False when the feature doesn't exist on this PC; clicking then opens Settings instead.</summary>
     public bool IsAvailable
     {
         get => _available;
@@ -217,13 +318,13 @@ public sealed class RoundToggle : Grid, IQuickToggle
     }
 
     /// <summary>A panel is invisible to screen readers, so the switch announces itself as a toggle button with its status as help text.</summary>
-    protected override AutomationPeer OnCreateAutomationPeer() => new TogglePeer(this);
+    protected override AutomationPeer OnCreateAutomationPeer() => new SwitchPeer(this);
 
-    private sealed class TogglePeer(RoundToggle owner) : FrameworkElementAutomationPeer(owner), IToggleProvider
+    private sealed class SwitchPeer(QuickSwitch owner) : FrameworkElementAutomationPeer(owner), IToggleProvider
     {
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Button;
-        protected override string GetClassNameCore() => "RoundToggle";
-        protected override string GetHelpTextCore() => base.GetHelpTextCore() is { Length: > 0 } help ? help : owner.Status;
+        protected override string GetClassNameCore() => nameof(QuickSwitch);
+        protected override string GetHelpTextCore() => owner.Status.Length > 0 ? owner.Status : base.GetHelpTextCore();
         public override object? GetPattern(PatternInterface pattern) => pattern == PatternInterface.Toggle ? this : base.GetPattern(pattern);
         public ToggleState ToggleState => owner.IsOn ? ToggleState.On : ToggleState.Off;
         public void Toggle() => owner.Activate();
@@ -244,42 +345,45 @@ public sealed class RoundToggle : Grid, IQuickToggle
         }
     }
 
-    private void Press()
-    {
-        var to = Physics.PressScale(_wide ? Math.Max(1, ActualWidth) : _disc.Width, 3.5);
-        Springs.Scale(_scale, to, 0.16, 1);
-        Glass.Press(true);
-    }
+    private void Press() => Springs.Scale(_scale, Physics.PressScale(Math.Max(1, _body.ActualWidth), 3.5), 0.16, 1);
 
-    private void Release()
-    {
-        var damping = IslandTuning.Feel(Hub.Settings.Island).TapDamping;
-        Springs.Scale(_scale, 1, 0.36, damping);
-        Glass.Press(false);
-    }
+    private void Release() => Springs.Scale(_scale, 1, 0.36, IslandTuning.Feel(Hub.Settings.Island).TapDamping);
 
     /// <summary>A Segoe Fluent glyph, or a 24×24 line icon (path data starting with "M").</summary>
     internal static FrameworkElement Icon(string glyph, double size)
     {
+        FrameworkElement icon;
         if (glyph.StartsWith('M'))
         {
-            var path = new Path { Data = Geometry.Parse(glyph), StrokeThickness = 1.7, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round };
-            path.SetResourceReference(Shape.StrokeProperty, "T.Text");
-            return new Viewbox { Width = size, Height = size, Child = new Canvas { Width = 24, Height = 24, Children = { path } } };
+            var path = new Path { Data = Geometry.Parse(glyph), StrokeThickness = 1.8, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round };
+            icon = new Viewbox { Child = new Canvas { Width = 24, Height = 24, Children = { path } } };
         }
-        var t = new TextBlock { Text = glyph, FontSize = size * 0.92, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        t.SetResourceReference(StyleProperty, "Icon");
-        t.SetResourceReference(TextBlock.ForegroundProperty, "T.Text");
-        return t;
+        else
+        {
+            icon = new TextBlock { Text = glyph };
+            icon.SetResourceReference(StyleProperty, "Icon");
+        }
+        icon.HorizontalAlignment = HorizontalAlignment.Center;
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        icon.IsHitTestVisible = false;
+        FitIcon(icon, size);
+        Recolour(icon, "T.Text");
+        return icon;
     }
 
-    internal static void Paint(FrameworkElement icon, Brush brush)
+    private static void FitIcon(FrameworkElement icon, double size)
+    {
+        if (icon is TextBlock t) t.FontSize = Math.Max(1, size * 0.92);
+        else icon.Width = icon.Height = size;
+    }
+
+    private static void Paint(FrameworkElement icon, Brush brush)
     {
         if (icon is TextBlock t) t.Foreground = brush;
         else if (icon is Viewbox { Child: Canvas { Children: [Path p] } }) p.Stroke = brush;
     }
 
-    internal static void Recolour(FrameworkElement icon, string brush)
+    private static void Recolour(FrameworkElement icon, string brush)
     {
         if (icon is TextBlock t) t.SetResourceReference(TextBlock.ForegroundProperty, brush);
         else if (icon is Viewbox { Child: Canvas { Children: [Path p] } }) p.SetResourceReference(Shape.StrokeProperty, brush);
@@ -287,34 +391,20 @@ public sealed class RoundToggle : Grid, IQuickToggle
 }
 
 /// <summary>
-/// A tall glass pill that fills from the bottom, like the volume and brightness controls on a phone. Drag anywhere
-/// on it (it follows your movement, so grabbing it never makes the level jump), scroll on it, use the arrow keys, or
-/// tap it (volume: tap to mute). The fill glides on a spring when the level changes from elsewhere.
+/// Volume or brightness: a pill with its name over a thin track. Press on the track to go there; drag anywhere on the
+/// pill and the level follows your movement from where it is, so grabbing it never makes it jump. Scroll on it, use the
+/// arrow keys, or tap it (volume: tap to mute). The knob and the number show only while you're there.
 /// </summary>
 public sealed class PillSlider : Grid
 {
-    private readonly Border _fill, _clip;
+    private const double KnobWidth = 18;
+
+    private readonly Border _cell = ControlGrid.Cell(), _track, _filled, _knob;
     private readonly TextBlock _value;
-    private readonly FrameworkElement _icon, _lit;   // _lit: the icon again, in the colour that reads on the fill, seen only where the fill is
-    private readonly RectangleGeometry _filled = new();
-    private bool _painted;
-    private Color? _coveredTint;
-
-    public GlassSurface Glass { get; } = new() { Presence = 0, CastShadow = false };
-
-    /// <summary>The fill: white, the accent, or a colour chosen for this subject in Master mode, and the icon's colour where the fill covers it (null reads on the fill).</summary>
-    internal void Dress(string key, Color? fill, Color? covered)
-    {
-        _fillKey = key;
-        _coveredTint = covered ?? (fill is { } on ? ControlTint.GlyphOn(on) : null);
-        if (fill is { } c) _fill.Background = new SolidColorBrush(c).Frozen();
-        else _fill.SetResourceReference(Border.BackgroundProperty, key);
-        _painted = false;
-        Layout();
-    }
-    private string _fillKey = "T.Accent";
-
+    private readonly FrameworkElement _icon;
+    private readonly TranslateTransform _knobAt = new();
     private readonly ScaleTransform _scale = new(1, 1);
+    private readonly Grid _content;
     private double _level, _startLevel;
     private Point _start;
     private bool _dragging, _moved;
@@ -330,7 +420,8 @@ public sealed class PillSlider : Grid
     /// <summary>The level being drawn (animates towards <see cref="Value"/>).</summary>
     public double Shown { get => (double)GetValue(ShownProperty); set => SetValue(ShownProperty, value); }
 
-    public PillSlider(string glyph, string name)
+    /// <param name="end">What stands at the far end: a bigger icon, or a round button of its own.</param>
+    public PillSlider(string glyph, string name, FrameworkElement end)
     {
         _name = name;
         Focusable = true;
@@ -338,95 +429,115 @@ public sealed class PillSlider : Grid
         Cursor = Cursors.Hand;
         RenderTransformOrigin = new Point(0.5, 0.5);
         RenderTransform = _scale;
+        Background = Brushes.Transparent;
         AutomationProperties.SetName(this, name);
+        Children.Add(_cell);
 
-        Background = Brushes.Transparent;   // clickable before its glass is there
-        Children.Add(Glass);
-        _fill = new Border { VerticalAlignment = VerticalAlignment.Bottom };
-        _fill.SetResourceReference(Border.BackgroundProperty, "T.Accent");
-        _fill.Child = new Border
+        _track = new Border { Height = 5, CornerRadius = new CornerRadius(2.5), VerticalAlignment = VerticalAlignment.Center };
+        _track.SetResourceReference(Border.BackgroundProperty, "T.Track");
+        _filled = new Border { Height = 5, CornerRadius = new CornerRadius(2.5), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
+        _filled.SetResourceReference(Border.BackgroundProperty, "T.Accent");
+        _knob = new Border
         {
-            Background = new LinearGradientBrush(new GradientStopCollection
-            {
-                new(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF), 0), new(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0.35), new(Color.FromArgb(0x12, 0, 0, 0), 1),
-            }, 90).Frozen(),
+            Width = KnobWidth, Height = 12, CornerRadius = new CornerRadius(6), Opacity = 0, Background = Brushes.White, BorderThickness = new Thickness(0.5), BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 0, 0, 0)).Frozen(),
+            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, RenderTransform = _knobAt,
         };
-        _clip = new Border { ClipToBounds = true, IsHitTestVisible = false, Child = _fill };
-        _icon = Mark(glyph);
-        Children.Add(_icon);   // under the fill
-        Children.Add(_clip);
-        _lit = Mark(glyph);
-        Children.Add(new Grid { IsHitTestVisible = false, Clip = _filled, Children = { _lit } });
-        _value = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 10, 0, 0), IsHitTestVisible = false, Opacity = 0.85 };
-        _value.SetResourceReference(TextBlock.ForegroundProperty, "T.Text");
-        Children.Add(_value);
+        _icon = QuickSwitch.Icon(glyph, 15);
+        _icon.Margin = new Thickness(0, 0, 8, 0);
+        var label = Ui.Text(name, "Text.Body", 12, FontWeights.SemiBold).With(t => t.TextTrimming = TextTrimming.CharacterEllipsis);
+        _value = Ui.Text("", "Text.Caption", 11).With(t => { t.SetResourceReference(TextBlock.ForegroundProperty, "T.CellText2"); t.Opacity = 0; t.VerticalAlignment = VerticalAlignment.Center; });
+        var head = Ui.Grid("*,auto", "*");
+        head.Children.Add(label);
+        head.Children.Add(_value.At(0, 1));
+        var bar = Ui.Grid("auto,*", "18");
+        bar.Margin = new Thickness(0, 3, 0, 0);
+        bar.Children.Add(_icon);
+        bar.Children.Add(new Grid { Children = { _track, _filled, _knob } }.At(0, 1));
+        var isButton = end is QuickSwitch;
+        _content = Ui.Grid("*,auto", "*,auto,auto,*");
+        _content.Children.Add(head.At(1, 0));
+        _content.Children.Add(bar.At(2, 0));
+        _content.Children.Add(isButton ? end.At(0, 1, 4) : end.At(2, 1));
+        Children.Add(_content);
 
         SizeChanged += (_, e) =>
         {
-            var r = Radius(e.NewSize.Width);
-            Glass.CornerRadius = _clip.CornerRadius = new CornerRadius(r);
-            _clip.Clip = new RectangleGeometry(new Rect(e.NewSize), r, r);
-            Layout();
+            var h = e.NewSize.Height;
+            _cell.CornerRadius = new CornerRadius(Math.Min(e.NewSize.Width, h) / 2);
+            label.FontSize = ControlGrid.NameSize(h) - 0.5;
+            var (disc, inset) = QuickSwitch.DiscIn(e.NewSize.Width, h);
+            if (isButton) { end.Width = end.Height = disc; end.Margin = new Thickness(12, 0, 0, 0); }
+            else end.Margin = new Thickness(9, 3, 0, 0);
+            _content.Margin = new Thickness(inset + 9, 0, isButton ? inset : inset + 7, 1);
         };
+        _track.SizeChanged += (_, _) => Layout();
+        MouseEnter += (_, _) => Touch(true);
+        MouseLeave += (_, _) => { if (!_dragging) Touch(false); };
         MouseLeftButtonDown += (_, e) =>
         {
             if (!IsEnabled) return;
-            _dragging = true; _moved = false;
-            _start = e.GetPosition(this); _startLevel = _level;
             CaptureMouse();
-            Springs.To(_scale, ScaleTransform.ScaleXProperty, 1.04, 0.2, 0.9);
-            Springs.To(_scale, ScaleTransform.ScaleYProperty, 0.985, 0.2, 0.9);
+            _dragging = true; _moved = false;
+            _start = e.GetPosition(this);
+            var at = e.GetPosition(_track);
+            if (OnTrack(at.X, at.Y - _track.ActualHeight / 2, _track.ActualWidth))
+            {
+                _moved = true;   // a press there is no tap
+                Set(at.X / _track.ActualWidth * 100, true);
+            }
+            _startLevel = _level;
             e.Handled = true;
         };
         MouseMove += (_, e) =>
         {
-            if (!_dragging || ActualHeight < 1) return;
+            if (!_dragging || _track.ActualWidth < 1) return;
             var p = e.GetPosition(this);
-            if (!_moved && Math.Abs(p.Y - _start.Y) < 3) return;
+            if (!_moved && Math.Abs(p.X - _start.X) < 3) return;
             _moved = true;
-            Set(DragLevel(_startLevel, _start.Y - p.Y, ActualHeight - 8), true, instant: true);
+            if (p.X != _start.X || _level != _startLevel) Set(DragLevel(_startLevel, p.X - _start.X, _track.ActualWidth), true, instant: true);
         };
         MouseLeftButtonUp += (_, e) =>
         {
             if (!_dragging) return;
             ReleaseMouseCapture();
-            if (!_moved) Tapped?.Invoke();
+            if (!_moved) { Tapped?.Invoke(); if (!Motion.Still) Springs.KickScale(_scale, 0.985, 1, 0.3, 0.6); }
             e.Handled = true;
         };
         // Also when something takes the pointer away in the middle of a drag.
-        LostMouseCapture += (_, _) =>
-        {
-            _dragging = false;
-            var damping = IslandTuning.Feel(Hub.Settings.Island).TapDamping;
-            Springs.Scale(_scale, 1, 0.34, damping);
-        };
+        LostMouseCapture += (_, _) => { _dragging = false; if (!IsMouseOver) Touch(false); };
         MouseWheel += (_, e) => { if (IsEnabled) { Set(_level + e.Delta / 30.0, true); e.Handled = true; } };
         KeyDown += (_, e) =>
         {
-            if (!IsEnabled) return;
+            if (!IsEnabled || e.OriginalSource != this) return;   // the button at its end has keys of its own
             var step = e.Key switch { Key.Up or Key.Right => 5, Key.Down or Key.Left => -5, Key.PageUp => 20, Key.PageDown => -20, _ => 0 };
             if (step != 0) { Set(_level + step, true); e.Handled = true; }
             else if (e.Key is Key.Space or Key.Enter) { Tapped?.Invoke(); e.Handled = true; }
         };
+        IsKeyboardFocusedChanged += (_, _) => Touch(IsKeyboardFocused || IsMouseOver);
         IsEnabledChanged += (_, _) => Opacity = IsEnabled ? 1 : 0.45;
     }
 
-    private static FrameworkElement Mark(string glyph)
+    /// <summary>The knob and the number come while the pointer or the keyboard is on it.</summary>
+    private void Touch(bool on)
     {
-        var icon = RoundToggle.Icon(glyph, 20);
-        icon.VerticalAlignment = VerticalAlignment.Bottom;
-        icon.HorizontalAlignment = HorizontalAlignment.Center;
-        icon.Margin = new Thickness(0, 0, 0, 14);
-        icon.IsHitTestVisible = false;
-        return icon;
+        on &= IsEnabled;
+        Motion.To(_knob, OpacityProperty, on ? 1 : 0, on ? 120 : 220);
+        Motion.To(_value, OpacityProperty, on ? 1 : 0, on ? 120 : 220);
     }
 
-    /// <summary>Phone-like corners: generous, but the pill stays a rounded rectangle, not a capsule.</summary>
-    internal static double Radius(double width) => Math.Min(22, width * 0.4);
+    /// <summary>A press on the thin track, or near enough to have meant it (measured from its left end and its middle).</summary>
+    internal static bool OnTrack(double x, double y, double length) => length >= 1 && x >= -6 && x <= length + 6 && Math.Abs(y) <= 10;
 
-    /// <summary>Dragging follows the finger: the level moves by the distance dragged over the pill's height.</summary>
-    internal static double DragLevel(double startLevel, double draggedUp, double height) =>
-        height <= 0 ? startLevel : Math.Clamp(startLevel + draggedUp / height * 100, 0, 100);
+    /// <summary>Dragging follows the hand: the level moves by the distance dragged over the track's length.</summary>
+    internal static double DragLevel(double startLevel, double dragged, double length) =>
+        length <= 0 ? startLevel : Math.Clamp(startLevel + dragged / length * 100, 0, 100);
+
+    /// <summary>The colour of the filled part: null follows the theme's own colour of that name.</summary>
+    internal void Dress(string key, Color? fill)
+    {
+        if (fill is { } c) _filled.Background = new SolidColorBrush(c).Frozen();
+        else _filled.SetResourceReference(Border.BackgroundProperty, key);
+    }
 
     public double Value
     {
@@ -440,7 +551,7 @@ public sealed class PillSlider : Grid
     private sealed class SliderPeer(PillSlider owner) : FrameworkElementAutomationPeer(owner), IRangeValueProvider
     {
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Slider;
-        protected override string GetClassNameCore() => "PillSlider";
+        protected override string GetClassNameCore() => nameof(PillSlider);
         public override object? GetPattern(PatternInterface pattern) => pattern == PatternInterface.RangeValue ? this : base.GetPattern(pattern);
         public double Value => Math.Round(owner._level);
         public double Minimum => 0;
@@ -453,10 +564,7 @@ public sealed class PillSlider : Grid
 
     public void Intro(int index) => QuickIntro.Play(this, _scale, index);
 
-    public void SetGlyph(string glyph)
-    {
-        foreach (var icon in new[] { _icon, _lit }) if (icon is TextBlock t) t.Text = glyph;
-    }
+    public void SetGlyph(string glyph) { if (_icon is TextBlock t) t.Text = glyph; }
 
     private void Set(double level, bool byUser, bool instant = false)
     {
@@ -471,14 +579,10 @@ public sealed class PillSlider : Grid
 
     private void Layout()
     {
-        if (ActualHeight < 1) return;
-        _fill.Height = ActualHeight * Math.Clamp(Shown, 0, 100) / 100;
-        _filled.Rect = new Rect(0, ActualHeight - _fill.Height, ActualWidth, _fill.Height);
+        var length = _track.ActualWidth;
+        if (length < 1) return;
+        _filled.Width = length * Math.Clamp(Shown, 0, 100) / 100;
+        _knobAt.X = Math.Clamp(_filled.Width - KnobWidth / 2, 0, Math.Max(0, length - KnobWidth));
         ToolTip = $"{_name} {_level:0}%";
-        if (_painted) return;
-        _painted = true;
-        if (_coveredTint is { } tint) RoundToggle.Paint(_lit, new SolidColorBrush(tint).Frozen());
-        else if (_fillKey != "T.Accent" && TryFindResource(_fillKey) is SolidColorBrush fill) RoundToggle.Paint(_lit, new SolidColorBrush(ControlTint.GlyphOn(fill.Color)).Frozen());
-        else RoundToggle.Recolour(_lit, "T.OnAccent");
     }
 }

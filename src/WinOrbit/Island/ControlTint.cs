@@ -11,7 +11,7 @@ internal static class ControlTint
 {
     private static Color Rgb(byte r, byte g, byte b) => Color.FromRgb(r, g, b);
 
-    /// <summary>The fill of a round connectivity button when it's on, or null to use the accent.</summary>
+    /// <summary>The fill of a connectivity switch when it's on, or null to use the accent.</summary>
     internal static Color? Fill(string id) => id switch
     {
         "wifi" or "bt" => Rgb(0x0A, 0x84, 0xFF),
@@ -26,7 +26,6 @@ internal static class ControlTint
         "wifi" or "bt" => Rgb(0x0A, 0x7A, 0xF0),
         "airplane" => Rgb(0xC4, 0x6A, 0x00),
         "dnd" => Rgb(0x58, 0x56, 0xD6),
-        "sound" => Rgb(0x1E, 0x87, 0x3A),
         "night" => Rgb(0xC4, 0x5A, 0x00),
         "saver" => Rgb(0x1E, 0x87, 0x3A),
         "power" => Rgb(0xA8, 0x62, 0x00),
@@ -38,8 +37,8 @@ internal static class ControlTint
         _ => null,
     };
 
-    /// <summary>The sun on the brightness slider once the white fill covers it.</summary>
-    internal static readonly Color Sun = Rgb(0xA8, 0x6E, 0x00);
+    /// <summary>The filled part of a slider beside white switches: white on dark glass; on light glass, where white would vanish, blue or plain ink.</summary>
+    internal static Color Level(bool colourful, bool dark) => dark ? Lit : colourful ? Rgb(0x0A, 0x6E, 0xE0) : Ink;
 
     /// <summary>Coloured icons only make sense on a light (white) "on" fill; on a coloured or dark accent they would clash.</summary>
     internal static bool TintIcons(Color accent, bool colourful) => colourful && ColorMath.Luminance(accent) > 0.6;
@@ -51,9 +50,9 @@ internal static class ControlTint
     /// <summary>
     /// How a switch looks while it's on: its fill (null = the accent) and its icon (null = whatever reads on the fill).
     /// </summary>
-    internal static (Color? Fill, Color? Icon) Look(string id, bool white, bool colourful, bool round, Color accent) =>
+    internal static (Color? Fill, Color? Icon) Look(string id, bool white, bool colourful, Color accent) =>
         white ? (Lit, colourful ? Icon(id) ?? Ink : Ink)
-        : round ? (colourful ? Fill(id) : null, null)
+        : colourful && Fill(id) is { } own ? (own, null)
         : (null, TintIcons(accent, colourful) ? Icon(id) : null);
 
     /// <summary>White on a fill dark enough for it, otherwise near-black, so the glyph always reads.</summary>

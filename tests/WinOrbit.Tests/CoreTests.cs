@@ -1001,17 +1001,17 @@ public class SettingsRowNamesTests
     }
 }
 
-public class QuickTileAccessibilityTests
+public class ControlCentreAccessibilityTests
 {
     [Fact]
-    public void A_control_centre_tile_is_a_named_toggle_for_screen_readers()
+    public void A_control_centre_switch_is_a_named_toggle_for_screen_readers()
     {
         Exception? error = null;
         var t = new Thread(() =>
         {
             try
             {
-                var tile = new WinOrbit.Island.QuickTile { Label = "Wi-Fi", Status = "Home network" };
+                var tile = new WinOrbit.Island.QuickSwitch("", "Wi-Fi", wide: true) { Status = "Home network" };
                 var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(tile);
                 Assert.Equal(System.Windows.Automation.Peers.AutomationControlType.Button, peer.GetAutomationControlType());
                 Assert.Equal("Wi-Fi", peer.GetName());
@@ -1021,12 +1021,12 @@ public class QuickTileAccessibilityTests
                 tile.IsOn = true;
                 Assert.Equal(System.Windows.Automation.ToggleState.On, toggle.ToggleState);
 
-                var disc = new WinOrbit.Island.RoundToggle("", "Bluetooth", 48) { Status = "Off" };
+                var disc = new WinOrbit.Island.QuickSwitch("", "Bluetooth", named: true) { Status = "Off" };
                 var discPeer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(disc);
                 Assert.Equal("Bluetooth", discPeer.GetName());
                 Assert.NotNull(discPeer.GetPattern(System.Windows.Automation.Peers.PatternInterface.Toggle));
 
-                var pill = new WinOrbit.Island.PillSlider("", "Volume") { Value = 40 };
+                var pill = new WinOrbit.Island.PillSlider("", "Volume", new System.Windows.Controls.Border()) { Value = 40 };
                 double? setTo = null;
                 pill.ValueChanged += v => setTo = v;
                 var range = Assert.IsAssignableFrom<System.Windows.Automation.Provider.IRangeValueProvider>(

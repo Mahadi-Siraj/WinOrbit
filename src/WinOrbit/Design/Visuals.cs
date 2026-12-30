@@ -351,10 +351,10 @@ public static class Ui
 
     /// <summary>The ring that shows where the keyboard is, for a shape that isn't a plain button's. A radius over half the shorter side makes a capsule or a circle.</summary>
     /// <param name="across">Only round the top of it, this wide and high (a round button with its name below).</param>
-    internal static Style FocusRing(double radius, double across = double.NaN)
+    internal static Style FocusRing(double radius, double across = double.NaN, double top = 0)
     {
         var ring = new FrameworkElementFactory(typeof(Ring));
-        ring.SetValue(FrameworkElement.MarginProperty, double.IsNaN(across) ? new Thickness(-3) : new Thickness(-3, -3, -3, 0));
+        ring.SetValue(FrameworkElement.MarginProperty, double.IsNaN(across) ? new Thickness(-3) : new Thickness(-3, top - 3, -3, 0));
         ring.SetValue(FrameworkElement.TagProperty, radius);
         ring.SetValue(Border.BorderThicknessProperty, new Thickness(2));
         ring.SetResourceReference(Border.BorderBrushProperty, "T.Accent");
