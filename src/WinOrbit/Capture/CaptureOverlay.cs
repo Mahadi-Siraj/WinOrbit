@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using WinOrbit.Design;
@@ -17,11 +16,10 @@ namespace WinOrbit.Capture;
 /// with its size beside it. In Photo mode a drag or a click takes the picture at once (it flies into the island); in
 /// Video mode the area stays, with handles to move and resize it, until Record.
 /// </summary>
-internal sealed class CaptureOverlay : Window
+internal sealed class CaptureOverlay : ScreenWindow
 {
     private const double Handle = 9;   // how close (DIPs) the pointer must be to grab an edge or corner
 
-    private readonly MonitorInfo _mon;
     private readonly BitmapSource _shot;
     private readonly IReadOnlyList<CaptureWindow> _windows;
     private readonly Image _image;
@@ -35,26 +33,12 @@ internal sealed class CaptureOverlay : Window
     private string _grab = "";   // "" (new area), "move", or the edges being dragged: "l", "tr", "b"…
     private bool _dragging, _done;
 
-    public CaptureOverlay(MonitorInfo mon, BitmapSource shot, IReadOnlyList<CaptureWindow> windows)
+    public CaptureOverlay(MonitorInfo mon, BitmapSource shot, IReadOnlyList<CaptureWindow> windows) : base(mon, shot)
     {
-        _mon = mon;
         _shot = shot;
         _windows = windows;
         Title = "WinOrbit screen capture";
-        WindowStyle = WindowStyle.None;
-        AllowsTransparency = true;           // also lets the frozen picture fade to reveal the live screen
-        Background = Brushes.Transparent;
-        ShowInTaskbar = false;
-        Topmost = true;
-        ResizeMode = ResizeMode.NoResize;
-        WindowStartupLocation = WindowStartupLocation.Manual;
-        var scale = mon.Scale <= 0 ? 1 : mon.Scale;
-        Left = mon.Bounds.Left / scale; Top = mon.Bounds.Top / scale;
-        Width = mon.Bounds.Width / scale; Height = mon.Bounds.Height / scale;
-        Cursor = Cursors.Cross;
-        UseLayoutRounding = true;
-        SetResourceReference(FontFamilyProperty, "F.Family");
-        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
+        Background = Brushes.Transparent;   // lets the frozen picture fade to reveal the live screen
         AutomationProperties.SetName(this, Lang.T("Screenshot or record the screen"));
 
         _image = new Image { Source = shot, Stretch = Stretch.Fill };
@@ -65,7 +49,7 @@ internal sealed class CaptureOverlay : Window
         _hint.HorizontalAlignment = HorizontalAlignment.Center;
         _hint.Margin = new Thickness(0, 7, 0, 1);
         var bottom = ScreenText.HintAtBottom(Hub.Settings.Island.Enabled, Hub.Settings.Island.Edge);
-        var taskbar = Math.Max(0, mon.Bounds.Bottom - mon.Work.Bottom) / scale;
+        var taskbar = Math.Max(0, mon.Bounds.Bottom - mon.Work.Bottom) / Scale;
         _bar = new Border
         {
             CornerRadius = new CornerRadius(20),
@@ -86,10 +70,8 @@ internal sealed class CaptureOverlay : Window
         Content = new Grid { Children = { _image, _layer, _bar, _fly } };
         Refresh();
 
-        SourceInitialized += (_, _) => Place();
         Loaded += (_, _) =>
         {
-            Place();
             _layer.Start();
             if (!Motion.Still)
             {
@@ -104,23 +86,8 @@ internal sealed class CaptureOverlay : Window
         Closed += (_, _) => { _layer.Stop(); ScreenCapture.Forget(this); };
     }
 
-    private void Place()
-    {
-        var hwnd = new WindowInteropHelper(this).Handle;
-        if (hwnd == IntPtr.Zero) return;
-        Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, _mon.Bounds.Left, _mon.Bounds.Top, _mon.Bounds.Width, _mon.Bounds.Height, Native.SWP_NOACTIVATE);
-    }
-
-    public void TakeFocus()
-    {
-        Activate();
-        Native.SetForegroundWindow(new WindowInteropHelper(this).Handle);
-        Focus();
-    }
-
     internal bool Chosen => _layer.Selection is not null;
     private static bool Video => ScreenCapture.VideoMode;
-    private double PixelsPerDip => ActualWidth > 0 ? _shot.PixelWidth / ActualWidth : 1;
 
     // ------------------------------------------------------------------ the bar
 
@@ -370,7 +337,7 @@ internal sealed class CaptureOverlay : Window
             if (!_dragging && ScreenText.IsClick(d, p)) return;
             _dragging = true;
             var bounds = new Rect(0, 0, ActualWidth, ActualHeight);
-            var sel = _grab.Length == 0 ? ScreenText.Between(d, p) : CaptureArea.Adjust(_downSel, _grab, p - d, bounds, 16);
+            var sel = _grab.Length == 0 ? ScreenText.Between(d, p) : CaptureArea.Adjust(_downSel, _grab, p - d, bounds, 33 / PixelsPerDip);   // a pixel over what can be recorded, for the rounding
             sel.Intersect(bounds);
             _layer.Select(sel, live: true);
             return;
@@ -420,7 +387,7 @@ internal sealed class CaptureOverlay : Window
     private void Hover(Point p)
     {
         var px = ToPixels(p);
-        var win = ScreenCapture.WindowAt(_windows, (int)(px.X + _mon.Bounds.Left), (int)(px.Y + _mon.Bounds.Top));
+        var win = ScreenCapture.WindowAt(_windows, (int)(px.X + Mon.Bounds.Left), (int)(px.Y + Mon.Bounds.Top));
         _layer.Hover(win);
     }
 
@@ -434,15 +401,20 @@ internal sealed class CaptureOverlay : Window
     // ------------------------------------------------------------------ taking it
 
     private Rect ToPixels(Rect r) => new(r.X * PixelsPerDip, r.Y * PixelsPerDip, r.Width * PixelsPerDip, r.Height * PixelsPerDip);
-    private Point ToPixels(Point p) => new(p.X * PixelsPerDip, p.Y * PixelsPerDip);
     internal Rect ToDip(Int32Rect screenPx) =>
-        new((screenPx.X - _mon.Bounds.Left) / PixelsPerDip, (screenPx.Y - _mon.Bounds.Top) / PixelsPerDip, screenPx.Width / PixelsPerDip, screenPx.Height / PixelsPerDip);
+        new((screenPx.X - Mon.Bounds.Left) / PixelsPerDip, (screenPx.Y - Mon.Bounds.Top) / PixelsPerDip, screenPx.Width / PixelsPerDip, screenPx.Height / PixelsPerDip);
 
     private Int32Rect PixelArea(Rect dip)
     {
         var px = ToPixels(dip);
         int x = (int)Math.Round(px.X), y = (int)Math.Round(px.Y);
         int r = (int)Math.Round(px.Right), b = (int)Math.Round(px.Bottom);
+        return Within(x, y, r, b);
+    }
+
+    /// <summary>These edges, kept inside the frozen picture.</summary>
+    private Int32Rect Within(int x, int y, int r, int b)
+    {
         x = Math.Clamp(x, 0, _shot.PixelWidth); y = Math.Clamp(y, 0, _shot.PixelHeight);
         r = Math.Clamp(r, x, _shot.PixelWidth); b = Math.Clamp(b, y, _shot.PixelHeight);
         return new Int32Rect(x, y, r - x, b - y);
@@ -456,7 +428,7 @@ internal sealed class CaptureOverlay : Window
         BitmapSource picture = new CroppedBitmap(_shot, area);
         // A window on Windows 11 has rounded corners: make what's outside them see-through, as the window looks.
         if (window is { Maximized: false } && Environment.OSVersion.Version.Build >= 22000 && area.Width == window.Bounds.Width && area.Height == window.Bounds.Height)
-            picture = Rounded(picture, 8 * (_mon.Scale <= 0 ? 1 : _mon.Scale));
+            picture = Rounded(picture, 8 * Scale);
         picture.Freeze();
         foreach (var other in Application.Current.Windows.OfType<CaptureOverlay>().Where(o => o != this).ToList()) other.Close();
         if (ScreenCapture.Options.MarkUp)
@@ -474,22 +446,22 @@ internal sealed class CaptureOverlay : Window
     {
         if (_layer.Selection is not { } sel || _done) return;
         var area = PixelArea(sel);
-        if (area.Width < 32 || area.Height < 32) return;
+        if (area.Width < 32 || area.Height < 32)
+        {
+            _hint.Text = Lang.T("Too small to record. Make it at least 32 × 32 pixels.");
+            return;
+        }
         _done = true;
-        var still = new CroppedBitmap(_shot, area);
-        var small = new TransformedBitmap(still, new ScaleTransform(Math.Min(1, 160.0 / Math.Max(area.Width, area.Height)), Math.Min(1, 160.0 / Math.Max(area.Width, area.Height))));
-        var frozen = new WriteableBitmap(small);
-        frozen.Freeze();
+        var frozen = ScreenCapture.Thumb(new CroppedBitmap(_shot, area));
         ScreenCapture.Changed(() => ScreenCapture.Options.Mode = "video");
-        ScreenCapture.Record(_mon, area, frozen);
+        ScreenCapture.Record(Mon, area, frozen);
     }
 
     /// <summary>A window's exact pixels on this screen (the part of it that is on this screen).</summary>
     private Int32Rect WindowArea(Int32Rect screenPx)
     {
-        int x = Math.Clamp(screenPx.X - _mon.Bounds.Left, 0, _shot.PixelWidth), y = Math.Clamp(screenPx.Y - _mon.Bounds.Top, 0, _shot.PixelHeight);
-        int r = Math.Clamp(screenPx.X - _mon.Bounds.Left + screenPx.Width, x, _shot.PixelWidth), b = Math.Clamp(screenPx.Y - _mon.Bounds.Top + screenPx.Height, y, _shot.PixelHeight);
-        return new Int32Rect(x, y, r - x, b - y);
+        int x = screenPx.X - Mon.Bounds.Left, y = screenPx.Y - Mon.Bounds.Top;
+        return Within(x, y, x + screenPx.Width, y + screenPx.Height);
     }
 
     private static BitmapSource Rounded(BitmapSource src, double radius)
@@ -514,8 +486,8 @@ internal sealed class CaptureOverlay : Window
     {
         if (Motion.Still || !IsLoaded) return;
         _layer.Flash(from);
-        var target = Hub.Island?.CapsuleOn(_mon.Device) is { } c
-            ? new Point((c.X - _mon.Bounds.Left) / PixelsPerDip, (c.Y - _mon.Bounds.Top) / PixelsPerDip)
+        var target = Hub.Island?.CapsuleOn(Mon.Device) is { } c
+            ? new Point((c.X - Mon.Bounds.Left) / PixelsPerDip, (c.Y - Mon.Bounds.Top) / PixelsPerDip)
             : new Point(ActualWidth / 2, 18);
         var card = new Border
         {
@@ -556,7 +528,7 @@ internal sealed class CaptureOverlay : Window
         await done.Task;
     }
 
-    // ------------------------------------------------------------------ area editing (tested)
+    // ------------------------------------------------------------------ the bar's place and the pointer
 
     /// <summary>The bar's place on this overlay (empty before it's laid out).</summary>
     internal Rect BarRect => _bar.IsLoaded && _bar.ActualWidth > 0 ? _bar.TransformToAncestor(this).TransformBounds(new Rect(_bar.RenderSize)) : Rect.Empty;

@@ -241,7 +241,7 @@ internal sealed class GrooveStage : SceneStage
             var ends = stage._ends[index];
             var size = stage._sizes[index];
             (_seen, _comes, _goes) = (stage.Comes(index), SceneTiming.Comes(stage.Maps, index), stage.Turn(index));
-            _leaves = index + 1 < stage.Maps.Count ? stage.Turn(index + 1) : double.PositiveInfinity;
+            _leaves = index + 1 < stage.Maps.Count ? stage.Turn(index + 1) : stage.Turn(index);   // the last one fades as its turn ends
 
             // A line that reads the other way than the song can't follow the needle: its words light up one by one.
             var own = RightToLeft(line.Text);

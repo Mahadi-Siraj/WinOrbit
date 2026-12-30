@@ -191,6 +191,26 @@ public class MarkupTests
         Assert.NotNull(MarkupWindow.Finished(pic, MarkKind.Pen, Colors.Red, [new Point(5, 5)], 3));
     }
 
+    [Fact]
+    public void A_click_with_the_marker_leaves_nothing_unseen()
+    {
+        var pic = Paper(100, 100, 255, 0);
+        Assert.Null(MarkupWindow.Finished(pic, MarkKind.Marker, Colors.Red, [new Point(5, 5)], 3));
+        Assert.Null(MarkupWindow.Finished(pic, MarkKind.Marker, Colors.Red, [new Point(5, 5), new Point(5, 5)], 3));   // a Shift-click
+        Assert.NotNull(MarkupWindow.Finished(pic, MarkKind.Marker, Colors.Red, [new Point(5, 5), new Point(40, 5)], 3));
+    }
+
+    [Fact]
+    public void A_box_past_the_edge_is_not_hidden_twice()
+    {
+        var pic = Paper(100, 100, 255, 0);
+        Rect[] found = [new(-3, -3, 40, 12), new(80, 90, 25, 13)];
+        var first = MarkupWindow.NotYetHidden(found, [], 100, 100);
+        Assert.Equal(2, first.Count);
+        var marks = first.Select(b => MarkupWindow.Hidden(pic, b)!).ToList();
+        Assert.Empty(MarkupWindow.NotYetHidden(found, marks, 100, 100));
+    }
+
     [Theory]
     [InlineData(1920, 1080, 1.0, 0.75)]   // shrinks to the room there is
     [InlineData(800, 400, 1.0, 1.0)]      // its own size

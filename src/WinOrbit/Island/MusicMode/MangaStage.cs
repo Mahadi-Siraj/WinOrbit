@@ -155,7 +155,6 @@ internal sealed class MangaStage(bool colour) : WordStage
         private readonly MangaStage _stage;
         private readonly Word[] _words;
         private readonly Kind _kind;
-        private readonly Point _middle;
         private readonly double _end, _lean;
         private readonly ScaleTransform _land = new(), _bubble = new(), _drift = new();
         private readonly TranslateTransform _move = new();
@@ -165,7 +164,7 @@ internal sealed class MangaStage(bool colour) : WordStage
             (_stage, _kind, At, _end) = (stage, kind, words[0].At, words[^1].End);
             var unit = stage.Unit;
             var room = MangaPage.Room(shape);
-            Middle = _middle = new Point(room.X + room.Width / 2, room.Y + room.Height / 2);
+            Middle = new Point(room.X + room.Width / 2, room.Y + room.Height / 2);
             var outline = new StreamGeometry();
             using (var c = outline.Open()) { c.BeginFigure(shape[0], true, true); c.PolyLineTo(shape[1..], true, true); }
             outline.Freeze();
@@ -176,8 +175,8 @@ internal sealed class MangaStage(bool colour) : WordStage
             var inside = new ContainerVisual { Clip = outline };
             var picture = Drawn(dc => Picture(dc, bounds, accent, seed));
             picture.CacheMode = new BitmapCache(Math.Max(1, stage.Dpi)).Frozen();
-            _drift.CenterX = _middle.X;
-            _drift.CenterY = _middle.Y;
+            _drift.CenterX = Middle.X;
+            _drift.CenterY = Middle.Y;
             picture.Transform = _drift;
             inside.Children.Add(picture);
             Root.Children.Add(inside);
@@ -201,7 +200,7 @@ internal sealed class MangaStage(bool colour) : WordStage
                     }
                     var balloon = Geometry.Combine(new EllipseGeometry(default, rx, ry), tail, GeometryCombineMode.Union, null).Frozen();
                     var paper = Drawn(dc => dc.DrawGeometry(Brushes.White, new Pen(Paint(Black), 4.5 * unit) { LineJoin = PenLineJoin.Round }.Frozen(), balloon));
-                    paper.Transform = new TransformGroup { Children = { _bubble, new TranslateTransform(_middle.X, _middle.Y).Frozen() } };
+                    paper.Transform = new TransformGroup { Children = { _bubble, new TranslateTransform(Middle.X, Middle.Y).Frozen() } };
                     Root.Children.Add(paper);
                     foreach (var w in _words) Root.Children.Add(w.Paint(Paint(Black)).Root);
                     break;
@@ -222,7 +221,7 @@ internal sealed class MangaStage(bool colour) : WordStage
             Root.Transform = new TransformGroup { Children = { Centred(_land), _move } };
         }
 
-        private ScaleTransform Centred(ScaleTransform s) { (s.CenterX, s.CenterY) = (_middle.X, _middle.Y); return s; }
+        private ScaleTransform Centred(ScaleTransform s) { (s.CenterX, s.CenterY) = (Middle.X, Middle.Y); return s; }
 
         /// <summary>Letters with borders round them, the widest first.</summary>
         private void Outlined(Word w, Brush fill, (Brush Ink, double Width)[] borders)
@@ -253,12 +252,12 @@ internal sealed class MangaStage(bool colour) : WordStage
                     if (_stage._colour) dc.DrawGeometry(Paint(Print(accent, 34, 0.76)), null, Lines(15, i =>
                     {
                         double a = i * 2 * Math.PI / 15, half = Math.PI / 30;
-                        return (_middle, new Point(_middle.X + Math.Cos(a - half) * reach * 1.8, _middle.Y + Math.Sin(a - half) * reach * 1.8), new Point(_middle.X + Math.Cos(a + half) * reach * 1.8, _middle.Y + Math.Sin(a + half) * reach * 1.8));
+                        return (Middle, new Point(Middle.X + Math.Cos(a - half) * reach * 1.8, Middle.Y + Math.Sin(a - half) * reach * 1.8), new Point(Middle.X + Math.Cos(a + half) * reach * 1.8, Middle.Y + Math.Sin(a + half) * reach * 1.8));
                     }));
                     dc.DrawGeometry(Paint(Black), null, Lines(110, i =>
                     {
                         double a = (i + Luck()) * 2 * Math.PI / 110, thick = 0.006 + 0.016 * Luck(), from = 0.52 + 0.3 * Luck();
-                        Point P(double angle, double r) => new(_middle.X + Math.Cos(angle) * r * area.Width / area.Height * 0.72, _middle.Y + Math.Sin(angle) * r);
+                        Point P(double angle, double r) => new(Middle.X + Math.Cos(angle) * r * area.Width / area.Height * 0.72, Middle.Y + Math.Sin(angle) * r);
                         var far = reach * 1.6;
                         return (P(a, from * area.Height * 0.72), P(a - thick, far), P(a + thick, far));
                     }));
@@ -274,7 +273,7 @@ internal sealed class MangaStage(bool colour) : WordStage
                 case Kind.Print when _stage.Art is not null:
                 {
                     var side = Math.Max(full.Width, full.Height);
-                    dc.DrawRectangle(new ImageBrush(_stage._colour ? _stage.Art : Grey(_stage.Art)) { Stretch = Stretch.UniformToFill }.Frozen(), null, new Rect(_middle.X - side / 2, _middle.Y - side / 2, side, side));
+                    dc.DrawRectangle(new ImageBrush(_stage._colour ? _stage.Art : Grey(_stage.Art)) { Stretch = Stretch.UniformToFill }.Frozen(), null, new Rect(Middle.X - side / 2, Middle.Y - side / 2, side, side));
                     Dots(dc, full, Paint(Black, _stage._colour ? 0.5 : 0.85), 13 * unit, (x, y) => 0.1 + 0.6 * y);
                     break;
                 }
@@ -344,7 +343,7 @@ internal sealed class MangaStage(bool colour) : WordStage
             foreach (var w in _words)
             {
                 var k = _stage.Phase(at, w.Sung.At, _kind == Kind.Shout ? 0.42 : 0.34);
-                double x = _middle.X + w.Home.X, y = _middle.Y + w.Home.Y, size = _kind switch
+                double x = Middle.X + w.Home.X, y = Middle.Y + w.Home.Y, size = _kind switch
                 {
                     Kind.Shout => Mix(1.9, 1, Swing.Settle(k, 0.9)),
                     Kind.Speech => Mix(0.6, 1, Back(k)),

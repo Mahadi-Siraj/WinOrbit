@@ -84,20 +84,14 @@ internal sealed class SamplePlayer : IPlayer, IDisposable
     private static BitmapSource SampleArt()
     {
         const int size = 256;
-        var px = new byte[size * size * 4];
-        for (var y = 0; y < size; y++)
-            for (var x = 0; x < size; x++)
-            {
-                var t = y / (double)(size - 1);
-                var c = t < 0.55 ? ColorMath.Lerp(Color.FromRgb(0x5B, 0x2A, 0xC9), Color.FromRgb(0xE9, 0x2F, 0x6B), t / 0.55)
-                                 : ColorMath.Lerp(Color.FromRgb(0xE9, 0x2F, 0x6B), Color.FromRgb(0xFF, 0xA0, 0x3D), (t - 0.55) / 0.45);
-                var d = Math.Sqrt(Math.Pow(x - size * 0.5, 2) + Math.Pow(y - size * 0.62, 2)) / (size * 0.2);
-                if (d < 1.4) c = ColorMath.Lerp(Color.FromRgb(0xFF, 0xE2, 0x9A), c, Math.Clamp((d - 0.85) / 0.55, 0, 1));
-                var i = (y * size + x) * 4;
-                px[i] = c.B; px[i + 1] = c.G; px[i + 2] = c.R; px[i + 3] = 255;
-            }
-        var art = BitmapSource.Create(size, size, 96, 96, PixelFormats.Bgra32, null, px, size * 4);
-        art.Freeze();
-        return art;
+        return IslandWindow.PaintCover(size, (x, y) =>
+        {
+            var t = y / (double)(size - 1);
+            var c = t < 0.55 ? ColorMath.Lerp(Color.FromRgb(0x5B, 0x2A, 0xC9), Color.FromRgb(0xE9, 0x2F, 0x6B), t / 0.55)
+                             : ColorMath.Lerp(Color.FromRgb(0xE9, 0x2F, 0x6B), Color.FromRgb(0xFF, 0xA0, 0x3D), (t - 0.55) / 0.45);
+            var d = Math.Sqrt(Math.Pow(x - size * 0.5, 2) + Math.Pow(y - size * 0.62, 2)) / (size * 0.2);
+            if (d < 1.4) c = ColorMath.Lerp(Color.FromRgb(0xFF, 0xE2, 0x9A), c, Math.Clamp((d - 0.85) / 0.55, 0, 1));
+            return c;
+        }).Art;
     }
 }

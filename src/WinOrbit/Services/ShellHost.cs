@@ -66,7 +66,13 @@ public sealed class ShellHost : IDisposable
                 break;
             default:
                 // Explorer restarted: the tray forgot us, so add the icon again.
-                if (_taskbarCreated != 0 && (uint)msg == _taskbarCreated && _trayWanted) { _trayAdded = false; AddTray(_tray.szTip); }
+                if (_taskbarCreated != 0 && (uint)msg == _taskbarCreated && _trayWanted)
+                {
+                    // It is also sent with the icon still there, and then adding fails: take it off first.
+                    Native.Shell_NotifyIcon(Native.NIM_DELETE, ref _tray);
+                    _trayAdded = false;
+                    AddTray(_tray.szTip);
+                }
                 break;
         }
         return IntPtr.Zero;
@@ -135,6 +141,7 @@ public sealed class ShellHost : IDisposable
         };
         _trayWanted = true;
         _trayAdded = Native.Shell_NotifyIcon(Native.NIM_ADD, ref _tray);
+        if (_trayAdded) _trayTries = 0;
         // At sign-in the taskbar can be too busy to answer.
         if (!_trayAdded && _trayTries++ < 10) Ui.After(3000, () => { if (_trayWanted && !_trayAdded) AddTray(tooltip); });
     }

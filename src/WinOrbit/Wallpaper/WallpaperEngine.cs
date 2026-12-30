@@ -138,10 +138,12 @@ public sealed class WallpaperEngine
     {
         try
         {
-            Detect();
+            // Kept here and applied together with the frames, so a rebuild meanwhile still has pictures that match.
+            var screens = Detect();
+            var shown = screens.Paths;
             LiveApp = LiveWallpaper.DetectApp();
             var live = LiveApp is not null && LiveCaptureAllowed();
-            var signature = BuildSignature() + (live ? "|live" : "");
+            var signature = BuildSignature(screens) + (live ? "|live" : "");
             if (!force && !live && signature == _signature) return;   // also when that one is still being read: it goes on
             var mine = ++_refresh;   // a later refresh that finishes first is the one that counts
             _signature = signature;
@@ -154,21 +156,28 @@ public sealed class WallpaperEngine
             {
                 LastCapture = DateTime.Now;
                 frames = new(StringComparer.OrdinalIgnoreCase) { [liveFrame.Path] = liveFrame };
-                foreach (var m in Monitors.All()) _monitorPath[m.Device] = liveFrame.Path;
+                foreach (var m in Monitors.All()) shown[m.Device] = liveFrame.Path;
             }
             else
             {
-                var files = _monitorPath.Values.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                var files = shown.Values.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                 var down = DownscaleFor(_blur);
                 var width = DecodeWidthFor(Monitors.All().Select(m => m.Bounds.Width).DefaultIfEmpty(1920).Max(), down);
                 frames = await Task.Run(() => files.Select(f => Decode(f, width)).Where(f => f is not null).ToDictionary(f => f!.Path, f => f!, StringComparer.OrdinalIgnoreCase));
                 if (mine != _refresh) return;
                 if (DownscaleFor(_blur) != down) return;   // the look changed meanwhile; SetGlass started a fresh decode at the new size
+                // A picture whose file has gone (Windows still shows its own copy) keeps the frame read earlier.
+                foreach (var f in files)
+                    if (!frames.ContainsKey(f) && _frames.TryGetValue(f, out var kept)) frames[f] = kept;
             }
             ArmLiveTimer(live);
-            var paths = _monitorPath.Values.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var paths = shown.Values.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             _frames.Clear();
             foreach (var kv in frames) _frames[kv.Key] = kv.Value;
+            _monitorPath.Clear();
+            foreach (var kv in shown) _monitorPath[kv.Key] = kv.Value;
+            Fit = screens.Fit;
+            BackgroundColor = screens.Background;
 
             var primaryPath = _monitorPath.TryGetValue(Monitors.Primary.Device, out var pp) ? pp : paths.FirstOrDefault() ?? "";
             CurrentPath = primaryPath;
@@ -206,12 +215,12 @@ public sealed class WallpaperEngine
         return Palette.FromPixels(px, 4, 4);
     }
 
-    private string BuildSignature()
+    private static string BuildSignature(Screens screens)
     {
-        var parts = new List<string> { Fit.ToString(), BackgroundColor.ToString() };
+        var parts = new List<string> { screens.Fit.ToString(), screens.Background.ToString() };
         foreach (var m in Monitors.All())
         {
-            _monitorPath.TryGetValue(m.Device, out var p);
+            screens.Paths.TryGetValue(m.Device, out var p);
             long stamp = 0;
             try { if (!string.IsNullOrEmpty(p) && File.Exists(p)) stamp = File.GetLastWriteTimeUtc(p).Ticks; } catch { /* not ours to read: its path has to do */ }
             parts.Add($"{m.Device}|{m.Bounds.Width}x{m.Bounds.Height}|{p}|{stamp}");
@@ -220,9 +229,19 @@ public sealed class WallpaperEngine
     }
 
     // ----- detection -----
-    private void Detect()
+    /// <summary>What Windows says each screen shows now.</summary>
+    private sealed record Screens(Dictionary<string, string> Paths, WallpaperFit Fit, Color Background);
+
+    /// <summary>
+    /// The path to show for one screen. A picture file that has gone is kept while it is the one already shown: Windows
+    /// goes on showing it from its own copy. No path at all means a plain colour.
+    /// </summary>
+    internal static string? ScreenPath(string reported, bool exists, string? shown) =>
+        reported.Length > 0 && (exists || string.Equals(reported, shown, StringComparison.OrdinalIgnoreCase)) ? reported : null;
+
+    private Screens Detect()
     {
-        _monitorPath.Clear();
+        var paths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var monitors = Monitors.All();
         var fit = WallpaperFit.Fill;
         var bg = Colors.Black;
@@ -240,7 +259,10 @@ public sealed class WallpaperEngine
                     if (dw.GetMonitorRECT(id, out var rect) != 0) continue;     // detached display
                     if (dw.GetWallpaper(id, out var path) != 0) continue;
                     var mon = monitors.FirstOrDefault(m => m.Bounds.Left == rect.Left && m.Bounds.Top == rect.Top);
-                    if (mon is not null && !string.IsNullOrEmpty(path) && File.Exists(path)) { _monitorPath[mon.Device] = path; gotCom = true; }
+                    if (mon is null || string.IsNullOrEmpty(path)) continue;
+                    // With one screen Windows' own copy, read below, is sure to be this picture, and can be read at any size.
+                    var before = monitors.Count > 1 && _monitorPath.TryGetValue(mon.Device, out var was) && _frames.ContainsKey(was) ? was : null;
+                    if (ScreenPath(path, File.Exists(path), before) is { } use) { paths[mon.Device] = use; gotCom = true; }
                 }
             }
         }
@@ -264,10 +286,9 @@ public sealed class WallpaperEngine
                 var transcoded = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Windows\Themes\TranscodedWallpaper");
                 path = File.Exists(transcoded) ? transcoded : "";
             }
-            if (!string.IsNullOrEmpty(path)) foreach (var m in monitors) _monitorPath[m.Device] = path;
+            if (!string.IsNullOrEmpty(path)) foreach (var m in monitors) paths[m.Device] = path;
         }
-        Fit = fit;
-        BackgroundColor = bg;
+        return new Screens(paths, fit, bg);
     }
 
     private static WallpaperFrame? Decode(string path, int maxWidth)
@@ -602,6 +623,4 @@ public sealed class WallpaperEngine
             }
         }
     }
-    /// <summary>Set the desktop wallpaper through the documented shell API.</summary>
-    public static bool SetWallpaper(string path) => WallpaperControl.Set(path, null);
 }

@@ -366,9 +366,10 @@ public sealed class RainmeterService
                 info.Version = ini.Get("rmskin", "Version");
                 info.MinimumRainmeter = ini.Get("rmskin", "MinimumRainmeter");
             }
-            info.Skins = entries.Where(e => e.StartsWith("Skins\\", StringComparison.OrdinalIgnoreCase)).Select(e => e.Split('\\')).Where(p => p.Length > 2).Select(p => p[1]).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            List<string> Folders(string prefix) => entries.Where(e => e.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).Select(e => e.Split('\\')).Where(p => p.Length > 2).Select(p => p[1]).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            info.Skins = Folders("Skins\\");
             info.Plugins = entries.Where(e => e.StartsWith("Plugins\\", StringComparison.OrdinalIgnoreCase) && e.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)).Select(Path.GetFileName).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            info.Layouts = entries.Where(e => e.StartsWith("Layouts\\", StringComparison.OrdinalIgnoreCase)).Select(e => e.Split('\\')).Where(p => p.Length > 2).Select(p => p[1]).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            info.Layouts = Folders("Layouts\\");
             info.Valid = manifest is not null && (info.Skins.Count > 0 || info.Layouts.Count > 0);
             if (!info.Valid) info.Error = manifest is null ? Lang.T("This file has no RMSKIN.ini, so it is not a Rainmeter skin package.") : Lang.T("The package contains no skins or layouts.");
         }

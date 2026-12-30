@@ -260,8 +260,7 @@ public sealed partial class LiveGlass
         {
             // The window's own copy starts as the newest picture.
             pic = new Picture(new WriteableBitmap(frame.Width, frame.Height, 96, 96, PixelFormats.Bgr32, null), frame.Width, frame.Height);
-            pic.Bitmap.WritePixels(pic.All, frame.Pixels, frame.Width * 4, 0);
-            pic.Current = pic.All;
+            Newest(pic, frame);
             _pictures[(hwnd, mon.Device)] = pic;
         }
         return pic.Bitmap;
@@ -285,10 +284,7 @@ public sealed partial class LiveGlass
             sample.Window = key.Window; sample.Device = key.Device; sample.Area = area;
             if (moved) Publish(key.Device);
             if (!GlassPixels.Contains(pic.Current, area) && _latest.TryGetValue(key.Device, out var frame) && frame.Width == pic.Width && frame.Height == pic.Height)
-            {
-                pic.Bitmap.WritePixels(pic.All, frame.Pixels, frame.Width * 4, 0);
-                pic.Current = pic.All;
-            }
+                Newest(pic, frame);
             return;
         }
     }
@@ -539,10 +535,14 @@ public sealed partial class LiveGlass
     {
         foreach (var (key, pic) in _pictures)
             if (key.Window == hwnd && _latest.TryGetValue(key.Device, out var frame) && frame.Width == pic.Width && frame.Height == pic.Height)
-            {
-                pic.Bitmap.WritePixels(pic.All, frame.Pixels, frame.Width * 4, 0);
-                pic.Current = pic.All;
-            }
+                Newest(pic, frame);
+    }
+
+    /// <summary>Copy the whole newest picture into a window's own, of the same size.</summary>
+    private static void Newest(Picture pic, Frame frame)
+    {
+        pic.Bitmap.WritePixels(pic.All, frame.Pixels, frame.Width * 4, 0);
+        pic.Current = pic.All;
     }
 
     private static bool IsCovered(IntPtr hwnd)
@@ -616,6 +616,7 @@ public sealed partial class LiveGlass
         private bool _rawValid;
         private double _rawSaturation;
         private int _rawRadius, _deciding;
+        private long _takes, _decided;   // pictures taken, and the newest one that was decided on
 
         public Feed(LiveGlass owner, Gpu gpu, MonitorInfo mon)
         {
@@ -738,6 +739,7 @@ public sealed partial class LiveGlass
         private async Task Take()
         {
             var slot = -1;
+            var take = 0L;
             bool deciding = false, mineToRead = false;
             try
             {
@@ -765,6 +767,7 @@ public sealed partial class LiveGlass
                     if (want != _level) Allocate(_w, _h, want);
                     _busy[slot] = true;
                     _reading = mineToRead = true;
+                    take = ++_takes;
                     var texture = GpuCapture.TextureOf(frame.Surface);
                     try
                     {
@@ -817,6 +820,8 @@ public sealed partial class LiveGlass
                 {
                     _deciding--; deciding = false;
                     if (w != _sw || h != _sh) return;   // the look changed meanwhile and the pictures are another size now
+                    if (take < _decided) return;   // held up in the blur, and a newer picture has been decided on
+                    _decided = take;
                     var enough = GlassPace.Gap == GlassPace.SmoothGapMs ? GlassPixels.SmoothThreshold : GlassPixels.ChangeThreshold;
                     var show = _first || GlassPixels.Changed(px, _shown, w, h, enough);
                     var now = PreciseDelay.Now;

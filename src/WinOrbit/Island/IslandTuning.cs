@@ -40,8 +40,6 @@ internal static class IslandTuning
         new("shadow", "Light", "Shadow", "How far the shadow under the glass reaches.", 0, 40, 1, Px, _ => 24),
     ];
 
-    internal static readonly string[] Groups = ["Shape", "Motion", "Timing", "Light"];
-
     /// <summary>Damping as people think of it: 0 has no bounce, 100 never stops.</summary>
     internal static double Bounce(double damping) => Math.Round((1 - Math.Clamp(damping, 0, 1)) * 100);
 
@@ -73,8 +71,6 @@ internal static class IslandTuning
 
     /// <summary>The controls that would hide a new choice of motion, shape or thickness: choosing one gives them back to it.</summary>
     internal static readonly string[] OfMotion = ["openTime", "openBounce", "closeTime", "closeBounce", "blur", "delay", "wobble", "tap"], OfShape = ["round", "panel"], OfThickness = ["height"];
-
-    internal static void Free(IslandSettings s, string[] ids) { foreach (var id in ids) s.Tune.Remove(id); }
 
     /// <summary>The motion choice with the moved controls laid over it.</summary>
     internal static IslandFeel Feel(IslandSettings s)

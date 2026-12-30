@@ -65,7 +65,7 @@ internal static class LookPictures
             _ => () => LookDesk.Now, c => c.Id, () => Hub.Settings.Island.Edge, c =>
             {
                 var s = Hub.Settings.Island;
-                s.Edge = c.Id; s.OffsetX = 0; s.PerMonitorOffset.Clear();
+                s.MoveTo(c.Id);
                 LookDesk.Moved();
                 moved();
             }, moves: false, size: 0.55);

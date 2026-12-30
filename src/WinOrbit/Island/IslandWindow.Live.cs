@@ -133,16 +133,22 @@ public partial class IslandWindow
     private void OnLanguageDemo()
     {
         var (code, language, layout) = KeyboardLanguage.Describe(Interop.Native.GetKeyboardLayout(0).ToInt64());
-        ShowCard("", language, layout.Length > 0 ? Lang.F($"{layout} keyboard") : Lang.T("Keyboard"), AccentColor(), 2.4, cap: code.Length <= 3 ? code : code[..3]);
+        LanguageCard(code, language, layout, 2.4);
     }
 
     /// <summary>The keyboard language switched: a key cap with its code, like the lock keys.</summary>
     private void OnLanguage(string code, string language, string layout)
     {
         if (!S.LanguageAlerts) return;
-        if (PillBusy || SatelliteShowing) { ShowSatellite(null, code.Length <= 3 ? code : code[..3], true, language, null, 1.8); return; }
-        ShowCard("", language, layout.Length > 0 ? Lang.F($"{layout} keyboard") : Lang.T("Keyboard"), AccentColor(), 1.8, cap: code.Length <= 3 ? code : code[..3]);
+        if (PillBusy || SatelliteShowing) { ShowSatellite(null, KeyCap(code), true, language, null, 1.8); return; }
+        LanguageCard(code, language, layout, 1.8);
     }
+
+    /// <summary>A language code as short as fits on a key cap.</summary>
+    private static string KeyCap(string code) => code.Length <= 3 ? code : code[..3];
+
+    private void LanguageCard(string code, string language, string layout, double seconds) =>
+        ShowCard("", language, layout.Length > 0 ? Lang.F($"{layout} keyboard") : Lang.T("Keyboard"), AccentColor(), seconds, cap: KeyCap(code));
 
     // ------------------------------------------------------------------ keys and connections
     private static readonly Color Connected = Color.FromRgb(0x30, 0xD1, 0x58), Dropped = Color.FromRgb(0xFF, 0x9F, 0x0A), BtBlue = Color.FromRgb(0x0A, 0x84, 0xFF);
@@ -179,9 +185,12 @@ public partial class IslandWindow
             ShowCard(wifi ? GlyphWifiOff : GlyphEthernet, Lang.F($"{label} disconnected"), hasName ? name : "", Dropped, 3);
     }
 
-    private void OnReach(DeviceEvents.NetKind kind, string name, NetReach reach)
+    private void OnReach(DeviceEvents.NetKind kind, string name, NetReach reach) => OnReach(kind, name, reach, false);
+
+    /// <param name="force">A preview: shown whatever the switch and quiet say, and not counted as missed.</param>
+    private void OnReach(DeviceEvents.NetKind kind, string name, NetReach reach, bool force)
     {
-        if (!S.NetworkAlerts || Held("connection")) return;
+        if (!force && (!S.NetworkAlerts || Held("connection"))) return;
         var wifi = kind == DeviceEvents.NetKind.WiFi;
         var on = string.IsNullOrWhiteSpace(name) ? Lang.T("The network") : name;
         var glyph = wifi ? GlyphWifi : GlyphEthernet;
@@ -191,9 +200,11 @@ public partial class IslandWindow
     }
 
     /// <summary>A drive that is almost full, or (null) a restart Windows waits for.</summary>
-    private void OnUpkeep(Launcher.WhatsWrong.Drive? drive)
+    private void OnUpkeep(Launcher.WhatsWrong.Drive? drive) => OnUpkeep(drive, false);
+
+    private void OnUpkeep(Launcher.WhatsWrong.Drive? drive, bool force)
     {
-        if (!S.UpkeepAlerts || Held("upkeep")) return;
+        if (!force && (!S.UpkeepAlerts || Held("upkeep"))) return;
         if (drive is { } d) ShowCard(Glyph.Diagnostic, Lang.F($"{d.Name} is almost full"), Lang.F($"{Fmt.Size(d.Free)} left · click to see what takes the space"), Amber, 7, onClick: () => OpenUri("ms-settings:storagesense"));
         else ShowCard(Glyph.Refresh, Lang.T("Windows is waiting for a restart"), Lang.T("To finish an update, whenever it suits you"), Amber, 7, onClick: () => OpenUri("ms-settings:windowsupdate"));
     }
@@ -341,10 +352,10 @@ public partial class IslandWindow
             case "night": ShowCard(Glyph.Moon, Lang.T("Night light"), Lang.T("On · warmer colours"), Amber, 2.6, toggle: true); break;
             case "airplane": ShowCard(GlyphAirplane, Lang.T("Airplane mode"), Lang.T("On · radios off"), Flight, 2.6, toggle: true); break;
             case "caps": ShowCard("", Lang.T("Caps Lock"), Lang.T("On"), KeyLit, 2.4, toggle: true, cap: "A", switchColor: Connected); break;
-            case "drive-full": OnUpkeep(new("C:", 4L << 30, 500L << 30)); break;
-            case "restart-due": OnUpkeep(null); break;
-            case "no-internet": OnReach(DeviceEvents.NetKind.WiFi, Lang.T("Home Wi-Fi"), NetReach.Local); break;
-            case "back-online": OnReach(DeviceEvents.NetKind.WiFi, Lang.T("Home Wi-Fi"), NetReach.Online); break;
+            case "drive-full": OnUpkeep(new("C:", 4L << 30, 500L << 30), force: true); break;
+            case "restart-due": OnUpkeep(null, force: true); break;
+            case "no-internet": OnReach(DeviceEvents.NetKind.WiFi, Lang.T("Home Wi-Fi"), NetReach.Local, force: true); break;
+            case "back-online": OnReach(DeviceEvents.NetKind.WiFi, Lang.T("Home Wi-Fi"), NetReach.Online, force: true); break;
             case "wifi": ShowCard(GlyphWifi, Lang.T("Home Wi-Fi"), Lang.T("Wi-Fi connected"), Connected, 3); break;
             case "bluetooth":
                 OnBluetooth("Headphones", "audio", true, force: true);
@@ -456,6 +467,7 @@ public partial class IslandWindow
         CNormal.Visibility = Visibility.Visible;
         Pop(CNormal, 0.9);
         RefreshCompact();
+        PayOwedSoon();
     }
 
     // ------------------------------------------------------------------ privacy dot
@@ -602,19 +614,29 @@ public partial class IslandWindow
     internal static (BitmapSource Art, Palette Colours) SampleCover()
     {
         const int size = 64;
+        var (art, px) = PaintCover(size, (x, y) =>
+        {
+            var t = (x + y) / (2.0 * (size - 1));
+            return t < 0.5 ? ColorMath.Lerp(Color.FromRgb(0xFF, 0x8A, 0x3D), Color.FromRgb(0xE9, 0x2F, 0x6B), t * 2)
+                           : ColorMath.Lerp(Color.FromRgb(0xE9, 0x2F, 0x6B), Color.FromRgb(0x5B, 0x2A, 0xC9), (t - 0.5) * 2);
+        });
+        return (art, Palette.FromPixels(px, size, size));
+    }
+
+    /// <summary>A square picture drawn pixel by pixel (no file), with its BGRA pixels for whoever reads colours from it.</summary>
+    internal static (BitmapSource Art, byte[] Pixels) PaintCover(int size, Func<int, int, Color> colour)
+    {
         var px = new byte[size * size * 4];
         for (var y = 0; y < size; y++)
             for (var x = 0; x < size; x++)
             {
-                var t = (x + y) / (2.0 * (size - 1));
-                var c = t < 0.5 ? ColorMath.Lerp(Color.FromRgb(0xFF, 0x8A, 0x3D), Color.FromRgb(0xE9, 0x2F, 0x6B), t * 2)
-                                : ColorMath.Lerp(Color.FromRgb(0xE9, 0x2F, 0x6B), Color.FromRgb(0x5B, 0x2A, 0xC9), (t - 0.5) * 2);
+                var c = colour(x, y);
                 var i = (y * size + x) * 4;
                 px[i] = c.B; px[i + 1] = c.G; px[i + 2] = c.R; px[i + 3] = 255;
             }
         var art = BitmapSource.Create(size, size, 96, 96, PixelFormats.Bgra32, null, px, size * 4);
         art.Freeze();
-        return (art, Palette.FromPixels(px, size, size));
+        return (art, px);
     }
 
     private void ShowSampleSong()
@@ -691,7 +713,7 @@ public partial class IslandWindow
             if (i != _lyricIndex)
             {
                 _lyricIndex = i;
-                if (line is not null) { CTitle.Opacity = 0.25; Motion.To(CTitle, OpacityProperty, 1, 220); }
+                if (line is not null && S.LyricsInCapsule && m.IsPlaying) { CTitle.Opacity = 0.25; Motion.To(CTitle, OpacityProperty, 1, 220); }
             }
             if (m.IsPlaying && m.Rate > 0 && i + 1 < lines.Count && IsVisible && !_autoHidden && Hub.Power.IsScreenShowing)
             {

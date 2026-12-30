@@ -40,10 +40,8 @@ public static class TimerCommand
         var spelledUnit = false;
         var consumed = Part.Replace(rest, m =>
         {
-            var n = Math.Min(1e6, double.Parse(m.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture));   // a longer one is no length, and mustn't overflow
-            var unit = m.Groups[2].Value.ToLowerInvariant();
-            if (unit.Length > 1) spelledUnit = true;
-            total += unit[0] switch { 'h' => TimeSpan.FromHours(n), 'm' => TimeSpan.FromMinutes(n), _ => TimeSpan.FromSeconds(n) };
+            if (m.Groups[2].Value.Length > 1) spelledUnit = true;
+            total += Span(m);
             return " ";
         });
         if (named && total == TimeSpan.Zero && Regex.Match(rest.Trim(), @"^([0-9]{1,3})$") is { Success: true } bare)
@@ -76,14 +74,20 @@ public static class TimerCommand
         return char.ToUpper(w[0], CultureInfo.CurrentCulture) + w[1..];
     }
 
+    /// <summary>One number and its unit, as <see cref="Part"/> found them.</summary>
+    private static TimeSpan Span(Match m)
+    {
+        var n = Math.Min(1e6, double.Parse(m.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture));   // a longer one is no length, and mustn't overflow
+        return char.ToLowerInvariant(m.Groups[2].Value[0]) switch { 'h' => TimeSpan.FromHours(n), 'm' => TimeSpan.FromMinutes(n), _ => TimeSpan.FromSeconds(n) };
+    }
+
     /// <summary>A length written only with numbers and units ("20 min", "1h 30m", "2 hours"), or null.</summary>
     internal static TimeSpan? Duration(string text)
     {
         var total = TimeSpan.Zero;
         var rest = Part.Replace(text, m =>
         {
-            var n = Math.Min(1e6, double.Parse(m.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture));
-            total += char.ToLowerInvariant(m.Groups[2].Value[0]) switch { 'h' => TimeSpan.FromHours(n), 'm' => TimeSpan.FromMinutes(n), _ => TimeSpan.FromSeconds(n) };
+            total += Span(m);
             return " ";
         });
         return rest.Trim().Length == 0 && total > TimeSpan.Zero ? total : null;

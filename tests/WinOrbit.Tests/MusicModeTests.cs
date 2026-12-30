@@ -41,6 +41,17 @@ public class MusicPlayerChoiceTests
         Assert.Equal(MediaRepeat.Off, MediaService.NextRepeat(MediaRepeat.Track));
         Assert.Equal(MediaRepeat.List, MediaService.NextRepeat(null));    // a player that doesn't say
     }
+
+    [Fact]
+    public void Of_two_silent_windows_of_one_app_the_one_shown_stays()
+    {
+        (string, bool)[] windows = [("App", false), ("App", false), ("Other", false)];
+        Assert.Equal(1, MediaService.SameApp(windows, picked: 0, shown: 1));
+        Assert.Equal(0, MediaService.SameApp(windows, picked: 0, shown: 2));    // another app was picked
+        Assert.Equal(0, MediaService.SameApp(windows, picked: 0, shown: -1));   // the one shown is gone
+        Assert.Equal(1, MediaService.SameApp([("App", false), ("App", true)], picked: 1, shown: 0));
+        Assert.Equal(-1, MediaService.SameApp([], -1, -1));
+    }
 }
 
 public class MusicModeTests

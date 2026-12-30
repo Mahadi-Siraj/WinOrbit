@@ -128,7 +128,6 @@ public sealed class ProfileService
         if (glass) s.Previous.LiquidGlass = s.General.LiquidGlass;
     }
 
-    /// <summary>The desktop as it is now, edits included, and the profile it started from.</summary>
     /// <summary>
     /// The desktop still is as a set put it, and the one from before the set is kept: trying the next set must not
     /// replace your own desktop with something one click brings back anyway.
@@ -139,6 +138,7 @@ public sealed class ProfileService
     internal static string Print() => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(
         new { Desktop = Snapshot(), Hub.Settings.General.LiquidGlass }, Json.Options)));
 
+    /// <summary>The desktop as it is now, edits included, and the profile it started from.</summary>
     private static Profile Snapshot()
     {
         var now = Capture("Previous desktop");
@@ -401,13 +401,27 @@ public sealed class ProfileService
     };
 
     // ----- automation -----
+    private DateTime? _due;
+
+    /// <summary>
+    /// Windows' clock or time zone changed. A rule whose time the clock has jumped past is due now (the next occurrence
+    /// would already be tomorrow's); otherwise the wait is worked out again.
+    /// </summary>
+    internal void ClockChanged(DateTime now)
+    {
+        if (now >= _due) EvaluateTimeRules(now);
+        else ArmTimeRules();
+    }
+
     public void ArmTimeRules()
     {
         _timeRules.Stop();
+        _due = null;
         var a = Hub.Settings.Automation;
         if (!a.Enabled || !a.TimeRules.Any(r => r.Enabled)) return;
         var now = DateTime.Now;
         var next = a.TimeRules.Where(r => r.Enabled).Select(r => NextOccurrence(r.Time, now)).Min();
+        _due = next;
         _timeRules.Interval = next - now + TimeSpan.FromSeconds(1);
         _timeRules.Start();
     }

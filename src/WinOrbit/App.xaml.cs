@@ -221,6 +221,9 @@ public partial class App : Application
         Hub.Power.Start();
         Hub.Power.TimeChanged += Hub.Widgets.RefreshTime;   // a new time zone shows at once, not after a restart
         Hub.Power.TimeChanged += Hub.Day.PlanWater;
+        // Time rules and the scheduled theme wait a fixed while for their hour: aim them again by the new clock.
+        Hub.Power.TimeChanged += () => Hub.Profiles.ClockChanged(DateTime.Now);
+        Hub.Power.TimeChanged += () => { if (Hub.Theme.Current.Mode == Core.ThemeMode.Scheduled) Hub.Theme.Apply(); };
         Hub.Power.ScreenChanged += () => Dispatcher.BeginInvoke(() => Hub.Clipboard.Locked(Hub.Power.Locked));
         Hub.Power.ScreenChanged += () => Dispatcher.BeginInvoke(() => Hub.Day?.Away(Hub.Power.Locked || Hub.Power.Display == 0));
         Hub.StepAway = new StepAway();
@@ -405,7 +408,6 @@ public partial class App : Application
     /// <summary>How a new install starts; Reset goes back to the same.</summary>
     internal static void FreshSettings(AppSettings s)
     {
-        s.General.FirstRunDone = true;
         s.General.ShowAdvanced = false;
         FreshIsland(s.Island);
         s.ActiveThemeId = ThemeEngine.FirstLook;
@@ -426,23 +428,24 @@ public partial class App : Application
         HotkeyFailures.Clear();
         void Reg(string gesture, Action a) { if (!string.IsNullOrWhiteSpace(gesture) && !Hub.Shell.RegisterHotkey(gesture, a)) HotkeyFailures.Add(gesture); }
         // If the island's default shortcut is taken by another app, fall back to a free one instead of leaving it dead.
+        // A shortcut the user chose is only reported: claiming another one instead would take a key nobody asked for.
         if (!string.IsNullOrWhiteSpace(g.HotkeyIsland) && !Hub.Shell.RegisterHotkey(g.HotkeyIsland, () => Hub.Island.Toggle(true)))
         {
-            var fallback = new[] { "Ctrl+Alt+I", "Ctrl+Shift+Space", "Win+Alt+I" }.FirstOrDefault(f => f != g.HotkeyIsland && Hub.Shell.RegisterHotkey(f, () => Hub.Island.Toggle(true)));
-            if (fallback is not null && g.HotkeyIsland == "Ctrl+Alt+Space")
+            var fallback = Fallback(g.HotkeyIsland, "Ctrl+Alt+Space", ["Ctrl+Alt+I", "Ctrl+Shift+Space", "Win+Alt+I"], f => Hub.Shell.RegisterHotkey(f, () => Hub.Island.Toggle(true)));
+            if (fallback is not null)
             {
                 Log.Info($"Ctrl+Alt+Space is used by another app; island shortcut moved to {fallback}");
                 g.HotkeyIsland = fallback;
                 Hub.Store.Save();
             }
-            else HotkeyFailures.Add(fallback is null ? g.HotkeyIsland : g.HotkeyIsland);
+            else HotkeyFailures.Add(g.HotkeyIsland);
         }
         // Launcher: Alt+Space by default (the PowerToys Run / Flow Launcher convention). If something else owns it
         // (e.g. Copilot on some PCs), take the first free alternative and remember it.
         if (!string.IsNullOrWhiteSpace(g.HotkeyLauncher) && !Hub.Shell.RegisterHotkey(g.HotkeyLauncher, ToggleLauncher))
         {
-            var fallback = new[] { "Win+Alt+Space", "Ctrl+Alt+K", "Ctrl+Shift+K" }.FirstOrDefault(f => f != g.HotkeyLauncher && Hub.Shell.RegisterHotkey(f, ToggleLauncher));
-            if (fallback is not null && g.HotkeyLauncher == "Alt+Space")
+            var fallback = Fallback(g.HotkeyLauncher, "Alt+Space", ["Win+Alt+Space", "Ctrl+Alt+K", "Ctrl+Shift+K"], f => Hub.Shell.RegisterHotkey(f, ToggleLauncher));
+            if (fallback is not null)
             {
                 Log.Info($"Alt+Space is used by another app; launcher shortcut moved to {fallback}");
                 g.HotkeyLauncher = fallback;
@@ -463,6 +466,13 @@ public partial class App : Application
         if (Hub.Settings.MusicMode.Enabled) Reg(g.HotkeyMusic, Island.MusicMode.Toggle);
         if (HotkeyFailures.Count > 0) Log.Warn("Hotkeys already in use by another app: " + string.Join(", ", HotkeyFailures));
     }
+
+    /// <summary>
+    /// The shortcut to take when <paramref name="wanted"/> is in use: the first free one of <paramref name="others"/>,
+    /// and only while it is still the usual one. <paramref name="claim"/> really registers, so it is not asked otherwise.
+    /// </summary>
+    internal static string? Fallback(string wanted, string usual, string[] others, Func<string, bool> claim) =>
+        wanted == usual ? others.FirstOrDefault(claim) : null;
 
     private Launcher.LauncherWindow? _launcher;
 

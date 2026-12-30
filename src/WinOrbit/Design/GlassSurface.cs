@@ -405,9 +405,7 @@ public partial class GlassSurface : ContentControl
     }
 
     /// <summary>Keep only the part of the shadow that falls outside the glass, so the pane itself stays clear.</summary>
-    public void RefreshShadowClip() => UpdateShadowClip();
-
-    private void UpdateShadowClip()
+    internal void UpdateShadowClip()
     {
         if (_shadow is null || ActualWidth < 1 || ActualHeight < 1) return;
         var outer = new RectangleGeometry(new Rect(-120, -120, ActualWidth + 240, ActualHeight + 240));

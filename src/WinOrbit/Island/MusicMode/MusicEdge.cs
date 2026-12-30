@@ -52,15 +52,16 @@ internal sealed class MusicEdge : FrameworkElement
     internal void Paint(Color first, Color second)
     {
         if (_colour == first && _second == second) return;
-        (_colour, _second, _shown) = (first, second, 0);
+        (_colour, _second) = (first, second);
+        if (_loop.Running) _shown = 0;   // standing still nothing would bring it back, so it changes colour where it rests
         Draw();
     }
 
     /// <summary>Go round, or roll out and stay there.</summary>
-    /// <param name="seen">Out of sight it stops at once: nobody sees it roll out.</param>
+    /// <param name="seen">Out of sight it stops at once, back from any dip: nobody sees it roll out.</param>
     internal void Move(bool on, bool seen = true)
     {
-        if (!on && !seen) { _going = 0; _loop.Run(false); Place(); }
+        if (!on && !seen) { _going = 0; if (_loop.Running) _shown = 1; _loop.Run(false); Place(); }
         if (on == _moving) return;
         _moving = on;
         if (on || seen) _loop.Run(true);
@@ -104,7 +105,7 @@ internal sealed class MusicEdge : FrameworkElement
         _lap += dt / Lap * Pace(_going, _moving);
         if (_lap >= 1) _lap -= 1;
         Place();
-        if (!_moving && _going <= 0) _loop.Run(false);
+        if (!_moving && _going <= 0 && _shown > 0.98) _loop.Run(false);   // after a dip it stays on until the light is back
     }
 
     private void Place()

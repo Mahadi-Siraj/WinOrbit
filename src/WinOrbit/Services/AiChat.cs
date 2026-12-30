@@ -67,7 +67,7 @@ public sealed class AiChat
     private static string? KeyTarget(string providerId) =>
         providerId == Current.Id ? AiEndpoint.KeyTarget(providerId, BaseUrl) : null;
     public static bool HasKey(string providerId) => KeyTarget(providerId) is { } target && Native.HasSecret(target);
-    public static void SaveKey(string providerId, string key) { if (!Native.SaveSecret(KeyTarget(providerId) ?? throw new InvalidOperationException("Enter a valid service address first."), "WinOrbit AI chat", key.Trim())) throw new InvalidOperationException("Windows didn't save the key."); }
+    public static void SaveKey(string providerId, string key) { if (!Native.SaveSecret(KeyTarget(providerId) ?? throw new InvalidOperationException(Lang.T("Enter a valid service address first.")), "WinOrbit AI chat", key.Trim())) throw new InvalidOperationException(Lang.T("Windows didn't save the key.")); }
     public static void ForgetKey(string providerId) { if (KeyTarget(providerId) is { } target) Native.DeleteSecret(target); }
 
     /// <summary>What's missing before the chat can work, in plain words, or null when it's ready.</summary>
@@ -124,7 +124,7 @@ public sealed class AiChat
             await StreamAsync(answer, _cts.Token);
             if (answer.Text.Length == 0 && answer.Note.Length == 0) answer.Note = Lang.T("The model sent an empty answer.");
         }
-        catch (OperationCanceledException) when (_cts.IsCancellationRequested) { answer.Failed = answer.Stopped = true; answer.Note = "Stopped."; }
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested) { answer.Failed = answer.Stopped = true; answer.Note = Lang.T("Stopped."); }
         catch (AiException ex) { answer.Failed = true; answer.Note = ex.Message; }
         catch (Exception ex) { answer.Failed = true; answer.Note = Explain(ex); }
         finally
@@ -187,7 +187,7 @@ public sealed class AiChat
             if (d.Text.Length > 0)
             {
                 answer.Text += d.Text;
-                if (answer.Text.Length > MostText) throw new AiException("The answer got too long, so WinOrbit stopped it.");
+                if (answer.Text.Length > MostText) throw new AiException(Lang.T("The answer got too long, so WinOrbit stopped it."));
                 // At most 20 redraws a second, however fast the model writes.
                 if ((DateTime.UtcNow - last).TotalMilliseconds >= 50) { last = DateTime.UtcNow; Changed?.Invoke(); }
             }
@@ -214,7 +214,7 @@ public sealed class AiChat
                 line.Clear();
                 from = i + 1;
             }
-            if (line.Append(part, from, n - from).Length > MostText) throw new AiException("The AI service sent an answer WinOrbit can’t read.");
+            if (line.Append(part, from, n - from).Length > MostText) throw new AiException(Lang.T("The AI service sent an answer WinOrbit can’t read."));
         }
         if (line.Length > 0) yield return line.ToString();
     }
@@ -385,10 +385,10 @@ public sealed class AiChat
 
     private static string Explain(Exception ex)
     {
-        var local = Uri.TryCreate(BaseUrl, UriKind.Absolute, out var u) && NetworkGate.IsLoopback(u);
+        var local = IsLocal;
         if (ex is InvalidOperationException) return ex.Message;
         if (ex is HttpRequestException { InnerException: SocketException } || ex is HttpRequestException { StatusCode: null } && local)
-            return local ? Lang.F($"Nothing answers at {u!.Authority}. Is Ollama (or LM Studio) running?") : Lang.T("Couldn't reach the service. Check your internet connection.");
+            return local ? Lang.F($"Nothing answers at {new Uri(BaseUrl).Authority}. Is Ollama (or LM Studio) running?") : Lang.T("Couldn't reach the service. Check your internet connection.");
         if (ex is TaskCanceledException or OperationCanceledException) return local ? Lang.T("The model on this PC didn't answer in time (it may still be loading). Try again.") : Lang.T("The service didn't answer in time. Try again.");
         if (ex is HttpRequestException h) return Lang.F($"Couldn't reach the service: {IslandPipe.Clean(h.Message, 160)}");
         return Lang.F($"Something went wrong: {IslandPipe.Clean(ex.Message, 160)}");

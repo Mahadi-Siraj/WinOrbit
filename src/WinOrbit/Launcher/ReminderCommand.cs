@@ -21,8 +21,8 @@ public static class ReminderCommand
     private static readonly Regex AtLast = new($@"^remind(?: me)? (?:(?<day>today|tomorrow) )?(?:to )?(?<text>.+?) (?:(?<day>today|tomorrow) )?at (?<time>{Time})(?: (?<day2>today|tomorrow))?$", Opt);
     private static readonly Regex TimeParts = new(@"^([0-9]{1,2})(?:[:.]([0-9]{2}))?\s*(a\.?m\.?|p\.?m\.?)?$", Opt);
 
-    private const string Weekday = "mon(?:day)?|tue(?:s(?:day)?)?|wed(?:s|nesday)?|thu(?:rs?(?:day)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?";
-    private const string Month = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
+    internal const string Weekday = "mon(?:day)?|tue(?:s(?:day)?)?|wed(?:s|nesday)?|thu(?:rs?(?:day)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?";
+    internal const string Month = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
     private const string Nth = "[0-9]{1,2}(?:st|nd|rd|th)?";
     private const string OtherDay = $@"(?:{Weekday}|today|tomorrow|tonight|weekend|(?:the )?{Nth}(?: of)? (?:{Month})|(?:{Month}) {Nth}|{Nth}[/.-][0-9]{{1,2}}(?:[/.-][0-9]{{2,4}})?|(?:the )?[0-9]{{1,2}}(?:st|nd|rd|th))";
     /// <summary>
@@ -45,7 +45,7 @@ public static class ReminderCommand
             var m = re.Match(q);
             if (!m.Success || TimerCommand.Duration(m.Groups["dur"].Value) is not { } d) continue;
             if (d > TimeSpan.FromDays(7)) return null;
-            var when = RoundToMinute(now + d);
+            var when = RoundToMinute(After(now, d));
             if (when <= now) when = when.AddMinutes(1);
             return Make(when, m.Groups["text"].Value);
         }
@@ -69,6 +69,20 @@ public static class ReminderCommand
         if (text.StartsWith("to ", StringComparison.OrdinalIgnoreCase)) text = text[3..].Trim();
         if (text.Length == 0 || text.Equals("me", StringComparison.OrdinalIgnoreCase)) return null;   // "remind me in 20 min" — of what?
         return new(when, char.ToUpper(text[0], CultureInfo.CurrentCulture) + text[1..]);
+    }
+
+    /// <summary>
+    /// The wall-clock time a length from now. Where the clocks go forward in between, the plain sum names a time too early,
+    /// so the later of it and the real one is taken. (Where they go back, the plain sum is the later one and stays.)
+    /// </summary>
+    internal static DateTime After(DateTime now, TimeSpan length, TimeZoneInfo? zone = null)
+    {
+        zone ??= TimeZoneInfo.Local;
+        var wall = now + length;
+        var from = DateTime.SpecifyKind(now, DateTimeKind.Unspecified);
+        if (zone.IsInvalidTime(from)) return wall;
+        var real = TimeZoneInfo.ConvertTimeFromUtc(TimeZoneInfo.ConvertTimeToUtc(from, zone) + length, zone);
+        return real > wall ? DateTime.SpecifyKind(real, now.Kind) : wall;
     }
 
     private static DateTime RoundToMinute(DateTime t) =>

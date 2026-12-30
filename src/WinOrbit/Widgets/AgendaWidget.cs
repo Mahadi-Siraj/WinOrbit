@@ -104,7 +104,7 @@ internal sealed class AgendaWidget : WidgetView
         _size = RenderSize;
         _stubs.Clear();
         _body.Children.Clear();
-        double width = ActualWidth > 0 ? ActualWidth : Instance.Width - 2 * Inset, height = ActualHeight > 0 ? ActualHeight : Instance.Height - 2 * Inset;
+        double width = Across - 2 * Inset, height = Down - 2 * Inset;
         var more = WidgetLook.Data("", 11);
         var head = WidgetLook.Head("Agenda", more);
         head.VerticalAlignment = VerticalAlignment.Top;

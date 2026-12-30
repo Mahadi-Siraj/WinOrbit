@@ -103,7 +103,7 @@ public partial class IslandWindow
         var (pad, iconSize) = TabFit(ExpandedWidth - (OffCentre ? 164 : 134), active.Count);
         foreach (var t in active.Select(id => AllTabs.First(a => a.Id == id)))
         {
-            var rb = new RadioButton { GroupName = "IslandTabs" + GetHashCode(), ToolTip = t.Name, Tag = t.Id, Padding = new Thickness(pad, 6, pad, 6), IsChecked = t.Id == _tab };
+            var rb = new RadioButton { GroupName = "IslandTabs" + GetHashCode(), Tag = t.Id, Padding = new Thickness(pad, 6, pad, 6), IsChecked = t.Id == _tab };
             rb.SetResourceReference(StyleProperty, "Segment");
             System.Windows.Automation.AutomationProperties.SetName(rb, t.Name);
             var icon = new TextBlock { Text = t.Glyph, FontSize = iconSize, FontFamily = (FontFamily)FindResource("F.Icons") };

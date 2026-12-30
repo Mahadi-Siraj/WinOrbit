@@ -6,6 +6,17 @@ namespace WinOrbit.Tests;
 
 public class LauncherReminderTests
 {
+    [Theory]
+    [InlineData("2026-03-28 23:30", "2026-03-29 03:30")]   // the clocks go forward in between: three real hours
+    [InlineData("2026-10-25 00:30", "2026-10-25 03:30")]   // they go back: the wall clock's three, as before
+    [InlineData("2026-06-10 12:00", "2026-06-10 15:00")]
+    public void Three_hours_from_now_across_a_clock_change(string now, string then)
+    {
+        var london = TimeZoneInfo.FindSystemTimeZoneById("GMT Standard Time");
+        static DateTime At(string s) => DateTime.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal(At(then), ReminderCommand.After(At(now), TimeSpan.FromHours(3), london));
+    }
+
     private static readonly DateTime Now = new(2026, 11, 19, 14, 10, 20);   // a Thursday afternoon
 
     [Theory]

@@ -50,8 +50,6 @@ internal sealed class WaterType : FrameworkElement
         return p;
     }
 
-    internal bool Moving => _loop.Running;
-
     /// <summary>The time, and how full the numerals are (0 to 1).</summary>
     internal void Show(string text, double level)
     {

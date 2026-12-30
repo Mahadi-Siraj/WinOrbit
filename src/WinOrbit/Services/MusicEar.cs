@@ -12,7 +12,6 @@ namespace WinOrbit.Services;
 /// </summary>
 internal static class MusicEar
 {
-    private static readonly double[] _latest = new double[SoundBands.Count];
     private static Listener? _listener;
     private static int _looking;
 

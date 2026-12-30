@@ -196,6 +196,11 @@ internal static class TrackerDesk
             Dialogs.Message(Hub.Day.Name(kind.Id), Lang.T("There is no number in that. Begin with the number; words may follow it."));
     }
 
+    /// <summary>A time goal when it turns from a day's into a week's or back: the nearest step of the slider, and a goal stays one.</summary>
+    internal static int SwitchedGoal(int minutes, bool toWeek) => minutes == 0 ? 0 : toWeek
+        ? Math.Clamp((int)Math.Round(minutes * 7 / 30.0) * 30, 30, 3600)
+        : Math.Clamp((int)Math.Round(minutes / 7.0 / 15) * 15, 15, 720);
+
     // ----- choosing -----
 
     /// <summary>Everything there is to track, on or off at a press, and whole sets to begin with.</summary>
@@ -368,7 +373,7 @@ internal static class TrackerDesk
                     k.Weekly = i == 1;
                     k.Least = 0;
                     if (k.Measure == Trackers.Tick) k.Goal = k.Weekly ? 3 : 0;
-                    else if (time) k.GoalMinutes = k.Weekly ? Math.Min(3600, k.GoalMinutes * 7 / 30 * 30) : Math.Min(720, k.GoalMinutes / 7 / 15 * 15);
+                    else if (time) k.GoalMinutes = SwitchedGoal(k.GoalMinutes, k.Weekly);
                     Rest();
                     Back(more, 0, i);
                 }, k.Measure == Trackers.Tick ? "How often" : "Goal for")));

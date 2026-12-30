@@ -1,3 +1,4 @@
+using System.IO;
 using WinOrbit.Design;
 using WinOrbit.Island;
 using WinOrbit.Services;
@@ -621,5 +622,41 @@ public class MotionAndDeviceTests
         Assert.Equal(IslandWindow.DeviceGlyph("Speakers"), IslandWindow.VolumeGlyph(1, false, "Speakers (Realtek(R) Audio)"));
         Assert.Equal(Glyph.Mute, IslandWindow.VolumeGlyph(0.4, true, "Headphones"));
         Assert.Equal(Glyph.Mute, IslandWindow.VolumeGlyph(0, false, "Headphones"));
+    }
+
+    [Fact]
+    public void The_cable_is_not_announced_again_when_Wi_Fi_joins_beside_it()
+    {
+        var cable = (DeviceEvents.NetKind.Ethernet, "Network");
+        var wifi = (DeviceEvents.NetKind.WiFi, "Home");
+        Assert.False(DeviceEvents.CameUp(before: wifi, route: cable, now: cable));
+        Assert.True(DeviceEvents.CameUp(before: cable, route: cable, now: wifi));   // the cable came out
+        Assert.True(DeviceEvents.CameUp((DeviceEvents.NetKind.None, ""), (DeviceEvents.NetKind.None, ""), cable));
+    }
+
+    [Fact]
+    public void A_quick_flip_back_is_still_news()
+    {
+        var recent = new Dictionary<string, DateTime>();
+        var at = new DateTime(2026, 12, 30, 12, 0, 0, DateTimeKind.Utc);
+        Assert.False(DeviceEvents.Bounce(recent, "in", "out", 3, at));
+        Assert.True(DeviceEvents.Bounce(recent, "in", "out", 3, at.AddSeconds(0.1)));   // a second interface of the same device
+        Assert.False(DeviceEvents.Bounce(recent, "out", "in", 3, at.AddSeconds(1)));
+        Assert.False(DeviceEvents.Bounce(recent, "in", "out", 3, at.AddSeconds(2)));
+    }
+
+    [Fact]
+    public void An_old_picture_in_a_folder_that_comes_back_is_not_a_new_screenshot()
+    {
+        var folder = Directory.CreateTempSubdirectory("winorbit-test-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "desktop.ini"), "x");
+            var picture = Path.Combine(folder, "shot.png");
+            File.WriteAllText(picture, "x");
+            Assert.Equal(picture, Assert.Single(ScreenshotWatcher.MadeIt(folder, DateTime.UtcNow)));
+            Assert.Empty(ScreenshotWatcher.MadeIt(folder, DateTime.UtcNow.AddMinutes(3)));
+        }
+        finally { Directory.Delete(folder, true); }
     }
 }

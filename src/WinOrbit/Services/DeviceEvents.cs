@@ -53,7 +53,8 @@ public sealed class DeviceEvents : IDisposable
     private bool _caps, _num, _scroll;
     private DispatcherTimer? _netDebounce;
     private (NetKind Kind, string Name) _net = (NetKind.None, "");
-    private bool _netKnown;
+    /// <summary>The way to the internet at the last look. A Wi-Fi notification changes <see cref="_net"/> only.</summary>
+    private (NetKind Kind, string Name) _route = (NetKind.None, "");
     private DeviceWatcher? _bt, _ble, _usb;
     private BluetoothSession? _bluetooth;
     private bool _disposed;
@@ -118,8 +119,7 @@ public sealed class DeviceEvents : IDisposable
         _netOn = on;
         if (on)
         {
-            _net = ReadNetwork() ?? (NetKind.None, "");
-            _netKnown = true;
+            _net = _route = ReadNetwork() ?? (NetKind.None, "");
             _netDebounce = new DispatcherTimer(DispatcherPriority.Normal, _ui) { Interval = TimeSpan.FromSeconds(0.5) };
             _netDebounce.Tick += (_, _) => { _netDebounce!.Stop(); CheckNetwork(); CheckReach(false); };
             _reachWait = new DispatcherTimer(DispatcherPriority.Background, _ui) { Interval = ReachNews.Patience };
@@ -134,7 +134,6 @@ public sealed class DeviceEvents : IDisposable
             _netDebounce = null;
             _reachWait?.Stop();
             _reachWait = null;
-            _netKnown = false;
         }
     }
 
@@ -159,13 +158,20 @@ public sealed class DeviceEvents : IDisposable
     private void CheckNetwork()
     {
         if (ReadNetwork() is not { } now) return;
-        var before = _net;
-        _net = now;
-        if (!_netKnown || now == before) return;
+        var (before, route) = (_net, _route);
+        _net = _route = now;
+        if (!_netOn || now == before) return;
         if (before.Kind != NetKind.None && (now.Kind != before.Kind || now.Name != before.Name) && !StillUp(before.Name))
             AnnounceNet(before.Kind, before.Name, false);
-        if (now.Kind != NetKind.None) AnnounceNet(now.Kind, now.Name, true);
+        if (CameUp(before, route, now)) AnnounceNet(now.Kind, now.Name, true);
     }
+
+    /// <summary>
+    /// Whether the way to the internet is news. Joining Wi-Fi beside a cable changes what was seen last, but the cable
+    /// that still carries the internet did not connect again.
+    /// </summary>
+    internal static bool CameUp((NetKind Kind, string Name) before, (NetKind Kind, string Name) route, (NetKind Kind, string Name) now) =>
+        now.Kind != NetKind.None && now != before && now != route;
 
     /// <summary>One way out for both network sources, so the fast Wi-Fi path and the general path never double up.</summary>
     private async void AnnounceNet(NetKind kind, string name, bool connected)
@@ -175,10 +181,9 @@ public sealed class DeviceEvents : IDisposable
             // Switching the Wi-Fi radio off also drops the connection. Give the radio's own event a moment and
             // let "Wi-Fi off" speak for both, instead of two pop-ups back to back.
             await Task.Delay(450);
-            if (!_netKnown || _net.Kind == NetKind.WiFi || _wifiRadio is { } r && r.State != RadioState.On) return;
+            if (!_netOn || _net.Kind == NetKind.WiFi || _wifiRadio is { } r && r.State != RadioState.On) return;
         }
-        if (Bounce($"net|{kind}|{name}|{connected}", 10)) return;
-        lock (_recent) _recent.Remove($"net|{kind}|{name}|{!connected}");   // a quick flip the other way still shows
+        if (Bounce($"net|{kind}|{name}|{connected}", $"net|{kind}|{name}|{!connected}", 10)) return;
         NetworkChanged?.Invoke(kind, name, connected);
     }
 
@@ -218,7 +223,7 @@ public sealed class DeviceEvents : IDisposable
             var name = Marshal.PtrToStringUni(n.Data + 4) ?? "";
             _ui.BeginInvoke(() =>
             {
-                if (!_netKnown) return;
+                if (!_netOn) return;
                 if (connected) _net = (NetKind.WiFi, name);
                 else if (_net.Kind == NetKind.WiFi) _net = (NetKind.None, "");
                 AnnounceNet(NetKind.WiFi, name, connected);
@@ -466,7 +471,7 @@ public sealed class DeviceEvents : IDisposable
                 await Task.Delay(450);
                 if (_btRadio is { } r && r.State != RadioState.On) return;
             }
-            if (!session.Current(change) || Bounce("bt|" + d.Name + connected, 4)) return;
+            if (!session.Current(change) || Bounce("bt|" + d.Name + connected, "bt|" + d.Name + !connected, 4)) return;
             BluetoothChanged?.Invoke(d.Name, d.Kind, connected);
             if (connected && d.Container != Guid.Empty) await ReportBattery(session, change);
         });
@@ -546,7 +551,7 @@ public sealed class DeviceEvents : IDisposable
         var name = await UsbName(d);
         if (name is null) return;   // hubs, controllers and other parts of the PC itself
         lock (_usbDevices) _usbDevices[d.Id] = name;
-        if (!ready || Bounce("usb+" + name, 3)) return;
+        if (!ready || Bounce("usb+" + name, "usb-" + name, 3)) return;
         _ = _ui.BeginInvoke(() => UsbChanged?.Invoke(name, true));
     }
 
@@ -554,7 +559,7 @@ public sealed class DeviceEvents : IDisposable
     {
         string? name;
         lock (_usbDevices) { if (_usbDevices.Remove(id, out name) is false) return; }
-        if (name is null || Bounce("usb-" + name, 3)) return;
+        if (name is null || Bounce("usb-" + name, "usb+" + name, 3)) return;
         _ui.BeginInvoke(() => UsbChanged?.Invoke(name, false));
     }
 
@@ -583,17 +588,22 @@ public sealed class DeviceEvents : IDisposable
     private static string Clean(string name) => name.Length > 40 ? name[..40].TrimEnd() + "…" : name.Trim();
 
     // ------------------------------------------------------------------ shared
-    /// <summary>True when the same thing was announced within the last <paramref name="seconds"/>.</summary>
-    private bool Bounce(string key, double seconds)
+    private bool Bounce(string key, string opposite, double seconds)
     {
-        lock (_recent)
-        {
-            var now = DateTime.UtcNow;
-            if (_recent.TryGetValue(key, out var at) && (now - at).TotalSeconds < seconds) return true;
-            _recent[key] = now;
-            if (_recent.Count > 64) _recent.Clear();
-            return false;
-        }
+        lock (_recent) return Bounce(_recent, key, opposite, seconds, DateTime.UtcNow);
+    }
+
+    /// <summary>
+    /// True when the same thing was announced within the last <paramref name="seconds"/>. One that goes through forgets
+    /// the <paramref name="opposite"/> news, so a quick flip back still shows.
+    /// </summary>
+    internal static bool Bounce(Dictionary<string, DateTime> recent, string key, string opposite, double seconds, DateTime now)
+    {
+        if (recent.TryGetValue(key, out var at) && (now - at).TotalSeconds < seconds) return true;
+        recent.Remove(opposite);
+        recent[key] = now;
+        if (recent.Count > 64) recent.Clear();
+        return false;
     }
 
     private static void StopWatcher(DeviceWatcher? w)

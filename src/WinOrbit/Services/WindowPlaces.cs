@@ -24,7 +24,6 @@ internal sealed class WindowPlaces
     {
         internal SavedDesk Desk { get; } = desk;
         internal bool[] Landed { get; } = new bool[desk.Windows.Count];
-        internal bool Over { get; set; }
         internal event Action? Changed;
         internal void Tell() => Changed?.Invoke();
     }
@@ -204,7 +203,6 @@ internal sealed class WindowPlaces
         finally { if (_going == going) _going = null; }
         for (var i = 0; i < windows.Length; i++) run.Landed[i] = windows[i] != IntPtr.Zero && Sits(windows[i], places[i]);
         Stack(windows);
-        run.Over = true;
         run.Tell();
         string[] Names(Func<int, bool> which) => [.. places.Where((_, i) => which(i)).Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase)];
         return new(Names(i => windows[i] == IntPtr.Zero), Names(i => windows[i] != IntPtr.Zero && !run.Landed[i]));
@@ -218,7 +216,8 @@ internal sealed class WindowPlaces
         foreach (var (window, was, scale) in _before)
         {
             var place = was;
-            place.flags = Native.WPF_ASYNCWINDOWPLACEMENT;
+            // A minimised window also remembers whether it comes back maximised.
+            place.flags = was.flags & Native.WPF_RESTORETOMAXIMIZED | Native.WPF_ASYNCWINDOWPLACEMENT;
             if (place.showCmd == Native.SW_SHOWMINIMIZED) place.showCmd = Native.SW_SHOWMINNOACTIVE;
             if (Native.IsWindow(window)) Put(window, place, scale);
         }
@@ -233,24 +232,16 @@ internal sealed class WindowPlaces
             var place = Native.WINDOWPLACEMENT.New();
             if (!Native.GetWindowPlacement(o.Window, ref place)) continue;
             // A window snapped to a side calls itself normal but remembers the place it had before: take where it really is.
-            var screen = ScreenOf(o.Window);
+            var screen = Monitors.FromWindow(o.Window);
             if (place.showCmd == Native.SW_SHOWNORMAL && Native.GetWindowRect(o.Window, out var rect)) place.rcNormalPosition = Shift(rect, screen, -1);
             _before.Add((o.Window, place, screen.Scale));
         }
     }
 
-    private static MonitorInfo ScreenOf(IntPtr window)
-    {
-        var at = Native.MonitorFromWindow(window, 2);
-        return Monitors.All().FirstOrDefault(m => m.Handle == at) ?? Monitors.Primary;
-    }
-
-    private static MonitorInfo ScreenOf(DeskWindow w) => Monitors.All().FirstOrDefault(m => m.Device == w.Screen) ?? Monitors.Primary;
-
     private static void Place(IntPtr window, DeskWindow where)
     {
         if (Sits(window, where)) return;
-        var screen = ScreenOf(where);
+        var screen = Monitors.Find(where.Screen);
         var place = Native.WINDOWPLACEMENT.New();
         place.flags = Native.WPF_ASYNCWINDOWPLACEMENT;        // an app that hangs doesn't hold up the others
         place.showCmd = where.Full ? Native.SW_SHOWMAXIMIZED : Native.SW_SHOWNOACTIVATE;
@@ -264,7 +255,7 @@ internal sealed class WindowPlaces
     /// </summary>
     private static void Put(IntPtr window, Native.WINDOWPLACEMENT place, double scale)
     {
-        var again = ScreenOf(window).Scale != scale;
+        var again = Monitors.FromWindow(window).Scale != scale;
         Native.SetWindowPlacement(window, ref place);
         if (again) Native.SetWindowPlacement(window, ref place);
     }
@@ -275,7 +266,7 @@ internal sealed class WindowPlaces
         if (Native.IsIconic(window)) return false;
         var place = Native.WINDOWPLACEMENT.New();
         if (!Native.GetWindowPlacement(window, ref place) || !Native.GetWindowRect(window, out var now)) return false;
-        var screen = ScreenOf(where);
+        var screen = Monitors.Find(where.Screen);
         if (where.Full) return place.showCmd == Native.SW_SHOWMAXIMIZED && Native.MonitorFromWindow(window, 2) == screen.Handle;
         return place.showCmd == Native.SW_SHOWNORMAL && Near(now, Pixels(where, screen.Work));
     }

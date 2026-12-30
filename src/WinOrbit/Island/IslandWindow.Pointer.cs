@@ -133,7 +133,7 @@ public partial class IslandWindow
         var menu = new ContextMenu();
         void Add(string header, Action action, bool? check = null)
         {
-            var item = new MenuItem { Header = Lang.T(header), IsChecked = check == true };
+            var item = new MenuItem { Header = header, IsChecked = check == true };
             item.Click += (_, _) => action();
             menu.Items.Add(item);
         }
@@ -145,12 +145,12 @@ public partial class IslandWindow
         Add(Lang.T("Make way for windows"), () => { S.MakeWay = !S.MakeWay; Hub.Store.Save(); Hub.Island.Apply(); }, S.MakeWay);
         Add(Lang.T("Centre the island"), Centre);
         Add(Lang.T("Keep centred"), () => { S.KeepCentred = !S.KeepCentred; if (S.KeepCentred) Centre(); Hub.Store.Save(); }, S.KeepCentred);
-        Add(Lang.T("Reset to top centre"), () => { S.Edge = "Top"; S.OffsetX = 0; S.OffsetY = 10; S.PerMonitorOffset.Clear(); Hub.Store.Save(); Hub.Island.Apply(); });
+        Add(Lang.T("Reset to top centre"), () => { S.MoveTo("Top"); S.OffsetY = 10; Hub.Store.Save(); Hub.Island.Apply(); });
         var edges = new MenuItem { Header = Lang.T("Screen edge") };
         foreach (var edge in Edges)
         {
             var item = new MenuItem { Header = Lang.T(edge), IsChecked = Edge == edge };
-            item.Click += (_, _) => { S.Edge = edge; S.OffsetX = 0; S.PerMonitorOffset.Clear(); Hub.Store.Save(); Hub.Island.Apply(); };
+            item.Click += (_, _) => { S.MoveTo(edge); Hub.Store.Save(); Hub.Island.Apply(); };
             edges.Items.Add(item);
         }
         menu.Items.Add(edges);

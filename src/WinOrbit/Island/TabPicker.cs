@@ -27,6 +27,13 @@ internal static class TabChoice
         _ => S.Modules.Contains(id),
     };
 
+    /// <summary>For whatever has just turned notifications on: Windows is asked for access if it has not decided yet.
+    /// A no is said on the open panel too, where the tab chips are.</summary>
+    internal static async Task AskForNotifications()
+    {
+        if (!await Services.WinNotifications.AskAsync()) Hub.Island.Say("\uEA8F", Lang.T("Allow notification access in Windows Settings"));
+    }
+
     internal static void Set(string id, bool on)
     {
         switch (id)
@@ -84,18 +91,16 @@ internal static class TabChoice
     /// <summary>Width the tab bar gets at the current open size (the panel less its padding and the three buttons).</summary>
     internal static double BarWidth() => IslandWindow.PanelSize(S.PanelWidth, S.PanelHeight).Width - 28 - 134;
 
-    internal static string RoomText(int count, Room room) =>
-        (count == 1 ? Lang.F($"{count} tab · {(room switch
+    internal static string RoomText(int count, Room room)
+    {
+        var word = room switch
         {
             Room.Roomy => Lang.T("roomy"),
             Room.Snug => Lang.T("snug"),
             _ => Lang.T("cramped: the icons shrink. Turn a few off, or make the island wider"),
-        })}") : Lang.F($"{count} tabs · {(room switch
-        {
-            Room.Roomy => Lang.T("roomy"),
-            Room.Snug => Lang.T("snug"),
-            _ => Lang.T("cramped: the icons shrink. Turn a few off, or make the island wider"),
-        })}"));
+        };
+        return count == 1 ? Lang.F($"{count} tab · {word}") : Lang.F($"{count} tabs · {word}");
+    }
 }
 
 /// <summary>
@@ -108,7 +113,6 @@ internal sealed class TabChip : ToggleButton
     public string Id { get; }
     private readonly Border _card, _bead;
     private readonly TextBlock _icon, _name, _tick;
-    private readonly TextBlock? _blurb;
     private readonly TranslateTransform _shift = new();
     private readonly ScaleTransform _scale = new(1, 1);
     internal bool SuppressClick;
@@ -137,9 +141,9 @@ internal sealed class TabChip : ToggleButton
         text.Children.Add(_name);
         if (blurb is { Length: > 0 } && !compact)
         {
-            _blurb = new TextBlock { Text = blurb, FontSize = 11, TextWrapping = TextWrapping.Wrap, MaxHeight = 30, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
-            _blurb.SetResourceReference(TextBlock.ForegroundProperty, "T.Text2");
-            text.Children.Add(_blurb);
+            var about = new TextBlock { Text = blurb, FontSize = 11, TextWrapping = TextWrapping.Wrap, MaxHeight = 30, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
+            about.SetResourceReference(TextBlock.ForegroundProperty, "T.Text2");
+            text.Children.Add(about);
         }
 
         _tick = new TextBlock { Text = Glyph.Check, FontSize = 9, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = compact ? new Thickness(0, 5, 6, 0) : new Thickness(0, 7, 8, 0) };
@@ -303,8 +307,10 @@ internal sealed class TabPicker : UniformGrid
             Hub.Island.Say(Glyph.Info, Lang.T("The island needs at least one tab"));
             return;
         }
+        var had = Hub.Settings.Island.Notifications;
         TabChoice.Set(chip.Id, on);
         Changed?.Invoke();
+        if (!had && Hub.Settings.Island.Notifications) _ = TabChoice.AskForNotifications();
     }
 
     private void DragMove(TabChip chip, MouseEventArgs e)
@@ -373,7 +379,7 @@ internal sealed class TabBarPreview : StackPanel
 {
     private readonly StackPanel _icons = new() { Orientation = Orientation.Horizontal };
     private readonly TextBlock _room = new() { FontSize = 12, Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap };
-    private readonly Ellipse _dot = new() { Width = 8, Height = 8, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly Ellipse _dot = new() { Width = 8, Height = 8, Margin = new Thickness(0, 6, 6, 0), VerticalAlignment = VerticalAlignment.Center };
 
     public TabBarPreview()
     {
@@ -384,7 +390,6 @@ internal sealed class TabBarPreview : StackPanel
         Children.Add(bar);
         _room.SetResourceReference(TextBlock.ForegroundProperty, "T.Text2");
         Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { _dot, _room } });
-        _dot.Margin = new Thickness(0, 6, 6, 0);
         Refresh();
     }
 
@@ -394,7 +399,6 @@ internal sealed class TabBarPreview : StackPanel
         var on = TabChoice.Order().Where(TabChoice.IsOn).ToList();
         var width = TabChoice.BarWidth();
         var (pad, size) = IslandWindow.TabFit(width, on.Count);
-        _icons.Width = double.NaN;
         foreach (var id in on)
         {
             var (_, glyph, name) = IslandWindow.TabList.First(t => t.Id == id);

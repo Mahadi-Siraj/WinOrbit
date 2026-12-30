@@ -290,4 +290,20 @@ public class SongMatchTests
         Assert.InRange(cover.PixelWidth, w - 1, w + 1);
         Assert.InRange(cover.PixelHeight, h - 1, h + 1);
     }
+
+    [Fact]
+    public async Task Turning_the_switch_on_listens_to_the_song_that_is_on()
+    {
+        var service = Service($"{{\"duration\":200,\"syncedLyrics\":\"{Words}\"}}");
+        _music.Listen = false;
+        await service.Follow(Video);
+        Assert.Empty(_ears);
+        _music.Listen = true;
+        service.RefreshAccess();
+        Assert.Single(_ears);
+        service.RefreshAccess();
+        Assert.Single(_ears);
+        _ears[0].Found(2.5);
+        Assert.Equal(12.5, (await service.Follow(Video))![0].At.TotalSeconds);
+    }
 }

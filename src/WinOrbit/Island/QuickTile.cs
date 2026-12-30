@@ -27,7 +27,6 @@ public sealed class QuickTile : Grid, IQuickToggle
     private long _revealUntil;
     private readonly Grid _content;
     private readonly Border _fill, _bead;
-    private readonly Ellipse _beadFill;
     private readonly TextBlock _icon, _label, _status, _chevron;
     private readonly Path _path = new() { StrokeThickness = 1.7, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round };
     private readonly Viewbox _pathBox;
@@ -133,25 +132,21 @@ public sealed class QuickTile : Grid, IQuickToggle
 
     private void Ink(bool value)
     {
+        var fg = value ? "T.OnAccent" : "T.Text";
+        foreach (var t in new[] { _icon, _label, _status, _chevron }) t.SetResourceReference(TextBlock.ForegroundProperty, fg);
+        _path.SetResourceReference(Shape.StrokeProperty, fg);
+        if (value && _fillColour is { } fill)
         {
-            var fg = value ? "T.OnAccent" : "T.Text";
-            foreach (var t in new[] { _icon, _label, _status, _chevron }) t.SetResourceReference(TextBlock.ForegroundProperty, fg);
-            _path.SetResourceReference(Shape.StrokeProperty, fg);
-            if (value && _fillColour is { } fill)
-            {
-                var ink = new SolidColorBrush(ControlTint.GlyphOn(fill)).Frozen();
-                foreach (var t in new[] { _icon, _label, _status, _chevron }) t.Foreground = ink;
-                _path.Stroke = ink;
-            }
-            if (value && _tint is { } tint)
-            {
-                var b = new SolidColorBrush(tint); b.Freeze();
-                _icon.Foreground = b; _path.Stroke = b;
-            }
-            _beadFill.SetResourceReference(Shape.FillProperty, fg);
-            _beadFill.Opacity = value ? 0.2 : 0.1;
-            AutomationProperties.SetItemStatus(this, value ? Lang.T("On") : Lang.T("Off"));
+            var ink = new SolidColorBrush(ControlTint.GlyphOn(fill)).Frozen();
+            foreach (var t in new[] { _icon, _label, _status, _chevron }) t.Foreground = ink;
+            _path.Stroke = ink;
         }
+        if (value && _tint is { } tint)
+        {
+            var b = new SolidColorBrush(tint); b.Freeze();
+            _icon.Foreground = b; _path.Stroke = b;
+        }
+        AutomationProperties.SetItemStatus(this, value ? Lang.T("On") : Lang.T("Off"));
     }
 
     public void Intro(int index) => QuickIntro.Play(this, _scale, index);
@@ -229,7 +224,6 @@ public sealed class QuickTile : Grid, IQuickToggle
         content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _bead = new Border { Width = 18, Height = 18, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
         var beadGrid = new Grid();
-        _beadFill = new Ellipse { Opacity = 0.1, Visibility = Visibility.Collapsed };
         _icon = new TextBlock { FontSize = 16, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         _icon.SetResourceReference(StyleProperty, "Icon");
         beadGrid.Children.Add(_icon);

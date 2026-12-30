@@ -148,6 +148,8 @@ public class IslandRestTests
     public void The_summary_names_the_three_commonest()
     {
         Assert.Equal("", IslandRest.Summary([]));
+        Assert.Equal("1 note about this PC", IslandRest.Summary([("upkeep", 1)]));
+        Assert.Equal("2 notes about this PC", IslandRest.Summary([("upkeep", 2)]));
         Assert.Equal("4 notifications · 3 downloads · 2 connections · 2 more", IslandRest.Summary([("update", 1), ("download", 3), ("notification", 4), ("connection", 2), ("reminder", 1)]));
     }
 

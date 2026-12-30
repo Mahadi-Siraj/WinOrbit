@@ -118,6 +118,7 @@ public partial class IslandWindow
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { Ui.Icon("", 12, "T.Accent").With(t => { t.Margin = new Thickness(0, 0, 8, 0); t.VerticalAlignment = VerticalAlignment.Center; }), Ui.Text("", "Text.Body", 12.5).With(t => t.TextTrimming = TextTrimming.CharacterEllipsis) } };
             _told = new Border { Child = row, CornerRadius = new CornerRadius(14), Padding = new Thickness(12, 6, 14, 6), Margin = new Thickness(8), BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false, Opacity = 0 };
+            System.Windows.Automation.AutomationProperties.SetLiveSetting(row.Children[1], System.Windows.Automation.AutomationLiveSetting.Polite);
             _told.SetResourceReference(Border.BackgroundProperty, "T.Popup");
             _told.SetResourceReference(Border.BorderBrushProperty, "T.Stroke");
             Grid.SetRow(_told, 1);

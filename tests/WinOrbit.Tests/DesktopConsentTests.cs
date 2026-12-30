@@ -102,4 +102,20 @@ public class DesktopConsentTests
         Assert.Equal("new", Assert.Single(history.Items).Text);
         Assert.Equal("new", Assert.Single(store.Data.ClipPins));
     }
+
+    [Fact]
+    public void An_unpinned_copy_is_new_again_from_that_moment()
+    {
+        var store = new Store();
+        store.Data.ClipPins.Add("kept");
+        store.Settings.Island.ClipboardHistory = true;
+        store.Settings.Island.ClipboardHours = 1;
+        var history = new ClipboardHistory(store, () => store.Settings.Island);
+        var item = Assert.Single(history.Items);
+        history.Add(new ClipItem { Kind = ClipKind.Text, Text = "old" });
+        foreach (var i in history.Items) i.At = DateTime.Now.AddHours(-5);
+        history.TogglePin(item);   // also looks again at what is too old, which starts the wait for this one
+        Assert.Same(item, Assert.Single(history.Items));
+        Assert.True(DateTime.Now - item.At < TimeSpan.FromMinutes(1));
+    }
 }

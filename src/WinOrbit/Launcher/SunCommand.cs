@@ -47,11 +47,7 @@ internal static partial class SunCommand
     {
         if (Read(query) is not { } asked) return null;
         if (Here.Place is not { } place)
-            return new LauncherItem
-            {
-                Kind = ItemKind.Calc, Key = "sun", Title = Lang.T("Sunrise and sunset"), Subtitle = Lang.T("Choose a place first · Enter opens the setting"), Glyph = Design.Glyph.Brightness, Score = MoonCommand.Score(query),
-                Run = () => App.Current.ShowSetting("settings", "Your place")
-            };
+            return PrayerCommand.ChoosePlace("sun", Lang.T("Sunrise and sunset"), Design.Glyph.Brightness, MoonCommand.Score(query));
         var (title, under) = Say(asked.Ask, asked.Tomorrow, DateTime.Now, d => SunDay.Of(d, place.Lat, place.Lon, TimeZoneInfo.Local), t => Fmt.Said(t, Hub.Settings.General.Use24Hour));
         return new LauncherItem
         {

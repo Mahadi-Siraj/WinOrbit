@@ -68,4 +68,19 @@ public class PrivacyRecordTests
         }
         finally { Registry.CurrentUser.DeleteSubKeyTree(store, false); }
     }
+
+    [Fact]
+    public void A_packaged_app_that_is_named_already_is_left_out()
+    {
+        const string test = "winorbit-test-packaged", package = "5319275A.WhatsAppDesktop_cv1g1gvanyjgm";
+        var store = @"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\" + test;
+        try
+        {
+            using (var k = Registry.CurrentUser.CreateSubKey(store + "\\" + package)) { k.SetValue("LastUsedTimeStart", Since.ToFileTimeUtc(), RegistryValueKind.QWord); k.SetValue("LastUsedTimeStop", 0L, RegistryValueKind.QWord); }
+            var running = new Lazy<List<PrivacyIndicator.Running>>(() => [new(Phone, Since.AddMinutes(-1))]);
+            Assert.Equal("WhatsAppDesktop", Assert.Single(PrivacyIndicator.InUse(test, running)));
+            Assert.Empty(PrivacyIndicator.InUse(test, running, f => f == PrivacyIndicator.Family(Phone)));
+        }
+        finally { Registry.CurrentUser.DeleteSubKeyTree(store, false); }
+    }
 }

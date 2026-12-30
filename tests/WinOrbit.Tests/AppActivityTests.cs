@@ -155,12 +155,11 @@ public class ActivityBoardTests
         b.NeedsYou += _ => asked++;
         b.Apply("a", Run("one"), Now);
         b.Apply("a", Run("two"), Now.AddSeconds(1));
-        Assert.Equal("two", b.Current!.Id);   // the newest first
+        Assert.Equal("two", Shown(b)[0].Id);   // the newest first
         b.Apply("a", Run("one", state: ActivityState.Attention), Now.AddSeconds(2));
         b.Apply("a", Run("one", state: ActivityState.Attention), Now.AddSeconds(3));
         Assert.Equal(1, asked);
-        Assert.Equal("one", b.Current!.Id);
-        Assert.Equal("two", b.Next!.Id);
+        Assert.Equal(new[] { "one", "two" }, Shown(b).Select(a => a.Id));
     }
 
     [Fact]
@@ -183,9 +182,9 @@ public class ActivityBoardTests
         b.Apply("a", Count(60, Now), Now);
         Assert.False(b.Prune(Now.AddMinutes(59)));
         b.Apply("a", Count(30, Now.AddMinutes(30)), Now.AddMinutes(30));                      // the same end, sent again
-        Assert.Equal(0.5, b.Current!.Ring(Now.AddMinutes(30)), 3);
+        Assert.Equal(0.5, Shown(b)[0].Ring(Now.AddMinutes(30)), 3);
         b.Apply("a", Count(5, Now.AddMinutes(59)), Now.AddMinutes(59));                       // the break after the work
-        Assert.Equal(1, b.Current!.Ring(Now.AddMinutes(59)), 3);
+        Assert.Equal(1, Shown(b)[0].Ring(Now.AddMinutes(59)), 3);
         Assert.False(b.Prune(Now.AddMinutes(64)));
         Assert.True(b.Prune(Now.AddMinutes(65)));
     }
@@ -207,5 +206,32 @@ public class ActivityBoardTests
     {
         foreach (var c in new[] { System.Windows.Media.Color.FromRgb(0x40, 0xC8, 0xE0), System.Windows.Media.Color.FromRgb(0xFF, 0xD6, 0x0A), System.Windows.Media.Color.FromRgb(0x0A, 0x84, 0xFF) })
             Assert.True(WinOrbit.Wallpaper.ColorMath.Contrast(WinOrbit.Island.IslandWindow.ReadableOnLight(c), System.Windows.Media.Colors.White) >= 4.5);
+    }
+
+    private static List<AppActivity> Shown(ActivityBoard b) => [.. ActivityBoard.Order(b.Items)];
+
+    [Theory]
+    [InlineData(ActivityState.Ended)]
+    [InlineData(ActivityState.Done)]
+    public void What_ran_out_is_told_also_when_the_update_changes_nothing(ActivityState state)
+    {
+        var b = new ActivityBoard();
+        b.Apply("a", Run("tea") with { Look = ActivityLook.Countdown, Until = Now.AddMinutes(1) }, Now);
+        var told = 0;
+        b.Changed += () => told++;
+        Assert.Equal("ok", b.Apply("a", Run("tea", state: state) with { Title = null }, Now.AddSeconds(95)));
+        Assert.Equal((1, 0), (told, b.Items.Count));
+    }
+
+    [Fact]
+    public void What_ran_out_is_told_also_when_the_answer_is_busy()
+    {
+        var b = new ActivityBoard();
+        b.Apply("a", Run("tea") with { Look = ActivityLook.Countdown, Until = Now.AddMinutes(1) }, Now);
+        for (var i = 0; i < ActivityBoard.PerSender; i++) b.Apply("b", Run("job" + i), Now);
+        var told = 0;
+        b.Changed += () => told++;
+        Assert.StartsWith("busy", b.Apply("b", Run("more"), Now.AddSeconds(95)));
+        Assert.Equal((1, ActivityBoard.PerSender), (told, b.Items.Count));
     }
 }

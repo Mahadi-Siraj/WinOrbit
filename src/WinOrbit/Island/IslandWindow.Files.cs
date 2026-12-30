@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Services;

@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Windows;
+using System.Windows.Media;
 using WinOrbit.Core;
 using WinOrbit.Island;
 using WinOrbit.Services;
@@ -40,6 +42,23 @@ public class MusicSceneTests
         }
         Assert.Equal(0, GrooveTurn.At([], 5));
     }
+
+    [Fact]
+    public void The_records_last_line_fades_before_it_is_taken_away() => WpfTest.Run(() =>
+    {
+        var song = Song(4, "One line", "And the last");
+        var stage = new GrooveStage();
+        stage.Measure(new Size(1280, 720));
+        stage.Arrange(new Rect(0, 0, 1280, 720));
+        stage.Show(song);
+        var turn = SceneTiming.Turn(song, 1);
+        double Shown(double at) { stage.Update(at); return ((ContainerVisual)VisualTreeHelper.GetChild(stage, VisualTreeHelper.GetChildrenCount(stage) - 1)).Opacity; }
+        Assert.Equal(1, Shown(turn - 0.1), 3);
+        Assert.InRange(Shown(turn + 0.3), 0.1, 0.6);
+        Assert.InRange(Shown(turn + 0.59), 0, 0.01);
+        stage.Update(turn + 0.61);
+        Assert.Equal(3, VisualTreeHelper.GetChildrenCount(stage));   // the record, its label and the needle
+    });
 
     [Theory]
     [InlineData(0, 1)] [InlineData(1.4, 1)] [InlineData(-0.9, 1)] [InlineData(-1.3, 0)] [InlineData(5.2, 0)] [InlineData(-5.2, 0)]

@@ -53,6 +53,7 @@ public sealed class WallpaperPage : PageBase
             Kit.ToggleRow("Extract colours from my wallpaper", "When off, WinOrbit uses a neutral built-in palette. Glass still shows your wallpaper, and text still adapts to how bright it is.", Hub.Settings.WallpaperAutoExtract, v =>
             {
                 Hub.Settings.WallpaperAutoExtract = v; Hub.Store.Save(); Hub.Theme.Apply();
+                UpdatePreview();
             }, false),
             Kit.ToggleRow("Match live wallpapers", Hub.Wallpaper.LiveApp is { } app
                     ? Lang.F($"{app} is drawing your desktop. WinOrbit takes an in-memory snapshot of just the wallpaper layer every few minutes (paused during fullscreen apps) so the glass matches what you see. Nothing is saved to disk.")
@@ -75,7 +76,7 @@ public sealed class WallpaperPage : PageBase
             Hub.Theme.Edit(t =>
             {
                 t.Gradient.FromWallpaper = v;
-                if (!v && t.Gradient.Stops.Count < 2) t.Gradient.Stops = Hub.Wallpaper.Palette.ToGradientStops();
+                if (!v && t.Gradient.Stops.Count < 2) t.Gradient.Stops = Hub.Theme.PaletteInUse.ToGradientStops();
             });
             custom.Visibility = v ? Visibility.Collapsed : Visibility.Visible;
             RenderStops();
@@ -124,8 +125,7 @@ public sealed class WallpaperPage : PageBase
     {
         if (_gradientPreview is null) return;
         var g = Hub.Theme.Current.Gradient;
-        var stops = g.FromWallpaper || g.Stops.Count < 2 ? Hub.Wallpaper.Palette.ToGradientStops() : g.Stops;
-        _gradientPreview.Background = ThemeEngine.BuildGradient(g, stops, 1);
+        _gradientPreview.Background = ThemeEngine.BuildGradient(g, Hub.Theme.StopsOf(g), 1);
     }
 
     private void RenderStops()
@@ -159,9 +159,8 @@ public sealed class WallpaperPage : PageBase
     {
         if (!Dialogs.Confirm("Change your wallpaper?", "Your desktop background will be replaced with this gradient. Your current wallpaper is backed up and can be restored from Windows Tweaks › Revert all.", "Set wallpaper")) return;
         var g = Hub.Theme.Current.Gradient;
-        var stops = g.FromWallpaper || g.Stops.Count < 2 ? Hub.Wallpaper.Palette.ToGradientStops() : g.Stops;
         var mon = Monitors.Primary;
-        try { Tweaks.ApplyGradientWallpaper(ThemeEngine.BuildGradient(g, stops, 1), mon.Bounds.Width, mon.Bounds.Height); }
+        try { Tweaks.ApplyGradientWallpaper(ThemeEngine.BuildGradient(g, Hub.Theme.StopsOf(g), 1), mon.Bounds.Width, mon.Bounds.Height); }
         catch (Exception ex) { Dialogs.Message("Couldn’t change wallpaper", ex.Message); }
     }
 }

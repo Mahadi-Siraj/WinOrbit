@@ -191,6 +191,17 @@ public class LyricTimingTests
     }
 
     [Fact]
+    public void A_jump_to_a_line_that_lands_a_hair_early_still_counts_as_that_line()
+    {
+        var lines = Build("[01:36.00]one two\n[01:40.10]three four\n[01:44.00]five six");
+        // What a paused player reports after that jump with the words set 0.1 s later: cut to whole ticks.
+        var position = TimeSpan.FromSeconds(lines[1].At + 0.1).TotalSeconds;
+        Assert.Equal(1, Island.MusicMode.LineNow(lines, position, 0.1));
+        Assert.Equal(1, Island.MusicMode.LineNow(lines, Math.Floor(position * 1000) / 1000 - 0.001, 0.1));
+        Assert.Equal(0, Island.MusicMode.LineNow(lines, position - 1, 0.1));
+    }
+
+    [Fact]
     public void Long_lines_become_several_star_maps_of_nine_words_at_most()
     {
         var text = string.Join(' ', Enumerable.Range(1, 25).Select(i => i == 12 ? "word12," : $"word{i}"));

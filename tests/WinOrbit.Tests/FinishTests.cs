@@ -72,4 +72,14 @@ public class FinishTests
         Assert.Equal((a, b), (IslandWindow.Between(a, b, 0), IslandWindow.Between(a, b, 1)));
         Assert.True(IslandWindow.Between(a, b, -0.5).Width >= 1);
     }
+
+    [Fact]
+    public void The_download_on_show_stays_until_it_is_over()
+    {
+        var at = new DateTime(2026, 12, 30, 12, 0, 0, DateTimeKind.Utc);
+        var active = new Dictionary<string, DateTime> { ["a.part"] = at, ["b.part"] = at.AddSeconds(1) };
+        Assert.Equal("a.part", DownloadWatcher.Shown("a.part", active));   // b was written to later: a stays
+        Assert.Equal("b.part", DownloadWatcher.Shown(null, active));
+        Assert.Equal("b.part", DownloadWatcher.Shown("done.part", active));
+    }
 }

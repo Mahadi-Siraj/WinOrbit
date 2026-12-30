@@ -56,8 +56,7 @@ internal sealed class LauncherWidget : WidgetView
         var paths = Paths;
         foreach (var path in paths)
         {
-            var name = Path.GetFileNameWithoutExtension(path);
-            if (string.IsNullOrEmpty(name)) name = path;
+            var name = ShownName(path);
             var b = new Button { Margin = new Thickness(2), ToolTip = IconRow ? name : path };
             System.Windows.Automation.AutomationProperties.SetName(b, name);
             b.SetResourceReference(StyleProperty, "Button.Ghost");
@@ -79,7 +78,7 @@ internal sealed class LauncherWidget : WidgetView
             }
             b.Click += (_, _) =>
             {
-                try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
+                try { Process.Start(StartOf(path)); }
                 catch (Exception ex) { Dialogs.Message("Could not open item", ex.Message, path); }
             };
             var menu = new ContextMenu();
@@ -89,6 +88,16 @@ internal sealed class LauncherWidget : WidgetView
         }
         _empty.Visibility = paths.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    /// <summary>What a pinned path is called: a file without its extension, a folder by its whole name.</summary>
+    internal static string ShownName(string path)
+    {
+        var name = Directory.Exists(path) ? Path.GetFileName(path) : Path.GetFileNameWithoutExtension(path);
+        return string.IsNullOrEmpty(name) ? path : name;
+    }
+
+    /// <summary>Started in its own folder, as Explorer does, so a script finds the files beside it.</summary>
+    internal static ProcessStartInfo StartOf(string path) => new(path) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(path) ?? "" };
 
     /// <summary>The icon row's glyph: the theme's text colour seen through the icon's ink mask, so it follows light and dark themes and bare text.</summary>
     private static FrameworkElement InkGlyph(ImageSource mask, double size)
@@ -240,7 +249,7 @@ internal sealed class RecycleBinWidget : WidgetView
         var info = new Native.SHQUERYRBINFO { cbSize = Marshal.SizeOf<Native.SHQUERYRBINFO>() };
         if (Native.SHQueryRecycleBin(null, ref info) != 0)
         {
-            _value.Text = "—"; _detail.Text = "unavailable";
+            _value.Text = "—"; _detail.Text = Lang.T("Unavailable");
             if (_files is not null && _size is not null) { WidgetLook.SetCaps(_files, "Unavailable"); WidgetLook.SetCaps(_size, ""); }
             return;
         }

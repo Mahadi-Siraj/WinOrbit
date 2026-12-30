@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Documents;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 
 namespace WinOrbit.Design;
 
@@ -50,7 +49,7 @@ public sealed class RollingText : FrameworkElement
         var roll = Rolls && IsVisible && !Motion.Still && from.Any(char.IsAsciiDigit);
         BeginAnimation(RollProperty, null);
         SetValue(RollProperty, roll ? 0.0 : 1.0);
-        if (roll) Motion.To(this, RollProperty, 1, 280, new CubicEase { EasingMode = EasingMode.EaseOut });
+        if (roll) Motion.To(this, RollProperty, 1, 280);
     }
 
     /// <summary>1 when the number grows (its digits come from below), -1 when it shrinks.</summary>

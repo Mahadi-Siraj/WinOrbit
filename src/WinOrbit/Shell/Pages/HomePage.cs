@@ -105,7 +105,7 @@ public sealed class HomePage : PageBase
         quick.Children.Add(Kit.ToggleRow("Wallpaper colours", null, Hub.Settings.WallpaperAutoExtract, v => { Hub.Settings.WallpaperAutoExtract = v; Hub.Store.Save(); Hub.Theme.Apply(); }, true, Glyph.Color));
         var modes = new[] { ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Light };
         quick.Children.Add(Ui.Text(Lang.T("MODE"), "Text.Label").With(t => t.Margin = new Thickness(0, 14, 0, 8)));
-        quick.Children.Add(Kit.Segmented(new[] { "Auto", "Dark", "Light" }, Math.Max(0, Array.IndexOf(modes, Hub.Theme.Current.Mode)), i => ThemeSpread.Change(() => Hub.Theme.Edit(t => t.Mode = modes[i])), "Theme mode"));
+        quick.Children.Add(Kit.Segmented(new[] { "Auto", "Dark", "Light" }, Array.IndexOf(modes, Hub.Theme.Current.Mode), i => ThemeSpread.Change(() => Hub.Theme.Edit(t => t.Mode = modes[i])), "Theme mode"));
         quick.Children.Add(Ui.Text(Lang.T("PALETTE"), "Text.Label").With(t => t.Margin = new Thickness(0, 16, 0, 8)));
         quick.Children.Add(PaletteStrip(26));
         hero.Children.Add(Kit.Card(quick, new Thickness(20, 16, 20, 18)).At(0, 2));

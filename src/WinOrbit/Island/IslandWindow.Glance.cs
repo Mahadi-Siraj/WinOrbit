@@ -18,8 +18,8 @@ namespace WinOrbit.Island;
 /// Live activities (music, calls, timers, downloads) still take the left side whatever is chosen.
 ///
 /// Cost: the status row listens to Windows' own change events (network status, the Bluetooth radio, the battery)
-/// only while it is on screen. The eyes read the pointer position (GetCursorPos) five times a second while they are
-/// on screen and at rest, 25 while they move or blink, and stop whenever the island is open, hidden or covered.
+/// only while it is on screen. The eyes read the pointer position (GetCursorPos) ten times a second while they are
+/// on screen and at rest, every frame while they move or blink, and stop whenever the island is open, hidden or covered.
 /// </summary>
 public partial class IslandWindow
 {
@@ -254,8 +254,8 @@ public partial class IslandWindow
             _eyesTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(100) };
             _eyesTimer.Tick += (_, _) => { TickEyes(0.016); Pace.Keep(_eyesTimer!, 100); };
         }
-        _cursorMovedAt = DateTime.UtcNow;
-        if (!_eyesTimer.IsEnabled && !_eyesLoop!.Running) _eyesTimer.Start();
+        // Only when they wake: the capsule refreshes often, and each refresh must not count as the pointer moving.
+        if (!_eyesTimer.IsEnabled && !_eyesLoop!.Running) { _cursorMovedAt = DateTime.UtcNow; _eyesTimer.Start(); }
     }
 
     private void TickEyes(double dt)

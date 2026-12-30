@@ -56,7 +56,7 @@ public sealed class WidgetsPage : PageBase
             sp.Children.Add(Ui.Text(Lang.T(name), "Text.Body", 13, FontWeights.SemiBold).With(t => t.Margin = new Thickness(2, 9, 0, 0)));
             var card = new Button { Width = 264, Margin = new Thickness(6), Padding = new Thickness(10, 10, 10, 10), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Top, ToolTip = Lang.F($"Add the {Lang.T(name)} clock to your desktop"), Content = sp };
             System.Windows.Automation.AutomationProperties.SetName(card, Lang.F($"Add the {Lang.T(name)} clock"));
-            card.Click += (_, _) => { Hub.Widgets.Add("clock", id, new Dictionary<string, string> { ["style"] = "bare" }, null, size); RenderPlaced(); };
+            card.Click += (_, _) => Hub.Widgets.Add("clock", id, new Dictionary<string, string> { ["style"] = "bare" }, null, size);
             clocks.Children.Add(card);
         }
         Children.Add(Kit.Fold(Glyph.Clock, "Clocks", "Straight on your wallpaper, or on a glass card.", "Date and time as part of your wallpaper. Each one sits straight on the desktop with a soft shadow; right-click it to change the style or size, or to put it on a glass card.", Kit.FoldState.None, clocks));
@@ -75,7 +75,7 @@ public sealed class WidgetsPage : PageBase
             var card = new Button { Width = 264, Margin = new Thickness(6), Padding = new Thickness(10), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Top, ToolTip = Lang.F($"Add {Lang.T(name)} to your desktop"), Content = sp };
             KeyboardNavigation.SetTabNavigation(sp, KeyboardNavigationMode.None);
             System.Windows.Automation.AutomationProperties.SetName(card, Lang.F($"Add {Lang.T(name)}"));
-            card.Click += (_, _) => { Hub.Widgets.Add("glance", id, new Dictionary<string, string> { ["style"] = bare ? "bare" : "" }, null, size); RenderPlaced(); };
+            card.Click += (_, _) => Hub.Widgets.Add("glance", id, new Dictionary<string, string> { ["style"] = bare ? "bare" : "" }, null, size);
             day.Children.Add(card);
         }
         Children.Add(Kit.Fold(Island.IslandWindow.GlyphDay, "Your day at a glance", "Water, goals, what runs now, your week.", "Small widgets for one part of your day each. They count together with the island's Day tab and the big Day widget: press play on one and all of them know.", Kit.FoldState.None, day));
@@ -95,7 +95,7 @@ public sealed class WidgetsPage : PageBase
             sp.Children.Add(Ui.Text(Lang.T(name), "Text.Body", 13.5, FontWeights.SemiBold).With(t => t.Margin = new Thickness(0, 10, 0, 2)));
             sp.Children.Add(Ui.Text(Lang.T(about), "Text.Caption", 11.5).With(t => { t.Height = 46; t.TextTrimming = TextTrimming.CharacterEllipsis; }));
             card.Content = sp;
-            card.Click += (_, _) => { Hub.Widgets.Add(kindId, variant, new Dictionary<string, string> { ["style"] = "bare" }, null, size); RenderPlaced(); };
+            card.Click += (_, _) => Hub.Widgets.Add(kindId, variant, new Dictionary<string, string> { ["style"] = "bare" }, null, size);
             matching.Children.Add(card);
         }
         Children.Add(Kit.Fold(Glyph.Edit, "Matching pieces", "Text-only widgets that go with the clocks.", "Text-only widgets made for the clock skins: no card, straight on the wallpaper. With Match the clock's lettering on (below), every widget takes the clock's letters: mono, condensed or airy.", Kit.FoldState.None, matching));
@@ -117,7 +117,7 @@ public sealed class WidgetsPage : PageBase
             sp.Children.Add(Ui.Text(kind.Description, "Text.Caption", 11.5).With(t => { t.Height = 46; t.TextTrimming = TextTrimming.CharacterEllipsis; }));
             sp.Children.Add(Ui.Text(kind.Category.ToUpperInvariant(), "Text.Label", 9.5).With(t => t.Margin = new Thickness(0, 6, 0, 0)));
             card.Content = sp;
-            card.Click += (_, _) => { Hub.Widgets.Add(kind.Id); RenderPlaced(); };
+            card.Click += (_, _) => Hub.Widgets.Add(kind.Id);
             gallery.Children.Add(card);
         }
         Children.Add(Kit.Open(Kit.Fold(Glyph.Add, "Add a widget", "Weather, music, system, notes and more.", "Each widget is its own lightweight window and does no work while hidden.", Kit.FoldState.None, gallery)));

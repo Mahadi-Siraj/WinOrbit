@@ -222,7 +222,7 @@ public sealed class LyricsService
     }
 
     /// <summary>The words without timings for the song being followed, when it has no synced ones.</summary>
-    internal string? Plain => _song is null ? null : PlainFor(_looked.Title, _looked.Artist, _looked.Album, TimeSpan.FromSeconds(_looked.Seconds));
+    internal string? Plain => _song is not null && Enabled && _plain.TryGetValue(_looked, out var text) ? text : null;
 
     private async Task<List<LyricLine>?> FirstLookAsync(CancellationToken token)
     {
@@ -239,8 +239,7 @@ public sealed class LyricsService
         catch (OperationCanceledException) { return; }
         _song = _song!.LookedUp();
         var heard = _song.Heard;
-        var again = GetAsync(heard);
-        var lines = await again;
+        var lines = await GetAsync(heard);
         // No answer (offline, too slow): the words already found stay.
         if (token.IsCancellationRequested || !_cache.ContainsKey(heard)) return;
         _looked = heard;
@@ -303,6 +302,9 @@ public sealed class LyricsService
             _plain.Clear();
             _loose.Clear();
         }
+        // Turned on during a song: its words are lined up now, not from the next one.
+        else if (Settings().Listen && _ear is null && _words is { IsCompleted: true } && _cache.TryGetValue(_looked, out var kept))
+            _words = Task.FromResult(InTime(_looked, kept));
         _accessChanged?.Invoke();
     }
 
@@ -313,7 +315,7 @@ public sealed class LyricsService
     /// <summary>Synced lines for a track, or null when lyrics are off, unknown or not time-synced.</summary>
     /// <remarks>
     /// Players often publish messy names — "Artist - Song (Official Video) [4K]" from a YouTube channel called
-    /// "ArtistVEVO". The name is cleaned first (<see cref="Queries"/>); at most three requests are made per track:
+    /// "ArtistVEVO". The name is cleaned first (<see cref="LyricMatch.Queries"/>); at most three requests are made per track:
     /// one exact lookup and up to two searches (one when the exact lookup found timed words, to check them against others).
     /// </remarks>
     public Task<List<LyricLine>?> GetAsync(string title, string artist, string album, TimeSpan duration) =>
@@ -419,7 +421,7 @@ public sealed class LyricsService
     /// The words without timings, for songs whose lyrics aren't time-synced (only after <see cref="GetAsync"/> found
     /// no synced ones; it never makes a request of its own).
     /// </summary>
-    public string? PlainFor(string title, string artist, string album, TimeSpan duration) =>
+    internal string? PlainFor(string title, string artist, string album, TimeSpan duration) =>
         Enabled && _plain.TryGetValue(Recording.From(title, artist, album, duration), out var text) ? text : null;
 
     private static string? PlainOf(JsonElement r) =>

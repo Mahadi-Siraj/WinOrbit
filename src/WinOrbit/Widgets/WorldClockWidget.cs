@@ -83,7 +83,7 @@ internal sealed class WorldClockWidget : WidgetView
         _rows.Children.Clear();
         _shown.Clear();
         (_pointed, _look) = (null, 0);
-        double across = ActualWidth > 0 ? ActualWidth + 2 * Inset : Instance.Width, down = ActualHeight > 0 ? ActualHeight : Instance.Height - 2 * Inset;
+        double across = Across, down = Down - 2 * Inset;
         var cities = Zones.Take(MaxCities).Select(Read).ToList();
         var under = down / Math.Max(1, cities.Count) >= RowForStrip;      // a strip of its own under each city, or between its name and its time
         var beside = !under && across >= RoomForStrip;

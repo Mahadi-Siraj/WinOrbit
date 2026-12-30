@@ -158,18 +158,15 @@ public sealed class ActivityBoard
     /// <summary>An activity just started asking for attention.</summary>
     public event Action<AppActivity>? NeedsYou;
 
-    /// <summary>The one the capsule shows: one that needs you, else the most recently started.</summary>
-    public AppActivity? Current => Pick(_items);
-    /// <summary>The one after it, for the side bubble.</summary>
-    public AppActivity? Next => _items.Count < 2 ? null : Pick(_items.Where(a => a != Current));
-
-    internal static AppActivity? Pick(IEnumerable<AppActivity> items) =>
-        items.OrderByDescending(a => a.State == ActivityState.Attention).ThenByDescending(a => a.Started).FirstOrDefault();
+    /// <summary>As the capsule and the bubble take them: those that need you, then the most recently started.</summary>
+    internal static IEnumerable<AppActivity> Order(IEnumerable<AppActivity> items) =>
+        items.OrderByDescending(a => a.State == ActivityState.Attention).ThenByDescending(a => a.Started);
 
     /// <summary>Applies one update and says what to answer the sender: "ok" or "busy: …".</summary>
     public string Apply(string sender, ActivityUpdate u, DateTime nowUtc)
     {
-        Prune(nowUtc, raise: false);
+        // What ran out here is told below, also when the update itself changes nothing.
+        var gone = Prune(nowUtc, raise: false);
         var a = _items.FirstOrDefault(x => x.Id == u.Id && string.Equals(x.Sender, sender, StringComparison.OrdinalIgnoreCase));
         if (u.State is ActivityState.Ended or ActivityState.Done)
         {
@@ -178,6 +175,7 @@ public sealed class ActivityBoard
                 // A "done" for something never shown still deserves its note, as long as it carries a title.
                 if (u.State == ActivityState.Done && u.Title is { Length: > 0 })
                     Finished?.Invoke(Fill(new AppActivity { Sender = sender, Id = u.Id, Started = nowUtc }, u, nowUtc));
+                if (gone) Changed?.Invoke();
                 return "ok";
             }
             _items.Remove(a);
@@ -187,8 +185,13 @@ public sealed class ActivityBoard
         }
         if (a is null)
         {
-            if (_items.Count(x => string.Equals(x.Sender, sender, StringComparison.OrdinalIgnoreCase)) >= PerSender) return $"busy: a program can run {PerSender} live activities at once; end one first";
-            if (_items.Count >= Total) return $"busy: the island already shows {Total} live activities";
+            var busy = _items.Count(x => string.Equals(x.Sender, sender, StringComparison.OrdinalIgnoreCase)) >= PerSender ? $"busy: a program can run {PerSender} live activities at once; end one first"
+                : _items.Count >= Total ? $"busy: the island already shows {Total} live activities" : null;
+            if (busy is not null)
+            {
+                if (gone) Changed?.Invoke();
+                return busy;
+            }
             a = new AppActivity { Sender = sender, Id = u.Id, Started = nowUtc, Title = u.Id };
             _items.Add(a);
         }

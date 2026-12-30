@@ -19,8 +19,7 @@ internal enum DayPlace { Island, Medium, Large }
 /// </summary>
 internal sealed class DayBoard : Grid
 {
-    private readonly DayPlace _place;
-    internal DayPlace Place => _place;
+    internal DayPlace Place { get; }
     private readonly DayLine _line;
     private readonly WaterGlass _glass = new();
     /// <summary>The first trackers of your list, and the glass.</summary>
@@ -46,7 +45,7 @@ internal sealed class DayBoard : Grid
 
     internal DayBoard(DayPlace place)
     {
-        _place = place;
+        Place = place;
         _pulse = new DayPulse(Dispatcher, Render);
         _line = new DayLine { Breathes = place == DayPlace.Island, MenuFor = span => Menu(span, MenuOpening) };
         _undo = Ui.Button("Undo", () => Hub.Day.Undo(), "Button.Ghost");
@@ -167,8 +166,8 @@ internal sealed class DayBoard : Grid
         _undo.Visibility = Hub.Day.CanUndo ? Visibility.Visible : Visibility.Collapsed;
 
         var streak = Hub.Day.Streak();
-        _sum.Text = DayNow.Sum(DayMath.Time(pieces), streak, _place != DayPlace.Island);
-        WidgetLook.SetCaps(_date, _place == DayPlace.Island ? Fmt.On(now, "ddd d MMM") : "Day");
+        _sum.Text = DayNow.Sum(DayMath.Time(pieces), streak, Place != DayPlace.Island);
+        WidgetLook.SetCaps(_date, Place == DayPlace.Island ? Fmt.On(now, "ddd d MMM") : "Day");
         if (_next is not null) ShowNext(DayNow.Next(Hub.Store.Data.Events, now), now);
         _tasks?.Show();
         _week?.Show(now.Date, Hub.Day.Pieces);
@@ -188,8 +187,8 @@ internal sealed class DayBoard : Grid
         foreach (var kind in some)
         {
             _kinds.ColumnDefinitions.Add(new ColumnDefinition());
-            var size = _place == DayPlace.Island ? 24 : 21;
-            var button = _place == DayPlace.Island ? new KindButton(kind, true, size) { MenuOpening = MenuOpening ?? (_ => { }) } : new KindButton(kind, _place != DayPlace.Medium, size);
+            var size = Place == DayPlace.Island ? 24 : 21;
+            var button = Place == DayPlace.Island ? new KindButton(kind, true, size) { MenuOpening = MenuOpening ?? (_ => { }) } : new KindButton(kind, Place != DayPlace.Medium, size);
             _kinds.Children.Add(button.At(0, _kinds.ColumnDefinitions.Count - 1));
         }
         if (some.Count == 0)
@@ -214,11 +213,11 @@ internal sealed class DayBoard : Grid
         var focused = _next.Children.OfType<Button>().Any(b => b.IsKeyboardFocused);
         _next.Children.Clear();
         var stack = new StackPanel();
-        stack.Children.Add(WidgetLook.Caps(next is null || _place == DayPlace.Large || next.Date.Date != now.Date ? when : Lang.F($"Next · {when}"), 10).With(t => t.TextTrimming = TextTrimming.CharacterEllipsis));
+        stack.Children.Add(WidgetLook.Caps(next is null || Place == DayPlace.Large || next.Date.Date != now.Date ? when : Lang.F($"Next · {when}"), 10).With(t => t.TextTrimming = TextTrimming.CharacterEllipsis));
         var title = Ui.Text(next?.Title ?? Lang.T("Nothing planned"), "Text.Body", 13, null, next is null ? "T.Text2" : "T.Text");
-        title.TextWrapping = _place == DayPlace.Island ? TextWrapping.Wrap : TextWrapping.NoWrap;
+        title.TextWrapping = Place == DayPlace.Island ? TextWrapping.Wrap : TextWrapping.NoWrap;
         title.TextTrimming = TextTrimming.CharacterEllipsis;
-        title.MaxHeight = _place == DayPlace.Island ? 36 : 18;
+        title.MaxHeight = Place == DayPlace.Island ? 36 : 18;
         title.Margin = new Thickness(0, 3, 0, 0);
         stack.Children.Add(title);
         if (!opens) { _next.Children.Add(stack); return; }

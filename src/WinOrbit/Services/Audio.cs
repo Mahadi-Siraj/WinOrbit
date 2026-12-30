@@ -13,8 +13,7 @@ public static class Audio
         {
             var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
             if (enumerator.GetDefaultAudioEndpoint(0, 1, out var device) != 0) return null;
-            var iid = typeof(IAudioEndpointVolume).GUID;
-            return device.Activate(ref iid, 23, IntPtr.Zero, out var obj) == 0 ? (IAudioEndpointVolume)obj : null;
+            return Volume(device);
         }
         catch (Exception ex) { Log.WarnOnce("Sound output", ex); return null; }
     }

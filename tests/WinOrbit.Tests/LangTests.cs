@@ -239,4 +239,34 @@ public partial class LangTests
         Assert.Equal("Liquid Clear (custom)", new Theme { Name = "Liquid Clear (custom)" }.Shown);
         Assert.Equal("Midnight", new Theme { Name = "Midnight" }.Shown);
     }
+
+    [Theory]
+    [InlineData("es")]
+    [InlineData("fr")]
+    public void A_hidden_Media_Player_stays_hidden_in_another_language(string code)
+    {
+        try
+        {
+            Lang.Use(code);
+            var shown = Lang.T("Media Player");
+            Assert.NotEqual("Media Player", shown);
+            Assert.Equal("Media Player", MediaService.Saved(shown));
+            Assert.True(MediaService.SameName("Media Player", shown));   // hidden in English
+            Assert.True(MediaService.SameName(shown, shown));            // saved by an earlier version
+            Assert.False(MediaService.SameName("Spotify", shown));
+        }
+        finally { Lang.Use("en"); }
+    }
+
+    [Fact]
+    public void A_notification_of_this_minute_says_so_in_your_language()
+    {
+        try
+        {
+            Lang.Use("es");
+            var now = DateTimeOffset.Now;
+            Assert.Equal("ahora", WinNotifications.When(now, now));
+        }
+        finally { Lang.Use("en"); }
+    }
 }

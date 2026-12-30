@@ -16,7 +16,6 @@ public partial class IslandWindow
     private void HookTabEdit()
     {
         TabBar.MouseRightButtonUp += (_, e) => { e.Handled = true; EditTabs(); };
-        TabBar.ToolTip = null;
     }
 
     internal void EditTabs()
@@ -31,7 +30,7 @@ public partial class IslandWindow
         picker.Changed += () => { Hub.Store.Save(); Hub.Island.Apply(); Note(); };
         picker.NeedsSetup += _ =>
         {
-            Peek(Glyph.Info, Lang.T("AI chat has its own setup in Settings"));
+            Say(Glyph.Info, Lang.T("AI chat has its own setup in Settings"), 3);   // Peek says nothing while the island is open
             App.Current.ShowMain("island");
         };
 

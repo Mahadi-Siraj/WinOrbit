@@ -88,7 +88,7 @@ internal static partial class AgentHook
             var cwd = First(Str("cwd"), Str("folder"));
             if (cwd.Length == 0 && r.TryGetProperty("workspace_roots", out var roots) && roots.ValueKind == JsonValueKind.Array && roots.GetArrayLength() > 0 && roots[0].ValueKind == JsonValueKind.String)
                 cwd = roots[0].GetString() ?? "";
-            var folder = FolderName(cwd);
+            var folder = AiUsage.Folder(cwd);
             if (session.Length == 0) session = folder.Length > 0 ? folder : agent;
             var title = First(Str("session_title"), Str("title"));
 
@@ -142,22 +142,14 @@ internal static partial class AgentHook
 
     private static string First(params string[] values) => values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)) ?? "";
 
-    internal static string FolderName(string path)
-    {
-        if (string.IsNullOrWhiteSpace(path)) return "";
-        var p = path.Trim().TrimEnd('\\', '/');
-        var cut = p.LastIndexOfAny(new[] { '\\', '/' });
-        return cut >= 0 ? p[(cut + 1)..] : p;
-    }
-
     /// <summary>"Editing Island.cs", "Running a command", "Reading notes.md": the tool and, for files, only the file's name.</summary>
     internal static string ToolAction(string tool, JsonElement root)
     {
         var file = "";
         if (root.TryGetProperty("tool_input", out var input) && input.ValueKind == JsonValueKind.Object)
             foreach (var key in new[] { "file_path", "path", "notebook_path" })
-                if (input.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String) { file = FolderName(v.GetString() ?? ""); break; }
-        if (file.Length == 0 && root.TryGetProperty("file_path", out var fp) && fp.ValueKind == JsonValueKind.String) file = FolderName(fp.GetString() ?? "");
+                if (input.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String) { file = AiUsage.Folder(v.GetString() ?? ""); break; }
+        if (file.Length == 0 && root.TryGetProperty("file_path", out var fp) && fp.ValueKind == JsonValueKind.String) file = AiUsage.Folder(fp.GetString() ?? "");
         var verb = tool switch
         {
             "Edit" or "MultiEdit" or "Write" or "NotebookEdit" or "write_file" or "replace" or "apply_patch" => "Editing",
@@ -388,9 +380,11 @@ public sealed class AgentSession
 public sealed class AgentBoard
 {
     internal const int MaxSessions = 8, MaxSteps = 6;
+    private const long Overtaken = 2000;   // milliseconds
     internal static readonly TimeSpan Forget = TimeSpan.FromHours(3);
 
     private readonly List<AgentSession> _sessions = new();
+    private readonly Dictionary<(string Agent, string Session), long> _ended = new();
     public IReadOnlyList<AgentSession> Sessions => _sessions;
 
     public event Action? Changed;
@@ -402,7 +396,7 @@ public sealed class AgentBoard
     public void Apply(AgentEvent e)
     {
         var before = Find(_sessions, e)?.State;
-        var s = Update(_sessions, e, DateTime.Now);
+        var s = Update(_sessions, e, DateTime.Now, ended: _ended);
         Changed?.Invoke();
         if (s is null || s.State == before) return;
         if (s.State == AgentState.NeedsYou) NeedsYou?.Invoke(s);
@@ -411,7 +405,7 @@ public sealed class AgentBoard
 
     public void ClearFinished() { _sessions.RemoveAll(s => s.State == AgentState.Done); Changed?.Invoke(); }
     public void Remove(AgentSession s) { _sessions.Remove(s); Changed?.Invoke(); }
-    public void Clear() { if (_sessions.Count == 0) return; _sessions.Clear(); Changed?.Invoke(); }
+    public void Clear() { _ended.Clear(); if (_sessions.Count == 0) return; _sessions.Clear(); Changed?.Invoke(); }
     /// <summary>Drops what went quiet for hours, and what ran in a window that has been closed (it can no longer say so itself).</summary>
     public void Prune() => Prune(AgentWindow.Open, AgentWindow.HasWindow);
     internal void Prune(Func<long, bool> open, Func<uint, bool> hasWindow)
@@ -428,12 +422,31 @@ public sealed class AgentBoard
     /// Applies one update and returns the session it touched (null when it was dropped). Updates that arrive late — hooks
     /// run side by side, so a "working" can land after the "done" that followed it — are ignored.
     /// </summary>
-    internal static AgentSession? Update(List<AgentSession> list, AgentEvent e, DateTime now, Func<long, bool>? open = null)
+    /// <param name="ended">When each session that is over ended, so that a hook overtaken by its last one doesn't bring it back.</param>
+    internal static AgentSession? Update(List<AgentSession> list, AgentEvent e, DateTime now, Func<long, bool>? open = null, Dictionary<(string Agent, string Session), long>? ended = null)
     {
         list.RemoveAll(x => now - x.Seen > Forget);
         var s = Find(list, e);
-        if (s is not null && e.At > 0 && e.At < s.LastAt) return null;
-        if (e.State == AgentState.Ended) { if (s is not null) list.Remove(s); return null; }
+        // The hook that ends a session races the one before it, so it may be stamped a moment earlier than what it follows.
+        var over = e.State == AgentState.Ended;
+        if (s is not null && e.At > 0 && e.At < s.LastAt - (over ? Overtaken : 0)) return null;
+        if (over)
+        {
+            if (s is not null) list.Remove(s);
+            if (ended is not null && e.At > 0)
+            {
+                if (ended.Count >= 64) ended.Clear();
+                ended[(e.Agent, e.Session)] = Math.Max(e.At, s?.LastAt ?? 0);
+            }
+            return null;
+        }
+        if (s is null && e.At > 0 && ended is not null && ended.TryGetValue((e.Agent, e.Session), out var end))
+        {
+            // Only a new request starts it again at once; a script that reuses a name may send anything later.
+            var asks = e.State == AgentState.Working && e.Text.Length == 0;
+            if (e.At < end || e.At - end < Overtaken && !asks) return null;
+            ended.Remove((e.Agent, e.Session));
+        }
         if (s is null)
         {
             s = new AgentSession { Agent = e.Agent, Session = e.Session, State = e.State, Since = now, Started = now, Seen = now };

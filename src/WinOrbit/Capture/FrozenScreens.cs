@@ -75,10 +75,60 @@ internal static class FrozenScreens
     }
 }
 
-/// <summary>One screen's frozen picture over the screen itself, with a hint in a corner the island leaves free.</summary>
-internal abstract class FrozenWindow : Window
+/// <summary>A window over one screen for its frozen picture: no frame, on top, exactly the screen's size.</summary>
+internal abstract class ScreenWindow : Window
 {
     protected readonly MonitorInfo Mon;
+    /// <summary>The screen's scaling: device pixels for each of Windows' own units.</summary>
+    protected double Scale => Mon.Scale <= 0 ? 1 : Mon.Scale;
+    private readonly int _pictureWidth;
+
+    protected ScreenWindow(MonitorInfo mon, BitmapSource shot)
+    {
+        Mon = mon;
+        _pictureWidth = shot.PixelWidth;
+        WindowStyle = WindowStyle.None;
+        AllowsTransparency = true;          // layered windows draw reliably on every GPU driver
+        ShowInTaskbar = false;
+        Topmost = true;
+        ResizeMode = ResizeMode.NoResize;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Left = mon.Bounds.Left / Scale;
+        Top = mon.Bounds.Top / Scale;
+        Width = mon.Bounds.Width / Scale;
+        Height = mon.Bounds.Height / Scale;
+        Cursor = Cursors.Cross;
+        UseLayoutRounding = true;
+        SetResourceReference(FontFamilyProperty, "F.Family");
+        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
+        SourceInitialized += (_, _) => Place();
+        Loaded += (_, _) => Place();   // again, after Windows has given the window its screen's DPI
+    }
+
+    /// <summary>Exactly over its screen, in device pixels, above everything else.</summary>
+    private void Place()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return;
+        Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, Mon.Bounds.Left, Mon.Bounds.Top, Mon.Bounds.Width, Mon.Bounds.Height, Native.SWP_NOACTIVATE);
+    }
+
+    public void TakeFocus()
+    {
+        Activate();
+        Native.SetForegroundWindow(new WindowInteropHelper(this).Handle);
+        Focus();
+    }
+
+    /// <summary>Device pixels of the picture per DIP of this window.</summary>
+    protected double PixelsPerDip => ActualWidth > 0 ? _pictureWidth / ActualWidth : 1;
+
+    protected Point ToPixels(Point p) => new(p.X * PixelsPerDip, p.Y * PixelsPerDip);
+}
+
+/// <summary>One screen's frozen picture over the screen itself, with a hint in a corner the island leaves free.</summary>
+internal abstract class FrozenWindow : ScreenWindow
+{
     /// <summary>The picture; null once the window has closed.</summary>
     protected BitmapSource? Shot;
     protected readonly int ShotWidth, ShotHeight;
@@ -87,29 +137,13 @@ internal abstract class FrozenWindow : Window
     private readonly Border _hint;
     private readonly StackPanel _hintBody = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
-    protected FrozenWindow(MonitorInfo mon, BitmapSource shot, string title, string name, string icon)
+    protected FrozenWindow(MonitorInfo mon, BitmapSource shot, string title, string name, string icon) : base(mon, shot)
     {
-        Mon = mon;
         Shot = shot;
         ShotWidth = shot.PixelWidth;
         ShotHeight = shot.PixelHeight;
         Title = "WinOrbit " + title;
-        WindowStyle = WindowStyle.None;
-        AllowsTransparency = true;          // layered windows draw reliably on every GPU driver
         Background = Brushes.Black;
-        ShowInTaskbar = false;
-        Topmost = true;
-        ResizeMode = ResizeMode.NoResize;
-        WindowStartupLocation = WindowStartupLocation.Manual;
-        var scale = mon.Scale <= 0 ? 1 : mon.Scale;
-        Left = mon.Bounds.Left / scale;
-        Top = mon.Bounds.Top / scale;
-        Width = mon.Bounds.Width / scale;
-        Height = mon.Bounds.Height / scale;
-        Cursor = Cursors.Cross;
-        UseLayoutRounding = true;
-        SetResourceReference(FontFamilyProperty, "F.Family");
-        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
         System.Windows.Automation.AutomationProperties.SetName(this, name);
 
         var image = new Image { Source = shot, Stretch = Stretch.Fill };
@@ -117,7 +151,7 @@ internal abstract class FrozenWindow : Window
 
         // The hint sits away from the island (at the bottom, above the taskbar, while the island is on the top edge).
         var bottom = ScreenText.HintAtBottom(Hub.Settings.Island.Enabled, Hub.Settings.Island.Edge);
-        var taskbar = Math.Max(0, mon.Bounds.Bottom - mon.Work.Bottom) / scale;
+        var taskbar = Math.Max(0, mon.Bounds.Bottom - mon.Work.Bottom) / Scale;
         var glyph = new TextBlock { Text = icon, FontSize = 13, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         glyph.SetResourceReference(TextBlock.FontFamilyProperty, "F.Icons");
         var badge = new Border
@@ -142,10 +176,8 @@ internal abstract class FrozenWindow : Window
         _hint.SetResourceReference(Border.BorderBrushProperty, "T.Rim");
         Content = Room = new Grid { Children = { image, _hint } };
 
-        SourceInitialized += (_, _) => Place();
         Loaded += (_, _) =>
         {
-            Place();   // again, after Windows has given the window its screen's DPI
             if (Motion.Still) return;
             _hint.Opacity = 0;
             var lift = new TranslateTransform(0, _hint.VerticalAlignment == VerticalAlignment.Bottom ? 12 : -12);
@@ -155,26 +187,6 @@ internal abstract class FrozenWindow : Window
         };
         Closed += (_, _) => Shot = null;
     }
-
-    /// <summary>Exactly over its screen, in device pixels, above everything else.</summary>
-    private void Place()
-    {
-        var hwnd = new WindowInteropHelper(this).Handle;
-        if (hwnd == IntPtr.Zero) return;
-        Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, Mon.Bounds.Left, Mon.Bounds.Top, Mon.Bounds.Width, Mon.Bounds.Height, Native.SWP_NOACTIVATE);
-    }
-
-    public void TakeFocus()
-    {
-        Activate();
-        Native.SetForegroundWindow(new WindowInteropHelper(this).Handle);
-        Focus();
-    }
-
-    /// <summary>Device pixels of the picture per DIP of this window.</summary>
-    protected double PixelsPerDip => ActualWidth > 0 ? ShotWidth / ActualWidth : 1;
-
-    protected Point ToPixels(Point p) => new(p.X * PixelsPerDip, p.Y * PixelsPerDip);
 
     /// <summary>
     /// The hint's words. Keys in square brackets (<c>[Esc]</c>, <c>[Ctrl] [A]</c>) are drawn as keycaps, and a

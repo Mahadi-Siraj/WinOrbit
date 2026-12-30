@@ -321,12 +321,7 @@ internal sealed class RecordDisc : FrameworkElement
         SizeChanged += (_, _) => Draw();
     }
 
-    private static SolidColorBrush Solid(byte a, byte r, byte g, byte b)
-    {
-        var s = new SolidColorBrush(Color.FromArgb(a, r, g, b));
-        s.Freeze();
-        return s;
-    }
+    private static SolidColorBrush Solid(byte a, byte r, byte g, byte b) => Color.FromArgb(a, r, g, b).Solid();
 
     private static Pen Line(byte alpha, double width)
     {

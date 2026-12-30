@@ -190,10 +190,9 @@ public sealed partial class MusicMode : Window
         Content = _root;
 
         // ---- the clock and date at the top
-        var serif = new FontFamily("Sitka Display, Constantia, Georgia");
         var warm = Paint(255, 0xFF, 0xE9, 0xDC);
         _date = Label("", 15, FontWeights.SemiBold, 0.8).With(t => { t.Foreground = warm; t.HorizontalAlignment = HorizontalAlignment.Center; });
-        _time = Label("", 80, FontWeights.Normal, 0.96).With(t => { t.Foreground = warm; t.FontFamily = serif; t.HorizontalAlignment = HorizontalAlignment.Center; t.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; });
+        _time = Label("", 80, FontWeights.Normal, 0.96).With(t => { t.Foreground = warm; t.FontFamily = Serif; t.HorizontalAlignment = HorizontalAlignment.Center; t.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; });
         _clockBox = new StackPanel { VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center, IsHitTestVisible = false, Children = { _date, _time } };
         _hud.Children.Add(_clockBox);
 
@@ -322,11 +321,13 @@ public sealed partial class MusicMode : Window
         else MouseMove += (_, e) => { var p = e.GetPosition(this); if (p != _pointer) { if (!double.IsNaN(_pointer.X)) { _showedByKey = false; Stir(); } _pointer = p; } };
         MouseLeftButtonDown += (_, e) =>
         {
-            if (_panel.IsVisible) TogglePanel();
-            else if (_picker.IsVisible) TogglePicker(false);
+            // A lyric line under the pointer has taken hold of this click already: closing is all it may do.
+            if (_panel.IsVisible) { _column.ReleaseMouseCapture(); TogglePanel(); }
+            else if (_picker.IsVisible) { _column.ReleaseMouseCapture(); TogglePicker(false); }
             else if (InWindow && !(ReferenceEquals(Stage, _column) && _column.Pressing) && e.ButtonState == MouseButtonState.Pressed) try { DragMove(); } catch (InvalidOperationException) { }
         };
         SizeChanged += (_, _) => Arrange();
+        DpiChanged += (_, _) => Dispatcher.BeginInvoke(Refresh);   // cached pictures are made again for the new scaling
         SourceInitialized += (_, _) => Place();
 
         _m.Changed += OnMedia;
@@ -543,6 +544,7 @@ public sealed partial class MusicMode : Window
     /// <summary>The theme, the motion setting or the power source changed.</summary>
     private void Refresh()
     {
+        if (_closing) return;   // some callers queue this, and it would start the timers of a closed window again
         _fall.Snap();
         foreach (var s in _stages.Values) { Dress(s); s.Relayout(); }
         ShowPicker();

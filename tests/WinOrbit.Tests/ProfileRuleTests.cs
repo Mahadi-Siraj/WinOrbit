@@ -83,6 +83,17 @@ public sealed class ProfileRuleTests
     });
 
     [Fact]
+    public void A_clock_that_jumps_past_a_rule_runs_it_at_once() => Desk((profiles, s) =>
+    {
+        s.Automation.TimeRules = [new TimeRule { Enabled = true, Time = DateTime.Now.AddHours(1).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), ProfileId = "night" }];
+        profiles.ArmTimeRules();
+        profiles.ClockChanged(DateTime.Now);   // changed, but not as far as the rule
+        Assert.Equal("study", s.ActiveProfileId);
+        profiles.ClockChanged(DateTime.Now.AddHours(2));
+        Assert.Equal("night", s.ActiveProfileId);
+    });
+
+    [Fact]
     public void A_time_that_comes_during_a_game_waits_for_its_end() => Desk((profiles, s) =>
     {
         s.Automation.TimeRules = [new TimeRule { Enabled = true, Time = "22:00", ProfileId = "night" }];

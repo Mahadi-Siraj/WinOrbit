@@ -15,7 +15,7 @@ public sealed record UsageEntry(DateTime At, string Model, long Input, long Outp
 }
 
 /// <summary>One of Claude's 5-hour usage windows.</summary>
-public sealed record UsageBlock(DateTime Start, DateTime End, DateTime LastAt, long Tokens, long Fresh, int Replies, bool Active);
+public sealed record UsageBlock(DateTime Start, DateTime End, long Tokens, long Fresh, int Replies, bool Active);
 
 /// <summary>What the Usage tab shows.</summary>
 public sealed class UsageSummary
@@ -231,14 +231,14 @@ public sealed class AiUsage : IDisposable
     internal static List<UsageBlock> Blocks(IEnumerable<UsageEntry> entries, DateTime now)
     {
         var blocks = new List<UsageBlock>();
-        DateTime start = default, last = default;
+        DateTime start = default;
         long tokens = 0, fresh = 0;
         var replies = 0;
         var open = false;
-        void Close() { if (open) blocks.Add(new UsageBlock(start, start + Window, last, tokens, fresh, replies, now < start + Window && now - last < Window)); }
+        void Close() { if (open) blocks.Add(new UsageBlock(start, start + Window, tokens, fresh, replies, now < start + Window)); }
         foreach (var e in entries.OrderBy(e => e.At))
         {
-            if (!open || e.At >= start + Window || e.At - last >= Window)
+            if (!open || e.At >= start + Window)
             {
                 Close();
                 start = new DateTime(e.At.Year, e.At.Month, e.At.Day, e.At.Hour, 0, 0, e.At.Kind);
@@ -249,7 +249,6 @@ public sealed class AiUsage : IDisposable
             tokens += e.Total;
             fresh += e.Fresh;
             replies++;
-            last = e.At;
         }
         Close();
         return blocks;

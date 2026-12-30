@@ -12,7 +12,6 @@ namespace WinOrbit.Island;
 internal sealed class FrontPageStage : SceneStage
 {
     private const double Big = 104, Little = 50;
-    private static readonly FontFamily Serif = new("Sitka Display, Constantia, Georgia");
 
     protected override Scene Make(int line) => new Page(this, line);
 
@@ -48,7 +47,7 @@ internal sealed class FrontPageStage : SceneStage
                 var text = line.Words[i].Text;
                 set[i] = large[i]
                     ? new StageWord(text.ToUpperInvariant(), stage.Family, FontWeights.ExtraBold, (i == held ? Big * 1.12 : Big) * _unit, dpi, -0.045)
-                    : new StageWord(text.ToLowerInvariant(), Serif, FontWeights.Normal, Little * _unit, dpi, 0, FontStyles.Italic);
+                    : new StageWord(text.ToLowerInvariant(), MusicParts.Serif, FontWeights.Normal, Little * _unit, dpi, 0, FontStyles.Italic);
                 widths[i] = set[i].Width + (i == held ? set[i].Size * 0.36 : 0);
             }
             int[] rows = [];

@@ -30,6 +30,19 @@ public class WeatherSessionTests
     private readonly PrivacySettings _settings = new() { WeatherEnabled = true, WeatherPlace = "A", NetworkAllowed = true };
 
     [Fact]
+    public void Just_below_zero_is_not_written_as_minus_zero()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse("""
+            {"current":{"temperature_2m":-0.3,"apparent_temperature":-0.5,"wind_speed_10m":1,"weather_code":0},
+             "daily":{"time":["2026-01-02"],"temperature_2m_min":[-0.4],"temperature_2m_max":[-1.2],"weather_code":[0]}}
+            """);
+        var report = WeatherService.Parse(doc.RootElement);
+        Assert.Equal("0", report.Temperature.ToString("0", System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(-0.5, report.Feels);
+        Assert.Equal((0.0, -1.2), (report.Days[0].Min, report.Days[0].Max));
+    }
+
+    [Fact]
     public async Task Consumers_share_a_request_and_old_city_cannot_replace_new_forecast()
     {
         var fake = new Forecasts();

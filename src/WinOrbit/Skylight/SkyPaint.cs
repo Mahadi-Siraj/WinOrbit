@@ -72,7 +72,7 @@ internal static class SkyPaint
             _halo = Smooth(-9, 1, h) * (0.62 + 0.2 * Smooth(6, 30, h));
             (_r, _g, _b) = SunLight(h);
             _moonAt = sky.Moon;
-            _moon = Smooth(-2, 8, _moonAt.Height) * MoonLit(sky.Ahead) * (1 - Smooth(-10, -2, h));
+            _moon = Smooth(-2, 8, _moonAt.Height) * Services.MoonMath.Lit(sky.Ahead) * (1 - Smooth(-10, -2, h));
         }
 
         internal void Add(double x, double y, double z, ref double r, ref double g, ref double b)
@@ -99,8 +99,6 @@ internal static class SkyPaint
         }
     }
 
-    private static double MoonLit(double ahead) => (1 - Math.Cos(ahead * Aim.Rad)) / 2;
-
     /// <summary>How well stars show at this height of the sun: not at all by day, all of them in the dark.</summary>
     internal static double Dark(double sun) => 1 - Smooth(-15, -4, sun);
 
@@ -117,7 +115,7 @@ internal static class SkyPaint
         for (var i = 0; i < table.Length; i++) table[i] = Clear(sun, Math.Asin(i / 1024.0) / Aim.Rad);
         var glow = new Glow(sky);
         var dark = Dark(sun);
-        var lit = Smooth(-4, 6, sky.Moon.Height) * MoonLit(sky.Ahead);
+        var lit = Smooth(-4, 6, sky.Moon.Height) * Services.MoonMath.Lit(sky.Ahead);
         var stars = new float[dark > 0 ? w * rows : 0];
         var hue = new float[stars.Length];
         if (dark > 0) Sow(stars, hue, w, rows, sky, view, planets, dark, lit);

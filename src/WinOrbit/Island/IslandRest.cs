@@ -105,6 +105,7 @@ internal sealed class IslandRest(Func<DateTime>? clock = null)
         "rain alert" => n == 1 ? Lang.F($"{n} rain alert") : Lang.F($"{n} rain alerts"),
         "glass of water" => n == 1 ? Lang.F($"{n} glass of water") : Lang.F($"{n} glasses of water"),
         "song" => n == 1 ? Lang.F($"{n} song") : Lang.F($"{n} songs"),
+        "upkeep" => n == 1 ? Lang.F($"{n} note about this PC") : Lang.F($"{n} notes about this PC"),
         _ => $"{n} {what}{(n == 1 ? "" : "s")}"
     };
 

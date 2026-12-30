@@ -4,7 +4,6 @@ using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Services;
@@ -147,14 +146,24 @@ public partial class IslandWindow
     {
         var added = 0;
         var words = "";
+        var had = false;   // something shelvable was there, new or not
         try
         {
-            if (Clipboard.ContainsFileDropList()) added = Hub.Shelf.AddPaths(Clipboard.GetFileDropList().Cast<string>());
+            if (Clipboard.ContainsFileDropList())
+            {
+                var files = Clipboard.GetFileDropList().Cast<string>().ToList();
+                added = Hub.Shelf.AddPaths(files);
+                had = files.Any(f => File.Exists(f) || Directory.Exists(f));
+            }
             else if (Clipboard.ContainsImage() && Clipboard.GetImage() is { } img) added = Hub.Shelf.AddImage(img) ? 1 : 0;
-            else if (Clipboard.ContainsText()) added = Hub.Shelf.AddText(words = Clipboard.GetText()) ? 1 : 0;
+            else if (Clipboard.ContainsText())
+            {
+                added = Hub.Shelf.AddText(words = Clipboard.GetText()) ? 1 : 0;
+                had = !string.IsNullOrWhiteSpace(words);
+            }
         }
         catch (Exception ex) { Log.Warn("Shelf paste: " + Log.Kind(ex)); }
-        if (added == 0) Say(Glyph.Info, Lang.T("Nothing on the clipboard to shelve"), 1.8);
+        if (added == 0) Say(Glyph.Info, had ? Lang.T("Already on the shelf") : Lang.T("Nothing on the clipboard to shelve"), 1.8);
         else AnnounceShelf(added, words);
     }
 

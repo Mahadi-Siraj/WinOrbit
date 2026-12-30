@@ -467,6 +467,10 @@ public class SettingsTests
         Assert.False(ThemeEngine.ScheduledDark(t, new DateTime(2026, 1, 1, 12, 0, 0), out var n2));
         Assert.Equal(new DateTime(2026, 1, 1, 19, 0, 0), n2);
         Assert.True(ThemeEngine.ScheduledDark(t, new DateTime(2026, 1, 1, 23, 0, 0), out _));
+        // Times saved outside the day fall back to the usual ones instead of leaving no next switch.
+        t.LightAt = "-01:00"; t.DarkAt = "-02:00";
+        Assert.True(ThemeEngine.ScheduledDark(t, new DateTime(2026, 1, 1, 23, 0, 0), out var next));
+        Assert.Equal(new DateTime(2026, 1, 2, 7, 0, 0), next);
     }
 
     [Fact]
@@ -801,6 +805,15 @@ public class WindowPlayerTests
         Assert.Null(WinOrbit.Services.PowerEvents.LowBatteryWarning(5, 4));
         Assert.Null(WinOrbit.Services.PowerEvents.LowBatteryWarning(40, 39));
     }
+
+    [Fact]
+    public void The_next_song_in_the_same_window_keeps_what_was_heard()
+    {
+        var song = new WinOrbit.Services.WindowPlayer(1, 2, "foobar2000", "One", "", true);
+        Assert.False(WinOrbit.Services.WindowPlayers.NewWindow(song, song with { Title = "Two" }));
+        Assert.True(WinOrbit.Services.WindowPlayers.NewWindow(song, song with { Hwnd = 3 }));
+        Assert.True(WinOrbit.Services.WindowPlayers.NewWindow(null, song));
+    }
 }
 
 public class LauncherTests
@@ -843,6 +856,8 @@ public class LauncherTests
     [InlineData("0 c in f", "32 °F")]
     [InlineData("1 gb to mb", "1,024 mb")]
     [InlineData("2 hours to min", "120 min")]
+    [InlineData("1 mg to lb", "0.0000022046 lb")]
+    [InlineData("500 b to gb", "4.656613E-7 gb")]
     public void Units_convert(string input, string expected)
     {
         Assert.True(WinOrbit.Launcher.Units.TryConvert(input, out var r));

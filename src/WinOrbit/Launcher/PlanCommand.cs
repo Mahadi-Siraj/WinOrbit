@@ -19,8 +19,8 @@ public static class PlanCommand
     }
 
     private const RegexOptions Opt = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
-    private const string Week = @"(?<wd>mon(?:day)?|tue(?:s(?:day)?)?|wed(?:s|nesday)?|thu(?:rs?(?:day)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)";
-    private const string Month = @"(?<m>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+    private const string Week = $"(?<wd>{ReminderCommand.Weekday})";
+    private const string Month = $"(?<m>{ReminderCommand.Month})";
     private const string Number = @"(?<d>\d{1,2})(?:st|nd|rd|th)?";
     private const string Length = @"(?:half an hour|an hour|(?:\d{1,4}(?:[.,]\d{1,2})?\s*(?:hours?|hrs?|h|minutes?|mins?|m)\b\s*)+)";
     /// <summary>Where a day, a time or the leaving words stood, so what is left can be checked against its neighbours.</summary>

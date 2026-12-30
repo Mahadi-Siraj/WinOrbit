@@ -201,9 +201,12 @@ public sealed partial class MusicMode
     private void Line(int by)
     {
         if (_lines.Count == 0) return;
-        var now = LyricTiming.LineAt(_lines, _m.Position.TotalSeconds - Shift);
+        var now = LineNow(_lines, _m.Position.TotalSeconds, Shift);
         Seek(_lines[Math.Clamp(now + by, 0, _lines.Count - 1)].At + Shift);
     }
+
+    /// <summary>The line being sung. A jump to a line can land a hair before it, so that counts as the line too.</summary>
+    internal static int LineNow(IReadOnlyList<SungLine> lines, double position, double shift) => LyricTiming.LineAt(lines, position - shift + 0.05);
 
     /// <summary>Skip to the good part.</summary>
     private void Chorus()
@@ -234,7 +237,7 @@ public sealed partial class MusicMode
         var shown = Hub.Media.HasSession ? Hub.Media.Source : "";
         if (shown.Length > 0 || hidden.Count > 0) menu.Items.Add(new Separator());
         if (shown.Length > 0) Choice(Lang.F($"Don’t show {shown} in WinOrbit"), shown, true);
-        foreach (var name in hidden) Choice(Lang.F($"Show {name} again"), name, false);
+        foreach (var name in hidden) Choice(Lang.F($"Show {(name == "Media Player" ? Lang.T("Media Player") : name)} again"), name, false);
         void Choice(string text, string name, bool hide)
         {
             var item = new MenuItem { Header = text };

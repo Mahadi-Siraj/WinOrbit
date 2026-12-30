@@ -55,10 +55,17 @@ public sealed class IslandPage : PageBase
             Hub.Island.PreviewSize();
         }
         var size = new StackPanel();
-        size.Children.Add(Kit.Row("Open size", "How big the island is when it opens. It opens while you change this so you can see it.",
-            Kit.Segmented(presets.Select(p => p.Name).ToList(), current, i => { Resize(presets[i].W, presets[i].H); Rebuild(); }, "Island size")));
-        size.Children.Add(Kit.SliderRow("Width", null, Island.IslandWindow.MinPanelWidth, Island.IslandWindow.MaxPanelWidth, S.PanelWidth, v => Resize(v, S.PanelHeight), v => $"{v:0}", step: 10));
-        size.Children.Add(Kit.SliderRow("Height", null, Island.IslandWindow.MinPanelHeight, Island.IslandWindow.MaxPanelHeight, S.PanelHeight, v => Resize(S.PanelWidth, v), v => $"{v:0}", step: 10));
+        var sizes = Kit.Segmented(presets.Select(p => p.Name).ToList(), current, i => { Resize(presets[i].W, presets[i].H); Rebuild(); }, "Island size");
+        // A slider leaves the preset: none stays marked, so a click on it brings its size back.
+        void Unmark()
+        {
+            var track = (SelectionTrack)sizes.Child;
+            foreach (var choice in track.Children.OfType<StackPanel>().SelectMany(p => p.Children.OfType<RadioButton>())) choice.IsChecked = false;
+            track.Select(null);
+        }
+        size.Children.Add(Kit.Row("Open size", "How big the island is when it opens. It opens while you change this so you can see it.", sizes));
+        size.Children.Add(Kit.SliderRow("Width", null, Island.IslandWindow.MinPanelWidth, Island.IslandWindow.MaxPanelWidth, S.PanelWidth, v => { Unmark(); Resize(v, S.PanelHeight); }, v => $"{v:0}", step: 10));
+        size.Children.Add(Kit.SliderRow("Height", null, Island.IslandWindow.MinPanelHeight, Island.IslandWindow.MaxPanelHeight, S.PanelHeight, v => { Unmark(); Resize(S.PanelWidth, v); }, v => $"{v:0}", step: 10));
         size.Children.Add(sizeNote);
 
         // Tabs: one-click sets, a live preview of the tab bar, then every tab as a chip (click to show or hide, drag to move).
@@ -69,7 +76,12 @@ public sealed class IslandPage : PageBase
         var sets = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
         foreach (var (pname, hint, ids) in Island.TabChoice.Presets)
         {
-            var b = Kit.Btn(pname, () => { Island.TabChoice.Apply(ids); Save(); picker.Build(); preview.Refresh(); FollowDayTab(); }, tooltip: hint);
+            var b = Kit.Btn(pname, () =>
+            {
+                var had = S.Notifications;
+                Island.TabChoice.Apply(ids); Save(); picker.Build(); preview.Refresh(); FollowDayTab();
+                if (!had && S.Notifications) _ = Island.TabChoice.AskForNotifications();
+            }, tooltip: hint);
             b.Margin = new Thickness(0, 0, 8, 6);
             sets.Children.Add(b);
         }
@@ -142,13 +154,13 @@ public sealed class IslandPage : PageBase
         return all;
     }
 
-    private static System.Windows.Controls.Primitives.ToggleButton? _dayTab;
+    private System.Windows.Controls.Primitives.ToggleButton? _dayTab;
 
     /// <summary>The tabs above and the "Day tab" switch are the same choice.</summary>
-    private static void FollowDayTab() { if (_dayTab is { } t) t.IsChecked = S.Modules.Contains("day"); }
+    private void FollowDayTab() { if (_dayTab is { } t) t.IsChecked = S.Modules.Contains("day"); }
 
     /// <summary>Your day: the Day tab, the dashboard, and what you keep track of.</summary>
-    private static UIElement DaySection()
+    private UIElement DaySection()
     {
         var d = Hub.Settings.Day;
         void Keep() { Hub.Store.Save(); Hub.Day.Refresh(); }
@@ -210,12 +222,16 @@ public sealed class IslandPage : PageBase
         return Kit.Fold(Island.IslandWindow.GlyphDay, "Your day", "Study, the gym, pages, money, water: what you keep track of.", null, Kit.FoldState.First, [.. rows]);
     }
 
+    /// <summary>After how long with nobody at the PC something opens by itself.</summary>
+    private static ComboBox StepAwayCombo(int minutes, Action<int> set) =>
+        Kit.Combo(StepAway.Choices.Select(m => m == 0 ? Lang.T("Off") : m == 1 ? Lang.T("After 1 minute") : Lang.F($"After {m} minutes")), Math.Max(0, Array.IndexOf(StepAway.Choices, minutes)),
+            i => { set(StepAway.Choices[i]); Hub.StepAway.Renew(); }, 150);
+
     private static Border SkylightSection() => Kit.Fold(Glyph.Moon, "Skylight", "The real sky over your town, full screen, with a big clock.", null, Kit.FoldState.None,
         Kit.Row("Open the Skylight", "The sky over your town as it is right now fills the screen, with the time standing behind the hills. Drag to move through the day, point at a light for its name. Worked out on this PC, with nothing sent anywhere.",
             Kit.Btn("Open", WinOrbit.Skylight.Skylight.Open, tooltip: "Open the Skylight"), false),
         Kit.Row("When I step away", "With nobody at the PC, the Skylight opens by itself, and goes at the first touch. It stays away from videos, calls, games and presentations. The screen still turns off when Windows is set to.",
-            Kit.Combo(StepAway.Choices.Select(m => m == 0 ? Lang.T("Off") : m == 1 ? Lang.T("After 1 minute") : Lang.F($"After {m} minutes")), Math.Max(0, Array.IndexOf(StepAway.Choices, Hub.Settings.General.SkylightAway)),
-                i => { Hub.Settings.General.SkylightAway = StepAway.Choices[i]; Hub.Store.Save(); Hub.StepAway.Renew(); }, 150)));
+            StepAwayCombo(Hub.Settings.General.SkylightAway, m => { Hub.Settings.General.SkylightAway = m; Hub.Store.Save(); })));
 
     private static Border MusicModeSection()
     {
@@ -263,7 +279,7 @@ public sealed class IslandPage : PageBase
             Kit.Row("Edge", "Glow is a light in the cover's colours that goes round the edge. Visualizer is the island's moving shape, all the way round: bass at the bottom, treble at the top.",
                 Kit.Segmented(new[] { "Glow", "Visualizer", "Both", "Off" }, o.EdgeLight ? o.EdgeSound ? 2 : 0 : o.EdgeSound ? 1 : 3, i => { (o.EdgeLight, o.EdgeSound) = (i is 0 or 2, i is 1 or 2); Keep(); }, "Music Mode edge")),
             Kit.Row("When I step away", "With music on and nobody at the PC, Music Mode opens by itself, and goes at the first touch. It stays away from videos, calls, games and presentations. The screen still turns off when Windows is set to.",
-                Kit.Combo(StepAway.Choices.Select(m => m == 0 ? Lang.T("Off") : m == 1 ? Lang.T("After 1 minute") : Lang.F($"After {m} minutes")), Math.Max(0, Array.IndexOf(StepAway.Choices, o.WhenAway)), i => { o.WhenAway = StepAway.Choices[i]; Keep(); Hub.StepAway.Renew(); }, 150)),
+                StepAwayCombo(o.WhenAway, m => { o.WhenAway = m; Keep(); })),
             Kit.Adv(Kit.ToggleRow("Lite mode", "No drifting, no glow, no opening animation. WinOrbit does this by itself on battery and on PCs with weak graphics.", o.Lite, v => { o.Lite = v; Keep(); })),
             Kit.Adv(SettingsPage.HotkeyRow("Shortcut to open or close it", Hub.Settings.General.HotkeyMusic, v => Hub.Settings.General.HotkeyMusic = v, about: "None until you choose one: click the box, then press the keys together.")),
             Kit.Adv(Kit.SliderRow("Words for every song", "Some Bluetooth headphones play a moment late. Move the words later to match. One song that is off can be set in Music Mode's own options.",
@@ -476,16 +492,25 @@ public sealed class IslandPage : PageBase
 
         // Which rows there are, and what they are called, depends on the edge.
         var place = new StackPanel();
+        // With an island on every display each has its own place.
+        List<(double X, double Y)> Spots() => [.. (S.Monitor == "all" ? Monitors.All().Select(m => m.Device) : [""]).Select(d => WinOrbit.Island.IslandWindow.OffsetOn(S, d))];
+        var centre = new StackPanel();   // on its own, so the offset slider can reword it without rebuilding itself
+        void Centre()
+        {
+            centre.Children.Clear();
+            var far = Spots().MaxBy(o => Math.Abs(o.X)).X;
+            centre.Children.Add(Kit.Row("Centre the island", far == 0 ? "It's exactly centred now." : Lang.F($"It's {Math.Abs(far):0} px {(far < 0 ? (Side ? Lang.T("above") : Lang.T("left")) : (Side ? Lang.T("below") : Lang.T("right")))} of centre."),
+                Kit.Btn("Centre now", () => { Hub.Island.Centre(); Place(); }, Glyph.Check, true)));
+        }
         void Place()
         {
             place.Children.Clear();
-            // With an island on every display each has its own place: the sliders start at the first one's and move them all.
-            var spots = (S.Monitor == "all" ? Monitors.All().Select(m => m.Device) : [""]).Select(d => WinOrbit.Island.IslandWindow.OffsetOn(S, d)).ToList();
-            var far = spots.MaxBy(o => Math.Abs(o.X)).X;
-            place.Children.Add(Kit.Adv(Kit.SliderRow(Side ? "Vertical offset" : "Horizontal offset", "Distance from the middle of the edge. You can also drag the island.", -900, 900, spots[0].X, v => { WinOrbit.Island.IslandWindow.OffsetAll(S, x: Math.Round(v)); Save(); }, v => $"{v:0}")));
-            place.Children.Add(Kit.Adv(Kit.SliderRow(Lang.F($"Distance from {(S.Edge == "Top" ? Lang.T("top") : S.Edge == "Bottom" ? Lang.T("the taskbar") : Lang.T("the edge"))}"), null, 0, 120, spots[0].Y, v => { WinOrbit.Island.IslandWindow.OffsetAll(S, y: Math.Round(v)); Save(); }, v => $"{v:0} px")));
-            place.Children.Add(Kit.Row("Centre the island", far == 0 ? "It's exactly centred now." : Lang.F($"It's {Math.Abs(far):0} px {(far < 0 ? (Side ? Lang.T("above") : Lang.T("left")) : (Side ? Lang.T("below") : Lang.T("right")))} of centre."),
-                Kit.Btn("Centre now", () => { Hub.Island.Centre(); Place(); }, Glyph.Check, true)));
+            // The sliders start at the first display's place and move them all.
+            var first = Spots()[0];
+            place.Children.Add(Kit.Adv(Kit.SliderRow(Side ? "Vertical offset" : "Horizontal offset", "Distance from the middle of the edge. You can also drag the island.", -900, 900, first.X, v => { WinOrbit.Island.IslandWindow.OffsetAll(S, x: Math.Round(v)); Save(); Centre(); }, v => $"{v:0}")));
+            place.Children.Add(Kit.Adv(Kit.SliderRow(Lang.F($"Distance from {(S.Edge == "Top" ? Lang.T("top") : S.Edge == "Bottom" ? Lang.T("the taskbar") : Lang.T("the edge"))}"), null, 0, 120, first.Y, v => { WinOrbit.Island.IslandWindow.OffsetAll(S, y: Math.Round(v)); Save(); }, v => $"{v:0} px")));
+            Centre();
+            place.Children.Add(centre);
         }
         Place();
         Children.Add(Kit.Fold(Glyph.Monitor, "Placement", "On or off, which display and which edge.", null, Kit.FoldState.First,
@@ -496,7 +521,7 @@ public sealed class IslandPage : PageBase
             place,
             Kit.Adv(Kit.ToggleRow("Snap to centre while dragging", "An outline marks the exact centre and draws the island in when you drag it close.", S.SnapToCentre, v => { S.SnapToCentre = v; Save(); })),
             Kit.Adv(Kit.ToggleRow("Keep centred", "Dragging only changes the distance from the edge.", S.KeepCentred, v => { S.KeepCentred = v; if (v) Hub.Island.Centre(); Save(); Place(); })),
-            Kit.Row("Reset position", "Back to the top centre on every display.", Kit.Btn("Reset", () => { S.Edge = "Top"; S.OffsetX = 0; S.OffsetY = 10; S.PerMonitorOffset.Clear(); LookDesk.Moved(); Place(); }, Glyph.Refresh))));
+            Kit.Row("Reset position", "Back to the top centre on every display.", Kit.Btn("Reset", () => { S.MoveTo("Top"); S.OffsetY = 10; LookDesk.Moved(); Place(); }, Glyph.Refresh))));
         Children.Add(IslandLayout());
 
         var glances = Array.FindAll(WinOrbit.Island.IslandWindow.Glances, g => AddOns.ShowsGlance(g.Id));
@@ -638,7 +663,7 @@ public sealed class IslandPage : PageBase
                 S.Notifications, async v =>
                 {
                     S.Notifications = v; Save();
-                    if (v && !await Services.WinNotifications.AskAsync()) Hub.Island.Peek("", Lang.T("Allow notification access in Windows Settings"));
+                    if (v) await Island.TabChoice.AskForNotifications();
                     ShowAccess();
                 }, true, ""),
             Kit.ToggleRow("Show message text", "Off: the island shows only the app's name and \"New notification\", so a message isn't on screen while you share it.",
@@ -673,10 +698,10 @@ public sealed class IslandPage : PageBase
             Kit.ToggleRow("Hide during fullscreen apps and games", "Gets out of the way the moment a game, video or presentation goes fullscreen on the island's screen, and drops back in when it ends.", S.HideInFullscreen, v => { S.HideInFullscreen = v; Save(); }, false),
             Kit.Adv(Kit.WideRow("Keep showing over", "Fullscreen apps the island stays visible over — say, slides you time with the focus timer.", AppPicker(S.ShowOverFullscreenApps))),
             Kit.Adv(Kit.WideRow("Always hide for", "Apps the island hides for whenever they're in front on its screen, fullscreen or not — a game in a window, a video editor, a screen recorder.", AppPicker(S.HideForApps))),
-            Kit.ToggleRow("Auto-hide", "Slides up out of view; touch the top edge of the screen to bring it back.", S.AutoHide, v => { S.AutoHide = v; Save(); }),
+            Kit.ToggleRow("Auto-hide", "Slides out of view; touch that edge of the screen to bring it back.", S.AutoHide, v => { S.AutoHide = v; Save(); }),
             Kit.ToggleRow("Make way for windows", "Stays in view on the desktop and slides away only while a window covers its place. Touch that edge of the screen to call it back for a moment.", S.MakeWay, v => { S.MakeWay = v; Save(); }),
             Kit.ToggleRow("Expand on hover", "Opens after resting the pointer on it briefly.", S.ExpandOnHover, v => { S.ExpandOnHover = v; Save(); }),
-            Kit.Adv(Kit.SliderRow("Hover delay", "How long the pointer must rest before it opens, so sweeping past the top of the screen doesn't open it.", 0, 1200, S.HoverDelayMs, v => { S.HoverDelayMs = (int)Math.Round(v / 20) * 20; Save(); }, v => $"{v:0} ms", true, 20)),
+            Kit.Adv(Kit.SliderRow("Hover delay", "How long the pointer must rest before it opens, so sweeping past it doesn't open it.", 0, 1200, S.HoverDelayMs, v => { S.HoverDelayMs = (int)Math.Round(v / 20) * 20; Save(); }, v => $"{v:0} ms", true, 20)),
             Kit.Adv(Kit.SliderRow("Shrink after", "Seconds without any interaction before the open island shrinks back (2.5 s after the pointer leaves). 0 keeps it open until you click away.", 0, 30, S.AutoCollapseSeconds, v => { S.AutoCollapseSeconds = (int)v; Save(); }, v => v < 1 ? Lang.T("Never") : $"{v:0} s", true, 1))));
 
         Children.Add(Kit.Fold(Glyph.Keyboard, "Accessibility", "Using it with the keyboard, and less motion.", null, Kit.FoldState.None,

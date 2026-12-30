@@ -47,10 +47,10 @@ public static class Fmt
         _ => pattern
     };
 
-    /// <summary>A time that isn't now, where half a day matters: "15:30", "3:30 PM" or, on the hour, "6 PM".</summary>
     /// <summary>The time as a clock shows it, by the 24-hour switch: "15:05" or "3:05".</summary>
     internal static string Clock(DateTime t) => t.ToString(Hub.Settings.General.Use24Hour ? "HH:mm" : "h:mm", System.Globalization.CultureInfo.InvariantCulture);
 
+    /// <summary>A time that isn't now, where half a day matters: "15:30", "3:30 PM" or, on the hour, "6 PM".</summary>
     public static string Said(DateTime t, bool h24) => t.ToString(h24 ? "HH:mm" : t.Minute == 0 ? "h tt" : "h:mm tt", System.Globalization.CultureInfo.CurrentCulture);
 
     /// <summary>The first day of the week everywhere in WinOrbit: your own choice, else the region's.</summary>

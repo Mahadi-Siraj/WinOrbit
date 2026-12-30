@@ -34,19 +34,19 @@ public sealed record WindowPlayer(IntPtr Hwnd, int Pid, string App, string Title
 /// is certain to reach that player (see <see cref="Control"/>). VLC shows more in its window: the place in the song,
 /// its length and a slider (see <see cref="VlcWindow"/>).
 /// </summary>
-public sealed class WindowPlayers : IDisposable
+public sealed class WindowPlayers
 {
-    private sealed record Known(string Process, string App, string? Suffix, string? Prefix);
+    private sealed record Known(string Process, string App, string? Suffix);
 
     private static readonly Known[] Players =
     {
-        new("vlc", "VLC", " - VLC media player", null),
-        new("foobar2000", "foobar2000", " [foobar2000]", null),
-        new("winamp", "Winamp", " - Winamp", null),
-        new("PotPlayerMini64", "PotPlayer", " - PotPlayer", null), new("PotPlayerMini", "PotPlayer", " - PotPlayer", null),
-        new("mpc-hc64", "MPC-HC", null, null), new("mpc-hc", "MPC-HC", null, null), new("mpc-be64", "MPC-BE", null, null), new("mpc-be", "MPC-BE", null, null),
-        new("mpv", "mpv", " - mpv", null),
-        new("wmplayer", ClassicName, null, null),   // read through its remoting interface, not its title
+        new("vlc", "VLC", " - VLC media player"),
+        new("foobar2000", "foobar2000", " [foobar2000]"),
+        new("winamp", "Winamp", " - Winamp"),
+        new("PotPlayerMini64", "PotPlayer", " - PotPlayer"), new("PotPlayerMini", "PotPlayer", " - PotPlayer"),
+        new("mpc-hc64", "MPC-HC", null), new("mpc-hc", "MPC-HC", null), new("mpc-be64", "MPC-BE", null), new("mpc-be", "MPC-BE", null),
+        new("mpv", "mpv", " - mpv"),
+        new("wmplayer", ClassicName, null),   // read through its remoting interface, not its title
     };
 
     public const string ClassicName = "Windows Media Player";
@@ -58,7 +58,6 @@ public sealed class WindowPlayers : IDisposable
     private readonly Dispatcher _ui;
     private readonly Func<int, double> _peak;
     private readonly Native.WinEventProc _proc;
-    private IntPtr _hookName, _hookDestroy, _hookShow;
     private readonly Dictionary<int, (Known? Player, long At)> _byPid = new();
     private readonly DispatcherTimer _levelTimer;
     private DateTime _lastSound = DateTime.MinValue;
@@ -75,9 +74,10 @@ public sealed class WindowPlayers : IDisposable
     public void Start()
     {
         const uint OutOfContext = 0x0000 | 0x0002;   // WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS
-        _hookName = Native.SetWinEventHook(0x800C, 0x800C, IntPtr.Zero, _proc, 0, 0, OutOfContext);    // EVENT_OBJECT_NAMECHANGE
-        _hookDestroy = Native.SetWinEventHook(0x8001, 0x8001, IntPtr.Zero, _proc, 0, 0, OutOfContext); // EVENT_OBJECT_DESTROY
-        _hookShow = Native.SetWinEventHook(0x8002, 0x8002, IntPtr.Zero, _proc, 0, 0, OutOfContext);    // EVENT_OBJECT_SHOW (classic Media Player opening)
+        // The hooks last as long as the program does: Windows removes them when it ends.
+        Native.SetWinEventHook(0x800C, 0x800C, IntPtr.Zero, _proc, 0, 0, OutOfContext);    // EVENT_OBJECT_NAMECHANGE
+        Native.SetWinEventHook(0x8001, 0x8001, IntPtr.Zero, _proc, 0, 0, OutOfContext);    // EVENT_OBJECT_DESTROY
+        Native.SetWinEventHook(0x8002, 0x8002, IntPtr.Zero, _proc, 0, 0, OutOfContext);    // EVENT_OBJECT_SHOW (classic Media Player opening)
         if (Hub.Power is { } power) power.ScreenChanged += OnScreen;
         ScanAll();
     }
@@ -162,7 +162,8 @@ public sealed class WindowPlayers : IDisposable
     private void Set(WindowPlayer? p)
     {
         var old = Current;
-        if (p is not null && (old is null || old.Hwnd != p.Hwnd || old.Title != p.Title)) _lastSound = DateTime.MinValue;
+        // Only for another window: the next song may start with a moment of silence.
+        if (p is not null && NewWindow(old, p)) _lastSound = DateTime.MinValue;
         // Between two songs in the same VLC, its window is a better guide than a moment of silence.
         var told = p is not null && (p.App == ClassicName || p.Duration > TimeSpan.Zero || p.App == "VLC" && old is { App: "VLC" } && old.Hwnd == p.Hwnd && old.Duration > TimeSpan.Zero);
         Current = p is null ? null : told ? p : p with { Playing = Playing(p) };
@@ -170,6 +171,9 @@ public sealed class WindowPlayers : IDisposable
         WatchVlc();
         Tell();
     }
+
+    /// <summary>Whether what was heard before says nothing about this player: it is in another window.</summary>
+    internal static bool NewWindow(WindowPlayer? old, WindowPlayer now) => old?.Hwnd != now.Hwnd;
 
     private WindowPlayer? _told;
     /// <summary>Say so when something differs from what was last told; many small steps in one direction add up to a change.</summary>
@@ -430,20 +434,8 @@ public sealed class WindowPlayers : IDisposable
             return null;
         }
         if (otherSessionExists) return Lang.F($"{Current.App} can't be controlled from outside while another app is also playing media");
-        Native.keybd_event(mediaKey, 0, 1, UIntPtr.Zero);
-        Native.keybd_event(mediaKey, 0, 3, UIntPtr.Zero);
+        MediaService.Key(mediaKey);
         _levelTimer.Stop(); _levelTimer.Start();
         return null;
-    }
-
-    public void Dispose()
-    {
-        if (Hub.Power is { } power) power.ScreenChanged -= OnScreen;
-        if (_hookName != IntPtr.Zero) Native.UnhookWinEvent(_hookName);
-        if (_hookDestroy != IntPtr.Zero) Native.UnhookWinEvent(_hookDestroy);
-        if (_hookShow != IntPtr.Zero) Native.UnhookWinEvent(_hookShow);
-        _wmp?.Dispose();
-        _vlc?.Dispose();
-        _levelTimer.Stop();
     }
 }

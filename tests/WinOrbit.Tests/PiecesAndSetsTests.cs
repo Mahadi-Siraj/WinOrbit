@@ -23,6 +23,9 @@ public class MatchingPieceTests
         Assert.Equal("64%", charging.Value);
         Assert.Equal("Charging", charging.Line);
 
+        var held = BatteryWidget.Describe(1, 0, 80, -1);   // a charge limit: on mains, not charging
+        Assert.Equal("Plugged in", held.Line);
+        Assert.True(held.Charging);
         Assert.Equal("Fully charged", BatteryWidget.Describe(1, 1, 100, -1).Line);
         Assert.Equal("3 h 10 min left", BatteryWidget.Describe(0, 1, 70, 3 * 3600 + 600).Line);
         Assert.Equal("On battery", BatteryWidget.Describe(0, 1, 70, -1).Line);

@@ -70,11 +70,10 @@ public static class LauncherIndex
             if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(id)) continue;
             var lower = name.ToLowerInvariant();
             if (lower.StartsWith("uninstall") || lower.Contains("readme") || lower.EndsWith(" help") || lower.EndsWith(" documentation")) continue;
-            var appId = id;
             list.Add(new LauncherItem
             {
-                Kind = ItemKind.App, Key = "app:" + id, Title = name, Subtitle = Lang.T("App"), AppId = appId, Glyph = Design.Glyph.Launch,
-                Run = () => Process.Start(new ProcessStartInfo("explorer.exe", "shell:AppsFolder\\" + appId) { UseShellExecute = true })
+                Kind = ItemKind.App, Key = "app:" + id, Title = name, Subtitle = Lang.T("App"), AppId = id, Glyph = Design.Glyph.Launch,
+                Run = () => Process.Start(new ProcessStartInfo("explorer.exe", "shell:AppsFolder\\" + id) { UseShellExecute = true })
             });
         }
         // Every PC has apps: an empty list means Windows wasn't ready, so keep the last good one and try again.
@@ -296,9 +295,11 @@ public static class LauncherIndex
         results.AddRange(WhatsWrong.Items(q));
         if (DaysCommand.Item(q) is { } days) results.Add(days);
         if (WorldTime.Item(q) is { } worldTime) results.Add(worldTime);
-        if (results.Count == 0 && PlanCommand.Item(q) is { } plan) results.Add(plan);   // only when nothing else read the line
-
         var said = results.Exists(r => r.Score is not (DayCommand.WordScore or MoonCommand.WordScore or LevelCommand.WordScore));   // a sum, a timer, a reminder: not something a file is called; a single word may be
+        // A plan only when nothing else read the line. It doesn't count as said: it may well be a file's name.
+        var plan = results.Count == 0 ? PlanCommand.Item(q) : null;
+        if (plan is not null) results.Add(plan);
+
         results.AddRange(Matches(q, candidates, Hub.Store.Data.LaunchCounts, Hub.Store.Data.LaunchedAt, DateTime.UtcNow));
         results = results.OrderByDescending(r => r.Score).ThenBy(r => r.Title.Length).Take(max).ToList();
         // Under everything else that was found, and never in the web search's place.
@@ -308,6 +309,7 @@ public static class LauncherIndex
             var above = Math.Min(results.Count, Math.Max(max - found.Count - 1, max - 3));   // two of them always fit, and the web search
             results.RemoveRange(above, results.Count - above);
             results.AddRange(found.Take(max - results.Count - 1));
+            if (plan is not null && results.Remove(plan)) results.Add(plan);   // every file that fits comes first too
         }
         var engine = Hub.Settings.General.SearchEngine;
         var url = engine switch

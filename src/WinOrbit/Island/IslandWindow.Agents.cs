@@ -40,10 +40,13 @@ public partial class IslandWindow
         if (!S.CodingAgents) return;
         if (_expanded) { if (_tab == "agents") RenderAgents(); return; }
         if (Held("agent note")) return;   // the rim still lights up
-        var line = s.Text.Length > 0 ? AgentHook.Shown(s.Text) : Lang.T("Waiting for your answer");
+        var line = Said(s, Lang.T("Waiting for your answer"));
         ShowCard(GlyphBell, Lang.F($"{s.AgentName} needs you"), s.Folder.Length > 0 ? $"{line} · {s.Folder}" : line, AgentWaiting, 6,
             onClick: () => { Expand(false); ShowTab("agents"); }, actions: BackTo(s));
     }
+
+    /// <summary>What the agent last said, or <paramref name="otherwise"/> when it said nothing.</summary>
+    private static string Said(AgentSession s, string otherwise) => s.Text.Length > 0 ? AgentHook.Shown(s.Text) : otherwise;
 
     /// <summary>The card's button to the agent's window; none when that window is unknown, closed or already in front.</summary>
     private static (string, string, Action)[]? BackTo(AgentSession s) =>
@@ -163,7 +166,7 @@ public partial class IslandWindow
         all.Children.Add(AgentTrack(s, color).With(t => t.Margin = new Thickness(0, 9, 0, 10)));
 
         // What it wants, or what it is on, in the state's colour; the steps before it fade.
-        var now = s.State == AgentState.NeedsYou ? s.Text.Length > 0 ? AgentHook.Shown(s.Text) : Lang.T("Waiting for your answer") : s.Text.Length > 0 ? AgentHook.Shown(s.Text) : label;
+        var now = Said(s, s.State == AgentState.NeedsYou ? Lang.T("Waiting for your answer") : label);
         var before = s.Steps.AsEnumerable().Reverse().SkipWhile(x => x == now).Take(2).ToList();
         for (var i = before.Count - 1; i >= 0; i--)
         {
@@ -233,7 +236,7 @@ public partial class IslandWindow
         Grid.SetRowSpan(tile, 2);
         g.Children.Add(tile);
         g.Children.Add(Ui.Text(s.Heading, "Text.Body", 13).With(t => { t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; }).At(0, 1));
-        var status = s.State == AgentState.Working && s.Text.Length > 0 ? AgentHook.Shown(s.Text) : s.State == AgentState.NeedsYou && s.Text.Length > 0 ? AgentHook.Shown(s.Text) : label;
+        var status = s.State is AgentState.Working or AgentState.NeedsYou ? Said(s, label) : label;
         g.Children.Add(Ui.Text(status, "Text.Caption", 11.5).With(t => { t.Foreground = ink; t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; t.Margin = new Thickness(0, 2, 6, 0); }).At(1, 1));
         g.Children.Add(Ui.Text(AgentBoard.Ago(DateTime.Now - s.Since), "Text.Caption", 11).With(t => { t.HorizontalAlignment = HorizontalAlignment.Right; t.Margin = new Thickness(6, 0, 4, 0); }).At(0, 2));
         var where = s.Folder.Length > 0 ? $"{s.AgentName} · {s.Folder}" : s.AgentName;

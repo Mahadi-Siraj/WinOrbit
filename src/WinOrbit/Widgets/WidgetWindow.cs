@@ -394,14 +394,12 @@ public sealed class WidgetWindow : Window
         if (!Native.GetCursorPos(out var p) || (p.X == _carried.X && p.Y == _carried.Y)) return;
         _carried = p;
         int dx = p.X - _pressCursor.X, dy = p.Y - _pressCursor.Y;
-        {
-            _dragSpeed = DragSpeed(_dragSpeed, p.X - _lastX, Stopwatch.GetElapsedTime(_lastMove).TotalSeconds);
-            _lastX = p.X;
-            _lastMove = Stopwatch.GetTimestamp();
-            Tilt(DragTilt(_dragSpeed));
-            _pause.Stop();
-            _pause.Start();
-        }
+        _dragSpeed = DragSpeed(_dragSpeed, p.X - _lastX, Stopwatch.GetElapsedTime(_lastMove).TotalSeconds);
+        _lastX = p.X;
+        _lastMove = Stopwatch.GetTimestamp();
+        Tilt(DragTilt(_dragSpeed));
+        _pause.Stop();
+        _pause.Start();
 
         // Follow the cursor onto another display if it crosses over.
         var current = Monitors.Find(Instance.Monitor);
@@ -490,12 +488,12 @@ public sealed class WidgetWindow : Window
         foreach (var (id, name) in WidgetSizes.Fitting(Kind.MinWidth, Kind.MinHeight))
         {
             var s = WidgetSizes.Of(id);
-            size.Items.Add(MenuItemOf($"{name}  ({s.Width:0} × {s.Height:0})", () => Resize(id), current == id));
+            size.Items.Add(WidgetView.Item($"{name}  ({s.Width:0} × {s.Height:0})", () => Resize(id), current == id));
         }
         if (size.Items.Count > 0) menu.Items.Add(size);
         var style = new MenuItem { Header = Lang.T("Look") };
-        style.Items.Add(MenuItemOf("Glass card", () => SetStyle(""), !IsBare(Instance)));
-        style.Items.Add(MenuItemOf("Bare (on the wallpaper)", () => SetStyle("bare"), IsBare(Instance)));
+        style.Items.Add(WidgetView.Item("Glass card", () => SetStyle(""), !IsBare(Instance)));
+        style.Items.Add(WidgetView.Item("Bare (on the wallpaper)", () => SetStyle("bare"), IsBare(Instance)));
         menu.Items.Add(style);
 
         var opacity = new MenuItem { Header = Lang.T("Opacity") };
@@ -506,14 +504,14 @@ public sealed class WidgetWindow : Window
             opacity.Items.Add(item);
         }
         menu.Items.Add(opacity);
-        menu.Items.Add(MenuItemOf("Always on top", () => { Instance.Pinned = !Instance.Pinned; Raised = false; ApplyAppearance(); Hub.Store.Save(); }, Instance.Pinned));
-        menu.Items.Add(MenuItemOf("Lock layout", () => { L.Locked = !L.Locked; Hub.Store.Save(); Hub.Widgets.NotifyChanged(); }, L.Locked));
-        menu.Items.Add(MenuItemOf("Snap to grid", () => { L.SnapToGrid = !L.SnapToGrid; Hub.Store.Save(); Hub.Widgets.NotifyChanged(); }, L.SnapToGrid));
+        menu.Items.Add(WidgetView.Item("Always on top", () => { Instance.Pinned = !Instance.Pinned; Raised = false; ApplyAppearance(); Hub.Store.Save(); }, Instance.Pinned));
+        menu.Items.Add(WidgetView.Item("Lock layout", () => { L.Locked = !L.Locked; Hub.Store.Save(); Hub.Widgets.NotifyChanged(); }, L.Locked));
+        menu.Items.Add(WidgetView.Item("Snap to grid", () => { L.SnapToGrid = !L.SnapToGrid; Hub.Store.Save(); Hub.Widgets.NotifyChanged(); }, L.SnapToGrid));
         menu.Items.Add(new Separator());
-        menu.Items.Add(MenuItemOf("Hide widget", () => Hub.Widgets.SetVisible(Instance, false)));
-        menu.Items.Add(MenuItemOf("Remove widget", () => Hub.Widgets.AskRemove(Instance)));
+        menu.Items.Add(WidgetView.Item("Hide widget", () => Hub.Widgets.SetVisible(Instance, false)));
+        menu.Items.Add(WidgetView.Item("Remove widget", () => Hub.Widgets.AskRemove(Instance)));
         menu.Items.Add(new Separator());
-        menu.Items.Add(MenuItemOf("Manage widgets…", () => App.Current.ShowMain("widgets")));
+        menu.Items.Add(WidgetView.Item("Manage widgets…", () => App.Current.ShowMain("widgets")));
         menu.PlacementTarget = _frame;
         menu.Placement = PlacementMode.MousePoint;
         _menuOpen = true;
@@ -528,12 +526,5 @@ public sealed class WidgetWindow : Window
         Hub.Store.Save();
         Rebuild();   // the content may lay itself out differently on the wallpaper
         Place();
-    }
-
-    private static MenuItem MenuItemOf(string header, Action click, bool isChecked = false)
-    {
-        var m = new MenuItem { Header = Lang.T(header), IsChecked = isChecked };
-        m.Click += (_, _) => click();
-        return m;
     }
 }

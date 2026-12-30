@@ -12,6 +12,27 @@ namespace WinOrbit.Tests;
 public class WidgetSizeTests
 {
     [Fact]
+    public void A_pinned_folder_keeps_its_whole_name_and_a_program_starts_in_its_own_folder()
+    {
+        var folder = System.IO.Directory.CreateTempSubdirectory("Project 3.1 ").FullName;
+        try
+        {
+            Assert.Equal(System.IO.Path.GetFileName(folder), LauncherWidget.ShownName(folder));
+            var script = System.IO.Path.Combine(folder, "run.bat");
+            Assert.Equal("run", LauncherWidget.ShownName(script));
+            Assert.Equal(folder, LauncherWidget.StartOf(script).WorkingDirectory);
+        }
+        finally { System.IO.Directory.Delete(folder); }
+    }
+
+    [Fact]
+    public void The_moon_row_is_dark_or_light_by_its_ink_not_the_theme()
+    {
+        Assert.True(MoonRow.LightText(System.Windows.Media.Color.FromRgb(0xF6, 0xF7, 0xFA)));
+        Assert.False(MoonRow.LightText(System.Windows.Media.Color.FromRgb(0x14, 0x17, 0x1E)));
+    }
+
+    [Fact]
     public void Sizes_are_built_from_one_unit_and_one_gap()
     {
         Assert.Equal((160.0, 160.0), (WidgetSizes.Of("s").Width, WidgetSizes.Of("s").Height));

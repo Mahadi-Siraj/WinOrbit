@@ -21,7 +21,6 @@ internal abstract class LyricStage : FrameworkElement
     protected LyricStage()
     {
         _visuals = new VisualCollection(this);
-        IsHitTestVisible = true;
         SizeChanged += (_, _) => { Relayout(); Redraw?.Invoke(); };
     }
 

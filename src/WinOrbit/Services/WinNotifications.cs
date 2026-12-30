@@ -432,7 +432,7 @@ public sealed class WinNotifications : IDisposable
     internal static string When(DateTimeOffset at, DateTimeOffset now)
     {
         var t = now - at;
-        if (t < TimeSpan.FromMinutes(1)) return "now";
+        if (t < TimeSpan.FromMinutes(1)) return Lang.T("now");
         if (t < TimeSpan.FromHours(1)) return Lang.F($"{(int)t.TotalMinutes} min");
         if (t < TimeSpan.FromHours(24)) return $"{(int)t.TotalHours} h";
         return at.LocalDateTime.ToString("ddd");

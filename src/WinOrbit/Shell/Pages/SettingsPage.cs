@@ -223,7 +223,6 @@ public sealed partial class SettingsPage : PageBase
         try
         {
             var problem = await Startup.SetAsync(on);
-            G.RunAtStartup = Startup.Enabled;
             Hub.Store.Save();
             if (problem is not null) { Dialogs.Message("Start with Windows", problem); Rebuild(); }
         }

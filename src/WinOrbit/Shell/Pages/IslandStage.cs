@@ -299,15 +299,7 @@ internal sealed class PictureTile : RadioButton
         AutomationProperties.SetName(this, name);
         AutomationProperties.SetHelpText(this, about);
         picture.Width = width;
-        var title = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 6, 0, 0) };
-        title.Children.Add(Ui.Text(name, "Text.Body", 13, FontWeights.SemiBold));
-        var mark = Ui.Icon(Glyph.Check, 11, "T.Accent").With(t => { t.Margin = new Thickness(7, 0, 0, 0); t.VerticalAlignment = VerticalAlignment.Center; });
-        title.Children.Add(mark);
-        var stack = new StackPanel { Width = width };
-        stack.Children.Add(picture);
-        stack.Children.Add(title);
-        if (about.Length > 0) stack.Children.Add(Ui.Text(about, "Text.Caption", 11.5).With(t => t.Margin = new Thickness(2, 1, 0, 0)));
-        Content = stack;
+        (Content, var mark) = Body(picture, name, about, width, 6);
         void Mark() => mark.Visibility = IsChecked == true ? Visibility.Visible : Visibility.Hidden;
         Mark();
         Checked += (_, _) => { Mark(); if (!_quiet) choose(); };
@@ -316,6 +308,20 @@ internal sealed class PictureTile : RadioButton
         if (move is null) return;
         MouseEnter += (_, _) => move();
         GotKeyboardFocus += (_, _) => move();
+    }
+
+    /// <summary>A tile's picture over its name, with the tick beside it, and a line about it where there is one.</summary>
+    internal static (StackPanel Stack, TextBlock Mark) Body(FrameworkElement picture, string name, string about, double width, double above)
+    {
+        var title = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, above, 0, 0) };
+        title.Children.Add(Ui.Text(name, "Text.Body", 13, FontWeights.SemiBold));
+        var mark = Ui.Icon(Glyph.Check, 11, "T.Accent").With(t => { t.Margin = new Thickness(7, 0, 0, 0); t.VerticalAlignment = VerticalAlignment.Center; });
+        title.Children.Add(mark);
+        var stack = new StackPanel { Width = width };
+        stack.Children.Add(picture);
+        stack.Children.Add(title);
+        if (about.Length > 0) stack.Children.Add(Ui.Text(about, "Text.Caption", 11.5).With(t => t.Margin = new Thickness(2, 1, 0, 0)));
+        return (stack, mark);
     }
 
     private bool _quiet;

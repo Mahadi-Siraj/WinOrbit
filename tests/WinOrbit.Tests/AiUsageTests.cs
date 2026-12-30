@@ -145,4 +145,10 @@ public class AiUsageTests
     [InlineData("claude-fable-5-2", "Fable")]
     [InlineData("some-other-model", "some-other-model")]
     public void Models_group_by_family(string model, string expected) => Assert.Equal(expected, AiUsage.Family(model));
+
+    [Theory]
+    [InlineData("Mon", "Mo")]
+    [InlineData("火", "火")]
+    [InlineData("", "")]
+    public void A_day_name_of_one_letter_is_left_whole(string name, string shown) => Assert.Equal(shown, WinOrbit.Island.IslandWindow.DayLetters(name));
 }

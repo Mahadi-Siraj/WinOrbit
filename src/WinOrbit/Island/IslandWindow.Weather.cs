@@ -46,7 +46,7 @@ public partial class IslandWindow
         if (!Hub.Weather.Enabled)
         {
             WeatherOff();
-            SetSky(null);
+            ClearSky();
             return;
         }
         var shown = Hub.Weather.Last;
@@ -66,7 +66,7 @@ public partial class IslandWindow
             {
                 var h24 = Hub.Settings.General.Use24Hour;
                 WeatherMessage(LineIcons.Cloud, Lang.T("Weather unavailable"), Lang.F($"Last updated {(shown.Fetched.Date == DateTime.Today ? "" : shown.Fetched.ToString("ddd ", CultureInfo.CurrentCulture))}{Fmt.Said(shown.Fetched, h24)}"));
-                SetSky(null);
+                ClearSky();
             }
         }
     }
@@ -187,7 +187,6 @@ public partial class IslandWindow
         {
             var card = new Border { Child = line, Padding = new Thickness(4, 5, 4, 3), Margin = new Thickness(0, 8, 0, 0), MaxHeight = 220 };
             card.SetResourceReference(StyleProperty, "Card.Inset");
-            card.Padding = new Thickness(4, 5, 4, 3);
             Grid.SetRow(card, 1);
             root.Children.Add(card);
         }
@@ -223,9 +222,8 @@ public partial class IslandWindow
         _ => (Color.FromRgb(0x8A, 0x9B, 0xB0), Color.FromRgb(0xA0, 0xAE, 0xC0), Color.FromRgb(0x6B, 0x7A, 0x8F)),
     };
 
-    private void SetSky(WeatherReport? r)
+    private void ClearSky()
     {
-        if (r is not null) { SetSky(r.Code, r.IsDay); return; }
         _skyWash = null; _skyKey = "";
         UpdateArtWash();
     }
@@ -273,7 +271,7 @@ internal sealed record WeatherGlimpse(string Label, string Big, string Words, st
     internal static string Chance(int percent, int code, bool brief = false)
     {
         if (percent < 5) return percent < 0 ? "" : Lang.T("Dry");
-        var snow = code is >= 71 and <= 77 or 85 or 86;
+        var snow = IslandWindow.Falling(code) == Sky.Snow;
         if (brief) return snow ? Lang.F($"{percent}% snow") : Lang.F($"{percent}% rain");
         return snow ? Lang.F($"{percent}% chance of snow") : Lang.F($"{percent}% chance of rain");
     }
@@ -282,7 +280,8 @@ internal sealed record WeatherGlimpse(string Label, string Big, string Words, st
     internal static string? SunEvent(WeatherReport r, bool h24)
     {
         var placeNow = r.Hours.Count > 0 ? r.Hours[0].Time : DateTime.Now;
-        if (r.IsDay) return r.Days.FirstOrDefault()?.Sunset is { } set ? Lang.F($"Sunset {Fmt.Said(set, h24)}") : null;
+        // A time the forecast left out arrives as DateTime.MinValue: the same guard as the day view's.
+        if (r.IsDay) return r.Days.FirstOrDefault() is { Sunrise: { } up, Sunset: { } set } && up > DateTime.MinValue && set > up ? Lang.F($"Sunset {Fmt.Said(set, h24)}") : null;
         var rise = r.Days.Select(d => d.Sunrise).FirstOrDefault(s => s is { } v && v > placeNow);
         return rise is { } v2 ? Lang.F($"Sunrise {Fmt.Said(v2, h24)}") : null;
     }

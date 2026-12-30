@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
-using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Interop;
 using WinOrbit.Services;
@@ -12,7 +11,7 @@ namespace WinOrbit.Island;
 
 /// <summary>
 /// Optional download activity: watches the Downloads folder for browsers' temporary files.
-/// Opt-in, local only, and it reads nothing but file names and sizes.
+/// Opt-in, local only, and it reads nothing but file names.
 /// </summary>
 public sealed class DownloadWatcher : IDisposable
 {
@@ -22,7 +21,9 @@ public sealed class DownloadWatcher : IDisposable
     private readonly Dictionary<string, DateTime> _active = new(StringComparer.OrdinalIgnoreCase);
     private readonly DispatcherTimer _stale;
 
-    public (string Name, long Bytes)? Active { get; private set; }
+    /// <summary>The name of the download on show, or null when none runs.</summary>
+    public string? Active { get; private set; }
+    private string? _shown;   // its temporary file
     /// <summary>The newest finished download since WinOrbit started, and when it was done.</summary>
     internal (string Path, DateTime At)? Last { get; private set; }
     /// <summary>The full path of the file that has just finished, while <see cref="Changed"/> runs.</summary>
@@ -60,7 +61,7 @@ public sealed class DownloadWatcher : IDisposable
     {
         if (!IsTemp(path)) return;
         _active[path] = DateTime.UtcNow;
-        var changed = Name(path);
+        var changed = Name(Shown(_shown, _active));
         _stale.Start();
         if (changed) Changed?.Invoke();
     }
@@ -68,14 +69,20 @@ public sealed class DownloadWatcher : IDisposable
     /// <summary>Makes this the download on show. Returns whether its name changed.</summary>
     private bool Name(string path)
     {
-        long size = 0;
-        try { size = new FileInfo(path).Length; } catch { /* gone already, or finished under another name */ }
+        _shown = path;
         var name = Path.GetFileNameWithoutExtension(path);
-        var newActive = (name.StartsWith("Unconfirmed", StringComparison.OrdinalIgnoreCase) ? Lang.T("Downloading…") : name, size);
-        var changed = Active?.Name != newActive.Item1;
-        Active = newActive;
+        if (name.StartsWith("Unconfirmed", StringComparison.OrdinalIgnoreCase)) name = Lang.T("Downloading…");
+        var changed = Active != name;
+        Active = name;
         return changed;
     }
+
+    /// <summary>
+    /// The file to show: the one already on show for as long as it is still downloading, so that two downloads don't
+    /// take turns; else the one written to last.
+    /// </summary>
+    internal static string Shown(string? shown, IReadOnlyDictionary<string, DateTime> active) =>
+        shown is not null && active.ContainsKey(shown) ? shown : active.MaxBy(x => x.Value).Key;
 
     private void Finish(string oldPath, string? newPath)
     {
@@ -86,7 +93,7 @@ public sealed class DownloadWatcher : IDisposable
         JustCompletedPath = completed;
         if (completed is not null) Last = (completed, DateTime.Now);
         if (_active.Count == 0) { Active = null; _stale.Stop(); }
-        else Name(_active.MaxBy(x => x.Value).Key);
+        else Name(Shown(_shown, _active));
         Changed?.Invoke();
         JustCompletedPath = null;
     }
@@ -102,7 +109,7 @@ public sealed class DownloadWatcher : IDisposable
     {
         foreach (var key in _active.Where(kv => (DateTime.UtcNow - kv.Value).TotalSeconds > 20 || !File.Exists(kv.Key)).Select(kv => kv.Key).ToList()) _active.Remove(key);
         if (_active.Count == 0) { Active = null; _stale.Stop(); Changed?.Invoke(); }
-        else if (Name(_active.MaxBy(x => x.Value).Key)) Changed?.Invoke();
+        else if (Name(Shown(_shown, _active))) Changed?.Invoke();
     }
 
     public void Dispose() { _watch?.Dispose(); _stale.Stop(); }
@@ -207,15 +214,15 @@ public sealed class IslandController
     internal IEnumerable<MenuItem> RestMenus(Action hideForGood)
     {
         var (now, h24) = (DateTime.Now, Hub.Settings.General.Use24Hour);
-        static MenuItem Item(string header, Action run) { var i = new MenuItem { Header = Lang.T(header) }; i.Click += (_, _) => run(); return i; }
+        static MenuItem Item(string header, Action run) { var i = new MenuItem { Header = header }; i.Click += (_, _) => run(); return i; }
         MenuItem Lengths(string header, bool hide)
         {
-            var menu = new MenuItem { Header = Lang.T(header) };
-            menu.Items.Add(Item("For an hour", () => Launcher.RestCommand.Start(hide, DateTime.Now.AddHours(1))));
-            menu.Items.Add(Item("For three hours", () => Launcher.RestCommand.Start(hide, DateTime.Now.AddHours(3))));
+            var menu = new MenuItem { Header = header };
+            menu.Items.Add(Item(Lang.T("For an hour"), () => Launcher.RestCommand.StartFor(hide, 1)));
+            menu.Items.Add(Item(Lang.T("For three hours"), () => Launcher.RestCommand.StartFor(hide, 3)));
             menu.Items.Add(Item(Lang.F($"Until {IslandRest.Said(IslandRest.Morning(now), now, h24)}"), () => Launcher.RestCommand.Start(hide, IslandRest.Morning(DateTime.Now))));
             if (hide) return menu;
-            var calls = Item("Quiet during calls", () => { Hub.Settings.Island.QuietInCalls ^= true; Hub.Store.Save(); FollowCall(); });
+            var calls = Item(Lang.T("Quiet during calls"), () => { Hub.Settings.Island.QuietInCalls ^= true; Hub.Store.Save(); FollowCall(); });
             calls.IsChecked = Hub.Settings.Island.QuietInCalls;
             menu.Items.Add(new Separator());
             menu.Items.Add(calls);
@@ -225,7 +232,7 @@ public sealed class IslandController
         if (Rest.AwayUntil is { } away) { yield return Item(Lang.F($"Bring the island back (hidden until {IslandRest.Said(away, now, h24)})"), Rest.ComeBack); yield break; }
         var hidden = Lengths(Lang.T("Hide the island"), true);
         hidden.Items.Add(new Separator());
-        hidden.Items.Add(Item("Until I turn it back on", hideForGood));
+        hidden.Items.Add(Item(Lang.T("Until I turn it back on"), hideForGood));
         yield return hidden;
     }
 

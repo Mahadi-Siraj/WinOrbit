@@ -146,8 +146,11 @@ public static class WorldTime
         return null;
     }
 
+    /// <summary>Written in capitals. Other short names are names: Rome, Oslo, Lima.</summary>
+    private static readonly HashSet<string> Capitals = [.. "utc gmt la nyc uk uae pst pdt mst mdt cst cdt est edt cet cest ist jst aest aedt".Split(' ')];
+
     private static string Title(string typed, string key) =>
-        key.Length <= 4 && !key.Contains(' ') ? typed.Trim().ToUpperInvariant() : CultureInfo.CurrentCulture.TextInfo.ToTitleCase(typed.Trim().ToLower(CultureInfo.CurrentCulture));
+        Capitals.Contains(key) ? typed.Trim().ToUpperInvariant() : CultureInfo.CurrentCulture.TextInfo.ToTitleCase(typed.Trim().ToLower(CultureInfo.CurrentCulture));
 
     /// <summary>"3 h ahead of you", "5 h 30 min behind you", "same time as you".</summary>
     internal static string Relative(TimeSpan diff)

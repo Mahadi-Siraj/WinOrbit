@@ -620,6 +620,12 @@ public sealed class LauncherWindow : Window
         }
         catch (Exception ex)
         {
+            if (item.Copies && ex is System.Runtime.InteropServices.ExternalException)   // another program holds the clipboard
+            {
+                Log.Warn("Copying a result: " + ex.GetType().Name);
+                Hub.Island.Peek(Glyph.Warning, Lang.T("The clipboard is busy. Try again."));
+                return;
+            }
             if (item.Kind is ItemKind.Clip or ItemKind.Checklist or ItemKind.Shelf)
             {
                 Log.Warn("Local launcher action failed: " + ex.GetType().Name);

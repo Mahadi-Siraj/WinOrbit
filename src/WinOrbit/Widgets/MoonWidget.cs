@@ -8,6 +8,7 @@ using System.Windows.Threading;
 using WinOrbit.Core;
 using WinOrbit.Design;
 using WinOrbit.Services;
+using WinOrbit.Wallpaper;
 
 namespace WinOrbit.Widgets;
 
@@ -244,13 +245,17 @@ internal sealed class MoonRow : FrameworkElement
 
     protected override void OnMouseLeave(MouseEventArgs e) => Looking?.Invoke(-1);
 
+    /// <summary>Whether this text colour is a light one, the kind that goes on something dark.</summary>
+    internal static bool LightText(Color ink) => !WidgetWindow.LightInk(ColorMath.Luminance(ink));
+
     protected override void OnRender(DrawingContext dc)
     {
         double w = ActualWidth, y = ActualHeight / 2;
         if (w < 40 || GetValue(InkProperty) is not Brush ink) return;
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, ActualHeight));
         // The lit part is always the light one: on light glass that is white on a dark disc, not the dark ink.
-        var dark = Hub.Theme?.IsDark ?? true;
+        // Whether it is dark is told by the ink: a widget on the wallpaper or in black glass has its own, whatever the theme.
+        var dark = ink is SolidColorBrush s ? LightText(s.Color) : Hub.Theme?.IsDark ?? true;
         var (light, shade) = dark ? (ink, 0.2) : (Brushes.White, 0.5);
         const double r = 4.6;
         var n = Count(w);

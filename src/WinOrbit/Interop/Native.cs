@@ -123,8 +123,6 @@ public static partial class Native
         public uint dwAttributes;
         private Chars260 _displayName;
         private Chars80 _typeName;
-        public string szDisplayName { get => Text(_displayName); set => SetText(_displayName, value); }
-        public string szTypeName { get => Text(_typeName); set => SetText(_typeName, value); }
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -132,7 +130,6 @@ public static partial class Native
     {
         public IntPtr hPhysicalMonitor;
         private Chars128 _description;
-        public string szPhysicalMonitorDescription { get => Text(_description); set => SetText(_description, value); }
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 16)]
@@ -167,9 +164,6 @@ public static partial class Native
         private Chars128 _id;
         private Chars128 _key;
         public string DeviceName { get => Text(_name); set => SetText(_name, value); }
-        public string DeviceString { get => Text(_string); set => SetText(_string, value); }
-        public string DeviceID { get => Text(_id); set => SetText(_id, value); }
-        public string DeviceKey { get => Text(_key); set => SetText(_key, value); }
     }
 
     // Display paths (read-only). Some drivers list no monitors under the adapter in EnumDisplayDevices even while
@@ -325,7 +319,7 @@ public static partial class Native
     [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool IsWindow(IntPtr hWnd);
     [LibraryImport(User32)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool GetWindowPlacement(IntPtr hWnd, ref WINDOWPLACEMENT place);
     [LibraryImport(User32, SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool SetWindowPlacement(IntPtr hWnd, ref WINDOWPLACEMENT place);
-    public const uint SW_SHOWNORMAL = 1, SW_SHOWMINIMIZED = 2, SW_SHOWMAXIMIZED = 3, SW_SHOWNOACTIVATE = 4, SW_SHOWMINNOACTIVE = 7, WPF_ASYNCWINDOWPLACEMENT = 4;
+    public const uint SW_SHOWNORMAL = 1, SW_SHOWMINIMIZED = 2, SW_SHOWMAXIMIZED = 3, SW_SHOWNOACTIVATE = 4, SW_SHOWMINNOACTIVE = 7, WPF_ASYNCWINDOWPLACEMENT = 4, WPF_RESTORETOMAXIMIZED = 2;
     [StructLayout(LayoutKind.Sequential)]
     public struct WINDOWPLACEMENT
     {
@@ -1147,10 +1141,8 @@ internal static class PropVariantNative
     {
         if (store.GetValue(ref key, out var v) != 0) return null;
         try { return v.Type == 31 /* VT_LPWSTR */ ? Marshal.PtrToStringUni(v.Pointer) : null; }
-        finally { PropVariantClear(ref v); }
+        finally { Native.PropVariantClear(ref v); }
     }
-
-    public static int PropVariantClear(ref PropVariant pv) => Native.PropVariantClear(ref pv);
 }
 
 /// <summary>

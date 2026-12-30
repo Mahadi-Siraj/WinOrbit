@@ -182,7 +182,6 @@ public partial class IslandWindow
         Audio.SetMute(mute);
         QMute.Content = mute ? Glyph.Mute : Glyph.Volume;
         _volPill?.SetGlyph(mute ? Glyph.Mute : Glyph.Volume);
-        Peek(mute ? Glyph.Mute : Glyph.Volume, mute ? Lang.T("Sound off") : Lang.T("Sound on"), 1.2);
     }
 
     private async void LoadBrightness()
@@ -398,7 +397,6 @@ public partial class IslandWindow
         AddAction("dashboard", LineIcons.Grid, Lang.T("Dashboard"), Lang.T("Full screen"), Day.Dashboard.Open);
 
         Add("profile", LineIcons.Layers, Lang.T("Profile"), ChooseProfile, () => App.Current.ShowMain("profiles"));
-        SetTile("profile", false, Hub.Profiles.Find(Hub.Profiles.ActiveId)?.Name ?? Lang.T("Choose"));
 
         // Does something once, so it never lights up.
         void AddAction(string id, string glyph, string label, string about, Action run)
@@ -513,8 +511,8 @@ public partial class IslandWindow
         var want = !tile.IsOn;
         SetTile(id, want, "…");
         var result = await QuickControls.SetRadio(kind, want);
-        if (result is null) { RefreshQuick(); Say(Glyph.Warning, Lang.T("Windows didn't allow that change"), 1.6); }
-        else RefreshQuick();
+        RefreshQuick();
+        if (result is null) Say(Glyph.Warning, Lang.T("Windows didn't allow that change"), 1.6);
     }
 
     private void UpdateFocusTile()
@@ -529,6 +527,8 @@ public partial class IslandWindow
     private async void RefreshQuick()
     {
         if (_quick.Count == 0) return;
+        // Before the radios are asked for, so it is right as soon as the tab opens.
+        SetTile("profile", false, Hub.Profiles.Find(Hub.Profiles.ActiveId)?.Name ?? Lang.T("Choose"));
         var wifi = await QuickControls.FindRadio(RadioKind.WiFi);
         var bt = await QuickControls.FindRadio(RadioKind.Bluetooth);
         if (wifi is null) SetTile("wifi", false, Lang.T("Not available"), false);

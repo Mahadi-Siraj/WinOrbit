@@ -47,7 +47,7 @@ public sealed class RainmeterPage : PageBase
         status.Children.Add(info.At(0, 1));
         var actions = Kit.Buttons(
             running ? Kit.Btn("Refresh all", () => { R.RefreshAll(); Ui.After(900, Rebuild); }, Glyph.Refresh, tooltip: "!RefreshApp — reloads every skin and Rainmeter.ini without restarting WinOrbit")
-                    : Kit.Btn("Start Rainmeter", () => { R.Start(); Ui.After(2500, Rebuild); }, Glyph.Play, true),
+                    : Kit.Btn("Start Rainmeter", () => { R.Start(); Ui.After(2500, () => { Rebuild(); Watch(); }); }, Glyph.Play, true),
             Kit.Btn("Import .rmskin", ImportPackage, Glyph.Import),
             Kit.Btn("Skins folder", R.OpenSkinsFolder, Glyph.Folder),
             Kit.Btn("Manage", () => R.Manage(null), Glyph.Settings, tooltip: "Open Rainmeter's own Manage window"));
@@ -88,7 +88,7 @@ public sealed class RainmeterPage : PageBase
         var steps = new StackPanel();
         steps.Children.Add(Kit.Row("1. Download from the official site", "rainmeter.net is the only official source. WinOrbit never downloads or installs it for you.", Kit.Btn("Open rainmeter.net", () => ThirdParty.Open("https://www.rainmeter.net"), Glyph.Globe), false));
         steps.Children.Add(Kit.Row("2. Install it normally", "The standard installer needs no extra configuration. A portable install also works.", Kit.Chip("Free · open source", "T.Accent")));
-        steps.Children.Add(Kit.Row("3. Come back here", "WinOrbit detects Rainmeter automatically.", Kit.Btn("Check again", Rebuild, Glyph.Refresh, true)));
+        steps.Children.Add(Kit.Row("3. Come back here", "WinOrbit detects Rainmeter automatically.", Kit.Btn("Check again", () => { Rebuild(); Watch(); }, Glyph.Refresh, true)));
         steps.Children.Add(Kit.Row("Already installed somewhere else?", "Point WinOrbit at Rainmeter.exe (for example a portable copy).", Kit.Btn("Locate Rainmeter.exe…", Locate, Glyph.Folder)));
         Children.Add(Kit.Section("Get started", null, steps));
         var what = new StackPanel();
@@ -105,6 +105,7 @@ public sealed class RainmeterPage : PageBase
         Hub.Settings.Rainmeter.CustomExePath = dlg.FileName;
         Hub.Store.Save();
         Rebuild();
+        Watch();
     }
 
     private void RenderLibrary()
@@ -208,7 +209,7 @@ public sealed class RainmeterPage : PageBase
         var head = Ui.Grid("*,auto");
         var titles = new StackPanel();
         titles.Children.Add(Ui.Text(s.DisplayName, "Text.Body", 14, FontWeights.SemiBold).With(t => { t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; }));
-        titles.Children.Add(Ui.Text(string.Join(" · ", new[] { s.Author.Length > 0 ? "by " + s.Author : "", s.Version.Length > 0 ? "v" + s.Version : "", s.Config }.Where(x => x.Length > 0)), "Text.Caption", 11)
+        titles.Children.Add(Ui.Text(string.Join(" · ", new[] { s.Author.Length > 0 ? Lang.F($"by {s.Author}") : "", s.Version.Length > 0 ? "v" + s.Version : "", s.Config }.Where(x => x.Length > 0)), "Text.Caption", 11)
             .With(t => { t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; }));
         head.Children.Add(titles);
         head.Children.Add(Kit.Switch(s.Active, v => Toggle(s, v), (s.Active ? Lang.T("Deactivate ") : Lang.T("Activate ")) + s.DisplayName).At(0, 1).With(x => x.Margin = new Thickness(10, 0, 0, 0)));
@@ -288,7 +289,7 @@ public sealed class RainmeterPage : PageBase
                 var now = R.Skins.FirstOrDefault(x => x.Config == s.Config);
                 if (on && now is { Active: false } && RainmeterService.IsRunning)
                     Dialogs.Message("The skin did not load", Lang.F($"Rainmeter did not activate “{s.DisplayName}”. The skin may have an error or need a plugin that isn't installed. Open it in Rainmeter's Manage window or check Rainmeter's log (Manage › About › Log) for details."));
-                if (cold) Rebuild(); else RenderLibrary();   // the page still says that Rainmeter is not running
+                if (cold) { Rebuild(); Watch(); } else RenderLibrary();   // the page still says that Rainmeter is not running
             });
         }
     }
@@ -326,10 +327,21 @@ public sealed class RainmeterPage : PageBase
         else Ui.After(6000, () => { R.Scan(); RenderLibrary(); });
     }
 
+    private bool _open;
+
     protected override void OnEnter()
     {
-        // Reflect changes made in Rainmeter itself (its own Manage window, tray menu) while this page is open.
-        if (!R.Installed || !File.Exists(R.SettingsPath)) return;
+        _open = true;
+        Watch();
+    }
+
+    /// <summary>
+    /// Reflect changes made in Rainmeter itself (its own Manage window, tray menu) while this page is open. Asked again
+    /// when Rainmeter may only now have been found; a page that has been left starts nothing.
+    /// </summary>
+    private void Watch()
+    {
+        if (!_open || _iniWatcher is not null || !R.Installed || !File.Exists(R.SettingsPath)) return;
         try
         {
             _iniWatcher = new FileSystemWatcher(Path.GetDirectoryName(R.SettingsPath)!, "Rainmeter.ini") { NotifyFilter = NotifyFilters.LastWrite, EnableRaisingEvents = true };
@@ -340,7 +352,7 @@ public sealed class RainmeterPage : PageBase
         catch (Exception ex) { Log.Warn("Watching Rainmeter.ini: " + ex.Message); }
     }
 
-    protected override void OnLeave() { _iniWatcher?.Dispose(); _iniWatcher = null; }
+    protected override void OnLeave() { _open = false; _iniWatcher?.Dispose(); _iniWatcher = null; }
 }
 
 // =================================================================================================

@@ -61,7 +61,7 @@ internal static partial class WhatsWrong
         if (Read(query) is not { } with) yield break;
         var n = 0;
         foreach (var f in Found(with).Append(new(false, Lang.T("Windows' own troubleshooters"), Lang.T("They can also reset what is stuck"), Glyph.Settings, Settings("troubleshoot"))))
-            yield return new LauncherItem { Kind = ItemKind.Calc, Key = "wrong:" + n, Title = f.Title, Subtitle = f.Under, Glyph = f.Glyph, Score = 10_000 - n++, Run = f.Run };
+            yield return new LauncherItem { Kind = ItemKind.Calc, Key = "wrong:" + n, Title = f.Title, Subtitle = f.Under, Glyph = f.Glyph, Score = 10_000 - n++, Run = () => { _last = null; f.Run(); } };   // after a fix the next look is a new one
     }
 
     private static (With With, long At, List<Find> Found)? _last;

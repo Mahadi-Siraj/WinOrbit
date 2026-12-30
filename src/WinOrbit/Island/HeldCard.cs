@@ -79,7 +79,7 @@ internal sealed class HeldCard : Window
         {
             Springs.Stop(_size, ScaleTransform.ScaleXProperty); Springs.Stop(_size, ScaleTransform.ScaleYProperty);
             _size.ScaleX = _size.ScaleY = 0.86;
-            Grow(1, 0.3, 0.55);
+            Springs.Scale(_size, 1, 0.3, 0.55);
         }
         else _size.ScaleX = _size.ScaleY = 1;
         Run(true);
@@ -118,11 +118,6 @@ internal sealed class HeldCard : Window
         return badge;
     }
 
-    private void Grow(double to, double response, double damping)
-    {
-        Springs.Scale(_size, to, response, damping);
-    }
-
     /// <summary>The button came up: it stays where it is until Windows says whether it was taken.</summary>
     internal void Hold() => _held = false;
 
@@ -136,7 +131,7 @@ internal sealed class HeldCard : Window
         if (taken)
         {
             home();
-            Grow(0.62, 0.26, Springs.Smooth);
+            Springs.Scale(_size, 0.62, 0.26, Springs.Smooth);
             Motion.To(_cards, OpacityProperty, 0, 170, null, Gone);
             return;
         }

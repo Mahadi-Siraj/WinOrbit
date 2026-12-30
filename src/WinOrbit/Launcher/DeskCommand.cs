@@ -88,7 +88,9 @@ internal static partial class DeskCommand
     private static LauncherItem Undo() => new()
     {
         Kind = ItemKind.Action, Key = "act:desk-undo", Glyph = Glyph.Undo, Score = 10_000, Title = Lang.T("Put the windows back as they were"), Subtitle = Lang.T("Before the last desk. Apps that were opened stay open"),
-        Keywords = "undo desk windows layout", Run = () => Hub.Desks.Undo()
+        Keywords = "undo desk windows layout",
+        // The card says it here too: a desk still being put back stops without a word of its own.
+        Run = () => { Hub.Desks.Undo(); Hub.Island.Peek(Glyph.Undo, Lang.T("Windows are back as they were")); }
     };
 
     internal static bool Save(string name)
@@ -97,7 +99,7 @@ internal static partial class DeskCommand
         if (desk.Windows.Count == 0) { Hub.Island.Peek(Glyph.Warning, Lang.T("No windows to save")); return false; }
         if (!WindowPlaces.Keep(Desks, desk)) { Hub.Island.Peek(Glyph.Warning, Lang.F($"Room for {WindowPlaces.MostDesks} desks: remove one in Settings")); return false; }
         Hub.Store.Save();
-        var run = new WindowPlaces.Run(desk) { Over = true };
+        var run = new WindowPlaces.Run(desk);
         Array.Fill(run.Landed, true);
         Hub.Island.DeskCard(run, Lang.F($"Desk saved: {name}"), Says(desk), 4);
         return true;

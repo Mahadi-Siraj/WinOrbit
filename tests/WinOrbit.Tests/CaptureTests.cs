@@ -142,6 +142,18 @@ public class CaptureAreaEditingTests
         Assert.Equal(new Rect(0, 0, 300, 200), CaptureArea.Adjust(Sel, "tl", new Vector(-500, -500), screen, 32));
         Assert.Equal(new Rect(100, 100, 1820, 980), CaptureArea.Adjust(Sel, "br", new Vector(5000, 5000), screen, 32));
     }
+
+    [Theory]
+    [InlineData(0, 500, 10, 100, "l")]
+    [InlineData(1910, 500, 10, 100, "r")]
+    [InlineData(500, 0, 100, 10, "t")]
+    [InlineData(500, 1070, 100, 10, "b")]
+    public void A_sliver_against_the_screens_edge_can_still_be_taken_hold_of(double x, double y, double w, double h, string grab)
+    {
+        var screen = new Rect(0, 0, 1920, 1080);
+        var area = CaptureArea.Adjust(new Rect(x, y, w, h), grab, new Vector(5, 5), screen, 16);
+        Assert.True(screen.Contains(area));
+    }
 }
 
 public class RecordingSoundTests

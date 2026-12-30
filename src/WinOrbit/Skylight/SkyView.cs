@@ -17,16 +17,12 @@ internal sealed class SkyView
     internal double Height { get; }
     /// <summary>The way it looks, in degrees from north; may run past 360.</summary>
     internal double Bearing { get; }
-    /// <summary>How far it has turned from its middle, to the right.</summary>
-    internal double Turned { get; }
     private readonly double _focus, _sin, _cos;
 
     internal SkyView(SkyMath sky, double width, double height)
     {
         (Width, Height) = (width, height);
-        var face = sky.South ? 180 : 0;
         Bearing = Look(sky);
-        Turned = Bearing - face;
         (_sin, _cos) = (Math.Sin(Bearing * Aim.Rad), Math.Cos(Bearing * Aim.Rad));
         // Near the equator the noon sun would leave at the top, and so would a winter's full moon: step back a little.
         var top = Math.Tan(Math.Max(Tallest, sky.Moon.Height + 6) / 2 * Aim.Rad);

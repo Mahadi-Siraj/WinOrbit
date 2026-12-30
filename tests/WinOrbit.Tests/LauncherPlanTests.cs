@@ -9,6 +9,24 @@ public class LauncherPlanTests
 {
     private static readonly DateTime Now = new(2026, 12, 24, 14, 10, 20);   // a Thursday afternoon
 
+    [Fact]
+    public void A_file_of_that_name_is_shown_above_the_plan() => SettingsDesk.Run(() =>
+    {
+        const string Typed = "birthday party 12 june";
+        // As if Windows Search had just answered.
+        var answer = typeof(FileSearch).GetField("_last", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+        var type = answer.FieldType;
+        answer.SetValue(null, Activator.CreateInstance(type, Typed, new[] { new FileSearch.Found("C:/Pictures/Birthday party 12 June", true, Now) }));
+        try
+        {
+            var keys = LauncherIndex.Search(Typed, []).Select(i => (i.Key, i.Kind)).ToList();
+            var file = keys.FindIndex(k => k.Kind == ItemKind.File);
+            var plan = keys.FindIndex(k => k.Key == "act:plan");
+            Assert.True(file >= 0 && plan > file, string.Join(", ", keys.Select(k => k.Key)));
+        }
+        finally { FileSearch.Clear(); }
+    });
+
     private static string? Read(string query) => PlanCommand.Parse(query, Now) is not { } p ? null :
         $"{p.Title} | {p.Date:yyyy-MM-dd} {(p.Time is { } t ? $"{t:hh\\:mm}" : "all day")}{(p.Travel > 0 ? $" -{p.Travel}" : "")}{(p.Guess.Length > 0 ? $" ? {p.Guess}" : "")}";
 

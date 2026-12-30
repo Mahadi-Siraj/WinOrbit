@@ -101,15 +101,22 @@ public static class Dialogs
         return d;
     }
 
-    /// <summary>Ask for one line of text. Returns null when cancelled.</summary>
-    public static string? Prompt(string title, string label, string initial = "", string ok = "Save")
+    /// <summary>A small question: what is asked, the control that answers it, Cancel and the accented button.</summary>
+    private static DialogWindow Ask(string title, string label, FrameworkElement answer, string ok)
     {
         var d = new DialogWindow(title, 400);
         d.Body.Children.Add(Ui.Text(Lang.T(label), "Text.Muted").With(t => t.Margin = new Thickness(0, 0, 0, 10)));
-        var box = new TextBox { Text = initial };
-        d.Body.Children.Add(box);
+        d.Body.Children.Add(answer);
         d.AddButton(Lang.T("Cancel"), false);
         d.AddButton(ok, true, "Button.Accent", true);
+        return d;
+    }
+
+    /// <summary>Ask for one line of text. Returns null when cancelled.</summary>
+    public static string? Prompt(string title, string label, string initial = "", string ok = "Save")
+    {
+        var box = new TextBox { Text = initial };
+        var d = Ask(title, label, box, ok);
         d.Loaded += (_, _) => { box.Focus(); box.SelectAll(); };
         return d.ShowDialog() == true ? box.Text.Trim() : null;
     }
@@ -117,15 +124,12 @@ public static class Dialogs
     /// <summary>Pick one of several options. Returns the index or -1.</summary>
     public static int Choose(string title, string label, IList<string> options, int selected = 0)
     {
-        var d = new DialogWindow(title, 400);
-        d.Body.Children.Add(Ui.Text(Lang.T(label), "Text.Muted").With(t => t.Margin = new Thickness(0, 0, 0, 10)));
         var list = new ListBox { MaxHeight = 280 };
         foreach (var o in options) list.Items.Add(Lang.T(o));
         list.SelectedIndex = Math.Clamp(selected, 0, Math.Max(0, options.Count - 1));
-        list.MouseDoubleClick += (_, _) => d.DialogResult = true;
-        d.Body.Children.Add(list);
-        d.AddButton(Lang.T("Cancel"), false);
-        d.AddButton(Lang.T("Select"), true, "Button.Accent", true);
+        var d = Ask(title, label, list, Lang.T("Select"));
+        // Only on a row: two quick clicks on the scroll bar raise this too.
+        list.MouseDoubleClick += (_, e) => { if (e.OriginalSource is DependencyObject at && ItemsControl.ContainerFromElement(list, at) is ListBoxItem) d.DialogResult = true; };
         return d.ShowDialog() == true ? list.SelectedIndex : -1;
     }
 }

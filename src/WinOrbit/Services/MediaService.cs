@@ -138,6 +138,7 @@ public sealed class MediaService : IPlayer
         if (Pinned is not null && !open.Any(s => s.SourceAppUserModelId == Pinned)) Pinned = null;   // that app closed
         var list = open.Select(s => (s.SourceAppUserModelId ?? "", SessionPlaying(s))).ToList();
         var i = PickSession(list, current?.SourceAppUserModelId, _session?.SourceAppUserModelId, Pinned);
+        i = SameApp(list, i, open.FindIndex(s => ReferenceEquals(s, _session)));
         var best = i >= 0 ? open[i] : current;
         var changed = !ReferenceEquals(best, _session);   // two windows of one app are two sessions with the same id
         _session = best;
@@ -162,15 +163,28 @@ public sealed class MediaService : IPlayer
         return sessions.Count > 0 ? 0 : -1;
     }
 
-    internal static bool IsHidden(string name) => Hub.Settings.Island.HiddenPlayers.Contains(name, StringComparer.OrdinalIgnoreCase);
+    /// <summary>
+    /// An id is all <see cref="PickSession"/> has, so of two windows of one app it takes the first. With neither playing,
+    /// the one being shown stays.
+    /// </summary>
+    internal static int SameApp(IReadOnlyList<(string Id, bool Playing)> sessions, int picked, int shown) =>
+        picked >= 0 && shown >= 0 && !sessions[picked].Playing && sessions[shown].Id == sessions[picked].Id ? shown : picked;
+
+    /// <summary>A hidden app's name as it is saved: the one name that is translated is kept in English.</summary>
+    internal static string Saved(string name) => name.Equals(Lang.T("Media Player"), StringComparison.OrdinalIgnoreCase) ? "Media Player" : name;
+
+    /// <summary>Whether two names mean the same app. A translated name saved by an earlier version still counts.</summary>
+    internal static bool SameName(string a, string b) => Saved(a).Equals(Saved(b), StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsHidden(string name) => Hub.Settings.Island.HiddenPlayers.Any(n => SameName(n, name));
 
     /// <summary>Leave an app out of everything WinOrbit shows about music, or bring it back. "Pause everything" still pauses it.</summary>
     internal void Hide(string name, bool hide)
     {
         if (name.Length == 0) return;
         var hidden = Hub.Settings.Island.HiddenPlayers;
-        hidden.RemoveAll(n => n.Equals(name, StringComparison.OrdinalIgnoreCase));
-        if (hide) hidden.Add(name);
+        hidden.RemoveAll(n => SameName(n, name));
+        if (hide) hidden.Add(Saved(name));
         Hub.Store.Save();
         Choose(true);
     }
@@ -607,7 +621,7 @@ public sealed class MediaService : IPlayer
     };
 
     // Fallback when no media session exists: the standard hardware media keys.
-    private static void Key(byte vk)
+    internal static void Key(byte vk)
     {
         Native.keybd_event(vk, 0, 1, UIntPtr.Zero);
         Native.keybd_event(vk, 0, 3, UIntPtr.Zero);

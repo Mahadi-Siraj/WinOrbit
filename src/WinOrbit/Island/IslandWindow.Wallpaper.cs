@@ -43,6 +43,8 @@ public partial class IslandWindow
     private Grid? _wpTop;
     private System.Windows.Controls.Primitives.UniformGrid? _wpWrap;
     private double _wpTileHeight = 72;
+    private IReadOnlyList<WallpaperScreen> _wpScreens = [];
+    private IReadOnlyList<string> _wpPictures = [];   // with no one picture to name: those of the screens asked about
 
     private bool WallpaperTabLive => _expanded && _tab == "wallpaper" && IsVisible;
 
@@ -135,9 +137,10 @@ public partial class IslandWindow
             var slideshow = await WallpaperControl.SlideshowRunningAsync();
             if (ct.IsCancellationRequested) return;
             _wpSlideshow = slideshow;
+            _wpScreens = screens;
             _wpScreenId = screens.Any(s => s.Id == S.WallpaperScreen) ? S.WallpaperScreen : null;
             if (screens.Count > 1) AddScreenChooser(screens);
-            var current = await WallpaperControl.CurrentAsync(_wpScreenId);
+            var current = await ReadWallpaperAsync();
             if (ct.IsCancellationRequested) return;
             if (!_wpBusy) { _wpCurrent = current; _wpWanted = current; }
 
@@ -220,11 +223,27 @@ public partial class IslandWindow
         foreach (var (path, tile) in _wpTiles) SetWallpaperRing(tile, string.Equals(path, _wpWanted, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>The picture of the screens asked about; when there is no single one, notes what each of them shows.</summary>
+    private async Task<string?> ReadWallpaperAsync()
+    {
+        var current = await WallpaperControl.CurrentAsync(_wpScreenId);
+        // Windows also remembers pictures for screens that are unplugged: those don't count.
+        _wpPictures = current is not null || _wpScreenId is not null ? []
+            : [.. (await WallpaperControl.EachAsync()).Where(e => _wpScreens.Any(s => s.Id == e.Screen)).Select(e => e.Path)];
+        return current;
+    }
+
+    /// <summary>What to call the wallpaper: its file, or, with no single picture, whether the screens differ or there is none at all.</summary>
+    internal static string WallpaperName(string? current, int screens, IReadOnlyList<string> pictures) =>
+        current is not null ? Path.GetFileName(current)
+        : pictures.Count == 0 ? Lang.T("Solid colour")
+        : screens == 1 ? Path.GetFileName(pictures[0]) : Lang.T("Different pictures on each screen");
+
     private void UpdateWallpaperHero()
     {
         if (_wpHeroName is null || _wpHero is null) return;
         var path = _wpCurrent;
-        _wpHeroName.Text = path is null ? Lang.T("Different pictures on each screen") : Path.GetFileName(path);
+        _wpHeroName.Text = WallpaperName(path, _wpScreens.Count, _wpPictures);
         System.Windows.Automation.AutomationProperties.SetName(_wpHeroName, Lang.F($"Current wallpaper: {_wpHeroName.Text}"));
         if (string.Equals(path, _wpHeroPath, StringComparison.OrdinalIgnoreCase)) return;
         _wpHeroPath = path;
@@ -288,9 +307,7 @@ public partial class IslandWindow
     }
 
     /// <summary>Drops every thumbnail, cancels loading and stops following the desktop. Called when another tab shows or the panel closes.</summary>
-    private void ReleaseWallpaperThumbs() => ReleaseWallpaperThumbs(false);
-
-    private void ReleaseWallpaperThumbs(bool keepDemo)
+    private void ReleaseWallpaperThumbs(bool keepDemo = false)
     {
         if (!keepDemo) _wpDemo = false;
         if (_wpCts is not null) { _wpCts.Cancel(); _wpCts.Dispose(); _wpCts = null; }
@@ -352,9 +369,11 @@ public partial class IslandWindow
         MarkWallpaperTile();
         UpdateWallpaperHero();
         UpdateWallpaperNote(problem);
-        if (_wpChanged && _wpUndoButton is not null && (_wpUndo.Any || _wpEach.Count > 0))
+        // With no picture before there is nothing to go back to: forget the change, or no later one would offer Undo.
+        if (_wpChanged && !_wpUndo.Any && _wpEach.Count == 0) EndWallpaperUndo(null, EventArgs.Empty);
+        else if (_wpChanged)
         {
-            _wpUndoButton.Visibility = Visibility.Visible;
+            if (_wpUndoButton is not null) _wpUndoButton.Visibility = Visibility.Visible;   // the tab may have been left meanwhile
             _wpUndoTimer ??= new DispatcherTimer(DispatcherPriority.Background, Dispatcher) { Interval = TimeSpan.FromSeconds(10) };
             _wpUndoTimer.Tick -= EndWallpaperUndo;
             _wpUndoTimer.Tick += EndWallpaperUndo;
@@ -412,7 +431,7 @@ public partial class IslandWindow
 
     private async Task RefreshWallpaperCurrentAsync()
     {
-        var current = await WallpaperControl.CurrentAsync(_wpScreenId);
+        var current = await ReadWallpaperAsync();
         if (!WallpaperTabLive || _wpBusy) return;
         _wpCurrent = current; _wpWanted = current;
         MarkWallpaperTile();

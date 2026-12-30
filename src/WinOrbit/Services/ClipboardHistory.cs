@@ -277,9 +277,11 @@ public sealed class ClipboardHistory
         if (!_settings().ClipboardHistory || !_items.Contains(item)) return;
         if (item.Kind is not (ClipKind.Text or ClipKind.Link)) return;   // only text is ever written to disk
         item.Pinned = !item.Pinned;
+        if (!item.Pinned) item.At = DateTime.Now;   // its time to be forgotten counts from here
         _store.Data.ClipPins = _items.Where(i => i.Pinned && i.Kind is ClipKind.Text or ClipKind.Link).Select(i => i.Text).ToList();
         _store.SaveData();
         Changed?.Invoke();
+        Expire();
     }
 
     public void Remove(ClipItem item)

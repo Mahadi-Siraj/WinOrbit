@@ -95,7 +95,7 @@ internal sealed class CountdownWidget : WidgetView
         var left = (span.To - today).Days;
         var (figure, word) = Say(left);
         _date = Day(span.To);
-        double across = ActualWidth > 0 ? ActualWidth + 2 * Inset : Instance.Width, down = ActualHeight > 0 ? ActualHeight + 2 * Inset : Instance.Height;
+        double across = Across, down = Down;
         bool wide = across >= 280 && down < 230, tall = down >= 230;
         var name = WidgetLook.Caps(title.Length > 0 ? title : "Countdown", 10.5, "T.Text");
         name.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -133,7 +133,6 @@ internal sealed class CountdownWidget : WidgetView
             }
             else _body.AddRow(count, GridLength.Auto);
         }
-        ToolTip = null;
         AutomationProperties.SetName(this, Lang.F($"Countdown. {(title.Length > 0 ? title + ", " : "")}{figure}{(word.Length > 0 ? " " + word : "")}, {_date}"));
     }
 

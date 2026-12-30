@@ -80,7 +80,6 @@ internal readonly record struct WordBeat(string Text, double Shown, double At, d
 internal sealed class BigWordStage : LyricStage
 {
     private const double Pop = 0.2, Settle = 0.28, Fade = 0.45, Ink = 0.72;
-    private static readonly FontFamily Serif = new("Sitka Display, Constantia, Georgia");
 
     private WordBeat[] _beats = [];
     private readonly Dictionary<int, Word> _shown = new();
@@ -161,7 +160,7 @@ internal sealed class BigWordStage : LyricStage
             // Small words are drawn at their own size, so they are sharp at rest.
             var label = Math.Max(15, full * 0.15);
             var before = Small(text, family, FontWeights.SemiBold, label, room, dpi, FontStyles.Normal);
-            var next = Small(text, Serif, FontWeights.Normal, label * 1.3, room, dpi, FontStyles.Italic);
+            var next = Small(text, MusicParts.Serif, FontWeights.Normal, label * 1.3, room, dpi, FontStyles.Italic);
             _small = before.Size / big.Size;
             using (var dc = _before.RenderOpen()) before.Draw(dc);
             using (var dc = _next.RenderOpen()) next.Draw(dc);

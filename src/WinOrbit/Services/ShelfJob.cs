@@ -70,7 +70,7 @@ public sealed partial class FileShelf
                 files.Add(to);
             }
             Job = null;
-            AddPaths(files);   // at once: anything in these folders that isn't on the shelf is tidied away
+            AddPaths(files);
             return made with { Files = files };
         }
         catch (OperationCanceledException) { return new(ShelfEnd.Cancelled, []); }

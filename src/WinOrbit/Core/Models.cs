@@ -132,6 +132,8 @@ public sealed class IslandSettings
     internal const int LatestTabs = 3;
     /// <summary>Per-display offsets, keyed by device name, used when Monitor is "all".</summary>
     public Dictionary<string, double[]> PerMonitorOffset { get; set; } = new();
+    /// <summary>To the middle of an edge, on every display. The distance from the edge stays.</summary>
+    public void MoveTo(string edge) { Edge = edge; OffsetX = 0; PerMonitorOffset.Clear(); }
     public double Scale { get; set; } = 1.0;
     public double Opacity { get; set; } = 1.0;
     /// <summary>"Glass" (wallpaper-sampled), "Smoked" (dense tint), "Solid" (opaque theme colour) or "Black" (plain true black).</summary>
@@ -274,7 +276,6 @@ public sealed class GeneralSettings
 {
     /// <summary>The language of WinOrbit's own words ("es"), or "auto" for the one Windows is in. Read by <see cref="Lang"/> before the rest.</summary>
     public string Language { get; set; } = "auto";
-    public bool RunAtStartup { get; set; }
     public bool CloseToTray { get; set; } = true;
     public bool ReducedMotion { get; set; }
     public bool PauseInFullscreen { get; set; } = true;
@@ -356,7 +357,6 @@ public sealed class GeneralSettings
     [JsonIgnore] public bool Advanced => ShowAdvanced ?? true;
     /// <summary>A colour chosen for one subject on the island (Design/SubjectColours.cs): "#RRGGBB" or "accent". Missing: automatic.</summary>
     public Dictionary<string, string> SubjectColours { get; set; } = new();
-    public bool FirstRunDone { get; set; }
 }
 
 /// <summary>Where the PC is, as typed in Settings › Your place; without it the weather's place is used. Never sent anywhere.</summary>

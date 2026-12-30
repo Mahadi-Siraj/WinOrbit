@@ -25,6 +25,24 @@ internal static partial class PrayerCommand
         });
     }
 
+    /// <summary>The row for an answer that needs a place when none is chosen.</summary>
+    internal static LauncherItem ChoosePlace(string key, string title, string glyph, double score) => new()
+    {
+        Kind = ItemKind.Calc, Key = key, Title = title, Subtitle = Lang.T("Choose a place first · Enter opens the setting"), Glyph = glyph, Score = score,
+        Run = () => App.Current.ShowSetting("settings", "Your place")
+    };
+
+    /// <summary>The next Friday's Dhuhr that is still ahead, today included, or null when there are no times.</summary>
+    internal static DateTime? NextJumuah(DateTime now, Func<DateTime, DateTime[]?> day)
+    {
+        for (var d = 0; d <= 7; d++)
+        {
+            var date = now.Date.AddDays(d);
+            if (date.DayOfWeek == DayOfWeek.Friday && day(date) is { } t && t[(int)Prayer.Dhuhr] > now) return t[(int)Prayer.Dhuhr];
+        }
+        return null;
+    }
+
     internal static LauncherItem? Item(string query)
     {
         var (asks, asked) = Read(query);
@@ -37,13 +55,15 @@ internal static partial class PrayerCommand
             };
         var now = DateTime.Now;
         if (Here.Place is null)
-            return new LauncherItem
-            {
-                Kind = ItemKind.Calc, Key = "prayer", Title = Lang.T("Prayer times"), Subtitle = Lang.T("Choose a place first · Enter opens the setting"), Glyph = Design.Glyph.Clock, Score = 10_000,
-                Run = () => App.Current.ShowSetting("settings", "Your place")
-            };
+            return ChoosePlace("prayer", Lang.T("Prayer times"), Design.Glyph.Clock, 10_000);
         if (Prayers.On(now) is not { } times || Prayers.Around(now).Next is not { } next) return null;
-        if (asked is { } p)
+        var jumuah = query.Contains("jum", StringComparison.OrdinalIgnoreCase);
+        if (jumuah)
+        {
+            if (NextJumuah(now, Prayers.On) is not { } friday) return null;
+            next = (Prayer.Dhuhr, friday);
+        }
+        else if (asked is { } p)
         {
             var at = times[(int)p];
             if (at <= now && Prayers.On(now.AddDays(1)) is { } tomorrow) at = tomorrow[(int)p];
@@ -51,9 +71,11 @@ internal static partial class PrayerCommand
         }
         var name = PrayerTimes.Name(next.Prayer, next.At.DayOfWeek);
         var all = string.Join(" · ", times.Select((t, i) => $"{PrayerTimes.Name((Prayer)i, t.DayOfWeek)} {Prayers.Time(t)}"));
+        // A Friday days away is named, not counted in hours.
+        var title = jumuah && next.At.Date != now.Date ? $"{name} {Fmt.On(next.At, "dddd")} {Prayers.Time(next.At)}" : $"{name} {Prayers.Time(next.At)}, {PrayerTimes.In(next.At - now)}";
         return new LauncherItem
         {
-            Kind = ItemKind.Calc, Key = "prayer", Title = $"{name} {Prayers.Time(next.At)}, {PrayerTimes.In(next.At - now)}", Subtitle = all, Glyph = Design.Glyph.Clock, Score = 10_000, Copies = true,
+            Kind = ItemKind.Calc, Key = "prayer", Title = title, Subtitle = all, Glyph = Design.Glyph.Clock, Score = 10_000, Copies = true,
             Run = () => System.Windows.Clipboard.SetText(all)
         };
     }

@@ -307,7 +307,7 @@ public sealed class WelcomeFlow : Border
         root.Children.Add(Kit.Row("Screen edge", "You can also drag the island to any edge.", Kit.Segmented(Island.IslandWindow.Edges, Math.Max(0, Array.IndexOf(Island.IslandWindow.Edges, Hub.Settings.Island.Edge)), i =>
         {
             var island = Hub.Settings.Island;
-            island.Edge = Island.IslandWindow.Edges[i]; island.OffsetX = 0; island.PerMonitorOffset.Clear();
+            island.MoveTo(Island.IslandWindow.Edges[i]);
             LookDesk.Moved();
         }, "Screen edge"), false, Glyph.Monitor));
         return root;
@@ -347,7 +347,6 @@ public sealed class WelcomeFlow : Border
         string? problem;
         try { problem = await WindowsIntegration.Startup.SetAsync(on); }
         catch (Exception ex) { problem = ex.Message; }
-        Hub.Settings.General.RunAtStartup = WindowsIntegration.Startup.Enabled;
         Hub.Store.Save();
         if (problem is not null) Dialogs.Message("Start with Windows", problem);
     }
@@ -373,8 +372,9 @@ public sealed class WelcomeFlow : Border
     }
 
     /// <summary>A choice card: the content, with an accent ring and a tick when it's the one picked.</summary>
-    private static Button Choice(UIElement content, bool selected, string name, Action pick, double width = double.NaN)
+    private static Button Choice(UIElement content, bool selected, string name, Action pick)
     {
+        name = Lang.T(name);
         var grid = new Grid();
         grid.Children.Add(content);
         if (selected)
@@ -384,7 +384,6 @@ public sealed class WelcomeFlow : Border
             grid.Children.Add(tick);
         }
         var b = new Button { Margin = new Thickness(6), Padding = new Thickness(12), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Top, Content = grid, ToolTip = name };
-        if (!double.IsNaN(width)) b.Width = width + 26;
         System.Windows.Automation.AutomationProperties.SetName(b, name);
         if (selected)
         {

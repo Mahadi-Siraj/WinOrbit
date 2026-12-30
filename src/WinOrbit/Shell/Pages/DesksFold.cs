@@ -37,7 +37,7 @@ public sealed partial class SettingsPage
 
     private static FrameworkElement DeskCard(SavedDesk desk, List<SavedDesk> desks, Action keep)
     {
-        var run = new WindowPlaces.Run(desk) { Over = true };
+        var run = new WindowPlaces.Run(desk);
         Array.Fill(run.Landed, true);
         var open = new Button { Content = new DeskMap(run, 184, 104), Padding = new Thickness(6), Height = double.NaN, ToolTip = Lang.T("Put these windows back"), HorizontalAlignment = HorizontalAlignment.Left };
         AutomationProperties.SetName(open, Lang.F($"Open desk {desk.Name}: {DeskCommand.Says(desk)}"));

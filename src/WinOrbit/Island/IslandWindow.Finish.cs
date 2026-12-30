@@ -91,9 +91,12 @@ public partial class IslandWindow
         show();
     }
 
-    private void PayOwedSoon()
+    private void PayOwedSoon() => Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () => { PayOwed(); TellUse(); });
+
+    /// <summary>A camera, microphone or location use that began while the island was busy is said once it is free again.</summary>
+    private void TellUse()
     {
-        if (_owed.Count > 0 || Waits.Items.Count > 0) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, PayOwed);
+        if (CanSay && !_card && !_flying && !_alertInBubble && CPeek.Visibility != Visibility.Visible && CHud.Visibility != Visibility.Visible) UpdatePrivacyDot();
     }
 
     /// <summary>An ending is worth showing late for ten minutes; after that it is history.</summary>

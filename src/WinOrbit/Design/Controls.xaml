@@ -150,7 +150,7 @@
                             <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource R.Control}" SnapsToDevicePixels="True"/>
                             <Border x:Name="sheen" CornerRadius="{DynamicResource R.Control}" Background="{DynamicResource T.Sheen}" Margin="1" IsHitTestVisible="False"/>
-                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"/>
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Margin="{TemplateBinding Padding}"/>
                         </Grid>
                     </d:ActionSurface>
                     <ControlTemplate.Triggers>
@@ -190,7 +190,7 @@
                             <Border x:Name="bd" Background="{DynamicResource T.Accent}" CornerRadius="{DynamicResource R.Control}" SnapsToDevicePixels="True"/>
                             <Border CornerRadius="{DynamicResource R.Control}" Background="{DynamicResource T.Gloss}" IsHitTestVisible="False"/>
                             <Border CornerRadius="{DynamicResource R.Control}" BorderThickness="1" BorderBrush="{DynamicResource T.SelectionRim}" IsHitTestVisible="False"/>
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
                         </Grid>
                     </d:ActionSurface>
                     <ControlTemplate.Triggers>
@@ -983,7 +983,8 @@
             </Setter.Value>
         </Setter>
     </Style>
-    <Style TargetType="Separator">
+    <!-- Menus give their dividers this key's style, not the one for every Separator. -->
+    <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator">
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Separator">
@@ -1009,7 +1010,7 @@
                                 </Grid.ColumnDefinitions>
                                 <ContentPresenter ContentSource="Icon" VerticalAlignment="Center" HorizontalAlignment="Left"/>
                                 <TextBlock x:Name="check" Text="&#xE73E;" FontFamily="{StaticResource F.Icons}" FontSize="12" VerticalAlignment="Center" Visibility="Collapsed" Foreground="{DynamicResource T.Accent}"/>
-                                <ContentPresenter Grid.Column="1" ContentSource="Header" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                                <ContentPresenter Grid.Column="1" ContentSource="Header" VerticalAlignment="Center"/>
                                 <TextBlock x:Name="keys" Grid.Column="2" Text="{TemplateBinding InputGestureText}" FontSize="11" Margin="22,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource T.Text2}"/>
                                 <TextBlock x:Name="arrow" Grid.Column="2" Text="&#xE76C;" FontFamily="{StaticResource F.Icons}" FontSize="10" Margin="14,0,0,0"
                                            VerticalAlignment="Center" Visibility="Collapsed" Foreground="{DynamicResource T.Text2}"/>

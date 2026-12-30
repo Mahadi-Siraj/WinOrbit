@@ -15,7 +15,6 @@ public sealed class ShelfItem
     public ShelfKind Kind { get; set; }
     public string Path { get; set; } = "";
     public string Text { get; set; } = "";
-    public DateTime Added { get; set; } = DateTime.Now;
 }
 
 /// <summary>
@@ -74,7 +73,7 @@ public sealed partial class FileShelf
         try
         {
             Directory.CreateDirectory(Folder);
-            var path = System.IO.Path.Combine(Folder, ImageName(DateTime.Now));
+            var path = UniqueFile(Folder, ImageName(DateTime.Now), File.Exists);   // two pastes in one second
             using (var fs = File.Create(path))
             {
                 var enc = new PngBitmapEncoder();

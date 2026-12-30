@@ -78,12 +78,21 @@ public partial class MainWindow : Window
         IsVisibleChanged += (_, _) =>
         {
             // Pages with live data stop all work while the window is hidden.
-            if (!IsVisible) _current?.Leave(); else _current?.Enter();
+            if (!IsVisible) _current?.Leave();
+            else
+            {
+                _current?.Enter();
+                UpdateOptionalPages();
+            }
         };
         Scroller.AddHandler(ManipulationCompletedEvent, new EventHandler<ManipulationCompletedEventArgs>(OnPageReleased), true);
         PreviewKeyDown += OnKeys;
-        SearchBox.GotKeyboardFocus += (_, _) => { if (!SettingsSearch.Learned) ReadPages(); };
-        IsVisibleChanged += (_, _) => { if (IsVisible) UpdateOptionalPages(); };
+        SearchBox.GotKeyboardFocus += (_, _) =>
+        {
+            if (!SettingsSearch.Learned) ReadPages();
+            // The list closes when the box loses the keyboard, to another window too: bring it back for what is still typed.
+            if (!SearchPopup.IsOpen && SearchBox.Text.Trim().Length >= 2) RenderHits();
+        };
         UpdateProfileChip();
         UpdateOptionalPages();
         Navigate("home");
@@ -286,7 +295,7 @@ public partial class MainWindow : Window
         UpdateProfileChip();
     }
 
-    private void ApplyBackdrop()
+    internal void ApplyBackdrop()
     {
         var hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd == IntPtr.Zero) return;
@@ -302,8 +311,6 @@ public partial class MainWindow : Window
         FallbackGlass.SampleWallpaper = !_systemBackdrop;
         Tint.Opacity = _systemBackdrop ? 1 : 0.6;
     }
-
-    public void RefreshBackdrop() => ApplyBackdrop();
 
     /// <summary>What Windows does for an ordinary window and not for a layered one: round corners, a thin edge, a maximised size that leaves the taskbar free.</summary>
     private void DrawLayered()
@@ -395,10 +402,10 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Rebuild the current page (after an import or a profile switch changed what it shows).</summary>
     /// <summary>Back to the start of the page, for a flow that shows its next step in the same place.</summary>
     internal void ToTop() => Scroller.ScrollToTop();
 
+    /// <summary>Rebuild the current page (after an import or a profile switch changed what it shows).</summary>
     public void Reload()
     {
         var offset = Scroller.VerticalOffset;

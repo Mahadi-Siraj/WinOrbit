@@ -36,6 +36,15 @@ public class TrackerTests
         Assert.Contains(Day, days);
     }
 
+    [Fact]
+    public void A_goal_turned_to_a_week_and_back_is_the_same_goal()
+    {
+        for (var day = 15; day <= 510; day += 15)
+            Assert.Equal(day, WinOrbit.Day.TrackerDesk.SwitchedGoal(WinOrbit.Day.TrackerDesk.SwitchedGoal(day, true), false));
+        Assert.Equal(15, WinOrbit.Day.TrackerDesk.SwitchedGoal(30, false));   // a small week is still a goal
+        Assert.Equal(0, WinOrbit.Day.TrackerDesk.SwitchedGoal(0, true));
+    }
+
     /// <summary>English, so that numbers read the same on every PC.</summary>
     private static void English(Action act)
     {

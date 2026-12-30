@@ -104,5 +104,23 @@ public class SmallFixTests
         Assert.Equal(new DateTime(2026, 3, 17), chosen);
     });
 
+    [Fact]
+    public void The_clock_wakes_just_after_the_minute()
+    {
+        Assert.Equal(TimeSpan.FromMilliseconds(29_140), IslandWindow.UntilNextMinute(new DateTime(2026, 1, 1, 12, 0, 30, 900)));
+        Assert.Equal(TimeSpan.FromMilliseconds(60_040), IslandWindow.UntilNextMinute(new DateTime(2026, 1, 1, 12, 0, 0, 0)));
+    }
+
     private static List<Press> Days(MonthView month) => month.Children.OfType<Panel>().SelectMany(p => p.Children.OfType<Press>()).ToList();
+
+    [Fact]
+    public void Only_the_usual_shortcut_is_swapped_for_a_free_one()
+    {
+        var claimed = new List<string>();
+        bool Claim(string s) { claimed.Add(s); return s == "B"; }
+        Assert.Null(App.Fallback("Ctrl+Alt+P", "Alt+Space", ["A", "B"], Claim));
+        Assert.Empty(claimed);   // asking would have registered it
+        Assert.Equal("B", App.Fallback("Alt+Space", "Alt+Space", ["A", "B", "C"], Claim));
+        Assert.Equal(["A", "B"], claimed);
+    }
 }

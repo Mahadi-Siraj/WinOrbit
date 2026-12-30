@@ -50,6 +50,12 @@ public class OwnWordsTests
     [InlineData("start study")]
     public void A_phrase_is_understood_whatever_the_pc_is_doing(string step) => Assert.True(OwnWords.Understood(step, Kinds, true, () => ["Discord"]));
 
+    /// <summary>The list has these only during a rest, so a word holding one must be understood outside it too.</summary>
+    [Theory]
+    [InlineData("End quiet")]
+    [InlineData("Bring the island back")]
+    public void The_way_out_of_a_rest_is_always_a_step(string step) => Assert.Equal(StepKind.Action, OwnWords.Read(step, []).Kind);
+
     [Fact]
     public void Only_phrases_that_mean_something_are_understood()
     {

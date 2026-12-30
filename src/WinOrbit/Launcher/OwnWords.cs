@@ -98,7 +98,8 @@ internal static partial class OwnWords
     [
         ["Switch to light mode", "Switch to dark mode"], ["Turn night light on", "Turn night light off"], ["Keep the PC awake", "Stop keeping the PC awake"],
         ["Show widgets", "Hide widgets"], ["Mute microphone", "Unmute microphone"], ["Magnifying lens", "Close the magnifying lens"],
-        ["Sleep timer: stop the music in 30 min", "Stop the sleep timer"], ["Record the screen"]
+        ["Sleep timer: stop the music in 30 min", "Stop the sleep timer"], ["Record the screen"],
+        ["Quiet for an hour", "End quiet"], ["Hide the island for an hour", "Bring the island back"]
     ];
     /// <summary>Away from the launcher's list while the screen is being recorded.</summary>
     private const string Shot = "Take a screenshot";

@@ -145,7 +145,9 @@ public static class Units
         var a = Table.FirstOrDefault(u => u.Names.Contains(from));
         var b = Table.FirstOrDefault(u => u.Names.Contains(to));
         if (a.Names is null || b.Names is null || a.Group != b.Group) return false;
-        result = $"{Calculator.Format(Math.Round(value * a.Factor / b.Factor, 6))} {to}";
+        var v = value * a.Factor / b.Factor;
+        // Six places tidy the sum; a tiny result would be rounded away, so it is left to Format.
+        result = $"{Calculator.Format(Math.Abs(v) >= 0.001 ? Math.Round(v, 6) : v)} {to}";
         return true;
     }
 

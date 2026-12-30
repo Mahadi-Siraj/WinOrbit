@@ -146,6 +146,9 @@ public partial class IslandWindow
         menu.Items.Add(new MenuItem { Header = Lang.F($"Open {n.App}") }.With(m => m.Click += (_, _) => { WinNotifications.Open(n); Collapse(); }));
         menu.Items.Add(new MenuItem { Header = muted ? Lang.F($"Pop up again for {n.App}") : Lang.F($"Don't pop up for {n.App}") }.With(m => m.Click += (_, _) => { MuteApp(n.App, !muted); }));
         menu.Items.Add(new MenuItem { Header = DismissName(pile.Count) }.With(m => m.Click += (_, _) => _ = Dismiss(pile, Hub.Island.Notes.Session)));
+        // The island stays open while the menu does, as for the Day tab's.
+        menu.Opened += (_, _) => _dayMenu = menu;
+        menu.Closed += (_, _) => { if (_dayMenu != menu) return; _dayMenu = null; ArmCollapse(); };
         row.ContextMenu = menu;
 
         System.Windows.Automation.AutomationProperties.SetName(row, Lang.F($"Open {n.App}"));

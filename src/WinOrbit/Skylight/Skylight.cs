@@ -4,7 +4,6 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
@@ -320,7 +319,8 @@ public sealed class Skylight : ScreenWindow
         // A whole day is a jump: gliding there would race the sun across.
         if (Math.Abs(minutes) >= 1440) { Hold(_goal); Paint(quick: false); return; }
         _moved.Restart();
-        Motion.To(this, ShiftProperty, _goal, 260, null, () => Settled(_goal));
+        var goal = _goal;   // the one this glide is for: a later one must not be cut short when this one ends
+        Motion.To(this, ShiftProperty, goal, 260, null, () => Settled(goal));
     }
     private double _goal;
 

@@ -46,8 +46,8 @@ public partial class IslandWindow
         {
             _satTimer.Stop();
             if (Satellite.IsMouseOver) { _satTimer.Interval = TimeSpan.FromSeconds(1); _satTimer.Start(); }   // being read
-            else if (_second is not null) { _alertInBubble = false; _satClick = null; ShowSecond(); }   // the alert hands the bubble back
-            else EndSatellite();
+            else if (_second is not null) { _alertInBubble = false; _satClick = null; ShowSecond(); PayOwedSoon(); }   // the alert hands the bubble back
+            else { EndSatellite(); PayOwedSoon(); }
         };
         // Clicking the bubble opens the island, like clicking the capsule.
         Satellite.MouseLeftButtonDown += (_, e) => e.Handled = true;
@@ -418,7 +418,7 @@ public partial class IslandWindow
                 SatArt.Background = null;
                 SatActGlyph.Text = Glyph.Download;
                 SatActGlyph.Visibility = Visibility.Visible;
-                tip = Lang.F($"Downloading · {_downloads.Active?.Name}");
+                tip = Lang.F($"Downloading · {_downloads.Active}");
                 break;
             case "app" or "app2":
                 tip = ShowSecondActivity(id);

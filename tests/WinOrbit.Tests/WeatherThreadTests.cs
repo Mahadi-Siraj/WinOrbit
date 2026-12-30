@@ -29,6 +29,16 @@ public class WeatherThreadTests
     }
 
     [Fact]
+    public void Just_under_zero_is_not_minus_zero()
+    {
+        using var json = System.Text.Json.JsonDocument.Parse("""{"current":{"temperature_2m":-0.3,"apparent_temperature":-2.4,"wind_speed_10m":1,"weather_code":0},"daily":{"time":["2026-12-30"],"temperature_2m_max":[-0.0],"temperature_2m_min":[-0.4],"weather_code":[0]}}""");
+        var r = WeatherService.Parse(json.RootElement);
+        Assert.Equal("0", $"{r.Temperature:0}");
+        Assert.Equal(-2.4, r.Feels);
+        Assert.Equal("0 0", $"{r.Days[0].Max:0} {r.Days[0].Min:0}");
+    }
+
+    [Fact]
     public void The_curve_never_shows_a_temperature_the_forecast_does_not_have()
     {
         double[] y = [10, 10, 14, 30, 30, 12, 5, 5, 6];
@@ -92,5 +102,16 @@ public class WeatherThreadTests
         Assert.Equal("", WeatherGlimpse.Of(new WeatherDay(Noon.Date, 5, 9, 3), true, false).Small);
         Assert.Equal("Dry · sun 05:10–20:40", WeatherGlimpse.Of(new WeatherDay(Noon.Date, 5, 9, 0, 0, Noon.Date.AddMinutes(310), Noon.Date.AddMinutes(1240)), true, true).Small);
         Assert.Equal("Dry", WeatherGlimpse.Of(new WeatherDay(Noon.Date, 5, 9, 0, 0, DateTime.MinValue, DateTime.MinValue), true, true).Small);
+    }
+
+    [Fact]
+    public void A_sunset_the_forecast_left_out_is_not_announced()
+    {
+        var day = new DateTime(2026, 12, 30);
+        string? Event(DateTime sunrise, DateTime sunset) => WinOrbit.Island.WeatherGlimpse.SunEvent(
+            new WeatherReport { Days = [new WeatherDay(day, 0, 0, 0, Sunrise: sunrise, Sunset: sunset)] }, true);
+        Assert.Null(Event(day.AddHours(7), DateTime.MinValue));
+        Assert.Null(Event(DateTime.MinValue, DateTime.MinValue));
+        Assert.NotNull(Event(day.AddHours(7), day.AddHours(16)));
     }
 }

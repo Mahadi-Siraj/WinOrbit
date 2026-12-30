@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using WinOrbit.Wallpaper;
 
@@ -120,17 +119,23 @@ public sealed class Ring : FrameworkElement
         if (v <= 0.001) return;
         var pen = new Pen(Ink ?? TryFindResource("T.Accent") as Brush ?? Brushes.DodgerBlue, Thickness) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
         if (v >= 0.999) { dc.DrawEllipse(null, pen, c, r, r); return; }
-        var angle = v * 2 * Math.PI;
+        dc.DrawGeometry(null, pen, Arc(c, r, v));
+    }
+
+    /// <summary>The arc from twelve o'clock, clockwise, over this fraction of the circle (just short of all of it at most).</summary>
+    internal static Geometry Arc(Point c, double r, double fraction)
+    {
+        var angle = Math.Min(fraction, 0.9999) * 2 * Math.PI;
         var start = new Point(c.X, c.Y - r);
         var end = new Point(c.X + r * Math.Sin(angle), c.Y - r * Math.Cos(angle));
         var g = new StreamGeometry();
         using (var ctx = g.Open())
         {
             ctx.BeginFigure(start, false, false);
-            ctx.ArcTo(end, new Size(r, r), 0, v > 0.5, SweepDirection.Clockwise, true, true);
+            ctx.ArcTo(end, new Size(r, r), 0, angle > Math.PI, SweepDirection.Clockwise, true, true);
         }
         g.Freeze();
-        dc.DrawGeometry(null, pen, g);
+        return g;
     }
 }
 
@@ -331,9 +336,7 @@ public static class Ui
             "disk" => Color.FromRgb(0xA7, 0x8B, 0xFA),
             _ => Color.FromRgb(0x7D, 0xD3, 0xFC),
         };
-        var b = new SolidColorBrush(c);
-        b.Freeze();
-        return b;
+        return c.Solid();
     }
 
     public static string MetricIcon(string id) => id switch

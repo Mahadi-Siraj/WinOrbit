@@ -44,7 +44,7 @@ public abstract class WidgetView : Grid
 
     protected void Save() => Hub.Store.Save();
 
-    protected static MenuItem Item(string header, Action click, bool isChecked = false)
+    protected internal static MenuItem Item(string header, Action click, bool isChecked = false)
     {
         var m = new MenuItem { Header = Lang.T(header), IsChecked = isChecked };
         m.Click += (_, _) => click();

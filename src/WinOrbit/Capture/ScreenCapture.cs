@@ -183,7 +183,7 @@ public static class ScreenCapture
         Clipboard.SetDataObject(data, true);
     });
 
-    private static BitmapSource Thumb(BitmapSource picture)
+    internal static BitmapSource Thumb(BitmapSource picture)
     {
         var scale = Math.Min(1, 160.0 / Math.Max(1, Math.Max(picture.PixelWidth, picture.PixelHeight)));
         var t = new TransformedBitmap(picture, new ScaleTransform(scale, scale));

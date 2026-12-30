@@ -129,7 +129,7 @@ public partial class IslandWindow
             (_pressOffsetX, _pressOffsetY) = Offset();
             _pressHand = _pressOffsetX;
             _handAlong = _handAway = _handAlongSpeed = _handAwaySpeed = _alongSpeed = _awaySpeed = 0;
-            Radius = CollapsedRadius;
+            if (!_card) Radius = CollapsedRadius;   // a card keeps its own corners
             ApplyShape();
             Place();
             ShowSeat();
@@ -227,7 +227,7 @@ public partial class IslandWindow
         var centred = !OffCentre && _pressOffsetX != 0 && !S.KeepCentred;
         if (centred && glided) Caught();
         _seat?.Leave(centred);
-        if (centred) Peek(Glyph.Check, Lang.T("Centred"), 1.0);
+        if (centred && !_card) Peek(Glyph.Check, Lang.T("Centred"), 1.0);   // a note would close the card
         else if (OffCentre && !_expanded && !_card && Math.Abs(Offset().X - _pressOffsetX) >= 1) OfferCentre();
     }
 

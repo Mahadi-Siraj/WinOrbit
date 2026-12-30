@@ -104,6 +104,7 @@ internal sealed class MusicBackdrop : Grid
         BitmapSource? picture = null, swirl = null;
         if (kind == "picture")
         {
+            if (_missed != (string)wanted.Item2!) Failed = false;   // another choice: not known to be broken yet
             var dpi = VisualTreeHelper.GetDpi(this);
             int wide = (int)(Math.Max(SystemParameters.PrimaryScreenWidth, ActualWidth) * dpi.DpiScaleX), high = (int)(Math.Max(SystemParameters.PrimaryScreenHeight, ActualHeight) * dpi.DpiScaleY);
             try { picture = await Task.Run(() => Own(file, wide, high)); }

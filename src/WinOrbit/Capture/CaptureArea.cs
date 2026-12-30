@@ -29,10 +29,11 @@ internal static class CaptureArea
             return new Rect(x, y, start.Width, start.Height);
         }
         double l = start.Left, t = start.Top, r = start.Right, b = start.Bottom;
-        if (grab.Contains('l')) l = Math.Clamp(l + by.X, bounds.Left, r - min);
-        if (grab.Contains('r')) r = Math.Clamp(r + by.X, l + min, bounds.Right);
-        if (grab.Contains('t')) t = Math.Clamp(t + by.Y, bounds.Top, b - min);
-        if (grab.Contains('b')) b = Math.Clamp(b + by.Y, t + min, bounds.Bottom);
+        // An area smaller than the minimum can stand against the screen's edge: the edge wins, so the limits never cross.
+        if (grab.Contains('l')) l = Math.Clamp(l + by.X, bounds.Left, Math.Max(bounds.Left, r - min));
+        if (grab.Contains('r')) r = Math.Clamp(r + by.X, Math.Min(bounds.Right, l + min), bounds.Right);
+        if (grab.Contains('t')) t = Math.Clamp(t + by.Y, bounds.Top, Math.Max(bounds.Top, b - min));
+        if (grab.Contains('b')) b = Math.Clamp(b + by.Y, Math.Min(bounds.Bottom, t + min), bounds.Bottom);
         return new Rect(new Point(l, t), new Point(r, b));
     }
 

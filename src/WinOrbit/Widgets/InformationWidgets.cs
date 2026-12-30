@@ -174,59 +174,57 @@ internal sealed class WeatherWidget : WidgetView
 
     internal void Draw(WeatherReport r)
     {
+        var p = Hub.Settings.Privacy;
+        _body.Children.Clear();
+        _room = Room;
+        var unit = p.WeatherFahrenheit ? "°F" : "°C";
+        var (text, icon) = WeatherService.Describe(r.Code, r.IsDay);
+        var place = string.IsNullOrWhiteSpace(p.WeatherPlace) ? Lang.T("Weather") : p.WeatherPlace;
+        if (Line)
         {
-            var p = Hub.Settings.Privacy;
-            _body.Children.Clear();
-            _room = Room;
-            var unit = p.WeatherFahrenheit ? "°F" : "°C";
-            var (text, icon) = WeatherService.Describe(r.Code, r.IsDay);
-            var place = string.IsNullOrWhiteSpace(p.WeatherPlace) ? Lang.T("Weather") : p.WeatherPlace;
-            if (Line)
-            {
-                // The line look, for desktop skins: the sky as a line icon, the place and "Cloudy · 24°C" in spaced capitals.
-                _body.Children.Add(LineRow(icon, place, $"{text} · {r.Temperature:0}{unit}", "T.Accent"));
-                return;
-            }
-            _body.Children.Add(WidgetLook.Head(place));
-            var top = Ui.Grid("auto,*");
-            var picture = new Border { Width = 38, Height = 38, VerticalAlignment = VerticalAlignment.Center, Child = Ui.LineIcon(icon, 38, "T.Accent", 1.5) };
-            top.Children.Add(picture);
-            var sp = new StackPanel { Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            var big = WidgetLook.Big(40).With(t => t.Text = $"{r.Temperature:0}°");
-            var words = Ui.Text(Lang.F($"{text} · feels {r.Feels:0}{unit}"), "Text.Caption", 12).With(t => t.Margin = new Thickness(0, 3, 0, 0));
-            sp.Children.Add(big);
-            sp.Children.Add(words);
-            top.Children.Add(sp.At(0, 1));
-            _body.Children.Add(top);
-            if (Instance.Height < ForecastHeight) return;   // Medium: the place and now; the next days need a taller widget
-            if (Instance.Height >= LineHeight && r.Hours.Count > 1)
-            {
-                // Large: the day ahead as a line. The pointer on it turns the picture and the number above to that hour.
-                var h24 = Hub.Settings.General.Use24Hour;
-                var line = new WeatherThread { Height = Math.Clamp(Instance.Height - 236, 70, 150), Margin = new Thickness(-6, 12, -6, 0) };
-                line.Looking += at =>
-                {
-                    var hour = r.Hours[Math.Max(0, at)];
-                    var (what, drawn) = at <= 0 ? (text, icon) : WeatherService.Describe(hour.Code, hour.IsDay);
-                    picture.Child = Ui.LineIcon(drawn, 38, "T.Accent", 1.5);
-                    big.Text = at <= 0 ? $"{r.Temperature:0}°" : double.IsNaN(hour.Temperature) ? "–" : $"{hour.Temperature:0}°";
-                    words.Text = at <= 0 ? Lang.F($"{text} · feels {r.Feels:0}{unit}") : $"{hour.Time.ToString(h24 ? "ddd HH:mm" : "ddd h tt", CultureInfo.CurrentCulture)} · {what}";
-                };
-                line.Show(r, false, h24, p.WeatherFahrenheit, false);
-                _body.Children.Add(line);
-            }
-            _body.Children.Add(new Shapes.Rectangle { Height = 1, Opacity = 0.7, Margin = new Thickness(0, 14, 0, 12) }.With(x => x.SetResourceReference(Shapes.Shape.FillProperty, "T.Track")));
-            var days = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1 };
-            foreach (var d in r.Days.Skip(1).Take(3))
-            {
-                var cell = new StackPanel();
-                cell.Children.Add(WidgetLook.Caps(d.Date.ToString("ddd", CultureInfo.CurrentCulture), 10).With(t => t.HorizontalAlignment = HorizontalAlignment.Left));
-                cell.Children.Add(Ui.LineIcon(WeatherService.Describe(d.Code).Icon, 17, "T.Text").With(t => { t.HorizontalAlignment = HorizontalAlignment.Left; t.Margin = new Thickness(0, 6, 0, 6); }));
-                cell.Children.Add(WidgetLook.Data($"{d.Max:0}° {d.Min:0}°", 11.5, "T.Text"));
-                days.Children.Add(cell);
-            }
-            _body.Children.Add(days);
+            // The line look, for desktop skins: the sky as a line icon, the place and "Cloudy · 24°C" in spaced capitals.
+            _body.Children.Add(LineRow(icon, place, $"{text} · {r.Temperature:0}{unit}", "T.Accent"));
+            return;
         }
+        _body.Children.Add(WidgetLook.Head(place));
+        var top = Ui.Grid("auto,*");
+        var picture = new Border { Width = 38, Height = 38, VerticalAlignment = VerticalAlignment.Center, Child = Ui.LineIcon(icon, 38, "T.Accent", 1.5) };
+        top.Children.Add(picture);
+        var sp = new StackPanel { Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var big = WidgetLook.Big(40).With(t => t.Text = $"{r.Temperature:0}°");
+        var words = Ui.Text(Lang.F($"{text} · feels {r.Feels:0}{unit}"), "Text.Caption", 12).With(t => t.Margin = new Thickness(0, 3, 0, 0));
+        sp.Children.Add(big);
+        sp.Children.Add(words);
+        top.Children.Add(sp.At(0, 1));
+        _body.Children.Add(top);
+        if (Instance.Height < ForecastHeight) return;   // Medium: the place and now; the next days need a taller widget
+        if (Instance.Height >= LineHeight && r.Hours.Count > 1)
+        {
+            // Large: the day ahead as a line. The pointer on it turns the picture and the number above to that hour.
+            var h24 = Hub.Settings.General.Use24Hour;
+            var line = new WeatherThread { Height = Math.Clamp(Instance.Height - 236, 70, 150), Margin = new Thickness(-6, 12, -6, 0) };
+            line.Looking += at =>
+            {
+                var hour = r.Hours[Math.Max(0, at)];
+                var (what, drawn) = at <= 0 ? (text, icon) : WeatherService.Describe(hour.Code, hour.IsDay);
+                picture.Child = Ui.LineIcon(drawn, 38, "T.Accent", 1.5);
+                big.Text = at <= 0 ? $"{r.Temperature:0}°" : double.IsNaN(hour.Temperature) ? "–" : $"{hour.Temperature:0}°";
+                words.Text = at <= 0 ? Lang.F($"{text} · feels {r.Feels:0}{unit}") : $"{hour.Time.ToString(h24 ? "ddd HH:mm" : "ddd h tt", CultureInfo.CurrentCulture)} · {what}";
+            };
+            line.Show(r, false, h24, p.WeatherFahrenheit, false);
+            _body.Children.Add(line);
+        }
+        _body.Children.Add(new Shapes.Rectangle { Height = 1, Opacity = 0.7, Margin = new Thickness(0, 14, 0, 12) }.With(x => x.SetResourceReference(Shapes.Shape.FillProperty, "T.Track")));
+        var days = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1 };
+        foreach (var d in r.Days.Skip(1).Take(3))
+        {
+            var cell = new StackPanel();
+            cell.Children.Add(WidgetLook.Caps(d.Date.ToString("ddd", CultureInfo.CurrentCulture), 10).With(t => t.HorizontalAlignment = HorizontalAlignment.Left));
+            cell.Children.Add(Ui.LineIcon(WeatherService.Describe(d.Code).Icon, 17, "T.Text").With(t => { t.HorizontalAlignment = HorizontalAlignment.Left; t.Margin = new Thickness(0, 6, 0, 6); }));
+            cell.Children.Add(WidgetLook.Data($"{d.Max:0}° {d.Min:0}°", 11.5, "T.Text"));
+            days.Children.Add(cell);
+        }
+        _body.Children.Add(days);
     }
 
     private bool Line => Instance.Variant == "line";

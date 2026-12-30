@@ -261,13 +261,16 @@ public sealed class WeatherService
     /// <summary>The last report fetched, without asking the network (for the launcher's tile and the island).</summary>
     public WeatherReport? Last => Enabled ? _cache : null;
 
+    /// <summary>A temperature just under zero would be written "-0°". NaN, a gap, stays NaN.</summary>
+    private static double NoMinusZero(double v) => v > -0.5 && v <= 0 ? 0 : v;
+
     internal static WeatherReport Parse(JsonElement root)
     {
         var cur = root.GetProperty("current");
         var report = new WeatherReport
         {
-            Temperature = cur.GetProperty("temperature_2m").GetDouble(),
-            Feels = cur.GetProperty("apparent_temperature").GetDouble(),
+            Temperature = NoMinusZero(cur.GetProperty("temperature_2m").GetDouble()),
+            Feels = NoMinusZero(cur.GetProperty("apparent_temperature").GetDouble()),
             Wind = cur.GetProperty("wind_speed_10m").GetDouble(),
             Code = cur.GetProperty("weather_code").GetInt32(),
             Humidity = cur.TryGetProperty("relative_humidity_2m", out var h) && h.ValueKind == JsonValueKind.Number ? (int)Math.Round(h.GetDouble()) : -1,
@@ -283,7 +286,7 @@ public sealed class WeatherService
             var rise = Dates(daily, "sunrise");
             var set = Dates(daily, "sunset");
             for (var i = 0; i < dates.Length && i < min.Length && i < max.Length && i < code.Length; i++)
-                report.Days.Add(new WeatherDay(dates[i], min[i], max[i], (int)code[i], i < rain.Length ? (int)rain[i] : -1,
+                report.Days.Add(new WeatherDay(dates[i], NoMinusZero(min[i]), NoMinusZero(max[i]), (int)code[i], i < rain.Length ? (int)rain[i] : -1,
                     i < rise.Length ? rise[i] : null, i < set.Length ? set[i] : null));
         }
         if (root.TryGetProperty("hourly", out var hourly))
@@ -294,7 +297,7 @@ public sealed class WeatherService
             var day = Numbers(hourly, "is_day");
             var rain = Numbers(hourly, "precipitation_probability");
             for (var i = 0; i < times.Length && i < temp.Length && i < code.Length; i++)
-                report.Hours.Add(new WeatherHour(times[i], temp[i], (int)code[i], i >= day.Length || day[i] >= 1, i < rain.Length ? (int)rain[i] : -1));
+                report.Hours.Add(new WeatherHour(times[i], NoMinusZero(temp[i]), (int)code[i], i >= day.Length || day[i] >= 1, i < rain.Length ? (int)rain[i] : -1));
         }
         return report;
     }

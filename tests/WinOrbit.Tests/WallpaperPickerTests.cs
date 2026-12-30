@@ -22,6 +22,15 @@ public class WallpaperPickerTests : IDisposable
             "GetSlideshow", "SetSlideshowOptions", "GetSlideshowOptions", "AdvanceSlideshow", "GetStatus", "Enable" }, names);
     }
 
+    [Theory]
+    [InlineData(@"C:\a.jpg", true, null, @"C:\a.jpg")]
+    [InlineData(@"C:\a.jpg", false, @"c:\A.jpg", @"C:\a.jpg")]   // deleted, but still the one shown
+    [InlineData(@"C:\a.jpg", false, @"C:\b.jpg", null)]
+    [InlineData(@"C:\a.jpg", false, null, null)]
+    [InlineData("", false, @"C:\a.jpg", null)]                  // a plain colour
+    public void A_screen_keeps_its_picture_when_only_the_file_has_gone(string reported, bool exists, string? shown, string? expected) =>
+        Assert.Equal(expected, WallpaperEngine.ScreenPath(reported, exists, shown));
+
     [Fact]
     public async Task Set_reports_a_missing_file()
     {
@@ -128,5 +137,17 @@ public class WallpaperPickerTests : IDisposable
         var h = WinOrbit.Island.IslandWindow.WallpaperTileHeight(414);
         Assert.Equal((414 + 6) / 3.0 - 6, h * 16 / 9, 3);
         Assert.True(WinOrbit.Island.IslandWindow.WallpaperTileHeight(0) >= 36 * 9 / 16.0);
+    }
+
+    [Fact]
+    public void A_desktop_without_a_picture_is_not_called_different_pictures()
+    {
+        static string Name(string? current, int screens, params string[] pictures) => WinOrbit.Island.IslandWindow.WallpaperName(current, screens, pictures);
+        Assert.Equal("a.jpg", Name("C:/p/a.jpg", 2));
+        Assert.Equal("Solid colour", Name(null, 1));
+        Assert.Equal("Solid colour", Name(null, 2));
+        Assert.Equal("a.jpg", Name(null, 1, "C:/p/a.jpg"));   // an unplugged screen has another one
+        Assert.Equal("Different pictures on each screen", Name(null, 2, "C:/p/a.jpg", "C:/p/b.jpg"));
+        Assert.Equal("Different pictures on each screen", Name(null, 2, "C:/p/a.jpg"));   // the other has none
     }
 }

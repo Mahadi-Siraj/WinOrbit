@@ -46,7 +46,7 @@ internal static class RightNow
         return items.Take(Most).ToList();
     }
 
-    // Calc: what is said here is never counted as something you open.
+    // Now: what is said here is never counted as something you open.
     private static LauncherItem Row(string key, string title, string subtitle, string glyph, Action run) =>
         new() { Kind = ItemKind.Now, Key = "now:" + key, Title = title, Subtitle = subtitle, Glyph = glyph, Run = run };
 

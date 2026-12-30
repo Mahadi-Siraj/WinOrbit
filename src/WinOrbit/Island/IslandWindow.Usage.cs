@@ -60,9 +60,7 @@ public partial class IslandWindow
             "Fable" => Color.FromRgb(0xFF, 0x7E, 0xB6),
             _ => Color.FromRgb(0x8E, 0xA4, 0xC8),
         };
-        var b = new SolidColorBrush(c);
-        b.Freeze();
-        return b;
+        return c.Solid();
     }
 
     private void RenderUsage()
@@ -187,7 +185,7 @@ public partial class IslandWindow
         head.Children.Add(Ui.Text(Lang.F($"{AiUsage.Tokens(sum.Days.Sum())} tokens"), "Text.Caption", 10.5).With(t => t.HorizontalAlignment = HorizontalAlignment.Right));
         box.Children.Add(head);
 
-        var bars = new UniformGrid7();
+        var bars = new System.Windows.Controls.Primitives.UniformGrid { Columns = 7, Rows = 1 };
         var max = Math.Max(1, sum.Days.Max());
         var today = DateTime.Today;
         var grown = new ScaleTransform[7];
@@ -214,7 +212,7 @@ public partial class IslandWindow
                 Motion.To(grow, ScaleTransform.ScaleYProperty, 1, 420 + i * 40, Motion.Settle);
             }
             col.Children.Add(holder);
-            col.Children.Add(Ui.Text(day.ToString("ddd")[..2], "Text.Caption", 10).With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 4, 0, 0); if (isToday) t.SetResourceReference(TextBlock.ForegroundProperty, "T.Text"); }).At(1, 0));
+            col.Children.Add(Ui.Text(DayLetters(day.ToString("ddd")), "Text.Caption", 10).With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 4, 0, 0); if (isToday) t.SetResourceReference(TextBlock.ForegroundProperty, "T.Text"); }).At(1, 0));
             col.ToolTip = Lang.F($"{day:ddd d MMM} · {AiUsage.Tokens(tokens)} tokens");
             bars.Children.Add(col);
         }
@@ -251,11 +249,8 @@ public partial class IslandWindow
         return s;
     }
 
-    /// <summary>Seven equal columns.</summary>
-    private sealed class UniformGrid7 : System.Windows.Controls.Primitives.UniformGrid
-    {
-        public UniformGrid7() { Columns = 7; Rows = 1; }
-    }
+    /// <summary>A day name cut to two letters; some languages' short names have only one.</summary>
+    internal static string DayLetters(string shortName) => shortName.Length > 2 ? shortName[..2] : shortName;
 
     /// <summary>Preview (Island settings › Preview): opens the Usage tab.</summary>
     private void DemoUsage()

@@ -1,6 +1,5 @@
 using System.IO;
 using System.Windows.Threading;
-using WinOrbit.Core;
 using WinOrbit.Interop;
 
 namespace WinOrbit.Services;
@@ -40,9 +39,16 @@ public sealed class ScreenshotWatcher : IDisposable
         {
             w.Created += (_, e) => Arrived(e.FullPath);
             w.Renamed += (_, e) => Arrived(e.FullPath);   // some tools write a temp name, then rename
-        }, _ui, made: dir => { foreach (var first in Directory.EnumerateFiles(dir).Take(1)) Arrived(first); });   // the picture that made the folder may be in it already
+        }, _ui, made: dir => { foreach (var first in MadeIt(dir, DateTime.UtcNow)) Arrived(first); });   // the picture that made the folder may be in it already
         _watch.Start();
     }
+
+    /// <summary>
+    /// The picture that made the folder, if it is one. A folder that only comes back (a drive, a restore) holds old
+    /// pictures, which are not news; two minutes covers the watcher's one-minute retry.
+    /// </summary>
+    internal static IEnumerable<string> MadeIt(string dir, DateTime nowUtc) => new DirectoryInfo(dir).EnumerateFiles()
+        .Where(f => IsScreenshot(f.Name) && nowUtc - f.CreationTimeUtc < TimeSpan.FromMinutes(2)).Select(f => f.FullName).Take(1);
 
     /// <summary>WinOrbit is about to save this screenshot itself and shows its own card: don't announce it twice.</summary>
     public void Expect(string path) { _last = path; _lastAt = DateTime.UtcNow; }

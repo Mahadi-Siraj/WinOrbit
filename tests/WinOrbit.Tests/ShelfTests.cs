@@ -472,4 +472,20 @@ public class ShelfTests
         bgra.CopyPixels(new System.Windows.Int32Rect(1, 1, 1, 1), px, 4, 0);
         return (frame.PixelWidth, frame.PixelHeight, (px[2], px[1], px[0]));
     }
+
+    [Fact]
+    public void Two_pictures_pasted_in_one_second_are_two_files()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "wo-shelf-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var data = new UserData();
+            var shelf = new FileShelf(() => data, () => { }, Path.Combine(root, "shelf"), File.Delete);
+            var picture = System.Windows.Media.Imaging.BitmapSource.Create(1, 1, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null, new byte[4], 4);
+            Assert.True(shelf.AddImage(picture));
+            Assert.True(shelf.AddImage(picture));
+            Assert.Equal(2, shelf.FilePaths.Distinct().Count());
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
 }

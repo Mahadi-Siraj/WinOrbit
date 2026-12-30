@@ -311,4 +311,34 @@ public class AgentTests
         Assert.Equal("in 1 s", AgentBoard.Took(TimeSpan.Zero));
         Assert.Equal("in 4 min", AgentBoard.Took(TimeSpan.FromMinutes(4)));
     }
+
+    [Fact]
+    public void A_hook_overtaken_by_the_end_does_not_bring_the_session_back()
+    {
+        var list = new List<AgentSession>();
+        var ended = new Dictionary<(string Agent, string Session), long>();
+        var now = new DateTime(2026, 11, 19, 12, 0, 0);
+        AgentSession? Say(AgentState state, long at, string text = "") => AgentBoard.Update(list, Ev("s1", state, at, text: text), now, ended: ended);
+        Say(AgentState.Working, 10_000);
+        Say(AgentState.Done, 20_000);
+        Say(AgentState.Ended, 19_990);   // the end's own hook started a moment before the last one
+        Assert.Empty(list);
+        Assert.Null(Say(AgentState.Done, 20_000));
+        Assert.Null(Say(AgentState.Working, 19_000));   // the request it had already answered
+        Assert.Null(Say(AgentState.Working, 20_500, "Editing a.cs"));
+        Assert.Empty(list);
+        Assert.NotNull(Say(AgentState.Working, 20_600));   // asked for something new
+        Say(AgentState.Ended, 30_000);
+        Assert.NotNull(Say(AgentState.Working, 33_000, "Compiling"));   // a script that uses its name again
+    }
+
+    [Fact]
+    public void The_board_remembers_which_sessions_ended()
+    {
+        var board = new AgentBoard();
+        board.Apply(Ev("s1", AgentState.Working, 10_000));
+        board.Apply(Ev("s1", AgentState.Ended, 20_000));
+        board.Apply(Ev("s1", AgentState.Done, 19_990));
+        Assert.Empty(board.Sessions);
+    }
 }

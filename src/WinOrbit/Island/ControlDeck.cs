@@ -148,9 +148,8 @@ public sealed class RoundToggle : Grid, IQuickToggle
         {
             var stack = new StackPanel { Children = { _disc } };
             Children.Add(stack);
-            _label = new TextBlock { Text = label, FontSize = 10.5, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 5, 0, 0), MaxWidth = size + 30 };
+            _label = new TextBlock { Text = label, FontSize = 10.5, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 5, 0, 0), MaxWidth = 100 };
             _label.SetResourceReference(TextBlock.ForegroundProperty, "T.Text");
-            _label.MaxWidth = 100;
             stack.Children.Add(new Viewbox { StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Center, Child = _label });   // a long name gets a little small
         }
         AutomationProperties.SetName(this, label);

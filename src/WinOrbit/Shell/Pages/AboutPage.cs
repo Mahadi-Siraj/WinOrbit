@@ -14,8 +14,8 @@ public sealed class AboutPage : PageBase
     public override string Subtitle => Lang.T("What WinOrbit is doing, what it stores and what it costs — measured live.");
     private TextBlock? _ram, _cpu, _threads, _rm, _uptime;
     private System.Windows.Threading.DispatcherTimer? _timer;
-    /// <summary>Low memory mode is in effect now (the setting itself applies from the next start).</summary>
     private static bool Layered => Hub.Settings.General.LayeredWindowOn == App.DrawnOn;
+    /// <summary>Low memory mode is in effect now (the setting itself applies from the next start).</summary>
     private static bool LowMemoryRunning => RenderOptions.ProcessRenderMode == System.Windows.Interop.RenderMode.SoftwareOnly;
     private TimeSpan _lastCpu;
     private DateTime _lastAt;

@@ -350,7 +350,6 @@ internal sealed class GlassWeather : FrameworkElement
     }
 
     internal Sky Sky { get; private set; }
-    internal bool Moving => _loop.Running;
     internal bool Awake => _awake;
     /// <summary>Drawn for the size it has now.</summary>
     internal bool Fits => !_resized;

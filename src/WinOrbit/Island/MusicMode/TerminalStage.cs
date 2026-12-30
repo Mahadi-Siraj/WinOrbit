@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 using WinOrbit.Core;
@@ -93,7 +92,7 @@ internal sealed class TerminalStage : SceneStage
         return Math.Min(letters, 1 + (int)(since / whole * letters));
     }
 
-    internal static string Stamp(double at) => $"{(int)at / 60:00}:{(int)at % 60:00}".ToString(CultureInfo.InvariantCulture);
+    internal static string Stamp(double at) => $"{(int)at / 60:00}:{(int)at % 60:00}";
 
     /// <summary>Draws a text from its left edge.</summary>
     private static void Text(DrawingContext dc, StageWord word, double x, double y, Brush ink)

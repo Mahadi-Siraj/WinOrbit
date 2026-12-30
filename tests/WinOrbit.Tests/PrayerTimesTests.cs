@@ -9,6 +9,17 @@ namespace WinOrbit.Tests;
 
 public class PrayerTimesTests
 {
+    [Theory]
+    [InlineData("2026-12-29 08:00", "2027-01-01 12:00")]   // a Tuesday
+    [InlineData("2027-01-01 08:00", "2027-01-01 12:00")]   // Friday, still ahead
+    [InlineData("2027-01-01 13:00", "2027-01-08 12:00")]   // Friday, over
+    public void Jumuah_is_the_next_Fridays_midday_prayer(string now, string then)
+    {
+        static DateTime At(string s) => DateTime.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
+        static DateTime[] Day(DateTime d) => [d.AddHours(5), d.AddHours(6), d.AddHours(12), d.AddHours(15), d.AddHours(17), d.AddHours(19)];
+        Assert.Equal(At(then), PrayerCommand.NextJumuah(At(now), Day));
+    }
+
     private static PrayerMethod M(string id) => PrayerTimes.MethodFor(id, "");
 
     private static string[] Local(DateTime[]? day, double offset) =>

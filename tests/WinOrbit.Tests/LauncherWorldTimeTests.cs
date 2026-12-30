@@ -46,6 +46,14 @@ public class LauncherWorldTimeTests
     public void Every_table_zone_exists() =>
         Assert.All(WorldTime.TableZones, id => Assert.NotNull(TimeZoneInfo.FindSystemTimeZoneById(id)));
 
+    [Theory]
+    [InlineData("rome", "Rome")]
+    [InlineData("oslo", "Oslo")]
+    [InlineData("uk", "UK")]
+    [InlineData("pst", "PST")]
+    public void Short_names_are_written_as_names_and_abbreviations_in_capitals(string typed, string name) =>
+        Assert.Equal(name, WorldTime.Zone(typed)!.Value.Name);
+
     [Fact]
     public void Offsets_read_naturally()
     {

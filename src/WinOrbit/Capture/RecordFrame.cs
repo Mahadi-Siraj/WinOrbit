@@ -150,7 +150,7 @@ internal sealed class RecordFrame : Window
                 var r = 62 * (0.82 + 0.18 * pop);
                 dc.DrawEllipse(Color.FromRgb(0x14, 0x14, 0x18).Solid(0.72), new Pen(Colors.White.Solid(0.22), 1), c, r, r);
                 var sweep = 1 - t;
-                if (sweep > 0.001) dc.DrawGeometry(null, new Pen(red.Solid(0.95), 3.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, Arc(c, r - 7, sweep));
+                if (sweep > 0.001) dc.DrawGeometry(null, new Pen(red.Solid(0.95), 3.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, Ring.Arc(c, r - 7, sweep));
                 var text = new FormattedText(_count.ToString(), System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
                     new Typeface(_owner.FontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), 52 * (0.9 + 0.1 * pop), Brushes.White, VisualTreeHelper.GetDpi(this).PixelsPerDip);
                 dc.PushOpacity(Math.Clamp(t / 0.15, 0, 1) * 0.6 + 0.4);
@@ -184,21 +184,6 @@ internal sealed class RecordFrame : Window
             }
             g.Freeze();
             dc.DrawGeometry(null, pen, g);
-        }
-
-        private static Geometry Arc(Point c, double r, double fraction)
-        {
-            var angle = Math.Min(fraction, 0.9999) * 2 * Math.PI;
-            var start = new Point(c.X, c.Y - r);
-            var end = new Point(c.X + r * Math.Sin(angle), c.Y - r * Math.Cos(angle));
-            var g = new StreamGeometry();
-            using (var ctx = g.Open())
-            {
-                ctx.BeginFigure(start, false, false);
-                ctx.ArcTo(end, new Size(r, r), 0, angle > Math.PI, SweepDirection.Clockwise, true, true);
-            }
-            g.Freeze();
-            return g;
         }
 
         /// <summary>An ease-out with a slight overshoot, the shape of a lively spring.</summary>

@@ -253,6 +253,8 @@ internal sealed class MarkupWindow : Window
     internal static Mark? Finished(BitmapSource picture, MarkKind tool, Color colour, IReadOnlyList<Point> drag, double thick)
     {
         var mark = new Mark(tool, colour, drag);
+        // The marker has flat ends: a mere click would leave a sliver nobody sees. The pen's click is a dot.
+        if (tool == MarkKind.Marker && drag.All(p => (p - drag[0]).Length < thick * 0.6)) return null;
         if (tool is MarkKind.Pen or MarkKind.Marker) return mark;
         if (drag.Count < 2) return null;
         if (tool == MarkKind.Arrow) return (mark.To - mark.From).Length < thick * 3 ? null : mark;
@@ -350,7 +352,7 @@ internal sealed class MarkupWindow : Window
         _hideButton.IsEnabled = _done.IsEnabled = true;
         if (outcome == PictureText.Outcome.NoLanguage) { Tell(Lang.T("Windows has no text-recognition language. Add one in Settings › Time & language, or drag with Hide.")); return; }
         if (outcome == PictureText.Outcome.Failed) { Tell(Lang.T("Couldn’t read the picture. Drag with Hide over what nobody should see.")); return; }
-        var boxes = PrivateBits.Find(lines, _picture).Where(b => !_marks.Any(m => m.Kind == MarkKind.Hide && m.Area.Contains(b))).ToList();
+        var boxes = NotYetHidden(PrivateBits.Find(lines, _picture), _marks, _picture.PixelWidth, _picture.PixelHeight);
         var hidden = boxes.Select(b => Hidden(_picture, b)).OfType<Mark>().ToArray();
         if (hidden.Length > 0) Add(hidden);
         Tell(hidden.Length switch
@@ -360,6 +362,14 @@ internal sealed class MarkupWindow : Window
             var n => Lang.F($"Hid {n} private details. It can miss some, so look the rest over."),
         });
     }
+
+    /// <summary>
+    /// The found boxes no Hide mark covers yet. A box by the edge reaches outside the picture and a stored mark never
+    /// does, so only what is inside is compared.
+    /// </summary>
+    internal static List<Rect> NotYetHidden(IEnumerable<Rect> found, IReadOnlyList<Mark> marks, int width, int height) =>
+        [.. found.Select(b => Rect.Intersect(b, new Rect(0, 0, width, height)))
+            .Where(b => !b.IsEmpty && !marks.Any(m => m.Kind == MarkKind.Hide && m.Area.Contains(b)))];
 
     // ------------------------------------------------------------------ keys, done, away
 

@@ -16,6 +16,9 @@ internal static class MusicParts
     internal static readonly SolidColorBrush White = Paint(255, 255, 255, 255), MarkInk = Paint(0xA0, 255, 255, 255), Ink = Paint(255, 0x10, 0x10, 0x14),
         Veil = Paint(0x26, 255, 255, 255), VeilOver = Paint(0x40, 255, 255, 255), Sheet = Paint(0xE6, 0x12, 0x12, 0x16), Edge = Paint(0x2E, 255, 255, 255);
 
+    /// <summary>The serif of the clock and of the looks that are set like print.</summary>
+    internal static readonly FontFamily Serif = new("Sitka Display, Constantia, Georgia");
+
     internal static SolidColorBrush Paint(byte a, byte r, byte g, byte b)
     {
         var brush = new SolidColorBrush(Color.FromArgb(a, r, g, b));

@@ -2,7 +2,6 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Shapes = System.Windows.Shapes;
@@ -61,8 +60,8 @@ internal sealed class BatteryWidget : WidgetView
         _plug.Visibility = s.HasBattery ? Visibility.Collapsed : Visibility.Visible;
         _value.Text = s.Value;
         WidgetLook.SetCaps(_line, s.Line);
-        // 21 px of room inside the outline; a sliver stays even when nearly empty, so it never reads as missing.
-        _fill.Height = s.Percent is { } pct ? Math.Max(2, 21 * pct / 100.0) : 0;
+        // About 17.7 px of room inside the outline; a sliver stays even when nearly empty, so it never reads as missing.
+        _fill.Height = s.Percent is { } pct ? Math.Max(2, 17.7 * pct / 100.0) : 0;
         _fill.SetResourceReference(Shapes.Shape.FillProperty, s.Percent is <= 15 && !s.Charging ? "T.Warn" : "T.Text");
     }
 
@@ -72,13 +71,13 @@ internal sealed class BatteryWidget : WidgetView
         // BatteryFlag 128 = no system battery, 255 = unknown; percent 255 = unknown.
         if (flags == 255 && percent == 255 && acLine == 255) return (false, null, false, "—", Lang.T("Power unknown"));
         if ((flags & 128) != 0 || percent > 100) return (false, null, false, "AC", Lang.T("No battery"));
-        var charging = acLine == 1;
-        var full = charging && percent >= 100;
-        var line = full ? Lang.T("Fully charged")
-            : charging ? Lang.T("Charging")
+        var mains = acLine == 1;
+        var line = mains && percent >= 100 ? Lang.T("Fully charged")
+            // Plugged in is not yet charging: a charge limit can hold it where it is. Windows says which in bit 8.
+            : mains ? (flags != 255 && (flags & 8) != 0 ? Lang.T("Charging") : Lang.T("Plugged in"))
             : secondsLeft > 0 ? Lang.F($"{Left(TimeSpan.FromSeconds(secondsLeft))} left")
             : Lang.T("On battery");
-        return (true, percent, charging, $"{percent}%", line);
+        return (true, percent, mains, $"{percent}%", line);
     }
 
     /// <summary>Time left on battery, short: "3 h 10 min", "45 min".</summary>
@@ -93,6 +92,7 @@ internal sealed class BatteryWidget : WidgetView
         if (!Hub.Ready) return;
         Hub.Power.PowerSourceChanged += OnPower;
         Hub.Power.BatteryChanged += OnPercent;
+        Hub.Power.StatusChanged += Refresh;
     }
 
     protected override void OnStop()
@@ -100,6 +100,7 @@ internal sealed class BatteryWidget : WidgetView
         if (!Hub.Ready) return;
         Hub.Power.PowerSourceChanged -= OnPower;
         Hub.Power.BatteryChanged -= OnPercent;
+        Hub.Power.StatusChanged -= Refresh;
     }
 
     public override void BuildMenu(ItemCollection items) => items.Add(Item("Open battery settings", () => Island.IslandWindow.OpenUri("ms-settings:batterysaver")));
@@ -121,7 +122,8 @@ internal sealed class DrivesWidget : WidgetView
     public DrivesWidget(WidgetInstance i) : base(i)
     {
         Background = Brushes.Transparent;
-        Children.Add(_list);
+        // Four drives are taller than the default size: they shrink to fit rather than lose their ends.
+        Children.Add(new Viewbox { StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Child = _list });
         _timer.Tick += (_, _) => Refresh();
         MouseEnter += (_, _) => Refresh();
         MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2) { Island.IslandWindow.OpenUri("shell:MyComputerFolder"); e.Handled = true; } };

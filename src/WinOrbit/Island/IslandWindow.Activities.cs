@@ -73,7 +73,7 @@ public partial class IslandWindow
     /// <summary>Called from RefreshCompact: show, update or hide the capsule's activity.</summary>
     private void UpdateAppActivity(bool show)
     {
-        var a = show ? Hub.Island.Activities.Items.Where(ActivityAllowed).OrderByDescending(x => x.State == ActivityState.Attention).ThenByDescending(x => x.Started).FirstOrDefault() : null;
+        var a = show ? ActivityBoard.Order(Hub.Island.Activities.Items.Where(ActivityAllowed)).FirstOrDefault() : null;
         CApp.Visibility = a is not null ? Visibility.Visible : Visibility.Collapsed;
         if (a is not null)
         {
@@ -140,7 +140,7 @@ public partial class IslandWindow
     /// <summary>The bubble's look for the first or second app activity.</summary>
     private string ShowSecondActivity(string id)
     {
-        var list = Hub.Island.Activities.Items.Where(ActivityAllowed).OrderByDescending(x => x.State == ActivityState.Attention).ThenByDescending(x => x.Started).ToList();
+        var list = ActivityBoard.Order(Hub.Island.Activities.Items.Where(ActivityAllowed)).ToList();
         var a = id == "app2" ? list.ElementAtOrDefault(1) : list.FirstOrDefault();
         if (a is null) return "";
         var now = DateTime.UtcNow;

@@ -117,6 +117,10 @@ public static class DesktopSets
 
     // ----- safety for shared files -----
 
+    /// <summary>Cleaned against the widgets and glances this version has.</summary>
+    private static DesktopSet? Clean(DesktopSet? set) =>
+        Clean(set, k => Widgets.WidgetCatalog.Find(k) is not null, Island.IslandWindow.Glances.Select(g => g.Id).ToList());
+
     /// <summary>
     /// Make a set safe to use: known widget kinds only, at most <see cref="MaxWidgets"/>, positions within the screen,
     /// sensible sizes, a short name, a known glance, and no private options. Null when it isn't a usable set.
@@ -220,7 +224,7 @@ public static class DesktopSets
         UserSets.Clear();
         if (!Directory.Exists(Paths.Sets)) return;
         foreach (var f in Directory.EnumerateFiles(Paths.Sets, "*.json"))
-            if (Json.Read<DesktopSet>(f) is { } set && Clean(set, k => Widgets.WidgetCatalog.Find(k) is not null, Island.IslandWindow.Glances.Select(g => g.Id).ToList()) is { } clean)
+            if (Json.Read<DesktopSet>(f) is { } set && Clean(set) is { } clean)
             {
                 clean.Id = set.Id is { Length: > 0 } id ? id : clean.Id;   // keep its file name
                 UserSets.Add(clean);
@@ -278,7 +282,7 @@ public static class DesktopSets
         if (new FileInfo(path).Length > 512 * 1024) return null;
         var file = Json.Import<DesktopSetFile>(path);
         if (file is null || file.Format != FileFormat) return null;
-        var set = Clean(file.Set, k => Widgets.WidgetCatalog.Find(k) is not null, Island.IslandWindow.Glances.Select(g => g.Id).ToList());
+        var set = Clean(file.Set);
         if (set is null) return null;
         if (file.Theme is not null) { var t = Hub.Theme.SaveAsNew(file.Theme, Trim(file.Theme.Name, 60)); set.ThemeId = t.Id; }
         else if (set.ThemeId.Length > 0 && Hub.Theme.Find(set.ThemeId) is null) set.ThemeId = "";

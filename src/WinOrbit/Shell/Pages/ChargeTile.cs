@@ -41,15 +41,7 @@ internal sealed class ChargeTile : RadioButton
 
         _screen.SetResourceReference(Border.BackgroundProperty, "T.Input");
         _screen.Clip = new RectangleGeometry(new Rect(0, 0, PictureWidth, PictureHeight), 8, 8);
-        var title = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 7, 0, 0) };
-        title.Children.Add(Ui.Text(name, "Text.Body", 13, FontWeights.SemiBold));
-        var mark = Ui.Icon(Glyph.Check, 11, "T.Accent").With(t => { t.Margin = new Thickness(7, 0, 0, 0); t.VerticalAlignment = VerticalAlignment.Center; });
-        title.Children.Add(mark);
-        var stack = new StackPanel { Width = PictureWidth };
-        stack.Children.Add(_screen);
-        stack.Children.Add(title);
-        stack.Children.Add(Ui.Text(about, "Text.Caption", 11.5).With(t => t.Margin = new Thickness(2, 1, 0, 0)));
-        Content = stack;
+        (Content, var mark) = PictureTile.Body(_screen, name, about, PictureWidth, 7);
 
         void Mark() => mark.Visibility = IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         Mark();

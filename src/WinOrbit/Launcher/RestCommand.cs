@@ -16,7 +16,7 @@ internal static class RestCommand
     {
         var q = Regex.Replace(query.Trim().ToLowerInvariant(), @"\s+", " ");
         if (q.Length is 0 or > 60 || Asked.Match(q) is not { Success: true } m) return null;
-        return Until(m.Groups["rest"].Value, now) is { } until && until >= now.AddMinutes(1) && until <= now + IslandRest.Longest ? new(m.Groups["hide"].Success, until) : null;
+        return Until(m.Groups["rest"].Value, now) is { } until && until >= now.AddMinutes(1) && until <= ReminderCommand.After(now, IslandRest.Longest) ? new(m.Groups["hide"].Success, until) : null;
     }
 
     private static DateTime? Until(string text, DateTime now)
@@ -29,9 +29,9 @@ internal static class RestCommand
             var tomorrow = Regex.Match(when, @"^tomorrow(?: at)? (.+)$");
             return ReminderCommand.Resolve(tomorrow.Success ? tomorrow.Groups[1].Value : when, tomorrow.Success ? "tomorrow" : "", true, now);
         }
-        if (Regex.IsMatch(text, "^[0-9]{1,3}$")) return now.AddMinutes(int.Parse(text));
+        if (Regex.IsMatch(text, "^[0-9]{1,3}$")) return ReminderCommand.After(now, TimeSpan.FromMinutes(int.Parse(text)));
         var length = TimerCommand.Duration(text.Replace("half an hour", "30 min").Replace("an hour", "1 hour").Replace("one hour", "1 hour"));
-        return length is { } l && l <= IslandRest.Longest ? now + l : null;
+        return length is { } l && l <= IslandRest.Longest ? ReminderCommand.After(now, l) : null;
     }
 
     internal static LauncherItem? Item(string query)
@@ -57,11 +57,14 @@ internal static class RestCommand
         var (now, h24) = (DateTime.Now, Hub.Settings.General.Use24Hour);
         yield return rest.QuietUntil is { } quiet
             ? new() { Kind = ItemKind.Action, Key = "act:quiet", Glyph = Glyph.Moon, Title = Lang.T("End quiet"), English = "End quiet", Subtitle = Lang.F($"It would end at {IslandRest.Said(quiet, now, h24)}"), Keywords = "quiet off stop loud pop-ups island", Run = rest.EndQuiet }
-            : new() { Kind = ItemKind.Action, Key = "act:quiet", Glyph = Glyph.Moon, Title = Lang.T("Quiet for an hour"), English = "Quiet for an hour", Subtitle = Lang.T("Or type “quiet 2h” or “quiet until 6pm”"), Keywords = "quiet silence hush mute pop-ups notifications cards island snooze", Run = () => Start(false, DateTime.Now.AddHours(1)) };
+            : new() { Kind = ItemKind.Action, Key = "act:quiet", Glyph = Glyph.Moon, Title = Lang.T("Quiet for an hour"), English = "Quiet for an hour", Subtitle = Lang.T("Or type “quiet 2h” or “quiet until 6pm”"), Keywords = "quiet silence hush mute pop-ups notifications cards island snooze", Run = () => StartFor(false, 1) };
         yield return rest.AwayUntil is { } away
             ? new() { Kind = ItemKind.Action, Key = "act:away", Glyph = Glyph.View, Title = Lang.T("Bring the island back"), English = "Bring the island back", Subtitle = Lang.F($"It would come back at {IslandRest.Said(away, now, h24)}"), Keywords = "show island hidden dynamic", Run = rest.ComeBack }
-            : new() { Kind = ItemKind.Action, Key = "act:away", Glyph = Glyph.View, Title = Lang.T("Hide the island for an hour"), English = "Hide the island for an hour", Subtitle = Lang.T("Or type “hide island 30 min”"), Keywords = "hide island dynamic away gone snooze", Run = () => Start(true, DateTime.Now.AddHours(1)) };
+            : new() { Kind = ItemKind.Action, Key = "act:away", Glyph = Glyph.View, Title = Lang.T("Hide the island for an hour"), English = "Hide the island for an hour", Subtitle = Lang.T("Or type “hide island 30 min”"), Keywords = "hide island dynamic away gone snooze", Run = () => StartFor(true, 1) };
     }
+
+    /// <summary>For this many real hours, also when the clocks change in between.</summary>
+    internal static void StartFor(bool hide, int hours) => Start(hide, ReminderCommand.After(DateTime.Now, TimeSpan.FromHours(hours)));
 
     internal static void Start(bool hide, DateTime until)
     {

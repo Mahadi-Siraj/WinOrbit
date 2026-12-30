@@ -39,6 +39,8 @@ public sealed class PowerEvents : IDisposable
     public event Action<int>? BatteryChanged;
     internal event Action<int, int>? BatteryTransition;
     internal event Action? Resumed;
+    /// <summary>Windows' power status changed, also when only charging began or stopped. Raised on the UI thread.</summary>
+    internal event Action? StatusChanged;
     public event Action<int>? BrightnessChanged;
 
     private HwndSource? _window;
@@ -131,6 +133,8 @@ public sealed class PowerEvents : IDisposable
     {
         if (e.Mode == Microsoft.Win32.PowerModes.Resume)
             System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => Resumed?.Invoke());
+        else if (e.Mode == Microsoft.Win32.PowerModes.StatusChange)
+            System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => StatusChanged?.Invoke());
     }
 
     private void OnSessionSwitch(object? sender, Microsoft.Win32.SessionSwitchEventArgs e)

@@ -93,7 +93,7 @@ public partial class IslandWindow : Window
         var (h, v) = Seat(Edge);
         foreach (var el in new FrameworkElement[] { Pill, PillGlow }) { el.HorizontalAlignment = h; el.VerticalAlignment = v; el.RenderTransformOrigin = EdgeOrigin; }
         // The panel and cards stay put against the edge while the glass grows out from it, rather than sliding.
-        Expanded.VerticalAlignment = v == VerticalAlignment.Center ? VerticalAlignment.Center : v;
+        Expanded.VerticalAlignment = v;
         Expanded.HorizontalAlignment = h;
         Card.HorizontalAlignment = h;
     }
@@ -385,6 +385,7 @@ public partial class IslandWindow : Window
             Expanded.Height = HeightFor(_tab) - 24;
             Springs.To(Pill, WidthProperty, ExpandedWidth, Feel.FitResponse, Feel.FitDamping);
             Springs.To(Pill, HeightProperty, HeightFor(_tab), Feel.FitResponse, Feel.FitDamping);
+            Springs.To(this, RadiusProperty, IslandTuning.PanelRadius(S), Feel.FitResponse, Feel.FitDamping);
         }
         ApplyShape();
         ApplyMaterial();
@@ -409,7 +410,7 @@ public partial class IslandWindow : Window
         PillGlow.Margin = Pill.Margin;
         Compact.Height = CollapsedHeight;
         ApplyCorners();
-        Pill.RefreshShadowClip();
+        Pill.UpdateShadowClip();
         if (_expanded || _card) return;
         if (_autoHidden) Tuck(Pill.ActualWidth);   // the edge, the distance or the thickness may be new: hide behind the edge as it is now
         Springs.To(Pill, HeightProperty, CollapsedHeight, Feel.FitResponse, Feel.FitDamping);
@@ -655,10 +656,12 @@ public partial class IslandWindow : Window
     private void AlignClock()
     {
         // Wake exactly on the next minute boundary instead of ticking every second.
-        var now = DateTime.Now;
-        _clock.Interval = TimeSpan.FromSeconds(60 - now.Second) + TimeSpan.FromMilliseconds(40);
+        _clock.Interval = UntilNextMinute(DateTime.Now);
         _clock.Start();
     }
+
+    /// <summary>To just past the next minute; the small margin keeps a timer from firing before it.</summary>
+    internal static TimeSpan UntilNextMinute(DateTime now) => TimeSpan.FromMilliseconds(60000 - now.Second * 1000 - now.Millisecond + 40);
 
     private void UpdateClock()
     {
@@ -705,7 +708,7 @@ public partial class IslandWindow : Window
         UpdateDay(showDay);
         CMedia.Visibility = showMedia && !ahead && !showDay ? Visibility.Visible : Visibility.Collapsed;
         if (showTimer) { CTimerText.Rolls = FinalSeconds(timers.Mode, timers.Remaining); CTimerText.Text = timers.Display; }
-        if (showDownload) CDownloadText.Text = _downloads.Active!.Value.Name;
+        if (showDownload) CDownloadText.Text = _downloads.Active;
         if (CMedia.Visibility == Visibility.Visible)
         {
             CTitle.Text = CapsuleTitle();
@@ -799,7 +802,8 @@ public partial class IslandWindow : Window
         _peekTimer.Start();
     }
 
-    private void OnMediaChanged() { RefreshCompact(); if (_expanded && _tab == "media") UpdateMedia(); if (_expanded && _tab == "controls") UpdateNowPlaying(); }
+    // The colours first: this runs before OnMediaForLive, and the block and capsule below are painted with them.
+    private void OnMediaChanged() { TintFromArt(); RefreshCompact(); if (_expanded && _tab == "media") UpdateMedia(); if (_expanded && _tab == "controls") UpdateNowPlaying(); }
     private void OnTrackChanged()
     {
         // New song: title and artwork glide in rather than snapping.

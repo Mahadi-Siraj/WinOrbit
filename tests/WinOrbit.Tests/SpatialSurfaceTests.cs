@@ -207,6 +207,26 @@ public class SpatialSurfaceTests
         Assert.False(Assert.Single(host.AdornerLayer.GetAdorners(section)!).IsHitTestVisible);
     });
 
+    [Fact]
+    public void Menus_show_underscores_and_wear_the_themes_divider() => WpfTest.Run(() =>
+    {
+        var resources = new ResourceDictionary { Source = new Uri("/WinOrbit;component/Design/Controls.xaml", UriKind.Relative) };
+        // WPF gives a menu's dividers the style under this key, whatever the style for every Separator says.
+        Assert.Equal(typeof(Separator), Assert.IsType<Style>(resources[MenuItem.SeparatorStyleKey]).TargetType);
+        var item = new MenuItem { Header = "my_song_final", Style = (Style)resources[typeof(MenuItem)] };
+        var root = new StackPanel { Resources = resources, Children = { item } };
+        root.Measure(new Size(400, 200));
+        root.Arrange(new Rect(0, 0, 400, 200));
+        root.UpdateLayout();
+        Assert.Contains("my_song_final", Texts(item));
+        static IEnumerable<string> Texts(DependencyObject at)
+        {
+            if (at is TextBlock t) yield return t.Text;
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(at); i++)
+                foreach (var text in Texts(VisualTreeHelper.GetChild(at, i))) yield return text;
+        }
+    });
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

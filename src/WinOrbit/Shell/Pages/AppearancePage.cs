@@ -26,9 +26,9 @@ public sealed class AppearancePage : PageBase
         var modes = new[] { ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Light, ThemeMode.Scheduled };
         var schedule = Kit.Buttons(
             Ui.Text(Lang.T("Light at"), "Text.Caption").With(x => x.VerticalAlignment = VerticalAlignment.Center),
-            TimeBox(t.LightAt, v => Hub.Theme.Edit(x => x.LightAt = v)),
+            TimeBox("Light at", t.LightAt, v => Hub.Theme.Edit(x => x.LightAt = v)),
             Ui.Text(Lang.T("Dark at"), "Text.Caption").With(x => { x.VerticalAlignment = VerticalAlignment.Center; x.Margin = new Thickness(14, 0, 0, 0); }),
-            TimeBox(t.DarkAt, v => Hub.Theme.Edit(x => x.DarkAt = v)));
+            TimeBox("Dark at", t.DarkAt, v => Hub.Theme.Edit(x => x.DarkAt = v)));
         var scheduleRow = Kit.Row("Schedule", "Switch at fixed times each day.", schedule);
         scheduleRow.Visibility = t.Mode == ThemeMode.Scheduled ? Visibility.Visible : Visibility.Collapsed;
         Children.Add(Kit.Open(Kit.Fold(Glyph.Moon, "Mode", "Dark, light or by the clock.", null, Kit.FoldState.None,
@@ -98,7 +98,6 @@ public sealed class AppearancePage : PageBase
                 Kit.SwitchOf(match).IsChecked = false;
             })))));
 
-        var fontIndex = Math.Max(0, Array.FindIndex(Fonts, f => f == t.FontFamily));
         var installed = new HashSet<string>(System.Windows.Media.Fonts.SystemFontFamilies.Select(f => f.Source), StringComparer.OrdinalIgnoreCase);
         var available = Fonts.Where(f => installed.Contains(f) || f.StartsWith("Segoe UI")).ToList();
         Children.Add(Kit.Adv(Kit.Fold(Glyph.Edit, "Typography & shape", "Font, text size and roundness.", null, Kit.FoldState.None,
@@ -114,7 +113,7 @@ public sealed class AppearancePage : PageBase
             Kit.Adv(Kit.SliderRow("Animation intensity", "How lively transitions feel: higher is quicker with a bit more bounce, lower is slower and softer. 0 turns animations off.", 0, 1.5, t.Animation, v => Hub.Theme.Edit(x => x.Animation = v), v => v < 0.05 ? Lang.T("Off") : $"{v * 100:0}%"))));
 
         var materials = new[] { "acrylic", "mica", "glass" };
-        var lens = HasLiquidLook(t);
+        var lens = ThemeEngine.HasLiquid(t);
         Children.Add(Kit.Fold(Glyph.Drop, "Glass", "How clear, how curved, and what shows through.", null, Kit.FoldState.None,
             Kit.ToggleRow("Liquid glass", !Hub.Settings.General.CurvedGlass
                     ? "Off because Curved glass edges is off. Turning liquid glass on turns curved edges back on."
@@ -130,12 +129,9 @@ public sealed class AppearancePage : PageBase
             Kit.Row("Backdrop", "Acrylic blurs what is behind the window, Mica tints from the wallpaper, Glass uses WinOrbit's own frosted wallpaper.",
                 Kit.Segmented(new[] { "Acrylic", "Mica", "Glass" }, Math.Max(0, Array.IndexOf(materials, Hub.Settings.General.WindowMaterial)), i =>
                 {
-                    Hub.Settings.General.WindowMaterial = materials[i]; Hub.Store.Save(); Owner?.RefreshBackdrop();
+                    Hub.Settings.General.WindowMaterial = materials[i]; Hub.Store.Save(); Owner?.ApplyBackdrop();
                 }), false))));
     }
-
-    /// <summary>Whether the look on now shows the liquid lens when liquid glass is on.</summary>
-    private static bool HasLiquidLook(Theme t) => ThemeEngine.HasLiquid(t);
 
     /// <summary>One surface for the island and the widgets together (each can still be set on its own page).</summary>
     internal static FrameworkElement SurfacePicker()
@@ -161,12 +157,13 @@ public sealed class AppearancePage : PageBase
             Hub.Settings.General.LiveGlass, v => { Hub.Settings.General.LiveGlass = v; Hub.Store.Save(); Hub.LiveGlass?.Apply(); }, true, Glyph.View)
             .With(r => r.IsEnabled = LiveGlass.Supported);
 
-    private static TextBox TimeBox(string value, Action<string> changed)
+    private static TextBox TimeBox(string name, string value, Action<string> changed)
     {
         var tb = new TextBox { Text = value, Width = 70, TextAlignment = TextAlignment.Center };
+        System.Windows.Automation.AutomationProperties.SetName(tb, Lang.T(name));
         tb.LostFocus += (_, _) =>
         {
-            if (TimeSpan.TryParse(tb.Text, CultureInfo.InvariantCulture, out var ts) && ts < TimeSpan.FromDays(1)) { tb.Text = value = $"{ts.Hours:00}:{ts.Minutes:00}"; changed(value); }
+            if (ProfileService.TryTime(tb.Text, out var ts)) { tb.Text = value = $"{ts.Hours:00}:{ts.Minutes:00}"; changed(value); }
             else tb.Text = value;
         };
         return tb;
@@ -225,7 +222,7 @@ public sealed class AppearancePage : PageBase
         g.Clip = new CombinedGeometry(GeometryCombineMode.Intersect, clip, new RectangleGeometry(new Rect(0, 0, 214, 200)));
         var wall = Hub.Wallpaper.Backdrop(Monitors.Primary.Device);
         if (wall is not null) g.Children.Add(new Image { Source = wall, Stretch = Stretch.UniformToFill });
-        var stops = t.Gradient.FromWallpaper || t.Gradient.Stops.Count < 2 ? Hub.Wallpaper.Palette.ToGradientStops() : t.Gradient.Stops;
+        var stops = Hub.Theme.StopsOf(t.Gradient);
         g.Children.Add(new Border { Background = ThemeEngine.BuildGradient(t.Gradient, stops, Math.Min(1, t.Gradient.Opacity + 0.25)) });
         var dark = t.Mode != ThemeMode.Light;
         var p = dark ? t.Dark : t.Light;
@@ -245,7 +242,7 @@ public sealed class AppearancePage : PageBase
             body.Children.Add(new Canvas { ClipToBounds = false, Children = { behind } });
         }
         body.Children.Add(new Border { Background = new SolidColorBrush(ColorMath.Parse(p.Tint).Alpha(look.Tint)) });
-        var accent = t.AccentFromWallpaper ? ColorMath.ForMode(Hub.Wallpaper.Palette.Accent, dark) : ColorMath.Parse(dark ? t.AccentDark : t.AccentLight);
+        var accent = t.AccentFromWallpaper && Hub.Settings.WallpaperAutoExtract ? ColorMath.ForMode(Hub.Wallpaper.Palette.Accent, dark) : ColorMath.Parse(dark ? t.AccentDark : t.AccentLight);
         var inner = new StackPanel { Margin = new Thickness(10, 9, 10, 0) };
         var line = ThemeEngine.TextColour(dark ? t.TextDark : t.TextLight, dark, ColorMath.Parse(p.Tint), out var own);
         inner.Children.Add(new Border { Height = 5, Width = 54, CornerRadius = new CornerRadius(3), Background = new SolidColorBrush(own ? line : (dark ? Colors.White : Colors.Black).Alpha(0.7)), HorizontalAlignment = HorizontalAlignment.Left });

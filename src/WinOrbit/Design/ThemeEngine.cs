@@ -74,13 +74,13 @@ public sealed class ThemeEngine
     /// <summary>What a new install wears: solid black, which suits any wallpaper and costs the least to draw.</summary>
     public const string FirstLook = "amoled-black";
 
+    /// <summary>Liquid glass is on and this look has a lens to show (what the on/off switches display).</summary>
+    public bool LiquidShowing => _store.Settings.General.LiquidGlass && _store.Settings.General.CurvedGlass && HasLiquid(Current);
+
     /// <summary>
     /// Liquid glass on or off, for every look. Turning it on with a look that has no lens of its own switches to
     /// Liquid Frosted, so the switch always shows; turning it off keeps the look and drops the lens.
     /// </summary>
-    /// <summary>Liquid glass is on and this look has a lens to show (what the on/off switches display).</summary>
-    public bool LiquidShowing => _store.Settings.General.LiquidGlass && _store.Settings.General.CurvedGlass && HasLiquid(Current);
-
     public void SetLiquidGlass(bool on)
     {
         _store.Settings.General.LiquidGlass = on;
@@ -114,10 +114,6 @@ public sealed class ThemeEngine
     /// <summary>The smallest contrast a look's own text colour needs on its tint before WinOrbit uses it.</summary>
     internal const double PaletteTextContrast = 6;
 
-    /// <summary>
-    /// The text colour for a look: its palette's own colour when it has one that reads well on its tint, otherwise
-    /// WinOrbit's near-white or near-black.
-    /// </summary>
     /// <summary>How much white a card lays over the window tint.</summary>
     internal static double CardOpacity(bool dark) => dark ? 0.055 : 0.62;
 
@@ -186,6 +182,10 @@ public sealed class ThemeEngine
         B("T.OnAccent", on);
     }
 
+    /// <summary>
+    /// The text colour for a look: its palette's own colour when it has one that reads well on its tint, otherwise
+    /// WinOrbit's near-white or near-black.
+    /// </summary>
     internal static Color TextColour(string hex, bool dark, Color tint, out bool own)
     {
         var standard = dark ? Color.FromRgb(0xF5, 0xF7, 0xFB) : Color.FromRgb(0x10, 0x16, 0x22);
@@ -201,7 +201,8 @@ public sealed class ThemeEngine
 
     public static bool ScheduledDark(Theme t, DateTime now, out DateTime nextSwitch)
     {
-        static TimeSpan P(string s, TimeSpan fb) => TimeSpan.TryParseExact(s, @"h\:mm", CultureInfo.InvariantCulture, out var r) || TimeSpan.TryParse(s, CultureInfo.InvariantCulture, out r) ? r : fb;
+        // A time saved outside the day ("-1:00") would leave no next switch to aim at.
+        static TimeSpan P(string s, TimeSpan fb) => Services.ProfileService.TryTime(s, out var r) ? r : fb;
         var light = P(t.LightAt, TimeSpan.FromHours(7));
         var dark = P(t.DarkAt, TimeSpan.FromHours(19));
         var tod = now.TimeOfDay;
@@ -212,6 +213,12 @@ public sealed class ThemeEngine
         nextSwitch = candidates.Where(c => c > now).Min();
         return isDark;
     }
+
+    /// <summary>The colours looks are made from: the wallpaper's, or neutral ones while extracting them is off.</summary>
+    internal Palette PaletteInUse => _store.Settings.WallpaperAutoExtract ? _wallpaper.Palette : Palette.Default;
+
+    /// <summary>The stops a gradient is drawn with: its own, or the palette's.</summary>
+    internal List<GradientStopDef> StopsOf(GradientDef g) => g.FromWallpaper || g.Stops.Count < 2 ? PaletteInUse.ToGradientStops() : g.Stops;
 
     public void Apply()
     {
@@ -232,7 +239,7 @@ public sealed class ThemeEngine
             _scheduleTimer.Start();
         }
 
-        var palette = _store.Settings.WallpaperAutoExtract ? _wallpaper.Palette : Palette.Default;
+        var palette = PaletteInUse;
         var g = Glass;
         var dark = IsDark;
 
@@ -361,7 +368,7 @@ public sealed class ThemeEngine
         r["W.BareShadow"] = BareShadow(dark);
 
         // Wallpaper wash
-        var stops = t.Gradient.FromWallpaper || t.Gradient.Stops.Count < 2 ? palette.ToGradientStops() : t.Gradient.Stops;
+        var stops = StopsOf(t.Gradient);
         r["T.Wash"] = BuildGradient(t.Gradient, stops, t.Gradient.Opacity * (dark ? 0.55 : 0.42));
         r["T.WashStrong"] = BuildGradient(t.Gradient, stops, 1);
         r["G.TintGradient"] = GradientTint(t.Gradient, stops, tint, Accent, dark, text.Alpha(faintAlpha));

@@ -31,7 +31,6 @@ internal sealed class LinesStage : LyricStage
     }
 
     private List<Row> _rows = new();
-    private IReadOnlyList<SungLine> _lines = [];
     private bool _timed, _laidOut;
     private int _hover = -1;
     private double _at;
@@ -52,7 +51,6 @@ internal sealed class LinesStage : LyricStage
 
     protected override void Load()
     {
-        _lines = Lines;
         _plain = null;
         _timed = true;
         _rows = Lines.Select(l => new Row { Text = l.Text, Also = l.Also, Line = l }).ToList();
@@ -66,7 +64,6 @@ internal sealed class LinesStage : LyricStage
         if (text == _plain) { Relayout(); return; }   // another look or setting: the reader keeps their place
         Show([]);
         _plain = text;
-        _lines = [];
         _timed = false;
         _rows = text.Split('\n').Select(l => new Row { Text = l.Trim() }).ToList();
         Reset();
@@ -167,9 +164,9 @@ internal sealed class LinesStage : LyricStage
         if (!_laidOut) Lay();
         _at = at;
         // A line starts sliding up just before it is sung.
-        var now = _timed ? LyricTiming.LineAt(_lines, at + Early) : -1;
+        var now = _timed ? LyricTiming.LineAt(Lines, at + Early) : -1;
         var slide = now < 0 ? 1 : Out(Phase(at, _rows[now].Line!.At - Early, Slide));
-        if (now + 1 < _lines.Count) Phase(at, _lines[now + 1].At - Early, 0);
+        if (now + 1 < Lines.Count) Phase(at, Lines[now + 1].At - Early, 0);
         var top = Top(now, slide);
         for (var i = 0; i < _rows.Count; i++)
         {
@@ -211,7 +208,7 @@ internal sealed class LinesStage : LyricStage
     private int RowAt(Point p)
     {
         if (!_timed || !_laidOut) return -1;
-        var now = LyricTiming.LineAt(_lines, _at + Early);
+        var now = LyricTiming.LineAt(Lines, _at + Early);
         var top = Top(now, 1);
         return _rows.FindIndex(r => r.Visual is not null && Math.Abs(p.Y - top - r.Centre) < r.Height * 0.45 && Math.Abs(p.X - ActualWidth / 2) < r.Width / 2 + 24 * Unit);
     }
@@ -256,10 +253,10 @@ internal sealed class LinesStage : LyricStage
         var row = _pressed;
         _pressed = -1;
         if (IsMouseCaptured) ReleaseMouseCapture();
-        if (row < 0 || row >= _lines.Count || (e.GetPosition(this) - _pressedAt).Length > 12) return;
+        if (row < 0 || row >= Lines.Count || (e.GetPosition(this) - _pressedAt).Length > 12) return;
         e.Handled = true;
         Return();
-        Picked?.Invoke(_lines[row].At);
+        Picked?.Invoke(Lines[row].At);
     }
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
@@ -268,7 +265,7 @@ internal sealed class LinesStage : LyricStage
         if (_rows.Count == 0 || !_laidOut) return;
         e.Handled = true;
         var scrolled = (Springs.TargetOf(this, ScrolledProperty) ?? (double)GetValue(ScrolledProperty)) + e.Delta * 0.6 * Unit;
-        var centre = _timed ? _rows[Math.Max(0, LyricTiming.LineAt(_lines, _at + Early))].Centre : 0;
+        var centre = _timed ? _rows[Math.Max(0, LyricTiming.LineAt(Lines, _at + Early))].Centre : 0;
         Springs.To(this, ScrolledProperty, Math.Clamp(scrolled, centre - _rows[^1].Centre, centre), Math.Abs(e.Delta) < 120 ? 0.14 : 0.34, Springs.Smooth);
         _back.Stop();
         if (_timed) _back.Start();   // back to the song after a few quiet seconds

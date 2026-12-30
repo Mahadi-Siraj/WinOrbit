@@ -335,12 +335,7 @@ internal sealed class PhotoPrint : FrameworkElement
         IsHitTestVisible = false;   // the pile is one thing to click
     }
 
-    private static SolidColorBrush Frozen(byte a, byte r, byte g, byte b)
-    {
-        var s = new SolidColorBrush(Color.FromArgb(a, r, g, b));
-        s.Freeze();
-        return s;
-    }
+    private static SolidColorBrush Frozen(byte a, byte r, byte g, byte b) => Color.FromArgb(a, r, g, b).Solid();
 
     private static Pen Rounded(Brush brush, double width)
     {

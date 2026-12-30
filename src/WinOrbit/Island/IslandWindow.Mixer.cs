@@ -21,7 +21,7 @@ public partial class IslandWindow
     private bool _mixerOpen, _mixerLoading;
     private DateTime _mixerTouched = DateTime.MinValue;
     private DispatcherTimer? _mixerTimer;
-    private readonly Dictionary<string, (Slider Slider, TextBlock Value, Button Mute, FrameworkElement Row)> _mixerRows = new();
+    private readonly Dictionary<string, (Slider Slider, TextBlock Value, Button Mute)> _mixerRows = new();
     private string _mixerShape = "";
 
     private void OnMixerButton(object sender, RoutedEventArgs e) { ShowMixer(!_mixerOpen); Poke(); }
@@ -174,9 +174,8 @@ public partial class IslandWindow
         System.Windows.Automation.AutomationProperties.SetName(slider, Lang.F($"{app.Name} volume"));
         var value = Ui.Text("", "Text.Caption", 12);
         value.TextAlignment = TextAlignment.Right; value.VerticalAlignment = VerticalAlignment.Center;
-        var mute = new Button { Content = Glyph.Volume, FontSize = 13, Width = 30, Height = 30, ToolTip = Lang.F($"Mute {app.Name}") };
+        var mute = new Button { FontSize = 13, Width = 30, Height = 30 };   // RenderMixer gives it its glyph and name
         mute.SetResourceReference(StyleProperty, "Button.Icon");
-        System.Windows.Automation.AutomationProperties.SetName(mute, Lang.F($"Mute {app.Name}"));
 
         var key = app.Key;
         slider.ValueChanged += (_, e) =>
@@ -198,7 +197,7 @@ public partial class IslandWindow
 
         Grid.SetColumn(name, 1); Grid.SetColumn(slider, 2); Grid.SetColumn(value, 3); Grid.SetColumn(mute, 4);
         row.Children.Add(icon); row.Children.Add(name); row.Children.Add(slider); row.Children.Add(value); row.Children.Add(mute);
-        _mixerRows[key] = (slider, value, mute, row);
+        _mixerRows[key] = (slider, value, mute);
         return row;
     }
 }

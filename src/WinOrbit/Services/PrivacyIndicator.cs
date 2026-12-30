@@ -102,9 +102,13 @@ public sealed class PrivacyIndicator : IDisposable
     private void Evaluate()
     {
         var running = new Lazy<List<Running>>(RunningNow);   // one look at the running programs for all three
-        List<string> micRecord = InUse("microphone", running), cam = InUse("webcam", running), loc = InUse("location", running);
-        _recorded = micRecord.Count + cam.Count + loc.Count > 0;
-        var mic = Merge(micRecord, RecordingApps());
+        var recording = RecordingApps();
+        // A packaged app is named after its package in the record and after its program by Windows' sound: keep the second.
+        var heard = recording.Select(r => Family(r.Path)).Where(f => f.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var twice = false;
+        List<string> micRecord = InUse("microphone", running, f => heard.Contains(f) && (twice = true)), cam = InUse("webcam", running), loc = InUse("location", running);
+        _recorded = twice || micRecord.Count + cam.Count + loc.Count > 0;
+        var mic = Merge(micRecord, recording.Select(r => r.Name));
         // Compared with what was read last, not with what the UI thread has got round to showing.
         if (mic.SequenceEqual(_read.Mic) && cam.SequenceEqual(_read.Cam) && loc.SequenceEqual(_read.Loc)) return;
         _read = (mic, cam, loc);
@@ -135,7 +139,7 @@ public sealed class PrivacyIndicator : IDisposable
         a.Concat(b).Where(n => !string.IsNullOrWhiteSpace(n)).Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
 
-    private List<string> RecordingApps()
+    private List<(string Name, string Path)> RecordingApps()
     {
         try
         {
@@ -158,10 +162,11 @@ public sealed class PrivacyIndicator : IDisposable
             // Stop following sessions that ended.
             foreach (var id in _watched.Keys.Where(k => !seen.Contains(k)).ToList()) Unfollow(id);
             return Recording(sessions, (uint)Environment.ProcessId)
-                .Select(pid => AppVolume.ProcessOf(pid) is var p && p.Description is { Length: > 0 } d ? d : p.Name)
+                .Select(pid => AppVolume.ProcessOf(pid))
+                .Select(p => (p.Description is { Length: > 0 } d ? d : p.Name, p.Exe ?? ""))
                 .ToList();
         }
-        catch (Exception ex) { Log.Warn("Recording apps: " + ex.Message); return new List<string>(); }
+        catch (Exception ex) { Log.Warn("Recording apps: " + ex.Message); return new(); }
     }
 
     private static string? Instance(IAudioSessionControl2 control)
@@ -260,7 +265,8 @@ public sealed class PrivacyIndicator : IDisposable
     // ------------------------------------------------------------------ the registry consent store
 
     internal static List<string> InUse(string capability) => InUse(capability, new(RunningNow));
-    private static List<string> InUse(string capability, Lazy<List<Running>> running)
+    /// <param name="listed">The package of a packaged app that is named already, and is to be left out.</param>
+    internal static List<string> InUse(string capability, Lazy<List<Running>> running, Func<string, bool>? listed = null)
     {
         var apps = new List<string>();
         try
@@ -274,7 +280,8 @@ public sealed class PrivacyIndicator : IDisposable
                     if (name == "NonPackaged") continue;
                     using var app = parent.OpenSubKey(name);
                     if (app?.GetValue("LastUsedTimeStart") is long start && start != 0 && app.GetValue("LastUsedTimeStop") is long stop && stop == 0
-                        && StillOn(name, packaged, DateTime.FromFileTimeUtc(start), running.Value))
+                        && StillOn(name, packaged, DateTime.FromFileTimeUtc(start), running.Value)
+                        && !(packaged && listed?.Invoke(name) == true))
                         apps.Add(Friendly(name, packaged));
                 }
             }

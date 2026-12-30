@@ -37,14 +37,17 @@ public sealed class ProfilesPage : PageBase
         body.Children.Add(Kit.Row("Fullscreen profile", null, Kit.Combo(names, ids.IndexOf(a.FullscreenProfileId), i => { a.FullscreenProfileId = ids[i]; Hub.Store.Save(); })));
 
         body.Children.Add(Ui.Text(Lang.T("BY TIME OF DAY"), "Text.Label").With(t => t.Margin = new Thickness(0, 18, 0, 4)));
+        // Both kinds of rule are one row: what it looks at, the profile it brings, and a way to remove it.
+        void Rule(string label, TextBox box, string caption, string profile, Action<string> pick, Action remove) =>
+            body.Children.Add(Kit.Row(label, null, Kit.Buttons(box,
+                Ui.Text(caption, "Text.Caption").With(t => t.VerticalAlignment = VerticalAlignment.Center),
+                Kit.Combo(names, ids.IndexOf(profile), i => { pick(ids[i]); Hub.Store.Save(); }, 170),
+                Ui.IconButton(Glyph.Delete, "Remove rule", () => { remove(); Hub.Store.Save(); Rebuild(); }))));
         foreach (var rule in a.TimeRules.ToList())
         {
             var time = new TextBox { Text = rule.Time, Width = 70, TextAlignment = TextAlignment.Center };
             time.LostFocus += (_, _) => { if (ProfileService.TryTime(time.Text, out var ts)) { rule.Time = $"{ts.Hours:00}:{ts.Minutes:00}"; time.Text = rule.Time; Hub.Store.Save(); Hub.Profiles.ArmTimeRules(); } else time.Text = rule.Time; };
-            body.Children.Add(Kit.Row("At", null, Kit.Buttons(time,
-                Ui.Text(Lang.T("switch to"), "Text.Caption").With(t => t.VerticalAlignment = VerticalAlignment.Center),
-                Kit.Combo(names, ids.IndexOf(rule.ProfileId), i => { rule.ProfileId = ids[i]; Hub.Store.Save(); }, 170),
-                Ui.IconButton(Glyph.Delete, "Remove rule", () => { a.TimeRules.Remove(rule); Hub.Store.Save(); Hub.Profiles.ArmTimeRules(); Rebuild(); }))));
+            Rule(Lang.Key("At"), time, Lang.T("switch to"), rule.ProfileId, id => rule.ProfileId = id, () => { a.TimeRules.Remove(rule); Hub.Profiles.ArmTimeRules(); });
         }
         body.Children.Add(Kit.Btn("Add time rule", () => { a.TimeRules.Add(new TimeRule { Time = "22:00", ProfileId = "night" }); Hub.Store.Save(); Hub.Profiles.ArmTimeRules(); Rebuild(); }, Glyph.Add).With(b => { b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 6, 0, 0); }));
 
@@ -53,10 +56,7 @@ public sealed class ProfilesPage : PageBase
         {
             var proc = new TextBox { Text = rule.ProcessName, Width = 150, ToolTip = Lang.T("Process name, e.g. code or photoshop") };
             proc.LostFocus += (_, _) => { rule.ProcessName = proc.Text.Trim(); Hub.Store.Save(); };
-            body.Children.Add(Kit.Row("App", null, Kit.Buttons(proc,
-                Ui.Text("uses", "Text.Caption").With(t => t.VerticalAlignment = VerticalAlignment.Center),
-                Kit.Combo(names, ids.IndexOf(rule.ProfileId), i => { rule.ProfileId = ids[i]; Hub.Store.Save(); }, 170),
-                Ui.IconButton(Glyph.Delete, "Remove rule", () => { a.AppRules.Remove(rule); Hub.Store.Save(); Rebuild(); }))));
+            Rule(Lang.Key("App"), proc, Lang.T("uses"), rule.ProfileId, id => rule.ProfileId = id, () => a.AppRules.Remove(rule));
         }
         body.Children.Add(Kit.Btn("Add app rule", () =>
         {

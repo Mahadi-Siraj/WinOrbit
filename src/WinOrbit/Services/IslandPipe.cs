@@ -100,7 +100,8 @@ public sealed class IslandPipe : IDisposable
         string reply;
         try
         {
-            if (FromAnotherComputer(pipe)) { Log.Warn("Island pipe: refused a connection from another computer"); return; }
+            // The pipe's access list admits only your own account; this refuses even that account from another computer.
+            if (Native.PipeClientIsRemote(pipe.SafePipeHandle)) { Log.Warn("Island pipe: refused a connection from another computer"); return; }
             var line = await ReadLine(pipe, timeout.Token).ConfigureAwait(false);
             var sender = Sender(pipe);
             if (sender is null) { reply = "error: could not identify the sending program"; Log.Warn("Island pipe: a message was dropped because its program had gone (keep the pipe open until the answer)"); }
@@ -162,15 +163,6 @@ public sealed class IslandPipe : IDisposable
         return Encoding.UTF8.GetString(buffer, 0, count);
     }
 
-    /// <summary>
-    /// Whether the client reached the pipe over the network. The pipe's access list already admits only your own
-    /// account; this refuses even that account when it connects from another computer.
-    /// </summary>
-    private static bool FromAnotherComputer(NamedPipeServerStream pipe)
-    {
-        return Native.PipeClientIsRemote(pipe.SafePipeHandle);
-    }
-
     /// <summary>The sending program's name ("python", "pwsh"), from the process on the other end of the pipe.</summary>
     private static string? Sender(NamedPipeServerStream pipe)
     {
@@ -208,7 +200,6 @@ public sealed class IslandPipe : IDisposable
             var icon = Str("icon").Trim().ToLowerInvariant();
             if (!Icons.Contains(icon)) icon = "info";
             var seconds = doc.RootElement.TryGetProperty("seconds", out var s) && s.ValueKind == JsonValueKind.Number && s.TryGetDouble(out var d) ? d : 4;
-            if (double.IsNaN(seconds)) seconds = 4;
             return new PipeCard(title, text, icon, Math.Clamp(seconds, 2, 10), sender);
         }
     }

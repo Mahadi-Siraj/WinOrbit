@@ -175,7 +175,7 @@ internal sealed class GlanceWidget : WidgetView
                 if (kinds.Count == 0) row.Children.Add(Ui.Button("Choose what to keep track of", TrackerDesk.Choose, "Button.Ghost").With(b => b.VerticalAlignment = VerticalAlignment.Center));
             }
             foreach (var tile in row.Children.OfType<TrackerTile>()) tile.Show(now);
-            sum.Text = DayNow.Sum(DayMath.Time(Hub.Day.Pieces(now.Date)), ActualWidth < 240 ? 0 : Hub.Day.Streak(), true);
+            sum.Text = DayNow.Sum(DayMath.Time(Hub.Day.Pieces(now.Date)), Across < 240 + 2 * Inset ? 0 : Hub.Day.Streak(), true);
         };
     }
 

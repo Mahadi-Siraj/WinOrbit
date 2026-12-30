@@ -35,7 +35,11 @@ public sealed class GameBar
         Hub.Foreground.FullscreenChanged += Evaluate;
         Hub.Foreground.ForegroundChanged += Evaluate;
         Hub.Power.ScreenChanged += OnScreen;
+        Hub.Shell.DisplayChanged += OnDisplay;
     }
+
+    // A new resolution or scale raises neither foreground event, and the bar would keep its old place.
+    private void OnDisplay() => Application.Current?.Dispatcher.BeginInvoke(() => { if (Showing) Evaluate(); });
 
     /// <summary>The shortcut: show it if it isn't showing, hide it if it is.</summary>
     public void Toggle()
@@ -56,6 +60,7 @@ public sealed class GameBar
         Hub.Foreground.FullscreenChanged -= Evaluate;
         Hub.Foreground.ForegroundChanged -= Evaluate;
         Hub.Power.ScreenChanged -= OnScreen;
+        Hub.Shell.DisplayChanged -= OnDisplay;
         _window?.Close();
         _window = null;
     }
@@ -210,11 +215,10 @@ internal sealed class GameBarWindow : Window
             var extra = new TextBlock { FontSize = 11.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             System.Windows.Documents.Typography.SetNumeralAlignment(extra, FontNumeralAlignment.Tabular);
             top.Children.Add(extra);
-            var track = new Border { Height = 2.5, CornerRadius = new CornerRadius(1.25), Margin = new Thickness(0, 4, 0, 0) };
+            var track = new Border { Height = 2.5, CornerRadius = new CornerRadius(1.25) };
             track.SetResourceReference(Border.BackgroundProperty, "T.Track");
             var meter = new Border { Height = 2.5, CornerRadius = new CornerRadius(1.25), HorizontalAlignment = HorizontalAlignment.Left, Width = 0 };
             var meterHost = new Grid { Margin = new Thickness(0, 4, 0, 0), Visibility = stat.Fraction < 0 ? Visibility.Collapsed : Visibility.Visible };
-            track.Margin = new Thickness(0);
             meterHost.Children.Add(track);
             meterHost.Children.Add(meter);
             var box = new StackPanel { VerticalAlignment = VerticalAlignment.Center, MinWidth = stat.Key == "clock" ? 0 : stat.Extra.Length > 0 ? 86 : 62 };

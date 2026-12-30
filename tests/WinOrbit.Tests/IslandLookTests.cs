@@ -48,7 +48,7 @@ public class IslandLookTests
                     foreach (var t in IslandWindow.Thicknesses)
                         Assert.InRange(k.Automatic(new IslandSettings { Feel = feel, Shape = shape, Thickness = t }), k.Min, k.Max);
         Assert.Equal(IslandTuning.All.Length, IslandTuning.All.Select(k => k.Id).Distinct().Count());
-        Assert.All(IslandTuning.All, k => Assert.Contains(k.Group, IslandTuning.Groups));
+        Assert.All(IslandTuning.All, k => Assert.Contains(k.Group, new[] { "Shape", "Motion", "Timing", "Light" }));
     }
 
     [Fact]
@@ -146,11 +146,12 @@ public class IslandLookTests
         foreach (var id in IslandTuning.OfMotion.Concat(IslandTuning.OfShape).Concat(IslandTuning.OfThickness)) Assert.NotNull(IslandTuning.Find(id));
         var s = new IslandSettings();
         foreach (var k in IslandTuning.All) s.Tune[k.Id] = k.Max;
-        IslandTuning.Free(s, IslandTuning.OfShape);
+        var g = new GeneralSettings();
+        LookPictures.With(IslandLook.Of(s, g), "Shape", s.Shape).ApplyTo(s, g);
         Assert.False(IslandTuning.Changed(s, "round") || IslandTuning.Changed(s, "panel"));
         Assert.True(IslandTuning.Changed(s, "height") && IslandTuning.Changed(s, "openTime") && IslandTuning.Changed(s, "lift"));
-        IslandTuning.Free(s, IslandTuning.OfMotion);
-        s.Feel = "Lively";
+        LookPictures.With(IslandLook.Of(s, g), "Motion", "Lively").ApplyTo(s, g);
+        Assert.True(IslandTuning.Changed(s, "height") && IslandTuning.Changed(s, "lift"));
         Assert.Equal(IslandFeel.Lively.CloseDamping, IslandTuning.Feel(s).CloseDamping);
     }
 

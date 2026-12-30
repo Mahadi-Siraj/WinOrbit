@@ -53,7 +53,7 @@ public static class PictureText
             img.Freeze();
             var max = MaxSide;
             scale = Math.Min(scale, (double)max / Math.Max(area.Width, area.Height));
-            if (Math.Abs(scale - 1) > 0.01)
+            if (scale < 1 || scale > 1.01)   // any shrink is needed to fit; a tiny enlargement isn't
             {
                 var big = new TransformedBitmap(img, new ScaleTransform(scale, scale));
                 big.Freeze();

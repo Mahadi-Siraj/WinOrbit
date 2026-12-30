@@ -29,7 +29,6 @@ internal sealed partial class ClockWidget : WidgetView
 
     private static readonly FontFamily ScriptFont = new("Segoe Script, Ink Free, Segoe Print, Segoe UI");
     private static readonly FontFamily CondensedFont = new("Bahnschrift Condensed, Bahnschrift, Segoe UI");
-    private static readonly FontFamily MonoFont = new("Cascadia Mono, Consolas, Courier New");
 
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background);
     private Action<DateTime> _update = _ => { };
@@ -308,9 +307,9 @@ internal sealed partial class ClockWidget : WidgetView
     private FrameworkElement BuildMono(Viewbox box)
     {
         var sp = new StackPanel();
-        var time = T(54, FontWeights.Light, "T.Text", MonoFont);
+        var time = T(54, FontWeights.Light, "T.Text", WidgetLook.Mono);
         time.Margin = new Thickness(-2, 0, 0, 0);
-        var date = T(13, FontWeights.Normal, "T.Text2", MonoFont);
+        var date = T(13, FontWeights.Normal, "T.Text2", WidgetLook.Mono);
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
         var cells = new List<Shapes.Rectangle>();
         for (var k = 0; k < 10; k++)
@@ -319,7 +318,7 @@ internal sealed partial class ClockWidget : WidgetView
             cells.Add(cell);
             bar.Children.Add(cell);
         }
-        var pct = T(11.5, FontWeights.Normal, "T.Text2", MonoFont);
+        var pct = T(11.5, FontWeights.Normal, "T.Text2", WidgetLook.Mono);
         pct.Margin = new Thickness(7, 0, 0, 0); pct.VerticalAlignment = VerticalAlignment.Center;
         bar.Children.Add(pct);
         sp.Children.Add(time); sp.Children.Add(date); sp.Children.Add(bar);
@@ -349,8 +348,8 @@ internal sealed partial class ClockWidget : WidgetView
         on.SetResourceReference(Shapes.Shape.FillProperty, "T.Text");
         panel.Children.Add(off); panel.Children.Add(on);
         var line = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 0) };
-        var date = T(13, FontWeights.SemiBold, "T.Text2", MonoFont);
-        var ampm = T(13, FontWeights.SemiBold, "T.AccentText", MonoFont);
+        var date = T(13, FontWeights.SemiBold, "T.Text2", WidgetLook.Mono);
+        var ampm = T(13, FontWeights.SemiBold, "T.AccentText", WidgetLook.Mono);
         ampm.Margin = new Thickness(12, 0, 0, 0);
         line.Children.Add(date); line.Children.Add(ampm);
         sp.Children.Add(panel); sp.Children.Add(line);
