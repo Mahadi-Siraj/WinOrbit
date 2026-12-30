@@ -19,7 +19,7 @@ public partial class IslandWindow
 
     private readonly List<(Action Show, DateTime At, bool Keeps)> _owed = [];
 
-    private void InitFinish() => IsVisibleChanged += (_, _) => { if (IsVisible) PayOwed(); else NextWaiting(); };   // hidden: only noted
+    private void InitFinish() => IsVisibleChanged += (_, _) => { if (IsVisible) PayOwedSoon(); else NextWaiting(); };   // hidden: only noted
 
     /// <summary>Plays the ending on the card that is on show. <paramref name="from"/> is the colour the thing had while it ran; null clears the last one.</summary>
     private void PlayFinish(Color? from)
@@ -63,7 +63,7 @@ public partial class IslandWindow
     }
 
     /// <summary>Shows an ending now, or once the island closes or comes back, so that one you could not see is not lost.</summary>
-    private void ShowOrOwe(Action show, bool keeps = false)
+    internal void ShowOrOwe(Action show, bool keeps = false)
     {
         if (!CanSay) Owe(show, keeps);
         else show();
@@ -72,7 +72,12 @@ public partial class IslandWindow
     internal bool CanSay => !_expanded && IsVisible && !(_card && _cardStays);
 
     /// <summary>After quiet or hidden time: what there was meanwhile. It is told however late the island comes back.</summary>
-    internal void TellMissed(string missed) => ShowOrOwe(() => ShowCard(Glyph.Info, Lang.T("Meanwhile"), missed, AccentColor(), 7), keeps: true);
+    internal void TellMissed(string missed)
+    {
+        // Never at once: the shortcut that calls the island back opens it in the same breath, and that ends a card.
+        Owe(() => ShowCard(Glyph.Info, Lang.T("Meanwhile"), missed, AccentColor(), 7), keeps: true);
+        PayOwedSoon();
+    }
 
     private void Owe(Action show, bool keeps = false)
     {

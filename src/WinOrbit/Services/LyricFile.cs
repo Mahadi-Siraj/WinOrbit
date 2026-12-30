@@ -13,7 +13,7 @@ internal static class LyricFile
     /// <remarks>Anyone can publish lyrics, and one short line with thousands of times in front would fill the memory: hence the limits.</remarks>
     internal static List<LyricLine>? Parse(string lrc)
     {
-        const int mostText = 1 << 20, mostLines = 5000, mostTimes = 100, mostLetters = 500_000;
+        const int mostText = 1 << 20, mostLines = 5000, mostTimes = 100, mostLetters = 500_000, mostLine = 20_000;
         if (lrc.Length > mostText) return null;
         var letters = 0;
         var lines = new List<LyricLine>();
@@ -43,6 +43,7 @@ internal static class LyricFile
             }
             if (stamps.Count == 0) continue;
             var rest = line[i..];
+            if (rest.Length > mostLine) return null;
             // "[00:20.00] [00:20.10]We're [00:20.50]no": in a file with times between the words, a second time in front belongs
             // to the first word. Far from the first, or later than the next word, it says when the line is sung again.
             if (karaoke && stamps.Count == 2 && stamps[1] > stamps[0] && stamps[1] - stamps[0] <= TimeSpan.FromSeconds(2)

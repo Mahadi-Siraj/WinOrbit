@@ -35,7 +35,7 @@ public partial class IslandWindow
             if (RecDemo) { _recDemoUntil = DateTime.MinValue; RefreshCompact(); }
             else ScreenCapture.StopRecording();
         };
-        IsVisibleChanged += (_, _) => UpdateRecDrive();
+        IsVisibleChanged += (_, _) => { UpdateRecDrive(); Hub.Island?.TellShowing(); };
     }
 
     private void OnRecordingChanged()
@@ -100,7 +100,10 @@ public partial class IslandWindow
     }
 
     /// <summary>A screenshot or recording WinOrbit just made. Without a file (not kept), the card only says it was copied.</summary>
-    internal void ShowCaptured(string? path, ImageSource? thumb, bool video, string detail, bool copied)
+    internal void ShowCaptured(string? path, ImageSource? thumb, bool video, string detail, bool copied) =>
+        ShowOrOwe(() => ShowCapture(path, thumb, video, detail, copied), keeps: true);
+
+    private void ShowCapture(string? path, ImageSource? thumb, bool video, string detail, bool copied)
     {
         var title = video ? Lang.T("Screen recording saved") : ScreenCapture.PhotoTitle(copied, path is not null);
         var glyph = video ? RecordGlyph : Glyph.Photo;

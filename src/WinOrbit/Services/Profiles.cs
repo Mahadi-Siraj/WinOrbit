@@ -21,13 +21,16 @@ public sealed class ProfileService
     private readonly Dictionary<string, DateTime> _refused = [];   // you went back from these: their rules leave you alone until then
     private TimeRule? _late;     // a time rule that fell due meanwhile: its turn comes when they end
 
-    // What a switch does beyond the settings; tests replace both.
+    // What a switch does beyond the settings, also to a desktop set; tests replace both.
     internal Action Show = Hub.ApplyAll;
     internal Action<int?> Dim;
+    /// <summary>"Go back" on the card about the last switch.</summary>
+    internal Action GoBack;
 
     public ProfileService()
     {
         Dim = ApplyBrightness;
+        GoBack = RestorePrevious;
         _timeRules.Tick += (_, _) => EvaluateTimeRules(DateTime.Now);
     }
 
@@ -152,19 +155,54 @@ public sealed class ProfileService
     public void Apply(Profile p)
     {
         if (p.Id != ActiveId) Refuse();
-        RememberCurrent();
-        Switch(p);
+        Replace(p);
+    }
+
+    /// <summary>
+    /// Puts a profile in the place of the desktop there is. Your own desktop is kept while you try one after another:
+    /// a profile nobody has changed is not worth keeping in its place.
+    /// </summary>
+    private void Replace(Profile p, string? why = null)
+    {
+        Action back = RestorePrevious;
+        if (!OwnIsKept) RememberCurrent();
+        else
+        {
+            // "Go back" on the island's card means the desktop of a moment ago, not the older one that is kept.
+            var (now, set) = (Snapshot(), Hub.Settings.ActiveSetId);
+            now.LiquidGlass = Hub.Settings.General.LiquidGlass;
+            back = () =>
+            {
+                if (Hub.Settings.BeforeRule is not null) { RestorePrevious(); return; }   // an app's rule came in between
+                Refuse();
+                Return(now, set);
+                Placed();
+            };
+        }
+        Switch(p, why, back);
+        Placed();
+    }
+
+    /// <summary>Nobody has changed the desktop since it was put there.</summary>
+    private static void Placed()
+    {
+        Hub.Settings.SetAsPlaced = Print();
+        Hub.Store.Save();
     }
 
     /// <param name="why">What made a rule choose it; the island then says so and offers the way back.</param>
-    private void Switch(Profile p, string? why = null)
+    /// <param name="back">That way, when it is not "Restore previous desktop".</param>
+    private void Switch(Profile p, string? why = null, Action? back = null)
     {
         var s = Hub.Settings;
         s.ActiveSetId = "";
+        GoBack = back ?? RestorePrevious;
         var copy = Json.Clone(p);
 
         // Built-in profiles describe widgets with placeholder positions; place them on the primary display.
-        if (p.BuiltIn) { KeepNumbers(copy); LayoutBuiltIn(copy); }
+        // So does a copy of one that was never on a desktop: no widget of it has a display yet.
+        if (p.BuiltIn) KeepNumbers(copy);
+        if (p.BuiltIn || copy.Widgets.All(w => string.IsNullOrEmpty(w.Monitor))) LayoutBuiltIn(copy);
         foreach (var w in copy.Widgets) if (string.IsNullOrEmpty(w.Monitor)) w.Monitor = Monitors.Primary.Device;
 
         s.ActiveThemeId = copy.ThemeId;
@@ -179,7 +217,7 @@ public sealed class ProfileService
         Log.Info($"Profile applied: {p.Name}{(why is null ? "" : " (automation)")}");
         Changed?.Invoke();
         if (why is null) Hub.Island.Peek(Glyph.Profiles, Lang.F($"{p.Name} profile"));
-        else Hub.Island.Card(Glyph.Profiles, Lang.F($"{p.Name} profile"), why, 7, (Lang.T("Go back"), RestorePrevious));
+        else Hub.Island.Card(Glyph.Profiles, Lang.F($"{p.Name} profile"), why, 7, (Lang.T("Go back"), GoBack));
     }
 
     /// <summary>A profile by id or by name, ignoring case and spaces ("lofi", "Lo-fi", "night").</summary>
@@ -201,19 +239,24 @@ public sealed class ProfileService
         : remembered is { } back ? (back, false, true)
         : (null, false, false);
 
-    private void ApplyBrightness(int? profile)
+    private Task _dimming = Task.CompletedTask;
+    private void ApplyBrightness(int? profile) => _dimming = DimAfter(_dimming, profile, Brightness.Get, l => Brightness.Set(l));
+
+    /// <summary>
+    /// A monitor can take a second to answer. One switch after another waits its turn, and only then looks at what is
+    /// remembered: leaving Night while it still dims has to find the level to go back to.
+    /// </summary>
+    internal static async Task DimAfter(Task earlier, int? profile, Func<int?> get, Action<int> set)
     {
-        var s = Hub.Settings;
-        var (set, rememberFirst, forget) = BrightnessPlan(profile, s.BrightnessBeforeProfile);
-        if (forget) { s.BrightnessBeforeProfile = null; Hub.Store.Save(); }
-        if (set is not { } level) return;
-        var ui = System.Windows.Application.Current.Dispatcher;
-        _ = Task.Run(() =>
+        await earlier;
+        try
         {
-            var before = rememberFirst ? Brightness.Get() : null;
-            Brightness.Set(level);
-            if (before is { } n) ui.BeginInvoke(() => { s.BrightnessBeforeProfile = n; Hub.Store.Save(); });
-        });
+            var (level, rememberFirst, forget) = BrightnessPlan(profile, Hub.Settings.BrightnessBeforeProfile);
+            if (rememberFirst && await Task.Run(get) is { } before) { Hub.Settings.BrightnessBeforeProfile = before; Hub.Store.Save(); }
+            if (level is { } l) await Task.Run(() => set(l));
+            if (forget) { Hub.Settings.BrightnessBeforeProfile = null; Hub.Store.Save(); }
+        }
+        catch (Exception ex) { Log.Warn("Brightness of a profile: " + ex.Message); }
     }
 
     // Profiles (including automatic switches and old snapshots) cannot grant or revoke access.
@@ -239,6 +282,7 @@ public sealed class ProfileService
         next.Looks = [.. current.Looks];   // looks belong to the person, not to one desktop
         next.NotificationMuted = [.. current.NotificationMuted];   // so do the apps they silenced or hid
         next.HiddenPlayers = [.. current.HiddenPlayers];
+        next.AudioReactive = current.AudioReactive;   // it listens to the speakers
         return next;
     }
 
@@ -279,7 +323,7 @@ public sealed class ProfileService
     }
 
     /// <summary>Back to a desktop kept by <see cref="Snapshot"/>.</summary>
-    private void Return(Profile to)
+    private void Return(Profile to, string set = "")
     {
         var s = Hub.Settings;
         s.ActiveThemeId = to.ThemeId;
@@ -289,7 +333,7 @@ public sealed class ProfileService
         s.General.ReducedMotion = to.ReducedMotion;
         if (to.LiquidGlass is { } glass) s.General.LiquidGlass = glass;
         s.ActiveProfileId = to.Id;
-        s.ActiveSetId = "";
+        s.ActiveSetId = set;
         Hub.Store.Save();
         Show();
         Dim(Find(to.Id)?.Brightness);
@@ -460,7 +504,7 @@ public sealed class ProfileService
         if (a.Enabled && CurrentTimeRule(a.TimeRules, now) is { } r)
         {
             if (_rule is not null || Hub.Settings.BeforeRule is not null) _late = r;
-            else if (Find(r.ProfileId) is { } p && p.Id != ActiveId) { RememberCurrent(); Switch(p, TimeReason(r)); }
+            else if (Find(r.ProfileId) is { } p && p.Id != ActiveId) Replace(p, TimeReason(r));
         }
         ArmTimeRules();
     }
@@ -510,7 +554,7 @@ public sealed class ProfileService
         var late = rule is null ? null : Find(rule.ProfileId);
         _rule = null;
         _late = null;
-        if (late is not null && late.Id != (s.BeforeRule?.Id ?? ActiveId)) { RememberCurrent(); Switch(late, TimeReason(rule!)); }
+        if (late is not null && late.Id != (s.BeforeRule?.Id ?? ActiveId)) Replace(late, TimeReason(rule!));
         else if (s.BeforeRule is { } own)
         {
             EndRule(own);

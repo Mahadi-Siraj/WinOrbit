@@ -410,7 +410,7 @@ public partial class MainWindow : Window
     {
         var offset = Scroller.VerticalOffset;
         Show(true);
-        if (!IsVisible) _current?.Leave();   // a hidden page does no work
+        if (!IsVisible || WindowState == WindowState.Minimized) _current?.Leave();   // a page nobody sees does no work
         Scroller.ScrollToVerticalOffset(offset);
     }
 

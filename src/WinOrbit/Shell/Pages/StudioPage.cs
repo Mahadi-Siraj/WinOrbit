@@ -100,6 +100,7 @@ public sealed class StudioPage : PageBase
         var nameSp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         nameSp.Children.Add(Ui.Text(Lang.T("EDITING"), "Text.Label"));
         _name = Ui.Text(Hub.Theme.Current.Shown, "Text.Sub", 15);
+        _name.TextWrapping = TextWrapping.NoWrap; _name.TextTrimming = TextTrimming.CharacterEllipsis;
         nameSp.Children.Add(_name);
         bar.Children.Add(nameSp);
         _undo = Ui.IconButton(Glyph.Undo, "Undo (Ctrl+Z)", Undo);

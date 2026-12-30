@@ -130,9 +130,10 @@ public static class ScreenCapture
             var detail = $"{picture.PixelWidth} × {picture.PixelHeight}" + (copied ? "" : Lang.T(" · clipboard unavailable"))
                 + (Options.SavePhotos && path is null ? Lang.T(" · save failed") : "");
             Log.Info($"Screenshot: {picture.PixelWidth}×{picture.PixelHeight}, {(copied ? "copied" : "not copied")}{(path is null ? "" : ", saved")}");
-            if (!Jobs.Closing && !(Hub.Island?.Captured(path, Thumb(picture), false, detail, copied) ?? false)
-                && (!copied || (Options.SavePhotos && path is null)))
-                Dialogs.Message(PhotoTitle(copied, path is not null), detail);
+            if (Jobs.Closing) return;
+            // What went wrong is said at once, not when a hidden island comes back.
+            if ((!copied || Options.SavePhotos && path is null) && !(Hub.Island?.Showing ?? false)) Dialogs.Message(PhotoTitle(copied, path is not null), detail);
+            else Hub.Island?.Captured(path, Thumb(picture), false, detail, copied);
         }
         catch (Exception ex)
         {
@@ -244,7 +245,7 @@ public static class ScreenCapture
             rec.Failed += msg => Application.Current?.Dispatcher.BeginInvoke(() => { if (_rec == rec) StopRecording(); });
             _rec = rec;
             _still = still;
-            _frame.Recording(stopButton: !(Hub.Island?.Showing ?? false));
+            _frame.Recording();
             RecordingChanged?.Invoke();
         }
         catch (Exception ex)

@@ -191,7 +191,8 @@ public static class DesktopSets
         s.ActiveProfileId = "";
         s.ActiveSetId = set.Id;
         Hub.Store.Save();
-        Hub.ApplyAll();
+        Hub.Profiles.Show();
+        Hub.Profiles.Dim(null);   // a set has no brightness of its own, so leaving Night undims the screen here too
         s.SetAsPlaced = ProfileService.Print();
         Hub.Store.Save();
         Log.Info($"Desktop set applied: {set.Name}");

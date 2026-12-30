@@ -51,6 +51,7 @@ public partial class IslandWindow
         };
         // Clicking the bubble opens the island, like clicking the capsule.
         Satellite.MouseLeftButtonDown += (_, e) => e.Handled = true;
+        Satellite.MouseLeave += (_, _) => _leftAt = DateTime.UtcNow;
         Satellite.MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;

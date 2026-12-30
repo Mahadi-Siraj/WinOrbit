@@ -345,6 +345,7 @@ public sealed partial class SettingsPage : PageBase
             Hub.Profiles.Load();
             DesktopSets.Load();
             Hub.ApplyAll();
+            Restart();
             Hub.Day.TellEnded();
             Owner?.Reload();
             Dialogs.Message("Backup restored", result.Message);
@@ -353,12 +354,26 @@ public sealed partial class SettingsPage : PageBase
         catch (Exception ex) { Dialogs.Message("Restore failed", ex.Message); }
     }
 
+    /// <summary>What counts with a length from the settings starts from the new one.</summary>
+    private static void Restart()
+    {
+        if (!Hub.Timers.IsActive) Hub.Timers.Reset();
+        Hub.StepAway.Renew();
+    }
+
     /// <summary>Words are read once, at the start: another language needs a restart.</summary>
     private static void OfferLanguage()
     {
         if (Lang.Pick(G.Language, Lang.Windows, Lang.OwnCodes()) == Lang.Code) return;
         if (Dialogs.Confirm("Restart WinOrbit?", "The language is different now. WinOrbit shows it after a restart.", "Restart now", "Later")) App.Current.Restart("settings");
     }
+
+    /// <summary>
+    /// The widgets something is written in, also those on the desktops kept to go back to: what is written is kept under
+    /// a widget's number, so without the widget nobody could reach it.
+    /// </summary>
+    internal static IEnumerable<WidgetInstance> Written(AppSettings s, UserData data) =>
+        new[] { s.Widgets, s.BeforeRule?.Widgets, s.Previous?.Widgets }.SelectMany(l => l ?? []).Where(w => data.HasWords(w)).DistinctBy(w => w.Id);
 
     private void Reset()
     {
@@ -374,8 +389,7 @@ public sealed partial class SettingsPage : PageBase
         fresh.General.Desks = G.Desks;
         StarAsk.Keep(G, fresh.General);
         fresh.General.LauncherWords = G.LauncherWords;
-        // What was written in a widget is kept under its number.
-        fresh.Widgets.AddRange(Hub.Settings.Widgets.Where(w => Hub.Store.Data.HasWords(w)));
+        fresh.Widgets.AddRange(Written(Hub.Settings, Hub.Store.Data));
         if (!Hub.Store.TryFlush() || !Json.Write(Paths.Settings, fresh, keepPrevious: true))
         {
             Dialogs.Message("Couldn’t reset WinOrbit", "Check free space and write access. Your current session is still open.");
@@ -389,6 +403,7 @@ public sealed partial class SettingsPage : PageBase
         Updates.Apply();
         Hub.Clipboard.Reload();
         Hub.ApplyAll();
+        Restart();
         Hub.LiveGlass?.Apply();
         ShelfSendTo.Apply(Hub.Settings.Island.ShelfSendTo);
         Owner?.Reload();

@@ -174,7 +174,7 @@ public partial class IslandWindow
     // ------------------------------------------------------------------ auto-hide
     private void PollAutoHide()
     {
-        if (!(S.AutoHide || _inTheWay) || _expanded || _menuOpen || !IsVisible || CPeek.Visibility == Visibility.Visible || SatelliteShowing || _card || CHud.Visibility == Visibility.Visible) return;
+        if (!(S.AutoHide || _inTheWay) || _expanded || _menuOpen || !IsVisible || CPeek.Visibility == Visibility.Visible || SatelliteShowing && _alertInBubble || _card || CHud.Visibility == Visibility.Visible) return;
         if (!Native.GetCursorPos(out var p) || !Native.GetWindowRect(_hwnd, out var r)) return;
         var mon = Monitors.Find(Device);
         int cx = (r.Left + r.Right) / 2, cy = (r.Top + r.Bottom) / 2;
@@ -189,7 +189,7 @@ public partial class IslandWindow
             _ => p.Y <= r.Top + touch && p.Y >= mon.Bounds.Top && Math.Abs(p.X - cx) < band,
         };
         if (_autoHidden && nearEdge) SetAutoHidden(false);
-        else if (!_autoHidden && !Pill.IsMouseOver && !_pressed && (DateTime.UtcNow - _leftAt).TotalSeconds > 1.6) SetAutoHidden(true);
+        else if (!_autoHidden && !Pill.IsMouseOver && !Satellite.IsMouseOver && !_pressed && (DateTime.UtcNow - _leftAt).TotalSeconds > 1.6) SetAutoHidden(true);
     }
 
     private bool _inTheWay;

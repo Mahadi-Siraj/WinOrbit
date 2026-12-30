@@ -405,8 +405,9 @@ public partial class IslandWindow
     private async Task RestoreWallpaperAsync(string path)
     {
         _wpBusy = true;
-        try { if (await WallpaperControl.SetAsync(path, _wpScreenId)) _wpCurrent = path; else { _wpWanted = _wpCurrent; UpdateWallpaperNote(Lang.T("Couldn't go back to that picture")); } }
+        try { if (await WallpaperControl.SetAsync(path, _wpScreenId)) _wpCurrent = path; else { if (_wpTarget is null) _wpWanted = _wpCurrent; UpdateWallpaperNote(Lang.T("Couldn't go back to that picture")); } }
         finally { _wpBusy = false; }
+        if (_wpTarget is not null) { await ApplyWallpaperAsync(); return; }   // clicked meanwhile
         MarkWallpaperTile();
         UpdateWallpaperHero();
     }
@@ -418,6 +419,8 @@ public partial class IslandWindow
         var all = true;
         try { foreach (var (screen, path) in each) all &= await WallpaperControl.SetAsync(path, screen); }
         finally { _wpBusy = false; }
+        // Clicked meanwhile. No single picture is current now, so the next Undo gives every screen its own back again.
+        if (_wpTarget is not null) { _wpCurrent = null; await ApplyWallpaperAsync(); return; }
         await RefreshWallpaperCurrentAsync();
         if (!all) UpdateWallpaperNote(Lang.T("Couldn't go back to that picture"));
     }

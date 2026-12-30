@@ -49,7 +49,13 @@ public partial class IslandWindow
         {
             var items = Waiting();
             if (_waitCard > 0 ? items.All(i => i.Stamp != _waitCard) : items.Count == 0) EndCard();
-            else if (_waitCard < 0) ShowWaitingLines(items);
+            else if (_waitCard < 0)
+            {
+                ShowWaitingLines(items);
+                // One that came while the card was up has now been shown: its light and sound belong here, not to a second card.
+                if (_waitDemo is null && IsVisible && !Unseen && StepAway.Idle() < Pace.Away)
+                    foreach (var i in items) if (_waitTold.Add(i.Stamp)) Announce(i);
+            }
         }
         if (!_expanded) RefreshCompact();
         PayOwedSoon();

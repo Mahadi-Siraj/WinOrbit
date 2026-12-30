@@ -197,7 +197,7 @@ public partial class App : Application
         Hub.Theme.Load();
         Hub.Theme.Apply();                                    // resources exist before any window is created
         Hub.Wallpaper.LiveCaptureAllowed = () => Hub.Settings.LiveWallpaperCapture;
-        Hub.Wallpaper.PauseLiveRefresh = () => Hub.Foreground.IsFullscreen;
+        Hub.Wallpaper.PauseLiveRefresh = () => Hub.Foreground.IsFullscreen || Services.Pace.Dark;   // nor while nobody can see the glass
         Hub.Wallpaper.Watch(Hub.Shell);
         SystemParameters.StaticPropertyChanged += OnSystemMotion;
         Design.Glide.Install();

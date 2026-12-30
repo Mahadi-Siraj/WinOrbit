@@ -54,7 +54,7 @@ internal sealed class StepAway
         Hub.Sleep.WakeIfUsed(Idle());
         // The Skylight opened by hand stays; Music Mode in a pause is about to close by itself.
         if (!Island.MusicMode.IsOpen && !(Skylight.Skylight.IsOpen && !(music && Skylight.Skylight.IsAway))
-            && MayOpen(Hub.Foreground.IsFullscreen, SomethingToWatch() || Hub.Privacy.Microphone.Count > 0, Hub.Sleep.Down > 0))
+            && MayOpen(Hub.Foreground.IsFullscreen, SomethingToWatch() || Hub.Privacy.Microphone.Count > 0 || Capture.ScreenCapture.Recording, Hub.Sleep.Down > 0))
         {
             if (music) Island.MusicMode.OpenAway(); else Skylight.Skylight.OpenAway();
         }

@@ -164,6 +164,11 @@ internal static class DataBackup
     /// </summary>
     internal static bool KeepAccess(AppSettings settings, AppSettings current)
     {
+        // Safe mode, there or here, is about one PC's trouble and not about what its owner chose: look behind it.
+        var safe = current.General.SafeModeOff.Count > 0;
+        if (safe) { current = Json.Clone(current); SafeStart.Leave(current); }
+        SafeStart.Leave(settings);
+        var bars = settings.Island.AudioReactive;
         var (looks, muted, hidden, events, keep) = (settings.Island.Looks, settings.Island.NotificationMuted, settings.Island.HiddenPlayers, settings.Island.EventReminders, settings.Island.KeepReminders);
         settings.Island = ProfileService.ForDesktop(settings.Island, current.Island);
         settings.Island.Looks = [.. looks.Take(Island.IslandLook.MostSaved).Select(l => l.Clean())];
@@ -176,6 +181,7 @@ internal static class DataBackup
         settings.Automation.Enabled = current.Automation.Enabled;             // the rules come back; running them is this PC's choice
         settings.Capture.SystemSound &= current.Capture.SystemSound;          // a backup may stop sound recording, never start it
         settings.MusicMode.Listen &= current.MusicMode.Listen;                // the same for lining lyrics up by ear
+        settings.Island.AudioReactive = bars && current.Island.AudioReactive; // and for the shape that moves with it
 
         var saved = settings.Privacy;
         settings.Privacy = Json.Clone(current.Privacy);
@@ -186,6 +192,7 @@ internal static class DataBackup
             settings.Privacy.WeatherLon = saved.WeatherLon;
             settings.Privacy.WeatherFahrenheit = saved.WeatherFahrenheit;
         }
+        if (safe) SafeStart.Enter(settings);   // this PC stays in it
 
         var ai = settings.Ai;
         if (ai is { Provider: "local", BaseUrl: "", Model: "" }) { settings.Ai = current.Ai; return false; }   // never set up there

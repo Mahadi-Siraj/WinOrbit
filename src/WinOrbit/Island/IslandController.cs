@@ -157,9 +157,7 @@ public sealed class IslandController
         {
             if (missed.Length > 0)
             {
-                // Every island you can see says it. With none in sight, the first one says it once it is back.
-                var free = _windows.Where(w => w.CanSay).ToList();
-                foreach (var w in free.Count > 0 ? free : _windows.Take(1)) w.TellMissed(missed);
+                foreach (var w in Telling()) w.TellMissed(missed);
             }
             else if (quiet && !Rest.Away && !Rest.Quiet) Peek(Glyph.Moon, Lang.T("No longer quiet"));
         };
@@ -275,20 +273,25 @@ public sealed class IslandController
         (_windows.FirstOrDefault(w => w.Device == device) ?? _windows.FirstOrDefault(w => w.IsOpen)
             ?? _windows.FirstOrDefault(w => w.Device == Monitors.Primary.Device) ?? _windows.FirstOrDefault())?.LapFrom();
 
-    /// <param name="tab">Open on this tab, and close only from it.</param>
-    public void Toggle(bool keyboard, string? tab = null)
+    /// <summary>Every island that can show a card now. With none free, one owes it (if possible one you can see), and shows it once it is back or closed.</summary>
+    private List<IslandWindow> Telling() => _windows.Where(w => w.CanSay).ToList() is { Count: > 0 } free ? free : [.. _windows.OrderByDescending(w => w.IsVisible).Take(1)];
+
+    /// <summary>The island to open when you ask for it: the one on the pointer's display, else one you can see. Hidden for a while, it comes back early.</summary>
+    private IslandWindow? Called()
     {
-        if (_windows.Count == 0) return;
-        if (Rest.Away) Rest.ComeBack();   // its shortcut calls it back early
-        // Act on the island under the cursor's display when there are several.
+        if (_windows.Count == 0) return null;
+        if (Rest.Away) Rest.ComeBack();
         Native.GetCursorPos(out var p);
         var device = Monitors.FromPoint(p.X, p.Y).Device;
-        (_windows.FirstOrDefault(w => w.Device == device) ?? _windows[0]).Toggle(keyboard, tab);
+        return _windows.FirstOrDefault(w => w.Device == device && w.IsVisible) ?? _windows.FirstOrDefault(w => w.IsVisible) ?? _windows[0];
     }
 
+    /// <param name="tab">Open on this tab, and close only from it.</param>
+    public void Toggle(bool keyboard, string? tab = null) => Called()?.Toggle(keyboard, tab);
+
     /// <summary>Opens the island on this tab, or just opens it when the tab isn't among the user's own.</summary>
-    internal void OpenTab(string tab) { if (_windows.Count > 0) _windows[0].ExpandOn(tab); }
-    public void Expand() { if (_windows.Count > 0) _windows[0].Expand(false); }
+    internal void OpenTab(string tab) => Called()?.ExpandOn(tab);
+    public void Expand() => Called()?.Expand(false);
     /// <summary>The answer to something done on the island itself, also while it is open.</summary>
     public void Say(string glyph, string text) { foreach (var w in _windows) w.Say(glyph, text, 3); }
     public void Peek(string glyph, string text) { foreach (var w in _windows) w.Peek(glyph, text); }
@@ -304,7 +307,10 @@ public sealed class IslandController
         if (!shown) MicTone.Play(worked ? now : null);
     }
     /// <summary>One of WinOrbit's own cards (an update is out, say); clicking it runs <paramref name="onClick"/>.</summary>
-    public void Card(string glyph, string title, string subtitle, Color color, double seconds, Action onClick) { foreach (var w in _windows) w.ShowCard(glyph, title, subtitle, color, seconds, onClick: onClick); }
+    public void Card(string glyph, string title, string subtitle, Color color, double seconds, Action onClick)
+    {
+        foreach (var w in Telling()) w.ShowOrOwe(() => w.ShowCard(glyph, title, subtitle, color, seconds, onClick: onClick));
+    }
     /// <summary>WinOrbit did something by itself: what, why, and one way to answer.</summary>
     internal void Card(string glyph, string title, string subtitle, double seconds, (string Name, Action Do) action)
     {
@@ -316,10 +322,10 @@ public sealed class IslandController
         foreach (var w in _windows)
             w.ShowCard(Design.Glyph.Tiles, title, subtitle, w.AccentColor(), seconds, picture: new Design.DeskMap(run, 78, 44), actions: action is { } a ? [("", a.Name, a.Do)] : null);
     }
-    /// <summary>A screenshot or recording WinOrbit made: its card on every island. False when no island is showing.</summary>
+    /// <summary>A screenshot or recording WinOrbit made: its card on every island that is free. False when there is no island.</summary>
     public bool Captured(string? path, ImageSource? thumb, bool video, string detail, bool copied = false)
     {
-        foreach (var w in _windows) w.ShowCaptured(path, thumb, video, detail, copied);
+        foreach (var w in Telling()) w.ShowCaptured(path, thumb, video, detail, copied);
         return _windows.Count > 0;
     }
     /// <summary>Where the island on <paramref name="device"/> is (screen pixels), or null when that display has none showing.</summary>
@@ -330,6 +336,9 @@ public sealed class IslandController
     internal void Nod(string device) => _windows.FirstOrDefault(w => w.Device == device)?.Nod();
     /// <summary>Some island is on screen, so it can show a recording's stop button.</summary>
     public bool Showing => _windows.Any(w => w.IsVisible);
+    /// <summary>An island came into sight or went out of it.</summary>
+    internal event Action? ShowingChanged;
+    internal void TellShowing() => ShowingChanged?.Invoke();
     public void Centre() { foreach (var w in _windows) w.Centre(); }
     public void Demo(string what)
     {

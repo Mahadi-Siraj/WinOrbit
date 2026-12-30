@@ -22,6 +22,7 @@ internal sealed class RecordFrame : Window
     private readonly Int32Rect _area;   // the screen's own pixels
     private readonly Layer _layer;
     private StopPill? _stop;
+    private bool _closed;
 
     public RecordFrame(MonitorInfo mon, Int32Rect area)
     {
@@ -54,7 +55,7 @@ internal sealed class RecordFrame : Window
         Loaded += (_, _) => Place();
         DpiChanged += (_, _) => Dispatcher.BeginInvoke(Place);
         SizeChanged += (_, _) => _layer.InvalidateVisual();
-        Closed += (_, _) => { _layer.Stop(); _stop?.Close(); };
+        Closed += (_, _) => { _closed = true; _layer.Stop(); StopButton(); };
     }
 
     private void Place()
@@ -92,14 +93,29 @@ internal sealed class RecordFrame : Window
     }
 
     /// <summary>The recording has started: corners round the area, and a stop button when there's no island to stop it from.</summary>
-    public void Recording(bool stopButton)
+    public void Recording()
     {
         _layer.Count(0);
         _layer.Corners(true);
-        if (!stopButton) return;
-        var a = AreaDip();
-        _stop = new StopPill(_mon, _area.X + _area.Width / 2, a.Y - 44);
-        _stop.Show();
+        StopButton();
+        if (Hub.Island is not { } island) return;
+        island.ShowingChanged += Look;
+        Closed += (_, _) => island.ShowingChanged -= Look;
+        // A moment later: an island that moves to another display is gone only until the next one is made.
+        void Look() => Dispatcher.BeginInvoke(DispatcherPriority.Background, StopButton);
+    }
+
+    /// <summary>The stop button is there for as long as no island is.</summary>
+    private void StopButton()
+    {
+        var needed = !_closed && !(Hub.Island?.Showing ?? false);
+        if (needed == _stop is not null) return;
+        if (needed)
+        {
+            _stop = new StopPill(_mon, _area.X + _area.Width / 2, AreaDip().Y - 44);
+            _stop.Show();
+        }
+        else { _stop!.Close(); _stop = null; }
     }
 
     /// <summary>Draws the countdown and the corners; the frame itself is see-through.</summary>

@@ -122,7 +122,7 @@ public partial class IslandWindow
         // The open panel stays on its edge.
         if (!_expanded && EdgeNear(new Point(p.X, p.Y), mon.Bounds, 70 * scale) is { } edge && edge != Edge && EdgeDistance(new Point(p.X, p.Y), mon.Bounds, Edge) > 110 * scale)
         {
-            S.Edge = edge;
+            S.MoveTo(edge);   // the islands on other displays too: their places were meant for the old edge
             var along = edge is "Left" or "Right" ? p.Y - (mon.Bounds.Top + mon.Bounds.Height / 2.0) : p.X - (mon.Bounds.Left + mon.Bounds.Width / 2.0);
             SetOffset(S.KeepCentred ? 0 : Math.Round(along / scale), 10);
             _pressPoint = new Point(p.X, p.Y);

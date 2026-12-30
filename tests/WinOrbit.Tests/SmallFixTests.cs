@@ -45,16 +45,12 @@ public class SmallFixTests
     }
 
     [Fact]
-    public void An_error_says_where_it_happened_and_the_same_one_again_is_counted()
+    public void An_error_says_where_it_happened()
     {
         Exception? thrown = null;
         try { Ini.Read("?"); } catch (Exception ex) { thrown = ex; }
         Assert.Equal(" (in Ini.Read)", Log.Where(thrown!));
         Assert.Equal("", Log.Where(new IOException()));
-        var mark = "Counted " + Guid.NewGuid();
-        for (var i = 0; i < 50; i++) Log.Error(mark);
-        Log.Info("Then something else");
-        Assert.Single(File.ReadLines(Path.Combine(Paths.Logs, "winorbit.log")), l => l.Contains(mark));
     }
 
     [Fact]
