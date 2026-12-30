@@ -82,7 +82,7 @@ public sealed class AppearancePage : PageBase
             {
                 Hub.Settings.Island.WhiteControls = v; Hub.Store.Save(); Hub.Theme.Apply();
             }, false),
-            Kit.ToggleRow("Names on Control Centre switches", "Show each switch's name and state. Off gives clean round icon buttons, like a phone; hover one to see its name.", Hub.Settings.Island.ControlLabels, v =>
+            Kit.ToggleRow("Text in the Control Centre", "Show the names and states of switches and sliders. Off leaves only the icons, like a phone, and a more compact Control Centre; hover one to see its name.", Hub.Settings.Island.ControlLabels, v =>
             {
                 Hub.Settings.Island.ControlLabels = v; Hub.Store.Save(); Hub.Island.Apply();
             }, false),
@@ -113,13 +113,34 @@ public sealed class AppearancePage : PageBase
             Kit.Adv(Kit.SliderRow("Animation intensity", "How lively transitions feel: higher is quicker with a bit more bounce, lower is slower and softer. 0 turns animations off.", 0, 1.5, t.Animation, v => Hub.Theme.Edit(x => x.Animation = v), v => v < 0.05 ? Lang.T("Off") : $"{v * 100:0}%"))));
 
         var materials = new[] { "acrylic", "mica", "glass" };
-        var lens = ThemeEngine.HasLiquid(t);
+        var lens = Hub.Theme.HasLens;
+        var liquid = LiquidRow();
+        Grid LiquidRow() => Kit.ToggleRow("Liquid glass", !Hub.Settings.General.CurvedGlass
+                ? "Off because Curved glass edges is off. Turning liquid glass on turns curved edges back on."
+                : lens ? "A thick, rounded rim that bends your wallpaper round the edges of the island, widgets and launcher, and moves when the glass does. Off keeps a thin, calm frosted edge."
+                : ThemeEngine.HasLiquid(Hub.Theme.Current) ? "Off because Glass strength is at 0%. Turning liquid glass on puts it back to 100%."
+                : Lang.F($"This look has a thin, calm edge. Turning liquid glass on switches to {Hub.Theme.Find(ThemeEngine.LiquidFallback)?.Name ?? Lang.T("a liquid look")}, with a thick rim that bends your wallpaper."),
+            Hub.Theme.LiquidShowing, v => { Hub.Theme.SetLiquidGlass(v); Rebuild(); }, false, Glyph.Drop);
+        void Strength(double v)
+        {
+            Hub.Settings.General.GlassStrength = v;
+            Hub.Store.Save();
+            Hub.Theme.Apply();
+            if (Hub.Theme.HasLens == lens || liquid.Parent is not Panel rows) return;
+            // Up or down past where the look has a lens: the switch above says so. The slider stays under the pointer.
+            lens = Hub.Theme.HasLens;
+            var at = rows.Children.IndexOf(liquid);
+            rows.Children.RemoveAt(at);
+            rows.Children.Insert(at, liquid = LiquidRow());
+        }
+        var solid = Hub.Theme.Glass.TintOpacity >= 1;
         Children.Add(Kit.Fold(Glyph.Drop, "Glass", "How clear, how curved, and what shows through.", null, Kit.FoldState.None,
-            Kit.ToggleRow("Liquid glass", !Hub.Settings.General.CurvedGlass
-                    ? "Off because Curved glass edges is off. Turning liquid glass on turns curved edges back on."
-                    : lens ?"A thick, rounded rim that bends your wallpaper round the edges of the island, widgets and launcher, and moves when the glass does. Off keeps a thin, calm frosted edge."
-                    : Lang.F($"This look has a thin, calm edge. Turning liquid glass on switches to {Hub.Theme.Find(ThemeEngine.LiquidFallback)?.Name ?? Lang.T("a liquid look")}, with a thick rim that bends your wallpaper."),
-                Hub.Theme.LiquidShowing, v => { Hub.Theme.SetLiquidGlass(v); Rebuild(); }, false, Glyph.Drop),
+            liquid,
+            Kit.SliderRow("Glass strength", solid
+                    ? "This look is solid, so there is no glass to change. Pick a glass look first."
+                    : "How clear the glass is and how much its edge bends what is behind it, on every look. 100% is the look as it was made. Changes the island and widgets while you drag.",
+                0, 2, Hub.Settings.General.GlassStrength, Strength, v => $"{v * 100:0}%", true, 0.05)
+                .With(r => r.IsEnabled = !solid),
             Kit.Adv(Kit.ToggleRow("Curved glass edges", "The wallpaper bends round the rim of the island, widgets and launcher like thick glass, and the edge catches the light under the pointer. Uses the graphics card; turns itself off if WinOrbit falls back to software rendering.",
                 Hub.Settings.General.CurvedGlass, v => { Hub.Settings.General.CurvedGlass = v; Hub.Store.Save(); Hub.Theme.Apply(); Rebuild(); })),
             Kit.Row("Surface", "What the island and widgets are made of. Gradient fades your accent into the wallpaper's colours; Smoked, Solid and Black are calmer. Set them apart under Dynamic Island and Widgets.",

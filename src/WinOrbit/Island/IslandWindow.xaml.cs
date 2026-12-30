@@ -151,8 +151,13 @@ public partial class IslandWindow : Window
         public const double Response = 0.4, Open = 0.8, Close = 0.9, Fit = 0.88, CloseResponse = 0.36;
     }
 
-    /// <summary>The Control Centre and Day tabs are taller; the others share one height.</summary>
-    private double HeightFor(string tab) => tab is "controls" or "day" ? ControlsHeight : ExpandedHeight;
+    /// <summary>The Day tab is taller, the Control Centre as tall as its rows; the others share one height.</summary>
+    private double HeightFor(string tab) => tab switch
+    {
+        "controls" when !_editingControls && !_mixerOpen && !_editingTabs && _layout.Count > 0 => ControlsPanel(ControlsHeight, ExpandedWidth, ControlLayout.RowsUsed(_layout), S.ControlLabels),
+        "controls" or "day" => ControlsHeight,
+        _ => ExpandedHeight,
+    };
 
     public static readonly DependencyProperty RadiusProperty = DependencyProperty.Register(nameof(Radius), typeof(double), typeof(IslandWindow),
         new PropertyMetadata(19.0, (d, _) => ((IslandWindow)d).ApplyCorners()));
@@ -375,7 +380,7 @@ public partial class IslandWindow : Window
         if (_builtLabels is { } built && (moved || built != S.ControlLabels || _builtSize != (ExpandedWidth, ControlsHeight)))
         {
             // Another profile, or Settings, laid it out anew: what could be undone here belongs to the old one.
-            if (moved) { _undoControls.Clear(); CloseControlEdit(); }
+            if (moved) { _undoControls.Clear(); CloseControlEdit(keep: false); }
             BuildShortcuts();
             if (_expanded && _tab == "controls") RefreshControls();
         }

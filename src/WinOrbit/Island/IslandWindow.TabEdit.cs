@@ -67,6 +67,7 @@ public partial class IslandWindow
         TabEditHost.Child = body;
         TabContent.Visibility = Visibility.Collapsed;
         TabEditHost.Visibility = Visibility.Visible;
+        FitControls();   // it needs more room than a Control Centre of a row or two
         Motion.Enter(body, 8, 220);
         picker.Children.OfType<TabChip>().FirstOrDefault()?.Focus();
     }
@@ -79,5 +80,6 @@ public partial class IslandWindow
         TabEditHost.Visibility = Visibility.Collapsed;
         TabEditHost.Child = null;
         TabContent.Visibility = Visibility.Visible;
+        FitControls();
     }
 }

@@ -64,8 +64,16 @@ internal static class SurfaceTokens
             (accent.Alpha(0.18), 0.46), (Colors.Black.Alpha(0.12), 0.74), (reflection.Alpha(0.55), 1));
     }
 
+    /// <summary>How thick the Control Centre's frost is: thinner on stronger glass, so the bent picture behind it shows there too.</summary>
+    internal static double FrostFor(double glass, bool dark)
+    {
+        var usual = dark ? 0.6 : 0.5;
+        glass = double.IsFinite(glass) ? Math.Clamp(glass, 0, 2) : 1;
+        return glass > 1 ? usual - 0.32 * (glass - 1) : usual + 0.25 * (1 - glass);
+    }
+
     // Build once per theme. The two reflections follow the current accent, even on custom looks.
-    internal static void Apply(ResourceDictionary r, bool dark, Color tint, Color accent, double border, double highlight)
+    internal static void Apply(ResourceDictionary r, bool dark, Color tint, Color accent, double border, double highlight, double glass = 1)
     {
         var white = Colors.White;
         var black = Colors.Black;
@@ -83,7 +91,7 @@ internal static class SurfaceTokens
             (ColorMath.Lerp(tint, accent, 0.075).Alpha(0.74), 1));
         ApplySelection(r, dark, accent);
         // The Control Centre: a frosted pane with a clear line round it, and what stands on it.
-        r["T.Frost"] = tint.Alpha(dark ? 0.6 : 0.5).Solid();
+        r["T.Frost"] = tint.Alpha(FrostFor(glass, dark)).Solid();
         r["T.FrostRim"] = Down((white.Alpha(dark ? 0.5 : 0.95), 0), (white.Alpha(dark ? 0.2 : 0.6), 0.4), (white.Alpha(dark ? 0.3 : 0.8), 1));
         r["T.Cell"] = (dark ? white.Alpha(0.12) : black.Alpha(0.06)).Solid();
         r["T.CellText2"] = (dark ? white.Alpha(0.74) : black.Alpha(0.68)).Solid();   // the grey text on it; plain T.Text2 is too faint on a light one

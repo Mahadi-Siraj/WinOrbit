@@ -147,16 +147,77 @@ public sealed class ControlLayoutTests
     public void The_next_size_goes_round()
     {
         var layout = Only(new Placed("lock", ControlSize.Small, 3, 5));
-        var sizes = Enumerable.Range(0, 3).Select(_ => (layout = ControlLayout.NextSize(layout, "lock")!)[0].Size).ToList();
-        Assert.Equal([ControlSize.Medium, ControlSize.Large, ControlSize.Small], sizes);
+        var sizes = Enumerable.Range(0, 4).Select(_ => (layout = ControlLayout.NextSize(layout, "lock")!)[0].Size).ToList();
+        Assert.Equal([ControlSize.Medium, ControlSize.Tall, ControlSize.Large, ControlSize.Small], sizes);
         Sound(layout);
     }
 
     [Theory]
-    [InlineData("mic", 60, 60, "Small"), InlineData("mic", 125, 70, "Medium"), InlineData("mic", 120, 120, "Large"), InlineData("mic", 900, 900, "Large")]
+    [InlineData("mic", 60, 60, "Small"), InlineData("mic", 125, 70, "Medium"), InlineData("mic", 120, 120, "Large"), InlineData("mic", 900, 900, "Large"), InlineData("mic", 62, 128, "Tall"), InlineData("volume", 70, 140, "Tall")]
     [InlineData("volume", 0, 0, "Small"), InlineData("volume", 200, 60, "Medium"), InlineData("volume", 400, 60, "Large")]
     public void Pulling_the_corner_picks_the_nearest_size(string id, double width, double height, string size) =>
         Assert.Equal(size, ControlLayout.Pulled(id, width, height, 60, 60).ToString());
+
+    [Fact]
+    public void An_upright_one_with_no_room_becomes_a_dot_and_an_old_name_still_reads()
+    {
+        ControlPlace P(string id, string size, int row, int column) => new() { Id = id, Size = size, Row = row, Column = column };
+        var layout = ControlLayout.Read([P("volume", "Tall", 1, 5), P("mic", "tall", 3, 0), P("wifi", "Large", 0, 0)]);
+        Sound(layout);
+        Assert.Equal(new Placed("volume", ControlSize.Tall, 1, 5), layout[0]);
+        Assert.Equal((1, 2), (layout[0].Wide, layout[0].Tall));
+        Assert.Equal(new Placed("mic", ControlSize.Tall, 2, 0), layout[1]);   // moved in from the edge
+        Assert.Equal(ControlSize.Large, layout[2].Size);
+    }
+
+    [Fact]
+    public void Empty_rows_close_up()
+    {
+        var layout = Only(new("lock", ControlSize.Small, 1, 0), new("volume", ControlSize.Tall, 1, 3), new("mic", ControlSize.Medium, 3, 2));
+        Assert.Equal(Only(new("lock", ControlSize.Small, 0, 0), new("volume", ControlSize.Tall, 0, 3), new("mic", ControlSize.Medium, 2, 2)), ControlLayout.Closed(layout));
+        Assert.Equal(4, ControlLayout.RowsUsed(layout));
+        Assert.Equal(1, ControlLayout.RowsUsed(Only(new Placed("lock", ControlSize.Small, 0, 5))));
+        Assert.Equal(ControlLayout.Usual(), ControlLayout.Closed(ControlLayout.Usual()));
+    }
+
+    [Theory]
+    [InlineData(1), InlineData(2), InlineData(3), InlineData(4)]
+    public void Fitting_it_into_rows_keeps_what_was_always_there_and_leaves_no_hole(int rows)
+    {
+        var random = new Random(rows);
+        for (var run = 0; run < 200; run++)
+        {
+            var layout = ControlLayout.Usual(ControlLayout.All.Skip(7).OrderBy(_ => random.Next()).Take(8).Select(c => c.Id));
+            for (var step = 0; step < run % 12; step++) layout = ControlLayout.NextSize(layout, layout[random.Next(layout.Count)].Id) ?? layout;
+            var fitted = ControlLayout.Into(layout, rows);
+            Sound(fitted);
+            Assert.True(ControlLayout.RowsUsed(fitted) <= rows);
+            Assert.Contains(fitted, p => p.Id == "volume");
+            Assert.Contains(fitted, p => p.Id == "brightness");
+            if (rows > 1) Assert.All(new[] { "wifi", "bt", "airplane", "dnd", "media" }, id => Assert.Contains(fitted, p => p.Id == id));
+            if (fitted.Count < layout.Count) Assert.Equal(rows * 6, fitted.Sum(p => p.Units));   // nothing goes while there is a place for it
+        }
+    }
+
+    [Fact]
+    public void Two_rows_stand_the_sliders_up()
+    {
+        var fitted = ControlLayout.Into(ControlLayout.Usual(), 2);
+        Assert.Equal((ControlSize.Tall, ControlSize.Tall), (Of(fitted, "volume").Size, Of(fitted, "brightness").Size));
+        Assert.Equal(new[] { 4, 5 }, new[] { Of(fitted, "volume").Column, Of(fitted, "brightness").Column }.Order());
+        var usual = ControlLayout.Usual();
+        Assert.Equal(usual.Sum(p => p.Units), ControlLayout.Into(usual, 4).Sum(p => p.Units));
+    }
+
+    [Fact]
+    public void The_panel_is_as_tall_as_its_rows()
+    {
+        Assert.Equal(366, IslandWindow.ControlsPanel(366, 460, 4, true), 3);
+        var (two, three) = (IslandWindow.ControlsPanel(366, 460, 2, true), IslandWindow.ControlsPanel(366, 460, 3, true));
+        Assert.Equal(three - two, 366 - three, 3);
+        Assert.InRange(IslandWindow.ControlsPanel(366, 460, 2, false), 180, two);
+        Assert.True(IslandWindow.ControlsPanel(596, 400, 4, false) < 596);   // without text a tall narrow panel has round buttons, not stretched ones
+    }
 
     /// <summary>Thousands of random edits, as a restless hand would make them: never an overlap, never one lost, and what you put down is where you put it.</summary>
     [Fact]
@@ -170,7 +231,7 @@ public sealed class ControlLayoutTests
             for (var step = 0; step < 60; step++)
             {
                 var id = layout[random.Next(layout.Count)].Id;
-                var (row, column, size) = (random.Next(-1, 6), random.Next(-1, 8), (ControlSize)random.Next(3));
+                var (row, column, size) = (random.Next(-1, 6), random.Next(-1, 8), (ControlSize)random.Next(4));
                 var other = ids[random.Next(ids.Length)];
                 var (next, expected) = random.Next(6) switch
                 {
@@ -228,5 +289,40 @@ public sealed class ControlLayoutTests
             var left = ControlLayout.Remove(usual, usual[i].Id)!;
             Assert.Equal(usual[i + 1 < usual.Count ? i + 1 : i - 1].Id, ControlLayout.Next(left, usual[i]));
         }
+    }
+
+    /// <summary>A slider went missing where the free places did not lie next to each other.</summary>
+    [Fact]
+    public void Fewer_rows_never_cost_a_slider()
+    {
+        List<Placed> tight = [new("media", ControlSize.Large, 0, 0), new("wifi", ControlSize.Large, 0, 2), new("dnd", ControlSize.Tall, 0, 4), new("brightness", ControlSize.Small, 2, 0)];
+        Assert.Contains(ControlLayout.Into(tight, 2), p => p.Id == "brightness");
+
+        var random = new Random(20261230);
+        for (var run = 0; run < 3000; run++)
+        {
+            var layout = ControlLayout.Usual();
+            for (var step = 0; step < 25; step++)
+                layout = ControlLayout.Resize(layout, layout[random.Next(layout.Count)].Id, (ControlSize)random.Next(4)) ?? (step % 4 == 0 && layout.FirstOrDefault(p => !p.IsSlider) is { Id: not null } first ? ControlLayout.Remove(layout, first.Id) : null) ?? layout;
+            for (var rows = 1; rows <= ControlLayout.Rows; rows++)
+            {
+                var fewer = ControlLayout.Into(layout, rows);
+                Assert.Equal(layout.Count(p => p.IsSlider), fewer.Count(p => p.IsSlider));
+                Assert.True(ControlLayout.RowsUsed(fewer) <= rows);
+                Assert.DoesNotContain(fewer, p => fewer.Any(o => o.Id != p.Id && o.Hits(p)));
+            }
+        }
+    }
+
+    /// <summary>The numbers in ControlsPanel are the margins in the window: buttons without text come out round.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Without_text_a_unit_is_as_tall_as_it_is_wide(int rows)
+    {
+        var height = IslandWindow.ControlsPanel(596, 460, rows, false);
+        var grid = height - 24 - 38 - 10;                       // the margins of Expanded, its header, the margin of TabContent
+        Assert.Equal(ControlGrid.Unit(460 - 28 + 6, ControlLayout.Columns), ControlGrid.Unit(grid, rows), 3);
     }
 }

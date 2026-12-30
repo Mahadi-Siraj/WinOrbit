@@ -58,18 +58,24 @@ public sealed class LiquidLensEffect : SharedShaderEffect
     /// <summary>Strongest flex the motion gives the lens (see <see cref="GlassSurface"/>); padding allows for it.</summary>
     internal const double MaxFlex = 0.6;
 
+    /// <summary>The strongest lens there is: twice what a look can ask for.</summary>
+    internal const double Strongest = 2;
+
     /// <summary>
-    /// The lens for a glass of this size at this liquid strength (0..1): how wide the rounded bevel is, how far the rim
-    /// reaches beyond the edge, the prism split and the rim light. A small capsule gets a bevel of about half its
-    /// height, so all of it reads as one rounded drop; a big panel keeps a flat, readable middle (bevel at most 64 px).
+    /// The lens for a glass of this size at this liquid strength (0..1 for a look, up to <see cref="Strongest"/> with a
+    /// higher glass strength): how wide the rounded bevel is, how far the rim reaches beyond the edge, the prism split
+    /// and the rim light. A small capsule gets a bevel of about half its height, so all of it reads as one rounded drop;
+    /// a big panel keeps a flat, readable middle (bevel at most 64 px, 80 at the strongest).
     /// </summary>
     internal static (double Bevel, double Reach, double Split, double Rim) Profile(double width, double height, double liquid)
     {
-        liquid = Math.Clamp(liquid, 0, 1);
+        liquid = Math.Clamp(liquid, 0, Strongest);
         var shortSide = Math.Max(0, Math.Min(width, height));
-        var bevel = Math.Clamp(shortSide * (0.3 + 0.18 * liquid), Math.Min(6, shortSide / 2), 64);
+        var bevel = Math.Clamp(shortSide * Math.Min(0.5, 0.3 + 0.18 * liquid), Math.Min(6, shortSide / 2), 64 + 16 * Math.Max(0, liquid - 1));
         var reach = bevel * (0.4 + 0.55 * liquid);
-        return (bevel, reach, 0.04 + 0.08 * liquid, 0.3 + 0.4 * liquid);
+        // Past what a look can ask for, the prism and the light grow less: the bend should show, not a rainbow.
+        var bright = Math.Min(liquid, 1) + 0.4 * Math.Max(0, liquid - 1);
+        return (bevel, reach, 0.04 + 0.08 * bright, 0.3 + 0.4 * bright);
     }
 
     /// <summary>How much backdrop beyond each edge the lens can use (px): its reach at the strongest flex, with the prism.</summary>

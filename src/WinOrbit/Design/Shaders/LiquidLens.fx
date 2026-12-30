@@ -59,11 +59,19 @@ float4 main(float2 uv : TEXCOORD) : COLOR
     float edge = 1 - saturate(-d / bevel);
     float curve = edge * edge;
 
+    // What bends the picture turns the corner in a wider arc, as wide as the bevel: with the outline's own, tighter
+    // corner the two sides would meet in a sharp crease across the bevel.
+    float wide = max(r, min(bevel, min(size.x, size.y) * 0.5));
+    float2 qw = abs(p) - size * 0.5 + wide;
+    float2 mw = max(qw, 0);
+    float2 nw = lerp(n, normalize(mw + 0.00001) * side, step(0.001, mw.x + mw.y));
+    float bend = 1 - saturate((wide - length(mw) - min(max(qw.x, qw.y), 0)) / bevel);
+
     // Gather in what lies beyond the edge: the sample moves outwards, most at the rim. The mapping stays monotonic
     // (no folds) however strong the reach, because the sample point always moves inwards faster than it is pushed out.
     float reach = lens.x * max(0, 1 + lens.y);
-    float2 push = n * reach * curve;
-    float split = light.w * edge;
+    float2 push = nw * reach * bend * bend;
+    float split = light.w * bend;
     float red = tex2D(input, Tex(pos + push * (1 + split))).r;
     float4 mid = tex2D(input, Tex(pos + push));
     float blue = tex2D(input, Tex(pos + push * (1 - split))).b;

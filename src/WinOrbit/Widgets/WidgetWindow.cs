@@ -507,6 +507,9 @@ public sealed class WidgetWindow : Window
         menu.Items.Add(WidgetView.Item("Always on top", () => { Instance.Pinned = !Instance.Pinned; Raised = false; ApplyAppearance(); Hub.Store.Save(); }, Instance.Pinned));
         menu.Items.Add(WidgetView.Item("Lock layout", () => { L.Locked = !L.Locked; Hub.Store.Save(); Hub.Widgets.NotifyChanged(); }, L.Locked));
         menu.Items.Add(WidgetView.Item("Snap to grid", () => { L.SnapToGrid = !L.SnapToGrid; Hub.Store.Save(); Hub.Widgets.NotifyChanged(); }, L.SnapToGrid));
+        // Once the menu has closed: tidying remakes this widget too.
+        menu.Items.Add(WidgetView.Item("Tidy up widgets", () => Dispatcher.BeginInvoke(Hub.Widgets.TidyUp)));
+        if (Hub.Widgets.CanPutBack) menu.Items.Add(WidgetView.Item("Undo tidying up", () => Dispatcher.BeginInvoke(Hub.Widgets.PutBack)));
         menu.Items.Add(new Separator());
         menu.Items.Add(WidgetView.Item("Hide widget", () => Hub.Widgets.SetVisible(Instance, false)));
         menu.Items.Add(WidgetView.Item("Remove widget", () => Hub.Widgets.AskRemove(Instance)));

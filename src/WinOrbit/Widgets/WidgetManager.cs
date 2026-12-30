@@ -218,11 +218,69 @@ public sealed class WidgetManager
         return (Math.Round(Math.Max(left, right)), Math.Round(top));
     }
 
+    /// <summary>The widgets on each side of each screen in neat columns, one width and even gaps (see <see cref="Tidy"/>).</summary>
+    public void TidyUp() => Move(() =>
+    {
+        foreach (var group in Shown())
+        {
+            var mon = Monitors.Find(group.Key);
+            double scale = mon.Scale, left = mon.Bounds.Left, top = mon.Bounds.Top;
+            var room = new Tidy.Room((mon.Work.Left - left) / scale, (mon.Work.Top - top) / scale, (mon.Work.Right - left) / scale, (mon.Work.Bottom - top) / scale);
+            var pieces = group.Select(w => (Widget: w, Kind: WidgetCatalog.Find(w.Kind)!)).Select(w =>
+                new Tidy.Piece(w.Widget.Id, w.Widget.X / scale, w.Widget.Y / scale, Math.Max(w.Widget.Width, w.Kind.MinWidth), Math.Max(w.Widget.Height, w.Kind.MinHeight), w.Kind.MinWidth, w.Kind.MinHeight)).ToList();
+            foreach (var p in Tidy.Up(pieces, room, Hub.Settings.Layout.Spacing))
+            {
+                var w = group.First(o => o.Id == p.Id);
+                (w.Monitor, w.X, w.Y, w.Width, w.Height) = (mon.Device, Math.Round(p.X * scale), Math.Round(p.Y * scale), p.W, p.H);
+            }
+        }
+    }, true);
+
+    /// <summary>The last tidying, until the app closes: where every widget it moved was, and where it put it.</summary>
+    private (List<WidgetInstance> Of, Dictionary<string, (Spot Was, Spot Now)> Moved)? _tidied;
+    private readonly record struct Spot(string Monitor, double X, double Y, double Width, double Height)
+    {
+        internal static Spot Of(WidgetInstance w) => new(w.Monitor, w.X, w.Y, w.Width, w.Height);
+    }
+
+    /// <summary>The widgets that still stand where the last tidying put them. After a change of profile or set there are none.</summary>
+    private IEnumerable<(WidgetInstance Widget, Spot Was)> StillTidy() =>
+        _tidied is { } t && ReferenceEquals(t.Of, Hub.Settings.Widgets)
+            ? t.Of.Where(w => t.Moved.TryGetValue(w.Id, out var m) && m.Now == Spot.Of(w)).Select(w => (w, t.Moved[w.Id].Was)).ToList() : [];
+    internal bool CanPutBack => StillTidy().Any();
+
+    /// <summary>Undoes the last tidying. What was moved by hand or added since stays where it is.</summary>
+    public void PutBack()
+    {
+        var back = StillTidy();
+        _tidied = null;
+        Move(() => { foreach (var (w, was) in back) (w.Monitor, w.X, w.Y, w.Width, w.Height) = (was.Monitor, was.X, was.Y, was.Width, was.Height); });
+    }
+
+    private static IEnumerable<IGrouping<string, WidgetInstance>> Shown() =>
+        Hub.Settings.Widgets.Where(w => w.Visible && WidgetCatalog.Find(w.Kind) is not null && AddOns.ShowsWidget(w.Kind)).GroupBy(w => Monitors.Find(w.Monitor).Device).ToList();
+
+    /// <summary>Moves widgets about and shows them there. If nothing moved, nothing happens, and an earlier undo stays.</summary>
+    private void Move(Action change, bool undoable = false)
+    {
+        var was = Hub.Settings.Widgets.Select(w => (Widget: w, Spot: Spot.Of(w))).ToList();
+        change();
+        var moved = was.Where(w => w.Spot != Spot.Of(w.Widget)).GroupBy(w => w.Widget.Id).ToDictionary(g => g.Key, g => (Was: g.First().Spot, Now: Spot.Of(g.First().Widget)));
+        if (moved.Count == 0) return;
+        if (undoable) _tidied = (Hub.Settings.Widgets, moved);
+        Hub.Store.Save();
+        Apply();
+        // Some widgets lay themselves out differently at another size.
+        foreach (var w in _windows.Values)
+            if (moved.TryGetValue(w.Instance.Id, out var m) && (m.Was.Width, m.Was.Height) != (m.Now.Width, m.Now.Height)) w.Rebuild();
+        StepAside();   // a remade widget runs, also behind a full-screen app
+    }
+
     /// <summary>Re-flow all visible widgets on each display into tidy columns using the margin and spacing settings.</summary>
-    public void Arrange(bool alignRight)
+    public void Arrange(bool alignRight) => Move(() =>
     {
         var l = Hub.Settings.Layout;
-        foreach (var group in Hub.Settings.Widgets.Where(w => w.Visible && AddOns.ShowsWidget(w.Kind)).GroupBy(w => Monitors.Find(w.Monitor).Device))
+        foreach (var group in Shown())
         {
             var mon = Monitors.Find(group.Key);
             double scale = mon.Scale, margin = l.Margin * scale, gap = l.Spacing * scale;
@@ -244,9 +302,7 @@ public sealed class WidgetManager
                 columnWidth = Math.Max(columnWidth, ww);
             }
         }
-        Hub.Store.Save();
-        Apply();
-    }
+    }, true);
 
     // ----- z-order & pausing -----
     /// <summary>

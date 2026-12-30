@@ -3,15 +3,15 @@ using WinOrbit.Design;
 
 namespace WinOrbit.Island;
 
-/// <summary>The three shapes a control comes in: a dot, a pill, a block. The two sliders are three lengths instead.</summary>
-internal enum ControlSize { Small, Medium, Large }
+/// <summary>The shapes a control comes in: a dot, a pill, the pill upright, a block. The two sliders are three lengths, or upright. Saved by name.</summary>
+internal enum ControlSize { Small, Medium, Tall, Large }
 
 /// <summary>One control on the grid: its top left unit and how big it is.</summary>
 internal readonly record struct Placed(string Id, ControlSize Size, int Row, int Column)
 {
     internal bool IsSlider => Id is "brightness" or "volume";
-    internal int Wide => (IsSlider, Size) switch { (true, ControlSize.Small) => 2, (true, ControlSize.Medium) => 3, (true, _) => 6, (_, ControlSize.Small) => 1, _ => 2 };
-    internal int Tall => !IsSlider && Size == ControlSize.Large ? 2 : 1;
+    internal int Wide => (IsSlider, Size) switch { (_, ControlSize.Tall) => 1, (true, ControlSize.Small) => 2, (true, ControlSize.Medium) => 3, (true, _) => 6, (_, ControlSize.Small) => 1, _ => 2 };
+    internal int Tall => Size == ControlSize.Tall || !IsSlider && Size == ControlSize.Large ? 2 : 1;
     internal int Units => Wide * Tall;
 
     internal bool Hits(Placed other) =>
@@ -56,11 +56,19 @@ internal static class ControlLayout
         {
             if (p is null || all.Any(a => a.Id == p.Id) || All.All(c => c.Id != p.Id)) continue;
             var size = Enum.TryParse<ControlSize>(p.Size, true, out var s) && Enum.IsDefined(s) ? s : ControlSize.Small;
-            for (; size >= ControlSize.Small; size--)
-                if (Nearest(all, Inside(new(p.Id, size, p.Row, p.Column))) is { } place) { all.Add(place); break; }
+            foreach (var fits in OrSmaller(size))
+                if (Nearest(all, Inside(new(p.Id, fits, p.Row, p.Column))) is { } place) { all.Add(place); break; }
         }
         return all.Count > 0 ? all : Usual(chosenBefore);
     }
+
+    /// <summary>This shape, and what to make of it where there is no room for it.</summary>
+    private static ControlSize[] OrSmaller(ControlSize size) => size switch
+    {
+        ControlSize.Large => [ControlSize.Large, ControlSize.Medium, ControlSize.Small],
+        ControlSize.Small => [ControlSize.Small],
+        _ => [size, ControlSize.Small],
+    };
 
     internal static List<ControlPlace> Save(IEnumerable<Placed> layout) =>
         [.. layout.Select(p => new ControlPlace { Id = p.Id, Size = p.Size.ToString(), Row = p.Row, Column = p.Column })];
@@ -96,8 +104,67 @@ internal static class ControlLayout
         }
     }
 
-    /// <summary>How many rows to draw: an empty last row gives its room to the others.</summary>
-    internal static int RowsUsed(IEnumerable<Placed> layout) => Math.Max(3, layout.Max(p => p.Row + p.Tall));
+    /// <summary>How many rows there are to draw: the panel is no taller than what is in it.</summary>
+    internal static int RowsUsed(IEnumerable<Placed> layout) => layout.Max(p => p.Row + p.Tall);
+
+    /// <summary>The same with the rows closed up that nothing stands in.</summary>
+    internal static List<Placed> Closed(IReadOnlyList<Placed> layout)
+    {
+        var empty = Enumerable.Range(0, Rows).Where(r => !layout.Any(p => p.Row <= r && r < p.Row + p.Tall)).ToList();
+        return [.. layout.Select(p => p with { Row = p.Row - empty.Count(r => r < p.Row) })];
+    }
+
+    /// <summary>
+    /// The same controls in this many rows. Blocks become pills, sliders stand up and pills become dots, only as far as
+    /// it takes and the last of them first. Where even that is too much the last switches go, those that were always
+    /// there last of all.
+    /// </summary>
+    internal static List<Placed> Into(IReadOnlyList<Placed> layout, int rows)
+    {
+        var read = layout.OrderBy(p => p.Row).ThenBy(p => p.Column).ToList();
+        bool TooMany() => read.Sum(p => p.Units) > rows * Columns;
+        void Shrink(Func<Placed, bool> which, ControlSize to)
+        {
+            for (var i = read.Count - 1; i >= 0 && TooMany(); i--)
+                if (which(read[i]) && (read[i] with { Size = to }).Units < read[i].Units) read[i] = read[i] with { Size = to };
+        }
+        if (rows == 1) read = [.. read.Select(p => p.Tall > 1 ? p with { Size = p.IsSlider ? ControlSize.Small : ControlSize.Medium } : p)];
+        Shrink(p => p is { IsSlider: true, Size: ControlSize.Large }, ControlSize.Medium);
+        Shrink(p => !p.IsSlider && p.Size == ControlSize.Large, ControlSize.Medium);
+        Shrink(p => p.IsSlider, rows == 1 ? ControlSize.Small : ControlSize.Tall);
+        Shrink(p => !p.IsSlider, ControlSize.Small);
+        while (TooMany())
+            read.Remove(read.Where(p => !p.IsSlider).MaxBy(p => (All.Take(Fixed).All(c => c.Id != p.Id), p.Row, p.Column)));
+
+        // Where the places left don't lie together for a slider, a pill more becomes a dot.
+        List<Placed> all;
+        while ((all = Pack(read, rows)).Count(p => p.IsSlider) < read.Count(p => p.IsSlider) && read.FindLastIndex(p => !p.IsSlider && p.Units > 1) is >= 0 and var pillToDot)
+            read[pillToDot] = read[pillToDot] with { Size = ControlSize.Small };
+        // A hole beside a dot makes it a pill.
+        for (var i = 0; i < all.Count; i++)
+        {
+            var pill = all[i] with { Size = ControlSize.Medium };
+            if (all[i] is { IsSlider: false, Size: ControlSize.Small } && pill.Column < Columns - 1 && !all.Where((_, other) => other != i).Any(pill.Hits)) all[i] = pill;
+        }
+        return InOrder(layout, all);
+    }
+
+    /// <summary>
+    /// Everything put down anew: the tall ones first, blocks from the left and the rest from the right, so what lies
+    /// between them stays in one piece.
+    /// </summary>
+    private static List<Placed> Pack(IEnumerable<Placed> read, int rows)
+    {
+        List<Placed> all = [];
+        foreach (var p in read.OrderByDescending(p => p.Tall).ThenByDescending(p => p.Units).ThenBy(p => p.Row).ThenBy(p => p.Column))
+            foreach (var size in p.IsSlider ? [.. OrSmaller(p.Size), ControlSize.Tall] : OrSmaller(p.Size))
+            {
+                var free = Everywhere(p with { Size = size }).Where(t => t.Row + t.Tall <= rows && !all.Any(t.Hits));
+                free = size == ControlSize.Tall ? free.OrderBy(t => t.Row).ThenByDescending(t => t.Column) : free.OrderBy(t => t.Row).ThenBy(t => t.Column);
+                if (free.Select(t => (Placed?)t).FirstOrDefault() is { } place) { all.Add(place); break; }
+            }
+        return all;
+    }
 
     internal static List<Placed>? Move(IReadOnlyList<Placed> layout, string id, int row, int column) =>
         Settle(layout, Inside(layout.First(p => p.Id == id) with { Row = row, Column = column }));
@@ -125,7 +192,7 @@ internal static class ControlLayout
     {
         var (row, column) = at ?? (0, 0);
         var usual = new Placed(id, ControlSize.Small, 0, 0) is { IsSlider: true } || id == "media" ? ControlSize.Medium : ControlSize.Small;
-        for (var size = usual; size >= ControlSize.Small; size--)
+        foreach (var size in OrSmaller(usual))
         {
             var place = new Placed(id, size, row, column);
             if (Room(layout, id) < place.Units) continue;
@@ -141,11 +208,11 @@ internal static class ControlLayout
         return null;
     }
 
-    /// <summary>The next size there is room for, after the largest the smallest again.</summary>
+    /// <summary>The next shape there is room for, after the largest the smallest again.</summary>
     internal static List<Placed>? NextSize(IReadOnlyList<Placed> layout, string id)
     {
-        var size = (int)layout.First(p => p.Id == id).Size;
-        return Resize(layout, id, (ControlSize)((size + 1) % 3)) ?? Resize(layout, id, (ControlSize)((size + 2) % 3));
+        var (sizes, now) = (Enum.GetValues<ControlSize>(), (int)layout.First(p => p.Id == id).Size);
+        return Enumerable.Range(1, sizes.Length - 1).Select(step => Resize(layout, id, sizes[(now + step) % sizes.Length])).FirstOrDefault(l => l is not null);
     }
 
     internal static IEnumerable<(int Row, int Column)> Free(IReadOnlyList<Placed> layout) =>

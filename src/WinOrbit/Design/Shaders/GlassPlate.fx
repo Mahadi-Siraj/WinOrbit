@@ -62,9 +62,17 @@ float4 liquid(Corner c) : SV_Target
     float edge = 1 - saturate(-d / bevel);
     float curve = edge * edge;
 
+    float2 p = pos - size * 0.5;
+    float2 side = step(0, p) * 2 - 1;
+    float r = lerp(lerp(radii.x, radii.y, step(0, p.x)), lerp(radii.w, radii.z, step(0, p.x)), step(0, p.y));
+    float wide = max(r, min(bevel, min(size.x, size.y) * 0.5));
+    float2 qw = abs(p) - size * 0.5 + wide;
+    float2 mw = max(qw, 0);
+    float2 nw = lerp(n, normalize(mw + 0.00001) * side, step(0.001, mw.x + mw.y));
+    float bend = 1 - saturate((wide - length(mw) - min(max(qw.x, qw.y), 0)) / bevel);
     float reach = lens.x * max(0, 1 + lens.y);
-    float2 push = n * reach * curve;
-    float split = light.w * edge;
+    float2 push = nw * reach * bend * bend;
+    float split = light.w * bend;
     float3 rgb = float3(Behind(Tex(pos + push * (1 + split))).r, Behind(Tex(pos + push)).g, Behind(Tex(pos + push * (1 - split))).b);
 
     float inner = 1 - edge;

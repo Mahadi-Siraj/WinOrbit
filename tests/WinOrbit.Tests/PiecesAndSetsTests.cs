@@ -322,9 +322,9 @@ public class SimpleSettingsAndLiquidToggleTests
     {
         Assert.Equal(0, ThemeEngine.EffectiveLiquid(0.8, false));
         Assert.Equal(0.8, ThemeEngine.EffectiveLiquid(0.8, true));
-        Assert.Equal(1, ThemeEngine.EffectiveLiquid(3, true));
+        Assert.Equal(2, ThemeEngine.EffectiveLiquid(3, true));
         Assert.Equal(0, ThemeEngine.EffectiveLiquid(-1, true));
-        Assert.Contains(Presets.All, ThemeEngine.HasLiquid);
+        Assert.Contains(Presets.All, t => ThemeEngine.HasLiquid(t));
         Assert.Contains(Presets.All, t => !ThemeEngine.HasLiquid(t));
         Assert.True(ThemeEngine.HasLiquid(Presets.All.First(t => t.Id == ThemeEngine.LiquidFallback)));
     }

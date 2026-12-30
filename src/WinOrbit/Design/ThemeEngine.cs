@@ -25,7 +25,8 @@ public sealed class ThemeEngine
     public Theme Current { get; private set; } = Presets.All[0].Clone();
     public bool IsDark { get; private set; } = true;
     public Color Accent { get; private set; }
-    public GlassParams Glass => IsDark ? Current.Dark : Current.Light;
+    /// <summary>The look's glass as it is drawn: at the strength chosen for all looks.</summary>
+    public GlassParams Glass => Strengthen(IsDark ? Current.Dark : Current.Light, _store.Settings.General.GlassStrength);
     public List<Theme> UserThemes { get; } = new();
     public IEnumerable<Theme> All => Presets.All.Concat(UserThemes);
     /// <summary>The themes the gallery and tray offer (retired look-alikes only while in use).</summary>
@@ -75,7 +76,8 @@ public sealed class ThemeEngine
     public const string FirstLook = "amoled-black";
 
     /// <summary>Liquid glass is on and this look has a lens to show (what the on/off switches display).</summary>
-    public bool LiquidShowing => _store.Settings.General.LiquidGlass && _store.Settings.General.CurvedGlass && HasLiquid(Current);
+    public bool LiquidShowing => _store.Settings.General.LiquidGlass && _store.Settings.General.CurvedGlass && HasLens;
+    internal bool HasLens => HasLiquid(Current, _store.Settings.General.GlassStrength);
 
     /// <summary>
     /// Liquid glass on or off, for every look. Turning it on with a look that has no lens of its own switches to
@@ -84,9 +86,13 @@ public sealed class ThemeEngine
     public void SetLiquidGlass(bool on)
     {
         _store.Settings.General.LiquidGlass = on;
-        if (on) _store.Settings.General.CurvedGlass = true;   // the lens is drawn by the curved-glass shader
+        if (on)
+        {
+            _store.Settings.General.CurvedGlass = true;   // the lens is drawn by the curved-glass shader
+            if (HasLiquid(Current) && !HasLens) _store.Settings.General.GlassStrength = 1;   // turned down to nothing
+        }
         _store.Save();
-        if (on && !HasLiquid(Current) && Find(LiquidFallback) is not null) Use(LiquidFallback);
+        if (on && !HasLens && Find(LiquidFallback) is not null) Use(LiquidFallback);
         else Apply();
     }
 
@@ -330,7 +336,7 @@ public sealed class ThemeEngine
         highlight.Freeze();
         r["G.Highlight"] = highlight;
 
-        SurfaceTokens.Apply(r, dark, tint, Accent, g.BorderIntensity, hi);
+        SurfaceTokens.Apply(r, dark, tint, Accent, g.BorderIntensity, hi, _store.Settings.General.GlassStrength);
 
         // Glow: a breath of accent light pooled at the bottom of the glass.
         var glow = new RadialGradientBrush { Center = new Point(0.5, 1.25), GradientOrigin = new Point(0.5, 1.25), RadiusX = 0.85, RadiusY = 0.95 };
@@ -404,10 +410,29 @@ public sealed class ThemeEngine
     }
 
     /// <summary>The liquid lens strength actually used: the look's own, or none when liquid glass is switched off.</summary>
-    internal static double EffectiveLiquid(double themeLiquid, bool liquidGlassOn) => liquidGlassOn ? Math.Clamp(themeLiquid, 0, 1) : 0;
+    internal static double EffectiveLiquid(double themeLiquid, bool liquidGlassOn) => liquidGlassOn ? Math.Clamp(themeLiquid, 0, LiquidLensEffect.Strongest) : 0;
 
-    /// <summary>Whether a look has a liquid lens of its own, in dark or light (switching liquid glass on only shows on those).</summary>
-    internal static bool HasLiquid(Theme t) => t.Dark.Liquid > 0.01 || t.Light.Liquid > 0.01;
+    /// <summary>
+    /// A look's glass at another strength. Above 1 it is clearer and the rim bends more (a look without a lens gets one);
+    /// below 1 it is calmer: more tint, more frost, less lens. 1 is the look as it was made, and a solid look stays solid.
+    /// </summary>
+    internal static GlassParams Strengthen(GlassParams look, double strength)
+    {
+        strength = double.IsFinite(strength) ? Math.Clamp(strength, 0, 2) : 1;
+        if (strength == 1 && look.Liquid <= 1 || look.TintOpacity >= 1) return look;   // a theme file may ask for more than there is
+        var g = look.Clone();
+        double more = Math.Max(0, strength - 1), less = Math.Max(0, 1 - strength);
+        double Towards(double from, double to) => from + (to - from) * less;
+        g.TintOpacity = Towards(look.TintOpacity * (1 - 0.6 * more), Math.Max(look.TintOpacity, 0.82));
+        g.Blur = Towards(look.Blur * (1 - 0.6 * more), Math.Max(look.Blur, 50));
+        g.BackdropSaturation = look.BackdropSaturation + Math.Max(0, 1.8 - look.BackdropSaturation) * more;
+        g.Refraction = look.Refraction * strength;
+        g.Liquid = Math.Clamp(look.Liquid, 0, 1) * (1 - less) + more;
+        return g;
+    }
+
+    /// <summary>Whether a look has a liquid lens at this strength, in dark or light (switching liquid glass on only shows on those).</summary>
+    internal static bool HasLiquid(Theme t, double strength = 1) => Strengthen(t.Dark, strength).Liquid > 0.01 || Strengthen(t.Light, strength).Liquid > 0.01;
 
     /// <summary>
     /// Readability guard: if the wallpaper is too bright (dark looks) or too dark (light looks) for the chosen

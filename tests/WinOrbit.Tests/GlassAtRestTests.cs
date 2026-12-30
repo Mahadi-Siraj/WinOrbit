@@ -90,7 +90,7 @@ public class GlassAtRestTests
             return System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(System.IO.Path.Combine(dir, "src", "WinOrbit", "Design", "Shaders", file)), @"//.*|\s", "");
         }
         string sheet = Body("GlassPlate.fx"), moving = Body("LiquidLens.fx");
-        foreach (var (from, to) in new[] { ("floatinner=1-edge;", "rgb+=(ign-0.5)/255;"), ("floatreach=", "floatsplit=light.w*edge;"), ("floatbevel=", "floatcurve=edge*edge;") })
+        foreach (var (from, to) in new[] { ("floatinner=1-edge;", "rgb+=(ign-0.5)/255;"), ("floatwide=", "floatsplit=light.w*bend;"), ("floatbevel=", "floatcurve=edge*edge;") })
         {
             string Part(string s) { var a = s.IndexOf(from, StringComparison.Ordinal); var b = s.IndexOf(to, Math.Max(a, 0), StringComparison.Ordinal); Assert.True(a >= 0 && b > a, from); return s[a..(b + to.Length)]; }
             Assert.Equal(Part(moving), Part(sheet));

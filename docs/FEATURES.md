@@ -103,6 +103,7 @@ Last updated 30 December 2026. 3.1 is released; *(3.0)* and *(3.1)* mark the ver
 
 ### Widgets and desktop
 - [x] 26 widgets on one grid (four sizes), glass or bare
+- [x] Tidy up: one width per side of the screen, even gaps, with undo *(after 3.1)*
 - [x] Eighteen clock styles with a live gallery; Orbit letters
 - [x] Matching pieces (now playing, system, weather, recycle bin, launcher, battery, drive space, quote, music line, words)
 - [x] Desktop sets: five built in, save and share `.winorbitset`
@@ -113,6 +114,7 @@ Last updated 30 December 2026. 3.1 is released; *(3.0)* and *(3.1)* mark the ver
 - [x] Live glass (Windows 11, opt-in)
 - [x] Curved edges and the liquid lens
 - [x] 13 themes and the Liquid Glass Editor
+- [x] Glass strength, one slider for every look *(after 3.1)*
 - [x] A look spreads from the click, and undo closes it again *(3.0)*
 - [x] Surfaces: Glass, Gradient, Smoked, Solid, Black
 - [x] Colour palettes: Catppuccin, Nord, Dracula, Tokyo Night, Gruvbox, Rosé Pine, Solarized *(3.0)*
@@ -281,7 +283,8 @@ Everything worth implementing later that came out of the Feature, UI/UX & Design
 
 ### Control Centre and quick controls — [12 §40–42](research/12-design-activities-controls-widgets.md#40-control-centre)
 - [x] One framed, frosted pane with everything on one grid; switches that are on are white with a coloured icon, own colours as a choice *(after 3.1; 3.1 had separate pieces of glass)*
-- [x] Three sizes for every control: dot, pill, block; three lengths for the sliders *(after 3.1)*
+- [x] Four shapes for every control: dot, pill, upright, block; three lengths or upright for the sliders *(after 3.1)*
+- [x] Fit into 2 or 3 rows, a panel only as tall as its rows, and all text off *(after 3.1)*
 - [ ] "↗" on tiles that only open Settings
 - [x] Now playing in the Control Centre, as a block, a pill or a dot
 - [x] Edit mode on the island itself: move, resize, add, remove, undo *(after 3.1)*

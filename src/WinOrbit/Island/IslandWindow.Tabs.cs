@@ -311,7 +311,7 @@ public partial class IslandWindow
 
     private PillSlider BrightnessPill(ControlSize size)
     {
-        var pill = _brightPill = new PillSlider(Glyph.Brightness, Lang.T("Brightness"), size == ControlSize.Small ? null : QuickSwitch.Icon(Glyph.Brightness, 19));
+        var pill = _brightPill = new PillSlider(Glyph.Brightness, Lang.T("Brightness"), size == ControlSize.Tall, S.ControlLabels, size == ControlSize.Small ? null : QuickSwitch.Icon(Glyph.Brightness, 19));
         pill.ValueChanged += v => { QBrightness.Value = v; Poke(); };
         return pill;
     }
@@ -320,16 +320,15 @@ public partial class IslandWindow
     {
         QuickSwitch? mixer = null;
         _quick.Remove("mixer");
-        if (size != ControlSize.Small)
+        if (S.ControlLabels && size is ControlSize.Medium or ControlSize.Large)
         {
             mixer = _quick["mixer"] = new QuickSwitch(LineIcons.Sliders, Lang.T("Volume by app")) { ToolTip = Lang.T("Volume by app") };
             mixer.Toggled += () => { ShowMixer(true); Poke(); };
         }
-        var pill = _volPill = new PillSlider(Glyph.Volume, Lang.T("Volume"), mixer);
+        var pill = _volPill = new PillSlider(Glyph.Volume, Lang.T("Volume"), size == ControlSize.Tall, S.ControlLabels, mixer) { Hint = Lang.T("Tap to mute · right-click for volume by app") };
         pill.ValueChanged += v => { QVolume.Value = v; Poke(); };
         pill.Tapped += () => { OnMute(this, new RoutedEventArgs()); Poke(); };
-        pill.MouseRightButtonUp += (_, e) => { e.Handled = true; ShowMixer(true); };
-        pill.ToolTip = Lang.T("Volume · tap to mute · right-click for volume by app");
+        pill.Secondary += () => { ShowMixer(true); Poke(); };
         return pill;
     }
 
@@ -472,9 +471,10 @@ public partial class IslandWindow
             var idle = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
             idle.Children.Add(new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(12), Child = Ui.Icon(Glyph.Music, 17, "T.Text2").With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.VerticalAlignment = VerticalAlignment.Center; }) }
                 .With(b => b.SetResourceReference(Border.BackgroundProperty, "T.Input")));
+            _nowPlaying.Child = idle;
+            if (!S.ControlLabels) return;
             idle.Children.Add(Ui.Text(Lang.T("Not playing"), "Text.Body", 12.5, FontWeights.SemiBold).With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 8, 0, 0); }));
             idle.Children.Add(Ui.Text(Lang.T("Music you play shows here"), "Text.Caption", 10.5).With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.TextAlignment = TextAlignment.Center; t.TextWrapping = TextWrapping.Wrap; t.SetResourceReference(TextBlock.ForegroundProperty, "T.CellText2"); }));
-            _nowPlaying.Child = idle;
             return;
         }
         // Artwork on top, then the title and artist across the whole block, then the buttons.

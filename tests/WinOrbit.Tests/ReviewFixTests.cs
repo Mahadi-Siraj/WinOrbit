@@ -13,6 +13,7 @@ using Xunit;
 namespace WinOrbit.Tests;
 
 /// <summary>What the review of everything since 2.0 found in the desktop sets, the settings window and the launcher.</summary>
+[Collection(DataFolderTests.Name)]
 public class ReviewFixTests
 {
     [Fact]

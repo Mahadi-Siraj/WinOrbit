@@ -1024,16 +1024,23 @@ public class ControlCentreAccessibilityTests
                 var disc = new WinOrbit.Island.QuickSwitch("", "Bluetooth", named: true) { Status = "Off" };
                 var discPeer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(disc);
                 Assert.Equal("Bluetooth", discPeer.GetName());
+                var bare = new WinOrbit.Island.QuickSwitch("", "Bluetooth", WinOrbit.Island.ControlSize.Large) { Status = "Off" };
+                Assert.Equal("Bluetooth", System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(bare).GetName());   // no text to be seen, but still said
                 Assert.NotNull(discPeer.GetPattern(System.Windows.Automation.Peers.PatternInterface.Toggle));
 
-                var pill = new WinOrbit.Island.PillSlider("", "Volume", new System.Windows.Controls.Border()) { Value = 40 };
-                double? setTo = null;
-                pill.ValueChanged += v => setTo = v;
-                var range = Assert.IsAssignableFrom<System.Windows.Automation.Provider.IRangeValueProvider>(
-                    System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(pill).GetPattern(System.Windows.Automation.Peers.PatternInterface.RangeValue));
-                Assert.Equal(40, range.Value);
-                range.SetValue(55);
-                Assert.Equal(55, setTo);   // a screen reader's change goes through like a drag
+                foreach (var (upright, named) in new[] { (false, true), (false, false), (true, true), (true, false) })
+                {
+                    var pill = new WinOrbit.Island.PillSlider("", "Volume", upright, named, new System.Windows.Controls.Border()) { Value = 40 };
+                    double? setTo = null;
+                    pill.ValueChanged += v => setTo = v;
+                    var sliderPeer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(pill);
+                    Assert.Equal("Volume", sliderPeer.GetName());
+                    Assert.Equal(upright ? System.Windows.Automation.Peers.AutomationOrientation.Vertical : System.Windows.Automation.Peers.AutomationOrientation.Horizontal, sliderPeer.GetOrientation());
+                    var range = Assert.IsAssignableFrom<System.Windows.Automation.Provider.IRangeValueProvider>(sliderPeer.GetPattern(System.Windows.Automation.Peers.PatternInterface.RangeValue));
+                    Assert.Equal(40, range.Value);
+                    range.SetValue(55);
+                    Assert.Equal(55, setTo);   // a screen reader's change goes through like a drag
+                }
             }
             catch (Exception ex) { error = ex; }
         });

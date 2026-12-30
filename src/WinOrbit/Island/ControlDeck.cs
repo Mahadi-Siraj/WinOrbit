@@ -78,15 +78,15 @@ internal static class QuickIntro
 }
 
 /// <summary>
-/// A Control Centre switch in one of three shapes: a round button, a pill two units wide with a disc, its name and its
-/// state, or a block two by two with the same things in its corners. On, the disc turns white (or its colour) and
-/// nothing else changes. It sinks under the pointer and pops when it switches. Right-click (or the Menu key) opens its
+/// A Control Centre switch in one of its shapes: a round button or an upright one, with the name under it, a pill two
+/// units wide with a disc, its name and its state, or a block two by two with the same things in its corners. On, the disc turns
+/// white (or its colour) and nothing else changes. Without text every shape is one button that lights up whole. It sinks under the pointer and pops when it switches. Right-click (or the Menu key) opens its
 /// settings.
 /// </summary>
 public sealed class QuickSwitch : Grid
 {
     private readonly ControlSize _size;
-    private readonly bool _wide, _named;   // wide: anything but the round button
+    private readonly bool _wide, _named;   // wide: with its words inside; named: with its name under it
     private readonly Border _cell = ControlGrid.Cell(), _hover = new() { Opacity = 0, IsHitTestVisible = false }, _fill = new() { Opacity = 0, IsHitTestVisible = false };
     private readonly Border? _well;   // the disc's place in a pill while it's off
     private readonly Grid _body, _disc = new() { IsHitTestVisible = false };
@@ -102,12 +102,11 @@ public sealed class QuickSwitch : Grid
     public event Action? Toggled;
     public event Action? Secondary;
 
-    /// <param name="size">The pill and the block always show their name and state.</param>
-    /// <param name="named">A round button with its name under it.</param>
+    /// <param name="named">With its text: under a button, inside a pill or a block.</param>
     internal QuickSwitch(string glyph, string label, ControlSize size = ControlSize.Small, bool named = false)
     {
         _size = size;
-        var wide = _wide = size != ControlSize.Small;
+        var wide = _wide = named && size is ControlSize.Medium or ControlSize.Large;
         _named = named && !wide;
         _name = label;
         Focusable = true;
@@ -182,7 +181,7 @@ public sealed class QuickSwitch : Grid
     {
         var (w, h) = (size.Width, _named ? Math.Max(1, size.Height - NameHeight - 3) : size.Height);
         double disc;
-        if (_size == ControlSize.Large)
+        if (_wide && _size == ControlSize.Large)
         {
             // The disc in the top left corner, the words in the bottom left one, both as far in as the corner is round.
             var corner = ControlGrid.Radius(Math.Min(w, h), 2);
@@ -210,15 +209,16 @@ public sealed class QuickSwitch : Grid
         }
         else if (_named)
         {
-            // Under a name only a true circle looks right.
+            // Under a name only a true circle looks right, or an upright capsule.
             disc = Math.Min(w, h);
             _body.VerticalAlignment = VerticalAlignment.Top;
-            _body.Width = _body.Height = disc;
+            _body.Width = disc;
+            var tall = _body.Height = _size == ControlSize.Tall ? h : disc;
             // The name keeps close to its button, however tall the panel is.
-            var top = Math.Max(0, (h - disc) / 2);
+            var top = Math.Max(0, (h - tall) / 2);
             _body.Margin = new Thickness(0, top, 0, 0);
-            _under!.Margin = new Thickness(0, top + disc + 3, 0, 0);
-            FocusVisualStyle = Ui.FocusRing(60, disc, top);
+            _under!.Margin = new Thickness(0, top + tall + 3, 0, 0);
+            FocusVisualStyle = Ui.FocusRing(60, disc, top, tall);
         }
         else
         {
@@ -229,10 +229,11 @@ public sealed class QuickSwitch : Grid
         var room = _words is { } words ? w - words.Margin.Left - words.Margin.Right : w;
         _label.MaxWidth = Cuts ? Math.Max(0, room) : Math.Max(room, _words is null ? 100 : 130);
         if (_size != ControlSize.Large) _cell.CornerRadius = _hover.CornerRadius = new CornerRadius(Math.Min(_named ? disc : w, h) / 2);
-        _fill.CornerRadius = new CornerRadius(disc / 2);
+        else if (!_wide) _cell.CornerRadius = _hover.CornerRadius = new CornerRadius(ControlGrid.Radius(disc, 2));
+        _fill.CornerRadius = _size == ControlSize.Large && !_wide ? _cell.CornerRadius : new CornerRadius(disc / 2);
         if (_well is not null) _well.CornerRadius = _fill.CornerRadius;
         if (_picture is not null) _picture.CornerRadius = _shade.CornerRadius = _fill.CornerRadius;
-        FitIcon(_icon, Math.Round(disc * (_wide ? 0.5 : _named ? 0.4 : 0.36)));
+        FitIcon(_icon, Math.Round(disc * (_wide ? 0.5 : _size == ControlSize.Large ? 0.26 : _named ? 0.4 : 0.36)));
     }
 
     /// <summary>A name that can be any length (a song) is cut off with dots; the fixed ones get a little smaller instead.</summary>
@@ -373,7 +374,7 @@ public sealed class QuickSwitch : Grid
         Toggled?.Invoke();
         if (_on != was && !Motion.Still)
         {
-            var kick = _wide ? 0.3 : 1;   // the same few pixels on something big as on a disc
+            var kick = _size == ControlSize.Small ? 1 : 0.3;   // the same few pixels on something big as on a disc
             Springs.KickScale(_scale, 1 + (_on ? 0.1 : -0.06) * kick, 1, 0.34, 0.5);
         }
     }
@@ -424,20 +425,24 @@ public sealed class QuickSwitch : Grid
 }
 
 /// <summary>
-/// Volume or brightness: a pill with its name over a thin track. Press on the track to go there; drag anywhere on the
-/// pill and the level follows your movement from where it is, so grabbing it never makes it jump. Scroll on it, use the
-/// arrow keys, or tap it (volume: tap to mute). The knob and the number show only while you're there.
+/// Volume or brightness. Lying down it is a pill with its name over a thin track. Upright, or without text, the whole
+/// piece is the track and fills up. Press on the thin track to go there; drag anywhere else and the level follows your
+/// movement from where it is, so grabbing it never makes it jump. Scroll on it, use the arrow keys, or tap it (volume:
+/// tap to mute). The knob and the number show only while you're there.
 /// </summary>
 public sealed class PillSlider : Grid
 {
-    private const double KnobWidth = 18;
+    private const double KnobWidth = 18, NameHeight = 18;
 
-    private readonly Border _cell = ControlGrid.Cell(), _track, _filled, _knob;
-    private readonly TextBlock _value;
-    private readonly FrameworkElement _icon;
+    private readonly bool _upright;
+    private readonly Border _cell = ControlGrid.Cell(), _filled = new();
+    private readonly Border? _knob;
+    private readonly FrameworkElement _track;   // what the level is measured on
+    private readonly RectangleGeometry? _lit;   // the part of the whole piece that is filled
+    private readonly List<TextBlock> _values = [], _icons = [];
+    private TextBlock? _inkIcon, _inkValue;     // those lying on the filled part
     private readonly TranslateTransform _knobAt = new();
     private readonly ScaleTransform _scale = new(1, 1);
-    private readonly Grid _content;
     private double _level, _startLevel;
     private Point _start;
     private bool _dragging, _moved;
@@ -447,16 +452,22 @@ public sealed class PillSlider : Grid
     public event Action<double>? ValueChanged;
     /// <summary>A tap without dragging.</summary>
     public event Action? Tapped;
+    /// <summary>A right-click or the Menu key.</summary>
+    public event Action? Secondary;
+    /// <summary>What else it does, under the level in its tooltip.</summary>
+    internal string? Hint { get; init; }
 
     public static readonly DependencyProperty ShownProperty = DependencyProperty.Register(nameof(Shown), typeof(double), typeof(PillSlider),
         new PropertyMetadata(0.0, (d, _) => ((PillSlider)d).Layout()));
     /// <summary>The level being drawn (animates towards <see cref="Value"/>).</summary>
     public double Shown { get => (double)GetValue(ShownProperty); set => SetValue(ShownProperty, value); }
 
-    /// <param name="end">What stands at the far end: a bigger icon, or a round button of its own. A short one has nothing there.</param>
-    public PillSlider(string glyph, string name, FrameworkElement? end)
+    /// <param name="named">With its name: over the track, or under an upright one.</param>
+    /// <param name="end">What stands at the far end of a thin track: a bigger icon, or a round button of its own. A short one has nothing there.</param>
+    internal PillSlider(string glyph, string name, bool upright, bool named, FrameworkElement? end = null)
     {
         _name = name;
+        _upright = upright;
         Focusable = true;
         FocusVisualStyle = Ui.FocusRing(60);
         Cursor = Cursors.Hand;
@@ -464,45 +475,9 @@ public sealed class PillSlider : Grid
         RenderTransform = _scale;
         Background = Brushes.Transparent;
         AutomationProperties.SetName(this, name);
-        Children.Add(_cell);
+        if (upright || !named) (_track, _lit) = Whole(glyph, named);
+        else (_track, _knob) = Thin(glyph, end);
 
-        _track = new Border { Height = 5, CornerRadius = new CornerRadius(2.5), VerticalAlignment = VerticalAlignment.Center };
-        _track.SetResourceReference(Border.BackgroundProperty, "T.Track");
-        _filled = new Border { Height = 5, CornerRadius = new CornerRadius(2.5), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
-        _filled.SetResourceReference(Border.BackgroundProperty, "T.Accent");
-        _knob = new Border
-        {
-            Width = KnobWidth, Height = 12, CornerRadius = new CornerRadius(6), Opacity = 0, Background = Brushes.White, BorderThickness = new Thickness(0.5), BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 0, 0, 0)).Frozen(),
-            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, RenderTransform = _knobAt,
-        };
-        _icon = QuickSwitch.Icon(glyph, 15);
-        _icon.Margin = new Thickness(0, 0, 8, 0);
-        var label = Ui.Text(name, "Text.Body", 12, FontWeights.SemiBold).With(t => t.TextTrimming = TextTrimming.CharacterEllipsis);
-        _value = Ui.Text("", "Text.Caption", 11).With(t => { t.SetResourceReference(TextBlock.ForegroundProperty, "T.CellText2"); t.Opacity = 0; t.VerticalAlignment = VerticalAlignment.Center; });
-        var head = Ui.Grid("*,auto", "*");
-        head.Children.Add(label);
-        head.Children.Add(_value.At(0, 1));
-        var bar = Ui.Grid("auto,*", "18");
-        bar.Margin = new Thickness(0, 3, 0, 0);
-        bar.Children.Add(_icon);
-        bar.Children.Add(new Grid { Children = { _track, _filled, _knob } }.At(0, 1));
-        var isButton = end is QuickSwitch;
-        _content = Ui.Grid("*,auto", "*,auto,auto,*");
-        _content.Children.Add(head.At(1, 0));
-        _content.Children.Add(bar.At(2, 0));
-        if (end is not null) _content.Children.Add(isButton ? end.At(0, 1, 4) : end.At(2, 1));
-        Children.Add(_content);
-
-        SizeChanged += (_, e) =>
-        {
-            var h = e.NewSize.Height;
-            _cell.CornerRadius = new CornerRadius(Math.Min(e.NewSize.Width, h) / 2);
-            label.FontSize = ControlGrid.NameSize(h) - 0.5;
-            var (disc, inset) = QuickSwitch.DiscIn(e.NewSize.Width, h);
-            if (isButton) { end!.Width = end.Height = disc; end.Margin = new Thickness(12, 0, 0, 0); }
-            else if (end is not null) end.Margin = new Thickness(9, 3, 0, 0);
-            _content.Margin = new Thickness(inset + 9, 0, isButton ? inset : inset + 7, 1);
-        };
         _track.SizeChanged += (_, _) => Layout();
         MouseEnter += (_, _) => Touch(true);
         MouseLeave += (_, _) => { if (!_dragging) Touch(false); };
@@ -513,7 +488,7 @@ public sealed class PillSlider : Grid
             _dragging = true; _moved = false;
             _start = e.GetPosition(this);
             var at = e.GetPosition(_track);
-            if (OnTrack(at.X, at.Y - _track.ActualHeight / 2, _track.ActualWidth))
+            if (_knob is not null && OnTrack(at.X, at.Y - _track.ActualHeight / 2, _track.ActualWidth))
             {
                 _moved = true;   // a press there is no tap
                 Set(at.X / _track.ActualWidth * 100, true);
@@ -523,11 +498,12 @@ public sealed class PillSlider : Grid
         };
         MouseMove += (_, e) =>
         {
-            if (!_dragging || _track.ActualWidth < 1) return;
-            var p = e.GetPosition(this);
-            if (!_moved && Math.Abs(p.X - _start.X) < 3) return;
+            if (!_dragging || Length < 1) return;
+            var by = e.GetPosition(this) - _start;
+            if (!_moved && by.Length < 3) return;   // across it is no tap either
+            var along = _upright ? -by.Y : by.X;
             _moved = true;
-            if (p.X != _start.X || _level != _startLevel) Set(DragLevel(_startLevel, p.X - _start.X, _track.ActualWidth), true, instant: true);
+            if (along != 0 || _level != _startLevel) Set(DragLevel(_startLevel, along, Length), true, instant: true);
         };
         MouseLeftButtonUp += (_, e) =>
         {
@@ -538,6 +514,7 @@ public sealed class PillSlider : Grid
         };
         // Also when something takes the pointer away in the middle of a drag.
         LostMouseCapture += (_, _) => { _dragging = false; if (!IsMouseOver) Touch(false); };
+        MouseRightButtonUp += (_, e) => { if (Secondary is null) return; e.Handled = true; Secondary(); };
         MouseWheel += (_, e) => { if (IsEnabled) { Set(_level + e.Delta / 30.0, true); e.Handled = true; } };
         KeyDown += (_, e) =>
         {
@@ -545,17 +522,116 @@ public sealed class PillSlider : Grid
             var step = e.Key switch { Key.Up or Key.Right => 5, Key.Down or Key.Left => -5, Key.PageUp => 20, Key.PageDown => -20, _ => 0 };
             if (step != 0) { Set(_level + step, true); e.Handled = true; }
             else if (e.Key is Key.Space or Key.Enter) { Tapped?.Invoke(); e.Handled = true; }
+            else if (e.Key == Key.Apps && Secondary is not null) { Secondary(); e.Handled = true; }
         };
         IsKeyboardFocusedChanged += (_, _) => Touch(IsKeyboardFocused || IsMouseOver);
         IsEnabledChanged += (_, _) => Opacity = IsEnabled ? 1 : 0.45;
     }
 
+    /// <summary>The name over a thin track, with a knob while you're there.</summary>
+    private (FrameworkElement, Border) Thin(string glyph, FrameworkElement? end)
+    {
+        var track = new Border { Height = 5, CornerRadius = new CornerRadius(2.5), VerticalAlignment = VerticalAlignment.Center };
+        track.SetResourceReference(Border.BackgroundProperty, "T.Track");
+        (_filled.Height, _filled.CornerRadius, _filled.VerticalAlignment, _filled.HorizontalAlignment) = (5, new CornerRadius(2.5), VerticalAlignment.Center, HorizontalAlignment.Left);
+        var knob = new Border
+        {
+            Width = KnobWidth, Height = 12, CornerRadius = new CornerRadius(6), Opacity = 0, Background = Brushes.White, BorderThickness = new Thickness(0.5), BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 0, 0, 0)).Frozen(),
+            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, RenderTransform = _knobAt,
+        };
+        var icon = Glyphs(glyph, 15);
+        icon.Margin = new Thickness(0, 0, 8, 0);
+        var label = Ui.Text(_name, "Text.Body", 12, FontWeights.SemiBold).With(t => t.TextTrimming = TextTrimming.CharacterEllipsis);
+        var value = Number();
+        value.SetResourceReference(TextBlock.ForegroundProperty, "T.CellText2");
+        value.VerticalAlignment = VerticalAlignment.Center;
+        var head = Ui.Grid("*,auto", "*");
+        head.Children.Add(label);
+        head.Children.Add(value.At(0, 1));
+        var bar = Ui.Grid("auto,*", "18");
+        bar.Margin = new Thickness(0, 3, 0, 0);
+        bar.Children.Add(icon);
+        bar.Children.Add(new Grid { Children = { track, _filled, knob } }.At(0, 1));
+        var isButton = end is QuickSwitch;
+        var content = Ui.Grid("*,auto", "*,auto,auto,*");
+        content.Children.Add(head.At(1, 0));
+        content.Children.Add(bar.At(2, 0));
+        if (end is not null) content.Children.Add(isButton ? end.At(0, 1, 4) : end.At(2, 1));
+        Children.Add(_cell);
+        Children.Add(content);
+        SizeChanged += (_, e) =>
+        {
+            var h = e.NewSize.Height;
+            _cell.CornerRadius = new CornerRadius(Math.Min(e.NewSize.Width, h) / 2);
+            label.FontSize = ControlGrid.NameSize(h) - 0.5;
+            var (disc, inset) = QuickSwitch.DiscIn(e.NewSize.Width, h);
+            if (isButton) { end!.Width = end.Height = disc; end.Margin = new Thickness(12, 0, 0, 0); }
+            else if (end is not null) end.Margin = new Thickness(9, 3, 0, 0);
+            content.Margin = new Thickness(inset + 9, 0, isButton ? inset : inset + 7, 1);
+        };
+        return (track, knob);
+    }
+
+    /// <summary>The whole piece fills up, from the bottom or from the left. What stands on it is there twice, once for each side of the level, so it reads on both.</summary>
+    private (FrameworkElement, RectangleGeometry) Whole(string glyph, bool named)
+    {
+        var lit = new RectangleGeometry();
+        var on = Face(out _inkIcon, out _inkValue);
+        on.Children.Insert(0, _filled);
+        on.Clip = lit;
+        var body = new Grid { IsHitTestVisible = false, Children = { _cell, Face(out var icon, out var value), on } };
+        icon.SetResourceReference(TextBlock.ForegroundProperty, "T.Text");
+        value.SetResourceReference(TextBlock.ForegroundProperty, "T.Text");
+        Children.Add(body);
+        if (named)
+        {
+            RowDefinitions.Add(new RowDefinition());
+            RowDefinitions.Add(new RowDefinition { Height = new GridLength(NameHeight) });
+            var label = Ui.Text(_name, "Text.Body", 10.5, FontWeights.SemiBold);
+            Children.Add(new Viewbox { StretchDirection = StretchDirection.DownOnly, VerticalAlignment = VerticalAlignment.Bottom, MaxHeight = 15, IsHitTestVisible = false, Child = label }.At(1, 0));
+        }
+        body.SizeChanged += (_, e) =>
+        {
+            var side = Math.Min(e.NewSize.Width, e.NewSize.Height);
+            _cell.CornerRadius = _filled.CornerRadius = new CornerRadius(side / 2);
+            foreach (var i in _icons) { i.FontSize = Math.Max(1, Math.Round(side * 0.36)); i.Margin = _upright ? new Thickness(0, 0, 0, side * 0.3) : new Thickness(side * 0.36, 0, 0, 0); }
+            foreach (var v in _values) v.Margin = _upright ? new Thickness(0, side * 0.32, 0, 0) : new Thickness(0, 0, side * 0.4, 0);
+        };
+        return (body, lit);
+
+        Grid Face(out TextBlock icon, out TextBlock value)
+        {
+            icon = Glyphs(glyph, 18);
+            value = Number();
+            (icon.HorizontalAlignment, icon.VerticalAlignment) = _upright ? (HorizontalAlignment.Center, VerticalAlignment.Bottom) : (HorizontalAlignment.Left, VerticalAlignment.Center);
+            (value.HorizontalAlignment, value.VerticalAlignment) = _upright ? (HorizontalAlignment.Center, VerticalAlignment.Top) : (HorizontalAlignment.Right, VerticalAlignment.Center);
+            return new Grid { Children = { icon, value } };
+        }
+    }
+
+    private TextBlock Glyphs(string glyph, double size)
+    {
+        var icon = (TextBlock)QuickSwitch.Icon(glyph, size);
+        _icons.Add(icon);
+        return icon;
+    }
+
+    private TextBlock Number()
+    {
+        var value = Ui.Text("", "Text.Caption", 11);
+        value.Opacity = 0;
+        _values.Add(value);
+        return value;
+    }
+
+    private double Length => _upright ? _track.ActualHeight : _track.ActualWidth;
+
     /// <summary>The knob and the number come while the pointer or the keyboard is on it.</summary>
     private void Touch(bool on)
     {
         on &= IsEnabled;
-        Motion.To(_knob, OpacityProperty, on ? 1 : 0, on ? 120 : 220);
-        Motion.To(_value, OpacityProperty, on ? 1 : 0, on ? 120 : 220);
+        if (_knob is not null) Motion.To(_knob, OpacityProperty, on ? 1 : 0, on ? 120 : 220);
+        foreach (var value in _values) Motion.To(value, OpacityProperty, on ? 1 : 0, on ? 120 : 220);
     }
 
     /// <summary>A press on the thin track, or near enough to have meant it (measured from its left end and its middle).</summary>
@@ -570,6 +646,10 @@ public sealed class PillSlider : Grid
     {
         if (fill is { } c) _filled.Background = new SolidColorBrush(c).Frozen();
         else _filled.SetResourceReference(Border.BackgroundProperty, key);
+        if (_inkIcon is null || _inkValue is null) return;
+        foreach (var text in new[] { _inkIcon, _inkValue })
+            if ((fill ?? (key == "T.Accent" ? null : (TryFindResource(key) as SolidColorBrush)?.Color)) is { } ground) text.Foreground = new SolidColorBrush(ControlTint.GlyphOn(ground)).Frozen();
+            else text.SetResourceReference(TextBlock.ForegroundProperty, "T.OnAccent");
     }
 
     public double Value
@@ -585,6 +665,7 @@ public sealed class PillSlider : Grid
     {
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Slider;
         protected override string GetClassNameCore() => nameof(PillSlider);
+        protected override AutomationOrientation GetOrientationCore() => owner._upright ? AutomationOrientation.Vertical : AutomationOrientation.Horizontal;
         public override object? GetPattern(PatternInterface pattern) => pattern == PatternInterface.RangeValue ? this : base.GetPattern(pattern);
         public double Value => Math.Round(owner._level);
         public double Minimum => 0;
@@ -597,13 +678,13 @@ public sealed class PillSlider : Grid
 
     public void Intro(int index) => QuickIntro.Play(this, _scale, index);
 
-    public void SetGlyph(string glyph) { if (_icon is TextBlock t) t.Text = glyph; }
+    public void SetGlyph(string glyph) { foreach (var icon in _icons) icon.Text = glyph; }
 
     private void Set(double level, bool byUser, bool instant = false)
     {
         level = Math.Clamp(level, 0, 100);
         _level = level;
-        _value.Text = $"{level:0}";
+        foreach (var value in _values) value.Text = $"{level:0}";
         AutomationProperties.SetItemStatus(this, $"{level:0}%");
         if (instant || Motion.Still || !IsLoaded) { Springs.Stop(this, ShownProperty); Shown = level; }
         else Springs.To(this, ShownProperty, level, 0.32, 0.92);
@@ -612,10 +693,11 @@ public sealed class PillSlider : Grid
 
     private void Layout()
     {
-        var length = _track.ActualWidth;
-        if (length < 1) return;
-        _filled.Width = length * Math.Clamp(Shown, 0, 100) / 100;
-        _knobAt.X = Math.Clamp(_filled.Width - KnobWidth / 2, 0, Math.Max(0, length - KnobWidth));
-        ToolTip = $"{_name} {_level:0}%";
+        if (Length < 1) return;
+        var filled = Length * Math.Clamp(Shown, 0, 100) / 100;
+        if (_lit is not null) _lit.Rect = _upright ? new Rect(0, Length - filled, _track.ActualWidth, filled) : new Rect(0, 0, filled, _track.ActualHeight);
+        else _filled.Width = filled;
+        _knobAt.X = Math.Clamp(filled - KnobWidth / 2, 0, Math.Max(0, Length - KnobWidth));
+        ToolTip = $"{_name} {_level:0}%" + (Hint is null ? "" : "\n" + Hint);
     }
 }

@@ -54,6 +54,7 @@ public partial class IslandWindow
         _undoControls.Clear();
         _picked = null;
         SetControlRows();
+        FitControls();
         AddFreeUnits();
         foreach (var box in _boxes.Values) Cover(box);
         BuildEditBar();
@@ -63,15 +64,18 @@ public partial class IslandWindow
     }
 
     /// <summary>Back to using it. A drag that was still going on is taken back.</summary>
-    private void CloseControlEdit()
+    /// <param name="keep">False when the settings hold another layout by now: the one on screen must not go over it.</param>
+    private void CloseControlEdit(bool keep = true)
     {
         if (!_editingControls) return;
         if (_before is { } before) { _before = null; ShowLayout(before); }
+        if (keep && ControlLayout.Closed(_layout) is var closed && !closed.SequenceEqual(_layout)) { ShowLayout(closed); SaveControls(); }
         _editingControls = false;
         foreach (var box in _boxes.Values) box.Edit(false);
         foreach (var (ring, _, _) in _freeUnits) QShortcuts.Children.Remove(ring);
         _freeUnits.Clear();
         SetControlRows();
+        FitControls();
         ControlEditBar.Visibility = Visibility.Collapsed;
         ControlEditBar.Child = null;
         Header.Visibility = Visibility.Visible;
@@ -86,6 +90,28 @@ public partial class IslandWindow
         QShortcuts.RowDefinitions.Clear();
         for (var r = 0; r < rows * 2 - 1; r++)
             QShortcuts.RowDefinitions.Add(new RowDefinition { Height = r % 2 == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(ControlGrid.Gap) });
+    }
+
+    /// <summary>
+    /// The Control Centre's panel is as tall as its rows; <paramref name="full"/> is the height for all of them. Without
+    /// text the rows come closer too: no unit is taller than it is wide.
+    /// </summary>
+    internal static double ControlsPanel(double full, double width, int rows, bool text)
+    {
+        var unit = ControlGrid.Unit(full - ControlsAround, ControlLayout.Rows);
+        if (!text) unit = Math.Min(unit, ControlGrid.Unit(width - ControlsBeside, ControlLayout.Columns));
+        return ControlsAround + ControlGrid.Span(rows, unit);
+    }
+
+    // What the header and the margins take of the panel round the grid.
+    private const double ControlsAround = 72, ControlsBeside = 22;
+
+    /// <summary>The panel takes the height its Control Centre needs now.</summary>
+    private void FitControls()
+    {
+        if (!_expanded || _tab != "controls") return;
+        Expanded.Height = HeightFor(_tab) - 24;
+        Springs.To(Pill, HeightProperty, HeightFor(_tab), Feel.FitResponse, Feel.FitDamping);
     }
 
     // ------------------------------------------------------------------ changing it
@@ -261,11 +287,13 @@ public partial class IslandWindow
         _editUndo = Tool(Glyph.Undo, "Undo", UndoControls);
         var add = Tool(Glyph.Add, "Add a control", () => { });
         add.Click += (_, _) => AddMenu(add, null);
+        var more = Tool(Glyph.More, "Rows and text", () => { });
+        more.Click += (_, _) => MoreMenu(more);
         var done = new Button { Content = Lang.T("Done"), Padding = new Thickness(14, 3, 14, 3), FontSize = 12, MinHeight = 26, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         done.SetResourceReference(StyleProperty, "Button.Accent");
         done.Click += (_, _) => CloseControlEdit();
         AutomationProperties.SetName(done, Lang.T("Done editing"));
-        var tools = new StackPanel { Orientation = Orientation.Horizontal, Children = { sizes, new Border { Width = 6 }, _editUndo, Tool(Glyph.Refresh, "The usual layout", () => Change(ControlLayout.Usual())), add, done } };
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, Children = { sizes, new Border { Width = 6 }, _editUndo, more, add, done } };
         DockPanel.SetDock(tools, Dock.Right);
         ControlEditBar.Child = new DockPanel { Children = { tools, _editNote } };
         UpdateEditBar();
@@ -273,9 +301,36 @@ public partial class IslandWindow
         static Button Tool(string glyph, string name, Action run) => Ui.IconButton(glyph, name, run, 30).With(b => { b.FontSize = 12; b.VerticalAlignment = VerticalAlignment.Center; });
     }
 
+    /// <summary>Changes to all of it at once.</summary>
+    private void MoreMenu(UIElement from)
+    {
+        var menu = new ContextMenu { PlacementTarget = from, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        Add("Show names and text", () => { S.ControlLabels = !S.ControlLabels; Hub.Store.Save(); Hub.Island.Apply(); }).IsChecked = S.ControlLabels;
+        menu.Items.Add(new Separator());
+        Add("Fit into 2 rows", () => Into(2));
+        Add("Fit into 3 rows", () => Into(3));
+        Add("The usual layout", () => Change(ControlLayout.Usual()));
+        OpenHeld(menu);
+
+        MenuItem Add(string name, Action run)
+        {
+            var item = new MenuItem { Header = Lang.T(name) };
+            item.Click += (_, _) => run();
+            menu.Items.Add(item);
+            return item;
+        }
+
+        void Into(int rows)
+        {
+            var before = _layout.Count;
+            Change(ControlLayout.Into(_layout, rows));
+            if (before - _layout.Count is > 0 and var gone) Tell(Lang.F($"No room for {gone}. Undo brings everything back."));
+        }
+    }
+
     private void Tell(string text) { if (_editNote is not null) _editNote.Text = text; }
 
-    /// <summary>The name of the picked one and its three sizes, or what there is to do.</summary>
+    /// <summary>The name of the picked one and its shapes, or what there is to do.</summary>
     private void UpdateEditBar()
     {
         if (!_editingControls || _editNote is null || _editSizes is null) return;
@@ -303,8 +358,8 @@ public partial class IslandWindow
         // A small drawing of the shape it would take.
         static Border Outline(Placed p)
         {
-            var unit = p.IsSlider ? 4.0 : 8;
-            var outline = new Border { Width = p.Wide * unit, Height = p.IsSlider ? 6 : p.Tall * unit, CornerRadius = new CornerRadius(p.IsSlider ? 3 : 4), VerticalAlignment = VerticalAlignment.Center };
+            var (wide, tall) = p.Size == ControlSize.Tall ? (7.0, 16.0) : p.IsSlider ? (p.Wide * 4, 6) : (p.Wide * 8, p.Tall * 8);
+            var outline = new Border { Width = wide, Height = tall, CornerRadius = new CornerRadius(Math.Min(4, Math.Min(wide, tall) / 2)), VerticalAlignment = VerticalAlignment.Center };
             outline.SetResourceReference(Border.BackgroundProperty, "T.Text");
             return outline;
         }

@@ -169,7 +169,7 @@ internal sealed class ControlBox : Grid
     {
         if (_cover is null || ActualHeight < 1) return;
         var side = Math.Min(ActualWidth, ActualHeight);
-        _cover.Frame.CornerRadius = new CornerRadius((Place.Tall > 1 ? ControlGrid.Radius(side, 2) : Place.Wide > 1 ? side / 2 : Math.Min(20, side / 2)) + 3);
+        _cover.Frame.CornerRadius = new CornerRadius((Place.Size == ControlSize.Large && !Place.IsSlider ? ControlGrid.Radius(side, 2) : Place.Units > 1 ? side / 2 : Math.Min(20, side / 2)) + 3);
     }
 
     private void Hook(Border frame, Border corner)
@@ -263,7 +263,7 @@ internal sealed class ControlBox : Grid
         _cover.Minus.ToolTip = Lang.F($"Remove {name}");
     }
 
-    internal static string SizeName(ControlSize size) => size switch { ControlSize.Small => Lang.T("Small"), ControlSize.Medium => Lang.T("Medium"), _ => Lang.T("Large") };
+    internal static string SizeName(ControlSize size) => size switch { ControlSize.Small => Lang.T("Small"), ControlSize.Medium => Lang.T("Medium"), ControlSize.Tall => Lang.T("Upright"), _ => Lang.T("Large") };
 
     /// <summary>A white disc with a dark minus, on every theme, like the knob of a slider.</summary>
     private static readonly ControlTemplate MinusLook = MakeMinus();

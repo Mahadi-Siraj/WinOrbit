@@ -350,8 +350,8 @@ public static class Ui
     };
 
     /// <summary>The ring that shows where the keyboard is, for a shape that isn't a plain button's. A radius over half the shorter side makes a capsule or a circle.</summary>
-    /// <param name="across">Only round the top of it, this wide and high (a round button with its name below).</param>
-    internal static Style FocusRing(double radius, double across = double.NaN, double top = 0)
+    /// <param name="across">Only round the top of it, this wide and, unless <paramref name="high"/> says otherwise, as high (a round button with its name below).</param>
+    internal static Style FocusRing(double radius, double across = double.NaN, double top = 0, double high = double.NaN)
     {
         var ring = new FrameworkElementFactory(typeof(Ring));
         ring.SetValue(FrameworkElement.MarginProperty, double.IsNaN(across) ? new Thickness(-3) : new Thickness(-3, top - 3, -3, 0));
@@ -361,7 +361,7 @@ public static class Ui
         if (!double.IsNaN(across))
         {
             ring.SetValue(FrameworkElement.WidthProperty, across + 6);
-            ring.SetValue(FrameworkElement.HeightProperty, across + 6);
+            ring.SetValue(FrameworkElement.HeightProperty, (double.IsNaN(high) ? across : high) + 6);
             ring.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
             ring.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Top);
         }

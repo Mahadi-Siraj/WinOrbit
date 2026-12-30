@@ -15,6 +15,7 @@ public sealed class WidgetsPage : PageBase
     public override string Title => "Widgets";
     public override string Subtitle => Lang.T("Add glass widgets to your desktop. Drag to move, use the corner grip to resize, right-click any widget for its options. Hold Alt while dragging to ignore the grid.");
     private StackPanel? _placed;
+    private Button? _undo;   // of the last tidying
     private static LayoutSettings L => Hub.Settings.Layout;
 
     private readonly List<WidgetView> _previews = new();
@@ -125,6 +126,10 @@ public sealed class WidgetsPage : PageBase
         _placed = new StackPanel();
         Children.Add(Kit.Fold(Glyph.Monitor, "On your desktop", "Show, change or remove what is there now.", null, Kit.FoldState.None, _placed));
 
+        var undo = Kit.Btn("Undo", () => { });
+        undo.IsEnabled = Hub.Widgets.CanPutBack;
+        undo.Click += (_, _) => { Hub.Widgets.PutBack(); ShowUndo(); };
+        _undo = undo;
         Children.Add(Kit.Fold(Glyph.Tiles, "Layout", "Material, grid and how they sit.", null, Kit.FoldState.None,
             Kit.ToggleRow("Show widgets", Lang.F($"Shortcut: {Hub.Settings.General.HotkeyWidgets}"), L.WidgetsVisible, v => { L.WidgetsVisible = v; Hub.Store.Save(); Hub.Widgets.Apply(); }, false),
             Kit.Row("Material", "What widget cards are made of. Glass frosts your wallpaper, Gradient fades from your accent colour into your wallpaper's colours, Smoked is a deep tint, Solid is the theme's colour, Black is true black. Bare widgets stay straight on the wallpaper.",
@@ -135,8 +140,10 @@ public sealed class WidgetsPage : PageBase
             Kit.Adv(Kit.SliderRow("Grid size", null, 4, 48, L.GridSize, v => { L.GridSize = (int)v; Hub.Store.Save(); }, v => $"{v:0} px", true, 4)),
             Kit.Adv(Kit.SliderRow("Screen margin", "Space kept clear at the edges of the screen.", 0, 96, L.Margin, v => { L.Margin = (int)v; Hub.Store.Save(); }, v => $"{v:0} px", true, 2)),
             Kit.Adv(Kit.SliderRow("Spacing", "Gap between widgets when arranging.", 0, 48, L.Spacing, v => { L.Spacing = (int)v; Hub.Store.Save(); }, v => $"{v:0} px", true, 2)),
-            Kit.Row("Tidy up", "Line every visible widget up in neat columns, along the left or the right of the screen.",
-                Kit.Buttons(Kit.Btn("Arrange left", () => Hub.Widgets.Arrange(false)), Kit.Btn("Arrange right", () => Hub.Widgets.Arrange(true), null, true)))));
+            Kit.Row("Tidy up", "Widgets on the same side of the screen get one width, up to the outermost edges, with even gaps between them. Also in the menu when you right-click a widget.",
+                Kit.Buttons(Kit.Btn("Tidy up", Hub.Widgets.TidyUp, null, true), undo)),
+            Kit.Adv(Kit.Row("Move them all to one side", "In columns along the left or the right of the screen, at the size they have.",
+                Kit.Buttons(Kit.Btn("Arrange left", () => Hub.Widgets.Arrange(false)), Kit.Btn("Arrange right", () => Hub.Widgets.Arrange(true)))))));
 
         Children.Add(GameBarSection());
 
@@ -163,6 +170,9 @@ public sealed class WidgetsPage : PageBase
             Kit.Adv(Kit.ToggleRow("Show in screenshots, recordings and streams", "Off: Windows leaves the bar out of every capture, so clips stay clean.", o.InCaptures, v => { o.InCaptures = v; Save(); })),
             Kit.Row("Frame rate", "Not shown. Counting a game's frames takes a driver or code running inside the game, and WinOrbit never does either. NVIDIA's overlay or Windows' Game Bar (Win+G) can show it.", new FrameworkElement(), false));
     }
+
+    /// <summary>It can be undone from a widget's menu too, and no longer once the widgets were moved or changed.</summary>
+    private void ShowUndo() => _undo?.IsEnabled = Hub.Widgets.CanPutBack;
 
     private void RenderPlaced()
     {
@@ -320,6 +330,7 @@ public sealed class WidgetsPage : PageBase
         void Again() { Rebuild(); foreach (var p in _previews) p.Start(); }
         Live(() => DesktopSets.Changed += Again, () => DesktopSets.Changed -= Again);
         Live(() => Hub.Widgets.Changed += RenderPlaced, () => Hub.Widgets.Changed -= RenderPlaced);
+        Live(() => { Hub.Widgets.Changed += ShowUndo; ShowUndo(); }, () => Hub.Widgets.Changed -= ShowUndo);
         Live(() => Hub.Widgets.Editing = true, () => Hub.Widgets.Editing = false);
         // The previews tick once a minute, and only while this page is open.
         Live(() => { foreach (var p in _previews) p.Start(); }, () => { foreach (var p in _previews) p.Stop(); });

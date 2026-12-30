@@ -103,7 +103,7 @@ public sealed class IslandSettings
     public bool ColourfulControls { get; set; } = true;
     /// <summary>A Control Centre switch that is on turns white, its icon in its own colour. Off: it fills with its own colour, or the accent.</summary>
     public bool WhiteControls { get; set; } = true;
-    /// <summary>Names and states under the Control Centre switches; off shows round icon buttons only, like a phone.</summary>
+    /// <summary>Text in the Control Centre: names and states of its switches and sliders. Off leaves only the icons, and shorter rows.</summary>
     public bool ControlLabels { get; set; } = true;
     /// <summary>What the Control Centre holds, where and how big (edited on the island). Empty means the usual layout.</summary>
     public List<ControlPlace> ControlLayout { get; set; } = new();
@@ -361,6 +361,8 @@ public sealed class GeneralSettings
     /// lens. On by default; older settings files have none and load as on, so nothing changes for them.
     /// </summary>
     public bool LiquidGlass { get; set; } = true;
+    /// <summary>How strong the glass is, on top of every look: 1 as the look was made, 0 calm and frosted, 2 the clearest and most curved.</summary>
+    public double GlassStrength { get; set; } = 1;
     /// <summary>
     /// Show the advanced pages and settings. Null in settings from before 2.0: those people already use them, so
     /// <see cref="Store"/> turns it on for them and off for a new install.
