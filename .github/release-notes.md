@@ -1,6 +1,6 @@
 ## WinOrbit — the Dynamic Island and desktop suite Windows deserves
 
-Free, open source (GPL-3.0), ~0.1 % CPU at idle, zero telemetry. Memory depends on what you turn on: about 125 to 200 MB private with the default settings, about 285 to 415 MB (and up to about 1.3 % CPU) with live glass over a moving wallpaper and a desktop full of widgets, highest just after the start ([measurements](https://github.com/Mahadi-Siraj/WinOrbit/blob/main/docs/TEST-REPORT.md)).
+Free, open source (GPL-3.0), ~0.1 % CPU at idle, zero telemetry. Memory depends on what you turn on: about 125 to 200 MB private with the default settings, about 285 to 415 MB (and up to about 2.5 % CPU) with live glass over a moving wallpaper and a desktop full of widgets, highest just after the start ([measurements](https://github.com/Mahadi-Siraj/WinOrbit/blob/main/docs/TEST-REPORT.md)).
 
 ### Download
 | File | For |
@@ -12,6 +12,15 @@ Free, open source (GPL-3.0), ~0.1 % CPU at idle, zero telemetry. Memory depends 
 Windows 10 (2004+) and Windows 11, 64-bit. **Not code-signed** — if SmartScreen warns, choose *More info → Run anyway*. [Code signing policy](https://github.com/Mahadi-Siraj/WinOrbit/blob/main/CODE_SIGNING_POLICY.md)
 
 ▶ **[Watch the demo on YouTube](https://youtube.com/shorts/y_mH75sHQvM)**: no download needed.
+
+### New in 3.2
+- 🎛️ **Control Centre in one piece again**: one framed glass pane with everything on one grid. The separate pieces of 3.1 are gone, and so is the glass that trailed behind when the tab opened
+- ✋ **Lay it out yourself**: hold the Control Centre to edit it, then drag controls where you want them, add and remove them, and undo. Every control can be a dot, a pill, a block or stand upright, and so can volume and brightness
+- 📏 **As small as you like**: fit everything into two or three rows, and the panel is only as tall as its rows. Switch off all names and descriptions for round buttons without text
+- 💧 **Glass strength**: one slider in Settings › Appearance › Glass, from calm and frosted to twice as clear and curved, for the island and the widgets
+- 🧲 **Tidy up widgets**: right-click a widget and every column gets one width, straight edges and even gaps. One click undoes it
+
+Tried on one desktop PC (Windows 11, one 60 Hz screen) and by 3,967 automatic tests. Not tried by hand: dragging controls with a real mouse, a laptop, a second screen, Windows 10.
 
 ### New in 3.1
 - 🎛️ **Control Centre in separate pieces of glass**: each group is its own block, like on a phone, and all of it can be reached by keyboard and read by a screen reader

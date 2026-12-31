@@ -27,7 +27,7 @@ It depends on what you turn on. Measured with 3.1 on 30 December 2026, highest j
 | Default settings | 125 to 200 MB |
 | Full setup: live glass over a moving wallpaper, all island tabs, a desktop full of widgets | 285 to 415 MB |
 
-Idle CPU is about 0.1 % with the default settings; live glass over a moving wallpaper takes between 0.4 and 1.3 %. Task Manager's default *Memory* column shows a smaller "active private working set", so it often reads lower than these figures. Opening the settings window raises memory for a while; closing it lets Windows take that back. **About & Diagnostics** shows WinOrbit's own numbers. Details: [test report](TEST-REPORT.md).
+Idle CPU is about 0.1 % with the default settings; live glass over a moving wallpaper takes between about 0.4 and 2.5 %. Task Manager's default *Memory* column shows a smaller "active private working set", so it often reads lower than these figures. Opening the settings window raises memory for a while; closing it lets Windows take that back. **About & Diagnostics** shows WinOrbit's own numbers. Details: [test report](TEST-REPORT.md).
 
 ## Does it work on Windows 10?
 

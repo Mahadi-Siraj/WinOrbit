@@ -34,11 +34,16 @@
   <br><sub>▶ <a href="https://youtube.com/shorts/y_mH75sHQvM">Watch WinOrbit 3.0 on YouTube</a> (58 seconds, with music; plays right in your browser)</sub>
 </p>
 
+## New in 3.2
+
+* **A Control Centre you lay out yourself**: one framed glass pane. Drag, resize, add and remove controls, stand volume and brightness upright, fit it all into two rows, or switch all the text off.
+* **Glass strength**: one slider, from calm and frosted to twice as clear and curved.
+* **Tidy up widgets**: one click gives each column one width, straight edges and even gaps.
+
 ## New in 3.1
 
 Mostly care: about 340 bugs fixed, and WinOrbit rests while nobody is looking.
 
-* **A new Control Centre**: one framed pane with everything on one grid, all of it within reach of the keyboard and a screen reader.
 * **The shape beside a song hears bass, voice and treble**, in five looks: Bars, Mirror, Dots, Wave and Liquid.
 * **Reminders wait** on the island until you answer them.
 * **Closed widgets and settings pages give their memory back.**
@@ -174,7 +179,7 @@ Everything new, one line each, is in the [release notes](https://github.com/Maha
 
 People stack half a dozen tools to make Windows feel modern — a Dynamic Island app, Rainmeter, a volume-flyout replacement, a clipboard manager, a launcher, a night-light toggle. WinOrbit replaces them with **one** native app:
 
-* **Featherweight.** About 0.1 % CPU at idle with the default settings. Private memory (everything WinOrbit has reserved, the stricter measure) was about 125 to 200 MB with the default settings and 285 to 415 MB on a full setup with live glass and a desktop full of widgets, highest just after the start, measured 30 December 2026. Live glass over a moving wallpaper also costs processor time: between 0.4 and 1.3 % on the test PC ([test report](docs/TEST-REPORT.md)). Native WPF on .NET 10 — no Electron, no WebView, **no third-party packages**. Almost everything is event-driven: Windows tells WinOrbit when something changes. The small exceptions: the lock-key alert checks three key lights about eight times a second, and — only if you have more than one keyboard — the keyboard-language card checks which keyboard is in use four times a second (both twice a second once nobody has touched the PC for a minute, and never while the screen is off or locked), and the optional Eyes glance reads where the pointer is while it's on screen.
+* **Featherweight.** About 0.1 % CPU at idle with the default settings. Private memory (everything WinOrbit has reserved, the stricter measure) was about 125 to 200 MB with the default settings and 285 to 415 MB on a full setup with live glass and a desktop full of widgets, highest just after the start, measured 30 December 2026. Live glass over a moving wallpaper also costs processor time: between about 0.4 and 2.5 % on the test PC ([test report](docs/TEST-REPORT.md)). Native WPF on .NET 10 — no Electron, no WebView, **no third-party packages**. Almost everything is event-driven: Windows tells WinOrbit when something changes. The small exceptions: the lock-key alert checks three key lights about eight times a second, and — only if you have more than one keyboard — the keyboard-language card checks which keyboard is in use four times a second (both twice a second once nobody has touched the PC for a minute, and never while the screen is off or locked), and the optional Eyes glance reads where the pointer is while it's on screen.
 * **Private by design.** No telemetry, analytics or accounts. **Zero network connections by default**: weather, synced lyrics, the update check and AI chat with an online service are each off until you turn them on, and every request is shown in a ledger. AI chat with a model on your own PC, the AI usage meter, copy-text and notifications never go online.
 * **Free forever.** Open source under GPL-3.0 — every copy and fork has to stay free and open.
 * **No admin rights, no hacks.** Per-user install. No DLL injection, no system-file patching, nothing that weakens Windows security.

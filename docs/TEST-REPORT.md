@@ -1,4 +1,4 @@
-# Test & performance report — WinOrbit 1.0 → 3.1
+# Test & performance report — WinOrbit 1.0 → 3.2
 
 **Test machine:** Windows 11 Home build 26300 · Intel Core i5-12400F (6C/12T) · NVIDIA GeForce GTX 1660 SUPER (driver 32.0.16.1047) · 16 GB RAM · NVMe SSD · one 1920×1080 display at 100 % scaling, 60 Hz · Wallpaper Engine running a black-and-white live wallpaper · Rainmeter tested with a throw-away **portable** Rainmeter 4.5.28 (official signed release) in a temporary folder, removed afterwards.
 
@@ -76,7 +76,7 @@ WinOrbit was measured on the owner's setup with live glass off for the recording
 
 Re-check after adding live activities (volume meter, privacy dot, reactive bars, lyrics, clipboard/shelf), release build, 60 s sampled 20 s after start: **0.113 % CPU, 56 MB average working set (max 65 MB), 18 threads, 0 TCP / 0 UDP**. Short sample, so it includes the tail of start-up, and the reactive bars run while music plays; the 5-minute figure above remains the reference.
 
-## 2. Automated tests — 3,886 passing (30 Dec 2026; 3,512 on 26 Dec, 3,320 on 25 Dec, 1,377 on 23 Dec, 833 on 11 Dec, 322 on 20 Nov, 85 at 1.0)
+## 2. Automated tests — 3,967 passing (31 Dec 2026; 3,886 on 30 Dec, 3,512 on 26 Dec, 3,320 on 25 Dec, 1,377 on 23 Dec, 833 on 11 Dec, 322 on 20 Nov, 85 at 1.0)
 
 **23 December 2026:** all 1,377 tests passed on the 3.0 branch, with Music Mode and the higher frame rates in. One timing test (`Short_waits_end_on_time`) had failed once while the PC was busy; it now allows for a busy PC.
 
@@ -219,15 +219,30 @@ On the test PC only, release build. "% of a core" means one of its 12 threads.
 
 Not tried: most of the small fixes on screen (tests cover them where a test can), a laptop, a second screen, Windows 10, sleep and lock, a full drive, a real screen reader. The builds are not code-signed.
 
-## 3c. Code health (30 December 2026)
+### Release check for 3.2 (31 December 2026)
+
+On the test PC only, release build. "% of a core" means one of its 12 threads.
+
+| Check | Result |
+|---|---|
+| Build and tests | ✅ 0 warnings, 3,967 of 3,967 passed |
+| Review of the change since 3.1 | ✅ 16 problems found, all fixed |
+| Idle, full setup with live glass over a moving wallpaper, 3.1 and 3.2 in turns, 30 seconds each, 35 seconds after the start, with other programs using about a quarter of the PC | Same. Second turn: 3.1 28.1 % of a core and 281 MB private, 3.2 28.6 % and 283 MB. The first turn (25.2 and 33.9 %) was disturbed by other work on the PC. Both are higher than the long, quiet run in the 3.1 check |
+| Installer (9.8 MB) and portable zip (96 MB), tried with a copy under another name: install 3.1, upgrade while it runs, uninstall while it runs, clean install, install over a half-removed copy | ✅ Settings kept, one entry in the Apps list, nothing left behind |
+| Control Centre: text on and off, two rows, all four edges, dark and light | ✅ Looks right in pictures |
+| Tidy up, pressed twice, then undone | ✅ Second press changes nothing, undo puts everything back |
+
+Not tried: dragging controls with a real mouse, live glass at 200 % by eye, the idle load with the default settings, a second screen, a laptop, Windows 10. The builds are not code-signed.
+
+## 3c. Code health (31 December 2026)
 
 | What | Value |
 |---|---|
-| App code | 83,300 lines of C# in 384 files, 1,800 lines of XAML; no NuGet package |
-| Tests | 25,700 lines, 3,886 tests, all passing |
+| App code | 84,300 lines of C# in 384 files, 1,800 lines of XAML; no NuGet package |
+| Tests | 26,300 lines, 3,967 tests, all passing |
 | Build | 0 warnings, 0 errors; no warning switched off in the code; no `TODO`, `FIXME` or `HACK` |
 | Windows calls | All in `Interop/Native.cs` as `[LibraryImport]` |
-| Largest files | `Native.cs` 1,213 lines, `Controls.xaml` 1,058, `LiveGlass.cs` 866, `IslandWindow.xaml.cs` 846 |
+| Largest files | `Native.cs` 1,213 lines, `Controls.xaml` 1,056, `LiveGlass.cs` 866, `IslandWindow.xaml.cs` 853 |
 
 Still untidy, none of it a known fault: the profile menu is built in three places. The other repeated code found here was folded into shared helpers the same day.
 
