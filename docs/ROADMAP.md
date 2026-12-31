@@ -17,7 +17,7 @@ Updated 31 December 2026. This is the owner's call: change it here when it chang
 
 Suggested 31 December 2026, right after 3.2. Each step is one session, and each is released only when it is solid.
 
-1. **3.2 in real hands.** A week of daily use, and half an hour together for what no test can do: dragging controls, files and tickets with a mouse, a second screen, sleep and unlock, a real call, headphones, Win+Shift+S with Live glass on, a video in the browser with lyrics. Whatever turns up becomes 3.2.1. Put 3.2.0 into winget (the files are ready).
+1. **3.2 in real hands.** A week of daily use, and half an hour together for what no test can do: dragging controls, files and tickets with a mouse, a second screen, sleep and unlock, a real call, headphones, Win+Shift+S with Live glass on, a video in the browser with lyrics. Whatever turns up becomes 3.2.1. The winget update to 3.2.0 is sent and waits for Microsoft ([microsoft/winget-pkgs#523392](https://github.com/microsoft/winget-pkgs/pull/523392)).
 2. **3.3: easier.** The owner finds settings overwhelming, and usability is the app's weakest score that code alone can lift.
    * Fold the remaining long settings pages the way the Dynamic Island page is: one line per part, opening only when wanted, with Basic and Advanced.
    * A small before/after picture beside every visual setting, and a good-looking question before big changes.

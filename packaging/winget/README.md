@@ -6,7 +6,7 @@ These files describe published WinOrbit releases for the Windows Package Manager
 winget install Mahadi-Siraj.WinOrbit
 ```
 
-**Status (31 December 2026):** the package is in winget. Microsoft merged 2.0.0 on 30 December ([microsoft/winget-pkgs#493810](https://github.com/microsoft/winget-pkgs/pull/493810)), so `winget install` works and installs **2.0.0**. The files for 3.2.0 are ready in `3.2.0`, but not submitted yet: that needs the owner's OK. The `1.3.1` folder was never submitted; it is kept for reference.
+**Status (31 December 2026):** the package is in winget. Microsoft merged 2.0.0 on 30 December ([microsoft/winget-pkgs#493810](https://github.com/microsoft/winget-pkgs/pull/493810)), so `winget install` works and installs **2.0.0**. The update to 3.2.0 was sent on 31 December ([microsoft/winget-pkgs#523392](https://github.com/microsoft/winget-pkgs/pull/523392)) and waits for Microsoft. The `1.3.1` folder was never submitted; it is kept for reference.
 
 ## Check them locally
 
