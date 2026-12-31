@@ -1,5 +1,7 @@
 # WinOrbit engineering health and continuation notes
 
+> **History.** This describes one round of work from December 2026 on the `feat/first-light` branch. That work was reviewed, corrected and shipped in 3.0. Versions, test counts and next steps below are from that time; for today see the [roadmap](ROADMAP.md) and the [developer guide](DEVELOPER-GUIDE.md).
+
 **8.8/10**, up from **7.8/10** on the same five equally weighted criteria. The largest practical gains are safer recovery, preserving edits across fast switches and moving recent-file lookup off the launcher's input thread. The [Windows Release run](https://github.com/Mahadi-Siraj/WinOrbit/actions/runs/51107895594) passed **1,090 tests**, with zero skipped, zero failed, zero build warnings and zero errors.
 
 | Reference | Value |

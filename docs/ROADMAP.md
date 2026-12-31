@@ -4,7 +4,7 @@
 
 ## The plan from here
 
-Updated 30 December 2026. This is the owner's call: change it here when it changes, and keep it short.
+Updated 31 December 2026. This is the owner's call: change it here when it changes, and keep it short.
 
 ### Where things stand
 
@@ -15,16 +15,24 @@ Updated 30 December 2026. This is the owner's call: change it here when it chang
 
 ### What to do next, in order
 
-After the owner's weekly allowance starts again on 29 December 2026:
+Suggested 31 December 2026, right after 3.2. Each step is one session, and each is released only when it is solid.
 
-1. ✅ **Finish the refining** (26 Dec). Left over: the profile menu built in one place.
-2. **Check by hand what no test can do** (with the owner, about half an hour): drag the island, files and tickets; Win+Shift+S with Live glass on; sleep and unlock; a real call; headphones; a video in the browser with lyrics.
-3. **Get 3.0 ready.** ✅ Release check (26 Dec). Still useful: new pictures for the README, Dependabot #5 merged or closed.
-4. **The short launch video**, calm product-launch style, about a minute. It comes before the release, so the release can link to it.
-5. ✅ **Release 3.0** (26 Dec 2026). ✅ **Release 3.1** (30 Dec 2026). ✅ **Release 3.2** (31 Dec 2026).
-6. **Trust.** Microsoft Store listing, the SignPath application, the winget package, releases only from a tag with an approval click.
-7. **Reach.** A laptop, several monitors with mixed scaling, a weak PC and Windows 10. Beta testers.
-8. **Only then new things**, one at a time, each through the [admission test](PLAYBOOK.md#feature-admission-test) and the [scoring card](research/14-feature-decisions-and-inventory.md#74-feature-comparison-framework). First in line: an activity queue (one main, two side, "+N"), a device hub with honest battery data, the island following the pointer between monitors, an ARM64 build.
+1. **3.2 in real hands.** A week of daily use, and half an hour together for what no test can do: dragging controls, files and tickets with a mouse, a second screen, sleep and unlock, a real call, headphones, Win+Shift+S with Live glass on, a video in the browser with lyrics. Whatever turns up becomes 3.2.1. Put 3.2.0 into winget (the files are ready).
+2. **3.3: easier.** The owner finds settings overwhelming, and usability is the app's weakest score that code alone can lift.
+   * Fold the remaining long settings pages the way the Dynamic Island page is: one line per part, opening only when wanted, with Basic and Advanced.
+   * A small before/after picture beside every visual setting, and a good-looking question before big changes.
+   * Fewer island tabs for new users. Finish the accessibility pass (keyboard, screen reader, contrast).
+   * Known small faults: the first opening of Settings after an update is blank for about a second, and switching profile remakes every widget.
+3. **3.4: a smarter island.**
+   * An activity queue: one main, two at the side, "+N" for the rest.
+   * Hover peek: a small preview after a short pause, open on click.
+   * The album cover flies from the capsule into the open island and Music Mode.
+   * A device hub with honest battery data. The island follows the pointer between screens.
+4. **3.5: Music Mode, finished.** Presets to save and share, an intensity slider, a choice of screen, and the desktop visualiser hearing bass, voice and treble like the island does.
+5. **Trust and reach, alongside all of these.** Microsoft Store listing, the SignPath application, releases only from a tag with an approval click. A laptop, several screens with mixed scaling, a weak PC, Windows 10, an ARM64 build, and a handful of beta testers.
+6. **Languages, when the owner says go.** From five to about fifteen: Italian, Dutch, Polish, Turkish, Indonesian, Vietnamese, Swedish, Czech, Romanian and Russian.
+
+Every new thing still goes through the [admission test](PLAYBOOK.md#feature-admission-test) and the [scoring card](research/14-feature-decisions-and-inventory.md#74-feature-comparison-framework). What only some people want becomes an add-on that is off and out of sight.
 
 Done from the earlier plan: Music Mode and its looks, safe mode, logging instead of silent `catch {}` blocks, playback speed, hiding an app's media, the microphone shortcut, staying behind maximised windows, four more languages. Dropped: taskbar-free mode and its dock ([DECISIONS.md](DECISIONS.md)).
 

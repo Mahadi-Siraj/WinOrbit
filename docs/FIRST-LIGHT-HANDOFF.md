@@ -1,5 +1,7 @@
 # WinOrbit First Light · engineering handoff
 
+> **History.** This describes one round of work from December 2026 on the `feat/first-light` branch. That work was reviewed, corrected and shipped in 3.0. Versions, test counts and next steps below are from that time; for today see the [roadmap](ROADMAP.md) and the [developer guide](DEVELOPER-GUIDE.md).
+
 The next round of work is covered in [Screen glow and island greetings](EDGE-GLOW-HANDOFF.md), including the newer Windows test results.
 
 ## Start here

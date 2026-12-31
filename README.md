@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/island.gif" alt="The Dynamic Island showing a song, a Wi-Fi card, a side bubble next to a call, then opening into the Control Centre" width="720">
+  <img src="docs/assets/island.webp" alt="Recorded from the app: the Dynamic Island over liquid metal shows a Wi-Fi card, then opens to the song, the Control Centre and the system monitor, its glass bending the moving wallpaper" width="760">
 </p>
 
 <p align="center">
@@ -38,7 +38,24 @@
 
 * **A Control Centre you lay out yourself**: one framed glass pane. Drag, resize, add and remove controls, stand volume and brightness upright, fit it all into two rows, or switch all the text off.
 * **Glass strength**: one slider, from calm and frosted to twice as clear and curved.
-* **Tidy up widgets**: one click gives each column one width, straight edges and even gaps.
+* **Tidy up widgets**: one click lines up the widgets down each side of the screen, with one width, straight edges and even gaps.
+
+<table>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/assets/shot-layouts.jpg" alt="Three pictures of the Control Centre: two rows of round buttons without text, a layout with upright brightness and volume sliders, and the edit mode with a minus on every control and a plus on every free place" width="100%"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><b>One Control Centre, your layout</b><br><sub>Two rows without text, upright sliders, or anything else you drag together</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/assets/glass-strength.webp" alt="Recorded from the app: the Control Centre over liquid metal while the glass strength goes from 0 to 200 percent, from a dark frosted pane to clear glass with a bent rim" width="100%"></td>
+    <td width="50%"><img src="docs/assets/shot-tidy.jpg" alt="The same desktop before and after Tidy up: widgets of uneven width and spacing, then two straight columns with even gaps" width="100%"></td>
+  </tr>
+  <tr>
+    <td width="50%"><b>Glass strength</b><br><sub>0, 50, 100, 150 and 200 percent</sub></td>
+    <td width="50%"><b>Tidy up</b><br><sub>Before and after one click</sub></td>
+  </tr>
+</table>
 
 ## New in 3.1
 
@@ -58,10 +75,10 @@ Mostly care: about 340 bugs fixed, and WinOrbit rests while nobody is looking.
     <td colspan="2" align="center"><sub><b>Music Mode</b>: 22 ways to see a song, full screen, straight from the island (sample song and words)</sub></td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/assets/desktop-3.jpg" alt="A desktop made only with WinOrbit over liquid metal: calendar, day planner, agenda, quote, weather, work and water trackers, live lyrics, CPU, RAM and GPU rings, a glass dock and the island showing Caps Lock on"></td>
+    <td colspan="2"><img src="docs/assets/desktop-3.jpg" alt="A desktop made only with WinOrbit over liquid metal: calendar, day planner, agenda, quote, weather, work and water trackers, live lyrics, CPU, RAM and GPU rings, a glass bar of app shortcuts and the island showing Caps Lock on"></td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><sub><b>One app, the whole desktop</b>: 26 widgets, the dock and the island, in live glass that shows the moving wallpaper</sub></td>
+    <td colspan="2" align="center"><sub><b>One app, the whole desktop</b>: widgets, app shortcuts and the island, in live glass that shows the moving wallpaper</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/assets/dashboard.jpg" alt="The Dashboard: the day as a line of hills with the sun above it, calendar events hanging as tickets, countdowns along the top, trackers, goals and the last seven days"></td>
@@ -79,99 +96,87 @@ Everything new, one line each, is in the [release notes](https://github.com/Maha
 
 <table>
   <tr>
-    <td colspan="2"><img src="docs/assets/shot-liquid.jpg" alt="The now-playing panel in the Liquid Clear theme, twice: over a black liquid-metal live wallpaper, tinted rose by the album cover, and over an anime portrait clear enough to see the art through. Below, a close-up of the same corner with the liquid lens off (a flat pane) and on (the rim bends the art behind it, with a prism fringe)"></td>
+    <td colspan="2" align="center"><img src="docs/assets/shot-liquid.jpg" alt="A close-up of the island panel over a city at dusk, twice: with the liquid lens off, a flat pane, and on, where the rim bends the lights behind it" width="100%"></td>
   </tr>
   <tr>
-    <td colspan="2"><b>True liquid glass</b><br><sub>Liquid Clear is nearly clear glass with a thick, rounded rim that bends the wallpaper like a real lens, with a hint of prism. Top left is the developer's own desktop. Bottom: the same corner with the lens off and on. Runs on the graphics card.</sub></td>
+    <td colspan="2" align="center"><b>True liquid glass</b><br><sub>The same corner with the lens off and on: the thick, rounded rim bends the wallpaper like a real lens, with a hint of prism. Runs on the graphics card.</sub></td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><img src="docs/assets/liquid-lens.gif" alt="Recorded live: the now-playing panel over an anime wallpaper with the liquid lens off (a flat pane), a wipe to the lens on (the rim bends the art behind it), then the panel live over the moving wallpaper" width="760"></td>
+    <td width="50%"><img src="docs/assets/liquid-lens.webp" alt="Recorded from the app: the now-playing panel over a moving city, first with the lens off, then on" width="100%"></td>
+    <td width="50%"><img src="docs/assets/island-live.webp" alt="Recorded from the app: the island goes from the song to the weather, the calendar and the focus timer while the city moves behind the glass" width="100%"></td>
   </tr>
   <tr>
-    <td colspan="2"><b>Off, on, live</b><br><sub>The same panel with the lens off and on, then live: the rim keeps bending the wallpaper as it moves.</sub></td>
+    <td width="50%"><b>Off, then on, over a moving wallpaper</b><br><sub>The rim keeps bending the picture as it moves.</sub></td>
+    <td width="50%"><b>Every tab, the same glass</b><br><sub>Song, weather, calendar and focus timer.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/assets/island-live.gif" alt="Recorded live: the pointer clicks the island over a moving liquid-metal wallpaper; it opens rose-tinted for the song, turns night blue on the weather tab, then dark for the calendar and system tabs"></td>
-    <td width="50%"><img src="docs/assets/album-tint.gif" alt="Recorded live: four songs in a row, and the glass flows to each cover's colours: violet and blue, teal, deep red, then rose"></td>
+    <td width="50%"><img src="docs/assets/album-tint.webp" alt="Recorded from the app: song after song, and the glass takes on each cover: warm copper, deep teal, dark red" width="100%"></td>
+    <td width="50%"><img src="docs/assets/cards.webp" alt="Recorded from the app: cards come out of the capsule for Wi-Fi, headphones at 80 percent, a USB drive, Caps Lock, charging, a calendar event and a finished download" width="100%"></td>
   </tr>
   <tr>
-    <td><b>Live, over a live wallpaper</b><br><sub>Click it and the glass follows what's inside: rose for the song, night blue for Tokyo's weather.</sub></td>
-    <td><b>Every song, its own colour</b><br><sub>Four songs in a row, recorded at real speed.</sub></td>
+    <td width="50%"><b>Every song, its own colour</b><br><sub>Copper, teal, red: the glass flows to each cover. You can switch it off.</sub></td>
+    <td width="50%"><b>Live activities</b><br><sub>Wi-Fi, headphones with battery, a USB drive, Caps Lock, charging, a reminder and a download.</sub></td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/assets/shot-desktop.jpg" alt="A whole desktop in the Orbit set: WEDNESDAY in wide Orbit letters, a music line and what's playing under it, CPU, RAM and GPU as slashes in the corner, and the island showing a song, over an anime wallpaper"></td>
+    <td width="50%"><img src="docs/assets/shot-media.jpg" alt="Now playing: cover, title, artist, seek bar, skip buttons and volume" width="100%"></td>
+    <td width="50%"><img src="docs/assets/shot-controls.jpg" alt="Control Centre: Wi-Fi, Bluetooth, the song, brightness, volume and ten round buttons on one glass pane" width="100%"></td>
   </tr>
   <tr>
-    <td colspan="2"><b>Widgets that live on your wallpaper</b><br><sub>The Orbit set: clock, music line, now playing and system pieces drawn straight on the wallpaper, their ink following what's under them.</sub></td>
+    <td width="50%"><b>Now playing</b><br><sub>Cover, seek bar and controls for whatever is playing.</sub></td>
+    <td width="50%"><b>Control Centre</b><br><sub>Wi-Fi, Bluetooth, volume, brightness, the song and more: drag, resize, add and remove them as you like.</sub></td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/assets/shot-sets.jpg" alt="Six desktops: the Orbit, Poster, Terminal, Heavy night and Hairline desktop sets over anime wallpapers, and the Lo-fi profile over Los Angeles at dusk"></td>
+    <td width="50%"><img src="docs/assets/shot-weather.jpg" alt="Weather tab: the sky now, high and low, the next hours and the week" width="100%"></td>
+    <td width="50%"><img src="docs/assets/shot-calendar.jpg" alt="Calendar tab: today's events beside a month view" width="100%"></td>
   </tr>
   <tr>
-    <td colspan="2"><b>Desktop sets and profiles</b><br><sub>A whole look in one click: a clock skin with its matching pieces, a theme and the island's glance. Share yours as a <code>.winorbitset</code> file.</sub></td>
+    <td width="50%"><b>Weather (opt-in)</b><br><sub>Now, the next hours and the week, with a "rain soon" heads-up.</sub></td>
+    <td width="50%"><b>Calendar</b><br><sub>Your day at a glance, with reminders in the island and <code>.ics</code> import.</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><img src="docs/assets/clock-skins.gif" alt="All seventeen clock skins one after another, recorded live over three wallpapers: Minimal, Orbit, Hairline, Poster, Label, Week, Heavy, Story, Stacked, Ambient date, Greeting, Spaced, Outline, Big date, Script, Mono and Dot matrix"></td>
-    <td width="50%" align="center"><img src="docs/assets/widget-themes.gif" alt="A column of glass widgets (two clocks, a calendar, a focus timer, system rings, now playing, notes and a world clock) flowing through the Neon, Sakura, Midnight, Liquid Clear and Ember themes"></td>
+    <td width="50%"><img src="docs/assets/shot-system.jpg" alt="System monitor: CPU, memory, GPU with temperature, network, disk and uptime, each with a small graph" width="100%"></td>
+    <td width="50%"><img src="docs/assets/shot-focus.jpg" alt="Focus timer: a 25-minute ring with Focus, Countdown and Stopwatch" width="100%"></td>
   </tr>
   <tr>
-    <td><b>Eighteen clock skins</b><br><sub>Seventeen of them here, from Orbit letters to an LED dot matrix, picked from a live gallery.</sub></td>
-    <td><b>Glass widgets follow your theme</b><br><sub>Neon, Sakura, Midnight, Liquid Clear and Ember, recorded live.</sub></td>
+    <td width="50%"><b>System monitor</b><br><sub>CPU, memory, GPU, network, disk and uptime at a glance.</sub></td>
+    <td width="50%"><b>Focus timer</b><br><sub>Pomodoro, countdown or stopwatch, counting down in the capsule.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/assets/shot-media.png" alt="Now playing: album art, title, artist, a seek bar, skip buttons, playback and volume controls; the glass takes on the cover's colours"></td>
-    <td width="50%"><img src="docs/assets/shot-controls.png" alt="Control Centre: volume and brightness sliders and twelve tiles for Wi-Fi, Bluetooth, airplane mode, Do not disturb, night light, dark mode, Energy saver, power mode, microphone, keep awake, focus and widgets"></td>
+    <td width="50%"><img src="docs/assets/shot-agents.jpg" alt="Coding agents: one session is waiting for permission, with an orange rim round the island, and another one is working" width="100%"></td>
+    <td width="50%"><img src="docs/assets/widgets.jpg" alt="Thirteen glass widgets over a city at dusk: calendar, clocks, weather, focus timer, system, music, quote, agenda, world clock, day, moon and sun" width="100%"></td>
   </tr>
   <tr>
-    <td><b>Now playing</b><br><sub>Album art, seek bar and controls. The glass takes on the cover's colours.</sub></td>
-    <td><b>Control Centre</b><br><sub>Wi-Fi, Bluetooth, volume, brightness, the song and more: drag, resize, add and remove them as you like.</sub></td>
+    <td width="50%"><b>Coding agents (opt-in)</b><br><sub>See what Claude Code and Codex are doing. The rim glows orange while one waits for you.</sub></td>
+    <td width="50%"><b>Glass widgets</b><br><sub>26 widgets that snap, resize and follow your theme, on glass or bare on the wallpaper.</sub></td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/assets/shot-cards.png" alt="Live activity cards: a new song, Wi-Fi connected, Bluetooth headphones at 80 % battery, charging at 64 %, a calendar reminder, a finished download, a call with a Caps Lock bubble beside it, and Claude Code asking for permission"></td>
+    <td colspan="2" align="center"><img src="docs/assets/shot-desktop.jpg" alt="A desktop in the Orbit set over liquid metal: THURSDAY in wide letters, a music line and the song under it, CPU, RAM and GPU as slashes in the corner, and the island on top" width="100%"></td>
   </tr>
   <tr>
-    <td colspan="2"><b>Live activities</b><br><sub>Songs, Wi-Fi, Bluetooth with battery, charging, reminders, downloads, calls, lock keys and your coding agents, each arriving within a moment.</sub></td>
+    <td colspan="2" align="center"><b>Widgets that live on your wallpaper</b><br><sub>The Orbit set: clock, music line, now playing and system pieces drawn straight on the wallpaper, their ink following what is under them.</sub></td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><img src="docs/assets/cards.gif" alt="Cards morphing out of the capsule in real time: Wi-Fi connected, headphones connected with battery, a USB drive plugged in, Caps Lock on and charging" width="760"></td>
+    <td colspan="2" align="center"><img src="docs/assets/clock-skins.jpg" alt="All eighteen clock styles on one desktop, from wide Orbit letters and a poster numeral to an LED dot matrix" width="100%"></td>
   </tr>
   <tr>
-    <td colspan="2"><b>In motion</b><br><sub>Wi-Fi, headphones, a USB drive, Caps Lock and charging, recorded live at real speed.</sub></td>
+    <td colspan="2" align="center"><b>Eighteen clock styles</b><br><sub>All of them at once, on one desktop.</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/assets/shot-weather.png" alt="Weather tab: current conditions, today's high and low, and the next hours and days"></td>
-    <td><img src="docs/assets/shot-calendar.png" alt="Calendar tab: today's events beside a month view"></td>
+    <td colspan="2" align="center"><img src="docs/assets/shot-sets.jpg" alt="Six desktops: the Orbit, Poster, Terminal, Heavy night and Hairline sets, and a desktop full of glass widgets" width="100%"></td>
   </tr>
   <tr>
-    <td><b>Weather</b> <sub>(opt-in)</sub><br><sub>Now, the next hours and the week, with a "rain soon" heads-up.</sub></td>
-    <td><b>Calendar</b><br><sub>Your day at a glance, with reminders in the island and <code>.ics</code> import.</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/assets/shot-system.png" alt="System monitor: CPU, memory, GPU with temperature, network, disk and uptime, each with a small graph"></td>
-    <td><img src="docs/assets/shot-focus.png" alt="Focus timer: a 25-minute ring with Focus, Countdown and Stopwatch modes"></td>
-  </tr>
-  <tr>
-    <td><b>System monitor</b><br><sub>CPU, memory, GPU, network, disk and uptime at a glance.</sub></td>
-    <td><b>Focus timer</b><br><sub>Pomodoro, countdown or stopwatch, counting down in the capsule.</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/assets/shot-agents.png" alt="Coding agents: one session needs you (orange), one is working, one is done, from Claude Code and Codex"></td>
-    <td><img src="docs/assets/widgets.jpg" alt="Glass widgets in the Neon theme over a neon night city: a month calendar, a stacked clock, CPU, RAM and GPU rings, a focus timer, notes and a dot-matrix clock"></td>
-  </tr>
-  <tr>
-    <td><b>Coding agents</b> <sub>(opt-in)</sub><br><sub>See what Claude Code and Codex are doing. The island glows orange while one waits for you.</sub></td>
-    <td><b>Glass widgets</b><br><sub>26 widgets that snap, resize and follow your theme, on glass or bare on the wallpaper.</sub></td>
+    <td colspan="2" align="center"><b>Desktop sets</b><br><sub>A whole look in one click: a clock style with its matching pieces, a theme and what the island shows at rest. Share yours as a <code>.winorbitset</code> file.</sub></td>
   </tr>
 </table>
 
 ### Make it yours
 
 <p align="center">
-  <img src="docs/assets/shot-vibes.jpg" alt="Six themes, each with the island showing a live card over glass widgets: Neon (a song), Sakura (headphones connected), Ember (charging), Liquid Clear (Wi-Fi connected), Midnight (a call) and Soft Light (a reminder)" width="100%">
-  <br><sub>13 themes, 8 rim colours, 5 shapes, 5 surfaces and 3 sizes. Six of the themes, each with one of the island's live cards.</sub>
+  <img src="docs/assets/shot-vibes.jpg" alt="The same desktop of glass widgets in six themes: Liquid Clear, Midnight, AMOLED Black, Frosted Glass, Ember and Gaming" width="100%">
+  <br><sub>One desktop in six of the 13 themes. There are also 8 rim colours, 5 shapes, 5 surfaces and 3 sizes.</sub>
 </p>
 
-<sub>Screenshots: the island at 1.25× to 1.4× size, using WinOrbit's built-in previews. The songs are demo tracks with made-up names, the calendar events are made up and the weather shows Tokyo. Wallpapers are Wallpaper Engine wallpapers from the Steam Workshop (black-liquid-metal, Minimal Sukuna 4K, Pain Yahiko, Samurai vs ShadowDragon, Ichigo Bleach, Itadori Yuji, Goku Ultra Instinct, Night City - Cyberpunk 2077, Above Los Angeles); credit to their artists and creators.</sub>
+<sub>Pictures of 3.2 were taken from WinOrbit's own windows with its built-in previews and made-up data (songs, events, battery levels and connections), then placed over the wallpaper their glass was drawing. The weather shows Tokyo. Wallpapers are Wallpaper Engine wallpapers from the Steam Workshop (black-liquid-metal, Above Los Angeles); the 3.0 pictures also use others from there. Credit to their artists and creators.</sub>
 
 ---
 
@@ -248,6 +253,8 @@ Grab the files from the **[latest release](../../releases/latest)**:
 |---|---|
 | `WinOrbit-Setup-<version>.exe` | Recommended. Installs for your user only — **no admin prompt**. Needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (setup checks and links it). |
 | `WinOrbit-Portable-<version>-win-x64.zip` | No install, no runtime needed. Unzip anywhere and run `WinOrbit.exe`; settings stay next to it. |
+
+With the Windows Package Manager: `winget install Mahadi-Siraj.WinOrbit`. Microsoft reviews each version there first, so it can be older than the latest release.
 
 > **SmartScreen:** WinOrbit isn't code-signed (certificates cost money), so Windows may say *"Windows protected your PC"*. Click **More info → Run anyway**. Every release lists SHA-256 checksums, and the source is right here. WinOrbit is applying for free open-source code signing: see the [code signing policy](CODE_SIGNING_POLICY.md).
 

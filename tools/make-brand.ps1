@@ -194,7 +194,7 @@ $dc.DrawText($orbit, (P (432 + $win.WidthIncludingTrailingWhitespace - 2) 178))
 $tag = Text 'The Dynamic Island and desktop suite Windows deserves.' $faceReg 29 (Brush '#CCFFFFFF')
 $dc.DrawText($tag, (P 438 340))
 $x = 438
-foreach ($c in 'Free & open source', '~60 MB RAM', '~0.1% CPU', 'Zero telemetry') {
+foreach ($c in 'Free & open source', 'About 0.1% CPU at rest', 'No account', 'Zero telemetry') {
   $t = Text $c $faceReg 21 (Brush '#E6FFFFFF')
   $wdt = $t.Width + 34
   $dc.DrawGeometry((Brush '#14FFFFFF'), (Pen (Brush '#33FFFFFF') 1.2), (RR $x 408 $wdt 42 21))

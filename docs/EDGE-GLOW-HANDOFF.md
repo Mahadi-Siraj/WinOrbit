@@ -1,5 +1,7 @@
 # WinOrbit screen glow and island greetings
 
+> **History.** This describes one round of work from December 2026 on the `feat/first-light` branch. That work was reviewed, corrected and shipped in 3.0. Versions, test counts and next steps below are from that time; for today see the [roadmap](ROADMAP.md) and the [developer guide](DEVELOPER-GUIDE.md).
+
 See the [spring glow update](SPRING-GLOW-HANDOFF.md) for the current animation, controls and test results. The following report covers the earlier prototype.
 
 ## Outcome

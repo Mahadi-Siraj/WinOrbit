@@ -139,7 +139,8 @@ Last updated 31 December 2026. 3.2 is released; *(3.0)*, *(3.1)* and *(3.2)* mar
 - [x] GitHub secret scanning
 - [x] Microsoft Store package prepared
 - [ ] Microsoft Store listing live (needs a Partner Center account)
-- [ ] winget package merged (submitted 1 Dec 2026)
+- [x] winget package merged (30 Dec 2026, version 2.0.0)
+- [ ] winget package updated to 3.2.0 (files ready, waiting for the owner's OK)
 - [ ] Code signing for the GitHub builds (SignPath application)
 - [ ] Releases only from a tag, with an approval click
 

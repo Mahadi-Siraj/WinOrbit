@@ -1,5 +1,7 @@
 # WinOrbit launcher previews, recovery and monitoring
 
+> **History.** This describes one round of work from December 2026 on the `feat/first-light` branch. That work was reviewed, corrected and shipped in 3.0. Versions, test counts and next steps below are from that time; for today see the [roadmap](ROADMAP.md) and the [developer guide](DEVELOPER-GUIDE.md).
+
 ## Where to pick up
 
 Work continues on [feat/first-light](https://github.com/Mahadi-Siraj/WinOrbit/tree/feat/first-light) after the [spring motion pass](SPRING-GLOW-HANDOFF.md). [Review this round](https://github.com/Mahadi-Siraj/WinOrbit/compare/270c501...57642e4). The app and tests for the portable build are at `57642e4`. The earlier `fix/consent-and-recovery` work informed the changes in `5bab353`. I adapted specific changes from `75e3c60` and `bc2ae76` for the newer island controls. The branches remain separate. No merge, release or version bump was made.

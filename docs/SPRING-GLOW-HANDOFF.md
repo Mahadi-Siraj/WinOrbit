@@ -1,5 +1,7 @@
 # WinOrbit spring glow and code health
 
+> **History.** This describes one round of work from December 2026 on the `feat/first-light` branch. That work was reviewed, corrected and shipped in 3.0. Versions, test counts and next steps below are from that time; for today see the [roadmap](ROADMAP.md) and the [developer guide](DEVELOPER-GUIDE.md).
+
 ## Start here
 
 The [feat/first-light branch](https://github.com/Mahadi-Siraj/WinOrbit/tree/feat/first-light) includes this round of work on top of `846ad82`. The app and tests in the Windows preview are at `35cc025`. Further changes in this round document the results. See [the diff](https://github.com/Mahadi-Siraj/WinOrbit/compare/846ad82...35cc025) and the [earlier event and greeting handoff](EDGE-GLOW-HANDOFF.md). The earlier rendering description and download instructions describe the first prototype. The branch has no release or version change.

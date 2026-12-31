@@ -1,5 +1,7 @@
 # WinOrbit daily workflow handoff
 
+> **History.** This describes one round of work from December 2026 on the `feat/first-light` branch. That work was reviewed, corrected and shipped in 3.0. Versions, test counts and next steps below are from that time; for today see the [roadmap](ROADMAP.md) and the [developer guide](DEVELOPER-GUIDE.md).
+
 Branch [feat/first-light](https://github.com/Mahadi-Siraj/WinOrbit/tree/feat/first-light) · baseline `afe612d` · application revision `a9ba352` · Windows x64 · unsigned development build. Version stays 2.0.0. No release, new dependency, settings migration or default network permission change.
 
 ## Try it in two minutes

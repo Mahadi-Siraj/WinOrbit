@@ -1,5 +1,7 @@
 # WinOrbit design and code health handoff
 
+> **History.** This describes one round of work from December 2026 on the `feat/first-light` branch. That work was reviewed, corrected and shipped in 3.0. Versions, test counts and next steps below are from that time; for today see the [roadmap](ROADMAP.md) and the [developer guide](DEVELOPER-GUIDE.md).
+
 Work is on [feat/first-light](https://github.com/Mahadi-Siraj/WinOrbit/tree/feat/first-light). The baseline was `b3bbcd6`. The Windows-tested application revision is [e7aafb0](https://github.com/Mahadi-Siraj/WinOrbit/commit/e7aafb08a85d016e1cf7e9f00a56c2bf133b721c). Subsequent handoff edits are documentation only. This is an unsigned development build of 2.0.0. No merge, release, new runtime dependency, new permission or settings migration.
 
 ## What changed for the person using WinOrbit

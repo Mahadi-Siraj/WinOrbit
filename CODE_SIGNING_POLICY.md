@@ -1,6 +1,6 @@
 # Code signing policy
 
-**Status: not signed yet.** WinOrbit is applying for free code signing for open-source projects from SignPath Foundation. Until that is approved, the GitHub releases (2.0.0 and earlier) are **not code-signed**, and Windows SmartScreen may warn on first install. This page will say when signing starts and from which version.
+**Status: not signed yet.** WinOrbit is applying for free code signing for open-source projects from SignPath Foundation. Until that is approved, all GitHub releases (3.2.0 and earlier) are **not code-signed**, and Windows SmartScreen may warn on first install. This page will say when signing starts and from which version.
 
 **The Microsoft Store route.** A Microsoft Store package is prepared ([docs/STORE.md](docs/STORE.md)) but not submitted yet. Once the Store certifies it, Microsoft signs that package, so Store installs won't show the SmartScreen warning. That signature covers only the Store package: the GitHub installer and portable zip stay unsigned until the SignPath application is approved.
 
